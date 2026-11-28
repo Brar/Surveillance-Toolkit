@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-10-09 00:38+0200\n"
+"POT-Creation-Date: 2026-11-28 16:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -17,6 +17,108 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "3^rd^ gen. cephalosporin resistance (3GCR)"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses bsi
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} episodes of primary sepsis/BSI, {count} ({share}) had an infectious agent recorded"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses bsi_total_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} episode of primary sepsis/BSI, {count} ({share}) had an infectious agent recorded"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses hap
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} pneumonias, {tested} ({tested_share}) were tested microbiologically, and the test recorded an infectious agent in {count} ({share}) of them"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses hap_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} pneumonias, {tested} ({tested_share}) were tested microbiologically"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses hap_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} pneumonias, {tested} ({tested_share}) was tested microbiologically, and the test recorded an infectious agent in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses hap_total_one_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} pneumonia, {tested} ({tested_share}) were tested microbiologically"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses hap_total_one_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} pneumonia, {tested} ({tested_share}) was tested microbiologically, and the test recorded an infectious agent in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi
+#: reports/common.yaml:1
+#, no-wrap
+msgid "of the {total} SSIs, {tested} ({tested_share}) were tested, and the test recorded one in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_alone
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} SSIs, {tested} ({tested_share}) were tested, and the test recorded one in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_alone_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} SSIs, {tested} ({tested_share}) were tested"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_alone_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} SSIs, {tested} ({tested_share}) was tested, and the test recorded one in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_alone_total_one_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} SSI, {tested} ({tested_share}) were tested"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_alone_total_one_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Of the {total} SSI, {tested} ({tested_share}) was tested, and the test recorded one in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "of the {total} SSIs, {tested} ({tested_share}) were tested"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "of the {total} SSIs, {tested} ({tested_share}) was tested, and the test recorded one in {count} ({share})"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_total_one_not_tested
+#: reports/common.yaml:1
+#, no-wrap
+msgid "of the {total} SSI, {tested} ({tested_share}) were tested"
+msgstr ""
+
+#. type: Hash Value: agent-type-clauses ssi_total_one_tested_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "of the {total} SSI, {tested} ({tested_share}) was tested, and the test recorded one in {count} ({share})"
 msgstr ""
 
 #. type: Hash Value: carbr_label
@@ -391,6 +493,24 @@ msgstr ""
 msgid "Surgical Procedures by Category"
 msgstr ""
 
+#. type: Hash Value: infectious_agents_recorded
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
+msgstr ""
+
+#. type: Hash Value: infectious_agents_recorded_infections_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection"
+msgstr ""
+
+#. type: Hash Value: infectious_agents_recorded_infections_one_agents_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection"
+msgstr ""
+
 #. type: Hash Value: methods agent_per_infection
 #: reports/common.yaml:1
 #, no-wrap
@@ -529,6 +649,30 @@ msgstr ""
 msgid "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
 msgstr ""
 
+#. type: Hash Value: nosocomial_patients_clause
+#: reports/common.yaml:1
+#, no-wrap
+msgid ", and {infected_count} of {patient_count} patients had at least one"
+msgstr ""
+
+#. type: Hash Value: nosocomial_patients_clause_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid ", and {infected_count} of {patient_count} patient had at least one"
+msgstr ""
+
+#. type: Hash Value: nosocomial_severe_infections_clause
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{count} severe infections were recorded"
+msgstr ""
+
+#. type: Hash Value: nosocomial_severe_infections_clause_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{count} severe infection was recorded"
+msgstr ""
+
 #. type: Hash Value: not_available
 #: reports/common.yaml:1
 #, no-wrap
@@ -547,7 +691,7 @@ msgstr ""
 msgid "Patient days"
 msgstr ""
 
-#. type: Hash Value: percent_symbol
+#. type: Hash Value: tbl-patients-exposed percent
 #: reports/common.yaml:1
 #, no-wrap
 msgid "%"
@@ -841,6 +985,36 @@ msgstr ""
 msgid "Any ventilatory support-associated pneumonia"
 msgstr ""
 
+#. type: Hash Value: tbl-incidence-density-rates bsi_clinical
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clinical sepsis"
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates bsi_commensal
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Laboratory-confirmed BSI with a common commensal"
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates bsi_kinds_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The 3 kinds of primary sepsis/BSI add up to it. A BSI with both a recognized pathogen and a common commensal counts with the recognized pathogen; 'Not listed', 'Unidentifiable', and a positive culture whose infectious agent the infectious-agent list cannot classify count as recognized pathogens, the last in {count} BSIs; the common commensals are those the NeoIPC infectious-agent list marks as such. Clinical sepsis includes sepsis without a blood culture."
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates bsi_kinds_footnote_no_count
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The 3 kinds of primary sepsis/BSI add up to it. A BSI with both a recognized pathogen and a common commensal counts with the recognized pathogen; 'Not listed', 'Unidentifiable', and a positive culture whose infectious agent the infectious-agent list cannot classify count as recognized pathogens; the common commensals are those the NeoIPC infectious-agent list marks as such. Clinical sepsis includes sepsis without a blood culture."
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates bsi_recognized
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Laboratory-confirmed BSI with a recognized pathogen"
+msgstr ""
+
 #. type: Hash Value: tbl-incidence-density-rates grp_si
 #: reports/common.yaml:1
 #, no-wrap
@@ -863,6 +1037,24 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Number of infections"
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates nec_kinds_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or pneumatosis intestinalis found at surgery or on pathology, or a pneumoperitoneum on imaging, which stands in for the intestinal perforation the form does not record. It is thus wider than the surgical criteria of the NeoIPC Core Protocol's definition of NEC, which counts a pneumoperitoneum on imaging as a radiological sign. Medical NEC, a term the protocol does not use, is the rest. Together they make up NEC."
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates nec_medical
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Medical NEC"
+msgstr ""
+
+#. type: Hash Value: tbl-incidence-density-rates nec_surgical
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical NEC"
 msgstr ""
 
 #. type: Hash Value: tbl-incidence-density-rates no_data
@@ -971,6 +1163,48 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Organism-specific resistance rates"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed abbreviations_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed mean
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Mean"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed mean_days
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Mean days per exposed patient"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed no_data
+#: reports/common.yaml:1
+#, no-wrap
+msgid "No exposure data available for these report settings."
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed patients_exposed
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Patients exposed (%)"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed tbl-cap
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed total_days
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Total days"
 msgstr ""
 
 #. type: Hash Value: tbl-reconciliation-summary both_no_reconciliations
@@ -1723,10 +1957,16 @@ msgstr ""
 msgid "Presence of Risk and Protective Factors in Your Department"
 msgstr ""
 
-#. type: Hash Value: nosocomial_reference_comparison
+#. type: Hash Value: nosocomial_reference_infections
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "In the reference data, {infection_count} severe infections were recorded in {patient_count} patients, an average of {average} infections per patient."
+msgid "In the reference data, {infection_count} severe infections were recorded"
+msgstr ""
+
+#. type: Hash Value: nosocomial_reference_infections_one
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In the reference data, {infection_count} severe infection was recorded"
 msgstr ""
 
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
@@ -1759,34 +1999,16 @@ msgstr ""
 msgid "Elevated vancomycin-resistant Enterococcus (VRE) rates may warrant review of antibiotic stewardship and environmental cleaning practices."
 msgstr ""
 
-#. type: Hash Value: outlier agent_detection_per_inf_type_all_zero
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "No pathogens were detected across any infection type during the surveillance period."
-msgstr ""
-
-#. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_above
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Pathogen detection rates are above the reference range across infection types. Higher detection rates may reflect thorough microbiological workup practices."
-msgstr ""
-
-#. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_below
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Pathogen detection rates are below the reference range across infection types. Lower detection rates may reflect differences in microbiological sampling practices or laboratory capacity."
-msgstr ""
-
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Higher pathogen detection rates may reflect thorough microbiological workup practices for these infection types."
+msgid "Higher shares of infections with an infectious agent recorded may reflect thorough microbiological workup practices for these infection types."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Lower pathogen detection rates may reflect differences in microbiological sampling practices or laboratory capacity for these infection types."
+msgid "Lower shares of infections with an infectious agent recorded may reflect differences in microbiological sampling practices or laboratory capacity for these infection types."
 msgstr ""
 
 #. type: Hash Value: outlier agent_enterobacterales_high
@@ -2893,7 +3115,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_nosocomial_infections.Rmd:2
 #, markdown-text, no-wrap
-msgid "Healthcare-associated infections represent the primary endpoint of NeoIPC surveillance. In your department, `r dR$own$numberOfSevereInfections` severe infections were recorded in `r dR$own$numberOfPatients` patients, resulting in an average of `r dR$own$averageSevereInfectionsPerPatient` infections per patient.`r nosocomial_reference_comparison`\n"
+msgid "Nosocomial infections are the primary end point of the NeoIPC Surveillance. In your department, `r nosocomial_severe_infections_clause``r nosocomial_patients_clause`.`r nosocomial_reference_comparison`\n"
 msgstr ""
 
 #. type: Plain text
@@ -2911,7 +3133,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_infectious-agents.Rmd:3
 #, markdown-text, no-wrap
-msgid "In your data, `r dR$own$numberOfInfectiousAgents` infectious agents were detected in `r dR$own$numberOfInfectionsWithAgent` infections out of `r dR$own$overallNumberOfInfections` total infections (including sepsis/BSI, pneumonia, necrotizing enterocolitis, and surgical site infections), representing an infectious agent detection rate of `r dR$own$infectiousAgentDetectionRate` per 100 infections. The following tables provide detailed information on pathogen distribution and antimicrobial resistance patterns.\n"
+msgid "In your department, `r infectious_agents_recorded`, in the primary infection or a secondary bloodstream infection following it. `r dR$own$agentTypeClauses` The following tables provide detailed information on the distribution of infectious agents and antimicrobial resistance patterns.\n"
 msgstr ""
 
 #. type: Plain text
@@ -3561,7 +3783,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_nosocomial_infections.Rmd:1
 #, markdown-text, no-wrap
-msgid "Nosocomial infections represent the primary endpoint of NeoIPC surveillance. Overall `r dR$numberOfSevereInfections` severe infections were recorded in `r dR$numberOfPatients` patients resulting in an average number of `r dR$averageSevereInfectionsPerPatient` infections per patient.\n"
+msgid "Nosocomial infections are the primary end point of the NeoIPC Surveillance. Overall, `r nosocomial_severe_infections_clause``r nosocomial_patients_clause`.\n"
 msgstr ""
 
 #. type: Plain text
@@ -3573,13 +3795,13 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:4
 #, markdown-text, no-wrap
-msgid "<!-- When comparing data with the information on pathogens presented in @tbl-agent-per-infection-rate and information on drug resistance in @tbl-abr-infection-rate, please also have a look at the infectious agent detection rates presented in @tbl-infectious-agent-detection-rate and the antibiotic resistance test rates in @tbl-resistance-test-rate. -->\n"
+msgid "<!-- When comparing the information on infectious agents presented in @tbl-agent-per-infection-rate and information on drug resistance in @tbl-abr-infection-rate, please also have a look at the infectious agent detection rates presented in @tbl-infectious-agent-detection-rate and the antibiotic resistance test rates in @tbl-resistance-test-rate. -->\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:5
 #, markdown-text, no-wrap
-msgid "In total, `r dR$numberOfInfectiousAgents` infectious agents were detected in the `r dR$numberOfInfectionsWithAgent` infections that were reported to have yielded at least one agent from either the primary infection and/or the secondary bloodstream infection resulting from it`r dR$refAgentPerInfTable`. These `r dR$numberOfInfectionsWithAgent` diagnostic-positive infections out of `r dR$overallNumberOfInfections` overall infections represent an Infectious Agent Detection Rate of `r dR$infectiousAgentDetectionRate` per 100 infections`r dR$refDetectionTable`.\n"
+msgid "In total, `r infectious_agents_recorded`, in the primary infection or a secondary bloodstream infection following it. `r dR$agentTypeClauses`\n"
 msgstr ""
 
 #. type: Plain text

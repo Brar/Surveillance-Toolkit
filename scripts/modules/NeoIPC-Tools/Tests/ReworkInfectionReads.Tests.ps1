@@ -7,7 +7,7 @@
     Pester gate for the reworked infection reads of both reports.
 
 .DESCRIPTION
-    The December edition replaces three pooled figures in the Reference and Partner Reports with
+    The December template replaces three pooled figures in the Reference and Partner Reports with
     figures the reader can act on: the infection section opens with counts instead of a mean of
     infections per patient, which has no time base; the infectious-agent texts quote the share per
     infection type instead of the pooled detection rate, which depends on each department's mix of
@@ -32,11 +32,32 @@
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReworkInfectionReads.Tests.ps1
 #>
 
+BeforeDiscovery {
+    # Whether R can load gt, which only the decimal-mark derivation needs. CI
+    # installs no gt, as the tests that read gt's output are the container
+    # repository's; the gate's R half still runs there.
+    $rscriptPath = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
+    $hasGt = [bool]$rscriptPath -and
+        ((& $rscriptPath --vanilla -e 'cat(requireNamespace("gt", quietly = TRUE))' 2>$null) -eq 'TRUE')
+}
+
 BeforeAll {
     $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
     $reportsDir = Join-Path $repoRoot 'reports'
     $helpers = Join-Path $reportsDir 'common' 'helpers.R'
     $rscript = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
+
+    # The reads of the patients clause a dataset-format marker still governs:
+    # each marker matched to its own read, with no other interpolation between
+    # the two, so an older marker cannot stand in for the guard's own.
+    function Measure-MarkerBoundClauseReads {
+        param([string]$Text)
+        # The bound stands between the guards' real windows and the nearest
+        # later interpolation a stray marker could otherwise reach: the
+        # extract_counts marker's first such target sits thousands of
+        # characters away, behind other interpolations.
+        ([regex]::Matches($Text, 'NEOIPC-PERMANENT\(dataset-format\)((?!interpolate_translation\()[\s\S]){0,1500}?interpolate_translation\(\s*sR\$nosocomial_patients_clause')).Count
+    }
 
     # Runs an R snippet against a freshly sourced helpers.R and returns its stdout, so each
     # assertion is independent of the others' bindings, as in ReportInterpolationHygiene.Tests.ps1.
@@ -121,6 +142,90 @@ cat(if (ok) "PASS" else "FAIL", "\n")
 '@
             $out | Should -MatchExactly '\bPASS\b' -Because 'the opening gives counts, the mean of infections per patient has no time base, and a dataset without the slot leaves the field out'
         }
+
+        It 'derives the decimal mark from gt for the shipped languages and es-MX' -Skip:(-not $hasGt) {
+            # The prose must carry the mark the gt tables print for the same
+            # locale, territories included: French, Turkish, Afrikaans, and
+            # Ukrainian print a comma gt knows and a fixed language list
+            # missed, and Spanish (Mexico) prints the dot its list gave Spain.
+            $body = @'
+langs <- c("af", "de", "el", "es", "et", "fr", "it", "tr", "uk")
+expected <- c("af" = ",", "de" = ",", "el" = ",", "es" = ",", "et" = ",",
+              "fr" = ",", "it" = ",", "tr" = ",", "uk" = ",")
+gtmark <- function(locale) substr(gt::vec_fmt_number(0.5, decimals = 1, locale = locale), 2, 2)
+# get_string_resources takes the parsed locale as its argument and reads the
+# same-named object from the global environment, as the report setups set it.
+mark_for <- function(language, territory) {
+  localeObj <<- list(language = language, territory = territory)
+  get_string_resources(localeObj)$decimal_mark
+}
+got <- vapply(langs, \(l) mark_for(l, NULL), character(1))
+mx <- mark_for("es", "MX")
+ok <- all(got == expected[langs]) &&
+      all(got == vapply(langs, gtmark, character(1))) &&
+      mx == gtmark("es-MX") && mx == "."
+cat(if (ok) "PASS" else paste("FAIL:", paste(langs, got, collapse = " "), "es-MX:", mx), "\n")
+'@
+            $body = "setwd('{REPORT}')`n" + $body
+            $body = $body.Replace('{REPORT}', (($reportsDir -replace '\\', '/') + '/Partner-Report'))
+            $out = Invoke-RSnippet -Guard @('get_string_resources') -Body $body
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the prose decimal mark is the one gt prints for the report locale, every language and territory alike'
+        }
+
+        It 'the openings agree with one infection, one agent, and every stored shape of the counts' {
+            # A stored dataset hands the selection one number, no number, or a
+            # missing value; only the single number one takes the singular,
+            # the missing values must not abort the render at the comparison,
+            # and a missing figure reads as the resources' own stand-in.
+            $out = Invoke-RSnippet -Guard @('is_count_one', 'severe_infections_clause',
+                                            'infectious_agents_opening') -Body @'
+sR <- list(
+  nosocomial_severe_infections_clause = "{count} severe infections were recorded",
+  nosocomial_severe_infections_clause_one = "{count} severe infection was recorded",
+  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
+  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection",
+  not_available = "Not available.")
+got <- c(
+  as.character(severe_infections_clause(1, "1", sR)),
+  as.character(severe_infections_clause(2, "2", sR)),
+  as.character(severe_infections_clause(0, "0", sR)),
+  as.character(severe_infections_clause(NULL, character(0), sR)),
+  as.character(severe_infections_clause(NA, "NA", sR)),
+  as.character(infectious_agents_opening(3, 1, "3", "1", sR)),
+  as.character(infectious_agents_opening(1, 1, "1", "1", sR)),
+  as.character(infectious_agents_opening(3, 2, "3", "2", sR)),
+  as.character(infectious_agents_opening(NULL, NULL, character(0), character(0), sR)))
+want <- c(
+  "1 severe infection was recorded",
+  "2 severe infections were recorded",
+  "0 severe infections were recorded",
+  "Not available. severe infections were recorded",
+  "NA severe infections were recorded",
+  "3 infectious agents were recorded in 1 microbiologically confirmed infection",
+  "1 infectious agent was recorded in 1 microbiologically confirmed infection",
+  "3 infectious agents were recorded in 2 microbiologically confirmed infections",
+  "Not available. infectious agents were recorded in Not available. microbiologically confirmed infections")
+cat(if (identical(got, want)) "PASS" else paste("FAIL:", paste(got, collapse = " / ")), "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one, survive counts the dataset lacks, and stand in a missing figure'
+        }
+
+        It 'interpolate_translation refuses a template the layer does not carry' {
+            # A mistyped key hands the interpolation NULL, and glue_safe
+            # answers it with nothing: the sentence would drop out of the
+            # report silently, so the missing template is refused instead.
+            $out = Invoke-RSnippet -Guard @('interpolate_translation') -Body @'
+sR <- list(real_key = "{count} thing")
+refused_null <- tryCatch({ interpolate_translation(NULL, count = "1"); FALSE },
+                         error = function(e) grepl("template is missing", conditionMessage(e)))
+refused_absent <- tryCatch({ interpolate_translation(sR$definitely_not_a_key, count = "1"); FALSE },
+                           error = function(e) grepl("template is missing", conditionMessage(e)))
+stood <- identical(as.character(interpolate_translation(sR$real_key, count = "1")), "1 thing")
+cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'a missing template fails the render where it would otherwise delete its sentence'
+        }
     }
 
     Context 'no read of the mean is left behind' {
@@ -133,19 +238,51 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             foreach ($file in 'Reference-Report/content/_nosocomial_infections.Rmd',
                               'Partner-Report/content/_nosocomial_infections.Rmd') {
                 $text = Get-ReportSource $file
-                $text | Should -Match 'were recorded`r nosocomial_patients_clause`\.' -Because "$file ends the opening at the infections when the clause has no figure"
+                $text | Should -Match '`r nosocomial_severe_infections_clause``r nosocomial_patients_clause`\.' -Because "$file ends the opening at the severe infections when the clause has no figure"
             }
             $common = Get-EnglishStringLayer 'common.yaml'
             $common.nosocomial_patients_clause | Should -Match 'had at least one' -Because 'the clause names what the slot counts'
             (Get-StringPlaceholders $common.nosocomial_patients_clause) |
                 Sort-Object | Should -Be @('infected_count', 'patient_count') -Because 'the clause gives the patients and their denominator'
-            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+            # The marker beside each clause guard, not merely somewhere in the
+            # file: an older marker for another read must not stand in for the
+            # one this path needs. The Partner Report reads the clause twice,
+            # at its own guard and at the reference comparison, so it needs
+            # two marker-bound reads.
+            $markerBound = @{ 'Reference-Report/_setup.qmd' = 1; 'Partner-Report/_setup.qmd' = 2 }
+            foreach ($file in $markerBound.Keys | Sort-Object) {
                 $text = Get-ReportSource $file
                 $text | Should -Match 'n_patients_with_severe_infection' -Because "$file reads the slot"
-                # The marker beside the clause guard, not merely somewhere in
-                # the file: an older marker for another read must not stand in
-                # for the one this path needs.
-                $text | Should -Match 'NEOIPC-PERMANENT\(dataset-format\)[\s\S]{0,700}?interpolate_translation\(\s*sR\$nosocomial_patients_clause' -Because "$file marks the stored-dataset path the clause guard walks, at the guard"
+                Measure-MarkerBoundClauseReads $text |
+                    Should -Be $markerBound[$file] -Because "$file marks the stored-dataset path of every clause guard, at the guard"
+            }
+        }
+
+        It 'each clause guard depends on its own marker' {
+            # Deleting the marker at either guard must take the file below its
+            # count of marker-bound reads: the remaining markers stand too far
+            # away or behind another interpolation, so none can stand in for
+            # the deleted one.
+            $cases = @(
+                @{ File = 'Partner-Report/_setup.qmd'; Need = 2
+                   Guards = @('nosocomial_patients_clause <-', 'nosocomial_reference_comparison <-') }
+                @{ File = 'Reference-Report/_setup.qmd'; Need = 1
+                   Guards = @('nosocomial_patients_clause <-') }
+            )
+            foreach ($case in $cases) {
+                $text = Get-ReportSource $case.File
+                foreach ($guard in $case.Guards) {
+                    $guardAt = $text.IndexOf($guard, [StringComparison]::Ordinal)
+                    $guardAt | Should -BeGreaterThan 0 -Because "$($case.File) defines $guard"
+                    $markerToken = 'NEOIPC-PERMANENT(dataset-format)'
+                    $markerAt = $text.LastIndexOf($markerToken, $guardAt, [StringComparison]::Ordinal)
+                    $markerAt | Should -BeGreaterThan 0 -Because "$guard stands under a dataset-format marker in $($case.File)"
+                    $stripped = $text.Substring(0, $markerAt) +
+                        (' ' * $markerToken.Length) +
+                        $text.Substring($markerAt + $markerToken.Length)
+                    (Measure-MarkerBoundClauseReads $stripped) |
+                        Should -BeLessThan $case.Need -Because "deleting the marker at $guard in $($case.File) leaves a clause read no marker governs"
+                }
             }
         }
 
@@ -171,16 +308,139 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             foreach ($base in 'bsi', 'hap', 'ssi', 'ssi_alone') {
                 $clauseBlock.$base | Should -Not -BeNullOrEmpty
             }
-            foreach ($key in 'bsi_total_one', 'hap_tested_one', 'hap_total_one',
+            foreach ($key in 'bsi_total_one', 'hap_tested_one',
                               'hap_not_tested', 'hap_total_one_not_tested',
-                              'ssi_tested_one', 'ssi_total_one', 'ssi_not_tested',
+                              'ssi_tested_one', 'ssi_not_tested',
                               'ssi_total_one_not_tested', 'ssi_alone_tested_one',
-                              'ssi_alone_total_one', 'ssi_alone_not_tested',
+                              'ssi_alone_not_tested',
                               'ssi_alone_total_one_not_tested') {
                 $clauseBlock.$key | Should -Not -BeNullOrEmpty -Because "common.yaml carries the singular or untested form $key"
             }
             $sR = Get-EnglishStringLayer 'Partner-Report/content/_sR.yaml'
             $sR.nosocomial_reference_infections_one | Should -Match 'severe infection was recorded'
+        }
+
+        It 'no clause stands for counts that cannot occur' {
+            # A total of one infection is tested none or one times, never more,
+            # so a bare _total_one form of the clause family that gives a share
+            # among the tested would need more tested infections than
+            # infections.
+            $clauseBlock = (Get-EnglishStringLayer 'common.yaml').'agent-type-clauses'
+            $helpersText = Get-ReportSource 'common/helpers.R'
+            foreach ($key in 'hap_total_one', 'ssi_total_one', 'ssi_alone_total_one') {
+                $clauseBlock.$key | Should -BeNullOrEmpty -Because "common.yaml carries no ${key}: one infection is tested none or one times"
+                $helpersText | Should -Not -Match ('agent-type-clauses`\$' + $key + '(?!_)') -Because "helpers.R selects no $key clause"
+            }
+        }
+
+        It 'the pneumonia forms tested once end at the share' {
+            # With one tested infection, "of them" has no plural antecedent;
+            # the SSI forms end at the share and the pneumonia forms follow.
+            $clauseBlock = (Get-EnglishStringLayer 'common.yaml').'agent-type-clauses'
+            foreach ($key in 'hap_tested_one', 'hap_total_one_tested_one') {
+                # An absent key would let the ending assertion pass on $null:
+                # the form must be there before its ending can be right.
+                $clauseBlock.$key | Should -Not -BeNullOrEmpty -Because "common.yaml carries $key for one tested pneumonia"
+                $clauseBlock.$key | Should -Not -Match ' of them$' -Because 'one tested pneumonia leaves no plural for "of them" to point back at'
+            }
+        }
+    }
+
+    Context 'the openings agree with a count of one' {
+
+        It 'both setups select the singular severe-infections clause at one infection' {
+            # The selection lives in reports/common/helpers.R, where both
+            # setups reach it: the assertion reads the helpers for the form
+            # and the setups for the raw count handed to it.
+            Get-ReportSource 'common/helpers.R' |
+                Should -Match 'sR\$nosocomial_severe_infections_clause_one' -Because 'the shared selection reads the singular form at one infection'
+            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+                $text = Get-ReportSource $file
+                $text | Should -Match 'severe_infections_clause\([\s\S]{0,60}n_severe_infections' -Because "$file feeds its raw severe-infection count to the shared selection"
+            }
+            $common = Get-EnglishStringLayer 'common.yaml'
+            $common.nosocomial_severe_infections_clause |
+                Should -Match '\{count\} severe infections were recorded' -Because 'the plural form agrees with two or more infections and with none'
+            $common.nosocomial_severe_infections_clause_one |
+                Should -Match '\{count\} severe infection was recorded' -Because 'the singular form agrees with one infection'
+        }
+
+        It 'the raw counts pick their singular forms through one guard' {
+            # A missing count compared to 1 is NA, and NA aborts the render
+            # at the if. Every raw-count singular test of the setups goes
+            # through is_count_one, which reads a missing value as not-one.
+            Get-ReportSource 'common/helpers.R' |
+                Should -Match 'is_count_one <- function\(x\) length\(x\) == 1L && !is\.na\(x\) && x == 1' -Because 'the one guard treats length, missingness, and value in the right order'
+            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+                Get-ReportSource $file |
+                    Should -Not -Match '\$n_\w+\)? == 1(?![\dL])' -Because "$file leaves no raw-count comparison to 1 outside is_count_one"
+            }
+        }
+
+        It 'the infectious-agent openings select their forms by both counts' {
+            # The agents count is never below the count of infections with an
+            # agent, so one agent always stands with one infection: three
+            # forms, no fourth combination. The selection lives in the shared
+            # helpers; each setup hands it both raw counts.
+            $helpers = Get-ReportSource 'common/helpers.R'
+            $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one_agents_one' -Because 'the shared selection gives the all-singular opening at one agent in one infection'
+            $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one(?!_agents_one)' -Because 'the shared selection gives the singular opening at one infection with more agents'
+            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+                $text = Get-ReportSource $file
+                $text | Should -Match 'infectious_agents_opening\([\s\S]{0,120}n_infectious_agents,[\s\S]{0,60}n_infections_with_agent' -Because "$file hands the shared selection both raw counts"
+            }
+            $common = Get-EnglishStringLayer 'common.yaml'
+            $common.infectious_agents_recorded |
+                Should -Match '\{agent_count\} infectious agents were recorded in \{infection_count\} microbiologically confirmed infections' -Because 'the plural form agrees with two or more of both counts'
+            $common.infectious_agents_recorded_infections_one |
+                Should -Match '\{agent_count\} infectious agents were recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one confirmed infection and its several agents'
+            $common.infectious_agents_recorded_infections_one_agents_one |
+                Should -Match '\{agent_count\} infectious agent was recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one agent in one confirmed infection'
+        }
+
+        It 'both openings print the selected clauses' {
+            foreach ($file in 'Reference-Report/content/_nosocomial_infections.Rmd',
+                              'Partner-Report/content/_nosocomial_infections.Rmd') {
+                $text = Get-ReportSource $file
+                $text | Should -Match '`r nosocomial_severe_infections_clause``r nosocomial_patients_clause`\.' -Because "$file prints the count-agreeing opening and closes it at the patients clause"
+            }
+            foreach ($file in 'Reference-Report/content/_infectious_agents.Rmd',
+                              'Partner-Report/content/_infectious-agents.Rmd') {
+                $text = Get-ReportSource $file
+                $text | Should -Match '`r infectious_agents_recorded`' -Because "$file prints the count-agreeing infectious-agent opening"
+            }
+        }
+    }
+
+    Context 'the catalogues carry the strings the reports read' {
+
+        It 'the po4a key lists name the new keys and drop the removed one' {
+            # po4a's yaml module extracts only the keys the keys= list names,
+            # so a string the list misses never reaches the template, Weblate,
+            # or the translated layers.
+            $cfg = Get-Content -LiteralPath (Join-Path $repoRoot 'po' 'reports.po4a.cfg') -Raw
+            $commonLine = @($cfg -split "`n" |
+                Where-Object { $_ -match '^\[type: yaml\] reports/common\.yaml ' })
+            $partnerLine = @($cfg -split "`n" |
+                Where-Object { $_ -match '^\[type: yaml\] reports/Partner-Report/content/_sR\.yaml ' })
+            $commonLine.Count | Should -Be 1
+            $partnerLine.Count | Should -Be 1
+            foreach ($key in 'agent-type-clauses', 'nosocomial_patients_clause',
+                             'nosocomial_patients_clause_one',
+                             'nosocomial_severe_infections_clause',
+                             'nosocomial_severe_infections_clause_one',
+                             'infectious_agents_recorded',
+                             'infectious_agents_recorded_infections_one',
+                             'infectious_agents_recorded_infections_one_agents_one') {
+                $commonLine[0] |
+                    Should -Match ([regex]::Escape($key) + '(?![a-z0-9_-])') -Because "the common.yaml keys list extracts $key"
+            }
+            foreach ($key in 'nosocomial_reference_infections', 'nosocomial_reference_infections_one') {
+                $partnerLine[0] |
+                    Should -Match ([regex]::Escape($key) + '(?![a-z0-9_])') -Because "the Partner Report's keys list extracts $key"
+            }
+            $partnerLine[0] |
+                Should -Not -Match 'nosocomial_reference_comparison' -Because 'the removed string stays out of the keys list'
         }
     }
 }
@@ -460,8 +720,12 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $sR.outlier.agent_detection_per_inf_type_all_zero | Should -BeNullOrEmpty
             $sR.outlier.agent_detection_per_inf_type_interpretation_all_above | Should -BeNullOrEmpty
             $sR.outlier.agent_detection_per_inf_type_interpretation_all_below | Should -BeNullOrEmpty
-            $sR.outlier.agent_detection_per_inf_type_interpretation_some_above | Should -Not -Match 'athogen'
-            $sR.outlier.agent_detection_per_inf_type_interpretation_some_below | Should -Not -Match 'athogen'
+            foreach ($key in 'agent_detection_per_inf_type_interpretation_some_above',
+                             'agent_detection_per_inf_type_interpretation_some_below') {
+                # An absent key would let the wording assertion pass on $null.
+                $sR.outlier.$key | Should -Not -BeNullOrEmpty -Because "the per-type outlier keeps $key"
+                $sR.outlier.$key | Should -Not -Match 'athogen'
+            }
         }
 
         It 'the clause strings carry the template figures' {

@@ -291,7 +291,7 @@ dR$refAgentPerInfTable <- if (params$includeAgentPerInfectionRateTable)
 # "1 of 1 patient", English taking the plural at zero and at two or more.
 nosocomial_patients_clause <- if (length(dR$numberOfPatientsWithSevereInfection) == 1L &&
                                   length(dR$numberOfPatients) == 1L) {
-  if (length(ref_counts$n_patients) == 1L && ref_counts$n_patients == 1) {
+  if (is_count_one(ref_counts$n_patients)) {
     interpolate_translation(
       sR$nosocomial_patients_clause_one,
       infected_count = dR$numberOfPatientsWithSevereInfection,
@@ -326,6 +326,15 @@ dR$agentTypes <- format_agent_type_fields(
   agent_type_list("total"), sR)
 dR$agentTypeClauses <- agent_type_clauses(
   dR$agentTypes, sR, tail = dR$refAgentPerInfTable)
+
+# The severe-infections core of the section's opening and the infectious-
+# agent opening, each selected in reports/common/helpers.R to agree with the
+# counts it gives, one reading in the singular.
+nosocomial_severe_infections_clause <- severe_infections_clause(
+  ref_counts$n_severe_infections, dR$numberOfSevereInfections, sR)
+infectious_agents_recorded <- infectious_agents_opening(
+  ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
+  dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR)
 
 # ── Section visibility flags ─────────────────────────────────────
 show_section_surgical    <- params$includeSurgicalProcedureRateTable

@@ -2,4 +2,4 @@ Epidemiology of the infectious agents causing nosocomial infections in neonatolo
 
 <!-- When comparing the information on infectious agents presented in @tbl-agent-per-infection-rate and information on drug resistance in @tbl-abr-infection-rate, please also have a look at the infectious agent detection rates presented in @tbl-infectious-agent-detection-rate and the antibiotic resistance test rates in @tbl-resistance-test-rate. -->
 
-In total, `r dR$numberOfInfectiousAgents` infectious agents were recorded in `r dR$numberOfInfectionsWithAgent` microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it. `r dR$agentTypeClauses`
+In total, `r infectious_agents_recorded`, in the primary infection or a secondary bloodstream infection following it. `r dR$agentTypeClauses`

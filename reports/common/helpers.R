@@ -186,13 +186,36 @@ get_string_resources <- function(x) {
     }
   }
 
-  # The report language's decimal mark, the same one gt prints in the tables
-  # through options(gt.locale). A text formatter cannot read the mark from
-  # the session: the Windows output routines ignore LC_NUMERIC and R's
-  # formatting family follows options("OutDec") instead of the locale. The
-  # languages these reports ship — German, Greek, Spanish (Spain), Estonian,
-  # Italian — take the comma; English takes the dot.
-  sR$decimal_mark <- if (localeObj$language %in% c("de", "el", "es", "et", "it")) "," else "."
+  # The report language's decimal mark, derived from gt's own formatter so the
+  # prose carries the mark the tables print for every language and territory:
+  # gt knows the comma French, Turkish, Afrikaans, and Ukrainian take and the
+  # dot Spanish (Mexico) takes, which no fixed language list covers. A text
+  # formatter cannot read the mark from the session: the Windows output
+  # routines ignore LC_NUMERIC and R's formatting family follows
+  # options("OutDec") instead of the locale. The report setups build
+  # options(gt.locale) from the same language and territory, so prose and
+  # tables read the same locale.
+  gt_locale <- if (is.null(localeObj$territory)) {
+    localeObj$language
+  } else {
+    paste0(localeObj$language, "-", localeObj$territory)
+  }
+  mark_from_gt <- tryCatch({
+    if (!requireNamespace("gt", quietly = TRUE)) stop("gt is not installed")
+    gsub("\\p{N}", "", gt::vec_fmt_number(0.5, decimals = 1,
+                                         locale = gt_locale),
+         perl = TRUE)
+  }, error = function(e) e)
+  sR$decimal_mark <- if (is.character(mark_from_gt)) {
+    mark_from_gt
+  } else {
+    warning(sprintf(paste0(
+      "The report's decimal mark could not be read from gt (%s), so it falls ",
+      "back to a fixed list of five languages (de, el, es, et, it), which ",
+      "gives the wrong mark for any language or territory outside it."),
+      conditionMessage(mark_from_gt)), call. = FALSE)
+    if (localeObj$language %in% c("de", "el", "es", "et", "it")) "," else "."
+  }
 
   return(sR)
 }
@@ -238,6 +261,12 @@ interpolate_translation <- function(.template, ...) {
   # discarding the literal text with it, so a NULL argument deletes the sentence
   # rather than failing (measured on glue 1.8.1). Both are refused rather than
   # rendered, because either one loses text without saying so.
+  if (length(.template) != 1L || is.na(.template))
+    rlang::abort(paste0(
+      "the template is missing (", length(.template), " value",
+      if (length(.template) == 1L) "" else "s",
+      ") — glue_safe returns nothing for it, deleting the sentence ",
+      "where a key was mistyped or the layer does not carry it."))
   if (length(args) > 0L) {
     names_given <- names(args)
     if (is.null(names_given) || any(!nzchar(names_given)))
@@ -1462,10 +1491,10 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' many of the type's infections were tested and the share they are. A pooled
 #' share over all types would follow each department's mix of infection types
 #' rather than what the departments test. A type without a count in one of the
-#' inputs, or with no infection of it at all, is absent from the result, and
-#' the text then omits its clause; a tested count of 0 leaves the share among
-#' the tested without a denominator, and the clause assembler takes the form
-#' that names no figure for the agent.
+#' inputs, or whose infection count is missing or without any infection, is
+#' absent from the result, and the text then omits its clause; a tested count
+#' of 0 leaves the share among the tested without a denominator, and the clause
+#' assembler takes the form that names no figure for the agent.
 #'
 #' @param with_agent Named list of the infections with an infectious agent
 #'   recorded, by type key (`bsi`, `hap`, `ssi`).
@@ -1483,6 +1512,7 @@ format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
   types <- types[vapply(types, \(t) !is.null(with_agent[[t]]) &&
                                      !is.null(tested[[t]]) &&
                                      !is.null(totals[[t]]) &&
+                                     !is.na(totals[[t]]) &&
                                      totals[[t]] > 0, logical(1))]
   fmt_pct <- function(x) {
     mark <- if (!is.null(sR$decimal_mark)) sR$decimal_mark else "."
@@ -1511,7 +1541,7 @@ format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
 
 #' Assemble the infectious-agent sentences from the formatted type fields
 #'
-#' The sentences of the section's opening, as the template's review settled
+#' The sentences of the section's opening, as the December template gives
 #' them: the BSI sentence stands alone, and the pneumonia and SSI clauses join
 #' into one sentence over a semicolon. A type absent from the fields leaves
 #' its clause out, and no sentence stands where none of its types is present;
@@ -1557,12 +1587,6 @@ agent_type_clauses <- function(fields, sR, tail = "") {
     } else if (fields$hap$total_n == 1 && fields$hap$tested_n == 1) {
       interpolate_translation(
         sR$`agent-type-clauses`$hap_total_one_tested_one,
-        total = fields$hap$total, tested = fields$hap$tested,
-        tested_share = fields$hap$tested_share,
-        count = fields$hap$count, share = fields$hap$share)
-    } else if (fields$hap$total_n == 1) {
-      interpolate_translation(
-        sR$`agent-type-clauses`$hap_total_one,
         total = fields$hap$total, tested = fields$hap$tested,
         tested_share = fields$hap$tested_share,
         count = fields$hap$count, share = fields$hap$share)
@@ -1614,12 +1638,6 @@ agent_type_clauses <- function(fields, sR, tail = "") {
           total = fields$ssi$total, tested = fields$ssi$tested,
           tested_share = fields$ssi$tested_share,
           count = fields$ssi$count, share = fields$ssi$share)
-      } else if (fields$ssi$total_n == 1) {
-        interpolate_translation(
-          sR$`agent-type-clauses`$ssi_total_one,
-          total = fields$ssi$total, tested = fields$ssi$tested,
-          tested_share = fields$ssi$tested_share,
-          count = fields$ssi$count, share = fields$ssi$share)
       } else if (fields$ssi$tested_n == 1) {
         interpolate_translation(
           sR$`agent-type-clauses`$ssi_tested_one,
@@ -1636,12 +1654,6 @@ agent_type_clauses <- function(fields, sR, tail = "") {
     } else if (fields$ssi$total_n == 1 && fields$ssi$tested_n == 1) {
       interpolate_translation(
         sR$`agent-type-clauses`$ssi_alone_total_one_tested_one,
-        total = fields$ssi$total, tested = fields$ssi$tested,
-        tested_share = fields$ssi$tested_share,
-        count = fields$ssi$count, share = fields$ssi$share)
-    } else if (fields$ssi$total_n == 1) {
-      interpolate_translation(
-        sR$`agent-type-clauses`$ssi_alone_total_one,
         total = fields$ssi$total, tested = fields$ssi$tested,
         tested_share = fields$ssi$tested_share,
         count = fields$ssi$count, share = fields$ssi$share)
@@ -1664,6 +1676,74 @@ agent_type_clauses <- function(fields, sR, tail = "") {
     if (nzchar(tail)) paste0(trimws(tail), ".") else ""
   } else {
     paste0(paste(clauses, collapse = ". "), tail, ".")
+  }
+}
+
+#' Whether a raw dataset count is the single number one
+#'
+#' The openings agree with the counts they print, and only the single number
+#' one takes the singular form. A stored dataset can carry no count, one
+#' missing value, or several values; none of those is one, and a missing value
+#' compared to 1 is NA, which aborts a render at the if.
+#' @param x The raw count, as the dataset stored it.
+#' @return TRUE only when x is one value, not missing, and equal to 1.
+is_count_one <- function(x) length(x) == 1L && !is.na(x) && x == 1
+
+#' Pick the severe-infections text of a nosocomial section's opening
+#'
+#' The same selection in both reports' setups, so the shape lives once: the
+#' text agrees with the count it gives, English taking the plural at zero and
+#' at two or more. A dataset that carries no severe infections at all has no
+#' figure to interpolate, and interpolate_translation refuses a value of no
+#' values — the missing figure then reads as the resources' own stand-in.
+#' @param count The raw severe-infection count, as the dataset stored it.
+#' @param count_text The formatted count, as the dataset resources give it.
+#' @param sR String resources; `nosocomial_severe_infections_clause` gives them.
+#' @return One character string.
+severe_infections_clause <- function(count, count_text, sR) {
+  text <- if (length(count_text) == 1L) count_text else sR$not_available
+  if (is_count_one(count)) {
+    interpolate_translation(sR$nosocomial_severe_infections_clause_one,
+                            count = text)
+  } else {
+    interpolate_translation(sR$nosocomial_severe_infections_clause,
+                            count = text)
+  }
+}
+
+#' Pick the infectious-agent opening's counts so they agree
+#'
+#' The opening gives the recorded agents and the confirmed infections they
+#' stand in. One confirmed infection reads in the singular even with several
+#' agents, and one agent recorded in that one infection reads singular with
+#' it; every agent belongs to one infection, so the agent count never falls
+#' below the infection count and no other form is needed. A dataset that
+#' carries no figure reads as the resources' own stand-in.
+#' @param agents The raw count of infectious agents, as the dataset stored it.
+#' @param infections The raw count of infections with an agent, as stored.
+#' @param agents_text The formatted agent count.
+#' @param infections_text The formatted infection count.
+#' @param sR String resources; `infectious_agents_recorded` gives them.
+#' @return One character string.
+infectious_agents_opening <- function(agents, infections, agents_text,
+                                      infections_text, sR) {
+  agent_text <- if (length(agents_text) == 1L) agents_text else sR$not_available
+  infection_text <- if (length(infections_text) == 1L) infections_text else
+    sR$not_available
+  if (is_count_one(infections)) {
+    if (is_count_one(agents)) {
+      interpolate_translation(
+        sR$infectious_agents_recorded_infections_one_agents_one,
+        agent_count = agent_text, infection_count = infection_text)
+    } else {
+      interpolate_translation(
+        sR$infectious_agents_recorded_infections_one,
+        agent_count = agent_text, infection_count = infection_text)
+    }
+  } else {
+    interpolate_translation(
+      sR$infectious_agents_recorded,
+      agent_count = agent_text, infection_count = infection_text)
   }
 }
 
