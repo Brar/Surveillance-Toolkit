@@ -17,13 +17,18 @@ format:
     # needs LuaLaTeX. Pinning it here keeps every render path on one engine.
     # (No html format → no axe here.)
     pdf-engine: lualatex
-    # Archival only. PDF/UA-2 is deliberately NOT declared: it requires tagged
-    # structure, and the textpos package that lays out this certificate's single
-    # page is recorded as currently incompatible with LaTeX tagging in the LaTeX
-    # Tagging Project's status table
+    # Archival PDF/A-4 only: PDF/UA-2 is not declared. Quarto turns tagging on
+    # for a standard that requires tagged structure, and the textpos package
+    # that lays out this certificate's single page — like caption and subcaption,
+    # which Quarto's own pandoc filters load — is recorded currently-incompatible
+    # with LaTeX tagging in the LaTeX Tagging Project's status table
     # (https://latex3.github.io/tagging-project/tagging-status/), so under
-    # tagging=on the structure would be wrong and the declaration would assert a
-    # conformance the file does not have.
+    # tagging the structure would be wrong and the declaration would assert a
+    # conformance the file does not have. ua-2 joins a declaration only when
+    # every package the render loads is recorded compatible and a veraPDF run
+    # has passed the file. The manual gate scripts/Test-ReportPdfTagging.ps1
+    # (qpdf a prerequisite) fails a rendered file that carries structure this
+    # declaration does not claim.
     pdf-standard: [a-4]
     mainfont: "Noto Sans"
     monofont: "Noto Sans"

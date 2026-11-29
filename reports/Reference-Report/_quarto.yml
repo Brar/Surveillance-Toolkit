@@ -26,15 +26,17 @@ format:
     # needs LuaLaTeX. Pinning it here keeps every render path on one engine (the
     # .NET service injects the same value on its own path).
     pdf-engine: lualatex
-    # archival a-4: Quarto turns tagging on only for a standard that requires
-    # tagged structure, and Quarto's own pandoc filters load the caption
-    # package — which the LaTeX Tagging Project's status table
-    # (https://latex3.github.io/tagging-project/tagging-status/) records as
-    # currently incompatible with tagging — into the reports' PDF renders, so
-    # no accessibility claim stands verified here. The article class itself is
-    # recorded as compatible; with tagging off,
-    # scripts/Test-ReportPdfTagging.ps1 fails a rendered file that carries
-    # structure its declaration does not claim.
+    # Archival PDF/A-4 only: PDF/UA-2 is not declared. Quarto turns tagging on
+    # for a standard that requires tagged structure, and packages these renders
+    # load are not recorded compatible in the LaTeX Tagging Project's status
+    # table (https://latex3.github.io/tagging-project/tagging-status/): caption
+    # and subcaption, which Quarto's own pandoc filters load, and multirow,
+    # which the gt tables draw, are currently-incompatible; babel is unchecked.
+    # The article class itself is recorded compatible. ua-2 joins a report's
+    # declaration only when every package its render loads is recorded
+    # compatible and a veraPDF run has passed the file. The manual gate
+    # scripts/Test-ReportPdfTagging.ps1 (qpdf a prerequisite) fails a rendered
+    # file that carries structure this declaration does not claim.
     pdf-standard: [a-4]
     # PDF/A-4 requires every font to be embedded. R's pdf() device, which
     # Quarto's `fig-format: pdf` selects, writes a figure's text in the standard

@@ -30,19 +30,27 @@
     /StructTreeRoot, /MarkInfo /Marked true, at least one /S /Sect heading structure element, and
     pdfuaid:part 2 in its XMP.
 
-    The PDF objects live in compressed object streams, so there is nothing to read raw: the
-    script decompresses each file with qpdf (`qpdf --decrypt --qdf --object-streams=disable`,
-    which also rewrites cross-stream objects as ordinary ones) and matches the decoded text.
-    There is no PDF parser in PowerShell; the qpdf QDF dump is the documented means of reading
-    these files as text, and the patterns are line-anchored against it. qpdf is required.
+    The PDF objects live in compressed object streams, so there is nothing to read raw. The
+    script reads the object graph as qpdf's own structured JSON (`qpdf --json=1
+    --json-key=objects --json-object=<id>:<gen>` for every object of the file, streams excluded)
+    and walks the decoded values, so a structure element written as a direct object inside its
+    parent's /K is counted like any other. The XMP packet, which is an XML document, is read from
+    a `qpdf --decrypt --qdf` dump of the file and parsed as XML. qpdf is required.
+
+    Nothing in the repository's automation runs this script: it is the manual half of the gate
+    pair, run by whoever produces report PDFs, who must install qpdf for it (the CI suite runs
+    without it). The configuration half is
+    scripts/modules/NeoIPC-Tools/Tests/ReportPdfStandards.Tests.ps1.
 
     PDFs are matched to reports by file name: the rendered document of the Reference Report,
     whatever the build names it inside the report's output directory, must be handed in under a
     name containing the directory's (so Reference-Report.pdf or Reference-Report.de.pdf is
-    accepted for the Reference Report). Every missing file fails the run: a green result always
-    means all five were inspected. The run also fails when the report table and the `reports/`
-    directories of the checkout holding this script disagree, so a report cannot join the tree on
-    one side of the gate only.
+    accepted for the Reference Report). Every PDF a report matches is inspected — a directory
+    holding the English and a localized render checks both — and every report must have at least
+    one, so a green result always means every declared report was inspected, all its renders
+    among them. The run also fails when the report table and the `reports/` directories of the
+    checkout holding this script disagree, so a report cannot join the tree on one side of the
+    gate only.
 
 .EXAMPLE
     pwsh scripts/Test-ReportPdfTagging.ps1 -RenderedDir tmp/renders
@@ -72,9 +80,11 @@ if (-not (Get-Command qpdf -ErrorAction Ignore)) {
     exit 1
 }
 
-# One row per report: whether it declares PDF/UA-2 next to a-4. No report declares ua-2 while the
-# caption package — which Quarto's own pandoc filters load into the reports' PDF renders — stays
-# recorded currently-incompatible with LaTeX tagging. The gate
+# One row per report: whether it declares PDF/UA-2 next to a-4. No report declares ua-2 while
+# packages its render loads stay outside the compatible column of the LaTeX Tagging Project's
+# status table (https://latex3.github.io/tagging-project/tagging-status/): caption and subcaption,
+# which Quarto's own pandoc filters load, and multirow, which the gt tables draw, are
+# currently-incompatible, and babel is unchecked. The gate
 # scripts/modules/NeoIPC-Tools/Tests/ReportPdfStandards.Tests.ps1 holds the configuration side.
 $reports = @(
     @{ Name = 'Partner-Certificate'; Ua2 = $false }
@@ -100,105 +110,212 @@ if ($drift) {
     exit 1
 }
 
+# One qpdf call serializes a thousand objects' worth of --json-object flags; the per-flag form
+# this qpdf build accepts (a comma-separated value selects nothing).
+$objectBatch = 1000
+
+function Get-PdfObjects {
+    # The whole object graph of one PDF as { "id gen R" -> decoded value }, streams excluded.
+    param([string] $PdfPath, [ref] $Problem)
+
+    $oi = (& qpdf --json=1 --json-key=objectinfo $PdfPath 2>$null) -join "`n"
+    if ($LASTEXITCODE -notin 0, 3) {
+        $Problem.Value = "qpdf found errors reading the object list (exit $LASTEXITCODE)"
+        return $null
+    }
+    $refs = @(($oi | ConvertFrom-Json -AsHashtable)['objectinfo'].Keys)
+    if (-not $refs.Count) {
+        $Problem.Value = 'qpdf listed no objects'
+        return $null
+    }
+    $objects = @{}
+    for ($i = 0; $i -lt $refs.Count; $i += $objectBatch) {
+        $batch = $refs[$i..([Math]::Min($i + $objectBatch - 1, $refs.Count - 1))]
+        $flags = foreach ($ref in $batch) {
+            $parts = $ref -split ' '
+            "--json-object=$($parts[0]):$($parts[1])"
+        }
+        $json = (& qpdf --json=1 --json-key=objects --json-stream-data=none @flags $PdfPath 2>$null) -join "`n"
+        if ($LASTEXITCODE -notin 0, 3) {
+            $Problem.Value = "qpdf found errors serializing objects (exit $LASTEXITCODE)"
+            return $null
+        }
+        foreach ($entry in ($json | ConvertFrom-Json -AsHashtable)['objects'].GetEnumerator()) {
+            $objects[$entry.Key] = $entry.Value
+        }
+    }
+    $objects
+}
+
+function Walk-Structure {
+    # Counts /S /Figure and /S /Sect structure elements and the /Alt entries beside them,
+    # descending into direct (inline) dictionaries and arrays so an element written inside a
+    # parent's /K is counted where a per-object scan would miss it.
+    param($Node, [ref] $Figures, [ref] $Sects, [ref] $Alts, [ref] $PathAlts)
+
+    if ($Node -is [System.Collections.IDictionary]) {
+        $type = if ($Node.Contains('/S')) { $Node['/S'] } else { $null }
+        if ($type -is [string]) {
+            if ($type -eq '/Figure') { $Figures.Value++ }
+            if ($type -eq '/Sect') { $Sects.Value++ }
+        }
+        if ($Node.Contains('/Alt') -and $Node['/Alt'] -is [string]) {
+            $Alts.Value++
+            # A written description ends in prose, so anything ending in an image file name is
+            # the engine's path fallback — a same-directory figure's bare file name included.
+            if ($Node['/Alt'] -match '(?i)\.(png|jpe?g|pdf)$') { $PathAlts.Value.Add($Node['/Alt']) }
+        }
+        foreach ($value in $Node.Values) { Walk-Structure $value -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
+    }
+    elseif ($Node -is [System.Collections.IEnumerable] -and $Node -isnot [string]) {
+        foreach ($item in $Node) { Walk-Structure $item -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
+    }
+}
+
+function Read-XmpPart {
+    # A schema property of the XMP packet by its namespace URI, element form first, attribute
+    # form second.
+    param([xml] $Xmp, [string] $LocalName, [string] $Namespace, [string] $AttributeName)
+
+    $elements = @($Xmp.DocumentElement.GetElementsByTagName($LocalName, $Namespace))
+    if ($elements.Count) { return $elements[0].InnerText.Trim() }
+    foreach ($description in $Xmp.GetElementsByTagName('Description')) {
+        $value = $description.GetAttribute($LocalName, $Namespace)
+        if ($value) { return $value.Trim() }
+        $value = $description.GetAttribute($AttributeName)
+        if ($value) { return $value.Trim() }
+    }
+    [string]::Empty
+}
+
+function Get-XmpStandardParts {
+    # The XMP packet is an XML document; qpdf's decrypted dump carries it verbatim, and it is
+    # read as the XML it is: the pdfaid and pdfuaid part properties with their schema namespaces.
+    param([string] $PdfPath, [ref] $Problem)
+
+    # qpdf exit 2 means errors and exit 1 a bad invocation; exit 3 is warnings only, and these
+    # renders' duplicated-key warnings leave the dump complete. Only 0 and 3 continue.
+    $dump = (& qpdf --decrypt --qdf --object-streams=disable $PdfPath - 2>$null) -join "`n"
+    if ($LASTEXITCODE -notin 0, 3) {
+        $Problem.Value = "qpdf found errors, so nothing usable was read (exit $LASTEXITCODE)"
+        return $null
+    }
+    $begin = $dump.IndexOf('<?xpacket begin')
+    $end = $dump.IndexOf('<?xpacket end')
+    if ($begin -lt 0 -or $end -lt 0) { return $null }
+    [xml] $xmp = $dump.Substring($begin, $dump.IndexOf('?>', $end) + 2 - $begin)
+    # XMP allows a schema property as an attribute or as an element; pdfmanagement writes the
+    # part properties as elements, but both forms are read.
+    $pdfaid = Read-XmpPart $xmp 'part' 'http://www.aiim.org/pdfa/ns/id/' 'pdfaid:part'
+    $pdfuaid = Read-XmpPart $xmp 'part' 'http://www.aiim.org/pdfua/ns/id/' 'pdfuaid:part'
+    @{ Pdfaid = $pdfaid; Pdfuaid = $pdfuaid }
+}
+
 $resolved = (Resolve-Path -LiteralPath $RenderedDir).Path
 $pdfs = Get-ChildItem -LiteralPath $resolved -File -Filter '*.pdf'
 $failures = [System.Collections.Generic.List[string]]::new()
 
 foreach ($report in $reports) {
-    $pdf = $pdfs | Where-Object Name -Like "*$($report.Name)*.pdf" | Select-Object -First 1
-    if (-not $pdf) {
+    $matched = @($pdfs | Where-Object Name -Like "*$($report.Name)*.pdf")
+    if (-not $matched.Count) {
         $failures.Add("$($report.Name): no rendered PDF found in $resolved")
         continue
     }
 
-    # qpdf exit 2 means errors, so it wrote nothing usable; exit 1 is reserved for how qpdf was
-    # invoked. Exit 3 means warnings only, and these renders' duplicated-key warnings leave the
-    # QDF stdout complete. Only 0 and 3 continue.
-    $dump = (& qpdf --decrypt --qdf --object-streams=disable $pdf.FullName -) -join "`n"
-    if ($LASTEXITCODE -ge 2 -and $LASTEXITCODE -ne 3) {
-        $failures.Add("$($pdf.Name): qpdf found errors, so nothing usable was read (exit $LASTEXITCODE)")
-        continue
-    }
+    foreach ($pdf in ($matched | Sort-Object Name)) {
+        $problem = $null
+        $objects = Get-PdfObjects -PdfPath $pdf.FullName -Problem ([ref] $problem)
+        if (-not $objects) {
+            $failures.Add("$($pdf.Name): $problem")
+            continue
+        }
+        $xmpProblem = $null
+        $xmp = Get-XmpStandardParts -PdfPath $pdf.FullName -Problem ([ref] $xmpProblem)
+        if ($null -ne $xmpProblem) {
+            $failures.Add("$($pdf.Name): $xmpProblem")
+            continue
+        }
 
-    $failuresBeforeFile = $failures.Count
-    $hasStruct = $dump -match '(?m)^  /StructTreeRoot '
-    # /MarkInfo may be inline or a reference; require /Marked true in whichever dictionary it
-    # names, wherever it sits in it — key order is unconstrained.
-    $markInfoInline = [regex]::Match($dump, '(?ms)^  /MarkInfo <<(.*?)>>')
-    $markInfoRef = [regex]::Match($dump, '(?m)^  /MarkInfo (\d+) 0 R')
-    $marked = $false
-    if ($markInfoInline.Success) {
-        $marked = $markInfoInline.Groups[1].Value -match '/Marked\s+true'
-    }
-    elseif ($markInfoRef.Success) {
-        $markInfoObj = [regex]::Match($dump, "(?ms)^\r?\n?$($markInfoRef.Groups[1].Value) 0 obj\b(.*?)\r?\nendobj\b")
-        $marked = $markInfoObj.Success -and $markInfoObj.Groups[1].Value -match '/Marked\s+true'
-    }
-    if ($report.Ua2) {
-        if (-not $hasStruct) {
-            $failures.Add("$($pdf.Name): declares ua-2 but has no /StructTreeRoot")
-        }
-        if (-not $markInfoInline.Success -and -not $markInfoRef.Success) {
-            $failures.Add("$($pdf.Name): declares ua-2 but has no /MarkInfo")
-        }
-        elseif (-not $marked) {
-            $failures.Add("$($pdf.Name): declares ua-2 but its /MarkInfo does not say /Marked true")
-        }
-        if ($dump -notmatch '(?m)^  /S /Sect$') {
-            $failures.Add("$($pdf.Name): declares ua-2 but carries no /S /Sect heading structure")
-        }
-    }
-    elseif ($hasStruct) {
-        $failures.Add("$($pdf.Name): declares a-4 alone but is a tagged PDF")
-    }
-    elseif ($marked) {
-        $failures.Add("$($pdf.Name): declares a-4 alone but marks its content /Marked true")
-    }
+        $failuresBeforeFile = $failures.Count
 
-    if ($dump -notmatch 'pdfaid:part>4') {
-        $failures.Add("$($pdf.Name): XMP does not declare pdfaid:part 4")
-    }
-    $hasUaId = $dump -match 'pdfuaid:part>\d'
-    if ($report.Ua2 -and $dump -notmatch 'pdfuaid:part>2') {
-        $failures.Add("$($pdf.Name): XMP does not declare pdfuaid:part 2")
-    }
-    if (-not $report.Ua2 -and $hasUaId) {
-        $failures.Add("$($pdf.Name): XMP declares a pdfuaid:part it does not conform to")
-    }
-
-    $figures = ([regex]::Matches($dump, '(?m)^  /S /Figure$')).Count
-    $alts = ([regex]::Matches($dump, '(?m)^  /Alt ')).Count
-    if ($figures -gt $alts) {
-        $failures.Add("$($pdf.Name): $figures Figure elements but only $alts /Alt entries")
-    }
-    # The tagging engine defaults a figure's /Alt to its file path when the figure carries no
-    # alt key. The decoded values come out of qpdf as UTF-16 hex strings; a written description
-    # ends in prose, so anything ending in an image file name is that fallback — including a
-    # same-directory figure's bare file name, which a path separator alone would miss.
-    $pathAlts = [regex]::Matches($dump, '(?mi)^  /Alt <feff([0-9a-f]{4})+>$') |
-        ForEach-Object {
-            $bytes = [byte[]]::new($_.Groups[1].Captures.Count * 2)
-            for ($i = 0; $i -lt $_.Groups[1].Captures.Count; $i++) {
-                $hi = [Convert]::ToByte($_.Groups[1].Captures[$i].Value.Substring(0, 2), 16)
-                $lo = [Convert]::ToByte($_.Groups[1].Captures[$i].Value.Substring(2, 2), 16)
-                $bytes[2 * $i] = $hi
-                $bytes[2 * $i + 1] = $lo
+        $catalogs = @($objects.Values | Where-Object {
+            $_ -is [System.Collections.IDictionary] -and $_.Contains('/Type') -and $_['/Type'] -eq '/Catalog'
+        })
+        $hasStruct = @($catalogs | Where-Object { $_.Contains('/StructTreeRoot') }).Count -gt 0
+        # /MarkInfo may sit inline or stand behind a reference; /Marked true must hold in
+        # whichever dictionary it names.
+        $marked = $false
+        $markInfoValue = $null
+        $catalogWithMarkInfo = @($catalogs | Where-Object { $_.Contains('/MarkInfo') })
+        if ($catalogWithMarkInfo.Count) {
+            $markInfoValue = $catalogWithMarkInfo[0]['/MarkInfo']
+            if ($markInfoValue -is [System.Collections.IDictionary]) {
+                $marked = $markInfoValue.Contains('/Marked') -and $markInfoValue['/Marked'] -eq $true
             }
-            [System.Text.Encoding]::BigEndianUnicode.GetString($bytes)
-        } |
-        Where-Object { $_ -match '\.(?:png|jpe?g|pdf)$' }
-    if ($pathAlts) {
-        $message = "$($pdf.Name): figure /Alt decodes to its image's file name or path ($($pathAlts -join ', '))"
-        if ($FailOnPathAlt) {
-            $failures.Add($message)
-        } else {
-            Write-Warning $message
+            elseif ($markInfoValue -is [string]) {
+                $referred = $objects[$markInfoValue]
+                if ($referred -is [System.Collections.IDictionary]) {
+                    $marked = $referred.Contains('/Marked') -and $referred['/Marked'] -eq $true
+                }
+            }
         }
-    }
+        $figures = 0
+        $sects = 0
+        $alts = 0
+        $pathAlts = [System.Collections.Generic.List[string]]::new()
+        foreach ($value in $objects.Values) {
+            Walk-Structure $value -Figures ([ref] $figures) -Sects ([ref] $sects) -Alts ([ref] $alts) -PathAlts ([ref] $pathAlts)
+        }
 
-    $verdict = if ($failures.Count -gt $failuresBeforeFile) { 'FAIL' } else { 'OK  ' }
-    Write-Host ("{0} {1}" -f $verdict, $pdf.Name) -NoNewline
-    Write-Host (" struct={0} figures={1} alts={2}" -f $hasStruct, $figures, $alts)
+        if ($report.Ua2) {
+            if (-not $hasStruct) {
+                $failures.Add("$($pdf.Name): declares ua-2 but has no /StructTreeRoot")
+            }
+            if ($null -eq $markInfoValue) {
+                $failures.Add("$($pdf.Name): declares ua-2 but has no /MarkInfo")
+            }
+            elseif (-not $marked) {
+                $failures.Add("$($pdf.Name): declares ua-2 but its /MarkInfo does not say /Marked true")
+            }
+            if ($sects -lt 1) {
+                $failures.Add("$($pdf.Name): declares ua-2 but carries no /S /Sect heading structure")
+            }
+        }
+        elseif ($hasStruct) {
+            $failures.Add("$($pdf.Name): declares a-4 alone but is a tagged PDF")
+        }
+        elseif ($marked) {
+            $failures.Add("$($pdf.Name): declares a-4 alone but marks its content /Marked true")
+        }
+
+        $pdfaid = if ($xmp) { $xmp.Pdfaid } else { [string]::Empty }
+        $pdfuaid = if ($xmp) { $xmp.Pdfuaid } else { [string]::Empty }
+        if ($pdfaid -ne '4') {
+            $failures.Add("$($pdf.Name): XMP does not declare pdfaid:part 4")
+        }
+        if ($report.Ua2 -and $pdfuaid -ne '2') {
+            $failures.Add("$($pdf.Name): XMP does not declare pdfuaid:part 2")
+        }
+        if (-not $report.Ua2 -and $pdfuaid) {
+            $failures.Add("$($pdf.Name): XMP declares a pdfuaid:part it does not conform to")
+        }
+
+        if ($figures -gt $alts) {
+            $failures.Add("$($pdf.Name): $figures Figure elements but only $alts /Alt entries")
+        }
+        if ($pathAlts.Count) {
+            $message = "$($pdf.Name): figure /Alt decodes to its image's file name or path ($($pathAlts -join ', '))"
+            if ($FailOnPathAlt) {
+                $failures.Add($message)
+            } else {
+                Write-Warning $message
+            }
+        }
+
+        $verdict = if ($failures.Count -gt $failuresBeforeFile) { 'FAIL' } else { 'OK  ' }
+        Write-Host ("{0} {1}" -f $verdict, $pdf.Name) -NoNewline
+        Write-Host (" struct={0} figures={1} alts={2}" -f $hasStruct, $figures, $alts)
+    }
 }
 
 if ($failures.Count) {

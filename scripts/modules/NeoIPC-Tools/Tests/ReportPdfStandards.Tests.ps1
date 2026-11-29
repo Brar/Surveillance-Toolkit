@@ -11,11 +11,14 @@
     Tagging Project's status table (https://latex3.github.io/tagging-project/tagging-status/)
     records scrartcl as incompatible with tagging — it emits every heading as ordinary paragraph
     text — and article as compatible, together with fancyhdr, float, placeins, geometry,
-    graphicx, fontspec and the table packages the reports draw. Quarto turns tagging on only for
-    a standard that requires tagged structure, so a ua-2 declaration belongs to the same change
-    as a verified ground for it; with the caption package — which Quarto's own pandoc filters
-    load into the reports' PDF renders — recorded currently-incompatible, no report declares ua-2
-    and all five hold archival a-4. This gate reads each report's declaration and the class that
+    graphicx, fontspec, booktabs, longtable, array, tabularx and colortbl. Not everything a
+    render loads is compatible, though: caption and subcaption, which Quarto's own pandoc
+    filters load into the reports' PDF renders, and multirow, which the gt tables draw, are
+    recorded currently-incompatible, and babel is recorded unchecked. Quarto turns tagging on
+    only for a standard that requires tagged structure, so a ua-2 declaration belongs to the
+    same change as a verified ground for it: every package the render loads recorded compatible
+    and a veraPDF run passed on the file. Until that change no report declares ua-2 and all
+    five hold archival a-4. This gate reads each report's declaration and the class that
     grounds it with powershell-yaml from the master configuration, where Quarto resolves the
     declaration into \DocumentMetadata and the class into the \documentclass line.
 
@@ -26,21 +29,23 @@
     What this holds:
       1. each report's `_quarto.yml` sets `documentclass: article` and declares its standard
          under `format: pdf:` — all five article, and each `[a-4]` alone;
-      2. no checked-in profile or local override sets `documentclass` or `pdf-standard` for a
-         report, since Quarto merges profiles into the master's configuration (mergeProfiles in
-         quarto-cli's src/project/project-profile.ts) and a language profile generated from
-         `_quarto-en.yml` inherits whatever its source holds;
-       3. nothing under `reports/` but `CHANGELOG.md` names KOMA-Script or its machinery — the
-          classes, `scrlayer-scrpage` and its layer and font commands, its `footsepline` class
-          option, `wrapfig` (incompatible with tagging and used nowhere), and the `\ihead` /
-          `\ifoot` / `\ofoot` / `\pagemark` furniture. `\cfoot` names scrlayer-scrpage and
-          fancyhdr alike, and bare `koma` is the German word for coma, so neither joins the
-          needles; a returning KOMA class or package answers to the rest;
-       4. the report table covers exactly the directories under `reports/` that hold a
-          `_quarto.yml`, so a new report cannot grow beside the gate ungated.
+      2. no checked-in profile, local override, or report document front matter sets
+         `documentclass` or `pdf-standard` for a report, since Quarto merges profiles into the
+         master's configuration (mergeProfiles in quarto-cli's src/project/project-profile.ts),
+         a language profile generated from `_quarto-en.yml` inherits whatever its source
+         holds, and a document's front matter is merged over the project configuration;
+      3. nothing under `reports/` but `CHANGELOG.md` names KOMA-Script or its machinery — the
+         classes, `scrlayer-scrpage` and its layer and font commands, its `footsepline` class
+         option, `wrapfig` (incompatible with tagging and used nowhere), and the `\ihead` /
+         `\ifoot` / `\ofoot` / `\pagemark` furniture. `\cfoot` names scrlayer-scrpage and
+         fancyhdr alike, and bare `koma` is the German word for coma, so neither joins the
+         needles; a returning KOMA class or package answers to the rest;
+      4. the report table covers exactly the directories under `reports/` that hold a
+         `_quarto.yml`, so a new report cannot grow beside the gate ungated.
 
     What this cannot see is whether a rendered PDF carries the tag tree the declaration asserts;
-    scripts/Test-ReportPdfTagging.ps1 inspects rendered files for that.
+    scripts/Test-ReportPdfTagging.ps1 inspects rendered files for that. It is the manual half
+    of the pair — no CI job runs it, and qpdf must be installed to run it.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportPdfStandards.Tests.ps1
@@ -93,6 +98,36 @@ Describe 'The <Name> declares the tagging-capable class and an honest PDF standa
                     if ($config.format.pdf.Contains($key)) { "$($file.Name): $key" }
                 }
             }
+        }
+        $offenders | Should -BeNullOrEmpty
+    }
+
+    It 'leaves documentclass and pdf-standard out of every document front matter' {
+        # Quarto merges a .qmd's front matter over the project configuration, so a document
+        # could undo what the master declares; the first delimited block is the front matter.
+        $offenders = foreach ($qmd in Get-ChildItem -LiteralPath (Join-Path $reportsDir $Name) -Filter '*.qmd' -File) {
+            $lines = @(Get-Content -LiteralPath $qmd.FullName)
+            if ($lines.Count -lt 2 -or $lines[0] -ne '---') { continue }
+            $close = 1..($lines.Count - 1) | Where-Object { $lines[$_] -eq '---' } | Select-Object -First 1
+            if (-not $close) { continue }
+            $front = ($lines[1..($close - 1)] -join "`n")
+            if (-not $front.Trim()) { continue }
+            $fm = $front | ConvertFrom-Yaml
+            if ($fm -isnot [System.Collections.IDictionary]) { continue }
+            $keys = foreach ($key in 'documentclass', 'pdf-standard') {
+                if ($fm.Contains($key)) { "top-level $key" }
+            }
+            $pdf = $null
+            if ($fm.Contains('format') -and $fm['format'] -is [System.Collections.IDictionary] -and
+                    $fm['format'].Contains('pdf') -and $fm['format']['pdf'] -is [System.Collections.IDictionary]) {
+                $pdf = $fm['format']['pdf']
+            }
+            if ($pdf) {
+                foreach ($key in 'documentclass', 'pdf-standard') {
+                    if ($pdf.Contains($key)) { $keys += 'format.pdf.{0}' -f $key }
+                }
+            }
+            foreach ($key in $keys) { "$($qmd.Name): $key" }
         }
         $offenders | Should -BeNullOrEmpty
     }
