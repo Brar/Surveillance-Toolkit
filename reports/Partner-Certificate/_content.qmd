@@ -13,7 +13,7 @@ cat(
   # language's glossary reaches the reports only once that whole catalogue is
   # 80 % translated, and the certificate's translations would otherwise wait
   # on it.
-  paste0("\\renewcommand{\\CertFooterText}{", sR$content[1], "}"),
+  paste0("\\renewcommand{\\CertFooterText}{", escape_latex(sR$content[1]), "}"),
   "\\selectlanguage{british}",
   "",
   "\\begin{center}",
@@ -62,20 +62,21 @@ cat(
   # first, and narrowed to the block width when it would overflow — a raster that carries no
   # dpi is laid out at 72.27 dots per inch, which a scanned signature would overshoot.
   "\\newsavebox{\\SigBox}",
-  paste0("\\sbox{\\SigBox}{\\includegraphics[alt={", gsub('[{}]', '', sR$signature_alt),
+  paste0("\\sbox{\\SigBox}{\\includegraphics[alt={", escape_latex(sR$signature_alt),
          "}]{" , data$signatureImagePath, "}}"),
   paste0("\\ifdim\\wd\\SigBox>10cm\\relax\\sbox{\\SigBox}{\\includegraphics[width=10cm,",
-         "keepaspectratio,alt={", gsub('[{}]', '', sR$signature_alt), "}]{"
+         "keepaspectratio,alt={", escape_latex(sR$signature_alt), "}]{"
          , data$signatureImagePath, "}}\\fi"),
   "\\begin{textblock*}{10cm}(12cm,\\dimexpr 26cm-\\ht\\SigBox-0.2cm\\relax)",
   "\\usebox{\\SigBox}",
   "\\end{textblock*}",
   "\\begin{textblock*}{10cm}(12cm,26cm)",
-  paste0(data$signatory,"\\\\"),
-  paste0(sR$content[6],"\\\\"),
+  paste0(escape_latex(data$signatory),"\\\\"),
+  paste0(escape_latex(sR$content[6]),"\\\\"),
   "\\end{textblock*}",
   "\\begin{textblock*}{10cm}(2.5cm,26cm)",
-  paste(sR$content[7], format(Sys.Date(), format = "%x")),
+  paste(escape_latex(sR$content[7]),
+        escape_latex(format(Sys.Date(), format = "%x"))),
   "\\end{textblock*}",
   sep = "\n"
 )

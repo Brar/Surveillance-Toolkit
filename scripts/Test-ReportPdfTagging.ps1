@@ -32,7 +32,7 @@
 
     The PDF objects live in compressed object streams, so there is nothing to read raw. The
     script reads the object graph as qpdf's own structured JSON (`qpdf --json=1
-    --json-key=objects --json-object=<id>:<gen>` for every object of the file, streams excluded)
+    --json-key=objects --json-object=<id>,<gen>` for every object of the file, streams excluded)
     and walks the decoded values, so a structure element written as a direct object inside its
     parent's /K is counted like any other. The XMP packet, which is an XML document, is read from
     a `qpdf --decrypt --qdf` dump of the file and parsed as XML. qpdf is required.

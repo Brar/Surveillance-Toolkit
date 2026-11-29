@@ -41,7 +41,11 @@
          fancyhdr alike, and bare `koma` is the German word for coma, so neither joins the
          needles; a returning KOMA class or package answers to the rest;
       4. the report table covers exactly the directories under `reports/` that hold a
-         `_quarto.yml`, so a new report cannot grow beside the gate ungated.
+         `_quarto.yml`, so a new report cannot grow beside the gate ungated;
+      5. each report's preamble carries the plain class hooks that keep the title,
+         sectioning headings, and description labels in the sans family and bold, and
+         every report that prints footer text carries the slanted shape — the look the
+         reports measured before the move to this class, held so it cannot drift.
 
     What this cannot see is whether a rendered PDF carries the tag tree the declaration asserts;
     scripts/Test-ReportPdfTagging.ps1 inspects rendered files for that. It is the manual half
@@ -53,11 +57,16 @@
 
 BeforeDiscovery {
     $reports = @(
-        @{ Name = 'Partner-Certificate'; PdfStandard = @('a-4') }
-        @{ Name = 'Partner-Report'; PdfStandard = @('a-4') }
-        @{ Name = 'Patient-Data-Report'; PdfStandard = @('a-4') }
-        @{ Name = 'Reference-Report'; PdfStandard = @('a-4') }
-        @{ Name = 'Validation-Report'; PdfStandard = @('a-4') }
+        @{ Name = 'Partner-Certificate'; PdfStandard = @('a-4'); SlantedFooter = $true
+           FooterMacro = '\CertFooterText' }
+        @{ Name = 'Partner-Report'; PdfStandard = @('a-4'); SlantedFooter = $true
+           FooterMacro = '\FooterText' }
+        @{ Name = 'Patient-Data-Report'; PdfStandard = @('a-4'); SlantedFooter = $false
+           FooterMacro = '' }
+        @{ Name = 'Reference-Report'; PdfStandard = @('a-4'); SlantedFooter = $true
+           FooterMacro = '\FooterText' }
+        @{ Name = 'Validation-Report'; PdfStandard = @('a-4'); SlantedFooter = $false
+           FooterMacro = '' }
     )
 }
 
@@ -130,6 +139,63 @@ Describe 'The <Name> declares the tagging-capable class and an honest PDF standa
             foreach ($key in $keys) { "$($qmd.Name): $key" }
         }
         $offenders | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the title, headings, and description labels in the sans family and bold' {
+        # The class the reports come from set these in the sans family and bold; measured
+        # on PDFs of the two routes for one document, that is Latin Modern Sans Bold at
+        # 20.66 pt for the title, 14.35 pt and 11.96 pt for the first two heading levels,
+        # and 9.96 pt for a description label. The plain class hooks reproducing that are
+        # part of the configuration, so the look cannot drift back silently.
+        $config = Get-Content -Raw -LiteralPath (Join-Path (Join-Path $reportsDir $Name) '_quarto.yml') |
+            ConvertFrom-Yaml
+        $header = ''
+        $included = $config.format.pdf.'include-in-header'
+        if ($included -is [System.Collections.IDictionary]) { $header = [string]$included.text }
+        $header | Should -Not -BeNullOrEmpty
+        $header.Contains('\renewcommand\section{\@startsection{section}') | Should -BeTrue
+        $header.Contains('\renewcommand\subsection{\@startsection{subsection}') | Should -BeTrue
+        $header.Contains('\renewcommand\subsubsection{\@startsection{subsubsection}') | Should -BeTrue
+        $header.Contains('\normalfont\Large\bfseries\sffamily') | Should -BeTrue
+        $header.Contains('\normalfont\large\bfseries\sffamily') | Should -BeTrue
+        $header.Contains('\normalfont\normalsize\bfseries\sffamily') | Should -BeTrue
+        $header.Contains('\descriptionlabel[1]{\hspace\labelsep\normalfont\bfseries\sffamily #1}') |
+            Should -BeTrue
+        $header.Contains('\sffamily\bfseries\huge #1') | Should -BeTrue
+    }
+
+    It 'sets the running footer to the shape the earlier route had it in' {
+        # The footer text measured slanted and the page number upright on the earlier
+        # route's PDFs; a slanted shape therefore belongs wherever the report prints
+        # footer text, in both page styles, and nowhere a bare page number stands
+        # alone. The shape is asserted on the text macro itself, so a slant moved to
+        # another slot cannot satisfy it.
+        $config = Get-Content -Raw -LiteralPath (Join-Path (Join-Path $reportsDir $Name) '_quarto.yml') |
+            ConvertFrom-Yaml
+        $header = ''
+        $included = $config.format.pdf.'include-in-header'
+        if ($included -is [System.Collections.IDictionary]) { $header = [string]$included.text }
+        $header | Should -Not -BeNullOrEmpty
+        if ($SlantedFooter) {
+            # Slanted on both page styles, and on the footer text itself: an earlier
+            # presence-only reading passed with the shape nowhere on the footer text.
+            $slanted = ([regex]::Matches($header, [regex]::Escape('\slshape' + $FooterMacro))).Count
+            $slanted | Should -Be 2
+        }
+        else {
+            $header.Contains('\slshape') | Should -BeFalse
+        }
+    }
+}
+
+Describe 'The Partner Certificate typesets its translated signature alt text safely' {
+    It 'escapes it for LaTeX instead of only dropping the braces' {
+        # A translation may hold any character LaTeX reserves; dropped braces leave a
+        # percent sign commenting out the rest of the line and an ampersand ending a
+        # cell, so the text goes through escape_latex(), the repository's own helper.
+        $content = Get-Content -Raw -LiteralPath (Join-Path (Join-Path $reportsDir 'Partner-Certificate') '_content.qmd')
+        $content.Contains('escape_latex(sR$signature_alt)') | Should -BeTrue
+        $content.Contains("gsub('[{}]', '', sR" + '$signature_alt)') | Should -BeFalse
     }
 }
 
