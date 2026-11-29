@@ -790,10 +790,10 @@ An infection whose first symptoms occur within 72 hours after birth is not recor
 module. Rules 29, 33, and 37 flag a BSI, pneumonia, or NEC on days 1 to 3 of life, the day of
 birth as day 1. An infection dated before the stay's first day derives a day of life below the
 admission's own; with a type-3 admission's recorded day of life, that derived day can still fall on
-days 1 to 3, so only the rules' date filter excludes such an infection and leaves it to rules 12 to
-14, which report the event's date outside the enrolment window where the stay carries its
-surveillance-end event. The data model has calendar days, not hours, so this is the closest
-reading, and an infant born late in the day reaches day 4 well before 72 hours have passed. The
+days 1 to 3, so only the rules' date filter excludes such an infection and leaves it to rules
+12 to 14, which report the event's date outside the enrolment window. The data model has
+calendar days, not hours, so this is the closest reading, and an infant born late in the day
+reaches day 4 well before 72 hours have passed. The
 rules derive that day — the day of life recorded on the admission form, type 1 and 2 admissions
 and an admission without a type recording day 1 and type 3 its recorded value, advanced by the
 days from the admission in the enrolment to the infection date — instead of reading the day stored

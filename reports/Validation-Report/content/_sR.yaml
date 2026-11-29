@@ -373,8 +373,9 @@ problems:
     # `{enrolledAt}` is replaced by the admission date in the enrolment, `{admOccurredAt}` by the
     # admission date on the admission form, `{endOccurredAt}` by the surveillance end date, and
     # `{bsiOccurredAt}` by the date of the sepsis form, each a date in the date format of the
-    # report's language; `{admOccurredAt}` and `{endOccurredAt}` are the wording for a missing value
-    # ("not available") where that form has no date. Keep all four as written.
+    # report's language; `{endOccurredAt}` is the wording for a missing value ("not available")
+    # for an enrolment without a surveillance end date, the usual case while the stay is still
+    # under surveillance. Keep all four as written.
     description: >-
       The patient record contains a sepsis form with an infection date that
       is not within the time frame of a documented enrolment (admission date
@@ -392,8 +393,9 @@ problems:
     # `{enrolledAt}` is replaced by the admission date in the enrolment, `{admOccurredAt}` by the
     # admission date on the admission form, `{endOccurredAt}` by the surveillance end date, and
     # `{necOccurredAt}` by the date of the necrotizing enterocolitis form, each a date in the date
-    # format of the report's language; `{admOccurredAt}` and `{endOccurredAt}` are the wording for a
-    # missing value ("not available") where that form has no date. Keep all four as written.
+    # format of the report's language; `{endOccurredAt}` is the wording for a missing value
+    # ("not available") for an enrolment without a surveillance end date, the usual case while
+    # the stay is still under surveillance. Keep all four as written.
     description: >-
       The patient record contains a necrotizing enterocolitis form with an
       infection date that is not within the time frame of a documented
@@ -412,8 +414,9 @@ problems:
     # `{enrolledAt}` is replaced by the admission date in the enrolment, `{admOccurredAt}` by the
     # admission date on the admission form, `{endOccurredAt}` by the surveillance end date, and
     # `{hapOccurredAt}` by the date of the pneumonia form, each a date in the date format of the
-    # report's language; `{admOccurredAt}` and `{endOccurredAt}` are the wording for a missing value
-    # ("not available") where that form has no date. Keep all four as written.
+    # report's language; `{endOccurredAt}` is the wording for a missing value ("not available")
+    # for an enrolment without a surveillance end date, the usual case while the stay is still
+    # under surveillance. Keep all four as written.
     description: >-
       The patient record contains a pneumonia form with an infection date
       that is not within the time frame of a documented enrolment (admission
@@ -431,8 +434,9 @@ problems:
     # `{enrolledAt}` is replaced by the admission date in the enrolment, `{admOccurredAt}` by the
     # admission date on the admission form, `{endOccurredAt}` by the surveillance end date, and
     # `{proOccurredAt}` by the date of the surgical procedure form, each a date in the date format
-    # of the report's language; `{admOccurredAt}` and `{endOccurredAt}` are the wording for a
-    # missing value ("not available") where that form has no date. Keep all four as written.
+    # of the report's language; `{endOccurredAt}` is the wording for a missing value
+    # ("not available") for an enrolment without a surveillance end date, the usual case while
+    # the stay is still under surveillance. Keep all four as written.
     description: >-
       The patient record contains a surgical procedure form with a procedure
       date that is not within the time frame of a documented enrolment
