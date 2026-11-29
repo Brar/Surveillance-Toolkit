@@ -938,7 +938,11 @@ jobs:
               # string resources with their YAML handlers and loads the Validation Report's formatter
               # from its .qmd chunks with knitr; the formatter builds its tables with tibble and dplyr,
               # the income-class labels are looked up with purrr, and the validation exception list's
-              # upload time is read with lubridate, as the reporting image installs it. gt is what
+              # upload time is read with lubridate, as the reporting image installs it.
+              # jsonlite joins the list for the builder tests and Get-NeoIPCReferenceDatasetDepartmentCount,
+              # which count contributing departments by decoding a serialized dataset with
+              # jsonlite::unserializeJSON, and write their fixtures with jsonlite::serializeJSON.
+              # gt is what
               # formats the reports' tables, and the decimal-mark gate reads gt's own output: it
               # has no Ubuntu package, so it comes from CRAN's sources with its own dependencies,
               # not its Suggests, several of which build against system libraries this runner does
@@ -960,7 +964,7 @@ jobs:
                 sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev \
                   libxml2-dev libcurl4-openssl-dev \
                   r-cran-glue r-cran-yaml r-cran-stringr \
-                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate
+                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate r-cran-jsonlite
                 mkdir -p "$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
                 Rscript - <<'EOF'
                 options(warn = 2)
@@ -980,7 +984,7 @@ jobs:
                 }
                 stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
                 EOF
-                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
+                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "jsonlite", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
             - name: Provision and test NeoIPC-Tools
               shell: pwsh
