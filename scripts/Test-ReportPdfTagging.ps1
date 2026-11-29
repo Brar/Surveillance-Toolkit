@@ -110,8 +110,8 @@ if ($drift) {
     exit 1
 }
 
-# One qpdf call serializes a thousand objects' worth of --json-object flags; the per-flag form
-# this qpdf build accepts (a comma-separated value selects nothing).
+# One qpdf call serializes a thousand objects: qpdf's object selector takes 'obj,gen' behind
+# each --json-object flag, so one flag rides per object and a thousand flags go in one call.
 $objectBatch = 1000
 
 function Get-PdfObjects {
@@ -133,7 +133,7 @@ function Get-PdfObjects {
         $batch = $refs[$i..([Math]::Min($i + $objectBatch - 1, $refs.Count - 1))]
         $flags = foreach ($ref in $batch) {
             $parts = $ref -split ' '
-            "--json-object=$($parts[0]):$($parts[1])"
+            "--json-object=$($parts[0]),$($parts[1])"
         }
         $json = (& qpdf --json=1 --json-key=objects --json-stream-data=none @flags $PdfPath 2>$null) -join "`n"
         if ($LASTEXITCODE -notin 0, 3) {
@@ -193,8 +193,8 @@ function Get-XmpStandardParts {
     # read as the XML it is: the pdfaid and pdfuaid part properties with their schema namespaces.
     param([string] $PdfPath, [ref] $Problem)
 
-    # qpdf exit 2 means errors and exit 1 a bad invocation; exit 3 is warnings only, and these
-    # renders' duplicated-key warnings leave the dump complete. Only 0 and 3 continue.
+    # qpdf exits 2 when it finds errors, a bad invocation included, and 3 on warnings alone;
+    # these renders' duplicated-key warnings leave the dump complete. Only 0 and 3 continue.
     $dump = (& qpdf --decrypt --qdf --object-streams=disable $PdfPath - 2>$null) -join "`n"
     if ($LASTEXITCODE -notin 0, 3) {
         $Problem.Value = "qpdf found errors, so nothing usable was read (exit $LASTEXITCODE)"
