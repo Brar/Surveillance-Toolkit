@@ -147,7 +147,7 @@ function Get-PdfObjects {
     $objects
 }
 
-function Walk-Structure {
+function Trace-StructureNode {
     # Counts /S /Figure and /S /Sect structure elements and the /Alt entries beside them,
     # descending into direct (inline) dictionaries and arrays so an element written inside a
     # parent's /K is counted where a per-object scan would miss it.
@@ -165,10 +165,10 @@ function Walk-Structure {
             # the engine's path fallback — a same-directory figure's bare file name included.
             if ($Node['/Alt'] -match '(?i)\.(png|jpe?g|pdf)$') { $PathAlts.Value.Add($Node['/Alt']) }
         }
-        foreach ($value in $Node.Values) { Walk-Structure $value -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
+        foreach ($value in $Node.Values) { Trace-StructureNode $value -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
     }
     elseif ($Node -is [System.Collections.IEnumerable] -and $Node -isnot [string]) {
-        foreach ($item in $Node) { Walk-Structure $item -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
+        foreach ($item in $Node) { Trace-StructureNode $item -Figures $Figures -Sects $Sects -Alts $Alts -PathAlts $PathAlts }
     }
 }
 
@@ -264,7 +264,7 @@ foreach ($report in $reports) {
         $alts = 0
         $pathAlts = [System.Collections.Generic.List[string]]::new()
         foreach ($value in $objects.Values) {
-            Walk-Structure $value -Figures ([ref] $figures) -Sects ([ref] $sects) -Alts ([ref] $alts) -PathAlts ([ref] $pathAlts)
+            Trace-StructureNode $value -Figures ([ref] $figures) -Sects ([ref] $sects) -Alts ([ref] $alts) -PathAlts ([ref] $pathAlts)
         }
 
         if ($report.Ua2) {
