@@ -32,7 +32,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   infants with at least one among them; each count's sentence agrees with it,
   so one infection and one patient read in the singular. The patients with at
   least one stand in a slot of the calculated datasets; a dataset saved before
-  the slot ends the sentence at the infections.
+  the slot ends the sentence at the infections. A dataset that carries no
+  severe-infection count stops the render rather than prints an opening
+  without its figure.
 - The infectious-agent section of both reports opens with the recorded agents
   and the confirmed infections they stand in, agreeing with both counts, and
   gives, per infection type, the infections with an infectious agent recorded
@@ -40,12 +42,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical site infection how many of the type's infections were tested; the
   pooled detection share, which followed each department's mix of infection
   types, is gone, and a type the dataset lacks or that has no infections
-  leaves its clause out.
+  leaves its clause out. Counts the dataset does not carry, or that contradict
+  each other, stop the render rather than print an opening without its
+  figures.
 - The prose of both reports takes its decimal mark from gt's own formatter for
   the report language and territory, the mark the tables print: the comma
-  French, Turkish, Afrikaans, and Ukrainian take and the dot Spanish (Mexico)
-  take arrive where a fixed language list had missed them, and a render
-  without gt falls back to that list and says so.
+  that French, Turkish, Afrikaans, and Ukrainian take and the dot that
+  Spanish (Mexico) takes arrive where a fixed language list had missed them; the mark is read
+  where the report locale is built, and a render without gt stops there. The
+  formatted decimals of the dataset resources — the average surveillance
+  period and the surgery measures — print at the same mark.
 - Where the calculated datasets carry them, the incidence density table grows
   the kinds rows beneath primary sepsis/bloodstream infection and beneath
   necrotizing enterocolitis: laboratory-confirmed bloodstream infection with

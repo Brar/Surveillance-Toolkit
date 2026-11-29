@@ -54,9 +54,9 @@ agent-type-clauses:
 # infection or a secondary bloodstream infection following it."). The code
 # selects the form: _infections_one agrees with one confirmed infection and
 # _infections_one_agents_one with one agent recorded in one confirmed
-# infection; every agent belongs to one infection, so the agent count never
-# falls below the infection count and no other form is needed. English takes
-# the plural at zero.
+# infection; the agents count records each confirmed infection under each of
+# the agents it names, so it never falls below the infection count and no
+# other form is needed. English takes the plural at zero.
 infectious_agents_recorded: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
 infectious_agents_recorded_infections_one: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection"
 infectious_agents_recorded_infections_one_agents_one: "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection"

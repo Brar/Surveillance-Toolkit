@@ -33,9 +33,9 @@
 #>
 
 BeforeDiscovery {
-    # Whether R can load gt, which only the decimal-mark derivation needs. CI
-    # installs no gt, as the tests that read gt's output are the container
-    # repository's; the gate's R half still runs there.
+    # Whether R can load gt, which the decimal-mark reads need: the metadata
+    # job installs gt, so this gate's R half runs there on every push; where a
+    # local R has no gt, the reads that need gt skip.
     $rscriptPath = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
     $hasGt = [bool]$rscriptPath -and
         ((& $rscriptPath --vanilla -e 'cat(requireNamespace("gt", quietly = TRUE))' 2>$null) -eq 'TRUE')
@@ -131,7 +131,7 @@ counts <- list(n_departments = 7L, n_patients = 100L, n_enrollments = 120L,
                n_patients_with_severe_infection = 25L)
 sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
            not_available = "n/a", unit_separator = " ", percent_symbol = "%",
-           digit_group_separator = " ")
+           digit_group_separator = " ", decimal_mark = ".")
 out <- format_dataset_resources(list(), counts, sR)
 without <- format_dataset_resources(
   list(), counts[names(counts) != "n_patients_with_severe_infection"], sR)
@@ -143,40 +143,85 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $out | Should -MatchExactly '\bPASS\b' -Because 'the opening gives counts, the mean of infections per patient has no time base, and a dataset without the slot leaves the field out'
         }
 
-        It 'derives the decimal mark from gt for the shipped languages and es-MX' -Skip:(-not $hasGt) {
-            # The prose must carry the mark the gt tables print for the same
-            # locale, territories included: French, Turkish, Afrikaans, and
-            # Ukrainian print a comma gt knows and a fixed language list
-            # missed, and Spanish (Mexico) prints the dot its list gave Spain.
+        It 'the setups take the decimal mark from gt through table_decimal_mark' -Skip:(-not $hasGt) {
+            # The mark is read once, where the report's gt locale is already at
+            # hand, through the very formatter that prints the tables, so prose
+            # and tables agree for every language and territory: French, Turkish,
+            # Afrikaans, and Ukrainian print the comma gt knows and a fixed
+            # language list missed, Spanish (Mexico) prints the dot Spain does
+            # not, and English and Nepali print the dot. Nepali and English are
+            # in the list because the metadata job now installs gt and the gate
+            # runs there on every push.
             $body = @'
-langs <- c("af", "de", "el", "es", "et", "fr", "it", "tr", "uk")
+langs <- c("af", "de", "el", "es", "et", "fr", "it", "tr", "uk", "ne", "en")
 expected <- c("af" = ",", "de" = ",", "el" = ",", "es" = ",", "et" = ",",
-              "fr" = ",", "it" = ",", "tr" = ",", "uk" = ",")
+              "fr" = ",", "it" = ",", "tr" = ",", "uk" = ",", "ne" = ".", "en" = ".")
 gtmark <- function(locale) substr(gt::vec_fmt_number(0.5, decimals = 1, locale = locale), 2, 2)
-# get_string_resources takes the parsed locale as its argument and reads the
-# same-named object from the global environment, as the report setups set it.
-mark_for <- function(language, territory) {
-  localeObj <<- list(language = language, territory = territory)
-  get_string_resources(localeObj)$decimal_mark
-}
-got <- vapply(langs, \(l) mark_for(l, NULL), character(1))
-mx <- mark_for("es", "MX")
+got <- vapply(langs, \(l) table_decimal_mark(l), character(1))
+mx <- table_decimal_mark("es-MX")
+unknown <- tryCatch({ table_decimal_mark("xx"); "printed anyway" },
+                    error = function(e) if (grepl("xx", conditionMessage(e))) "refused" else conditionMessage(e))
 ok <- all(got == expected[langs]) &&
       all(got == vapply(langs, gtmark, character(1))) &&
-      mx == gtmark("es-MX") && mx == "."
-cat(if (ok) "PASS" else paste("FAIL:", paste(langs, got, collapse = " "), "es-MX:", mx), "\n")
+      mx == gtmark("es-MX") && mx == "." && identical(unknown, "refused")
+cat(if (ok) "PASS" else paste("FAIL:", paste(langs, got, collapse = " "), "es-MX:", mx, "xx:", unknown), "\n")
 '@
-            $body = "setwd('{REPORT}')`n" + $body
-            $body = $body.Replace('{REPORT}', (($reportsDir -replace '\\', '/') + '/Partner-Report'))
-            $out = Invoke-RSnippet -Guard @('get_string_resources') -Body $body
-            $out | Should -MatchExactly '\bPASS\b' -Because 'the prose decimal mark is the one gt prints for the report locale, every language and territory alike'
+            $out = Invoke-RSnippet -Guard @('table_decimal_mark') -Body $body
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the prose decimal mark is the one gt prints for the report locale, every language and territory alike, and an unknown locale is refused'
         }
 
-        It 'the openings agree with one infection, one agent, and every stored shape of the counts' {
+        It 'the reader stays silent and the mark is read where the locale is set' {
+            # get_string_resources serves all five reports and the tests of the
+            # string resources, including jobs that install R without gt; a
+            # warning there lands ahead of the text those tests compare. Both
+            # setups load gt before calling the reader, so the mark is read
+            # once instead, for the very locale the setup hands gt, and the
+            # render stops where gt is absent or does not know that locale.
+            $helpersText = Get-ReportSource 'common/helpers.R'
+            $helpersText | Should -Not -Match 'sR\$decimal_mark <-' -Because 'the reader builds no mark, so it warns no caller whose gt is absent'
+            $helpersText | Should -Not -Match 'fixed list of five languages' -Because 'no fallback list belongs in the reader: a mark it guessed could contradict the tables'
+            $helpersText | Should -Match 'table_decimal_mark <- function' -Because 'one function takes the gt locale and returns the mark'
+            $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?requireNamespace\("gt"' -Because 'the function names gt as absent when it refuses'
+            $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?rlang::abort\(' -Because 'absence or an unknown locale stops the render where no fallback would quietly print the wrong mark'
+            $helpersText | Should -Match 'Fewer infectious agents' -Because 'a stored dataset whose agent count falls below its infection count stops the render instead of printing a sentence that contradicts itself'
+            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+                Get-ReportSource $file |
+                    Should -Match 'options\([^\r\n]*gt\.locale[^\r\n]*locale_gt\)[\s\S]{0,400}?sR <- get_string_resources\(localeObj\)[\s\S]{0,400}?sR\$decimal_mark <- table_decimal_mark\(locale_gt\)' -Because "$file reads the mark once, for the very locale it hands gt"
+            }
+        }
+
+        It 'the average surveillance period prints at the mark the shares use' {
+            # The opening gives the period beside the shares, which the resources
+            # format at the locale's mark; format() alone follows options(OutDec),
+            # so a German opening printed "12.5 days" beside "100,0 %".
+            $out = Invoke-RSnippet -Guard @('format_dataset_resources') -Body @'
+counts <- list(n_departments = 7L, n_patients = 32L, n_enrollments = 40L,
+               n_patient_days = 400L, n_severe_infections = 30L,
+               n_surgical_departments = 4L, n_surgical_procedures = 5L,
+               n_surgical_patients = 2L)
+sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
+           not_available = "n/a", unit_separator = " ", percent_symbol = "%",
+           digit_group_separator = " ", decimal_mark = ",")
+out <- format_dataset_resources(list(), counts, sR)
+plain <- format_dataset_resources(list(), counts, modifyList(sR, list(decimal_mark = ".")))
+ok <- identical(out$averageSurveillancePeriod, "12,5") &&
+      identical(plain$averageSurveillancePeriod, "12.5") &&
+      identical(out$numberOfSurgicalProceduresPerPatient, "2,5") &&
+      startsWith(out$proportionOfSurgicalDepartments, "57,1")
+cat(if (ok) "PASS" else paste("FAIL:", out$averageSurveillancePeriod, out$numberOfSurgicalProceduresPerPatient, out$proportionOfSurgicalDepartments), "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the decimals the dataset resources format print at the resources'' decimal mark, the dot where the mark is the dot'
+        }
+
+        It 'the openings agree with one infection and one agent and stop on counts they cannot print' {
             # A stored dataset hands the selection one number, no number, or a
-            # missing value; only the single number one takes the singular,
-            # the missing values must not abort the render at the comparison,
-            # and a missing figure reads as the resources' own stand-in.
+            # missing value; only the single number one takes the singular. The
+            # other shapes carry no figure to interpolate: a report without its
+            # primary figure should not go out, so the render stops naming the
+            # count it lacks. The same holds where the stored agent count falls
+            # below the infections the agents stand in — each confirmed
+            # infection is recorded under each of the agents it names, so the
+            # agents count cannot be the smaller of the two.
             $out = Invoke-RSnippet -Guard @('is_count_one', 'severe_infections_clause',
                                             'infectious_agents_opening') -Body @'
 sR <- list(
@@ -184,31 +229,40 @@ sR <- list(
   nosocomial_severe_infections_clause_one = "{count} severe infection was recorded",
   infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
   infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
-  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection",
-  not_available = "Not available.")
-got <- c(
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection")
+plain <- c(
   as.character(severe_infections_clause(1, "1", sR)),
   as.character(severe_infections_clause(2, "2", sR)),
   as.character(severe_infections_clause(0, "0", sR)),
-  as.character(severe_infections_clause(NULL, character(0), sR)),
-  as.character(severe_infections_clause(NA, "NA", sR)),
   as.character(infectious_agents_opening(3, 1, "3", "1", sR)),
   as.character(infectious_agents_opening(1, 1, "1", "1", sR)),
-  as.character(infectious_agents_opening(3, 2, "3", "2", sR)),
-  as.character(infectious_agents_opening(NULL, NULL, character(0), character(0), sR)))
-want <- c(
+  as.character(infectious_agents_opening(3, 2, "3", "2", sR)))
+wanted <- c(
   "1 severe infection was recorded",
   "2 severe infections were recorded",
   "0 severe infections were recorded",
-  "Not available. severe infections were recorded",
-  "NA severe infections were recorded",
   "3 infectious agents were recorded in 1 microbiologically confirmed infection",
   "1 infectious agent was recorded in 1 microbiologically confirmed infection",
-  "3 infectious agents were recorded in 2 microbiologically confirmed infections",
-  "Not available. infectious agents were recorded in Not available. microbiologically confirmed infections")
-cat(if (identical(got, want)) "PASS" else paste("FAIL:", paste(got, collapse = " / ")), "\n")
+  "3 infectious agents were recorded in 2 microbiologically confirmed infections")
+stops <- c(
+  tryCatch({ severe_infections_clause(1, character(0), sR); FALSE },
+           error = function(e) grepl("severe infection", conditionMessage(e))),
+  tryCatch({ severe_infections_clause(NULL, character(0), sR); FALSE },
+           error = function(e) grepl("severe infection", conditionMessage(e))),
+  tryCatch({ severe_infections_clause(NA, "NA", sR); FALSE },
+           error = function(e) grepl("severe infection", conditionMessage(e))),
+  tryCatch({ infectious_agents_opening(NULL, 2, character(0), "2", sR); FALSE },
+           error = function(e) grepl("infectious agent", conditionMessage(e))),
+  tryCatch({ infectious_agents_opening(2, NULL, "2", character(0), sR); FALSE },
+           error = function(e) grepl("infection", conditionMessage(e))),
+  tryCatch({ infectious_agents_opening(NA, NA, "NA", "NA", sR); FALSE },
+           error = function(e) grepl("infectious agent", conditionMessage(e))),
+  tryCatch({ infectious_agents_opening(1, 2, "1", "2", sR); FALSE },
+           error = function(e) grepl("Fewer infectious agents", conditionMessage(e))))
+cat(if (identical(plain, wanted) && all(stops)) "PASS"
+    else paste("FAIL:", paste(plain, collapse = " / "), "|", paste(stops, collapse = ",")), "\n")
 '@
-            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one, survive counts the dataset lacks, and stand in a missing figure'
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one and stop on a count the dataset does not carry, naming it'
         }
 
         It 'interpolate_translation refuses a template the layer does not carry' {
@@ -378,10 +432,11 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
         }
 
         It 'the infectious-agent openings select their forms by both counts' {
-            # The agents count is never below the count of infections with an
-            # agent, so one agent always stands with one infection: three
-            # forms, no fourth combination. The selection lives in the shared
-            # helpers; each setup hands it both raw counts.
+            # The agents count records each confirmed infection under each of
+            # its agents, so it never falls below the infections count, and the
+            # shared selection stops the render where stored counts contradict
+            # that: three forms, no fourth combination. The selection lives in
+            # the shared helpers; each setup hands it both raw counts.
             $helpers = Get-ReportSource 'common/helpers.R'
             $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one_agents_one' -Because 'the shared selection gives the all-singular opening at one agent in one infection'
             $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one(?!_agents_one)' -Because 'the shared selection gives the singular opening at one infection with more agents'
@@ -441,6 +496,22 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             }
             $partnerLine[0] |
                 Should -Not -Match 'nosocomial_reference_comparison' -Because 'the removed string stays out of the keys list'
+        }
+    }
+
+    Context 'the job that runs these tests installs gt' {
+
+        It 'the R install step installs gt and its version line fails the step without it' {
+            # The decimal-mark reads check what gt prints and skip where gt is
+            # absent; the version line below the install makes that skip
+            # impossible in the metadata job, which installs gt from CRAN and
+            # names it where packageVersion refuses the step if the install did
+            # not take. The gate's mark expectations are written against
+            # gt 1.4.0, so the step pins that version.
+            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'workflows' 'build.yml') -Raw
+            $workflow | Should -Match 'install\.packages\("gt"' -Because 'the metadata job installs gt, so its R tests read what gt prints'
+            $workflow | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
+            $workflow | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the step pins the gt version the gate reads are written against'
         }
     }
 }
@@ -611,7 +682,7 @@ counts <- list(n_departments = 7L, n_patients = 100L, n_enrollments = 120L,
                n_infections_overall = 60L)
 sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
            not_available = "n/a", unit_separator = " ", percent_symbol = "%",
-           digit_group_separator = " ")
+           digit_group_separator = " ", decimal_mark = ".")
 out <- format_dataset_resources(list(), counts, sR)
 cat(if (is.null(out$infectiousAgentDetectionRate)) "PASS" else "FAIL", "\n")
 '@

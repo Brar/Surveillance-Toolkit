@@ -48,8 +48,9 @@
       installed, a test also has Pandoc read that Markdown.
     - The gt formatters of both summary tables: the dash and the note for a missing count, the font
       size and the column widths, the column groups, and the validation summary's column of
-      warnings, with the note on data built before warnings were counted apart. CI's R has no gt, so
-      this part runs only where gt is installed and is skipped elsewhere; the parts above need no gt.
+      warnings, with the note on data built before warnings were counted apart. The metadata job's R
+      carries gt, so this part runs on every push; where a local R has no gt it skips, and the parts
+      above need no gt.
 
     The report's other setup checks call neoipcr, which no CI runner installs, and are not covered here.
 
@@ -1146,8 +1147,14 @@ cat(vapply(c("LABEL-PATIENTS", "LABEL-ADMISSIONS", "LABEL-FORMS"),
     }
 
     It 'labels a column group for each named summary, and none for a single unnamed one' {
+        # How gt wraps the group label in the LaTeX is gt's own and moved across versions:
+        # 1.4.0 applies the bold weight the formatter asks for on the spanners, which 1.3.0
+        # dropped. The group and its label hold across gt versions; the braces around the
+        # label do not, so the test pins the group and the label, not the styling.
         $body = @'
-has_group <- function(tbl, label) grepl(paste0("{{", label, "}}"), latex(tbl), fixed = TRUE)
+has_group <- function(tbl, label) {
+  grepl(paste0("multicolumn\\{[0-9]+\\}\\{[^}]*\\}\\{[^}]*", label), latex(tbl))
+}
 cat(has_group(format_reconciliation_summary_table(
       list("Reference data" = reconciliation_summary(c(1, 0, 0, 0, 0, 0))), sR), "Reference data"),
     has_group(format_validation_summary_table(

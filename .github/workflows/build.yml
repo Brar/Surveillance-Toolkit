@@ -938,17 +938,49 @@ jobs:
               # string resources with their YAML handlers and loads the Validation Report's formatter
               # from its .qmd chunks with knitr; the formatter builds its tables with tibble and dplyr,
               # the income-class labels are looked up with purrr, and the validation exception list's
-              # upload time is read with lubridate, as the reporting image installs it.
+              # upload time is read with lubridate, as the reporting image installs it. gt is what
+              # formats the reports' tables, and the decimal-mark gate reads gt's own output: it
+              # has no Ubuntu package, so it comes from CRAN's sources with its own dependencies,
+              # not its Suggests, several of which build against system libraries this runner does
+              # not carry. The build needs the compiler toolchain (r-base-dev), the libxml2 headers
+              # gt's xml2 dependency builds against, and the libcurl headers the curl package builds
+              # against — gt imports juicyjuice, which imports V8, which imports curl and uses it to
+              # obtain its static libv8 build. Builds go into the runner user's R library, as with
+              # yaml12 above, which R puts on its library path once it exists. The gate's mark
+              # expectations are written against gt 1.4.0, so gt is pinned as yaml12 is; the version
+              # line below refuses this step when it is absent — a gate that skips is a gate that
+              # never ran.
               #
-              # Recommended packages are left out: r-base-core recommends the compiler toolchain and the
-              # recommended R packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
+              # Recommended packages are left out: r-base-core recommends the recommended R
+              # packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
               # none of which the tests read. What the tests need is listed here instead.
               shell: bash
               run: |
                 sudo apt-get update -qq
-                sudo apt-get install -qq --no-install-recommends r-base-core r-cran-glue r-cran-yaml r-cran-stringr \
+                sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev \
+                  libxml2-dev libcurl4-openssl-dev \
+                  r-cran-glue r-cran-yaml r-cran-stringr \
                   r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate
-                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate")) cat(p, as.character(packageVersion(p)), "\n")'
+                mkdir -p "$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
+                Rscript - <<'EOF'
+                options(warn = 2)
+                # The decimal-mark gate and the summary-table tests are written against
+                # gt 1.4.0's output. dependencies = NA takes gt's own requirements, not
+                # its Suggests; gt is pinned at the current address and then in the
+                # Archive, as yaml12 above is.
+                lib <- path.expand(Sys.getenv("R_LIBS_USER"))
+                try(install.packages("gt", repos = "https://cloud.r-project.org",
+                                     dependencies = NA, lib = lib, Ncpus = 4))
+                pinned <- sprintf(c("https://cloud.r-project.org/src/contrib/gt_%s.tar.gz",
+                                     "https://cloud.r-project.org/src/contrib/Archive/gt/gt_%s.tar.gz"), "1.4.0")
+                for (source in pinned) {
+                  # install.packages() reports a download that fails, as at the address a release has left, and carries on.
+                  try(install.packages(source, type = "source", repos = NULL, lib = lib))
+                  if (identical(try(format(packageVersion("gt", lib.loc = lib)), silent = TRUE), "1.4.0")) break
+                }
+                stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
+                EOF
+                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
             - name: Provision and test NeoIPC-Tools
               shell: pwsh

@@ -108,6 +108,10 @@ options(`gt.locale` = locale_gt)
 
 sR <- get_string_resources(localeObj)
 
+# The prose takes the decimal mark gt prints for this very locale, read once
+# here where the locale is built; a render without gt stops here.
+sR$decimal_mark <- table_decimal_mark(locale_gt)
+
 # The reconciliation table labels each reconciliation neoipcr applies; a
 # reconciliation without a label is shown by its number, and the log says so.
 check_reconciliation_labels(sR)

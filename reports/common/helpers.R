@@ -186,38 +186,61 @@ get_string_resources <- function(x) {
     }
   }
 
-  # The report language's decimal mark, derived from gt's own formatter so the
-  # prose carries the mark the tables print for every language and territory:
-  # gt knows the comma French, Turkish, Afrikaans, and Ukrainian take and the
-  # dot Spanish (Mexico) takes, which no fixed language list covers. A text
-  # formatter cannot read the mark from the session: the Windows output
-  # routines ignore LC_NUMERIC and R's formatting family follows
-  # options("OutDec") instead of the locale. The report setups build
-  # options(gt.locale) from the same language and territory, so prose and
-  # tables read the same locale.
-  gt_locale <- if (is.null(localeObj$territory)) {
-    localeObj$language
-  } else {
-    paste0(localeObj$language, "-", localeObj$territory)
-  }
-  mark_from_gt <- tryCatch({
-    if (!requireNamespace("gt", quietly = TRUE)) stop("gt is not installed")
-    gsub("\\p{N}", "", gt::vec_fmt_number(0.5, decimals = 1,
-                                         locale = gt_locale),
-         perl = TRUE)
-  }, error = function(e) e)
-  sR$decimal_mark <- if (is.character(mark_from_gt)) {
-    mark_from_gt
-  } else {
-    warning(sprintf(paste0(
-      "The report's decimal mark could not be read from gt (%s), so it falls ",
-      "back to a fixed list of five languages (de, el, es, et, it), which ",
-      "gives the wrong mark for any language or territory outside it."),
-      conditionMessage(mark_from_gt)), call. = FALSE)
-    if (localeObj$language %in% c("de", "el", "es", "et", "it")) "," else "."
-  }
-
   return(sR)
+}
+
+#' The decimal mark gt prints for a locale
+#'
+#' One read, called where the report's gt locale is built: the prose carries
+#' the mark the gt tables print, and gt is the formatter that knows the comma
+#' that French, Turkish, Afrikaans, and Ukrainian take and the dot that
+#' Spanish (Mexico) takes. A text formatter cannot read the mark from the
+#' session: the Windows output routines ignore LC_NUMERIC and R's formatting
+#' family follows options("OutDec") instead of the locale. The setups hand gt
+#' this very string as options(gt.locale), so prose and tables read one
+#' locale. Where gt is not installed or does not know the locale, the render
+#' stops: no list of languages stands in for the formatter whose output this
+#' must equal.
+#' @param gt_locale The locale string the setups hand to options(gt.locale).
+#' @return The decimal mark gt's formatter prints.
+table_decimal_mark <- function(gt_locale) {
+  if (!requireNamespace("gt", quietly = TRUE)) {
+    rlang::abort(paste0("gt is not installed, and the report's decimal mark ",
+                        "is the one gt prints for the report locale."))
+  }
+  failure <- NULL
+  warned <- NULL
+  formatted <- withCallingHandlers(
+    tryCatch(
+      gt::vec_fmt_number(0.5, decimals = 1, locale = gt_locale),
+      error = function(e) {
+        failure <<- sprintf("gt cannot format a number for the locale %s: %s",
+                            gt_locale, conditionMessage(e))
+        NULL
+      }
+    ),
+    warning = function(w) {
+      warned <<- sprintf("gt does not know the locale %s: %s",
+                         gt_locale, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  # gt warns about an unknown locale and then formats at some mark of its own;
+  # a mark taken from that output would be gt's guess, not the locale's.
+  if (!is.null(warned)) {
+    rlang::abort(warned)
+  }
+  if (!is.null(failure)) {
+    rlang::abort(failure)
+  }
+  mark <- gsub("\\p{N}", "", formatted, perl = TRUE)
+  if (nchar(mark) != 1L) {
+    rlang::abort(sprintf(paste0("gt printed 0.5 for the locale %s with more ",
+                                "than one separating character (%s); the ",
+                                "prose carries one mark only."),
+                         gt_locale, encodeString(mark, quote = "\"")))
+  }
+  mark
 }
 
 # Interpolate {name} placeholders into a TRANSLATED string.
@@ -1387,8 +1410,19 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
 #' @param sR String resources
 #' @return Named list of formatted display values
 format_dataset_resources <- function(metadata, counts, sR) {
+  if (is.null(sR$decimal_mark)) {
+    rlang::abort(paste0("The string resources carry no decimal mark; the ",
+                        "setups read it from gt with table_decimal_mark() ",
+                        "where they build the report locale."))
+  }
   fmt_decimal <- function(x) {
-    format(x, digits = 2, nsmall = 1, scientific = FALSE)
+    # The same mark the shares carry: format() follows options(OutDec), so it
+    # is pinned to the dot and the mark arrives from the resources the setups
+    # read from gt — an opening prints "12,5 days" beside its "100,0 %".
+    sub(".", sR$decimal_mark,
+        format(x, digits = 2, nsmall = 1, scientific = FALSE,
+               decimal.mark = "."),
+        fixed = TRUE)
   }
 
   result <- list(
@@ -1693,21 +1727,29 @@ is_count_one <- function(x) length(x) == 1L && !is.na(x) && x == 1
 #'
 #' The same selection in both reports' setups, so the shape lives once: the
 #' text agrees with the count it gives, English taking the plural at zero and
-#' at two or more. A dataset that carries no severe infections at all has no
-#' figure to interpolate, and interpolate_translation refuses a value of no
-#' values — the missing figure then reads as the resources' own stand-in.
+#' at two or more. A dataset that carries no single count has no figure for
+#' the opening: a report without its primary figure should not go out, so the
+#' render stops naming the count it lacks.
 #' @param count The raw severe-infection count, as the dataset stored it.
 #' @param count_text The formatted count, as the dataset resources give it.
 #' @param sR String resources; `nosocomial_severe_infections_clause` gives them.
 #' @return One character string.
 severe_infections_clause <- function(count, count_text, sR) {
-  text <- if (length(count_text) == 1L) count_text else sR$not_available
+  if (length(count) != 1L || is.na(count)) {
+    rlang::abort(paste0("The dataset carries no single count of severe ",
+                        "infections; the opening of the section has no ",
+                        "figure to print."))
+  }
+  if (length(count_text) != 1L || is.na(count_text)) {
+    rlang::abort(paste0("The dataset resources carry no single formatted ",
+                        "count of severe infections."))
+  }
   if (is_count_one(count)) {
     interpolate_translation(sR$nosocomial_severe_infections_clause_one,
-                            count = text)
+                            count = count_text)
   } else {
     interpolate_translation(sR$nosocomial_severe_infections_clause,
-                            count = text)
+                            count = count_text)
   }
 }
 
@@ -1716,9 +1758,11 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' The opening gives the recorded agents and the confirmed infections they
 #' stand in. One confirmed infection reads in the singular even with several
 #' agents, and one agent recorded in that one infection reads singular with
-#' it; every agent belongs to one infection, so the agent count never falls
-#' below the infection count and no other form is needed. A dataset that
-#' carries no figure reads as the resources' own stand-in.
+#' it. The agents count records each confirmed infection under each of the
+#' agents it names, so it never falls below the infections count — and where
+#' the stored counts contradict that, the render stops rather than print a
+#' sentence contradicting itself, as it stops on a count the dataset does not
+#' carry: a report without its primary figure should not go out.
 #' @param agents The raw count of infectious agents, as the dataset stored it.
 #' @param infections The raw count of infections with an agent, as stored.
 #' @param agents_text The formatted agent count.
@@ -1727,23 +1771,46 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' @return One character string.
 infectious_agents_opening <- function(agents, infections, agents_text,
                                       infections_text, sR) {
-  agent_text <- if (length(agents_text) == 1L) agents_text else sR$not_available
-  infection_text <- if (length(infections_text) == 1L) infections_text else
-    sR$not_available
+  if (length(agents) != 1L || is.na(agents)) {
+    rlang::abort(paste0("The dataset carries no single count of infectious ",
+                        "agents; the opening of the section has no figure ",
+                        "to print."))
+  }
+  if (length(infections) != 1L || is.na(infections)) {
+    rlang::abort(paste0("The dataset carries no single count of infections ",
+                        "with an infectious agent; the opening of the ",
+                        "section has no figure to print."))
+  }
+  if (length(agents_text) != 1L || is.na(agents_text)) {
+    rlang::abort(paste0("The dataset resources carry no single formatted ",
+                        "count of infectious agents."))
+  }
+  if (length(infections_text) != 1L || is.na(infections_text)) {
+    rlang::abort(paste0("The dataset resources carry no single formatted ",
+                        "count of infections with an infectious agent."))
+  }
+  if (agents < infections) {
+    rlang::abort(sprintf(paste0("Fewer infectious agents (%s) were counted ",
+                                "than the infections with an agent (%s) they ",
+                                "stand in; the dataset's two counts ",
+                                "contradict each other."),
+                         format(agents, scientific = FALSE),
+                         format(infections, scientific = FALSE)))
+  }
   if (is_count_one(infections)) {
     if (is_count_one(agents)) {
       interpolate_translation(
         sR$infectious_agents_recorded_infections_one_agents_one,
-        agent_count = agent_text, infection_count = infection_text)
+        agent_count = agents_text, infection_count = infections_text)
     } else {
       interpolate_translation(
         sR$infectious_agents_recorded_infections_one,
-        agent_count = agent_text, infection_count = infection_text)
+        agent_count = agents_text, infection_count = infections_text)
     }
   } else {
     interpolate_translation(
       sR$infectious_agents_recorded,
-      agent_count = agent_text, infection_count = infection_text)
+      agent_count = agents_text, infection_count = infections_text)
   }
 }
 
