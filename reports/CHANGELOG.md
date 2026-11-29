@@ -23,6 +23,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Partner Certificate reads its certified period from the department's stays: the two
+  year values now join the events by the stay's department (`enrollment_department_key`)
+  instead of the plain `department_key` the paired neoipcr retired from the events table, so
+  a certificate built from a paired dataset renders again, and a form of the department's stay
+  recorded under another organisation unit counts in the department's certified period.
 - `Build-ReferenceReport.ps1` reads from the dataset it renders how many departments
   contribute to it: an online build acquires its dataset through R before rendering even
   when it asks for no json output, and a `-DataFile` build counts the file it names, so

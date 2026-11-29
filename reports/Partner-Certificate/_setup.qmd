@@ -90,7 +90,7 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
 
   if (is.null(data$startYear))
     data$startYear <- ds$events |>
-    dplyr::semi_join(department, dplyr::join_by(department_key)) |>
+    dplyr::semi_join(department, dplyr::join_by(enrollment_department_key == department_key)) |>
     dplyr::filter(event_type_key == "end") |>
     dplyr::pull(occurredAt) |>
     lubridate::year() |>
@@ -98,7 +98,7 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
 
   if (is.null(data$endYear))
     data$endYear <- ds$events |>
-    dplyr::semi_join(department, dplyr::join_by(department_key)) |>
+    dplyr::semi_join(department, dplyr::join_by(enrollment_department_key == department_key)) |>
     dplyr::filter(event_type_key == "end") |>
     dplyr::pull(occurredAt) |>
     lubridate::year() |>
