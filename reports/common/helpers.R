@@ -193,14 +193,14 @@ get_string_resources <- function(x) {
 #'
 #' One read, called where the report's gt locale is built: the prose carries
 #' the mark the gt tables print, and gt is the formatter that knows the comma
-#' that French, Turkish, Afrikaans, and Ukrainian take and the dot that
+#' that French, Turkish, Afrikaans, and Ukrainian take, and the dot that
 #' Spanish (Mexico) takes. A text formatter cannot read the mark from the
 #' session: the Windows output routines ignore LC_NUMERIC and R's formatting
 #' family follows options("OutDec") instead of the locale. The setups hand gt
 #' this very string as options(gt.locale), so prose and tables read one
-#' locale. Where gt is not installed or does not know the locale, the render
-#' stops: no list of languages stands in for the formatter whose output this
-#' must equal.
+#' locale. Where gt is not installed or does not know the locale, the read
+#' stops with an error: no list of languages stands in for the formatter
+#' whose output this must equal.
 #' @param gt_locale The locale string the setups hand to options(gt.locale).
 #' @return The decimal mark gt's formatter prints.
 table_decimal_mark <- function(gt_locale) {

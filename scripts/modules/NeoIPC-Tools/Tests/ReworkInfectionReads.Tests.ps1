@@ -35,7 +35,7 @@
 BeforeDiscovery {
     # Whether R can load gt, which the decimal-mark reads need: the metadata
     # job installs gt, so this gate's R half runs there on every push; where a
-    # local R has no gt, the reads that need gt skip.
+    # local R has no gt, the tests that need gt skip.
     $rscriptPath = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
     $hasGt = [bool]$rscriptPath -and
         ((& $rscriptPath --vanilla -e 'cat(requireNamespace("gt", quietly = TRUE))' 2>$null) -eq 'TRUE')
@@ -147,11 +147,10 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             # The mark is read once, where the report's gt locale is already at
             # hand, through the very formatter that prints the tables, so prose
             # and tables agree for every language and territory: French, Turkish,
-            # Afrikaans, and Ukrainian print the comma gt knows and a fixed
-            # language list missed, Spanish (Mexico) prints the dot Spain does
-            # not, and English and Nepali print the dot. Nepali and English are
-            # in the list because the metadata job now installs gt and the gate
-            # runs there on every push.
+            # Afrikaans, and Ukrainian print the comma gt knows, Spanish
+            # (Mexico) prints the dot Spain does not, and English and Nepali
+            # print the dot. Nepali and English are in the list because the
+            # metadata job installs gt and the gate runs there on every push.
             $body = @'
 langs <- c("af", "de", "el", "es", "et", "fr", "it", "tr", "uk", "ne", "en")
 expected <- c("af" = ",", "de" = ",", "el" = ",", "es" = ",", "et" = ",",

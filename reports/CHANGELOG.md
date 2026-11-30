@@ -53,10 +53,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The prose of both reports takes its decimal mark from gt's own formatter for
   the report language and territory, the mark the tables print: the comma
   that French, Turkish, Afrikaans, and Ukrainian take and the dot that
-  Spanish (Mexico) takes arrive where a fixed language list had missed them; the mark is read
-  where the report locale is built, and a render without gt stops there. The
-  formatted decimals of the dataset resources — the average surveillance
-  period and the surgery measures — print at the same mark.
+  Spanish (Mexico) takes arrive where a fixed language list had missed them.
+  The mark is read where the report locale is built, and the formatted
+  decimals of the dataset resources — the average surveillance period and the
+  surgery measures — print at the same mark.
 - Where the calculated datasets carry them, the incidence density table grows
   the kinds rows beneath primary sepsis/bloodstream infection and beneath
   necrotizing enterocolitis: laboratory-confirmed bloodstream infection with
