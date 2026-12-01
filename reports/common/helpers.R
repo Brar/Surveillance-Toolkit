@@ -1481,7 +1481,12 @@ format_dataset_resources <- function(metadata, counts, sR) {
     )
   }
 
-  # Infectious agent fields (optional — present in Reference-Report and Partner-Report)
+  # Infectious agent fields (optional — present in Reference-Report and
+  # Partner-Report): like the patients' slot above, a stored dataset before
+  # the infectious-agent columns leaves no field for the openings, and the
+  # setups then keep those openings out; where the fields are there,
+  # infectious_agents_opening() agrees with them and stops the render where
+  # the two counts contradict each other.
   if (!is.null(counts$n_infectious_agents)) {
     result$numberOfInfectiousAgents <- format_integer(counts$n_infectious_agents)
   }
@@ -1727,9 +1732,11 @@ is_count_one <- function(x) length(x) == 1L && !is.na(x) && x == 1
 #'
 #' The same selection in both reports' setups, so the shape lives once: the
 #' text agrees with the count it gives, English taking the plural at zero and
-#' at two or more. A dataset that carries no single count has no figure for
-#' the opening: a report without its primary figure should not go out, so the
-#' render stops naming the count it lacks.
+#' at two or more. The setups reach it only where the opening prints, which
+#' is where the dataset carries the count; a count it does carry that is not
+#' one value, one missing value, or several values has no figure to print:
+#' a report without its primary figure should not go out, so the render
+#' stops naming the count.
 #' @param count The raw severe-infection count, as the dataset stored it.
 #' @param count_text The formatted count, as the dataset resources give it.
 #' @param sR String resources; `nosocomial_severe_infections_clause` gives them.
@@ -1761,8 +1768,10 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' it. The agents count records each confirmed infection under each of the
 #' agents it names, so it never falls below the infections count — and where
 #' the stored counts contradict that, the render stops rather than print a
-#' sentence contradicting itself, as it stops on a count the dataset does not
-#' carry: a report without its primary figure should not go out.
+#' sentence contradicting itself. The setups reach it only where the opening
+#' prints, which is where the dataset carries both counts; a count it does
+#' carry that is not one value has no figure to print, and a report without
+#' its primary figure should not go out.
 #' @param agents The raw count of infectious agents, as the dataset stored it.
 #' @param infections The raw count of infections with an agent, as stored.
 #' @param agents_text The formatted agent count.

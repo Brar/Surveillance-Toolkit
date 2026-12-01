@@ -178,7 +178,7 @@ if (show_section_nosocomial)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts && show_section_nosocomial)
+.show(show_nosocomial_opening)
 ```
 
 ```{r}
@@ -256,7 +256,7 @@ if (show_section_infectious)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts && show_section_infectious)
+.show(show_infectious_opening)
 ```
 
 ```{r}

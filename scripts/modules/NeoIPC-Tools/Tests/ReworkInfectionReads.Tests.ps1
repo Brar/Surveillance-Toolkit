@@ -65,9 +65,11 @@ BeforeAll {
     # keeps that failure a refusal rather than an accident of the snippet.
     function Invoke-RSnippet {
         param([string]$Body, [string[]]$Guard)
-        $guardLines = ($Guard | ForEach-Object {
-            'stopifnot(exists("{0}"), is.function(get("{0}")))' -f $_
-        }) -join "`n"
+        $guardLines = if ($null -eq $Guard) { '' } else {
+            ($Guard | ForEach-Object {
+                'stopifnot(exists("{0}"), is.function(get("{0}")))' -f $_
+            }) -join "`n"
+        }
         $script = "source('$($helpers -replace '\\', '/')')`n$guardLines`n$Body"
         $file = New-TemporaryFile
         try {
@@ -213,11 +215,14 @@ cat(if (ok) "PASS" else paste("FAIL:", out$averageSurveillancePeriod, out$number
         }
 
         It 'the openings agree with one infection and one agent and stop on counts they cannot print' {
-            # A stored dataset hands the selection one number, no number, or a
-            # missing value; only the single number one takes the singular. The
-            # other shapes carry no figure to interpolate: a report without its
-            # primary figure should not go out, so the render stops naming the
-            # count it lacks. The same holds where the stored agent count falls
+            # The selection may be handed one number, no number, or a missing
+            # value; only the single number one takes the singular. The other
+            # shapes carry no figure to interpolate: a report without its
+            # primary figure should not go out, so the selection stops naming
+            # the count it was handed. The setups reach a selection only where
+            # the opening prints, which is where the dataset carries a value:
+            # this is the shared contract the setups guard by hiding the
+            # opening. The same holds where the stored agent count falls
             # below the infections the agents stand in — each confirmed
             # infection is recorded under each of the agents it names, so the
             # agents count cannot be the smaller of the two.
@@ -261,7 +266,7 @@ stops <- c(
 cat(if (identical(plain, wanted) && all(stops)) "PASS"
     else paste("FAIL:", paste(plain, collapse = " / "), "|", paste(stops, collapse = ",")), "\n")
 '@
-            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one and stop on a count the dataset does not carry, naming it'
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one and the selections stop on a count they were handed that is not one number, naming it'
         }
 
         It 'interpolate_translation refuses a template the layer does not carry' {
@@ -450,6 +455,88 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 Should -Match '\{agent_count\} infectious agents were recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one confirmed infection and its several agents'
             $common.infectious_agents_recorded_infections_one_agents_one |
                 Should -Match '\{agent_count\} infectious agent was recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one agent in one confirmed infection'
+        }
+
+        It 'each selector stops only where its opening prints' {
+            # A stored dataset predating the agents columns keeps rendering
+            # with the infectious-agent opening hidden, as the markers marked
+            # NEOIPC-PERMANENT(dataset-format) promise; where an opening is
+            # shown, a missing or contradictory count still stops the render.
+            # Each opening therefore has a flag of its own — printed where the
+            # visibility params ask for it and the dataset carries its counts
+            # — computed before the selectors, gating both the selector call
+            # and the content block that prints the opening.
+            foreach ($setup in 'Partner-Report/_setup.qmd', 'Reference-Report/_setup.qmd') {
+                $text = Get-ReportSource $setup
+                $text | Should -Match 'show_nosocomial_opening <- params\$includeIntroductionTexts &&' -Because "$setup computes the nosocomial opening's flag from the introduction-texts param before selecting its clause"
+                $text | Should -Match 'show_infectious_opening <- params\$includeIntroductionTexts &&' -Because "$setup computes the infectious-agent opening's flag from the introduction-texts param before selecting its opening"
+                $text | Should -Match 'show_nosocomial_opening <- params\$includeIntroductionTexts &&\s*\n\s+show_section_nosocomial' -Because "$setup hides the nosocomial opening together with its section"
+                $text | Should -Match 'show_infectious_opening <- params\$includeIntroductionTexts &&\s*\n\s+show_section_infectious' -Because "$setup hides the infectious-agent opening together with its section"
+                if ($setup -like 'Reference*') {
+                    # Without the guard a NULL table errors at the read, where
+                    # no flag can hide it: the reference must read an absent
+                    # agent table as NULL before the flags run.
+                    $text | Should -Match 'is\.null\(reference_data\$infectious_agent_detection_rate_per_agent_table\)' -Because "$setup guards the agent-table read against a stored dataset that lacks the table"
+                    $text | Should -Match 'is\.null\(reference_data\$infectious_agent_detection_rate_per_inf_type_table\)' -Because "$setup guards the infections-with-an-agent read the same way"
+                }
+                # The flag tests a value the dataset carries, not a NULL: a
+                # filter that matches no row pulls a length-zero vector, so a
+                # !is.null test would let the selector abort all the same.
+                $text | Should -Match 'length\(\w+\$n_severe_infections\) >= 1L' -Because "$setup reads an absent severe-infection count as no value, including the length-zero pull of a table without the row"
+                $text | Should -Match 'length\(\w+\$n_infectious_agents\) >= 1L' -Because "$setup reads an absent agent count as no value, including the length-zero pull of a table without the row"
+                $text | Should -Match 'length\(\w+\$n_infections_with_agent\) >= 1L' -Because "$setup reads an absent infections-with-an-agent count as no value, including the length-zero pull of a table without the row"
+                $text | Should -Match 'if \(show_nosocomial_opening\)\s*\n\s+severe_infections_clause\(' -Because "$setup runs the severe-infections selector in the shown branch, not its negation or its else arm"
+                $text | Should -Match 'if \(show_infectious_opening\)\s*\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector in the shown branch, not its negation or its else arm"
+                $flagIndex = $text.IndexOf('show_section_infectious  <-')
+                $selectorIndex = $text.IndexOf('severe_infections_clause(')
+                $flagIndex | Should -BeGreaterOr 0 -Because "$setup keeps the aligned section-flag block the opening flags read"
+                $selectorIndex | Should -BeGreaterOr 0 -Because "$setup carries the severe-infections selector call"
+                $flagIndex | Should -BeLessThan $selectorIndex -Because "$setup computes the section flags before the selectors that read them"
+            }
+            foreach ($content in 'Partner-Report/_content.qmd', 'Reference-Report/_content.qmd') {
+                $text = Get-ReportSource $content
+                $text | Should -Match '\.show\(show_nosocomial_opening\)' -Because "$content prints the nosocomial opening under its flag"
+                $text | Should -Match '\.show\(show_infectious_opening\)' -Because "$content prints the infectious-agent opening under its flag"
+            }
+        }
+
+        It 'the guarded reference reads hand the flag a value, a zero-row absence, or NULL' {
+            # This mirrors the guarded reads the Reference setup commits, to
+            # pin the semantics they rest on: dplyr::filter errors on a NULL
+            # table, where no flag can hide the read, a filter that matches
+            # no row pulls a length-zero vector, and the guard turns the
+            # absent table into NULL — so the length(...) >= 1L flag hides
+            # the opening in both absence shapes and shows it only for a
+            # carried value.
+            # dplyr must be present for the reads to run; the snippet refuses
+            # without it rather than dying in the middle.
+            $out = Invoke-RSnippet -Body @'
+stopifnot(requireNamespace("dplyr", quietly = TRUE))
+read_counts <- function(reference_data) list(
+  n_infectious_agents = if (is.null(reference_data$infectious_agent_detection_rate_per_agent_table))
+    NULL else reference_data$infectious_agent_detection_rate_per_agent_table |>
+      dplyr::filter(group == "Total") |> dplyr::pull("n"),
+  n_infections_with_agent = if (is.null(reference_data$infectious_agent_detection_rate_per_inf_type_table))
+    NULL else reference_data$infectious_agent_detection_rate_per_inf_type_table |>
+      dplyr::filter(inf == "all") |> dplyr::pull("n"))
+present <- read_counts(list(
+  infectious_agent_detection_rate_per_agent_table = data.frame(group = "Total", n = 7L),
+  infectious_agent_detection_rate_per_inf_type_table = data.frame(inf = "all", n = 5L)))
+gone <- read_counts(list())
+norow <- read_counts(list(
+  infectious_agent_detection_rate_per_agent_table = data.frame(group = "agent", n = 1L),
+  infectious_agent_detection_rate_per_inf_type_table = data.frame(inf = "bsi", n = 1L)))
+shown <- function(c) length(c$n_infectious_agents) >= 1L && length(c$n_infections_with_agent) >= 1L
+unguarded <- tryCatch({
+  dplyr::filter(NULL, group == "Total"); "no error"
+}, error = function(e) "errors")
+cat(if (shown(present) && !shown(gone) && !shown(norow) &&
+         identical(present$n_infectious_agents, 7L) &&
+         is.null(gone$n_infectious_agents) &&
+         length(norow$n_infections_with_agent) == 0L &&
+         unguarded == "errors") "PASS" else "FAIL", "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'a carried count shows the opening, an absent table or a table without the row hides it, and only the guard stands between a NULL table and an aborted render'
         }
 
         It 'both openings print the selected clauses' {

@@ -1910,12 +1910,30 @@ dR$own <- c(dR$own, list(agentTypeClauses = agent_type_clauses(
 
 # The severe-infections core of the nosocomial section's opening and the
 # infectious-agent opening, each selected in reports/common/helpers.R to
-# agree with the counts it gives, one reading in the singular.
-nosocomial_severe_infections_clause <- severe_infections_clause(
-  own_counts$n_severe_infections, dR$own$numberOfSevereInfections, sR)
-infectious_agents_recorded <- infectious_agents_opening(
-  own_counts$n_infectious_agents, own_counts$n_infections_with_agent,
-  dR$own$numberOfInfectiousAgents, dR$own$numberOfInfectionsWithAgent, sR)
+# agree with the counts it gives, one reading in the singular. Each opening
+# is shown only where the section shows it, the report asks for the
+# introduction texts, and the dataset carries its counts: a dataset
+# calculated before neoipcr added the infectious-agent columns, or one whose
+# tables carry no row for the count, yields no value, and its report keeps
+# rendering with that introduction left out. Where the introduction is
+# shown, a count that is not a single number still stops the render. The
+# content file prints each section's introduction block — the opening and
+# the sentences standing with it — under the flag.
+# NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
+# stored dataset outlives every release and keeps its openings where its
+# counts reach them.
+show_nosocomial_opening <- params$includeIntroductionTexts &&
+  show_section_nosocomial && length(own_counts$n_severe_infections) >= 1L
+show_infectious_opening <- params$includeIntroductionTexts &&
+  show_section_infectious && length(own_counts$n_infectious_agents) >= 1L &&
+  length(own_counts$n_infections_with_agent) >= 1L
+nosocomial_severe_infections_clause <- if (show_nosocomial_opening)
+  severe_infections_clause(
+    own_counts$n_severe_infections, dR$own$numberOfSevereInfections, sR) else ""
+infectious_agents_recorded <- if (show_infectious_opening)
+  infectious_agents_opening(
+    own_counts$n_infectious_agents, own_counts$n_infections_with_agent,
+    dR$own$numberOfInfectiousAgents, dR$own$numberOfInfectionsWithAgent, sR) else ""
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among the department's patients. A dataset

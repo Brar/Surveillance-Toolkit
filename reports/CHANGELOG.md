@@ -37,9 +37,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   infants with at least one among them; each count's sentence agrees with it,
   so one infection and one patient read in the singular. The patients with at
   least one stand in a slot of the calculated datasets; a dataset saved before
-  the slot ends the sentence at the infections. A dataset that carries no
-  severe-infection count stops the render rather than prints an opening
-  without its figure.
+  the slot ends the sentence at the infections. The opening's introduction
+  prints only where the dataset carries a severe-infection count; where the
+  count is there but is not a single number, the render stops rather than
+  prints an opening without its figure.
 - The infectious-agent section of both reports opens with the recorded agents
   and the confirmed infections they stand in, agreeing with both counts, and
   gives, per infection type, the infections with an infectious agent recorded
@@ -47,9 +48,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical site infection how many of the type's infections were tested; the
   pooled detection share, which followed each department's mix of infection
   types, is gone, and a type the dataset lacks or that has no infections
-  leaves its clause out. Counts the dataset does not carry, or that contradict
-  each other, stop the render rather than print an opening without its
-  figures.
+  leaves its clause out. The section's introduction prints only where the
+  dataset carries its counts, so a dataset calculated before the
+  infectious-agent columns keeps rendering with that introduction left out;
+  where the introduction prints, a count that is not a single number, or two
+  counts that contradict each other, stop the render rather than print an
+  opening without its figures.
 - The prose of both reports takes its decimal mark from gt's own formatter for
   the report language and territory, the mark the tables print: the comma
   that French, Turkish, Afrikaans, and Ukrainian take and the dot that
