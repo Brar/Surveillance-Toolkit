@@ -60,6 +60,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   translated: po4a's keep threshold dropped the stale German file, and the report says so with a
   warning where it falls back.
 
+### Fixed
+
+- The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
+  render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
+  default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
+  failed the PDF/A-4 conformance the reports declare.
+
 ## [0.3.0-alpha] - 2026-10-09
 
 ### Added
