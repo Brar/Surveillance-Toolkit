@@ -67,10 +67,12 @@ problem_info  <- tibble::tribble(
   60L, 60L, 36L, 36L,
   61L, 61L, 37L, 37L,
   62L, 62L, 30L, 30L,
+  63L, 63L, 30L, 30L,
   66L, 66L, 38L, 38L,
   67L, 67L, 38L, 38L,
   68L, 68L, 38L, 38L,
-  69L, 69L, 38L, 38L
+  69L, 69L, 38L, 38L,
+  73L, 73L, 39L, 39L
 )
 problem_detail_info <- tibble::tribble(
   ~id, ~sortOrder, ~usedSolutions,
@@ -111,7 +113,8 @@ problem_detail_info <- tibble::tribble(
   35L, 35L, c(15L,9L,8L,12L),                      # A Sepsis Form Without an Infectious Agent Does Not Meet the Definition of Clinical Sepsis
   36L, 36L, c(15L,9L,8L,12L),                      # A Necrotizing Enterocolitis Form Meets Neither Definition
   37L, 37L, c(15L,9L,8L,12L),                      # A Surgical Site Infection Form Does Not Meet the Definition of the Type It Records
-  38L, 38L, c(15L,9L,8L,12L)                       # The Codes of a Surgical Procedure Leave a Question Open
+  38L, 38L, c(15L,9L,8L,12L),                      # The Codes of a Surgical Procedure Leave a Question Open
+  39L, 39L, c(1L,17L)                              # The Patient Record Lacks the Birth Weight
 )
 # The coded values a rule records that a sentence shows as a localized label:
 # the rule, the context field the code is read from, the placeholder the label
@@ -166,7 +169,8 @@ context_fallbacks <- tibble::tribble(
   52L,      "substance", "substance_code",
   53L,      "substance", "substance_code",
   54L,      "substance", "substance_code",
-  62L,      "substance", "substance_code"
+  62L,      "substance", "substance_code",
+  63L,      "substance", "substance_code"
 )
 
 solution_info <-tibble::tribble(

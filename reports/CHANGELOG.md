@@ -26,6 +26,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   code NeoIPC cannot group from the procedure's codes (rule 68), and a procedure carrying a
   percutaneous abdominal drainage, which is no surgical procedure (rule 69). A new problem detail
   explains the four together and points at the existing solutions for the procedure form.
+- The Validation Report lists two further findings: the entries of one antibiotic substance
+  together recording more days than the patient days of the surveillance end form (rule 63), and a
+  patient record holding no birth weight although its gestational age is recorded (rule 73). The
+  problem detail on the antibiotic substance entries explains rule 63 beside the sum above the
+  total antibiotic days, and a new problem detail explains the missing birth weight.
 
 ### Changed
 

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-02 17:27+0100\n"
+"POT-Creation-Date: 2026-12-02 20:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4579,6 +4579,18 @@ msgstr ""
 msgid "The entries of one antibiotic substance together record more days than the total antibiotic days."
 msgstr ""
 
+#. type: Hash Value: problems 63 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The antibiotic substance {substance} is recorded in more than one entry, and its entries together record more days ({substance_days}) than the patient days ({patient_days}). Separate treatment courses cannot add up to more than the patient days either, since a substance day is an antibiotic day and an antibiotic day is a patient day, so either a course was entered twice or an entry records too many days."
+msgstr ""
+
+#. type: Hash Value: problems 63 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The entries of one antibiotic substance together record more days than the patient days."
+msgstr ""
+
 #. type: Hash Value: problems 66 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4637,6 +4649,18 @@ msgstr ""
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The enrolment or the surveillance end form is completed but a sepsis form is not."
+msgstr ""
+
+#. type: Hash Value: problems 73 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The patient record holds no birth weight although a gestational age is recorded. Without a birth weight the patient falls outside the reports that group by birth weight."
+msgstr ""
+
+#. type: Hash Value: problems 73 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A patient record holds no birth weight although its gestational age is recorded."
 msgstr ""
 
 #. type: Hash Value: problems 8 description
@@ -5835,11 +5859,11 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0030.Rmd:13
 #, markdown-text, no-wrap
 msgid ""
-"Four messages report a violation of these rules: a substance recorded without its days or days recorded without a substance; a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero; the same substance recorded in two entries; and a substance whose entries together record more days than the total antibiotic days.\n"
+"Five messages report a violation of these rules: a substance recorded without its days or days recorded without a substance; a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero; the same substance recorded in two entries; a substance whose entries together record more days than the total antibiotic days; and a substance whose entries together record more days than the patient days.\n"
 "The form shows the first entry once antibiotic days are entered and each further entry once the previous one holds a substance.\n"
 "It asks for the substance of the first entry and for the days of every entry whose substance is chosen, and it insists on what it asks for only when the form is completed.\n"
 "It does not ask for the substance of entries 2 to 9 when their days are entered, so days without a substance can be recorded on any form, and a substance without its days on a form that is not completed yet or that was written by a tool that does not apply these checks.\n"
-"The other three shapes are not checked when the data is entered.\n"
+"The other four shapes are not checked when the data is entered.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5850,7 +5874,7 @@ msgid ""
 "The analyses add up a substance's entries, so such entries do not distort the results, and the message is a warning, although the protocol asks for one entry.\n"
 "If the same course was entered twice, however, its days are counted twice.\n"
 "The message therefore says what the entries' days suggest: entries with different days are most likely one for each course, and entries with the same days may be one course entered twice.\n"
-"Entries that together record more days than the total antibiotic days cannot all be separate courses, so their message is no warning: a course was entered twice, an entry records too many days, or the total antibiotic days are too few.\n"
+"Entries that together record more days than the total antibiotic days or the patient days cannot all be separate courses, so their message is no warning. Where the total antibiotic days are exceeded, either a course was entered twice, an entry records too many days, or the total antibiotic days are too few. Where the patient days are exceeded, a double entry or too many days in one entry is what remains, since the form calculates the patient days from the enrolment date and the event date; another message reports a stored number that disagrees with those dates.\n"
 msgstr ""
 
 #. type: Plain text
@@ -6105,6 +6129,28 @@ msgid ""
 "If you reopened the form, complete it again after the correction (see @sec-solution-8).\n"
 "If the form does not describe a surgical procedure at all, delete it (see @sec-solution-12).\n"
 "Where you cannot find the correct code, please contact us and we will be happy to help.\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0039.Rmd:1
+#, markdown-text, no-wrap
+msgid "The Patient Record Lacks the Birth Weight {#sec-problem-details-39}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0039.Rmd:5
+#, markdown-text, no-wrap
+msgid ""
+"The reports group the patients by birth weight: a patient with no recorded birth weight falls outside every birth-weight range and is missing from the reports of those ranges, while the overall report and the reports of the gestational-age groups keep the patient.\n"
+"The registration form of a site outside the NeoDeco trial requires a birth weight only where the gestational age is missing, so a record that holds a gestational age and no birth weight is accepted by the form there; at a trial site the birth weight is required, and a record that lacks one reached the dataset around the form. Either way, this message asks whether the birth weight is known after all.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0039.Rmd:7
+#, markdown-text, no-wrap
+msgid ""
+"Please open the patient record's dashboard (see @sec-solution-1) and edit its profile (see @sec-solution-17): enter the birth weight where it is available, for instance from the birth register or the first measurement.\n"
+"The finding is a warning, and the patient stays in the surveillance whether the birth weight can be recorded or not; a record that holds neither a birth weight nor a gestational age is reported by a different message.\n"
 msgstr ""
 
 #. type: Title ###

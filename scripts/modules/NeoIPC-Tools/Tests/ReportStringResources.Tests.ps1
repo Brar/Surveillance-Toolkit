@@ -245,6 +245,42 @@ cat(problem_text(62L, context, sR))
                 'and its entries together record more days \(7\) than the total antibiotic days \(5\)\.')
     }
 
+    It 'renders rule 63''s sentence, naming the substance and both day counts' {
+        $body = @'
+context <- tibble::tibble(substance_code = "J01CA04", substance = "Amoxicillin",
+  substance_days = 25L, patient_days = 20L)
+cat(problem_text(63L, context, sR))
+'@
+        $expected = '^\* Rule 63: The antibiotic substance Amoxicillin is recorded in more than one ' +
+            'entry, and its entries together record more days \(25\) than the patient days \(20\)\. ' +
+            'Separate treatment courses cannot add up to more than the patient days either, since a ' +
+            'substance day is an antibiotic day and an antibiotic day is a patient day, so either a ' +
+            'course was entered twice or an entry records too many days\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 63''s sentence, with the stored code where the substance has no name' {
+        $body = @'
+context <- tibble::tibble(substance_code = "J99XX99", substance = NA_character_,
+  substance_days = 25L, patient_days = 20L)
+cat(problem_text(63L, context, sR))
+'@
+        Invoke-ValidationReportSnippet $body |
+            Should -Match ('^\* Rule 63: The antibiotic substance J99XX99 is recorded in more than one ' +
+                'entry, and its entries together record more days \(25\) than the patient days \(20\)\.')
+    }
+
+    It 'renders rule 73''s warning sentence, which carries no context' {
+        $body = @'
+context <- tibble::tibble(.rows = 1L)
+cat(problem_text(73L, context, sR, warning_rule_ids = c(1L, 73L)))
+'@
+        $expected = '^\* Rule 73 \(warning\): The patient record holds no birth weight although a ' +
+            'gestational age is recorded\. Without a birth weight the patient falls outside the ' +
+            'reports that group by birth weight\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
     It 'renders rule 66''s sentence, naming the tract-opening code' {
         $body = @'
 context <- tibble::tibble(wound_class = "1", procedure_code = "KMA.DB.BB")
@@ -322,6 +358,24 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
         Invoke-ValidationReportSnippet $body | Should -BeExactly '38|38|38|38'
     }
 
+    It 'summarizes rules 63 and 73 for the header list' {
+        $body = @'
+cat(sR$problems[["63"]]$summary, sR$problems[["73"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'The entries of one antibiotic substance together record more days than the patient days.')
+        $summaries[1] | Should -BeExactly (
+            'A patient record holds no birth weight although its gestational age is recorded.')
+    }
+
+    It 'routes rules 63 and 73 to their problem details' {
+        $body = @'
+cat(vapply(c(63L, 73L), problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39'
+    }
+
     It 'carries problem detail 38 for the surgical warnings' {
         $detail = Get-Content -LiteralPath (
             Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0038.Rmd') -Raw
@@ -353,6 +407,39 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
             'If you reopened the form, complete it again after the correction \(see @sec-solution-8\)\.')
         $detail | Should -Match (
             'If the form does not describe a surgical procedure at all, delete it \(see @sec-solution-12\)\.')
+    }
+
+    It 'carries problem detail 39 for the missing birth weight' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0039.Rmd') -Raw
+        $detail | Should -Match (
+            '### The Patient Record Lacks the Birth Weight \{#sec-problem-details-39\}')
+        $detail | Should -Match (
+            'falls outside every birth-weight range and is missing from the reports of those ' +
+            'ranges, while the overall report and the reports of the gestational-age groups keep ' +
+            'the patient')
+        $detail | Should -Match (
+            'The registration form of a site outside the NeoDeco trial requires a birth weight only ' +
+            'where the gestational age is missing')
+        $detail | Should -Match (
+            'at a trial site the birth weight is required, and a record that lacks one reached the ' +
+            'dataset around the form')
+        $detail | Should -Match (
+            'see @sec-solution-1\) and edit its profile \(see @sec-solution-17\)')
+        $detail | Should -Match (
+            'the patient stays in the surveillance')
+    }
+
+    It 'takes the patient days into problem detail 30' {
+        $detail = (Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0030.Rmd') -Raw) -replace '\s+', ' '
+        $detail | Should -Match 'Five messages report a violation of these rules' -Because (
+            'rule 63 adds the sum of a substance''s entries above the patient days to the shapes ' +
+            'this detail explains, beside the sum above the total antibiotic days')
+        $detail | Should -Match (
+            'Where the patient days are exceeded, a double entry or too many days in one entry is ' +
+            'what remains, since the form calculates the patient days from the enrolment date and ' +
+            'the event date; another message reports a stored number that disagrees with those dates')
     }
 
     It 'lists a problem detail for every rule whose sentences the resources carry' {
@@ -902,8 +989,9 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # check_validation_rule_texts() is given the rule ids, so it runs without neoipcr. Each case
         # prints `ok`, or the class of the error raised and its message, on a line of its own. The ids
         # given are the ones the English string resources carry sentences for, and each case changes
-        # one side. The last case names the four surgical warnings neoipcr registers as rules 66 to
-        # 69 by number, so that a resources file missing one of their sentences fails here.
+        # one side. The last two cases name rules by number whose sentences the resources must carry
+        # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, and
+        # rules 63 and 73, so that a resources file missing one of their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -924,7 +1012,7 @@ no_same_days <- sR
 no_same_days$problems[["54"]]$description_same_days <- NULL
 cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids),
     check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
-    check(sR, union(ids, 66L:69L)), sep = "\n")
+    check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -951,6 +1039,10 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
 
     It 'carries sentences for the four surgical warnings, rules 66 to 69' {
         $lines[7] | Should -BeExactly 'ok'
+    }
+
+    It 'carries sentences for rules 63 and 73' {
+        $lines[8] | Should -BeExactly 'ok'
     }
 }
 
