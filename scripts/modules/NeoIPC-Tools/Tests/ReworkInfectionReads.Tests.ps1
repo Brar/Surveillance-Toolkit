@@ -269,6 +269,55 @@ cat(if (identical(plain, wanted) && all(stops)) "PASS"
             $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one and the selections stop on a count they were handed that is not one number, naming it'
         }
 
+        It 'the opening prints the stored counts of an older dataset and stops on a newer one' {
+            # The contradiction stop belongs to the count contract of neoipcr
+            # 0.0.0.9009 and later, which counts an infection with an agent
+            # only through the catalogue and so cannot carry fewer agents than
+            # the infections they stand in. Older stored datasets counted the
+            # infections before that join, and one naming only codes the
+            # catalogue lacks stands in the infections alone: their render
+            # prints the counts the dataset holds, while every other check
+            # on the counts stands for them as for any dataset. A dataset
+            # whose stamp is missing or does not parse counts as older,
+            # never newer.
+            $out = Invoke-RSnippet -Guard @('is_count_one', 'interpolate_translation',
+                                            'infectious_agents_opening',
+                                            'dataset_agents_invariant_holds') -Body @'
+sR <- list(
+  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
+  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection")
+legacy <- as.character(infectious_agents_opening(
+  2, 3, "2", "3", sR,
+  agents_invariant_holds = dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9008"))))
+rework_stops <- tryCatch({
+  infectious_agents_opening(
+    2, 3, "2", "3", sR,
+    agents_invariant_holds = dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9009")))
+  FALSE
+}, error = function(e) grepl("Fewer infectious agents", conditionMessage(e)))
+unmarked <- as.character(infectious_agents_opening(
+  2, 3, "2", "3", sR,
+  agents_invariant_holds = dataset_agents_invariant_holds(list())))
+older_stops <- tryCatch({
+  infectious_agents_opening(NULL, 2, character(0), "2", sR,
+                            agents_invariant_holds = FALSE)
+  FALSE
+}, error = function(e) grepl("infectious agent", conditionMessage(e)))
+older_shapes <- identical(dataset_agents_invariant_holds(list()), FALSE) &&
+                identical(dataset_agents_invariant_holds(list(neoipcr_version = NA)), FALSE) &&
+                identical(dataset_agents_invariant_holds(list(neoipcr_version = "n/a")), FALSE)
+newer_stamps <- dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9100")) &&
+                dataset_agents_invariant_holds(list(neoipcr_version = "1.2.3"))
+cat(if (identical(legacy, "2 infectious agents were recorded in 3 microbiologically confirmed infections") &&
+         rework_stops &&
+         identical(unmarked, "2 infectious agents were recorded in 3 microbiologically confirmed infections") &&
+         older_stops && older_shapes && newer_stamps) "PASS"
+    else paste("FAIL:", legacy, rework_stops, unmarked, older_stops, older_shapes, newer_stamps), "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'a stored dataset of 0.0.0.9008 or earlier prints its counts where they contradict the newer contract, a dataset of 0.0.0.9009 or later stops on the same counts, and a missing or unparseable stamp counts as earlier'
+        }
+
         It 'interpolate_translation refuses a template the layer does not carry' {
             # A mistyped key hands the interpolation NULL, and glue_safe
             # answers it with nothing: the sentence would drop out of the
@@ -457,6 +506,25 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 Should -Match '\{agent_count\} infectious agent was recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one agent in one confirmed infection'
         }
 
+        It 'both setups carry the stored count contract to the opening' {
+            # The contradiction stop reads the dataset's own stamp: each
+            # setup classifies the metadata its counts were calculated with
+            # and hands the result to the shared selection, which applies the
+            # stop only where the contract guarantees it.
+            $helpersText = Get-ReportSource 'common/helpers.R'
+            $helpersText | Should -Match 'dataset_agents_invariant_holds <- function\(' -Because 'the classification of the stored stamp lives in the shared helpers, where both setups reach it'
+            $helpersText | Should -Match 'agents_invariant_holds = TRUE' -Because 'the shared selection applies the stop by default, so a call that names no dataset stays fail-closed'
+            foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
+                $text = Get-ReportSource $file
+                if ($file -like 'Reference*') {
+                    $text | Should -Match 'dataset_agents_invariant_holds\(\s*reference_data\$metadata\s*\)' -Because "$file classifies the very metadata the dataset was stored with"
+                } else {
+                    $text | Should -Match 'dataset_agents_invariant_holds\(\s*benchmark_data\$metadata\$own\s*\)' -Because "$file classifies the metadata of the dataset whose counts the opening prints"
+                }
+                $text | Should -Match 'infectious_agents_opening\([\s\S]{0,300}agents_invariant_holds\s*=\s*agents_invariant_holds\b' -Because "$file hands the shared selection the contract it read from the dataset, never a hard-coded verdict"
+            }
+        }
+
         It 'each selector stops only where its opening prints' {
             # A stored dataset predating the agents columns keeps rendering
             # with the infectious-agent opening hidden, as the markers marked
@@ -550,6 +618,21 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                 $text = Get-ReportSource $file
                 $text | Should -Match '`r infectious_agents_recorded`' -Because "$file prints the count-agreeing infectious-agent opening"
             }
+        }
+    }
+
+    Context 'the Reference exposed-patients table fits the text width' {
+
+        It 'the visible column widths total the whole text width' {
+            # gt reads pct() as a fraction of the line width, so widths that
+            # total over 100 % push the table past the text area of the PDF.
+            # The visible columns are the stub and, on each side of the two
+            # spanners, the count, the pooled share, and the three quartiles.
+            $text = Get-ReportSource 'Reference-Report/tables/_tbl-patients-exposed.qmd'
+            $block = [regex]::Match($text, '(?s)cols_width\(.*?\) \|>').Value
+            $block | Should -Not -BeNullOrEmpty -Because 'the table sizes its columns'
+            $widths = @([regex]::Matches($block, 'pct\((\d+)\)') | ForEach-Object { [int]$_.Groups[1].Value })
+            $widths | Should -Be @(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8) -Because 'the stub and the two sides of five columns fill exactly the 100 % of the text width'
         }
     }
 

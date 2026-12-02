@@ -157,10 +157,10 @@ if (is.null(pe_data)) {
   tbl <- tbl |>
     cols_width(
       stub() ~ pct(16),
-      count_exp ~ pct(7), pooled_exp ~ pct(13),
-      q1_exp ~ pct(9), q2_exp ~ pct(9), q3_exp ~ pct(9),
-      count_days ~ pct(7), pooled_days ~ pct(13),
-      q1_days ~ pct(9), q2_days ~ pct(9), q3_days ~ pct(9)) |>
+      count_exp ~ pct(7), pooled_exp ~ pct(11),
+      q1_exp ~ pct(8), q2_exp ~ pct(8), q3_exp ~ pct(8),
+      count_days ~ pct(7), pooled_days ~ pct(11),
+      q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8)) |>
     tab_footnote(
       footnote = sR$`tbl-patients-exposed`$abbreviations_footnote,
       locations = cells_column_spanners(spanners = "span_exposed"),

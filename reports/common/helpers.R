@@ -1486,7 +1486,8 @@ format_dataset_resources <- function(metadata, counts, sR) {
   # the infectious-agent columns leaves no field for the openings, and the
   # setups then keep those openings out; where the fields are there,
   # infectious_agents_opening() agrees with them and stops the render where
-  # the two counts contradict each other.
+  # the dataset's count contract guarantees that the two counts cannot
+  # contradict each other.
   if (!is.null(counts$n_infectious_agents)) {
     result$numberOfInfectiousAgents <- format_integer(counts$n_infectious_agents)
   }
@@ -1760,26 +1761,63 @@ severe_infections_clause <- function(count, count_text, sR) {
   }
 }
 
+#' Read whether the dataset's counts carry the agents invariant
+#'
+#' neoipcr 0.0.0.9009 and later count an infection as one with an infectious
+#' agent only where one of its findings names one, and record it in the
+#' agents count under every agent named there, the placeholder and
+#' unclassified codes included; every infection with an agent then stands
+#' beneath at least one entry of the agents count, and the two totals cannot
+#' contradict each other. Older stored datasets counted the infections with
+#' an agent by event membership, before the join to the infectious-agent
+#' catalogue, while findings the catalogue did not classify dropped out of
+#' the agents count: an infection standing on such a finding alone entered
+#' the infections count with no agent beneath it, so its agents count can be
+#' the smaller of the two. The stamp the dataset stores separates the
+#' contracts; a stamp that is missing or does not parse counts as earlier,
+#' so no newer contract is imposed on it.
+#' @param metadata The dataset's metadata, as the dataset stored it.
+#' @return TRUE where `neoipcr_version` stands 0.0.0.9009 or later, FALSE
+#'   for an older, a missing, or an unparseable stamp.
+dataset_agents_invariant_holds <- function(metadata) {
+  stamp <- if (is.list(metadata)) metadata$neoipcr_version else NULL
+  if (length(stamp) != 1L || is.na(stamp)) return(FALSE)
+  version <- tryCatch(package_version(as.character(stamp)),
+                      error = function(e) NULL)
+  !is.null(version) && version >= package_version("0.0.0.9009")
+}
+
 #' Pick the infectious-agent opening's counts so they agree
 #'
 #' The opening gives the recorded agents and the confirmed infections they
 #' stand in. One confirmed infection reads in the singular even with several
 #' agents, and one agent recorded in that one infection reads singular with
-#' it. The agents count records each confirmed infection under each of the
-#' agents it names, so it never falls below the infections count — and where
-#' the stored counts contradict that, the render stops rather than print a
-#' sentence contradicting itself. The setups reach it only where the opening
-#' prints, which is where the dataset carries both counts; a count it does
-#' carry that is not one value has no figure to print, and a report without
-#' its primary figure should not go out.
+#' it. Under the count contract of neoipcr 0.0.0.9009 and later the agents
+#' count records each confirmed infection under each of the agents it names,
+#' so it cannot fall below the infections count — and where counts of a
+#' dataset standing under that contract contradict it, the render stops
+#' rather than print a sentence contradicting itself. A dataset calculated
+#' before that release guarantees nothing of the kind — see
+#' [dataset_agents_invariant_holds()] — and prints its own counts without
+#' the stop. The setups reach it only where the opening prints, which is
+#' where the dataset carries both counts; a count it does carry that is not
+#' one value has no figure to print, and a report without its primary figure
+#' should not go out.
 #' @param agents The raw count of infectious agents, as the dataset stored it.
 #' @param infections The raw count of infections with an agent, as stored.
 #' @param agents_text The formatted agent count.
 #' @param infections_text The formatted infection count.
 #' @param sR String resources; `infectious_agents_recorded` gives them.
+#' @param agents_invariant_holds TRUE where the dataset's count contract
+#'   guarantees that its agents count stands no lower than the infections
+#'   those agents stand in, as [dataset_agents_invariant_holds()] reads it
+#'   from the dataset; FALSE prints counts of a dataset under no such
+#'   contract. The default applies the stop, so a call naming no dataset
+#'   stays fail-closed.
 #' @return One character string.
 infectious_agents_opening <- function(agents, infections, agents_text,
-                                      infections_text, sR) {
+                                      infections_text, sR,
+                                      agents_invariant_holds = TRUE) {
   if (length(agents) != 1L || is.na(agents)) {
     rlang::abort(paste0("The dataset carries no single count of infectious ",
                         "agents; the opening of the section has no figure ",
@@ -1798,7 +1836,14 @@ infectious_agents_opening <- function(agents, infections, agents_text,
     rlang::abort(paste0("The dataset resources carry no single formatted ",
                         "count of infections with an infectious agent."))
   }
-  if (agents < infections) {
+  # NEOIPC-PERMANENT(dataset-format): never remove the passing of datasets
+  # that do not guarantee the invariant. A stored dataset of 0.0.0.9008 and
+  # earlier counts an infection with any finding row as one with an agent,
+  # even rows the catalogue does not classify, while its agents come from
+  # after that join, so its smaller agents count follows from how it was
+  # calculated; without this path such a dataset could no longer be
+  # rendered.
+  if (agents_invariant_holds && agents < infections) {
     rlang::abort(sprintf(paste0("Fewer infectious agents (%s) were counted ",
                                 "than the infections with an agent (%s) they ",
                                 "stand in; the dataset's two counts ",

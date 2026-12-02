@@ -1920,6 +1920,13 @@ dR$own <- c(dR$own, list(agentTypes = agent_type_fields("_own")))
 dR$own <- c(dR$own, list(agentTypeClauses = agent_type_clauses(
   dR$own$agentTypes, sR)))
 
+# The count contract the department's figures stand in: only a dataset
+# calculated by neoipcr 0.0.0.9009 or later rules out an agents count below
+# the infections those agents stand in, and only its opening is held to
+# that. NEOIPC-PERMANENT(dataset-format): see the marker in
+# common/helpers.R.
+agents_invariant_holds <- dataset_agents_invariant_holds(benchmark_data$metadata$own)
+
 # The severe-infections core of the nosocomial section's opening and the
 # infectious-agent opening, each selected in reports/common/helpers.R to
 # agree with the counts it gives, one reading in the singular. Each opening
@@ -1945,7 +1952,8 @@ nosocomial_severe_infections_clause <- if (show_nosocomial_opening)
 infectious_agents_recorded <- if (show_infectious_opening)
   infectious_agents_opening(
     own_counts$n_infectious_agents, own_counts$n_infections_with_agent,
-    dR$own$numberOfInfectiousAgents, dR$own$numberOfInfectionsWithAgent, sR) else ""
+    dR$own$numberOfInfectiousAgents, dR$own$numberOfInfectionsWithAgent, sR,
+    agents_invariant_holds = agents_invariant_holds) else ""
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among the department's patients. A dataset
