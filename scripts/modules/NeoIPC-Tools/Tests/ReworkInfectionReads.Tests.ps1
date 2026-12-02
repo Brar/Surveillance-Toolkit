@@ -500,7 +500,7 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             }
         }
 
-        It 'the guarded reference reads hand the flag a value, a zero-row absence, or NULL' {
+        It 'the guarded reference reads hand the flag a value, a zero-row absence, or NULL' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
             # This mirrors the guarded reads the Reference setup commits, to
             # pin the semantics they rest on: dplyr::filter errors on a NULL
             # table, where no flag can hide the read, a filter that matches
@@ -823,10 +823,10 @@ fields <- format_agent_type_fields(
   tested = list(hap = 20L, ssi = 2L),
   totals = list(hap = 40L, ssi = 5L), sR = sR)
 joined <- agent_type_clauses(fields, sR)
-tailed <- agent_type_clauses(fields, sR, tail = " (@tbl-agent-per-infection-rate)")
+tailed <- agent_type_clauses(fields, sR, tail = " (@tbl-infectious-agent-detection-rate)")
 alone <- agent_type_clauses(list(ssi = fields$ssi), sR)
 none <- agent_type_clauses(list(), sR)
-tailOnly <- agent_type_clauses(list(), sR, tail = " (@tbl-agent-per-infection-rate)")
+tailOnly <- agent_type_clauses(list(), sR, tail = " (@tbl-infectious-agent-detection-rate)")
 untested <- agent_type_clauses(format_agent_type_fields(
   with_agent = list(hap = 0L, ssi = 0L),
   tested = list(hap = 0L, ssi = 0L),
@@ -838,10 +838,10 @@ singular <- agent_type_clauses(format_agent_type_fields(
 ok <- startsWith(joined, "Of the 40 pneumonias") &&
       grepl("; of the 5 SSIs", joined, fixed = TRUE) &&
       grepl("\\.$", joined) && !grepl(";;", joined) &&
-      grepl("\\(@tbl-agent-per-infection-rate\\)\\.$", tailed) &&
+      grepl("\\(@tbl-infectious-agent-detection-rate\\)\\.$", tailed) &&
       startsWith(alone, "Of the 5 SSIs") &&
       identical(none, "") &&
-      identical(tailOnly, "(@tbl-agent-per-infection-rate).") &&
+      identical(tailOnly, "(@tbl-infectious-agent-detection-rate).") &&
       identical(untested, paste0("Of the 40 pneumonias, none was tested microbiologically",
                                  "; of the 5 SSIs, none was tested.")) &&
       grepl("episode of primary sepsis/BSI, 1 (100.0%) was recorded", singular, fixed = TRUE) &&
@@ -870,6 +870,38 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $setup = Get-ReportSource 'Partner-Report/_setup.qmd'
             $setup | Should -Not -Match 'metrics\s*=\s*c\("all"'
             $setup | Should -Not -Match 'total_metric\s*=\s*"all"'
+            # A dataset stored before December carries a pooled "all" row in
+            # the per-type table. No group takes it, so the grouping step
+            # must drop it itself: the generic fallback else calls it out
+            # under its internal name.
+            $setup | Should -Match 'infectious_agent_detection_rate_per_inf_type_table"\)\)\s*\{?\s*\n\s*(#.*\n\s*)*grouped\$ungrouped\$below_q1' -Because 'the grouping drops the pooled all row of the per-type table out of the ungrouped callouts'
+            $setup | Should -Match 'grouped\$ungrouped\$below_q1 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$below_q1,\s*"all"\)' -Because 'the below-fence callout drops the pooled row by name'
+            $setup | Should -Match 'grouped\$ungrouped\$above_q3 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$above_q3,\s*"all"\)' -Because 'the above-fence callout drops the pooled row by name'
+        }
+
+        It 'the type clauses point at the table that carries the shares' {
+            $setup = Get-ReportSource 'Reference-Report/_setup.qmd'
+            # The clauses quote the per-infection-type shares, which the
+            # per-agent distribution table does not carry; the reference that
+            # closes them must reach the detection-rate table the figures
+            # stand in, shown under that table's own parameter.
+            $setup | Should -Match 'dR\$refAgentDetectionTable <- if \(params\$includeInfectiousAgentDetectionRateTable\)\s*\n\s*" \(@tbl-infectious-agent-detection-rate\)"' -Because 'the clauses close with a reference to the table that carries the shares'
+            $setup | Should -Match 'tail = dR\$refAgentDetectionTable' -Because 'the clauses take the reference through the new name'
+            $setup | Should -Not -Match 'refAgentPerInfTable' -Because 'the reference to the distribution table under the old name is gone'
+        }
+
+        It 'the exposed-patients table drops the interval columns by the names the table prints' {
+            $table = Get-ReportSource 'Partner-Report/tables/_tbl-patients-exposed.qmd'
+            # The pivot renames the department's interval bounds before the
+            # drop list applies: naming them by their pre-rename names lets
+            # the membership filter skip them and leaves the bounds in the
+            # table with their internal names.
+            $table | Should -Match 'own_ci_cols <- c\(\s*\n\s*"ci_lower_rate_exp", "ci_upper_rate_exp"\s*\)' -Because 'the department bounds are listed for dropping under the post-rename names the membership filter sees'
+            $dropIndex = $table.IndexOf('own_ci_cols <- c(')
+            $useIndex = $table.IndexOf('cols_to_drop <- c(cols_to_drop, own_ci_cols)')
+            $dropIndex | Should -BeGreaterOr 0 -Because 'the drop list stands in the file'
+            $useIndex | Should -BeGreaterOr 0 -Because 'the list feeds the drop taken where intervals are off'
+            $dropIndex | Should -BeLessThan $useIndex -Because 'the list names the columns where they still stand under those names when the drop applies'
         }
 
         It 'the outlier strings dropped the all metric and do not name pathogens' {

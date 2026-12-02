@@ -35,8 +35,11 @@ if (!is.null(benchmark_data$patients_exposed_table)) {
     dplyr::select(-tidyselect::any_of(c(
       "n_ref_patients_exposed", "n_ref_mean_days")))
 
+  # The rename below gives the department's bounds their printed names, and
+  # the membership filter over cols_to_drop only removes what still stands
+  # under those names.
   own_ci_cols <- c(
-    "ci_lower_own_patients_exposed", "ci_upper_own_patients_exposed")
+    "ci_lower_rate_exp", "ci_upper_rate_exp")
 
   tbl_data <- pe_wide |>
     dplyr::rename(

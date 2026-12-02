@@ -1095,6 +1095,18 @@ group_outliers <- function(state_map, table_name = NULL, sR = NULL, registry = N
     }
   }
 
+  # A dataset stored before December carries the pooled share over all
+  # types as an "all" row of the per-infection-type table. No group claims
+  # it — the text quotes the types alone — so the grouping must drop it
+  # itself, or the generic fallback calls it out under its internal name.
+  # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R.
+  if (identical(table_name, "infectious_agent_detection_rate_per_inf_type_table")) {
+    grouped$ungrouped$below_q1 <- remove_case_insensitive(
+      grouped$ungrouped$below_q1, "all")
+    grouped$ungrouped$above_q3 <- remove_case_insensitive(
+      grouped$ungrouped$above_q3, "all")
+  }
+
   return(grouped)
 }
 
