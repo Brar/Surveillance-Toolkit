@@ -1242,13 +1242,14 @@ problems:
     # `{procedure_code}` is replaced by the ICHI code the report asks about, exactly as it was
     # entered on the form and untranslated, so it is quoted. The finding names one of three cases:
     # a code that no procedure group of NeoIPC places, a code whose meaning NeoIPC has asked the
-    # partners about, or a code whose group depends on the operation it accompanies; a value no
-    # ICHI grammar reads belongs to another rule's report, not to this one. Keep it as written.
+    # partners about, or a code whose group depends on the procedure's other codes or on what was
+    # done; a value no ICHI grammar reads belongs to another rule's report, not to this one. Keep
+    # it as written.
     description: >-
       The surgical procedure holds a code NeoIPC cannot group from the procedure's
       codes ('{procedure_code}'): no procedure group places it, NeoIPC has asked the
-      partners what the code means, or its group turns on what was done beside it. The
-      report asks what the form describes.
+      partners what the code means, or its group depends on the procedure's other
+      codes or on what was done. The report asks what the form describes.
     # Translators:
     # What the rule checks, in one sentence that stands on its own and has no placeholder: the
     # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the

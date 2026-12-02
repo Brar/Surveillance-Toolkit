@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-02 17:00+0100\n"
+"POT-Creation-Date: 2026-12-02 17:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4606,7 +4606,7 @@ msgstr ""
 #. type: Hash Value: problems 68 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The surgical procedure holds a code NeoIPC cannot group from the procedure's codes ('{procedure_code}'): no procedure group places it, NeoIPC has asked the partners what the code means, or its group turns on what was done beside it. The report asks what the form describes."
+msgid "The surgical procedure holds a code NeoIPC cannot group from the procedure's codes ('{procedure_code}'): no procedure group places it, NeoIPC has asked the partners what the code means, or its group depends on the procedure's other codes or on what was done. The report asks what the form describes."
 msgstr ""
 
 #. type: Hash Value: problems 68 summary
@@ -6083,8 +6083,8 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0038.Rmd:14
 #, markdown-text, no-wrap
 msgid ""
-"One message reports a code NeoIPC cannot group from the codes on the form: no procedure group places it, NeoIPC has asked the partners what the code means, or its group turns on what was done beside it.\n"
-"What is open is NeoIPC's grouping of the code, not the code's ICHI classification; where the other codes of the procedure could settle it they have not, and for one of these codes only the team can say what was done beside it.\n"
+"One message reports a code NeoIPC cannot group from the codes on the form: no procedure group places it, NeoIPC has asked the partners what the code means, or its group depends on the procedure's other codes or on what was done.\n"
+"What is open is NeoIPC's grouping of the code, not the code's ICHI classification; where the other codes of the procedure could settle it they have not, and for one of these codes only the team can say what was done.\n"
 msgstr ""
 
 #. type: Plain text
@@ -6101,7 +6101,7 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "Please open the surgical procedure form (see @sec-solution-15), reopen it for editing if it is complete (see @sec-solution-9) and check the wound class and the codes against the operation that was done.\n"
-"Correct a recording error where you find one; where the record is correct after all, tell the NeoIPC Surveillance support team what was done beside the code.\n"
+"Correct a recording error where you find one; where the record is correct after all, tell the NeoIPC Surveillance support team what was done.\n"
 "If you reopened the form, complete it again after the correction (see @sec-solution-8).\n"
 "If the form does not describe a surgical procedure at all, delete it (see @sec-solution-12).\n"
 "Where you cannot find the correct code, please contact us and we will be happy to help.\n"

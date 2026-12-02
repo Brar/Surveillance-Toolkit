@@ -278,8 +278,8 @@ cat(problem_text(68L, context, sR))
 '@
         $expected = '^\* Rule 68: The surgical procedure holds a code NeoIPC cannot group from the ' +
             "procedure's codes \('KMA\\\.FA\\\.AA'\): no procedure group places it, NeoIPC has asked " +
-            'the partners what the code means, or its group turns on what was done beside it\. The ' +
-            'report asks what the form describes\.'
+            'the partners what the code means, or its group depends on the procedure''s other ' +
+            'codes or on what was done\. The report asks what the form describes\.'
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
@@ -338,7 +338,7 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
             'and the full wound criteria decide whether it is class II, III, or IV')
         $detail | Should -Match (
             'no procedure group places it, NeoIPC has asked the partners what the code means, ' +
-            'or its group turns on what was done beside it')
+            'or its group depends on the procedure''s other codes or on what was done')
         $detail | Should -Match (
             'What is open is NeoIPC''s grouping of the code, not the code''s ICHI classification')
         $detail | Should -Match (
@@ -348,7 +348,7 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
             'and check the wound class and the codes against the operation that was done')
         $detail | Should -Match (
             'Correct a recording error where you find one; where the record is correct after all, ' +
-            'tell the NeoIPC Surveillance support team what was done beside the code\.')
+            'tell the NeoIPC Surveillance support team what was done\.')
         $detail | Should -Match (
             'If you reopened the form, complete it again after the correction \(see @sec-solution-8\)\.')
         $detail | Should -Match (
