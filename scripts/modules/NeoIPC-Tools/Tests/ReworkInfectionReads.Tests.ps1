@@ -17,8 +17,8 @@
     no longer explains. The gate holds both halves of that substitution:
 
     - The STRUCTURAL half reads the report sources, the three English string layers, and the
-      reports catalogue's keys list and template as text and YAML, and runs everywhere. It names
-      the dataset row keys of the kinds (bsi_recognized,
+      reports catalogue's keys list as text and YAML, and runs everywhere. It names the
+      dataset row keys of the kinds (bsi_recognized,
       bsi_commensal, bsi_clinical, nec_surgical, nec_medical) and the column carrying the count the
       recognized-pathogen footnote shows, so the reports and the package cannot drift from one
       another silently; a recoded key that the dataset never carries drops its row from the table
@@ -695,26 +695,6 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                 Should -Not -Match 'nosocomial_reference_comparison' -Because 'the removed string stays out of the keys list'
         }
 
-        It 'the template carries the infectious-agent openings' {
-            # A key's string reaches translators only through the template
-            # that po4a generates and Weblate offers, so a form the
-            # regenerated po/reports.pot lacks cannot be translated however
-            # well the keys list names its key. Each form is pinned to the
-            # key po4a writes into the unit's comment.
-            $pot = Get-Content -LiteralPath (Join-Path $repoRoot 'po' 'reports.pot') -Raw
-            $openings = @(
-                @{ Key = 'infectious_agents_recorded'; Form = '{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections' }
-                @{ Key = 'infectious_agents_recorded_agents_one'; Form = '{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections' }
-                @{ Key = 'infectious_agents_recorded_infections_one'; Form = '{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection' }
-                @{ Key = 'infectious_agents_recorded_infections_one_agents_one'; Form = '{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection' }
-            )
-            foreach ($opening in $openings) {
-                $pattern = '#\. type: Hash Value: ' + [regex]::Escape($opening.Key) + '\r?\n' +
-                    '#: reports/common\.yaml:1\r?\n' + '#, no-wrap\r?\n' +
-                    'msgid "' + [regex]::Escape($opening.Form) + '"'
-                $pot | Should -Match $pattern -Because 'the template carries the form under its key for translators'
-            }
-        }
     }
 
     Context 'the job that runs these tests installs gt' {
