@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-11-28 16:58+0100\n"
+"POT-Creation-Date: 2026-12-02 17:16+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -497,6 +497,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
+msgstr ""
+
+#. type: Hash Value: infectious_agents_recorded_agents_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections"
 msgstr ""
 
 #. type: Hash Value: infectious_agents_recorded_infections_one
