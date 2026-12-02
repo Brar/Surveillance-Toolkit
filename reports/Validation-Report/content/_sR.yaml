@@ -1203,6 +1203,76 @@ problems:
     # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
     # language's own apostrophe and quotation marks.
     summary: The entries of one antibiotic substance together record more days than the total antibiotic days.
+  "66":
+    # Translators:
+    # `{procedure_code}` is replaced by the ICHI code whose tract-opening the rule found, exactly
+    # as it was entered on the form and untranslated, so it is quoted. Every finding of this rule
+    # records wound class I, which the sentence states in its own words rather than through a
+    # placeholder. Keep it as written.
+    description: >-
+      The surgical procedure is recorded with wound class I, although one of its
+      codes opens a tract ('{procedure_code}'). The NeoIPC Surveillance Protocol
+      reads such a procedure as clean-contaminated rather than clean, so either
+      the wound class is recorded too low or the codes do not describe the
+      operation that was done.
+    # Translators:
+    # What the rule checks, in one sentence that stands on its own and has no placeholder: the
+    # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the
+    # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
+    # language's own apostrophe and quotation marks.
+    summary: A surgical procedure is recorded with wound class I although one of its codes opens a tract.
+  "67":
+    # Translators:
+    # `{procedure_code}` is replaced by the ICHI code of the approach the form records, exactly as
+    # it was entered on the form and untranslated, so it is quoted. Keep it as written.
+    description: >-
+      The surgical procedure is placed by its approach codes alone
+      ('{procedure_code}'). The code names the road taken (a laparoscopy, a
+      thoracotomy, or a craniotomy), and no other code of the procedure places
+      an operation in a group, so the operation itself may have been left out
+      of the codes.
+    # Translators:
+    # What the rule checks, in one sentence that stands on its own and has no placeholder: the
+    # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the
+    # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
+    # language's own apostrophe and quotation marks.
+    summary: A surgical procedure is placed by its approach codes alone, with no code placing the operation done through them.
+  "68":
+    # Translators:
+    # `{procedure_code}` is replaced by the ICHI code the report asks about, exactly as it was
+    # entered on the form and untranslated, so it is quoted. The finding means that the code's
+    # group is still being placed, or that the group depends on which codes stand beside it and
+    # the procedure's own codes do not answer that. Keep it as written.
+    description: >-
+      The surgical procedure holds a code that the surgical procedure groups do
+      not place or whose group turns on what was done beside it
+      ('{procedure_code}'), and the procedure's other codes do not settle where
+      it belongs. The report asks what the form describes.
+    # Translators:
+    # What the rule checks, in one sentence that stands on its own and has no placeholder: the
+    # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the
+    # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
+    # language's own apostrophe and quotation marks.
+    summary: A surgical procedure holds a code that no procedure group places or whose group its other codes do not settle.
+  "69":
+    # Translators:
+    # `{procedure_description}` is replaced by the procedure's description and `{procedure_code}` by
+    # its ICHI code, each exactly as it was entered on the form and untranslated;
+    # `{procedure_description}` is the wording for a missing value ("not available") where none was
+    # entered. Keep both as written.
+    description: >-
+      The surgical procedure ('{procedure_description}') carries a percutaneous
+      abdominal drainage ('{procedure_code}'), which is no surgical procedure,
+      so the report asks what the form describes beside it: an open drainage
+      coded percutaneous belongs among the abdominal procedures and should carry
+      their codes, while a true percutaneous drainage is no procedure and should
+      not stand on the surgical procedure form.
+    # Translators:
+    # What the rule checks, in one sentence that stands on its own and has no placeholder: the
+    # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the
+    # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
+    # language's own apostrophe and quotation marks.
+    summary: A surgical procedure carries a percutaneous abdominal drainage, which is no surgical procedure.
 ssi_problem_header_prefix: Surgical Site Infection event with the infection date
 ssi_types:
   superficial_incisional: superficial incisional SSI

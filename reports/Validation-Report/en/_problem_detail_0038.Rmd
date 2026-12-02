@@ -1,0 +1,22 @@
+### The Codes of a Surgical Procedure Leave a Question Open {#sec-problem-details-38}
+
+NeoIPC Surveillance groups a surgical procedure by the codes of the International Classification of Health Interventions (ICHI) recorded on its surgical procedure form: the code of the operation done and, where they apply, the codes of the approach taken and of any further procedures performed.
+The four messages below report codes whose relation to what was done the report cannot settle from the record.
+All four are warnings: the patient record stays in the analyses, and the message asks the team to look at the form.
+
+One message reports a procedure recorded with wound class I although one of its own codes names an operation that opens a tract.
+The NeoIPC Surveillance Protocol reads an operation that opens a tract as clean-contaminated, not clean, so either the wound class was recorded too low or the codes do not describe the operation that was done.
+
+One message reports a procedure whose codes place it among the operations by the approach alone: the codes name a laparoscopy, a thoracotomy, or a craniotomy, and none names the operation done through it, so the operation itself may have been left out of the codes.
+
+One message reports a code that the procedure groups do not place or whose group turns on what was done beside it, and the other codes of the procedure do not settle the question.
+The classification of such a code is either still being worked out in the ICHI, which the World Health Organization is developing, or the code stands for something that belongs to a different group depending on the operation it accompanies.
+
+One message reports one of the two codes of a percutaneous abdominal drainage among the codes of a surgical procedure.
+Neither code names a surgical procedure: an open drainage coded percutaneous belongs among the abdominal procedures and should carry their codes, while a drainage truly done through the skin is no procedure and should not stand on a surgical procedure form.
+The message asks what the form describes beside the code.
+
+Please open the surgical procedure form (see @sec-solution-15), reopen it for editing if it is complete (see @sec-solution-9) and correct the wound class or the codes so that they describe the operation that was done.
+If the form is not complete, complete it after the correction (see @sec-solution-8).
+If the form does not describe a surgical procedure at all, delete it (see @sec-solution-12).
+Where you cannot find the correct code, please contact us and we will be happy to help.

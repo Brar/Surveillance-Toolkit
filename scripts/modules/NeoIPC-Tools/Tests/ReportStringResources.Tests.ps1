@@ -23,7 +23,10 @@
       the choice among a rule's sentences, the rule number each problem starts with and the label of
       a problem a warning found, and the escaping
       that keeps a typed value as typed while a translated label takes the typography of the sentence
-      around it. Where Pandoc is installed, a test also has Pandoc read a finding's Markdown.
+      around it. That part also pins the four surgical warnings: the sentences, the summaries the
+      header list shows, the routing of all four to the one problem detail that explains them, and
+      that detail's note that all four are warnings, the terms it introduces, and its pointers to the
+      solutions. Where Pandoc is installed, a test also has Pandoc read a finding's Markdown.
     - The Validation Report's validation-exception list (reports/common/helpers.R): how its state is
       derived from the parameters, given a stand-in for neoipcr's reader; the upload time it reads; the
       header entry for each state; the hint on requesting an exception with its e-mail link; and the
@@ -35,7 +38,8 @@
       authenticates, a test that needs no R.
     - The check that holds the Validation Report's rule sentences to the rules neoipcr defines, in
       both directions (check_validation_rule_texts() in reports/common/helpers.R), given the rule
-      ids.
+      ids, and the guard that the detail routing table holds a row for every rule the resources
+      carry sentences for.
     - The rows of the reconciliation summary table in the Partner and Reference Reports
       (reconciliation_summary_rows() in reports/common/helpers.R, which the gt formatter wraps): a
       label per reconciliation id and a fallback for an id without one, the record kinds, when the
@@ -239,6 +243,115 @@ cat(problem_text(62L, context, sR))
         Invoke-ValidationReportSnippet $body |
             Should -Match ('^\* Rule 62: The antibiotic substance J99XX99 is recorded in more than one entry, ' +
                 'and its entries together record more days \(7\) than the total antibiotic days \(5\)\.')
+    }
+
+    It 'renders rule 66''s sentence, naming the tract-opening code' {
+        $body = @'
+context <- tibble::tibble(wound_class = "1", procedure_code = "KMA.DB.BB")
+cat(problem_text(66L, context, sR))
+'@
+        # The interpolated code reaches the report's markdown with its dots escaped.
+        $expected = '^\* Rule 66: The surgical procedure is recorded with wound class I, although one of ' +
+            "its codes opens a tract \('KMA\\\.DB\\\.BB'\)\. The NeoIPC Surveillance Protocol reads such " +
+            'a procedure as clean-contaminated rather than clean, so either the wound class is ' +
+            'recorded too low or the codes do not describe the operation that was done\. ' +
+            'See @sec-problem-details-38\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 67''s sentence, naming the approach code' {
+        $body = @'
+context <- tibble::tibble(procedure_code = "KMA.PB.AA")
+cat(problem_text(67L, context, sR))
+'@
+        $expected = "^\* Rule 67: The surgical procedure is placed by its approach codes alone " +
+            "\('KMA\\\.PB\\\.AA'\)\. The code names the road taken \(a laparoscopy, a thoracotomy, or a " +
+            'craniotomy\), and no other code of the procedure places an operation in a group, so the ' +
+            'operation itself may have been left out of the codes\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 68''s sentence, naming the code no group takes' {
+        $body = @'
+context <- tibble::tibble(procedure_code = "KMA.FA.AA")
+cat(problem_text(68L, context, sR))
+'@
+        $expected = '^\* Rule 68: The surgical procedure holds a code that the surgical procedure groups ' +
+            "do not place or whose group turns on what was done beside it \('KMA\\\.FA\\\.AA'\), and the " +
+            "procedure's other codes do not settle where it belongs\. The report asks what the form " +
+            'describes\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 69''s sentence, and its wording for a missing description' {
+        $body = @'
+context <- tibble::tibble(procedure_description = "Open appendectomy", procedure_code = "KMA.JB.AE")
+cat(problem_text(69L, context, sR), "\n", sep = "")
+context <- tibble::tibble(procedure_description = NA_character_, procedure_code = "KMA.JB.AE")
+cat(problem_text(69L, context, sR))
+'@
+        $entered, $missing = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $entered | Should -Match ("^\* Rule 69: The surgical procedure \('Open appendectomy'\) carries a " +
+            "percutaneous abdominal drainage \('KMA\\\.JB\\\.AE'\), which is no surgical procedure, so the " +
+            'report asks what the form describes beside it: an open drainage coded percutaneous belongs ' +
+            'among the abdominal procedures and should carry their codes, while a true percutaneous ' +
+            'drainage is no procedure and should not stand on the surgical procedure form\.')
+        $missing | Should -Match "^\* Rule 69: The surgical procedure \('not available'\)"
+    }
+
+    It 'summarises the four surgical warnings for the header list' {
+        $body = @'
+cat(sR$problems[["66"]]$summary, sR$problems[["67"]]$summary, sR$problems[["68"]]$summary,
+    sR$problems[["69"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'A surgical procedure is recorded with wound class I although one of its codes opens a tract.')
+        $summaries[1] | Should -BeExactly (
+            'A surgical procedure is placed by its approach codes alone, with no code placing the operation done through them.')
+        $summaries[2] | Should -BeExactly (
+            'A surgical procedure holds a code that no procedure group places or whose group its other codes do not settle.')
+        $summaries[3] | Should -BeExactly (
+            'A surgical procedure carries a percutaneous abdominal drainage, which is no surgical procedure.')
+    }
+
+    It 'routes the four surgical warnings to their problem detail' {
+        $body = @'
+cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '38|38|38|38'
+    }
+
+    It 'carries problem detail 38 for the surgical warnings' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0038.Rmd') -Raw
+        $detail | Should -Match (
+            '### The Codes of a Surgical Procedure Leave a Question Open \{#sec-problem-details-38\}')
+        $detail | Should -Match (
+            'NeoIPC Surveillance groups a surgical procedure by the codes of the International ' +
+            'Classification of Health Interventions \(ICHI\) recorded on its surgical procedure form:')
+        $detail | Should -Match (
+            'All four are warnings: the patient record stays in the analyses, ' +
+            'and the message asks the team to look at the form\.')
+        $detail | Should -Match (
+            'The NeoIPC Surveillance Protocol reads an operation that opens a tract as ' +
+            'clean-contaminated, not clean')
+        $detail | Should -Match (
+            'the codes name a laparoscopy, a thoracotomy, or a craniotomy')
+        $detail | Should -Match (
+            'see @sec-solution-15\), reopen it for editing if it is complete \(see @sec-solution-9\)')
+        $detail | Should -Match (
+            'If the form is not complete, complete it after the correction \(see @sec-solution-8\)\.')
+        $detail | Should -Match (
+            'If the form does not describe a surgical procedure at all, delete it \(see @sec-solution-12\)\.')
+    }
+
+    It 'lists a problem detail for every rule whose sentences the resources carry' {
+        $body = @'
+missing <- setdiff(as.integer(names(sR$problems)), problem_info$id)
+cat(if (length(missing) == 0L) "ok" else paste("no detail for", paste(missing, collapse = ", ")))
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly 'ok'
     }
 
     It 'starts each problem with its rule number' {
@@ -780,7 +893,8 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # check_validation_rule_texts() is given the rule ids, so it runs without neoipcr. Each case
         # prints `ok`, or the class of the error raised and its message, on a line of its own. The ids
         # given are the ones the English string resources carry sentences for, and each case changes
-        # one side.
+        # one side. The last case names the four surgical warnings neoipcr registers as rules 66 to
+        # 69 by number, so that a resources file missing one of their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -800,7 +914,8 @@ bare_text$problems[["7"]] <- "A sentence where the rule's templates and summary 
 no_same_days <- sR
 no_same_days$problems[["54"]]$description_same_days <- NULL
 cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids),
-    check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids), sep = "\n")
+    check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
+    check(sR, union(ids, 66L:69L)), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -823,6 +938,10 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
     ) {
         $lines[$Line] | Should -BeExactly ("neoipc_validation_rule_without_text`tThe string resources " +
             "carry no complete description and summary for validation rule(s) $Rule.")
+    }
+
+    It 'carries sentences for the four surgical warnings, rules 66 to 69' {
+        $lines[7] | Should -BeExactly 'ok'
     }
 }
 

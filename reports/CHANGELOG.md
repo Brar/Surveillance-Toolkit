@@ -20,6 +20,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
   preset that leaves out the parts a report of a birth-weight class or gestational-age
   range does not print.
+- The Validation Report lists four surgical warnings of the procedure form: a procedure recorded
+  with wound class I although one of its own codes opens a tract (rule 66), a procedure placed by
+  its approach codes alone, with no code placing the operation done (rule 67), a procedure holding a
+  code that no group places or whose group its other codes do not settle (rule 68), and a procedure
+  carrying a percutaneous abdominal drainage, which is no surgical procedure (rule 69). A new
+  problem detail explains the four together and points at the existing solutions for the procedure
+  form.
 
 ### Changed
 

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-11-28 08:12+0100\n"
+"POT-Creation-Date: 2026-12-02 06:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4579,6 +4579,54 @@ msgstr ""
 msgid "The entries of one antibiotic substance together record more days than the total antibiotic days."
 msgstr ""
 
+#. type: Hash Value: problems 66 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The surgical procedure is recorded with wound class I, although one of its codes opens a tract ('{procedure_code}'). The NeoIPC Surveillance Protocol reads such a procedure as clean-contaminated rather than clean, so either the wound class is recorded too low or the codes do not describe the operation that was done."
+msgstr ""
+
+#. type: Hash Value: problems 66 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A surgical procedure is recorded with wound class I although one of its codes opens a tract."
+msgstr ""
+
+#. type: Hash Value: problems 67 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The surgical procedure is placed by its approach codes alone ('{procedure_code}'). The code names the road taken (a laparoscopy, a thoracotomy, or a craniotomy), and no other code of the procedure places an operation in a group, so the operation itself may have been left out of the codes."
+msgstr ""
+
+#. type: Hash Value: problems 67 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A surgical procedure is placed by its approach codes alone, with no code placing the operation done through them."
+msgstr ""
+
+#. type: Hash Value: problems 68 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The surgical procedure holds a code that the surgical procedure groups do not place or whose group turns on what was done beside it ('{procedure_code}'), and the procedure's other codes do not settle where it belongs. The report asks what the form describes."
+msgstr ""
+
+#. type: Hash Value: problems 68 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A surgical procedure holds a code that no procedure group places or whose group its other codes do not settle."
+msgstr ""
+
+#. type: Hash Value: problems 69 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The surgical procedure ('{procedure_description}') carries a percutaneous abdominal drainage ('{procedure_code}'), which is no surgical procedure, so the report asks what the form describes beside it: an open drainage coded percutaneous belongs among the abdominal procedures and should carry their codes, while a true percutaneous drainage is no procedure and should not stand on the surgical procedure form."
+msgstr ""
+
+#. type: Hash Value: problems 69 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A surgical procedure carries a percutaneous abdominal drainage, which is no surgical procedure."
+msgstr ""
+
 #. type: Hash Value: problems 7 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -6000,6 +6048,62 @@ msgid ""
 "Please open the form (see @sec-solution-15), reopen it for editing (see @sec-solution-9), check the type of infection and the findings against the definitions, and complete it again (see @sec-solution-8), which makes the platform check them again.\n"
 "If the findings meet the definition of another type, please correct the type.\n"
 "If they meet none of the three, the infection cannot be recorded as a surgical site infection; please delete the form in that case (see @sec-solution-12).\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:1
+#, markdown-text, no-wrap
+msgid "The Codes of a Surgical Procedure Leave a Question Open {#sec-problem-details-38}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:6
+#, markdown-text, no-wrap
+msgid ""
+"NeoIPC Surveillance groups a surgical procedure by the codes of the International Classification of Health Interventions (ICHI) recorded on its surgical procedure form: the code of the operation done and, where they apply, the codes of the approach taken and of any further procedures performed.\n"
+"The four messages below report codes whose relation to what was done the report cannot settle from the record.\n"
+"All four are warnings: the patient record stays in the analyses, and the message asks the team to look at the form.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:9
+#, markdown-text, no-wrap
+msgid ""
+"One message reports a procedure recorded with wound class I although one of its own codes names an operation that opens a tract.\n"
+"The NeoIPC Surveillance Protocol reads an operation that opens a tract as clean-contaminated, not clean, so either the wound class was recorded too low or the codes do not describe the operation that was done.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:11
+#, markdown-text, no-wrap
+msgid "One message reports a procedure whose codes place it among the operations by the approach alone: the codes name a laparoscopy, a thoracotomy, or a craniotomy, and none names the operation done through it, so the operation itself may have been left out of the codes.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:14
+#, markdown-text, no-wrap
+msgid ""
+"One message reports a code that the procedure groups do not place or whose group turns on what was done beside it, and the other codes of the procedure do not settle the question.\n"
+"The classification of such a code is either still being worked out in the ICHI, which the World Health Organization is developing, or the code stands for something that belongs to a different group depending on the operation it accompanies.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:18
+#, markdown-text, no-wrap
+msgid ""
+"One message reports one of the two codes of a percutaneous abdominal drainage among the codes of a surgical procedure.\n"
+"Neither code names a surgical procedure: an open drainage coded percutaneous belongs among the abdominal procedures and should carry their codes, while a drainage truly done through the skin is no procedure and should not stand on a surgical procedure form.\n"
+"The message asks what the form describes beside the code.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0038.Rmd:22
+#, markdown-text, no-wrap
+msgid ""
+"Please open the surgical procedure form (see @sec-solution-15), reopen it for editing if it is complete (see @sec-solution-9) and correct the wound class or the codes so that they describe the operation that was done.\n"
+"If the form is not complete, complete it after the correction (see @sec-solution-8).\n"
+"If the form does not describe a surgical procedure at all, delete it (see @sec-solution-12).\n"
+"Where you cannot find the correct code, please contact us and we will be happy to help.\n"
 msgstr ""
 
 #. type: Title ###
