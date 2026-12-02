@@ -54,8 +54,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   apply; and problem details 19 and 20 name the cut-off each finding rests on — the Protocol's
   72-hour window after birth, and the Protocol's day-3 cut-off for transferred or readmitted
   infants, which the report applies to every admission. Problem detail 19 states the window the
-  rules flag (days 1 to 3 of life), and solution 18 now also leads through a wrong day of life
-  recorded on a transfer or readmission after the day of birth.
+  rules flag and the one recorded value that can carry a lower day into a finding, and solution 18
+  now also leads through a wrong day of life recorded on a transfer or readmission after the day
+  of birth.
 - The German Validation Report shows problem detail 19 in English until the rewritten source is
   translated: po4a's keep threshold dropped the stale German file, and the report says so with a
   warning where it falls back.

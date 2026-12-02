@@ -787,8 +787,9 @@ dedicated rule would only re-express those with a calendar filter. Documented.
 `sec-collect-infection-data-collection`.
 
 An infection whose first symptoms occur within 72 hours after birth is not recorded in the core
-module. Rules 29, 33, and 37 flag a BSI, pneumonia, or NEC on days 1 to 3 of life, the day of
-birth as day 1. An infection dated before the stay's first day derives a day of life below the
+module. Rules 29, 33, and 37 flag a BSI, pneumonia, or NEC on days 1 to 3 of life — or on the
+lower day of life an admission recorded as a transfer or readmission records — the day of birth
+being day 1. An infection dated before the stay's first day derives a day of life below the
 admission's own; with a type-3 admission's recorded day of life, that derived day can still fall on
 days 1 to 3, so only the rules' date filter excludes such an infection and leaves it to rules
 12 to 14, which report the event's date outside the enrolment window. The data model has

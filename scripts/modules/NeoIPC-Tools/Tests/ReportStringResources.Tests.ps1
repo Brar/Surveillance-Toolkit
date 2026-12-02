@@ -252,10 +252,10 @@ cat(problem_text(66L, context, sR))
 '@
         # The interpolated code reaches the report's markdown with its dots escaped.
         $expected = '^\* Rule 66: The surgical procedure is recorded with wound class I, although one of ' +
-            "its codes opens a tract \('KMA\\\.DB\\\.BB'\)\. The NeoIPC Surveillance Protocol reads such " +
-            'a procedure as clean-contaminated rather than clean, so either the wound class is ' +
-            'recorded too low or the codes do not describe the operation that was done\. ' +
-            'See @sec-problem-details-38\.'
+            "its codes opens a tract \('KMA\\\.DB\\\.BB'\)\. The NeoIPC Surveillance Protocol rules an " +
+            'operation that opens a tract out of class I, and the full wound criteria decide how ' +
+            'high its class reaches, so either the wound class is recorded too low or the codes do ' +
+            'not describe the operation that was done\. See @sec-problem-details-38\.'
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
@@ -334,8 +334,11 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
             'All four are warnings: the patient record stays in the analyses, ' +
             'and the message asks the team to look at the form\.')
         $detail | Should -Match (
-            'The NeoIPC Surveillance Protocol reads an operation that opens a tract as ' +
-            'clean-contaminated, not clean')
+            'The NeoIPC Surveillance Protocol rules an operation that opens a tract out of class I, ' +
+            'and the full wound criteria decide whether it is class II, III, or IV')
+        $detail | Should -Match (
+            'It is NeoIPC''s own grouping of the code that is open, not the code''s ICHI ' +
+            'classification')
         $detail | Should -Match (
             'the codes name a laparoscopy, a thoracotomy, or a craniotomy')
         $detail | Should -Match (
@@ -1428,17 +1431,19 @@ for (id in c("30", "34", "38")) {
 
     It 'states the range of the derived day in each rule''s translator comment' {
         # The placeholder comments are the translators' only notice of what values reach {dol} and
-        # {dos}: the rules judge a day of life of 1, 2, or 3 and a day of the stay of 1 or 2, and
-        # leave an infection dated before the stay's first day to rules 12 to 14, which report it
-        # where the enrolment carries its admission event. The comment wraps, so the file is
-        # collapsed before the ranges are counted.
+        # {dos}: the rules judge a day of life of 1, 2, or 3 and a day of the stay of 1 or 2, a
+        # transfer or readmission whose form records a day of life below 1 carrying that day
+        # through, and they leave an infection dated before the stay's first day to rules 12 to 14,
+        # which report it where the enrolment carries its admission event. The comment wraps, so
+        # the file is collapsed before the ranges are counted.
         $yaml = Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'content' '_sR.yaml') -Raw
         $flat = ($yaml -replace '(?m)^\s*#\s*', ' ') -replace '\s+', ' '
-        $dol = [regex]::Matches($flat, '\{dol\}[^.]*?a whole number from 1 to 3, the day of birth being day 1\.')
+        $dol = [regex]::Matches($flat, '\{dol\}[^.]*?it is 1, 2, or 3 whenever the record is sound')
         $dos = [regex]::Matches($flat, '\{dos\}[^.]*?a whole number 1 or 2, the day of admission being day 1\.')
         $dol.Count | Should -Be 3 -Because (
-            'rules 29, 33, and 37 each derive a day of life the report flags on days 1 to 3, and no ' +
-            'other rule shows a {dol} that is derived')
+            'rules 29, 33, and 37 each derive a day of life the report flags on days 1 to 3 unless ' +
+            'a transfer or readmission records a lower one, and no other rule shows a {dol} that ' +
+            'is derived')
         $dos.Count | Should -Be 3 -Because (
             'rules 30, 34, and 38 each derive a day of the stay before its third day, and no other ' +
             'rule shows a {dos} that is derived')
@@ -1475,6 +1480,9 @@ for (id in c("30", "34", "38")) {
         $detail | Should -Match 'flags an infection on a day of life of 1, 2, or 3, the day of birth being day 1' -Because (
             'the Protocol speaks in hours and the rules flag whole days, and the reader has to be ' +
             'told which days of life a finding in fact means')
+        $detail | Should -Match 'day of life below 1 can carry a lower day into a finding' -Because (
+            'a transfer or readmission whose admission form records a day of life below 1 puts that ' +
+            'recorded day into the finding, and the detail has to say so')
         $detail | Should -Not -Match 'early-onset infection module' -Because (
             'this repository''s metadata carries one program with no early-onset stage, so the ' +
             'detail may not offer its readers a module they cannot opt into')

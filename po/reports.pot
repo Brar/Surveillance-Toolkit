@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-02 06:26+0100\n"
+"POT-Creation-Date: 2026-12-02 06:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4582,7 +4582,7 @@ msgstr ""
 #. type: Hash Value: problems 66 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The surgical procedure is recorded with wound class I, although one of its codes opens a tract ('{procedure_code}'). The NeoIPC Surveillance Protocol reads such a procedure as clean-contaminated rather than clean, so either the wound class is recorded too low or the codes do not describe the operation that was done."
+msgid "The surgical procedure is recorded with wound class I, although one of its codes opens a tract ('{procedure_code}'). The NeoIPC Surveillance Protocol rules an operation that opens a tract out of class I, and the full wound criteria decide how high its class reaches, so either the wound class is recorded too low or the codes do not describe the operation that was done."
 msgstr ""
 
 #. type: Hash Value: problems 66 summary
@@ -5539,7 +5539,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0019.Rmd:11
 #, markdown-text, no-wrap
-msgid "The report reads the 72 hours as whole days and flags an infection on a day of life of 1, 2, or 3, the day of birth being day 1. It does not read the day of life stored on the infection form. It counts the days from the admission in the enrolment to the date of the infection, taking that day of admission as day of life 1; only an admission the form records as a transfer or readmission after the day of birth starts instead from the day of life recorded on the admission form. Where that recorded day is itself wrong, correcting it changes the day the report derives (see @sec-solution-18); for any other admission the day rests on that admission date alone.\n"
+msgid "The report reads the 72 hours as whole days and flags an infection on a day of life of 1, 2, or 3, the day of birth being day 1; only an admission recorded as a transfer or readmission whose form records a day of life below 1 can carry a lower day into a finding. It does not read the day of life stored on the infection form. It counts the days from the admission in the enrolment to the date of the infection, taking that day of admission as day of life 1; only an admission the form records as a transfer or readmission after the day of birth starts instead from the day of life recorded on the admission form. Where that recorded day is itself wrong, correcting it changes the day the report derives (see @sec-solution-18); for any other admission the day rests on that admission date alone.\n"
 msgstr ""
 
 #. type: Title ###
@@ -6070,7 +6070,7 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "One message reports a procedure recorded with wound class I although one of its own codes names an operation that opens a tract.\n"
-"The NeoIPC Surveillance Protocol reads an operation that opens a tract as clean-contaminated, not clean, so either the wound class was recorded too low or the codes do not describe the operation that was done.\n"
+"The NeoIPC Surveillance Protocol rules an operation that opens a tract out of class I, and the full wound criteria decide whether it is class II, III, or IV, so either the wound class was recorded too low or the codes do not describe the operation that was done.\n"
 msgstr ""
 
 #. type: Plain text
@@ -6084,7 +6084,7 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "One message reports a code that the procedure groups do not place or whose group turns on what was done beside it, and the other codes of the procedure do not settle the question.\n"
-"The classification of such a code is either still being worked out in the ICHI, which the World Health Organization is developing, or the code stands for something that belongs to a different group depending on the operation it accompanies.\n"
+"It is NeoIPC's own grouping of the code that is open, not the code's ICHI classification: the procedure groups either do not place the code yet, NeoIPC's work on its group being unfinished, or place it only according to the operation it accompanies.\n"
 msgstr ""
 
 #. type: Plain text
