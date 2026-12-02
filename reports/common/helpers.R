@@ -1790,9 +1790,10 @@ dataset_agents_invariant_holds <- function(metadata) {
 #' Pick the infectious-agent opening's counts so they agree
 #'
 #' The opening gives the recorded agents and the confirmed infections they
-#' stand in. One confirmed infection reads in the singular even with several
-#' agents, and one agent recorded in that one infection reads singular with
-#' it. Under the count contract of neoipcr 0.0.0.9009 and later the agents
+#' stand in. Each count reads in the singular exactly where it is one: one
+#' confirmed infection stands singular even with several agents, and one
+#' agent stands singular even against several infections. Under the count
+#' contract of neoipcr 0.0.0.9009 and later the agents
 #' count records each confirmed infection under each of the agents it names,
 #' so it cannot fall below the infections count — and where counts of a
 #' dataset standing under that contract contradict it, the render stops
@@ -1807,7 +1808,8 @@ dataset_agents_invariant_holds <- function(metadata) {
 #' @param infections The raw count of infections with an agent, as stored.
 #' @param agents_text The formatted agent count.
 #' @param infections_text The formatted infection count.
-#' @param sR String resources; `infectious_agents_recorded` gives them.
+#' @param sR String resources; `infectious_agents_recorded` and its three
+#'   singular forms give them.
 #' @param agents_invariant_holds TRUE where the dataset's count contract
 #'   guarantees that its agents count stands no lower than the infections
 #'   those agents stand in, as [dataset_agents_invariant_holds()] reads it
@@ -1861,6 +1863,10 @@ infectious_agents_opening <- function(agents, infections, agents_text,
         sR$infectious_agents_recorded_infections_one,
         agent_count = agents_text, infection_count = infections_text)
     }
+  } else if (is_count_one(agents)) {
+    interpolate_translation(
+      sR$infectious_agents_recorded_agents_one,
+      agent_count = agents_text, infection_count = infections_text)
   } else {
     interpolate_translation(
       sR$infectious_agents_recorded,

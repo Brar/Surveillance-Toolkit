@@ -184,7 +184,7 @@ cat(if (ok) "PASS" else paste("FAIL:", paste(langs, got, collapse = " "), "es-MX
             $helpersText | Should -Match 'table_decimal_mark <- function' -Because 'one function takes the gt locale and returns the mark'
             $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?requireNamespace\("gt"' -Because 'the function names gt as absent when it refuses'
             $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?rlang::abort\(' -Because 'absence or an unknown locale stops the render where no fallback would quietly print the wrong mark'
-            $helpersText | Should -Match 'Fewer infectious agents' -Because 'a stored dataset whose agent count falls below its infection count stops the render instead of printing a sentence that contradicts itself'
+            $helpersText | Should -Match 'Fewer infectious agents' -Because 'the selection stops on a stored dataset whose agent count falls below its infection count wherever the caller does not exempt it, so a call naming no dataset stays fail-closed'
             foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
                 Get-ReportSource $file |
                     Should -Match 'options\([^\r\n]*gt\.locale[^\r\n]*locale_gt\)[\s\S]{0,400}?sR <- get_string_resources\(localeObj\)[\s\S]{0,400}?sR\$decimal_mark <- table_decimal_mark\(locale_gt\)' -Because "$file reads the mark once, for the very locale it hands gt"
@@ -233,21 +233,25 @@ sR <- list(
   nosocomial_severe_infections_clause_one = "{count} severe infection was recorded",
   infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
   infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
-  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection")
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection",
+  infectious_agents_recorded_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections")
 plain <- c(
   as.character(severe_infections_clause(1, "1", sR)),
   as.character(severe_infections_clause(2, "2", sR)),
   as.character(severe_infections_clause(0, "0", sR)),
   as.character(infectious_agents_opening(3, 1, "3", "1", sR)),
   as.character(infectious_agents_opening(1, 1, "1", "1", sR)),
-  as.character(infectious_agents_opening(3, 2, "3", "2", sR)))
+  as.character(infectious_agents_opening(3, 2, "3", "2", sR)),
+  as.character(infectious_agents_opening(1, 2, "1", "2", sR,
+                                         agents_invariant_holds = FALSE)))
 wanted <- c(
   "1 severe infection was recorded",
   "2 severe infections were recorded",
   "0 severe infections were recorded",
   "3 infectious agents were recorded in 1 microbiologically confirmed infection",
   "1 infectious agent was recorded in 1 microbiologically confirmed infection",
-  "3 infectious agents were recorded in 2 microbiologically confirmed infections")
+  "3 infectious agents were recorded in 2 microbiologically confirmed infections",
+  "1 infectious agent was recorded in 2 microbiologically confirmed infections")
 stops <- c(
   tryCatch({ severe_infections_clause(1, character(0), sR); FALSE },
            error = function(e) grepl("severe infection", conditionMessage(e))),
@@ -485,14 +489,13 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
         }
 
         It 'the infectious-agent openings select their forms by both counts' {
-            # The agents count records each confirmed infection under each of
-            # its agents, so it never falls below the infections count, and the
-            # shared selection stops the render where stored counts contradict
-            # that: three forms, no fourth combination. The selection lives in
-            # the shared helpers; each setup hands it both raw counts.
+            # The selection gives every combination of the two counts its own
+            # agreement: four forms, no missing combination. The selection
+            # lives in the shared helpers; each setup hands it both raw counts.
             $helpers = Get-ReportSource 'common/helpers.R'
             $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one_agents_one' -Because 'the shared selection gives the all-singular opening at one agent in one infection'
             $helpers | Should -Match 'sR\$infectious_agents_recorded_infections_one(?!_agents_one)' -Because 'the shared selection gives the singular opening at one infection with more agents'
+            $helpers | Should -Match '(?s)is_count_one\(agents\)\s*\)\s*\{[^}]*sR\$infectious_agents_recorded_agents_one' -Because 'the shared selection gives the agent-singular opening at one agent in several infections'
             foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
                 $text = Get-ReportSource $file
                 $text | Should -Match 'infectious_agents_opening\([\s\S]{0,120}n_infectious_agents,[\s\S]{0,60}n_infections_with_agent' -Because "$file hands the shared selection both raw counts"
@@ -504,6 +507,8 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 Should -Match '\{agent_count\} infectious agents were recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one confirmed infection and its several agents'
             $common.infectious_agents_recorded_infections_one_agents_one |
                 Should -Match '\{agent_count\} infectious agent was recorded in \{infection_count\} microbiologically confirmed infection(?!s)' -Because 'the form agrees with one agent in one confirmed infection'
+            $common.infectious_agents_recorded_agents_one |
+                Should -Match '\{agent_count\} infectious agent was recorded in \{infection_count\} microbiologically confirmed infections' -Because 'the form agrees with one agent in several confirmed infections'
         }
 
         It 'both setups carry the stored count contract to the opening' {
@@ -636,6 +641,27 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
         }
     }
 
+    Context 'the Partner exposed-patients table fits the text width' {
+
+        It 'both width blocks of the Partner table total the whole text width' {
+            # The Partner table sizes its columns in two blocks, one with the
+            # interval columns and one without. Each block must fill the
+            # whole width on its own: gt reads pct() against the text area
+            # and sums no column widths, so a block under 100 % prints an
+            # under-filled table and gt never says so.
+            $text = Get-ReportSource 'Partner-Report/tables/_tbl-patients-exposed.qmd'
+            $blocks = @([regex]::Matches($text, '(?s)cols_width\((.*?)\)\r?\n'))
+            $blocks.Count | Should -Be 2 -Because 'the table sizes its columns once with the interval columns and once without'
+            foreach ($block in $blocks) {
+                $sum = 0
+                foreach ($pct in [regex]::Matches($block.Groups[1].Value, 'pct\((\d+)\)')) {
+                    $sum += [int]$pct.Groups[1].Value
+                }
+                $sum | Should -Be 100 -Because 'each width block fills exactly the 100 % of the text width'
+            }
+        }
+    }
+
     Context 'the catalogues carry the strings the reports read' {
 
         It 'the po4a key lists name the new keys and drop the removed one' {
@@ -655,7 +681,8 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                              'nosocomial_severe_infections_clause_one',
                              'infectious_agents_recorded',
                              'infectious_agents_recorded_infections_one',
-                             'infectious_agents_recorded_infections_one_agents_one') {
+                             'infectious_agents_recorded_infections_one_agents_one',
+                             'infectious_agents_recorded_agents_one') {
                 $commonLine[0] |
                     Should -Match ([regex]::Escape($key) + '(?![a-z0-9_-])') -Because "the common.yaml keys list extracts $key"
             }

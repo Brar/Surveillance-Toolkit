@@ -197,16 +197,16 @@ if (!is.null(benchmark_data$patients_exposed_table)) {
     tbl <- tbl |>
       cols_width(
         stub() ~ pct(16),
-        count_exp ~ pct(6), rate_exp ~ pct(10), pooled_exp ~ pct(10),
+        count_exp ~ pct(6), rate_exp ~ pct(12), pooled_exp ~ pct(12),
         q1_exp ~ pct(4), q2_exp ~ pct(4), q3_exp ~ pct(4),
-        count_days ~ pct(6), rate_days ~ pct(10), pooled_days ~ pct(10),
+        count_days ~ pct(6), rate_days ~ pct(12), pooled_days ~ pct(12),
         q1_days ~ pct(4), q2_days ~ pct(4), q3_days ~ pct(4))
   } else {
     tbl <- tbl |>
       cols_width(
         stub() ~ pct(30),
-        count_exp ~ pct(12), rate_exp ~ pct(16),
-        count_days ~ pct(12), rate_days ~ pct(16))
+        count_exp ~ pct(15), rate_exp ~ pct(20),
+        count_days ~ pct(15), rate_days ~ pct(20))
   }
 
   if (any(!is.na(tbl_data$rate_exp) & tbl_data$count_exp < sparse_threshold,

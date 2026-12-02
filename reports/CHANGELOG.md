@@ -51,9 +51,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   leaves its clause out. The section's introduction prints only where the
   dataset carries its counts, so a dataset calculated before the
   infectious-agent columns keeps rendering with that introduction left out;
-  where the introduction prints, a count that is not a single number, or two
-  counts that contradict each other, stop the render rather than print an
-  opening without its figures.
+  where the introduction prints, a count that is not a single number stops
+  the render, and two counts that contradict each other stop it on a dataset
+  calculated by neoipcr 0.0.0.9009 or later, whose count contract rules them
+  out, while an older dataset prints the counts it holds.
 - The prose of both reports takes its decimal mark from gt's own formatter for
   the report language and territory, the mark the tables print: the comma
   that French, Turkish, Afrikaans, and Ukrainian take and the dot that
