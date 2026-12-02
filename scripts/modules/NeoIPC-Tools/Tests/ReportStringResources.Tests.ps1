@@ -255,7 +255,8 @@ cat(problem_text(63L, context, sR))
             'entry, and its entries together record more days \(25\) than the patient days \(20\)\. ' +
             'Separate treatment courses cannot add up to more than the patient days either, since a ' +
             'substance day is an antibiotic day and an antibiotic day is a patient day, so either a ' +
-            'course was entered twice or an entry records too many days\.'
+            'course was entered twice, an entry records too many days, or the patient days are too ' +
+            'few\.'
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
@@ -369,11 +370,31 @@ cat(sR$problems[["63"]]$summary, sR$problems[["73"]]$summary, sep = "\n")
             'A patient record holds no birth weight although its gestational age is recorded.')
     }
 
+    It 'summarizes rule 54''s pair with both rules that supplant it' {
+        $body = @'
+cat(sR$problems[["54"]]$summary)
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly (
+            'The same antibiotic substance is recorded in two substance entries; where its entries ' +
+            'together record more days than the total antibiotic days or the patient days, rule 62 ' +
+            'or 63 reports them instead.')
+    }
+
     It 'routes rules 63 and 73 to their problem details' {
         $body = @'
 cat(vapply(c(63L, 73L), problem_primary_detail, integer(1)), sep = "|")
 '@
         Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39'
+    }
+
+    It 'includes the patient days detail wherever the substance entries detail appears' {
+        # Problem detail 30 links to problem detail 10, which the report only prints when a
+        # finding's usedDetails name it; every problem drawing on detail 30 has to name it too.
+        $body = @'
+hit <- vapply(problem_info$usedDetails, function(d) 30L %in% d, logical(1))
+cat(all(vapply(problem_info$usedDetails[hit], function(d) 10L %in% d, logical(1))))
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly 'TRUE'
     }
 
     It 'carries problem detail 38 for the surgical warnings' {
@@ -437,9 +458,14 @@ cat(vapply(c(63L, 73L), problem_primary_detail, integer(1)), sep = "|")
             'rule 63 adds the sum of a substance''s entries above the patient days to the shapes ' +
             'this detail explains, beside the sum above the total antibiotic days')
         $detail | Should -Match (
-            'Where the patient days are exceeded, a double entry or too many days in one entry is ' +
-            'what remains, since the form calculates the patient days from the enrolment date and ' +
-            'the event date; another message reports a stored number that disagrees with those dates')
+            'so their message is no warning: either a course was entered twice, an entry records too ' +
+            'many days, or the days they are judged against are too few')
+        $detail | Should -Match (
+            'the stored number can be too low even though every date on the form is right, and ' +
+            'another message reports such a number')
+        $detail | Should -Match (
+            'When the record also carries the message on the stored patient days, correct the ' +
+            'patient days first \(see @sec-problem-details-10\)')
     }
 
     It 'lists a problem detail for every rule whose sentences the resources carry' {

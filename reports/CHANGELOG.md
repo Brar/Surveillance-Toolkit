@@ -34,6 +34,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Validation Report's summary of rule 54 now names both rules that report a repeated
+  substance's entries instead of that rule, one for each bound the entries' sum exceeds.
 - `Build-ReferenceReport.ps1` reads from the dataset it renders how many departments
   contribute to it: an online build acquires its dataset through R before rendering even
   when it asks for no json output, and a `-DataFile` build counts the file it names, so
