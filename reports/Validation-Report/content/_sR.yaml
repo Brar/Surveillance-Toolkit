@@ -633,10 +633,8 @@ problems:
     summary: The day of occurrence after admission stored in the sepsis form does not match the value calculated from the dates.
   "29":
     # Translators:
-    # `{dol}` is replaced by the day of life on which the sepsis occurred, a whole number: the day
-    # of birth being day 1, it is 1, 2, or 3 whenever the record is sound, and only an admission
-    # recorded as a transfer or readmission whose form records a day of life below 1 carries a
-    # lower day into the sentence. The report derives it rather than reading it off the sepsis
+    # `{dol}` is replaced by the day of life on which the sepsis occurred, a whole number from 1 to
+    # 3, the day of birth being day 1. The report derives it rather than reading it off the sepsis
     # form: it counts the days from the admission in the enrolment to the sepsis date, starting from
     # the day of life recorded on the admission form for an admission recorded as a transfer or
     # readmission after the day of birth and from day 1 for every other admission. Keep it as
@@ -697,11 +695,9 @@ problems:
     summary: The day of occurrence after admission stored in the pneumonia form does not match the value calculated from the dates.
   "33":
     # Translators:
-    # `{dol}` is replaced by the day of life on which the pneumonia occurred, a whole number: the
-    # day of birth being day 1, it is 1, 2, or 3 whenever the record is sound, and only an admission
-    # recorded as a transfer or readmission whose form records a day of life below 1 carries a
-    # lower day into the sentence. The report derives it rather than reading it off the pneumonia
-    # form: it counts the days from the admission in the enrolment to the pneumonia date,
+    # `{dol}` is replaced by the day of life on which the pneumonia occurred, a whole number from 1
+    # to 3, the day of birth being day 1. The report derives it rather than reading it off the
+    # pneumonia form: it counts the days from the admission in the enrolment to the pneumonia date,
     # starting from the day of life recorded on the admission form for an admission recorded as a
     # transfer or readmission after the day of birth and from day 1 for every other admission. Keep
     # it as written.
@@ -764,10 +760,8 @@ problems:
   "37":
     # Translators:
     # `{dol}` is replaced by the day of life on which the necrotizing enterocolitis occurred, a
-    # whole number: the day of birth being day 1, it is 1, 2, or 3 whenever the record is sound,
-    # and only an admission recorded as a transfer or readmission whose form records a day of life
-    # below 1 carries a lower day into the sentence. The report derives it rather than reading it
-    # off the necrotizing enterocolitis form: it counts the days from the admission in
+    # whole number from 1 to 3, the day of birth being day 1. The report derives it rather than
+    # reading it off the necrotizing enterocolitis form: it counts the days from the admission in
     # the enrolment to that form's date, starting from the day of life recorded on the admission
     # form for an admission recorded as a transfer or readmission after the day of birth and from
     # day 1 for every other admission. Keep it as written.
@@ -1246,20 +1240,21 @@ problems:
   "68":
     # Translators:
     # `{procedure_code}` is replaced by the ICHI code the report asks about, exactly as it was
-    # entered on the form and untranslated, so it is quoted. The finding means that the code's
-    # group is still being placed, or that the group depends on which codes stand beside it and
-    # the procedure's own codes do not answer that. Keep it as written.
+    # entered on the form and untranslated, so it is quoted. The finding names one of three cases:
+    # a code that no procedure group of NeoIPC places, a code whose meaning NeoIPC has asked the
+    # partners about, or a code whose group depends on the operation it accompanies; a value no
+    # ICHI grammar reads belongs to another rule's report, not to this one. Keep it as written.
     description: >-
-      The surgical procedure holds a code that the surgical procedure groups do
-      not place or whose group turns on what was done beside it
-      ('{procedure_code}'), and the procedure's other codes do not settle where
-      it belongs. The report asks what the form describes.
+      The surgical procedure holds a code NeoIPC cannot group from the procedure's
+      codes ('{procedure_code}'): no procedure group places it, NeoIPC has asked the
+      partners what the code means, or its group turns on what was done beside it. The
+      report asks what the form describes.
     # Translators:
     # What the rule checks, in one sentence that stands on its own and has no placeholder: the
     # report's header lists it when the rule was not applied, and the NeoIPC app shows it beside the
     # rule's checkbox on its Validation Report form. The app shows it as typed, so type your
     # language's own apostrophe and quotation marks.
-    summary: A surgical procedure holds a code that no procedure group places or whose group its other codes do not settle.
+    summary: A surgical procedure holds a code NeoIPC cannot group from the procedure's codes.
   "69":
     # Translators:
     # `{procedure_description}` is replaced by the procedure's description and `{procedure_code}` by

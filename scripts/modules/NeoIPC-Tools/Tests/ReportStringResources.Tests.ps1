@@ -271,15 +271,15 @@ cat(problem_text(67L, context, sR))
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
-    It 'renders rule 68''s sentence, naming the code no group takes' {
+    It 'renders rule 68''s sentence, naming the code NeoIPC cannot group' {
         $body = @'
 context <- tibble::tibble(procedure_code = "KMA.FA.AA")
 cat(problem_text(68L, context, sR))
 '@
-        $expected = '^\* Rule 68: The surgical procedure holds a code that the surgical procedure groups ' +
-            "do not place or whose group turns on what was done beside it \('KMA\\\.FA\\\.AA'\), and the " +
-            "procedure's other codes do not settle where it belongs\. The report asks what the form " +
-            'describes\.'
+        $expected = '^\* Rule 68: The surgical procedure holds a code NeoIPC cannot group from the ' +
+            "procedure's codes \('KMA\\\.FA\\\.AA'\): no procedure group places it, NeoIPC has asked " +
+            'the partners what the code means, or its group turns on what was done beside it\. The ' +
+            'report asks what the form describes\.'
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
@@ -299,7 +299,7 @@ cat(problem_text(69L, context, sR))
         $missing | Should -Match "^\* Rule 69: The surgical procedure \('not available'\)"
     }
 
-    It 'summarises the four surgical warnings for the header list' {
+    It 'summarizes the four surgical warnings for the header list' {
         $body = @'
 cat(sR$problems[["66"]]$summary, sR$problems[["67"]]$summary, sR$problems[["68"]]$summary,
     sR$problems[["69"]]$summary, sep = "\n")
@@ -310,7 +310,7 @@ cat(sR$problems[["66"]]$summary, sR$problems[["67"]]$summary, sR$problems[["68"]
         $summaries[1] | Should -BeExactly (
             'A surgical procedure is placed by its approach codes alone, with no code placing the operation done through them.')
         $summaries[2] | Should -BeExactly (
-            'A surgical procedure holds a code that no procedure group places or whose group its other codes do not settle.')
+            'A surgical procedure holds a code NeoIPC cannot group from the procedure''s codes.')
         $summaries[3] | Should -BeExactly (
             'A surgical procedure carries a percutaneous abdominal drainage, which is no surgical procedure.')
     }
@@ -337,14 +337,20 @@ cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
             'The NeoIPC Surveillance Protocol rules an operation that opens a tract out of class I, ' +
             'and the full wound criteria decide whether it is class II, III, or IV')
         $detail | Should -Match (
-            'It is NeoIPC''s own grouping of the code that is open, not the code''s ICHI ' +
-            'classification')
+            'no procedure group places it, NeoIPC has asked the partners what the code means, ' +
+            'or its group turns on what was done beside it')
+        $detail | Should -Match (
+            'What is open is NeoIPC''s grouping of the code, not the code''s ICHI classification')
         $detail | Should -Match (
             'the codes name a laparoscopy, a thoracotomy, or a craniotomy')
         $detail | Should -Match (
-            'see @sec-solution-15\), reopen it for editing if it is complete \(see @sec-solution-9\)')
+            'see @sec-solution-15\), reopen it for editing if it is complete \(see @sec-solution-9\) ' +
+            'and check the wound class and the codes against the operation that was done')
         $detail | Should -Match (
-            'If the form is not complete, complete it after the correction \(see @sec-solution-8\)\.')
+            'Correct a recording error where you find one; where the record is correct after all, ' +
+            'tell the NeoIPC Surveillance support team what was done beside the code\.')
+        $detail | Should -Match (
+            'If you reopened the form, complete it again after the correction \(see @sec-solution-8\)\.')
         $detail | Should -Match (
             'If the form does not describe a surgical procedure at all, delete it \(see @sec-solution-12\)\.')
     }
@@ -1431,19 +1437,17 @@ for (id in c("30", "34", "38")) {
 
     It 'states the range of the derived day in each rule''s translator comment' {
         # The placeholder comments are the translators' only notice of what values reach {dol} and
-        # {dos}: the rules judge a day of life of 1, 2, or 3 and a day of the stay of 1 or 2, a
-        # transfer or readmission whose form records a day of life below 1 carrying that day
-        # through, and they leave an infection dated before the stay's first day to rules 12 to 14,
-        # which report it where the enrolment carries its admission event. The comment wraps, so
-        # the file is collapsed before the ranges are counted.
+        # {dos}: the rules judge a day of life of 1, 2, or 3 and a day of the stay of 1 or 2, and
+        # leave an infection dated before the stay's first day to rules 12 to 14, which report it
+        # where the enrolment carries its admission event. The comment wraps, so the file is
+        # collapsed before the ranges are counted.
         $yaml = Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'content' '_sR.yaml') -Raw
         $flat = ($yaml -replace '(?m)^\s*#\s*', ' ') -replace '\s+', ' '
-        $dol = [regex]::Matches($flat, '\{dol\}[^.]*?it is 1, 2, or 3 whenever the record is sound')
+        $dol = [regex]::Matches($flat, '\{dol\}[^.]*?a whole number from 1 to 3, the day of birth being day 1\.')
         $dos = [regex]::Matches($flat, '\{dos\}[^.]*?a whole number 1 or 2, the day of admission being day 1\.')
         $dol.Count | Should -Be 3 -Because (
-            'rules 29, 33, and 37 each derive a day of life the report flags on days 1 to 3 unless ' +
-            'a transfer or readmission records a lower one, and no other rule shows a {dol} that ' +
-            'is derived')
+            'rules 29, 33, and 37 each derive a day of life the report flags on days 1 to 3, and no ' +
+            'other rule shows a {dol} that is derived')
         $dos.Count | Should -Be 3 -Because (
             'rules 30, 34, and 38 each derive a day of the stay before its third day, and no other ' +
             'rule shows a {dos} that is derived')
@@ -1480,9 +1484,6 @@ for (id in c("30", "34", "38")) {
         $detail | Should -Match 'flags an infection on a day of life of 1, 2, or 3, the day of birth being day 1' -Because (
             'the Protocol speaks in hours and the rules flag whole days, and the reader has to be ' +
             'told which days of life a finding in fact means')
-        $detail | Should -Match 'day of life below 1 can carry a lower day into a finding' -Because (
-            'a transfer or readmission whose admission form records a day of life below 1 puts that ' +
-            'recorded day into the finding, and the detail has to say so')
         $detail | Should -Not -Match 'early-onset infection module' -Because (
             'this repository''s metadata carries one program with no early-onset stage, so the ' +
             'detail may not offer its readers a module they cannot opt into')
