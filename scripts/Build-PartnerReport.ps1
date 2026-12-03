@@ -260,6 +260,14 @@ param(
     [int]
     $SparseDataThreshold,
 
+    # Rows of the infectious-agent tables: "groups", the reporting groups
+    # of the released classification, or "ontology", the full infectious-
+    # agent ontology. Omitted, "groups" renders, the report's default.
+    [Parameter()]
+    [ValidateSet('groups', 'ontology')]
+    [string]
+    $InfectiousAgentRows,
+
     [Parameter()]
     [ValidateSet('pdf','html','docx','json')]
     [string[]]
@@ -670,9 +678,14 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
 
                 if ($resolvedReferenceDataFilePath) { $qmdParams['referenceDataFile'] = $resolvedReferenceDataFilePath }
                 if ($HideIntroductionTexts.IsPresent) { $qmdParams['includeIntroductionTexts'] = 'false' }
-                if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = $ConfidenceIntervals -join ',' }
+                # Parameter binding is not case-sensitive, the report setup's
+                # comparison is: forward the lower-cased values it takes.
+                if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = ($ConfidenceIntervals | ForEach-Object { $_.ToLowerInvariant() }) -join ',' }
                 if ($HideMethodsTexts.IsPresent) { $qmdParams['includeMethodsTexts'] = 'false' }
                 if ($SparseDataThreshold) { $qmdParams['sparseDataThreshold'] = $SparseDataThreshold }
+                # Parameter binding is not case-sensitive, the report setup's
+                # comparison is: forward the lower-cased value it takes.
+                if ($InfectiousAgentRows) { $qmdParams['infectiousAgentRows'] = $InfectiousAgentRows.ToLowerInvariant() }
                 if ($HideOutlierInterpretation.IsPresent) { $qmdParams['includeOutlierInterpretation'] = 'false' }
 
                 # Apply per-element overrides on top of QMD defaults.

@@ -100,19 +100,36 @@ outlier:
     Pathogen detection rates are above the reference range across
     infection types. Higher detection rates may reflect thorough
     microbiological workup practices.
+  # Translators: the callouts of the engine's positive share, printed in the
+  # same places as the four sentences above; the table above them gives no
+  # detection rate, only the share of the tested infections.
+  agent_detection_per_inf_type_interpretation_all_above_engine: >-
+    Positive shares are above the reference range across infection types.
+    Higher positive shares may reflect thorough microbiological workup
+    practices.
 
   # ── Agent detection interpretation ─────────────────────────────────
   agent_detection_per_inf_type_interpretation_all_below: >-
     Pathogen detection rates are below the reference range across
     infection types. Lower detection rates may reflect differences in
     microbiological sampling practices or laboratory capacity.
+  agent_detection_per_inf_type_interpretation_all_below_engine: >-
+    Positive shares are below the reference range across infection types.
+    Lower positive shares may reflect differences in microbiological sampling
+    practices or laboratory capacity.
   agent_detection_per_inf_type_interpretation_some_above: >-
     Higher pathogen detection rates may reflect thorough
     microbiological workup practices for these infection types.
+  agent_detection_per_inf_type_interpretation_some_above_engine: >-
+    Higher positive shares may reflect thorough microbiological workup
+    practices for these infection types.
   agent_detection_per_inf_type_interpretation_some_below: >-
     Lower pathogen detection rates may reflect differences in
     microbiological sampling practices or laboratory capacity for
     these infection types.
+  agent_detection_per_inf_type_interpretation_some_below_engine: >-
+    Lower positive shares may reflect differences in microbiological sampling
+    practices or laboratory capacity for these infection types.
 
   # ── Zero early-exit strings (only for hierarchical total metrics) ─
   antibiotic_rate_ab_zero: >-
@@ -687,12 +704,18 @@ reference_data: Reference data
 
 tbl-abr-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with resistant pathogens in your department's infants."
+  n_footnote_engine: >-
+    {column}: The infections in your department in which an infectious agent
+    at or beneath the row was recorded resistant in this category.
   no_resistant_pathogens_note: >
     No resistant pathogens were detected in your department's infections during this period.
   no_resistant_pathogens_note_ast_ref: >
     If antimicrobial susceptibility testing rates in @tbl-resistance-test-rate are low,
     under-detection of resistant organisms cannot be excluded.
   rate_footnote: "{column}: The Antibiotic-Resistant Infection Rate for your department (percentage of infections with resistant pathogens)."
+  rate_footnote_engine: >-
+    {column}: The infections in your department per 1000 patient-days with at
+    least one infectious agent recorded resistant in this category.
   ast_table_note: >-
     {reference} reports how completely susceptibility testing was performed;
     the detected resistant pathogens and the completeness of testing are both
@@ -702,12 +725,58 @@ tbl-organism-resistance-rate:
   abr_table_contrast: >-
     While {reference} reports the rate of infections involving resistant
     pathogens, this table uses organism-level detections as the denominator.
+  abr_table_contrast_engine: >-
+    While {reference} reports the infections per 1000 patient-days with a
+    resistant infectious agent, this table counts the infections with a
+    result for the infectious agent of the row.
+  # Translators: the introduction and closing sentences of the resistance
+  # table. "@tbl-organism-resistance-rate" is a cross-reference anchor Quarto
+  # replaces with the table's number; keep it untranslated and exactly where
+  # its sentence places it, as moving or altering it breaks the reference.
+  intro: >-
+    @tbl-organism-resistance-rate presents organism-specific resistance
+    rates, showing, for each detected pathogen species, the proportion of
+    detections that fall into a given resistance category.
+  # Translators: the engine's introduction sentence; keep the anchor
+  # "@tbl-organism-resistance-rate" untranslated and exactly where it stands.
+  intro_engine: >-
+    @tbl-organism-resistance-rate presents infectious-agent-specific
+    resistance rates, showing, for each infectious agent, the percentage of
+    the infections with a result for it in which it was recorded resistant in
+    a given resistance category.
+  closing: >-
+    This distinction is clinically important: a high organism-specific
+    resistance rate for a particular species may indicate local selective
+    pressure, clonal spread, or gaps in antimicrobial stewardship targeting
+    that organism.
+  closing_engine: >-
+    This distinction is clinically important: a high infectious-agent-specific
+    resistance rate may indicate local selective pressure, clonal spread, or
+    gaps in antimicrobial stewardship targeting that agent.
   n_footnote: "{column}: The number of resistant detections of this organism in your department's infants."
+  n_footnote_engine: >-
+    {column}: The infections in your department with at least one infectious
+    agent at or beneath the row recorded resistant in this category.
   rate_footnote: "{column}: The organism-specific resistance rate for your department (percentage of tested detections that are resistant)."
+  rate_footnote_engine: >-
+    {column}: The percentage of your department's infections with a result for
+    an infectious agent of the row in which at least one was recorded resistant
+    in this category.
 
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with this infectious agent detected in your department's infants."
+  n_footnote_engine: >-
+    {column}: The microbiologically confirmed infections in your
+    department's infants in which an infectious agent at or beneath the row
+    was found. The Total counts the infectious agents in all
+    microbiologically confirmed infections.
   rate_footnote: "{column}: The percentage of infections in your department where this infectious agent was detected."
+  rate_footnote_engine: >-
+    {column}: The percentage of your department's microbiologically confirmed
+    infections with an infectious agent other than Unidentifiable, Not
+    listed, or a code the released list lacks in which an infectious agent at
+    or beneath the row was found. The Total gives the infectious agents per
+    100 microbiologically confirmed infections.
 
 tbl-device-associated-incidence-density-rates:
   n_footnote: "{column}: The aggregated number of device-associated infections in your department's infants."
@@ -718,8 +787,47 @@ tbl-incidence-density-rates:
   rate_footnote: "{column}: The Incidence Density Rate for your department (infections per 1000 patient-days)."
 
 tbl-infectious-agent-detection-rate:
+  # Translators: the tail of the infectious-agent section's lead-in sentence,
+  # which follows a comma after the reported counts. `{rate}` is replaced by
+  # the number of infections with at least one infectious agent per 100
+  # infections; the unit stands in the sentence, so keep the placeholder as
+  # written.
+  lead_in: >-
+    representing an infectious agent detection rate of {rate} per 100
+    infections
+  lead_in_engine: >-
+    so the share of all infections with at least one infectious agent recorded
+    is {rate} per 100 infections
+  # Translators: the introduction sentence of the testing table.
+  # "@tbl-infectious-agent-detection-rate" is a cross-reference anchor Quarto
+  # replaces with the table's number; keep it untranslated and exactly where
+  # its sentence places it, as moving or altering it breaks the reference.
+  intro: >-
+    The pattern of pathogen detection across different infection types
+    provides valuable insights into your department's microbial ecology.
+    @tbl-infectious-agent-detection-rate shows how frequently specific
+    infectious agents are identified in various types of healthcare-associated
+    infections. Understanding these detection patterns helps in developing
+    targeted surveillance strategies, appropriate empirical therapy
+    guidelines, and infection prevention protocols tailored to your
+    department's specific pathogen profile.
+  # Translators: the engine's introduction sentence; the table it introduces
+  # gives how completely each infection type was tested and, of the tested
+  # infections, how many recorded an infectious agent — no agent-specific
+  # frequency. Keep the anchor "@tbl-infectious-agent-detection-rate"
+  # untranslated and exactly where it stands.
+  intro_engine: >-
+    @tbl-infectious-agent-detection-rate shows, for each infection type, the
+    share of that type's infections that were tested and the positive share of
+    those tested infections whose test recorded at least one infectious agent.
+    Understanding these testing and positivity patterns helps in developing
+    targeted surveillance strategies, appropriate empirical therapy
+    guidelines, and infection prevention protocols tailored to your
+    department.
   n_footnote: "{column}: The aggregated number of infections with identified infectious agents in your department's infants."
   rate_footnote: "{column}: The Infectious Agent Detection Rate for your department (percentage of infections with identified agent)."
+  n_footnote_engine: "{column}: The aggregated number of your department's infections of the type whose test recorded an infectious agent."
+  rate_footnote_engine: "{column}: The share of your department's tested infections of the type whose test recorded an infectious agent, as a percentage."
 
 tbl-resistance-test-rate:
   abr_table_note: "{reference} reports the detected resistant pathogens themselves."
