@@ -1525,6 +1525,25 @@ format_dataset_resources <- function(metadata, counts, sR) {
   result
 }
 
+#' Stop on an opening count that stands but is not one number
+#'
+#' One rule governs every count the openings print: a count the dataset does
+#' not carry is absent and leaves its clause out; a count it does carry must
+#' be one non-missing number wherever its clause prints, because the opening
+#' then names a figure that has no value. The setups reach it only where the
+#' clause prints, so a render that keeps the opening out stops on no count.
+#' @param count The raw count, as the dataset stored it.
+#' @param what What the count counts, as the message names it.
+#' @return The count, invisibly, once checked.
+require_opening_count <- function(count, what) {
+  if (length(count) != 1L || is.na(count)) {
+    rlang::abort(paste0("The dataset carries no single count of ", what,
+                        "; the opening of the section has no figure to ",
+                        "print."))
+  }
+  invisible(count)
+}
+
 #' Format the per-infection-type infectious-agent figures the texts give
 #'
 #' The infectious-agent sections of both reports give, per infection type, the
@@ -1532,11 +1551,13 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' infections they are, and for the types whose form records testing also how
 #' many of the type's infections were tested and the share they are. A pooled
 #' share over all types would follow each department's mix of infection types
-#' rather than what the departments test. A type without a count in one of the
-#' inputs, or whose infection count is missing or without any infection, is
-#' absent from the result, and the text then omits its clause; a tested count
-#' of 0 leaves the share among the tested without a denominator, and the clause
-#' assembler takes the form that names no figure for the agent.
+#' rather than what the departments test. A type a count is absent for, or one
+#' whose infections stand at none, is absent from the result, and the text then
+#' omits its clause; a count that stands must be one non-missing number, and
+#' stops the render beside the opening whose figures it fills — the setups
+#' call it only where that opening prints. A tested count of 0 leaves the
+#' share among the tested without a denominator, and the clause assembler
+#' takes the form that names no figure for the agent.
 #'
 #' @param with_agent Named list of the infections with an infectious agent
 #'   recorded, by type key (`bsi`, `hap`, `ssi`).
@@ -1551,11 +1572,24 @@ format_dataset_resources <- function(metadata, counts, sR) {
 format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
   types <- intersect(names(with_agent), names(tested))
   types <- intersect(types, names(totals))
-  types <- types[vapply(types, \(t) !is.null(with_agent[[t]]) &&
-                                     !is.null(tested[[t]]) &&
-                                     !is.null(totals[[t]]) &&
-                                     !is.na(totals[[t]]) &&
-                                     totals[[t]] > 0, logical(1))]
+  absent <- \(v) is.null(v) || length(v) == 0L
+  types <- types[vapply(types, \(t) !(absent(with_agent[[t]]) ||
+                                      absent(tested[[t]]) ||
+                                      absent(totals[[t]])), logical(1))]
+  # The total is validated before the zero-drop: a type stands out as
+  # having no infection only once its own infection count is one number.
+  for (type in types) {
+    require_opening_count(
+      totals[[type]], sprintf("infections of the %s type", type))
+  }
+  types <- types[vapply(types, \(t) totals[[t]] > 0, logical(1))]
+  for (type in types) {
+    require_opening_count(
+      tested[[type]], sprintf("tested infections of the %s type", type))
+    require_opening_count(
+      with_agent[[type]],
+      sprintf("infections with an infectious agent of the %s type", type))
+  }
   fmt_pct <- function(x) {
     mark <- if (!is.null(sR$decimal_mark)) sR$decimal_mark else "."
     paste0(sub(".", mark, sprintf("%.1f", x), fixed = TRUE),
@@ -1745,11 +1779,7 @@ is_count_one <- function(x) length(x) == 1L && !is.na(x) && x == 1
 #' @param sR String resources; `nosocomial_severe_infections_clause` gives them.
 #' @return One character string.
 severe_infections_clause <- function(count, count_text, sR) {
-  if (length(count) != 1L || is.na(count)) {
-    rlang::abort(paste0("The dataset carries no single count of severe ",
-                        "infections; the opening of the section has no ",
-                        "figure to print."))
-  }
+  require_opening_count(count, "severe infections")
   if (length(count_text) != 1L || is.na(count_text)) {
     rlang::abort(paste0("The dataset resources carry no single formatted ",
                         "count of severe infections."))
@@ -1822,16 +1852,8 @@ dataset_agents_invariant_holds <- function(metadata) {
 infectious_agents_opening <- function(agents, infections, agents_text,
                                       infections_text, sR,
                                       agents_invariant_holds = TRUE) {
-  if (length(agents) != 1L || is.na(agents)) {
-    rlang::abort(paste0("The dataset carries no single count of infectious ",
-                        "agents; the opening of the section has no figure ",
-                        "to print."))
-  }
-  if (length(infections) != 1L || is.na(infections)) {
-    rlang::abort(paste0("The dataset carries no single count of infections ",
-                        "with an infectious agent; the opening of the ",
-                        "section has no figure to print."))
-  }
+  require_opening_count(agents, "infectious agents")
+  require_opening_count(infections, "infections with an infectious agent")
   if (length(agents_text) != 1L || is.na(agents_text)) {
     rlang::abort(paste0("The dataset resources carry no single formatted ",
                         "count of infectious agents."))

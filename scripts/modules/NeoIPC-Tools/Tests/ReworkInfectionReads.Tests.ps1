@@ -403,8 +403,11 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # The reference infection figure and the patients clause stand on
             # their own guards: a stored reference dataset without the slot
             # still has the figure, and only the clause leaves.
-            $text | Should -Match 'ref_counts\$n_severe_infections\) == 1L' -Because 'the reference sentence guards only the infection count'
-            $text | Should -Match 'numberOfPatientsWithSevereInfection\) == 1L' -Because 'the patients clause guards the patients count on its own'
+            $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence stops only where the nosocomial opening block prints'
+            $text | Should -Match 'length\(ref_counts\$n_severe_infections\) > 0L' -Because 'the reference sentence guards only the infection count'
+            $text | Should -Match 'severe infections in the reference data' -Because 'a reference infection count that stands is held to one number where the sentence prints'
+            $text | Should -Match 'length\(ref_counts\$n_patients_with_severe_infection\) == 0L' -Because 'the patients clause alone leaves where the reference dataset lacks the slot'
+            $text | Should -Match 'reference patients with a severe infection' -Because 'a reference patients count that stands is held to one number where the clause prints'
             $sR = Get-EnglishStringLayer 'Partner-Report/content/_sR.yaml'
             $sR.nosocomial_reference_infections | Should -Not -Match 'patient' -Because 'the reference sentence itself carries no patient figure'
             (Get-StringPlaceholders $sR.nosocomial_reference_infections) |
