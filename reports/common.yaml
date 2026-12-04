@@ -152,6 +152,12 @@ not_available: Not available.
 other: Other
 patient_days: "Patient days"
 percent_symbol: "%"
+# The one resource that spells a percentage: English closes the percent
+# sign up, and a language that puts a space before it decides that in its
+# own translation.
+# Translators: the number {value} is formatted already and must survive
+# translation unchanged; only the position of the percent sign is yours.
+percent_value: "{value}%"
 si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
 # The clause the nosocomial openings add after the severe infections.

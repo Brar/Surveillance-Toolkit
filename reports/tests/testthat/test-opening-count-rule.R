@@ -39,10 +39,12 @@ test_that("the per-type fields stop on a present count that is not one number", 
     expect_null(format_agent_type_fields(list(bsi = 0L), list(bsi = NA_real_),
                                          list(bsi = 0L), sR)$bsi)
     # Sound counts still format: 40 of 95 tested infections, 95 of 100.
+    # English closes the percent sign up: the spacing is the language's,
+    # held in the percent resource rather than assembled at the number.
     fields <- format_agent_type_fields(list(bsi = 40L), list(bsi = 95L),
                                        list(bsi = 100L), sR)
-    expect_match(fields$bsi$share, "42.1", fixed = TRUE)
-    expect_match(fields$bsi$tested_share, "95.0", fixed = TRUE)
+    expect_match(fields$bsi$share, "42.1%", fixed = TRUE)
+    expect_match(fields$bsi$tested_share, "95.0%", fixed = TRUE)
   })())
 })
 

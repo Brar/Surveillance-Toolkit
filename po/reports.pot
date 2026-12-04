@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-04 09:36+0100\n"
+"POT-Creation-Date: 2026-12-04 19:13+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -731,6 +731,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "%"
+msgstr ""
+
+#. type: Hash Value: percent_value
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{value}%"
 msgstr ""
 
 #. type: Hash Value: residual_above_genus_footnote

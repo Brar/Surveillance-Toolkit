@@ -1500,10 +1500,9 @@ format_dataset_resources <- function(metadata, counts, sR) {
   # Surgery fields (optional — present in Reference-Report)
   if (!is.null(counts$n_surgical_departments)) {
     result$numberOfSurgicalDepartments <- format_integer(counts$n_surgical_departments)
-    result$proportionOfSurgicalDepartments <- paste0(
+    result$proportionOfSurgicalDepartments <- format_percent_value(
       fmt_decimal(counts$n_surgical_departments / counts$n_departments * 100),
-      sR$unit_separator, sR$percent_symbol
-    )
+      sR)
   }
   if (!is.null(counts$n_surgical_procedures)) {
     result$numberOfSurgicalProcedures <- format_integer(counts$n_surgical_procedures)
@@ -1544,6 +1543,22 @@ require_opening_count <- function(count, what) {
   invisible(count)
 }
 
+#' Join a number and the percent sign as the language spells them
+#'
+#' Whether the percent sign stands closed on the number ("42.1%") or after a
+#' space ("42.1 %") is the language's to decide, not the code's: the percent
+#' resource holds the whole form and the number enters through its `value`
+#' placeholder, so a translation moves the sign without a code change.
+#' @param number_text The number, formatted at the locale's marks already.
+#' @param sR The string resources, which carry the percent resource.
+#' @return The number with the percent sign where the language puts it.
+format_percent_value <- function(number_text, sR) {
+  # The interpolator hands back its glue object, as the catalogue strings'
+  # clause assembly needs; the formatted figure goes into table fields and
+  # text pieces that compared plain strings before, so it leaves as one.
+  as.character(interpolate_translation(sR$percent_value, value = number_text))
+}
+
 #' Format the per-infection-type infectious-agent figures the texts give
 #'
 #' The infectious-agent sections of both reports give, per infection type, the
@@ -1564,12 +1579,11 @@ require_opening_count <- function(count, what) {
 #' @param tested Named list of the tested infections of the same keys.
 #' @param totals Named list of the infection counts of the same keys.
 #' @param sR String resources; the percent is formatted with one decimal at the
-#'   resources' `decimal_mark`, the unit separator and the percent symbol of
-#'   the resources.
+#'   resources' `decimal_mark` and spelled by their percent resource.
 #' @return Named list per type, of the formatted `count`, `tested`, `total`,
 #'   `tested_share` and `share`, and the raw `total_n` and `tested_n` the
 #'   clause selection reads.
-format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
+format_agent_type_fields <- function(with_agent, tested, totals, sR) {
   types <- intersect(names(with_agent), names(tested))
   types <- intersect(types, names(totals))
   absent <- \(v) is.null(v) || length(v) == 0L
@@ -1592,9 +1606,7 @@ format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
   }
   fmt_pct <- function(x) {
     mark <- if (!is.null(sR$decimal_mark)) sR$decimal_mark else "."
-    paste0(sub(".", mark, sprintf("%.1f", x), fixed = TRUE),
-           if (!is.null(sR$unit_separator)) sR$unit_separator else "",
-           if (!is.null(sR$percent_symbol)) sR$percent_symbol else "")
+    format_percent_value(sub(".", mark, sprintf("%.1f", x), fixed = TRUE), sR)
   }
   not_available <- if (!is.null(sR$not_available)) sR$not_available else "n/a"
   lapply(types, function(type) {

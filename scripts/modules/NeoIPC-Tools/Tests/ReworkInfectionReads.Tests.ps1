@@ -202,14 +202,14 @@ counts <- list(n_departments = 7L, n_patients = 32L, n_enrollments = 40L,
                n_surgical_departments = 4L, n_surgical_procedures = 5L,
                n_surgical_patients = 2L)
 sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
-           not_available = "n/a", unit_separator = " ", percent_symbol = "%",
+           not_available = "n/a", percent_value = "{value}%",
            digit_group_separator = " ", decimal_mark = ",")
 out <- format_dataset_resources(list(), counts, sR)
 plain <- format_dataset_resources(list(), counts, modifyList(sR, list(decimal_mark = ".")))
 ok <- identical(out$averageSurveillancePeriod, "12,5") &&
       identical(plain$averageSurveillancePeriod, "12.5") &&
       identical(out$numberOfSurgicalProceduresPerPatient, "2,5") &&
-      startsWith(out$proportionOfSurgicalDepartments, "57,1")
+      identical(out$proportionOfSurgicalDepartments, "57,1%")
 cat(if (ok) "PASS" else paste("FAIL:", out$averageSurveillancePeriod, out$numberOfSurgicalProceduresPerPatient, out$proportionOfSurgicalDepartments), "\n")
 '@
             $out | Should -MatchExactly '\bPASS\b' -Because 'the decimals the dataset resources format print at the resources'' decimal mark, the dot where the mark is the dot'
@@ -892,8 +892,8 @@ cat(if (is.null(out$infectiousAgentDetectionRate)) "PASS" else "FAIL", "\n")
 
         It 'the per-type fields give both shares and drop what has no infections' {
             $out = Invoke-RSnippet -Guard @('format_agent_type_fields') -Body @'
-sR <- list(digit_group_separator = " ", percent_symbol = "%",
-           unit_separator = " ", not_available = "n/a")
+sR <- list(digit_group_separator = " ", percent_value = "{value}%",
+           not_available = "n/a")
 fields <- format_agent_type_fields(
   with_agent = list(bsi = 10L, hap = 8L, ssi = 0L),
   tested = list(bsi = 50L, hap = 20L, ssi = 0L),
@@ -906,20 +906,20 @@ comma <- modifyList(sR, list(decimal_mark = ","))
 commaFields <- format_agent_type_fields(
   with_agent = list(bsi = 10L), tested = list(bsi = 50L),
   totals = list(bsi = 50L), sR = comma)
-ok <- identical(fields$bsi$share, "20.0 %") &&
-      identical(commaFields$bsi$share, "20,0 %") &&
-      identical(fields$hap$tested_share, "50.0 %") &&
-      identical(fields$hap$share, "40.0 %") &&
+ok <- identical(fields$bsi$share, "20.0%") &&
+      identical(commaFields$bsi$share, "20,0%") &&
+      identical(fields$hap$tested_share, "50.0%") &&
+      identical(fields$hap$share, "40.0%") &&
       identical(fields$ssi$share, "n/a") &&
       is.null(dropped$hap) && is.null(dropped$ssi)
 cat(if (ok) "PASS" else "FAIL", "\n")
 '@
-            $out | Should -MatchExactly '\bPASS\b' -Because 'the text gives the share of the tested and the share tested with the resources'' separator before the sign, a type without infections its total no clause, and a type never tested no share among the tested'
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the text gives the share of the tested and the share tested in the form the percent resource spells, a type without infections its total no clause, and a type never tested no share among the tested'
         }
 
         It 'the clauses join as the template has them and leave out absent types' {
             $out = Invoke-RSnippet -Guard @('format_agent_type_fields', 'agent_type_clauses') -Body @'
-sR <- list(percent_symbol = "%", unit_separator = "", not_available = "n/a",
+sR <- list(percent_value = "{value}%", not_available = "n/a",
            digit_group_separator = " ",
            `agent-type-clauses` = list(
              bsi = "Of the {total} episodes of primary sepsis/BSI, {count} ({share}) had an infectious agent recorded",
