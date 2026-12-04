@@ -16,6 +16,7 @@ library(gt, warn.conflicts = FALSE, quietly = TRUE)
 
 source("../common/helpers.R")
 source("../common/logging.R")
+source("../common/infectious-agent-rows.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -199,6 +200,12 @@ summary_table_font_size <- compute_col_widths(tibble::tibble(), stub_min = 0)$fo
 # Default: 16 (relative standard error ≥ 25%, aligned with WA DOH criterion).
 # Relative standard error = 1/√n: n=10 → 31.6%, n=16 → 25.0%, n=20 → 22.4%.
 sparse_threshold <- as.integer(params$sparseDataThreshold %||% 16L)
+
+# The rows the infectious-agent tables render: the reporting groups of the
+# released classification, or the full ontology when the parameter asks for
+# it. Any other value gives the groups, which both reports show by default.
+infectious_agent_rows <- if (identical(params$infectiousAgentRows, "ontology"))
+  "ontology" else "groups"
 ```
 
 ```{r Importing data}
@@ -236,6 +243,43 @@ if (!is.null(params$referenceDataFile)) {
 
 ```
 
+```{r Methods shape checks}
+#| include: false
+
+# The measures and methods texts defining the infectious-agent measures print
+# the engine's or the earlier definition of the measure, following the shape
+# of the table they describe. The checks stand here because the content files
+# are included after every table chunk has run, and a table's own shape flag
+# would then name whichever table ran last. The slot lists mirror the slot
+# fallbacks of `_tbl-abr-infection-rate.qmd`,
+# `_tbl-organism-resistance-rate.qmd`, and
+# `_tbl-agent-per-infection-rate.qmd`, the detection marker that of
+# `_tbl-infectious-agent-detection-rate.qmd`.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
+# these checks, whatever the compatibility list says: a stored dataset
+# outlives every release, as stated at `_tbl-abr-infection-rate.qmd`.
+abr_rate_engine <- ia_engine_table(
+  reference_data,
+  c(if (identical(infectious_agent_rows, "ontology"))
+      "abr_infection_rate_ontology_table",
+    "abr_infection_rate_table"))
+organism_rate_engine <- ia_engine_table(
+  reference_data,
+  c(if (identical(infectious_agent_rows, "ontology"))
+      "infectious_agent_resistance_rate_ontology_table",
+    "infectious_agent_resistance_rate_table",
+    "organism_resistance_rate_table"))
+detection_rate_engine <- local({
+  iad <- reference_data$infectious_agent_detection_rate_per_inf_type_table
+  !is.null(iad) && "tested_pooled" %in% names(iad)
+})
+agent_per_infection_engine <- ia_engine_table(
+  reference_data,
+  c(if (identical(infectious_agent_rows, "ontology"))
+      "infectious_agent_detection_rate_per_agent_ontology_table",
+    "infectious_agent_detection_rate_per_agent_table"))
+```
+
 ```{r Department minimum check}
 #| include: false
 # Warn when fewer than 5 departments contribute — reference data from very
@@ -252,6 +296,14 @@ if (reference_data$n_departments < 5L) {
 ```{r Preparing localised data}
 #| include: false
 
+# The two agent tables are optional to this render: a dataset that carries
+# neither keeps rendering with the infectious-agent opening hidden, as the
+# flag below and the marker in common/helpers.R promise. A dataset without
+# the per-agent table was edited or damaged after it was written, or built by
+# hand: every tagged neoipcr from 0.0.0.9000 on computes that table. The
+# table whose rows the section's own table needs guards its use there, in
+# `_tbl-agent-per-infection-rate.qmd`.
+ia_agent_table <- reference_data$infectious_agent_detection_rate_per_agent_table
 ref_counts <- list(
   n_departments = reference_data$n_departments,
   n_patients = reference_data$n_patients$total,
@@ -262,14 +314,39 @@ ref_counts <- list(
     dplyr::filter(inf == "si") |> dplyr::pull("n"),
   # A stored dataset without one of the agent tables reads as carrying no
   # value rather than stopping the render: dplyr::filter cannot see NULL,
-  # and the openings below hide themselves on a missing value.
+  # and the flag below hides the opening on a missing value.
   # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R.
+  # The engine's Total row is keyed by its identity, not its printed label.
+  # NEOIPC-PERMANENT(dataset-format): never drop the label branch. A stored
+  # dataset outlives every release, and this report renders a dataset saved
+  # before the engine arrived no matter how far compatibility moves on.
   n_infectious_agents = if (is.null(reference_data$infectious_agent_detection_rate_per_agent_table))
-    NULL else reference_data$infectious_agent_detection_rate_per_agent_table |>
-      dplyr::filter(group == "Total") |> dplyr::pull("n"),
-  n_infections_with_agent = if (is.null(reference_data$infectious_agent_detection_rate_per_inf_type_table))
-    NULL else reference_data$infectious_agent_detection_rate_per_inf_type_table |>
-      dplyr::filter(inf == "all") |> dplyr::pull("n"),
+    NULL
+    else if ("node_id" %in% names(ia_agent_table)) {
+      ia_data <- ia_agent_table
+      ia_data[["n"]][ia_row_index(ia_data, "total", "infectious-agent table")]
+    } else {
+      ia_agent_table |>
+        dplyr::filter(group == "Total") |> dplyr::pull("n")
+    },
+  # The infections with a detected infectious agent. On the classification-
+  # engine tables the per-infection-type table carries no total row — its rows
+  # are the infection types with a testing denominator — and the engine's own
+  # Total row of the per-agent table counts the confirmed infections.
+  # NEOIPC-PERMANENT(dataset-format): never drop the per-infection-type
+  # branch. A stored dataset outlives every release, and this report renders
+  # a dataset saved before the engine arrived no matter how far compatibility
+  # moves on.
+  n_infections_with_agent = if ("node_id" %in% names(ia_agent_table)) {
+    ia_data <- ia_agent_table
+    ia_data[["total"]][
+      ia_row_index(ia_data, "total", "infectious-agent table")]
+  } else if (is.null(reference_data$infectious_agent_detection_rate_per_inf_type_table))
+    NULL
+    else {
+      reference_data$infectious_agent_detection_rate_per_inf_type_table |>
+        dplyr::filter(inf == "all") |> dplyr::pull("n")
+    },
   n_surgical_departments = reference_data$n_surgical_departments,
   n_surgical_patients = reference_data$n_surgical_patients |> dplyr::pull("total"),
   # Use the table's Overall row to match the displayed N (excludes "not_surgery")

@@ -955,23 +955,26 @@ jobs:
               # version line below refuses this step when it is absent — a gate that skips is a
               # gate that never ran.
               #
-              # Recommended packages are left out: r-base-core recommends the recommended R
-              # packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
-              # none of which the tests read. What the tests need is listed here instead.
+              # Recommended packages are left out: r-base-core recommends the
+              # recommended R packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
+              # none of which the tests read. What the tests need is listed here instead, plus testthat
+              # and rlang for the reports' own helper suite below, whose resistance-table tests build
+              # their tables with the gt installed above.
               shell: bash
               run: |
                 sudo apt-get update -qq
-                sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev \
-                  libxml2-dev libuv1-dev libcurl4-openssl-dev \
+                sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev libxml2-dev \
+                  libuv1-dev libcurl4-openssl-dev \
                   r-cran-glue r-cran-yaml r-cran-stringr \
-                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate r-cran-jsonlite
+                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate r-cran-jsonlite \
+                  r-cran-testthat r-cran-rlang
                 mkdir -p "$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
                 Rscript - <<'EOF'
                 options(warn = 2)
-                # The decimal-mark gate and the summary-table tests are written against
-                # gt 1.4.0's output. dependencies = NA takes gt's own requirements, not
-                # its Suggests; gt is pinned at the current address and then in the
-                # Archive, as yaml12 above is.
+                # The tests are written against gt 1.4.0's built table, read from its internals.
+                # dependencies = NA takes gt's own requirements, not its Suggests; the yaml12
+                # step above installs into this same user library. gt is pinned as yaml12 is,
+                # at the current address and then in the archive.
                 lib <- path.expand(Sys.getenv("R_LIBS_USER"))
                 try(install.packages("gt", repos = "https://cloud.r-project.org",
                                      dependencies = NA, lib = lib, Ncpus = 4))
@@ -984,7 +987,21 @@ jobs:
                 }
                 stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
                 EOF
-                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "jsonlite", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
+                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
+
+            - name: Run the reports' R helper tests
+              # The suite in reports/tests/ exercises the outlier framework and the
+              # row-identity helpers the infectious-agent tables render with, against
+              # fixtures in the engine's shape. It takes the identity keys the Partner
+              # Report's setup names and resolves them against those fixtures, so a
+              # key that names no row — or two — fails here rather than silently
+              # dropping a text from every report that renders afterwards. The
+              # resistance-table tests read the table gt builds, and fail rather than
+              # skip where gt is absent: a skipped file is green, and these tests
+              # exist to turn red when neoipcr renames a column the reports read
+              # behind guards.
+              shell: bash
+              run: Rscript reports/tests/run-report-tests.R
 
             - name: Provision and test NeoIPC-Tools
               shell: pwsh

@@ -7,8 +7,7 @@
     Pester gate for the reworked infection reads of both reports.
 
 .DESCRIPTION
-    The December template replaces three pooled figures in the Reference and Partner Reports with
-    figures the reader can act on: the infection section opens with counts instead of a mean of
+    Both reports replace three pooled figures with figures the reader can act on: the infection section opens with counts instead of a mean of
     infections per patient, which has no time base; the infectious-agent texts quote the share per
     infection type instead of the pooled detection rate, which depends on each department's mix of
     infection types; and the sepsis and NEC kinds, the exposed patients and their mean days, and the
@@ -982,10 +981,10 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $setup = Get-ReportSource 'Partner-Report/_setup.qmd'
             $setup | Should -Not -Match 'metrics\s*=\s*c\("all"'
             $setup | Should -Not -Match 'total_metric\s*=\s*"all"'
-            # A dataset stored before December carries a pooled "all" row in
-            # the per-type table. No group takes it, so the grouping step
-            # must drop it itself: the generic fallback else calls it out
-            # under its internal name.
+            # A dataset stored before neoipcr's classification engine arrived
+            # carries a pooled "all" row in the per-type table. No group
+            # takes it, so the grouping step must drop it itself: the generic
+            # fallback else calls it out under its internal name.
             $setup | Should -Match 'infectious_agent_detection_rate_per_inf_type_table"\)\)\s*\{?\s*\n\s*(#.*\n\s*)*grouped\$ungrouped\$below_q1' -Because 'the grouping drops the pooled all row of the per-type table out of the ungrouped callouts'
             $setup | Should -Match 'grouped\$ungrouped\$below_q1 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$below_q1,\s*"all"\)' -Because 'the below-fence callout drops the pooled row by name'
             $setup | Should -Match 'grouped\$ungrouped\$above_q3 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$above_q3,\s*"all"\)' -Because 'the above-fence callout drops the pooled row by name'
@@ -1018,10 +1017,13 @@ cat(if (ok) "PASS" else "FAIL", "\n")
 
         It 'the outlier strings dropped the all metric and do not name pathogens' {
             $sR = Get-EnglishStringLayer 'Partner-Report/content/_sR.yaml'
+            # The all-same callouts speak of the four infection types lying
+            # all above or all below the reference range, not of the pooled
+            # "all" row, so they stay; only the zero string of that row goes.
             $sR.outlier.agent_detection_per_inf_type_all_zero | Should -BeNullOrEmpty
-            $sR.outlier.agent_detection_per_inf_type_interpretation_all_above | Should -BeNullOrEmpty
-            $sR.outlier.agent_detection_per_inf_type_interpretation_all_below | Should -BeNullOrEmpty
-            foreach ($key in 'agent_detection_per_inf_type_interpretation_some_above',
+            foreach ($key in 'agent_detection_per_inf_type_interpretation_all_above',
+                             'agent_detection_per_inf_type_interpretation_all_below',
+                             'agent_detection_per_inf_type_interpretation_some_above',
                              'agent_detection_per_inf_type_interpretation_some_below') {
                 # An absent key would let the wording assertion pass on $null.
                 $sR.outlier.$key | Should -Not -BeNullOrEmpty -Because "the per-type outlier keeps $key"
