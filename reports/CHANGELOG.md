@@ -20,6 +20,47 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
   preset that leaves out the parts a report of a birth-weight class or gestational-age
   range does not print.
+- The three infectious-agent tables — the infections per detected infectious agent, the infection
+  rate with resistant infectious agents, and the infectious-agent resistance rate — render the
+  classification tables of the released infectious-agent list as neoipcr's engine returns them.
+  Rows are keyed by the identities the engine keeps for each node across releases rather than by
+  the printed labels, so the outlier texts follow a release's renames instead of going silent on a
+  renamed row. The rate footnotes, the residual notes and the Total-only note speak of the measures
+  the engine computes, including the resistance-category rate per 1000 patient-days the protocol
+  defines; a stored dataset that predates the engine renders as before, with its earlier wording,
+  intervals and rows.
+- The resistance tables of both reports print a Tested column beside the count: the share of the
+  row's infections with an infectious agent to which the resistance category applies that have a
+  result for it, which shows how far the rate rests on the testing. The interval rides folded into
+  the cell as wide as the rate's, a footnote defines the measure, and the sparse-data mark on the
+  share counts the share's own denominator and carries a note of its own. A neoipcr that predates
+  the engine renders without the column.
+- The table of microbiological testing of both reports prints a Tested column beside the count: the
+  share of the type's infections whose microbiological test, and whose culture at the depth the
+  infection type records, is recorded positive or negative — the ground the positive share of the
+  same row rests on. The department's share folds in its interval with the rate's interval setting,
+  and the Reference Report's share with the pooled interval setting; the reference column of a
+  partner's own report stands bare. Primary sepsis/BSI keeps no share tested, because its form cannot
+  tell a blood culture never taken from a negative one, and a note on the row's cell says what
+  stands in its place. The table has no row for all types together, whose figure would depend on
+  each department's mix of infection types, and none for NEC; a source note says that NEC's
+  infectious agents are recorded only for a secondary BSI. Each share's sparse mark counts its own
+  denominator and carries a note of its own. A stored dataset that predates the testing measure
+  renders the earlier table, with its rows and wording.
+- The secondary-BSI table of both reports prints a Followed up column beside the count: the share
+  of the type's infections that were followed up for a secondary bloodstream infection, which
+  shows how far the rate rests on the follow-up. The share carries no interval of its own, a
+  footnote defines the measure, and its sparse mark counts the type's infections rather than the
+  secondary infections the rate counts. A stored dataset without the follow-up measure renders
+  without the column.
+- `infectiousAgentRows`, a parameter of both reports and of their builders, chooses the version of
+  the tables: `"groups"`, the reporting groups of the released classification, or `"ontology"`,
+  the full infectious-agent ontology. A neoipcr that predates the engine has only the groups
+  version.
+- A unit-test suite under `reports/tests/`, run by CI, exercises the outlier framework and the
+  row-identity helpers the tables render with, builds each report's resistance table and reads the
+  printed columns, footnotes and widths, and resolves every identity the Partner Report's outlier
+  texts name against tables in the engine's shape.
 
 ### Changed
 
@@ -46,6 +87,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   both stayed before, and the render helpers write a failed child's error lines to the error
   stream instead of the console. A build that fails now gives its reason on the error stream,
   quiet or not: each error the build collects, once, and the failed status with it.
+
+### Fixed
+
+- The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
+  render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
+  default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
+  failed the PDF/A-4 conformance the reports declare.
 
 ## [0.3.0-alpha] - 2026-10-09
 

@@ -1,0 +1,237 @@
+# The render harness the report table tests share: the string resources and
+# helpers a report's chunk needs, the labelled chunk of a table's file read
+# through knitr's own extraction, one case run at a time, and the readers
+# that take the built table apart — the labels its columns show in built
+# order, which columns a spanner covers, one body column's rendered text,
+# the footnotes on a column's cells, and the widths `cols_width()` declared.
+# The tests that use it are the resistance, microbiological-testing, and
+# secondary-BSI table tests; they keep only their own assertions and the
+# readers specific to one table.
+
+report_path <- function(...) {
+  rel <- file.path("..", "..", ...)
+  if (file.exists(rel) || dir.exists(rel)) rel
+  else file.path("reports", ...)
+}
+
+# The render evaluates its chunks in the document's global environment and
+# gt reads the width formulas' variables along the search path — so the
+# setup the harness supplies stands in the global environment too, which is
+# also what the chunk's own assignments add to; `render_case` removes
+# everything an added case leaves. The `<<-` assignments land in the global
+# environment except where the shared helper files already bind the name —
+# `logDebug` is rebound in the helpers' own environment — and none of the
+# sourced common helpers reads `logDebug`, so both homes behave the same.
+# The string layer reads its files relative
+# to the report directory, as the render does. The report's own definitions
+# are read out of its _setup.qmd one top-level assignment at a time by target
+# name — _setup.qmd is render machinery and is not sourced whole.
+# `ci_pattern_wrap` keeps its `knitr::is_latex_output()` branch, read when
+# this setup is installed: under testthat it stands for the non-LaTeX
+# format, and a test of the landscape branch drives
+# `opts_knit$rmarkdown.pandoc.to` to "latex" itself before installing.
+install_render_setup <- function(report, ci) {
+  suppressMessages(library(gt))
+  old <- setwd(report_path(report))
+  on.exit(setwd(old))
+  logDebug <<- function(...) invisible(NULL)
+  source("../common/helpers.R")
+  source("../common/infectious-agent-rows.R")
+  localeObj <<- list(language = "en")
+  locale_gt <<- "en"
+  ci_config <<- ci
+  include_rate_ci <<- ci %in% c("all", "rate")
+  include_pooled_ci <<- ci %in% c("all", "pooled")
+  include_quartile_ci <<- ci %in% c("all", "quartiles")
+  ci_pattern_inline <<- "{1} ({2}–{3})"
+  sparse_threshold <<- 16L
+  params <<- list()
+  infectious_agent_rows <<- "groups"
+  setup_src <- knitr::purl("_setup.qmd", quiet = TRUE,
+                           output = tempfile(fileext = ".R"))
+  setup_def <- function(name) setup_definition(report, name, src = setup_src)
+  setup_def("compute_col_widths")
+  setup_def("wrap_ci_default")
+  setup_def("ci_pattern_wrap")
+  setup_def("ci_pattern_default")
+  sR <<- get_string_resources(localeObj)
+  invisible(TRUE)
+}
+
+# One top-level assignment out of a report's _setup.qmd, evaluated in the
+# global environment: what `install_render_setup` uses for the helpers a
+# table chunk needs, offered to the tests that pin the shape flags and the
+# introductory sentences _setup.qmd computes for the prose files. The name
+# must be assigned exactly once at the file's top level, or the read refuses.
+# `src` is an already-purled _setup.qmd; without one the function purls the
+# report's own, resolved from the test working directory.
+setup_definition <- function(report, name, src = NULL) {
+  if (is.null(src)) {
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+  }
+  e <- Filter(function(x) {
+    is.call(x) && identical(as.character(x[[1]]), "<-") &&
+      identical(as.character(x[[2]]), name)
+  }, as.list(parse(src)))
+  if (length(e) != 1L) {
+    rlang::abort(c(
+      paste0("`", name, "` is not assigned exactly once at the top level"),
+      i = "_setup.qmd must assign the name read once, for the harness to read it."))
+  }
+  eval(e[[1]], envir = globalenv())
+}
+
+# The English table headers, read the way a render reads them: the shared
+# helpers in a fresh environment over the report directory. The zero-argument
+# function supplies the call frame `on.exit` needs — inside a bare `local()`
+# block it would register on nothing and leave the working directory in the
+# report directory — and it restores even when the string layer throws.
+header_en <- local((function() {
+  old <- setwd(report_path("Partner-Report"))
+  on.exit(setwd(old))
+  env <- new.env(parent = parent.env(globalenv()))
+  env$logDebug <- function(...) invisible(NULL)
+  env$localeObj <- list(language = "en")
+  source("../common/helpers.R", local = env)
+  env$get_string_resources(env$localeObj)$table_headers
+})())
+
+# The labelled table chunk, through knitr's own extraction, evaluated as the
+# render evaluates it: purl normalizes the document to R, fences every chunk
+# with a `## ----` comment, and carries the chunk's options along as `#|`
+# comment lines, which parse as they stand. The labelled chunk is the region
+# between the separator heading its label and the next separator, so a
+# chunk's end never depends on its options. The chunk that immediately
+# precedes it runs too when it is plain R code: the table's shape-detection
+# chunk stands apart because knitr evaluates a `!expr` chunk option before
+# the chunk's own code, and the render runs it before the labelled chunk
+# anyway. A preceding chunk that includes localized prose is not a
+# dependency and needs helpers the harness does not supply.
+build_table_chunk <- function(report, label) {
+  purled <- knitr::purl(report_path(report, "tables",
+    paste0("_tbl-", sub("^tbl-", "", label), ".qmd")), quiet = TRUE,
+    output = tempfile(fileext = ".R"))
+  lines <- readLines(purled, warn = FALSE)
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) any(grepl(
+    paste0("^#\\|[[:space:]]*label:[[:space:]]*", label, "[[:space:]]*$"),
+    lines[(sep[i] + 1L):(ends[i] - 1L)])), logical(1)))
+  if (length(region) != 1L || ends[region] - 1L < sep[region] + 1L) {
+    rlang::abort(paste0("the table file holds no labelled chunk `", label,
+                        "` with a body to read."))
+  }
+  from <- sep[region] + 1L
+  to <- ends[region] - 1L
+  eval_from <- from
+  if (region > 1L) {
+    prev_from <- sep[region - 1L] + 1L
+    prev_to <- ends[region - 1L] - 1L
+    prev <- lines[prev_from:prev_to]
+    if (!any(grepl("#\\|[[:space:]]*output:[[:space:]]*asis", prev)) &&
+        !any(grepl("include_localised", prev)))
+      eval_from <- prev_from
+  }
+  suppressWarnings(suppressMessages(
+    eval(parse(text = paste(lines[eval_from:to], collapse = "\n")),
+         envir = globalenv())))
+}
+
+# Runs one case: the setup and the data in the global environment, the chunk
+# through it, the built table back, and every name the case added removed
+# again, so one case leaves nothing the next could read by mistake.
+# `extras` stands in for the report parameters a case needs beyond the
+# defaults the setup gives, which is what the document's YAML front would
+# feed `params` in a render.
+render_case <- function(report, ci, data_name, data_value, label,
+                        extras = list()) {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup(report, ci)
+  if (length(extras) > 0L) params <<- modifyList(params, extras)
+  assign(data_name, data_value, envir = globalenv())
+  build_table_chunk(report, label)
+}
+
+# The labels a reader sees, in the order the built table's columns stand.
+# The boxhead's rows carry that order, which is the page's: gt's
+# `tab_spanner()` gathers its columns beside one another there while it
+# crowns them from a row above. Three boxhead entries are no column of the
+# header: the row-group key, the hidden helper columns, and the stub column,
+# which holds the row labels and shows no column heading — all three stay
+# out of the list.
+shown_labels <- function(gt_tbl) {
+  bh <- gt_tbl$`_boxhead`
+  as.character(unlist(bh$column_label[
+    !bh$type %in% c("hidden", "row_group", "stub")]))
+}
+
+# The columns `tab_spanner()` gave its label: each spanner label of the
+# built table with the variables it covers, as its spanner store recorded
+# them. These are the variables, not the labels: the department's share is
+# renamed to its header text, and the reference's keeps the engine's name.
+spanner_members <- function(gt_tbl) {
+  sp <- gt_tbl$`_spanners`
+  stats::setNames(lapply(sp$vars, as.character), sp$spanner_label)
+}
+
+# The rendered text of one body column, in row order, out of the built
+# table's body — not the rendered HTML: a rate formula's footnote holds
+# `$$…$$`, which gt renders to HTML only through the katex package, and a
+# report's build machine has neither katex nor a reason to install one.
+# `column` names the header text, which may stand for two columns, and
+# `nth` picks which of them: the nth column of that label in the boxhead's
+# order names the variable to read. `extract_cells()` builds the body it
+# reads and returns its cells without footnote marks, as they render — the
+# replacement of the tables' `sub_missing()` among them, which gt 1.4.0's
+# own rendering carries into the extracted text (probed on the installed
+# package). Where gt still reports a cell missing, the reader stands the
+# em dash of gt's HTML context in its place, as the page does.
+body_cells <- function(gt_tbl, column, nth = 1L) {
+  bh <- gt_tbl$`_boxhead`
+  visible <- !bh$type %in% c("hidden", "row_group", "stub")
+  pos <- which(visible & as.character(unlist(bh$column_label)) == column)
+  if (length(pos) < nth) {
+    rlang::abort(paste0("the built table shows too few columns headed `",
+                        column, "`."))
+  }
+  var <- as.character(bh$var[[pos[[nth]]]])
+  cells <- gt::extract_cells(gt_tbl, columns = var, output = "html")
+  if (length(cells) != nrow(gt_tbl$`_data`)) {
+    rlang::abort("extract_cells did not answer one cell per body row.")
+  }
+  cells[is.na(cells)] <- "\u2014"
+  as.character(cells)
+}
+
+# The text of a table's footnotes on one column's cells, in row order,
+# named by the rendered row. Where two columns share a header text because
+# a reference is shown, the department's column carries that text as its
+# name and the reference's keeps the engine's column name.
+cell_footnotes <- function(gt_tbl, column) {
+  notes <- gt_tbl$`_footnotes`
+  data_notes <- notes[notes$locname == "data" & notes$colname == column, ]
+  stats::setNames(as.character(data_notes$footnotes),
+                  data_notes$rownum)
+}
+
+# The declared column widths in percent, named by their column, as
+# `cols_width()` recorded them in the boxhead; the columns it left
+# unlisted carry no width. gt stores what it was given in full — `pct()`
+# is `paste0(x, "%")` — so a comparison to 100 needs no slack beyond
+# floating-point noise.
+declared_widths <- function(gt_tbl) {
+  bh <- gt_tbl$`_boxhead`
+  w <- unlist(unname(bh$column_width))
+  pct <- endsWith(w, "%")
+  widths <- as.numeric(sub("%$", "", w[pct]))
+  labels <- as.character(unlist(bh$column_label))[pct]
+  if (length(widths) == 0L) {
+    rlang::abort("the built table declares no column width at all.")
+  }
+  stats::setNames(widths, labels)
+}

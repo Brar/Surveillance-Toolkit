@@ -33,8 +33,32 @@ incidence_densities_reference: >-
   The incidence densities of primary sepsis/BSI, pneumonia and necrotizing
   enterocolitis, as well as the composite endpoint 'severe infection', are
   displayed in {reference}.
+# Translators: the sentence of the overview naming the denominators of the
+# infectious-agent measures. The report prints the engine's sentence only
+# where both its infectious-agent tables carry the engine's data.
+rates_denominators: >-
+  Infectious agent detection rates and resistant pathogen infection rates are
+  expressed per infections in which a pathogen was detected.
+rates_denominators_engine: >-
+  The infectious-agent figures give, for each infection type, the positive
+  share: the share of the tested infections whose test recorded at least one
+  infectious agent; resistant pathogen infection rates are expressed per
+  1000 patient-days.
 tbl-antibiotic-utilization:
   n_footnote: >-
     {column}: The aggregated number of substance-days recorded in all infants.
+tbl-infectious-agent-detection-rate:
+  # Translators: the tail of the infectious-agent section's lead-in sentence,
+  # which follows the reported counts. `{rate}` is replaced by the number of
+  # infections with at least one infectious agent per 100 infections; the unit
+  # stands in the sentence, so keep the placeholder as written. `{reference}`
+  # is replaced by a citation Quarto turns into the cited table's number; keep
+  # it where the sentence places it.
+  lead_in: >-
+    represent an Infectious Agent Detection Rate of {rate} per 100
+    infections{reference}
+  lead_in_engine: >-
+    make up the share of all infections with at least one infectious agent
+    recorded: {rate} per 100 infections
 tbl-risk-density-rates:
   n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
