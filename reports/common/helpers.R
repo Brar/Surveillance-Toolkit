@@ -1583,13 +1583,14 @@ format_agent_type_fields <- function(with_agent, tested, totals, sR = NULL) {
 
 #' Assemble the infectious-agent sentences from the formatted type fields
 #'
-#' The sentences of the section's opening: the BSI sentence stands alone, and
-#' the pneumonia and SSI clauses join into one sentence over a semicolon. A type absent from the fields leaves
-#' its clause out, and no sentence stands where none of its types is present;
-#' the tail then stands alone, so the paragraph still refers to the table.
-#' Each clause takes the form that agrees with its counts: one infection of
-#' the type, one tested infection, and none tested at all, where the sentence
-#' names no figure for the agent.
+#' The sentences of the section's opening: the BSI sentence stands alone,
+#' and the pneumonia and SSI clauses join into one sentence over a
+#' semicolon. A type absent from the fields leaves its clause out, and no
+#' sentence stands where none of its types is present; the tail then
+#' stands alone, so the paragraph still refers to the table. Each clause
+#' takes the form that agrees with its counts: one infection of the type,
+#' one tested infection, and none tested at all, where the sentence names
+#' no figure for the agent.
 #' @param fields The result of [format_agent_type_fields()].
 #' @param sR String resources; the `agent-type-clauses` block gives them.
 #' @param tail Text closed by the final full stop, the sentence's table

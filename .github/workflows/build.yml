@@ -959,7 +959,7 @@ jobs:
               # recommended R packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
               # none of which the tests read. What the tests need is listed here instead, plus testthat
               # and rlang for the reports' own helper suite below, whose resistance-table tests build
-              # their tables with the gt installed above.
+              # their tables with the gt this step installs.
               shell: bash
               run: |
                 sudo apt-get update -qq

@@ -7,7 +7,8 @@
     Pester gate for the reworked infection reads of both reports.
 
 .DESCRIPTION
-    Both reports replace three pooled figures with figures the reader can act on: the infection section opens with counts instead of a mean of
+    Both reports replace three pooled figures with figures the reader can
+    act on: the infection section opens with counts instead of a mean of
     infections per patient, which has no time base; the infectious-agent texts quote the share per
     infection type instead of the pooled detection rate, which depends on each department's mix of
     infection types; and the sepsis and NEC kinds, the exposed patients and their mean days, and the
