@@ -876,7 +876,7 @@ Describe 'The case-mix figure captions spell the percent through the language' {
                           'Reference-Report/figures/_fig-ga.qmd') {
             $text = Get-ReportSource $file
             foreach ($q in '25', '50', '75') {
-                $text | Should -Match ('format_percent_value\("' + $q + '", sR\)') -Because "$file joins the $q marker through the percent resource, so a language that spaces the sign spaces it"
+                $text | Should -Match ('quantile_' + $q + '\s*=\s*format_percent_value\("' + $q + '", sR\)') -Because "$file joins the $q value to the $q marker slot through the percent resource, so the markers cannot trade slots and a language that spaces the sign spaces it"
             }
             $text | Should -Not -Match 'sprintf\("%i%s",\s*\d+L,\s*sR\$percent_symbol\)' -Because "$file must not put the percent sign on the number in code"
         }
@@ -894,7 +894,11 @@ cat(if (ok) "PASS" else "FAIL", "\n")
     }
 
     It 'no report file assembles a percent sign at a number anymore' {
-        (Find-ReportSourceMatching 'sR\$percent_symbol') | Should -BeNullOrEmpty -Because 'the percent symbol key is leaving the string layer, and a file still reading it would print what only the percent resource may place'
+        (Find-ReportSourceMatching 'sR\$percent_symbol') | Should -BeNullOrEmpty -Because 'the percent symbol key has left the string layer, and a file still reading it would print what only the percent resource may place'
+    }
+
+    It 'the English catalogue itself closes the percent value right after the number' {
+        Get-ReportSource 'common.yaml' | Should -Match 'percent_value:\s*"\{value\}%"' -Because 'the resource behaviour is pinned above, and this is the value every language starts from and English prints'
     }
 
     It 'the percent symbol key has left the string layer and the extraction list' {
