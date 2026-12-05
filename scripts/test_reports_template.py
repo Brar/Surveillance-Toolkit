@@ -9,9 +9,9 @@ form the template lacks.
 
 The check reads the catalogue with gettext's own parser, as the other catalogue tests under
 scripts/ do, not with regular expressions over its text. Each opening is pinned to the key po4a
-writes into the unit's extracted comment, which is what ties a form to its key: each
-one-infection text is a strict prefix of its one-infections counterpart, so a text-only match
-could pair a form with the wrong key. The keys and forms stand as reports/common.yaml has them,
+writes into the unit's extracted comment, which is what ties a form to its key: matching on
+text alone is fragile, as several of the forms share their wording and differ only in number.
+The keys and forms stand as reports/common.yaml has them,
 the four the selector in reports/common/helpers.R chooses among by agent and infection count.
 """
 
@@ -22,18 +22,20 @@ import polib
 REPO = Path(__file__).resolve().parent.parent
 
 # The four openings of reports/common.yaml, by the keys the selector reads.
+# Each closes its own sentence, secondary-infection tail included, so the
+# omission note can replace the whole sentence.
 OPENINGS = {
     "infectious_agents_recorded": (
-        "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
+        "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
     ),
     "infectious_agents_recorded_agents_one": (
-        "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections"
+        "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
     ),
     "infectious_agents_recorded_infections_one": (
-        "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection"
+        "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
     ),
     "infectious_agents_recorded_infections_one_agents_one": (
-        "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection"
+        "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
     ),
 }
 

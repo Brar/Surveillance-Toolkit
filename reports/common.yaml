@@ -180,25 +180,29 @@ nosocomial_severe_infections_clause_one: "{count} severe infection was recorded"
 # on a disagreement; the opening leaves its figures out and says so.
 # Translators: these keys say that the counts of what they name are
 # incomplete or inconsistent in the dataset and that the figures they back
-# are therefore not printed. None carries a final full stop: the prose closes
-# the clause shape, and the code closes the shapes it selects as sentences.
+# are therefore not printed. Neither carries a final full stop: the code
+# closes both of them. The opening's note stands after the lead-in "In
+# total," / "In your department,", which is why it opens in lower case; the
+# code closes it there, as it closes the block's note.
 opening_counts_omitted: "no figures can be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
 infection_type_figures_omitted: "The figures by infection type cannot be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
 # Translators: the opening's lead-in ("In your department," / "Overall,") may
 # stand before the first key, which then reads as the clause the sentence
-# goes on with; the second key fills a slot holding a whole sentence, the
-# Partner Report's comparison with the reference dataset.
+# goes on with; the static prose closes that one. The second key fills a
+# slot holding a whole sentence, the Partner Report's comparison with the
+# reference dataset, and the code closes it.
 severe_infection_counts_omitted: "no figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
 severe_infection_counts_omitted_sentence: "No figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
 # The hint riding the note where the dataset's validation summary records any
 # finding: the records behind the disagreement are in the dataset, and the
-# Validation Report names them and how to correct them.
-# Translators: "Validation Report" is the name of the NeoIPC report built from
-# the same dataset; building one means generating it, in the reporting service
-# or with the toolkit. The key carries no final full stop: where the code
-# joins the hint to a note it closes, the code closes the hint too, and where
-# the note stands open, the static prose closes it.
-opening_counts_validation_hint: "Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures"
+# Validation Report names them and how to correct them. The hint is phrased
+# as a statement: the reports' rule forbids the imperative in the Partner
+# Report's strings, and one key serves every report.
+# Translators: "Validation Report" is the name of the NeoIPC Surveillance
+# report built from the same dataset. The key carries no final full stop: where the code
+# closes the note it rides on, it closes the hint too; where the note stands
+# open as the clause the sentence goes on with, the static prose closes it.
+opening_counts_validation_hint: "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
 nos_footnote: "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate
@@ -261,7 +265,8 @@ tbl-antibiotic-utilization:
     WHO AWaRe classification (Access, Watch, Reserve). See {link}.
   atc_footnote: >-
     ATC: Anatomical Therapeutic Chemical classification (WHO). Substances are
-    grouped by pharmacological subgroup (ATC 5th level). See {link} for details.
+    grouped by their ATC 4th level (chemical, pharmacological, or therapeutic
+    subgroup). See {link} for details.
   exposure_density_rate: "Antibiotic Exposure Density Rate"
   n_footnote: >-
     {column}: The aggregated number of substance-days recorded across all infants.

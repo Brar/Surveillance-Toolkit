@@ -1531,8 +1531,12 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' name a figure that has no value. A standing count that is not one number
 #' never stops the render: the opening it backs leaves its figures out and
 #' says so, as [opening_omitted()] words it. The same check reads a formatted
-#' count, which must likewise be one value that is not missing. The setups
-#' apply it only where the opening prints.
+#' count, which must likewise be one value that is not missing. Every guard
+#' applying this check pairs the raw count with its formatted value, so a
+#' count missing in the dataset ends its clause on the raw term, the
+#' formatter's string for it notwithstanding. The setups compute the verdict
+#' on every render and let it reach the printed text only where the opening
+#' prints.
 #' @param count The raw count, or the formatted one, as the dataset stored it.
 #' @return TRUE where the value is one and not missing.
 opening_count_printable <- function(count) {

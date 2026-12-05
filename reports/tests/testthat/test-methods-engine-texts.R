@@ -566,6 +566,332 @@ test_that("the Partner opening renders its counts and clauses on both shapes", {
   })())
 })
 
+# A fallback note is half prose: what it reads between the content file's
+# lead-in, the full stop that closes it, and the leading space of the Partner
+# comparison stand in no value the setup assigns. Each case below drives the
+# setup into the fallback state and knits the section's own file, so the
+# rendered sentence — lead-in, note, hint, closing — is pinned as a reader
+# meets it.
+test_that("the nosocomial openings render the omission note beside the lead-in", {
+  local((function() {
+    leaked <- c("benchmark_data", "dR", "nosocomial_opening_printable",
+                "nosocomial_patients_clause", "nosocomial_reference_comparison",
+                "nosocomial_severe_infections_clause", "opening_flags_records",
+                "opening_flags_records_own", "own_counts", "params",
+                "reference_comparison_printable", "reference_data",
+                "ref_counts", "sR", "show_nosocomial_opening",
+                "show_section_nosocomial")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    params <<- list(includeIntroductionTexts = TRUE,
+                    includeIncidenceDensityTable = TRUE)
+    reference_data <<- list()
+    ref_counts <<- list(n_patients = 10L, n_severe_infections = NA_integer_,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(numberOfSevereInfections = NA_character_,
+                numberOfPatients = "10",
+                numberOfPatientsWithSevereInfection = "3")
+    setup_definition("Reference-Report", "show_section_nosocomial")
+    setup_definition("Reference-Report", "show_nosocomial_opening")
+    setup_definition("Reference-Report", "opening_flags_records")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    setup_definition("Reference-Report", "nosocomial_severe_infections_clause")
+    setup_definition("Reference-Report", "nosocomial_patients_clause")
+    # The clause-form note reads as the sentence the lead-in opens, and the
+    # file's own full stop closes it.
+    out <- collapse_ws(methods_text("Reference-Report",
+                                    "_nosocomial_infections.Rmd"))
+    expect_match(
+      out,
+      "Overall, no figures can be given, because the dataset's counts of ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+    # Without a finding in the validation summary the note stands bare.
+    expect_no_match(out, "Validation Report")
+    # The same render under a flagged dataset: the code writes the note's
+    # full stop, appends the hint after it, and the file's own full stop
+    # closes the sentence.
+    reference_data <<- list(validationSummary = data.frame(
+      rule_id = 7L, n_removed = 0L, n_exempted = 0L, n_warned = 2L,
+      stringsAsFactors = FALSE))
+    setup_definition("Reference-Report", "opening_flags_records")
+    setup_definition("Reference-Report", "nosocomial_severe_infections_clause")
+    out <- collapse_ws(methods_text("Reference-Report",
+                                    "_nosocomial_infections.Rmd"))
+    expect_match(
+      out,
+      "inconsistent. A Validation Report names the records behind the ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "correcting what it reports restores these figures.", fixed = TRUE)
+    # The Partner Report's own opening composes the same sentence under its
+    # lead-in, its static prose closing the hint.
+    install_render_setup("Partner-Report", "none")
+    params <<- list(includeIntroductionTexts = TRUE,
+                    includeIncidenceDensityTable = TRUE)
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = 7L, n_removed = 1L, n_exempted = 0L,
+                       n_warned = 0L, stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE)))
+    own_counts <<- list(n_patients = 10L, n_severe_infections = NA_integer_,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(own = list(numberOfSevereInfections = NA_character_,
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "3"))
+    setup_definition("Partner-Report", "show_section_nosocomial")
+    setup_definition("Partner-Report", "show_nosocomial_opening")
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    setup_definition("Partner-Report", "nosocomial_severe_infections_clause")
+    setup_definition("Partner-Report", "nosocomial_patients_clause")
+    # The render still reads the comparison's slot: without reference data
+    # it stands empty, and the opening's sentence ends at the full stop.
+    ref_counts <<- NULL
+    setup_definition("Partner-Report", "nosocomial_reference_comparison")
+    out <- collapse_ws(methods_text("Partner-Report",
+                                    "_nosocomial_infections.Rmd"))
+    expect_match(
+      out,
+      "In your department, no figures can be given, because the dataset's ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "inconsistent. A Validation Report names the records behind the ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "correcting what it reports restores these figures.", fixed = TRUE)
+    # The same opening with nothing flagged in the department's own summary
+    # stands bare.
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    setup_definition("Partner-Report", "nosocomial_severe_infections_clause")
+    out <- collapse_ws(methods_text("Partner-Report",
+                                    "_nosocomial_infections.Rmd"))
+    expect_match(
+      out,
+      "In your department, no figures can be given, because the dataset's ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "Validation Report")
+    # The comparison with the reference dataset prints the sentence-form
+    # note, bare: a partner can build a Validation Report over their own
+    # departments only, so the reference dataset's findings never add the
+    # hint there — the department's own opening prints its figures, and the
+    # sentence after it falls back alone.
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "3"))
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = 7L, n_removed = 0L, n_exempted = 0L,
+                       n_warned = 3L, stringsAsFactors = FALSE)))
+    ref_counts <<- list(n_severe_infections = NA_integer_, n_patients = 200L,
+                        n_patients_with_severe_infection = 40L)
+    dR$ref <<- list(numberOfSevereInfections = NA_character_,
+                    numberOfPatients = "200",
+                    numberOfPatientsWithSevereInfection = "40")
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
+    setup_definition("Partner-Report", "nosocomial_severe_infections_clause")
+    setup_definition("Partner-Report", "nosocomial_patients_clause")
+    setup_definition("Partner-Report", "nosocomial_reference_comparison")
+    out <- collapse_ws(methods_text("Partner-Report",
+                                    "_nosocomial_infections.Rmd"))
+    expect_match(out, "5 severe infections were recorded", fixed = TRUE)
+    expect_match(
+      out,
+      ". No figures can be given, because the dataset's counts of severe ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "Validation Report")
+  })())
+})
+
+# The infectious-agent section's two slots in their fallback states, as each
+# report's own file composes them: the lower-case note the code closes in
+# the opening's place with the clause block adding nothing, and the types
+# sentence standing in the clause block's place under a printed opening.
+test_that("the infectious-agent files render the fallback in each slot", {
+  local((function() {
+    leaked <- c("agent_type_list", "agent_type_pick", "agent_type_raw_counts",
+                "agent_type_raw_fields", "agent_type_table", "agent_types",
+                "agents_invariant_holds", "benchmark_data", "dR",
+                "infectious_agents_recorded", "infectious_opening_clauses",
+                "infectious_opening_printable",
+                "infectious_opening_type_counts",
+                "infectious_opening_types", "infectious_opening_types_printable",
+                "opening_flags_records", "opening_flags_records_own",
+                "own_counts", "params", "reference_data", "ref_counts", "sR",
+                "show_infectious_opening", "show_section_infectious")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    params <<- list(includeIntroductionTexts = TRUE,
+                    includeAgentPerInfectionRateTable = TRUE)
+    reference_data <<- list(metadata = list(neoipcr_version = "0.0.0.9009"))
+    ref_counts <<- list(n_infectious_agents = c(1L, 2L),
+                        n_infections_with_agent = 100L)
+    dR <<- list(numberOfInfectiousAgents = "1 2",
+                numberOfInfectionsWithAgent = "100")
+    setup_definition("Reference-Report", "show_section_infectious")
+    setup_definition("Reference-Report", "show_infectious_opening")
+    setup_definition("Reference-Report", "opening_flags_records")
+    setup_definition("Reference-Report", "agents_invariant_holds")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_false(infectious_opening_printable)
+    setup_definition("Reference-Report", "infectious_agents_recorded")
+    setup_definition("Reference-Report", "infectious_opening_clauses")
+    expect_identical(infectious_opening_clauses, "")
+    # What the setup wires into the dataset resources stands here as in the
+    # render; the passthrough itself is pinned by the ReworkInfectionReads
+    # gate, and the harness reads no assignment into a field.
+    dR <<- modifyList(dR, list(agentTypeClauses = infectious_opening_clauses))
+    # The lead-in stands before the lower-case note and the code's full stop
+    # closes it; the clause block adds nothing beside it.
+    out <- collapse_ws(methods_text("Reference-Report",
+                                    "_infectious_agents.Rmd"))
+    expect_match(
+      out,
+      "In total, no figures can be given, because the dataset's counts of ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "figures by infection type")
+    expect_no_match(out, "Validation Report")
+    # The types sentence stands in the clause block's place under a printed
+    # opening, closed by the code: the opening's own sentence and the
+    # block's note read as two sentences of one paragraph.
+    ref_counts <<- list(n_infectious_agents = 120L,
+                        n_infections_with_agent = 100L)
+    dR <<- list(numberOfInfectiousAgents = "120",
+                numberOfInfectionsWithAgent = "100")
+    reference_data <<- modifyList(
+      reference_data,
+      list(infectious_agent_detection_rate_per_inf_type_table = data.frame(
+        inf = "bsi", n = 40L, tested = NA_real_, total = 100L,
+        stringsAsFactors = FALSE)))
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    setup_definition("Reference-Report", "agent_type_pick")
+    setup_definition("Reference-Report", "agent_types")
+    setup_definition("Reference-Report", "agent_type_table")
+    setup_definition("Reference-Report", "agent_type_list")
+    setup_definition("Reference-Report", "agent_type_raw_counts")
+    setup_definition("Reference-Report", "infectious_opening_type_counts")
+    setup_definition("Reference-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
+    setup_definition("Reference-Report", "infectious_agents_recorded")
+    setup_definition("Reference-Report", "infectious_opening_clauses")
+    dR <<- modifyList(dR, list(agentTypeClauses = infectious_opening_clauses))
+    out <- collapse_ws(methods_text("Reference-Report",
+                                    "_infectious_agents.Rmd"))
+    expect_match(
+      out,
+      "in the primary infection or a secondary bloodstream infection ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "The figures by infection type cannot be given, because the dataset's ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "Validation Report")
+    # The Partner Report composes both states under its own lead-in.
+    install_render_setup("Partner-Report", "none")
+    params <<- list(includeIntroductionTexts = TRUE,
+                    includeAgentPerInfectionRateTable = TRUE)
+    benchmark_data <<- list(
+      metadata = list(own = list(neoipcr_version = "0.0.0.9009")))
+    own_counts <<- list(n_infectious_agents = c(1L, 2L),
+                        n_infections_with_agent = 100L)
+    dR <<- list(own = list(numberOfInfectiousAgents = "1 2",
+                           numberOfInfectionsWithAgent = "100"))
+    setup_definition("Partner-Report", "show_section_infectious")
+    setup_definition("Partner-Report", "show_infectious_opening")
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    setup_definition("Partner-Report", "agents_invariant_holds")
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_false(infectious_opening_printable)
+    setup_definition("Partner-Report", "infectious_agents_recorded")
+    setup_definition("Partner-Report", "infectious_opening_clauses")
+    expect_identical(infectious_opening_clauses, "")
+    dR <<- list(own = modifyList(dR$own,
+                                 list(agentTypeClauses =
+                                        infectious_opening_clauses)))
+    out <- collapse_ws(methods_text("Partner-Report",
+                                    "_infectious-agents.Rmd"))
+    expect_match(
+      out,
+      "In your department, no figures can be given, because the dataset's ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "figures by infection type")
+    expect_no_match(out, "Validation Report")
+    own_counts <<- list(n_infectious_agents = 120L,
+                        n_infections_with_agent = 100L)
+    dR <<- list(own = list(numberOfInfectiousAgents = "120",
+                           numberOfInfectionsWithAgent = "100"))
+    benchmark_data <<- modifyList(
+      benchmark_data,
+      list(infectious_agent_detection_rate_per_inf_type_table = data.frame(
+        inf = "bsi", n_own = 40L, tested_own = NA_real_, total_own = 100L,
+        stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    setup_definition("Partner-Report", "agent_type_raw_fields")
+    setup_definition("Partner-Report", "infectious_opening_type_counts")
+    setup_definition("Partner-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
+    setup_definition("Partner-Report", "infectious_agents_recorded")
+    setup_definition("Partner-Report", "infectious_opening_clauses")
+    dR <<- list(own = modifyList(dR$own,
+                                 list(agentTypeClauses =
+                                        infectious_opening_clauses)))
+    out <- collapse_ws(methods_text("Partner-Report",
+                                    "_infectious-agents.Rmd"))
+    expect_match(
+      out,
+      "In your department, 120 infectious agents were recorded in 100 ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "The figures by infection type cannot be given, because the dataset's ",
+      fixed = TRUE)
+    expect_match(
+      out,
+      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+    expect_no_match(out, "Validation Report")
+  })())
+})
+
 # The engine's per-agent table counts the rows over the confirmed infections
 # with a listed infectious agent — the Total alone is over every confirmed
 # infection, as its own note of the agents that count there only says. The

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-05 15:35+0100\n"
+"POT-Creation-Date: 2026-12-05 19:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -730,7 +730,7 @@ msgstr ""
 #. type: Hash Value: opening_counts_validation_hint
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures"
+msgid "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
 msgstr ""
 
 #. type: Hash Value: other
@@ -1030,7 +1030,7 @@ msgstr ""
 #. type: Hash Value: tbl-antibiotic-utilization atc_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "ATC: Anatomical Therapeutic Chemical classification (WHO). Substances are grouped by pharmacological subgroup (ATC 5th level). See {link} for details."
+msgid "ATC: Anatomical Therapeutic Chemical classification (WHO). Substances are grouped by their ATC 4th level (chemical, pharmacological, or therapeutic subgroup). See {link} for details."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization aware_column_footnote

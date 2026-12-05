@@ -430,8 +430,8 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # The reference infection figure and the patients clause stand on
             # their own guards: a stored reference dataset without the slot
             # still has the figure, and only the clause leaves.
-            $text | Should -Match 'reference_comparison_printable <-\s*\r?\n\s*opening_count_printable\(ref_counts\$n_severe_infections\)' -Because 'the sentence reads every count it prints for one standing value before it builds the clause forms'
-            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,120}?paste0\(" ", opening_omitted\(sR, opening_flags_records_ref, "sentence"\)\)' -Because 'a reference count that stands but is not one number puts the omission note in the sentence, with the hint read from the reference dataset'
+            $text | Should -Match 'reference_comparison_printable <-\s*\r?\n\s*opening_count_printable\(ref_counts\$n_severe_infections\)' -Because 'the reference sentence prints its infection count alone, and that count alone decides whether the comparison stands'
+            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,120}?paste0\(" ", opening_omitted\(sR, FALSE, "sentence"\)\)' -Because 'the comparison note stands bare: a partner can build a Validation Report over their own departments only, so no validation finding ever rides the hint onto the comparison'
             $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence is written only where the nosocomial opening block prints'
             $text | Should -Match 'length\(ref_counts\$n_severe_infections\) > 0L' -Because 'the reference sentence guards only the infection count'
             $text | Should -Match 'length\(ref_counts\$n_patients_with_severe_infection\) == 0L' -Because 'the patients clause alone leaves where the reference dataset lacks the slot'
@@ -578,8 +578,8 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # that takes the figures' place.
             foreach ($setup in 'Partner-Report/_setup.qmd', 'Reference-Report/_setup.qmd') {
                 $text = Get-ReportSource $setup
-                # The Partner Report reads a per-dataset flag (own vs reference
-                # summary); the Reference Report has one dataset and one bare
+                # The Partner Report flags on the department's own summary;
+                # the Reference Report has one dataset and one bare
                 # flag. Pin each file's real spelling so a rename to the other
                 # file's flag cannot slip past a shared optional group.
                 if ($setup -like 'Partner*') {
@@ -683,7 +683,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                              'infectious_agents_recorded_infections_one_agents_one',
                              'infectious_agents_recorded_agents_one') {
                 $common.$key |
-                    Should -Match ', in the primary infection or a secondary bloodstream infection following it\.$' -Because "$key now closes its own sentence, which the fallback replaces whole"
+                    Should -Match ', in the primary infection or a secondary bloodstream infection following it\.$' -Because "$key closes its own sentence: the fallback replaces the whole sentence, so no static tail may stand behind the slot"
             }
             foreach ($key in 'opening_counts_omitted',
                              'severe_infection_counts_omitted',
@@ -710,7 +710,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             $common.severe_infection_counts_omitted_sentence |
                 Should -Not -Match '\.$' -Because 'the sentence-form note is closed by the code, which also joins the hint with its own full stop'
             $common.opening_counts_validation_hint |
-                Should -BeExactly 'Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures' -Because 'the hint is the translator-facing pointer to the Validation Report, so its decided wording stands pinned like the note wordings'
+                Should -BeExactly 'A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures' -Because 'the hint is the translator-facing pointer to the Validation Report, descriptive because the reports rule forbids the imperative in Partner Report strings, and its decided wording stands pinned like the note wordings'
             $common.opening_counts_validation_hint |
                 Should -Not -Match '\.$' -Because 'the hint carries no closing full stop, which the composition adds with the sentence'
             $common.infection_type_figures_omitted |
@@ -718,7 +718,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             $common.infection_type_figures_omitted |
                 Should -Not -Match '\.$' -Because 'the block-form note is closed by the code, which also joins the hint with its own full stop'
             Get-ReportSource 'common.yaml' |
-                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'the capital infectious-agent note lost its only reader when the comparison moved to the severe pair, and a string left in the catalogues teaches translators a form the reports no longer print'
+                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'no reader selects a capital infectious-agent note: the comparison fills its whole-sentence slot from the severe pair, and a key no reader names would teach translators a form the reports never print'
         }
     }
 
