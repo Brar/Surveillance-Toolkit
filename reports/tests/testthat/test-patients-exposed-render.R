@@ -4,7 +4,8 @@
 # pooled share and quartiles, the mean-days block without any interval, the
 # own-only variant without a reference block, the shares bare under the
 # interval configurations that leave the intervals out, and the no-data note
-# where a stored dataset carries no table slot at all.
+# where a stored dataset carries no table slot at all or the benchmark join
+# hands over the reference's table alone.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -275,6 +276,20 @@ test_that("the Partner exposed-patients table prints its no-data note for a
   printed <- capture.output(
     tbl <- render_case("Partner-Report", "all", "benchmark_data", list(),
                        label = "tbl-patients-exposed"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               "No exposure data available for these report settings.",
+               fixed = TRUE)
+})
+
+test_that("the Partner exposed-patients table prints its no-data note when a
+           stored department dataset meets a reference that carries the
+           table, so the join hands over the reference's table alone", {
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+      patients_exposed_table = fixture_patients_exposed_benchmark_without_own()),
+      label = "tbl-patients-exposed"))
   expect_null(tbl)
   expect_match(paste(printed, collapse = "\n"),
                "No exposure data available for these report settings.",

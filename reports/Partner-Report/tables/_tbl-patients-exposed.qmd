@@ -7,12 +7,14 @@
 # The dataset table arrives long, one row per factor and measure; the table
 # gives each measure its own columns over the eight factors.
 # NEOIPC-PERMANENT(dataset-format): never let this read fail. A stored
-# reference dataset outlives every release, and one saved before the table
-# existed has no slot to read, so the no-data note stands where the table
-# cannot be built.
-if (!is.null(benchmark_data$patients_exposed_table)) {
-
-  pe_data <- benchmark_data$patients_exposed_table
+# dataset outlives every release, and one saved before the table existed
+# has no slot to read; and where only the department's dataset lacks the
+# slot, get_benchmark_data() hands over the reference's table alone. The
+# no-data note therefore stands wherever the department's own columns do
+# not stand in the joined table.
+pe_data <- benchmark_data$patients_exposed_table
+pe_own_columns <- c("n_own", "pooled_own", "ci_lower_own", "ci_upper_own")
+if (all(pe_own_columns %in% names(pe_data))) {
   # The benchmark join suffixes each dataset's columns before joining, so the
   # merged table carries n_own, pooled_ref, q1_ref and friends; the pivot
   # appends the measure to those names.
