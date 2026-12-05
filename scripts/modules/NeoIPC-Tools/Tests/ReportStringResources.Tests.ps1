@@ -499,6 +499,20 @@ cat(all(vapply(problem_info$usedDetails[hit], function(d) 10L %in% d, logical(1)
             'the patient stays in the surveillance')
     }
 
+    It 'names the immediately-after-birth weight in the missing-birth-weight detail' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0039.Rmd') -Raw
+        $detail | Should -Match (
+            'enter the infant''s weight immediately after birth, for instance from the birth ' +
+            'register or the delivery or transfer records')
+        $detail | Should -Match (
+            'where that weight is unknown, the NeoIPC Surveillance Protocol lets the treating ' +
+            'physician estimate the birth weight')
+        $detail | Should -Not -Match 'first measurement' -Because (
+            'the first weight taken in the department can be a later one, which the Protocol''s ' +
+            'definition of the birth weight excludes')
+    }
+
     It 'carries problem detail 40 for the department warnings' {
         $detail = Get-Content -LiteralPath (
             Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0040.Rmd') -Raw

@@ -81,6 +81,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 - The Validation Report's summary of rule 54 now names both rules that report a repeated
   substance's entries instead of that rule, one for each bound the entries' sum exceeds.
+- The Validation Report's problem detail on the missing birth weight now asks for the infant's
+  weight immediately after birth, from the birth register or the delivery or transfer records, and
+  for the estimate the NeoIPC Surveillance Protocol allows the treating physician where that weight
+  is unknown; the first weight taken in the department can be a later one, which the Protocol's
+  definition of the birth weight excludes.
 - `Build-ReferenceReport.ps1` reads from the dataset it renders how many departments
   contribute to it: an online build acquires its dataset through R before rendering even
   when it asks for no json output, and a `-DataFile` build counts the file it names, so
