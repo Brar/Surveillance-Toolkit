@@ -31,6 +31,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   patient record holding no birth weight although its gestational age is recorded (rule 73). The
   problem detail on the antibiotic substance entries explains rule 63 beside the sum above the
   total antibiotic days, and a new problem detail explains the missing birth weight.
+- The Validation Report lists two department warnings: an event recorded under a department other
+  than its stay's (rule 64), and a patient record standing under a department none of the patient's
+  stays stands under (rule 65). A new problem detail explains the two together and says why the
+  record, not the figures, is what these warnings ask the team to look at.
 
 ### Changed
 

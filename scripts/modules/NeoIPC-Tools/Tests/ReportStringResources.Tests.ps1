@@ -336,6 +336,36 @@ cat(problem_text(69L, context, sR))
         $missing | Should -Match "^\* Rule 69: The surgical procedure \('not available'\)"
     }
 
+    It 'renders rule 64''s sentence about the record''s department' {
+        $body = @'
+context <- tibble::tibble(event_department_key = 42L, enrollment_department_key = 17L)
+cat(problem_text(64L, context, sR))
+'@
+        # The department keys are internal integers the report never shows, so the sentence names
+        # no department; the report files each finding under its record's own department.
+        $expected = '^\* Rule 64: The event is recorded under a department other than the one its ' +
+            'stay stands under\. The analyses count an infection and its days for the department of ' +
+            'the stay wherever the record was recorded, so what the message reports is a record the ' +
+            'team wants to look at, not one the analyses misread, and it asks which side of the ' +
+            'pair carries the wrong department\. See @sec-problem-details-40\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 65''s sentence about the record''s department' {
+        $body = @'
+context <- tibble::tibble(department_key = 42L, enrollment_department_key = c(17L, 44L))
+cat(problem_text(65L, context, sR))
+'@
+        # The context holds one row per stay; the sentence reads it no deeper, as it names nothing.
+        $expected = '^\* Rule 65: The patient record stands under a department none of the ' +
+            'patient''s stays stands under\. The analyses count each stay, and what it contributes, ' +
+            'for the department of that stay, so what this message reports is a record the team ' +
+            'wants to look at, not one the analyses misread; where the patient moved between ' +
+            'departments and the record stands under the department of one of its stays, nothing ' +
+            'is reported\. See @sec-problem-details-40\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
     It 'summarizes the four surgical warnings for the header list' {
         $body = @'
 cat(sR$problems[["66"]]$summary, sR$problems[["67"]]$summary, sR$problems[["68"]]$summary,
@@ -368,6 +398,24 @@ cat(sR$problems[["63"]]$summary, sR$problems[["73"]]$summary, sep = "\n")
             'The entries of one antibiotic substance together record more days than the patient days.')
         $summaries[1] | Should -BeExactly (
             'A patient record holds no birth weight although its gestational age is recorded.')
+    }
+
+    It 'summarizes the two department warnings for the header list' {
+        $body = @'
+cat(sR$problems[["64"]]$summary, sR$problems[["65"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'An event is recorded under a department other than the one its stay stands under.')
+        $summaries[1] | Should -BeExactly (
+            'A patient record stands under a department none of the patient''s stays stands under.')
+    }
+
+    It 'routes the two department warnings to their problem detail' {
+        $body = @'
+cat(vapply(c(64L, 65L), problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '40|40'
     }
 
     It 'summarizes rule 54''s pair with both rules that supplant it' {
@@ -449,6 +497,29 @@ cat(all(vapply(problem_info$usedDetails[hit], function(d) 10L %in% d, logical(1)
             'see @sec-solution-1\) and edit its profile \(see @sec-solution-17\)')
         $detail | Should -Match (
             'the patient stays in the surveillance')
+    }
+
+    It 'carries problem detail 40 for the department warnings' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0040.Rmd') -Raw
+        $detail | Should -Match (
+            '### A Record Stands Under a Department Other Than Its Stay''s \{#sec-problem-details-40\}')
+        $detail | Should -Match (
+            'counts an infection, and its days, for the department of its stay wherever the ' +
+            'record was recorded')
+        $detail | Should -Match (
+            'Both are warnings: nothing is removed from the analyses, the figures already stand ' +
+            'under the department of the stay, and the message asks the team to look at where the ' +
+            'record sits\.')
+        $detail | Should -Match (
+            'Either the event was recorded under the wrong department or the enrolment itself ' +
+            'stands under the wrong one')
+        $detail | Should -Match (
+            'a record standing under the department of any one of the patient''s stays is left ' +
+            'alone; what is reported is a record that no stay of the patient can explain')
+        $detail | Should -Match (
+            'tell the NeoIPC Surveillance support team which department is the right one, so the ' +
+            'record can be placed under it\.')
     }
 
     It 'takes the patient days into problem detail 30' {
@@ -1015,9 +1086,10 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # check_validation_rule_texts() is given the rule ids, so it runs without neoipcr. Each case
         # prints `ok`, or the class of the error raised and its message, on a line of its own. The ids
         # given are the ones the English string resources carry sentences for, and each case changes
-        # one side. The last two cases name rules by number whose sentences the resources must carry
-        # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, and
-        # rules 63 and 73, so that a resources file missing one of their sentences fails here.
+        # one side. The last three cases name rules by number whose sentences the resources must carry
+        # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, rules
+        # 63 and 73, and the two department warnings, rules 64 and 65, so that a resources file
+        # missing one of their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -1038,7 +1110,8 @@ no_same_days <- sR
 no_same_days$problems[["54"]]$description_same_days <- NULL
 cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids),
     check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
-    check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))), sep = "\n")
+    check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))),
+    check(sR, union(ids, c(64L, 65L))), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -1069,6 +1142,10 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
 
     It 'carries sentences for rules 63 and 73' {
         $lines[8] | Should -BeExactly 'ok'
+    }
+
+    It 'carries sentences for the two department warnings, rules 64 and 65' {
+        $lines[9] | Should -BeExactly 'ok'
     }
 }
 

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-03 00:16+0100\n"
+"POT-Creation-Date: 2026-12-05 01:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4591,6 +4591,30 @@ msgstr ""
 msgid "The entries of one antibiotic substance together record more days than the patient days."
 msgstr ""
 
+#. type: Hash Value: problems 64 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The event is recorded under a department other than the one its stay stands under. The analyses count an infection and its days for the department of the stay wherever the record was recorded, so what the message reports is a record the team wants to look at, not one the analyses misread, and it asks which side of the pair carries the wrong department."
+msgstr ""
+
+#. type: Hash Value: problems 64 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "An event is recorded under a department other than the one its stay stands under."
+msgstr ""
+
+#. type: Hash Value: problems 65 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The patient record stands under a department none of the patient's stays stands under. The analyses count each stay, and what it contributes, for the department of that stay, so what this message reports is a record the team wants to look at, not one the analyses misread; where the patient moved between departments and the record stands under the department of one of its stays, nothing is reported."
+msgstr ""
+
+#. type: Hash Value: problems 65 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A patient record stands under a department none of the patient's stays stands under."
+msgstr ""
+
 #. type: Hash Value: problems 66 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -6151,6 +6175,27 @@ msgstr ""
 msgid ""
 "Please open the patient record's dashboard (see @sec-solution-1) and edit its profile (see @sec-solution-17): enter the birth weight where it is available, for instance from the birth register or the first measurement.\n"
 "The finding is a warning, and the patient stays in the surveillance whether the birth weight can be recorded or not; a record that holds neither a birth weight nor a gestational age is reported by a different message.\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0040.Rmd:1
+#, markdown-text, no-wrap
+msgid "A Record Stands Under a Department Other Than Its Stay's {#sec-problem-details-40}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0040.Rmd:6
+#, markdown-text, no-wrap
+msgid ""
+"The NeoIPC Surveillance counts an infection, and its days, for the department of its stay wherever the record was recorded. Two messages report a record whose own department differs from its stay's. Both are warnings: nothing is removed from the analyses, the figures already stand under the department of the stay, and the message asks the team to look at where the record sits.\n"
+"One message reports an event recorded under a department other than the one its stay stands under. Either the event was recorded under the wrong department or the enrolment itself stands under the wrong one, and where the care actually happened tells the team which side is out of place.\n"
+"The other message reports a patient record standing under a department none of the patient's stays stands under. Where a patient moved between departments, a record standing under the department of any one of the patient's stays is left alone; what is reported is a record that no stay of the patient can explain, and the team can look at where the patient's care stood to decide which department the record belongs under.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0040.Rmd:7
+#, markdown-text, no-wrap
+msgid "Please check each record against the stay it belongs to, and tell the NeoIPC Surveillance support team which department is the right one, so the record can be placed under it.\n"
 msgstr ""
 
 #. type: Title ###
