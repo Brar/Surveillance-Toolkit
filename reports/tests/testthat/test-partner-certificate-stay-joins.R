@@ -27,9 +27,9 @@ certificate_end_forms <- function() {
     # department's stay. It does not count, and its year would move the far
     # end of the certified period if it did.
     "dept_neighbour", "dept_certified", "end", as.Date("2030-01-02"),
-    # A form that does not end the stay. It does not count, and its year
-    # would move the start of the certified period if it did.
-    "dept_certified", "dept_certified", "transfer", as.Date("2019-01-01")
+    # An admission form, which does not end the stay. It does not count, and
+    # its year would move the start of the certified period if it did.
+    "dept_certified", "dept_certified", "adm", as.Date("2019-01-01")
   )
 }
 
