@@ -1042,7 +1042,7 @@ msgstr ""
 #. type: Hash Value: tbl-antibiotic-utilization tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Antibiotic utilization by pharmacological subgroup and substance"
+msgid "Antibiotic Use by ATC 4th Level and Substance"
 msgstr ""
 
 #. type: Hash Value: tbl-device-associated-incidence-density-rates cvc

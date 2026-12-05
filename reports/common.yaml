@@ -243,7 +243,7 @@ tbl-antibiotic-utilization:
     {column}: The Antibiotic Exposure Density Rate calculated across all infants from
     all departments in the reference data.
   substance_days: "Substance-days"
-  tbl-cap: "Antibiotic utilization by pharmacological subgroup and substance"
+  tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:
   n_footnote: "{column}: The aggregated number of resistant detections of the organism."
   n_footnote_engine: >-
