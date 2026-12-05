@@ -959,14 +959,17 @@ jobs:
               # recommended R packages, and r-cran-glue recommends dplyr, knitr, rmarkdown and testthat,
               # none of which the tests read. What the tests need is listed here instead, plus testthat
               # and rlang for the reports' own helper suite below, whose resistance-table tests build
-              # their tables with the gt this step installs.
+              # their tables with the gt this step installs, and tidyr for the exposed-patients render
+              # tests, which pivot the engine's tables with tidyr::pivot_wider in the chunks they
+              # evaluate: without tidyr that call throws inside test_that and the suite goes red on
+              # the missing package, so it belongs in this list.
               shell: bash
               run: |
                 sudo apt-get update -qq
                 sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev libxml2-dev \
                   libuv1-dev libcurl4-openssl-dev \
                   r-cran-glue r-cran-yaml r-cran-stringr \
-                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-purrr r-cran-lubridate r-cran-jsonlite \
+                  r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-tidyr r-cran-purrr r-cran-lubridate r-cran-jsonlite \
                   r-cran-testthat r-cran-rlang
                 mkdir -p "$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
                 Rscript - <<'EOF'
@@ -987,7 +990,7 @@ jobs:
                 }
                 stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
                 EOF
-                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
+                Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "tidyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
             - name: Run the reports' R helper tests
               # The suite in reports/tests/ exercises the outlier framework and the
