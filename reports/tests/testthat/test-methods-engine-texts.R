@@ -608,7 +608,7 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
       fixed = TRUE)
     expect_match(
       out,
-      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+      "severe infections are incomplete or inconsistent\\.\\s*$")
     # Without a finding in the validation summary the note stands bare.
     expect_no_match(out, "Validation Report")
     # The same render under a flagged dataset: the code writes the note's
@@ -627,7 +627,7 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
       fixed = TRUE)
     expect_match(
       out,
-      "correcting what it reports restores these figures.", fixed = TRUE)
+      "correcting what it reports restores these figures\\.\\s*$")
     # The Partner Report's own opening composes the same sentence under its
     # lead-in, its static prose closing the hint.
     install_render_setup("Partner-Report", "none")
@@ -667,7 +667,8 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
       fixed = TRUE)
     expect_match(
       out,
-      "correcting what it reports restores these figures.", fixed = TRUE)
+      "correcting what it reports restores these figures. The following ",
+      fixed = TRUE)
     # The same opening with nothing flagged in the department's own summary
     # stands bare.
     benchmark_data <<- list(validationSummary = list(
@@ -687,7 +688,8 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
       fixed = TRUE)
     expect_match(
       out,
-      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+      "severe infections are incomplete or inconsistent. The following ",
+      fixed = TRUE)
     expect_no_match(out, "Validation Report")
     # The comparison with the reference dataset prints the sentence-form
     # note naming the reference data, bare: a partner can build a Validation
@@ -827,7 +829,7 @@ test_that("the infectious-agent files render the fallback in each slot", {
     reference_data <<- list(metadata = list(neoipcr_version = "0.0.0.9009"))
     ref_counts <<- list(n_infectious_agents = c(1L, 2L),
                         n_infections_with_agent = 100L)
-    dR <<- list(numberOfInfectiousAgents = "1 2",
+    dR <<- list(numberOfInfectiousAgents = format_integer(c(1L, 2L)),
                 numberOfInfectionsWithAgent = "100")
     setup_definition("Reference-Report", "show_section_infectious")
     setup_definition("Reference-Report", "show_infectious_opening")
@@ -852,7 +854,7 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+      "infectious agents are incomplete or inconsistent\\.\\s*$")
     expect_no_match(out, "figures by infection type")
     expect_no_match(out, "Validation Report")
     # The types sentence stands in the clause block's place under a printed
@@ -892,7 +894,7 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+      "infectious agents are incomplete or inconsistent\\.\\s*$")
     expect_no_match(out, "Validation Report")
     # The Partner Report composes both states under its own lead-in.
     install_render_setup("Partner-Report", "none")
@@ -902,7 +904,7 @@ test_that("the infectious-agent files render the fallback in each slot", {
       metadata = list(own = list(neoipcr_version = "0.0.0.9009")))
     own_counts <<- list(n_infectious_agents = c(1L, 2L),
                         n_infections_with_agent = 100L)
-    dR <<- list(own = list(numberOfInfectiousAgents = "1 2",
+    dR <<- list(own = list(numberOfInfectiousAgents = format_integer(c(1L, 2L)),
                            numberOfInfectionsWithAgent = "100"))
     setup_definition("Partner-Report", "show_section_infectious")
     setup_definition("Partner-Report", "show_infectious_opening")
@@ -924,7 +926,8 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+      "infectious agents are incomplete or inconsistent. The following",
+      fixed = TRUE)
     expect_no_match(out, "figures by infection type")
     expect_no_match(out, "Validation Report")
     own_counts <<- list(n_infectious_agents = 120L,
@@ -959,7 +962,8 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent.", fixed = TRUE)
+      "infectious agents are incomplete or inconsistent. The following",
+      fixed = TRUE)
     expect_no_match(out, "Validation Report")
   })())
 })

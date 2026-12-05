@@ -1530,14 +1530,15 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' be one non-missing number wherever its clause prints, or the opening would
 #' name a figure that has no value. A standing count that is not one number
 #' never stops the render: the opening it backs leaves its figures out and
-#' says so, as [opening_omitted()] words it. The same check reads a formatted
-#' count, which must likewise be one value that is not missing. Every guard
-#' applying this check pairs the raw count with its formatted value, so a
-#' count missing in the dataset ends its clause on the raw term, the
-#' formatter's string for it notwithstanding. The setups compute the verdict
-#' on every render and let it reach the printed text only where the opening
-#' prints.
-#' @param count The raw count, or the formatted one, as the dataset stored it.
+#' says so, as [opening_omitted()] words it. The guards that decide whether
+#' an opening gives its own figures pair the raw count with the formatted
+#' one; the clause behind an opening and the per-infection-type guard read
+#' the raw counts alone, the printed figures being formatted from them. The
+#' setups compute the opening verdicts on every render and let them reach
+#' the printed text only where the section shows its opening; the
+#' per-infection-type verdict is computed only where that opening shows.
+#' @param count A raw count as the render carries it, or a formatted figure
+#'   as the dataset resources hold it.
 #' @return TRUE where the value is one and not missing.
 opening_count_printable <- function(count) {
   length(count) == 1L && !is.na(count)
@@ -1548,17 +1549,20 @@ opening_count_printable <- function(count) {
 #' A report never stops on a situation its data can produce. Where the counts
 #' behind an opening cannot all be printed, the opening leaves its figures
 #' out and this note says so, naming the counts its own sentence withholds;
-#' where the dataset's validation summary records any finding, the hint rides
-#' along and points at the Validation Report, which names the flagged records
-#' and how to correct them, so that building one and correcting what it
-#' raises resolves the disagreement.
+#' where a Validation Report can name the flagged records behind the
+#' disagreement, the hint rides along and points at it, since that report
+#' names the records and how to correct them, so that building one and
+#' correcting what it raises resolves the disagreement.
 #' @param sR String resources; `opening_counts_omitted` and
 #'   `infection_type_figures_omitted` give the infectious-agent section's
 #'   note, `severe_infection_counts_omitted` and its capital companion the
 #'   severe opening's, and `opening_counts_validation_hint` the hint.
-#' @param findings TRUE where the validation summary of the dataset whose
-#'   figures the sentence gives records any finding, as
-#'   [validation_summary_has_findings()] reads it.
+#' @param findings TRUE where the reader can have the flagged records listed
+#'   by a Validation Report over the dataset, as
+#'   [validation_summary_has_findings()] reads it. The comparison with the
+#'   reference dataset passes FALSE: a partner can build a Validation Report
+#'   over their own departments only, so the reference dataset's findings
+#'   name no record its reader could correct.
 #' @param form `"clause"` where the severe clause of the nosocomial opening
 #'   stands and the static prose closes the sentence after the note,
 #'   `"sentence"` where the reference comparison of the Partner Report holds

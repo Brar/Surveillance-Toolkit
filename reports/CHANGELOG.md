@@ -85,10 +85,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   least one stand in a slot of the calculated datasets; a count of that slot
   the dataset lacks or that is not a single number ends the opening's
   patients clause at the severe infections, whose figures stand. The
-  opening's introduction prints only where the dataset
-  carries a severe-infection count; where the count is there but is not a
-  single number, the opening leaves its figures out and says so rather than
-  the render stopping, and where the dataset's validation summary records a
+  opening's introduction prints only where the dataset carries a
+  severe-infection count; where the count is there but is not a single
+  number, the opening leaves its figures out and says so rather than the
+  render stopping, and where the dataset's validation summary records a
   finding the note also points at the Validation Report, which names the
   flagged records and how to correct them. The Partner Report's comparison
   with the reference dataset falls back the same way, to its own note; that
@@ -104,15 +104,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   leaves its clause out. The section's introduction prints only where the
   dataset carries its counts, so a dataset calculated before the
   infectious-agent columns keeps rendering with that introduction left out;
-  where the introduction prints, a count that is not a single number, or two
-  counts that contradict each other on a dataset calculated by neoipcr
-  0.0.0.9009 or later whose count contract rules them out, stands in their
-  place with a note naming the counts the introduction withholds; where the
-  dataset's validation summary records a finding, the note carries the
-  pointer to the Validation Report too. An older dataset prints the counts it
-  holds. The opening closes its
-  own sentence now, secondary-infection tail included, so the note can
-  replace the sentence whole. The per-infection-type sentences stand and
+  where the introduction prints but a count is not a single number, or two
+  counts contradict each other on a dataset calculated by neoipcr
+  0.0.0.9009 or later whose count contract rules that out, the introduction
+  leaves its figures out and a note naming the counts it withholds stands in
+  their place; where the dataset's validation summary records a finding, the
+  note carries the pointer to the Validation Report too. An older dataset
+  prints the counts it holds. The opening closes its own sentence now,
+  secondary-infection tail included, so the note can replace the sentence
+  whole. The per-infection-type sentences stand and
   fall with that opening: where it leaves its figures out they print
   nothing, and where it prints but the type figures cannot, a sentence of
   its own says so, the Validation Report hint riding on either where the

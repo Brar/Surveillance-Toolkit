@@ -488,10 +488,11 @@ infectious_agents_recorded <- if (!show_infectious_opening) "" else
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among all patients, where the opening prints
-# and every figure the clause itself gives is print-ready. A slot the
-# dataset lacks, a count that is not one number, and a figure the dataset
-# resources cannot format all end the clause at the infections; the severe
-# figures the opening gives stand regardless.
+# and both counts the clause itself gives are print-ready. A slot the
+# dataset lacks and a count that is not one number end the clause at the
+# infections; the printed figures are formatted from these same raw
+# counts, so they stand or fall with them, and the severe figures the
+# opening gives stand regardless.
 # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
 # stored reference dataset outlives every release and gets no clause.
 # The clause agrees with the patients it counts: one patient reads
@@ -501,9 +502,7 @@ nosocomial_patients_clause <- if (!show_nosocomial_opening ||
     length(ref_counts$n_patients_with_severe_infection) == 0L ||
     length(ref_counts$n_patients) == 0L ||
     !opening_count_printable(ref_counts$n_patients_with_severe_infection) ||
-    !opening_count_printable(ref_counts$n_patients) ||
-    !opening_count_printable(dR$numberOfPatientsWithSevereInfection) ||
-    !opening_count_printable(dR$numberOfPatients)) {
+    !opening_count_printable(ref_counts$n_patients)) {
   ""
 } else {
   if (is_count_one(ref_counts$n_patients)) {

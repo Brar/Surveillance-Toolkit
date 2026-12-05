@@ -77,15 +77,15 @@ test_that("the Reference patients clause follows the opening-count rule", {
                      interpolate_translation(sR$nosocomial_patients_clause,
                                              infected_count = "3",
                                              patient_count = "10"))
-    # A standing patient count that is not one number is handled like a
-    # missing one: the opening prints its severe figures and the patients
+    # A patient count with no value to print is handled like a slot the
+    # dataset lacks: the opening prints its severe figures and the patients
     # clause ends at the infections. A note under the severe sentence would
     # blame the severe-infection counts for a patient figure the opening
     # can leave out.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
     dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
-                numberOfPatientsWithSevereInfection = "NA")
+                numberOfPatientsWithSevereInfection = format_integer(NA_integer_))
     setup_definition("Reference-Report", "nosocomial_opening_printable")
     expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Reference-Report",
@@ -93,11 +93,12 @@ test_that("the Reference patients clause follows the opening-count rule", {
                      severe_infections_clause(5L, "5", sR))
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"), "")
-    # A two-element patient count is not one number either.
+    # A two-element patient count is not one number either, and the
+    # formatter turns it into the two figures of it.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = c(3L, 2L))
     dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
-                numberOfPatientsWithSevereInfection = "3 2")
+                numberOfPatientsWithSevereInfection = format_integer(c(3L, 2L)))
     setup_definition("Reference-Report", "nosocomial_opening_printable")
     expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Reference-Report",
@@ -105,19 +106,8 @@ test_that("the Reference patients clause follows the opening-count rule", {
     # The patient denominator follows the same rule as the patients it names.
     ref_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "NA",
-                numberOfPatientsWithSevereInfection = "3")
-    setup_definition("Reference-Report", "nosocomial_opening_printable")
-    expect_true(nosocomial_opening_printable)
-    expect_identical(setup_definition("Reference-Report",
-                                      "nosocomial_patients_clause"), "")
-    # The rule reads the printed patient figures too: raw counts at one
-    # number each still end the clause where the dataset resources carry no
-    # single value for them.
-    ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
-                        n_patients_with_severe_infection = 3L)
     dR <<- list(numberOfSevereInfections = "5",
-                numberOfPatients = NA_character_,
+                numberOfPatients = format_integer(NA_integer_),
                 numberOfPatientsWithSevereInfection = "3")
     setup_definition("Reference-Report", "nosocomial_opening_printable")
     expect_true(nosocomial_opening_printable)
@@ -216,11 +206,14 @@ test_that("the Reference patients clause follows the opening-count rule", {
     expect_identical(setup_definition("Reference-Report",
                                        "nosocomial_severe_infections_clause"),
                      sR$severe_infection_counts_omitted)
-    # A render that keeps the opening out falls back on none of these
-    # counts: its introduction block stands empty, note included.
+    # A render that keeps the opening out does so on that flag alone: even
+    # on counts a printed opening would show, its introduction block stands
+    # empty, note included.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
-    ref_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
-                        n_patients_with_severe_infection = NA_integer_)
+    ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
+                numberOfPatientsWithSevereInfection = "3")
     setup_definition("Reference-Report", "show_nosocomial_opening")
     expect_false(show_nosocomial_opening)
     expect_identical(setup_definition("Reference-Report",
@@ -260,14 +253,14 @@ test_that("the Partner patients clause follows the opening-count rule", {
                      interpolate_translation(sR$nosocomial_patients_clause,
                                              infected_count = "3",
                                              patient_count = "10"))
-    # A standing patient count that is not one number is handled like a
-    # missing one: the opening prints its severe figures and the patients
+    # A patient count with no value to print is handled like a slot the
+    # dataset lacks: the opening prints its severe figures and the patients
     # clause ends at the infections.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
     dR <<- list(own = list(numberOfSevereInfections = "5",
                            numberOfPatients = "10",
-                           numberOfPatientsWithSevereInfection = "NA"))
+                           numberOfPatientsWithSevereInfection = format_integer(NA_integer_)))
     setup_definition("Partner-Report", "nosocomial_opening_printable")
     expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Partner-Report",
@@ -275,15 +268,30 @@ test_that("the Partner patients clause follows the opening-count rule", {
                      severe_infections_clause(5L, "5", sR))
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
-    # A two-element patient count is not one number either, and neither is a
-    # patient figure the dataset resources cannot format.
+    # A two-element patient count is not one number either, and the
+    # formatter turns it into the two figures of it.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = c(3L, 2L))
     dR <<- list(own = list(numberOfSevereInfections = "5",
-                           numberOfPatients = NA_character_,
-                           numberOfPatientsWithSevereInfection = "3 2"))
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = format_integer(c(3L, 2L))))
     setup_definition("Partner-Report", "nosocomial_opening_printable")
     expect_true(nosocomial_opening_printable)
+    expect_identical(setup_definition("Partner-Report",
+                                      "nosocomial_patients_clause"), "")
+    # The patient denominator follows the same rule as the patients it
+    # names: the opening and its severe figures stand, the clause ends at
+    # the infections.
+    own_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = format_integer(NA_integer_),
+                           numberOfPatientsWithSevereInfection = "3"))
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
+    expect_identical(setup_definition("Partner-Report",
+                                      "nosocomial_severe_infections_clause"),
+                     severe_infections_clause(5L, "5", sR))
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
     # A standing severe-infection count that is not one number takes the
@@ -369,10 +377,13 @@ test_that("the Partner patients clause follows the opening-count rule", {
                                        "nosocomial_severe_infections_clause"),
                      sR$severe_infection_counts_omitted)
     # A render that keeps the opening out falls back on none of these
-    # counts.
+    # counts; sound counts stand here so the opening is the only cause.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
-    own_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
-                        n_patients_with_severe_infection = NA_integer_)
+    own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "show_nosocomial_opening")
     expect_false(show_nosocomial_opening)
     expect_identical(setup_definition("Partner-Report",
@@ -385,12 +396,11 @@ test_that("the Partner patients clause follows the opening-count rule", {
 # The reference comparison sentence stands inside the nosocomial section's
 # introduction block, which the content file prints under the opening's
 # flag; a severe-infection count of it that stands but cannot be printed
-# falls the sentence back to the sentence-form note. A patient count that is
-# not one
-# number ends the sentence at the infections, like a slot the dataset
-# lacks. The note stands bare whatever the validation summaries record: a
-# partner can build a Validation Report over their own departments only,
-# and the reference summary covers the whole network.
+# falls the sentence back to the sentence-form note. A patient count that
+# is not one number ends the sentence at the infections, like a slot the
+# dataset lacks. The note stands bare whatever the validation summaries
+# record: a partner can build a Validation Report over their own
+# departments only, and the reference summary covers the whole network.
 test_that("the reference comparison follows the opening-count rule", {
   local((function() {
     leaked <- c("benchmark_data", "dR", "own_counts",
@@ -429,7 +439,7 @@ test_that("the reference comparison follows the opening-count rule", {
     # departments only.
     ref_counts <<- list(n_severe_infections = c(5L, 6L), n_patients = 10L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(ref = list(numberOfSevereInfections = "5 6",
+    dR <<- list(ref = list(numberOfSevereInfections = format_integer(c(5L, 6L)),
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3"))
     benchmark_data <<- list(validationSummary = list(
@@ -443,27 +453,40 @@ test_that("the reference comparison follows the opening-count rule", {
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ", sR$severe_infection_counts_omitted_sentence, "."))
     benchmark_data <<- list()
-    # A standing patient count that is not one number ends the sentence at
-    # the recorded infections, like a slot the dataset lacks: the severe
+    # A patient count the reference dataset does not have ends the sentence
+    # at the recorded infections, like a slot the dataset lacks: the severe
     # figure stands whole and no note speaks of it.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = NA_integer_)
     dR <<- list(ref = list(numberOfSevereInfections = "5",
                            numberOfPatients = "10",
-                           numberOfPatientsWithSevereInfection = "NA"))
+                           numberOfPatientsWithSevereInfection = format_integer(NA_integer_)))
     setup_definition("Partner-Report", "reference_comparison_printable")
     expect_true(reference_comparison_printable)
     expect_identical(
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ", interpolate_translation(sR$nosocomial_reference_infections,
                                           infection_count = "5"), "."))
-    # A two-element patient count is not one number either, and neither is
-    # a patient figure the reference resources cannot format.
+    # A two-element patient count is not one number either, and the
+    # formatter turns it into the two figures of it.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = c(3L, 2L))
     dR <<- list(ref = list(numberOfSevereInfections = "5",
-                           numberOfPatients = NA_character_,
-                           numberOfPatientsWithSevereInfection = "3 2"))
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = format_integer(c(3L, 2L))))
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_true(reference_comparison_printable)
+    expect_identical(
+      setup_definition("Partner-Report", "nosocomial_reference_comparison"),
+      paste0(" ", interpolate_translation(sR$nosocomial_reference_infections,
+                                          infection_count = "5"), "."))
+    # The reference patient denominator follows the same rule as the
+    # patients it names: the sentence ends at the infections on its own.
+    ref_counts <<- list(n_severe_infections = 5L, n_patients = NA_integer_,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(ref = list(numberOfSevereInfections = "5",
+                           numberOfPatients = format_integer(NA_integer_),
+                           numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "reference_comparison_printable")
     expect_true(reference_comparison_printable)
     expect_identical(
@@ -474,7 +497,7 @@ test_that("the reference comparison follows the opening-count rule", {
     # the sentence: a count that stands must be one number.
     ref_counts <<- list(n_severe_infections = NA_integer_, n_patients = 10L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(ref = list(numberOfSevereInfections = "NA",
+    dR <<- list(ref = list(numberOfSevereInfections = format_integer(NA_integer_),
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "reference_comparison_printable")
@@ -541,10 +564,14 @@ test_that("the reference comparison follows the opening-count rule", {
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ", interpolate_translation(sR$nosocomial_reference_infections,
                                           infection_count = "5"), "."))
-    # A render that keeps the nosocomial opening out falls back on nothing.
+    # A render that keeps the nosocomial opening out falls back on nothing;
+    # sound counts stand here so the opening is the only cause.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
-    ref_counts <<- list(n_severe_infections = 5L, n_patients = NA_integer_,
-                        n_patients_with_severe_infection = NA_integer_)
+    ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(ref = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "show_nosocomial_opening")
     expect_false(show_nosocomial_opening)
     expect_identical(

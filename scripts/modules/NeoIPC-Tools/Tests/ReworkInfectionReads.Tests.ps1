@@ -788,13 +788,13 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                     Should -Match ([regex]::Escape($key) + '(?![a-z0-9_-])') -Because "the common.yaml keys list extracts $key"
             }
             $commonLine[0] |
-                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'the retired key stays out of the extraction list'
+                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'no reader selects a capital infectious-agent note, and a key no reader names would teach translators a form the reports never print'
             foreach ($key in 'nosocomial_reference_infections', 'nosocomial_reference_infections_one') {
                 $partnerLine[0] |
                     Should -Match ([regex]::Escape($key) + '(?![a-z0-9_])') -Because "the Partner Report's keys list extracts $key"
             }
             $partnerLine[0] |
-                Should -Not -Match 'nosocomial_reference_comparison' -Because 'the removed string stays out of the keys list'
+                Should -Not -Match 'nosocomial_reference_comparison' -Because 'the comparison sentence is assembled from the severe pair and the clause keys, so its name stands outside the keys list'
         }
 
     }
@@ -991,16 +991,16 @@ cat(if (ok) "PASS" else "FAIL", "\n")
         $out | Should -MatchExactly '\bPASS\b' -Because 'every percentage, the quartile markers among them, leaves the code only through the percent resource, which holds the spacing'
     }
 
-    It 'no report file assembles a percent sign at a number anymore' {
-        (Find-ReportSourceMatching 'sR\$percent_symbol') | Should -BeNullOrEmpty -Because 'the percent symbol key has left the string layer, and a file still reading it would print what only the percent resource may place'
+    It 'report files place the percent sign only through the percent resource' {
+        (Find-ReportSourceMatching 'sR\$percent_symbol') | Should -BeNullOrEmpty -Because 'the string layer holds no bare percent symbol, and a file reading one would place the sign where only the percent resource may put it'
     }
 
     It 'the English catalogue itself closes the percent value right after the number' {
         Get-ReportSource 'common.yaml' | Should -Match 'percent_value:\s*"\{value\}%"' -Because 'the resource behaviour is pinned above, and this is the value every language starts from and English prints'
     }
 
-    It 'the percent symbol key has left the string layer and the extraction list' {
-        Get-ReportSource 'common.yaml' | Should -Not -Match 'percent_symbol' -Because 'nothing reads the bare symbol anymore, and a string left in the catalogues teaches translators a form the reports no longer print'
+    It 'no bare percent symbol key stands in the string layer or the extraction list' {
+        Get-ReportSource 'common.yaml' | Should -Not -Match 'percent_symbol' -Because 'nothing reads a bare symbol, and a key the reports do not read teaches translators a form the reports never print'
         $cfg = Get-Content -LiteralPath (Join-Path $repoRoot 'po/reports.po4a.cfg') -Raw
         $cfg | Should -Not -Match 'percent_symbol' -Because 'the extraction list carries only keys the master still holds'
     }

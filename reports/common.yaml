@@ -195,9 +195,11 @@ infection_type_figures_omitted: "The figures by infection type cannot be given, 
 # closes it.
 severe_infection_counts_omitted: "no figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
 severe_infection_counts_omitted_sentence: "No figures can be given for the reference data, because its counts of severe infections are incomplete or inconsistent"
-# The hint riding the note where the dataset's validation summary records any
-# finding: the records behind the disagreement are in the dataset, and the
-# Validation Report names them and how to correct them. The hint is phrased
+# The hint riding the note where a Validation Report can name the flagged
+# records behind the disagreement: those records are in the dataset, and the
+# Validation Report names them and how to correct them. The Partner Report's
+# comparison with the reference dataset never rides it: a partner can build
+# a Validation Report over their own departments only. The hint is phrased
 # as a statement: the reports' rule forbids the imperative in the Partner
 # Report's strings, and one key serves every report.
 # Translators: "Validation Report" is the name of the NeoIPC Surveillance
