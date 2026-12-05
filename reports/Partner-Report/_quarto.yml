@@ -10,10 +10,11 @@ profile:
     - [en, de]
 alwaysTrue: true
 execute:
-  # A chunk that fails fails the render. With error: true the halt is discarded
-  # where it happens: a hidden setup chunk's failure lets a later chunk go on
-  # without what it should have computed, the error message is typeset into the
-  # document, and the render still reports success.
+  # A chunk that fails fails the render. With error: true the halt is discarded where
+  # the chunk is shown: its error message is typeset into the document, the chunks
+  # after it go on without what it should have bound, and the render still reports
+  # success. A hidden chunk (include: false) halts a logical error; only a numeric
+  # error, which knitr hands to evaluate as stop_on_error, would let it through.
   error: false
 filters:
   - "../filters/pandoc-quotes.lua"

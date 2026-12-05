@@ -1,29 +1,18 @@
 #!/usr/bin/env Rscript
-# Writes the neoipcr-qualified calls of the reports' R code, and the exports a
-# NAMESPACE declares, as two tab-separated files.
+# Writes the R code of the reports as three tables a check reads: the calls qualified to
+# one package, the exports a NAMESPACE declares, and — when asked — every call head and
+# every name the code assigns, which is what a call without a namespace can reach.
 #
 #   Rscript --vanilla scripts/Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> \
-#       <namespace-file> <exports.tsv>
+#       <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]
 #
 # The calls come from R's own parser rather than from a search over the text: a
 # comment or a string naming `neoipcr::some_function` would otherwise count as a
 # call, and a call spread over lines would be missed.
 #
-# The chunks come from knitr's own patterns, all_patterns$md$chunk.begin and
-# $chunk.end, whose first group is the engine name; only R chunks are read, and a
-# chunk is closed by a fence of the run length it opened with, as knitr binds them.
-# Inline R (all_patterns$md$inline.code) is read too, since a render runs it. Reading
-# every R chunk a document defines is wider than the render's own set: a chunk whose
-# pipe options name another engine or ask for eval: false is never run, and is read
-# here anyway, which can name a call no render executes. That is the safe direction
-# for a check. Each extracted line keeps the number it had in its file, so a finding
-# names the file and the line a reader opens.
-#
-# knitr::purl() is what one reaches for here, and it does not serve: its chunk
-# options are evaluated as it extracts, so a report's `eval: !expr` guard fails on
-# the objects it names (`patient_found`, `has_reference`), which only a render with a
-# dataset would bind, and its output renumbers the code, so the lines it reports are
-# lines of the purled file.
+# The document is read into R code by scripts/report-r-code.R, shared with the halt gate,
+# and each extracted line keeps the number it had in its file, so a finding names the file
+# and the line a reader opens.
 #
 # The exports come from parseNamespaceFile(), which reads a NAMESPACE as the
 # namespace loader reads it, so exportPattern() is honoured rather than guessed at.
@@ -31,94 +20,64 @@
 # directory named for the package.
 
 args <- commandArgs(trailingOnly = TRUE)
-if (length(args) != 4L) {
-  stop("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv>")
+if (length(args) < 4L) {
+  stop("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]")
 }
 reports_dir <- args[[1]]
 calls_out <- args[[2]]
 namespace_file <- args[[3]]
 exports_out <- args[[4]]
+pattern_hits_out <- if (length(args) >= 5L) args[[5]] else NA_character_
+symbols_out <- if (length(args) >= 6L) args[[6]] else NA_character_
 
-# knitr's own patterns for a fenced code block, so that the checker takes exactly the
-# chunks a render runs rather than a rule of this script's that drifts from knitr's.
-# The first group of chunk.begin is the engine name with whatever follows it; the
-# closing brace ends the header line.
-md_patterns <- knitr::all_patterns$md
-fence_open <- md_patterns$chunk.begin
-fence_close <- md_patterns$chunk.end
-inline_code <- md_patterns$inline.code
 
-# getParseData keeps the quoting characters of a name written `neoipcr::"get_x"()`
-# or with backticks, while a NAMESPACE lists the bare name; the comparison is on the
-# bare name either way.
-unquote_name <- function(text) sub("^([\"`])(.*)\\1$", "\\2", text)
+# The reading of knitr's chunks and of R's parse data is shared with the halt gate's
+# reader, so that the two checks cannot drift apart on how a document's R code is taken
+# out of it.
+this_script <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = FALSE),
+  value = TRUE)[[1]])
+source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 
-# The R code of one document, as lines paired with their line in the document.
-r_code_of <- function(path) {
-  lines <- readLines(path, warn = FALSE)
-  ext <- tolower(sub(".*[.]", "", path))
-  if (identical(ext, "r")) {
-    return(data.frame(code = lines, line = seq_along(lines), chunk = rep(1L, length(lines)),
-      stringsAsFactors = FALSE))
-  }
-  code <- character()
-  line <- integer()
-  chunk_id <- integer()
-  this_chunk <- 0L
-  inside <- NA_character_
-  in_r <- FALSE
-  # A chunk is closed by a fence of the same run length it opened with, which is how
-  # knitr binds the close to the opening line; a shorter fence inside a longer one is
-  # content, not the end.
-  close_pattern <- fence_close
-  for (i in seq_along(lines)) {
-    text <- lines[[i]]
-    if (!is.na(inside)) {
-      if (grepl(close_pattern, text)) {
-        inside <- NA_character_
-        in_r <- FALSE
-        close_pattern <- fence_close
-      } else if (in_r) {
-        code <- c(code, text)
-        line <- c(line, i)
-        chunk_id <- c(chunk_id, this_chunk)
-      }
-      next
-    }
-    # Inline R outside any chunk is a render's own code path, so a qualified call
-    # there counts: a span `r neoipcr::foo()` runs as surely as one in a chunk. Each
-    # span is read from the line it starts on; one written across lines is not taken,
-    # which is the one place this differs from the engine.
-    if (!grepl(fence_open, text)) {
-      for (span in regmatches(text, gregexpr(inline_code, text, perl = TRUE))[[1]]) {
-        expression_text <- sub("^`r[ #]", "", span)
-        expression_text <- sub("`$", "", expression_text)
-        if (!nzchar(trimws(expression_text))) next
-        this_chunk <- this_chunk + 1L
-        code <- c(code, expression_text)
-        line <- c(line, i)
-        chunk_id <- c(chunk_id, this_chunk)
+# A name the project binds for itself by the arrow or a for loop is its own just as one
+# bound by `<-`, so a later bare call of it reaches the project's value, not the package's.
+# R's parser rewrites `value -> name` to `name <- value`, so in the parsed expressions the
+# arrow binding stands as an ordinary left-assignment and is read from the target left of `<-`
+# or `<<-`; the getParseData scan above misses it only because the arrow's raw token there is
+# RIGHT_ASSIGN, which its LEFT_ASSIGN/EQ_ASSIGN filter drops. `for (name in …)` leaves its
+# name bound and is read from the loop's second slot.
+binding_names_by_arrow_or_for <- function(expressions, file, line) {
+  rows <- list()
+  scan <- function(e) {
+    force(e)
+    if (!is.call(e)) return()
+    callee <- e[[1]]
+    if (is.symbol(callee)) {
+      op <- as.character(callee)
+      bound <- if (op %in% c("<-", "<<-")) e[[2]] else if (identical(op, "for")) e[[2]] else NULL
+      if (!is.null(bound) && is.symbol(bound)) {
+        rows[[length(rows) + 1L]] <<- data.frame(file = file, line = line, kind = "assign",
+          name = as.character(bound), stringsAsFactors = FALSE)
       }
     }
-    opened <- regmatches(text, regexec(fence_open, text))[[1]]
-    if (length(opened) >= 2L) {
-      engine <- tolower(sub("[ ,].*$", "", opened[[2]]))
-      opened_close <- sub("(^[ \t>]*`{3,}).*", "^\\1[ \t]*$", text)
-      close_pattern <- if (startsWith(opened_close, "^")) opened_close else fence_close
-      inside <- engine
-      if (engine %in% c("r", "rsetup")) {
-        this_chunk <- this_chunk + 1L
-        in_r <- TRUE
-      }
+    kids <- as.list(e)
+    for (slot in seq_along(kids)) {
+      # A call with an omitted argument, as in `df[, 2]`, holds R's empty symbol in that slot.
+      # It carries no expression, so the walk steps over it rather than treating it as a
+      # subexpression.
+      if (identical(kids[[slot]], quote(expr=))) next
+      scan(kids[[slot]])
     }
   }
-  data.frame(code = code, line = line, chunk = chunk_id, stringsAsFactors = FALSE)
+  for (i in seq_along(expressions)) scan(expressions[[i]])
+  rows
 }
 
 sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
 root <- sub("/$", "", gsub("\\", "/", tools::file_path_as_absolute(reports_dir), fixed = TRUE))
 
 rows <- list()
+symbols <- list()
+
 for (path in sources) {
   slashed <- gsub("\\", "/", path, fixed = TRUE)
   rel <- if (startsWith(slashed, root)) {
@@ -132,12 +91,8 @@ for (path in sources) {
   # the next, and so that getParseData's line numbers index this chunk's lines.
   for (id in unique(chunk$chunk)) {
     part <- chunk[chunk$chunk == id, , drop = FALSE]
-    parsed <- tryCatch(
-      parse(text = part$code, keep.source = TRUE),
-      error = function(e) stop(sprintf("%s, chunk %d: %s", rel, id, conditionMessage(e)))
-    )
-    pd <- utils::getParseData(parsed)
-    if (is.null(pd) || nrow(pd) == 0L) next
+    pd <- parse_chunk(part$code, sprintf("%s, chunk %d", rel, id))
+    if (is.null(pd)) next
     operators <- pd[pd$token %in% c("NS_GET", "NS_GET_INT"), , drop = FALSE]
     for (j in seq_len(nrow(operators))) {
       op <- operators[j, ]
@@ -159,6 +114,51 @@ for (path in sources) {
         stringsAsFactors = FALSE
       )
     }
+    # A call of the attached package carries no namespace operator: the reports attach
+    # it through the loader their `_setup.qmd` sources, and R then resolves the bare
+    # name. The parser marks a call position with SYMBOL_FUNCTION_CALL, which the head
+    # of a qualified call also is — its node holds the namespace operator beside it, so
+    # those are left out. Names the project assigns are reported as assignments of the
+    # same name; R's own scoping decides which function a given call reaches, and the
+    # check stays silent on a name the project binds itself.
+    heads <- pd[pd$token == "SYMBOL_FUNCTION_CALL", , drop = FALSE]
+    for (j in seq_len(nrow(heads))) {
+      head <- heads[j, ]
+      sibs <- pd[pd$parent == head$parent, , drop = FALSE]
+      if (any(sibs$token %in% c("NS_GET", "NS_GET_INT"))) next
+      # The wrapper report-r-code.R puts around a chunk header's options is no document's
+      # call; only its qualified calls matter, and those come through the namespace branch.
+      if (identical(unquote_name(head$text), ".chunk_options")) next
+      symbols[[length(symbols) + 1L]] <- data.frame(
+        file = rel, line = part$line[[head$line1]], kind = "call",
+        name = unquote_name(head$text), stringsAsFactors = FALSE
+      )
+    }
+    assigns <- pd[pd$token %in% c("LEFT_ASSIGN", "EQ_ASSIGN"), , drop = FALSE]
+    for (j in seq_len(nrow(assigns))) {
+      op <- assigns[j, ]
+      # getParseData's ids are not in text order — the node left of `<-` can carry a
+      # larger id than the operator — so what stands left of it is chosen by position.
+      left <- pd[pd$parent == op$parent & pd$token == "expr" &
+        (pd$line1 < op$line1 | (pd$line1 == op$line1 & pd$col1 < op$col1)), , drop = FALSE]
+      if (nrow(left) == 0L) next
+      left <- left[order(left$line1, left$col1), , drop = FALSE]
+      bound <- sub_terminals(pd, left$id[[nrow(left)]])
+      bound <- bound[bound$token %in% c("SYMBOL", "SYMBOL_Q", "STR_CONST"), , drop = FALSE]
+      # `df$a <- 1` and `env$x <- 1` bind a slot, not a name in the scope a later call
+      # resolves against, so only a single plain symbol is reported.
+      if (nrow(bound) != 1L) next
+      symbols[[length(symbols) + 1L]] <- data.frame(
+        file = rel, line = part$line[[op$line1]], kind = "assign",
+        name = unquote_name(bound$text[[1L]]), stringsAsFactors = FALSE
+      )
+    }
+    # The arrow and the for loop bind a name the project owns in forms the scan above misses;
+    # without them a later bare call would be wrongly blamed on the package.
+    tree <- parse_chunk_trees(part$code, sprintf("%s, chunk %d", rel, id))
+    for (row in binding_names_by_arrow_or_for(tree$expressions, rel, part$line[[1]])) {
+      symbols[[length(symbols) + 1L]] <- row
+    }
   }
 }
 calls <- if (length(rows) == 0L) {
@@ -168,10 +168,17 @@ calls <- if (length(rows) == 0L) {
   do.call(rbind, rows)
 }
 calls <- calls[order(calls$file, calls$line), ]
+symbols_table <- if (length(symbols) == 0L) {
+  data.frame(file = character(), line = integer(), kind = character(),
+    name = character(), stringsAsFactors = FALSE)
+} else {
+  do.call(rbind, symbols)
+}
+symbols_table <- symbols_table[order(symbols_table$file, symbols_table$line), ]
 # No call at all is a failure of this script's own reading, not a clean report: a
 # source that holds no R chunk would yield the same empty result.
-if (nrow(calls) == 0L) {
-  stop(sprintf("no call into neoipcr was read under %s, which holds %d source file(s).",
+if (nrow(calls) == 0L && nrow(symbols_table) == 0L) {
+  stop(sprintf("no R call was read under %s, which holds %d source file(s).",
     reports_dir, length(sources)))
 }
 # Both outputs are written through a binary connection with the line feed pinned,
@@ -196,5 +203,31 @@ on.exit(close(exports_connection), add = TRUE)
 writeLines(sort(exports), exports_connection, sep = "\n")
 close(exports_connection)
 on.exit()
+
+# Which of the called names an export pattern admits is R's question, not one for another
+# engine: exportPattern() holds a regular expression of R's own, matched by the namespace
+# loader with R, and R's classes (`[[:alpha:]]`) have no meaning to a .NET expression.
+if (!is.na(pattern_hits_out) && nzchar(pattern_hits_out)) {
+  patterns <- sub("^pattern:", "", exports[grepl("^pattern:", exports)])
+  called <- unique(c(calls$called, symbols_table$name[symbols_table$kind == "call"]))
+  admitted <- character(0)
+  for (pattern in patterns) {
+    admitted <- c(admitted, called[grepl(pattern, called)])
+  }
+  hits_connection <- file(pattern_hits_out, open = "wb")
+  on.exit(close(hits_connection), add = TRUE)
+  writeLines(sort(unique(admitted)), hits_connection, sep = "\n")
+  close(hits_connection)
+  on.exit()
+}
+
+if (!is.na(symbols_out) && nzchar(symbols_out)) {
+  symbols_connection <- file(symbols_out, open = "wb")
+  on.exit(close(symbols_connection), add = TRUE)
+  write.table(symbols_table, symbols_connection, sep = "\t", eol = "\n",
+    quote = FALSE, row.names = FALSE)
+  close(symbols_connection)
+  on.exit()
+}
 
 cat(sprintf("%d calls, %d exports\n", nrow(calls), length(exports)))
