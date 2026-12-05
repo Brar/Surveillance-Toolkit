@@ -38,6 +38,19 @@ if (is.null(data$signatory)) rlang::abort("You have to provide a signatory")
 if (is.null(data$signatureImagePath)) rlang::abort("You have to provide a signatureImagePath")
 if (!file.exists(data$signatureImagePath)) rlang::abort(paste0("'", data$signatureImagePath,"' is not a valid file path."))
 
+# The years in which the department's stays end. The events table carries the
+# department of the recording unit and the department of the stay beside one
+# another; the certified period follows the stay, so the join reads the stay's
+# department. The reports' R tests read this one assignment out of the purled
+# setup by name, which is why it stands at the top level, assigned once.
+stay_end_form_years <- function(events, department) {
+  events |>
+    dplyr::semi_join(department, dplyr::join_by(enrollment_department_key == department_key)) |>
+    dplyr::filter(event_type_key == "end") |>
+    dplyr::pull(occurredAt) |>
+    lubridate::year()
+}
+
 # if we are missing any essential information we try fetch it directly from the
 # NeoIPC Surveillance Platform
 if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalName) || is.null(data$nPatients)) {
@@ -89,20 +102,10 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
     length()
 
   if (is.null(data$startYear))
-    data$startYear <- ds$events |>
-    dplyr::semi_join(department, dplyr::join_by(enrollment_department_key == department_key)) |>
-    dplyr::filter(event_type_key == "end") |>
-    dplyr::pull(occurredAt) |>
-    lubridate::year() |>
-    min()
+    data$startYear <- stay_end_form_years(ds$events, department) |> min()
 
   if (is.null(data$endYear))
-    data$endYear <- ds$events |>
-    dplyr::semi_join(department, dplyr::join_by(enrollment_department_key == department_key)) |>
-    dplyr::filter(event_type_key == "end") |>
-    dplyr::pull(occurredAt) |>
-    lubridate::year() |>
-    max()
+    data$endYear <- stay_end_form_years(ds$events, department) |> max()
 
   if (is.null(data$hospitalName))
     data$hospitalName <- ds$metadata$hospitals  |>
