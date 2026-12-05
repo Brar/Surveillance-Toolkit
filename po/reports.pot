@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-05 19:31+0100\n"
+"POT-Creation-Date: 2026-12-05 21:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -538,7 +538,7 @@ msgstr ""
 #. type: Hash Value: methods antibiotic_utilization
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Antibiotic utilization is reported per individual substance, grouped by ATC pharmacological subgroup. The exposure density rate measures substance-days per 100 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
+msgid "Antibiotic utilization is reported per individual substance, grouped by their ATC 4th level. The exposure density rate measures substance-days per 100 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
 msgstr ""
 
 #. type: Hash Value: methods ci_quartile_auto_note
@@ -766,7 +766,7 @@ msgstr ""
 #. type: Hash Value: severe_infection_counts_omitted_sentence
 #: reports/common.yaml:1
 #, no-wrap
-msgid "No figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
+msgid "No figures can be given for the reference data, because its counts of severe infections are incomplete or inconsistent"
 msgstr ""
 
 #. type: Hash Value: si
@@ -3673,7 +3673,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-antibiotic-utilization.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-antibiotic-utilization details antibiotic exposure at the level of individual substances, grouped by ATC pharmacological subgroup. Bold rows show the aggregated rate for each subgroup; indented rows show the rate for each substance within that subgroup. Comparing substance-level patterns with the reference data can help identify opportunities for antibiotic stewardship.\n"
+msgid "@tbl-antibiotic-utilization details antibiotic exposure at the level of individual substances, grouped by their ATC 4th level. Bold rows show the aggregated rate for each subgroup; indented rows show the rate for each substance within that subgroup. Comparing substance-level patterns with the reference data can help identify opportunities for antibiotic stewardship.\n"
 msgstr ""
 
 #. type: Plain text

@@ -2,8 +2,13 @@
 #| echo: false
 #| output: asis
 
+# A count the dataset resources could not print stands in the list as it is;
+# the comparisons then compare nothing rather than stopping the render: the
+# departments line hides only where the count prints as exactly one, and the
+# admissions footnote needs both counts at one printable value each.
 cat(sep = "\n", c(
-  if (dR$own$numberOfDepartments != "1") {
+  if (!opening_count_printable(dR$own$numberOfDepartments) ||
+      dR$own$numberOfDepartments != "1") {
     c(
       term_label(sR$headerList$numberOfDepartments, sR),
       "",
@@ -18,7 +23,9 @@ cat(sep = "\n", c(
   term_label(sR$headerList$numberOfAdmissions, sR),
   "",
   paste0(":   ", dR$own$numberOfAdmissions,
-    if (dR$own$numberOfAdmissions != dR$own$numberOfPatients)
+    if (opening_count_printable(dR$own$numberOfAdmissions) &&
+        opening_count_printable(dR$own$numberOfPatients) &&
+        dR$own$numberOfAdmissions != dR$own$numberOfPatients)
       paste0("^[", sR$headerList$admissionsExceedRecordsNote, "]")
     else ""),
   "",

@@ -188,11 +188,13 @@ opening_counts_omitted: "no figures can be given, because the dataset's counts o
 infection_type_figures_omitted: "The figures by infection type cannot be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
 # Translators: the opening's lead-in ("In your department," / "Overall,") may
 # stand before the first key, which then reads as the clause the sentence
-# goes on with; the static prose closes that one. The second key fills a
-# slot holding a whole sentence, the Partner Report's comparison with the
-# reference dataset, and the code closes it.
+# goes on with; the static prose closes that one. The second key fills the
+# Partner Report's comparison with the reference dataset, a whole sentence
+# that names the reference data as the one whose counts are incomplete or
+# inconsistent, since the department's own figures print beside it; the code
+# closes it.
 severe_infection_counts_omitted: "no figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
-severe_infection_counts_omitted_sentence: "No figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
+severe_infection_counts_omitted_sentence: "No figures can be given for the reference data, because its counts of severe infections are incomplete or inconsistent"
 # The hint riding the note where the dataset's validation summary records any
 # finding: the records behind the disagreement are in the dataset, and the
 # Validation Report names them and how to correct them. The hint is phrased
@@ -780,8 +782,8 @@ methods:
     curve) and summary statistics (boxplot with quartiles and pooled arithmetic
     mean).
   antibiotic_utilization: >-
-    Antibiotic utilization is reported per individual substance, grouped by ATC
-    pharmacological subgroup. The exposure density rate measures substance-days
+    Antibiotic utilization is reported per individual substance, grouped by
+    their ATC 4th level. The exposure density rate measures substance-days
     per 100 patient-days. Antibiotic days are counted from the first dose to the
     last dose of a therapy inclusive. Each substance is counted separately; a
     patient receiving two antibiotics on the same day contributes one day to each

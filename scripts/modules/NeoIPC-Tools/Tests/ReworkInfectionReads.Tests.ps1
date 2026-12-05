@@ -706,7 +706,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             $common.severe_infection_counts_omitted |
                 Should -Not -Match '\.$' -Because 'the clause-form note ends open, the static prose closes it'
             $common.severe_infection_counts_omitted_sentence |
-                Should -BeExactly 'No figures can be given, because the dataset''s counts of severe infections are incomplete or inconsistent' -Because 'the reference comparison holds a whole sentence and opens it in the capital form'
+                Should -BeExactly 'No figures can be given for the reference data, because its counts of severe infections are incomplete or inconsistent' -Because 'the reference comparison holds a whole sentence, names the reference data it withholds figures for, and opens it in the capital form'
             $common.severe_infection_counts_omitted_sentence |
                 Should -Not -Match '\.$' -Because 'the sentence-form note is closed by the code, which also joins the hint with its own full stop'
             $common.opening_counts_validation_hint |

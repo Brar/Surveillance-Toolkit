@@ -690,10 +690,10 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
       "severe infections are incomplete or inconsistent.", fixed = TRUE)
     expect_no_match(out, "Validation Report")
     # The comparison with the reference dataset prints the sentence-form
-    # note, bare: a partner can build a Validation Report over their own
-    # departments only, so the reference dataset's findings never add the
-    # hint there — the department's own opening prints its figures, and the
-    # sentence after it falls back alone.
+    # note naming the reference data, bare: a partner can build a Validation
+    # Report over their own departments only, so the reference dataset's
+    # findings never add the hint there — the department's own opening
+    # prints its figures, and the sentence after it falls back alone.
     setup_definition("Partner-Report", "opening_flags_records_own")
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
@@ -723,12 +723,84 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
     expect_match(out, "5 severe infections were recorded", fixed = TRUE)
     expect_match(
       out,
-      ". No figures can be given, because the dataset's counts of severe ",
+      ". No figures can be given for the reference data, because its counts ",
       fixed = TRUE)
     expect_match(
       out,
-      "severe infections are incomplete or inconsistent.", fixed = TRUE)
+      "of severe infections are incomplete or inconsistent. The following ",
+      fixed = TRUE)
     expect_no_match(out, "Validation Report")
+  })())
+})
+
+# The introduction list prints the dataset resources' formatted counts as
+# they stand and never compares one it cannot read: a count that is not one
+# printable value prints as it is, and neither the department-count heading
+# nor the admissions footnote compares on such a count.
+test_that("the introduction list renders on a patient count it cannot format", {
+  local((function() {
+    leaked <- c("dR", "sR")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    dR <<- list(numberOfDepartments = "3",
+                numberOfPatients = format_integer(NA_integer_),
+                numberOfAdmissions = "50",
+                sumOfPatientDays = "300",
+                averageSurveillancePeriod = "10")
+    out <- methods_text("Reference-Report", "_introduction-list.qmd")
+    expect_match(out, ":   NA", fixed = TRUE)
+    expect_no_match(out, sR$headerList$admissionsExceedRecordsNote,
+                    fixed = TRUE)
+    # Two printable counts that differ bring the footnote back; equal ones
+    # keep it out.
+    dR <<- modifyList(dR, list(numberOfPatients = "50"))
+    out <- methods_text("Reference-Report", "_introduction-list.qmd")
+    expect_no_match(out, sR$headerList$admissionsExceedRecordsNote,
+                    fixed = TRUE)
+    dR <<- modifyList(dR, list(numberOfPatients = "47"))
+    out <- methods_text("Reference-Report", "_introduction-list.qmd")
+    expect_match(out, sR$headerList$admissionsExceedRecordsNote,
+                 fixed = TRUE)
+    # The Partner Report's list stands on the department's own counts under
+    # `own`; an unprintable department count neither hides the departments
+    # line nor stops the render.
+    install_render_setup("Partner-Report", "none")
+    dR <<- list(own = list(
+      numberOfDepartments = format_integer(NA_integer_),
+      numberOfPatients = format_integer(NA_integer_),
+      numberOfAdmissions = "50",
+      sumOfPatientDays = "300",
+      averageSurveillancePeriod = "10"))
+    out <- methods_text("Partner-Report", "_introduction-list.qmd")
+    expect_match(out, ":   NA", fixed = TRUE)
+    expect_match(out, term_label(sR$headerList$numberOfDepartments, sR),
+                 fixed = TRUE)
+    expect_no_match(out, sR$headerList$admissionsExceedRecordsNote,
+                    fixed = TRUE)
+    dR <<- list(own = list(
+      numberOfDepartments = "1",
+      numberOfPatients = "47",
+      numberOfAdmissions = "50",
+      sumOfPatientDays = "300",
+      averageSurveillancePeriod = "10"))
+    out <- methods_text("Partner-Report", "_introduction-list.qmd")
+    expect_no_match(out, term_label(sR$headerList$numberOfDepartments, sR),
+                    fixed = TRUE)
+    expect_match(out, sR$headerList$admissionsExceedRecordsNote,
+                 fixed = TRUE)
+    # Equal admissions and patients keep the footnote out here too, with the
+    # departments line back where its count is more than one.
+    dR <<- list(own = list(
+      numberOfDepartments = "3",
+      numberOfPatients = "50",
+      numberOfAdmissions = "50",
+      sumOfPatientDays = "300",
+      averageSurveillancePeriod = "10"))
+    out <- methods_text("Partner-Report", "_introduction-list.qmd")
+    expect_match(out, term_label(sR$headerList$numberOfDepartments, sR),
+                 fixed = TRUE)
+    expect_no_match(out, sR$headerList$admissionsExceedRecordsNote,
+                    fixed = TRUE)
   })())
 })
 

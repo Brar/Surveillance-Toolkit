@@ -74,7 +74,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner Report now defaults the secondary bloodstream infection table
   and the antibiotic utilization table on, where both needed a parameter.
 - The antibiotic utilization table is captioned "Antibiotic Use by ATC 4th
-  Level and Substance", naming what its rows stand for.
+  Level and Substance", naming what its rows stand for; its footnote and the
+  texts that introduce the table say the substances are grouped by their ATC
+  4th level, which the WHO classification describes as a chemical,
+  pharmacological, or therapeutic subgroup.
 - The nosocomial infections section of both reports opens with the counts the
   methods define, the severe infections recorded and the infants among all
   infants with at least one among them; each count's sentence agrees with it,
