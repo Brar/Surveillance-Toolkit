@@ -2,8 +2,9 @@
 # dataset slots neoipcr's own builders generate (`helper-patients-exposed-
 # fixtures.R`): the department's count and share beside the reference's
 # pooled share and quartiles, the mean-days block without any interval, the
-# own-only variant without a reference block, and the no-data note where a
-# stored dataset carries no table slot at all.
+# own-only variant without a reference block, the shares bare under the
+# interval configurations that leave the intervals out, and the no-data note
+# where a stored dataset carries no table slot at all.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -98,6 +99,54 @@ test_that("the Partner exposed-patients table renders the benchmark join over
                tolerance = 1e-6)
 })
 
+test_that("the Partner exposed-patients table keeps only the intervals its
+           interval configuration includes, and picks the footnote variant
+           the rate's own presence decides", {
+  rate <- render_case("Partner-Report", "rate", "benchmark_data", list(
+    patients_exposed_table = fixture_patients_exposed_benchmark_with_reference()),
+    label = "tbl-patients-exposed")
+
+  # The drop of the unused interval columns keeps the visible layout:
+  # the same twelve columns, under the same labels, in the same order.
+  expect_equal(shown_labels(rate),
+               c(header_en$count, "%", header_en$pooled, header_en$q1,
+                 header_en$q2, header_en$q3, "Total days", "Mean",
+                 header_en$pooled, header_en$q1, header_en$q2, header_en$q3))
+
+  # The department's own interval stays; the pool's and the quartiles'
+  # leave their cells bare of parentheses.
+  expect_equal(unname(body_cells(rate, "%")[1]), "43.8 (19.8–70.1)")
+  expect_equal(unname(body_cells(rate, header_en$pooled, nth = 1L)[1]), "50.0")
+  expect_equal(unname(body_cells(rate, header_en$q2, nth = 1L)[1]), "50.0")
+
+  # The sparse-data footnote keys on the rate's interval, not the pool's:
+  # here the rate carries one, so the with-interval wording stands even
+  # though every pooled cell is bare.
+  rate_notes <- paste(unlist(rate$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(rate_notes,
+               "Fewer than 16 events; interpret rate and confidence interval with caution",
+               fixed = TRUE)
+
+  none <- render_case("Partner-Report", "none", "benchmark_data", list(
+    patients_exposed_table = fixture_patients_exposed_benchmark_with_reference()),
+    label = "tbl-patients-exposed")
+  expect_equal(shown_labels(none),
+               c(header_en$count, "%", header_en$pooled, header_en$q1,
+                 header_en$q2, header_en$q3, "Total days", "Mean",
+                 header_en$pooled, header_en$q1, header_en$q2, header_en$q3))
+  expect_equal(unname(body_cells(none, "%")[1]), "43.8")
+  bare <- unlist(list(
+    body_cells(none, "%"),
+    body_cells(none, header_en$pooled, nth = 1L),
+    body_cells(none, header_en$q1, nth = 1L),
+    body_cells(none, header_en$q2, nth = 1L),
+    body_cells(none, header_en$q3, nth = 1L)))
+  expect_false(any(grepl("(", bare, fixed = TRUE)))
+  none_notes <- paste(unlist(none$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(none_notes, "Fewer than 16 events; interpret rate with caution",
+               fixed = TRUE)
+})
+
 test_that("the Partner exposed-patients table drops the reference block for a
            benchmark built without reference data", {
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
@@ -173,9 +222,51 @@ test_that("the Reference exposed-patients table renders the reference table
   expect_match(notes, "Fewer than 16 events", fixed = TRUE)
   expect_match(notes, "interpret rate and confidence interval with caution",
                fixed = TRUE)
-
   expect_equal(unname(declared_widths(tbl)),
-               c(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8), tolerance = 1e-6)
+               c(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8),
+               tolerance = 1e-6)
+})
+
+test_that("the Reference exposed-patients table prints its shares bare when
+           the configuration leaves the intervals out, and picks the footnote
+           variant the pool's interval decides", {
+  rate <- render_case("Reference-Report", "rate", "reference_data", list(
+    patients_exposed_table = fixture_patients_exposed_reference_only()),
+    label = "tbl-patients-exposed")
+
+  # The hidden interval columns leave the visible layout untouched.
+  expect_equal(shown_labels(rate),
+               c(header_en$count, header_en$pooled, header_en$q1,
+                 header_en$q2, header_en$q3, "Total days", header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3))
+
+  # This report's footnote variant keys on the pool's interval: the
+  # rate-only configuration leaves it out, so the shares go bare and the
+  # no-interval wording stands.
+  expect_equal(unname(body_cells(rate, header_en$pooled, nth = 1L)[1]), "50.0")
+  expect_equal(unname(body_cells(rate, header_en$q1, nth = 1L)[1]), "33.3")
+  rate_notes <- paste(unlist(rate$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(rate_notes, "Fewer than 16 events; interpret rate with caution",
+               fixed = TRUE)
+  expect_false(grepl("interpret rate and confidence interval", rate_notes,
+                     fixed = TRUE))
+
+  none <- render_case("Reference-Report", "none", "reference_data", list(
+    patients_exposed_table = fixture_patients_exposed_reference_only()),
+    label = "tbl-patients-exposed")
+  expect_equal(shown_labels(none),
+               c(header_en$count, header_en$pooled, header_en$q1,
+                 header_en$q2, header_en$q3, "Total days", header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3))
+  bare <- unlist(list(
+    body_cells(none, header_en$pooled, nth = 1L),
+    body_cells(none, header_en$q1, nth = 1L),
+    body_cells(none, header_en$q2, nth = 1L),
+    body_cells(none, header_en$q3, nth = 1L)))
+  expect_false(any(grepl("(", bare, fixed = TRUE)))
+  none_notes <- paste(unlist(none$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(none_notes, "Fewer than 16 events; interpret rate with caution",
+               fixed = TRUE)
 })
 
 test_that("the Partner exposed-patients table prints its no-data note for a
