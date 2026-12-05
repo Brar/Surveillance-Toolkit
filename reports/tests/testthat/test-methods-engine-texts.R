@@ -462,8 +462,8 @@ test_that("the Reference opening renders its counts and clauses on both shapes",
   local((function() {
     leaked <- c("dR", "detection_rate_engine", "params", "reference_data",
                 "ref_counts", "show_section_infectious",
-                "show_infectious_opening", "infectious_agents_recorded",
-                "agents_invariant_holds")
+                "show_infectious_opening", "infectious_opening_printable",
+                "infectious_agents_recorded", "agents_invariant_holds")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
@@ -480,6 +480,8 @@ test_that("the Reference opening renders its counts and clauses on both shapes",
                   "microbiologically; of these, 40 (42.1%) had an infectious ",
                   "agent recorded (@tbl-infectious-agent-detection-rate)."))
     setup_definition("Reference-Report", "show_infectious_opening")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
     setup_definition("Reference-Report", "infectious_agents_recorded")
     expect_true(show_infectious_opening)
     detection_rate_engine <<- FALSE
@@ -515,8 +517,8 @@ test_that("the Partner opening renders its counts and clauses on both shapes", {
   local((function() {
     leaked <- c("dR", "detection_rate_engine", "params", "benchmark_data",
                 "own_counts", "show_section_infectious",
-                "show_infectious_opening", "infectious_agents_recorded",
-                "agents_invariant_holds")
+                "show_infectious_opening", "infectious_opening_printable",
+                "infectious_agents_recorded", "agents_invariant_holds")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
@@ -535,6 +537,8 @@ test_that("the Partner opening renders its counts and clauses on both shapes", {
         "microbiologically; of these, 4 (44.4%) had an infectious agent ",
         "recorded.")))
     setup_definition("Partner-Report", "show_infectious_opening")
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
     setup_definition("Partner-Report", "infectious_agents_recorded")
     expect_true(show_infectious_opening)
     detection_rate_engine <<- FALSE

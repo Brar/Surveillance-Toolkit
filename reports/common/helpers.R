@@ -1486,10 +1486,9 @@ format_dataset_resources <- function(metadata, counts, sR) {
   # Infectious agent fields (optional — present in Reference-Report and
   # Partner-Report): like the patients' slot above, a stored dataset before
   # the infectious-agent columns leaves no field for the openings, and the
-  # setups then keep those openings out; where the fields are there,
-  # infectious_agents_opening() agrees with them and stops the render where
-  # the dataset's count contract guarantees that the two counts cannot
-  # contradict each other.
+  # setups then keep those openings out; where the fields are there, the
+  # setups let the opening through only under a printability test on these
+  # counts, and infectious_agents_opening() then agrees with them.
   if (!is.null(counts$n_infectious_agents)) {
     result$numberOfInfectiousAgents <- format_integer(counts$n_infectious_agents)
   }
@@ -1524,23 +1523,84 @@ format_dataset_resources <- function(metadata, counts, sR) {
   result
 }
 
-#' Stop on an opening count that stands but is not one number
+#' Whether a standing opening count can fill a printed figure
 #'
 #' One rule governs every count the openings print: a count the dataset does
 #' not carry is absent and leaves its clause out; a count it does carry must
-#' be one non-missing number wherever its clause prints, because the opening
-#' then names a figure that has no value. The setups reach it only where the
-#' clause prints, so a render that keeps the opening out stops on no count.
-#' @param count The raw count, as the dataset stored it.
-#' @param what What the count counts, as the message names it.
-#' @return The count, invisibly, once checked.
-require_opening_count <- function(count, what) {
-  if (length(count) != 1L || is.na(count)) {
-    rlang::abort(paste0("The dataset carries no single count of ", what,
-                        "; the opening of the section has no figure to ",
-                        "print."))
+#' be one non-missing number wherever its clause prints, or the opening would
+#' name a figure that has no value. A standing count that is not one number
+#' never stops the render: the opening it backs leaves its figures out and
+#' says so, as [opening_omitted()] words it. The same check reads a formatted
+#' count, which must likewise be one value that is not missing. The setups
+#' apply it only where the opening prints.
+#' @param count The raw count, or the formatted one, as the dataset stored it.
+#' @return TRUE where the value is one and not missing.
+opening_count_printable <- function(count) {
+  length(count) == 1L && !is.na(count)
+}
+
+#' The note an opening prints in place of figures it leaves out
+#'
+#' A report never stops on a situation its data can produce. Where the counts
+#' behind an opening cannot all be printed, the opening leaves its figures
+#' out and this note says so, naming the counts its own sentence withholds;
+#' where the dataset's validation summary records any finding, the hint rides
+#' along and points at the Validation Report, which names the flagged records
+#' and how to correct them, so that building one and correcting what it
+#' raises resolves the disagreement.
+#' @param sR String resources; `opening_counts_omitted` and
+#'   `infection_type_figures_omitted` give the infectious-agent section's
+#'   note, `severe_infection_counts_omitted` and its capital companion the
+#'   severe opening's, and `opening_counts_validation_hint` the hint.
+#' @param findings TRUE where the validation summary of the dataset whose
+#'   figures the sentence gives records any finding, as
+#'   [validation_summary_has_findings()] reads it.
+#' @param form `"clause"` where the severe clause of the nosocomial opening
+#'   stands and the static prose closes the sentence after the note,
+#'   `"sentence"` where the reference comparison of the Partner Report holds
+#'   the whole sentence and the code closes it, `"opening"` where the content
+#'   file's lead-in stands before the infectious-agent slot and the code
+#'   closes the note, and `"types"` where the note replaces the
+#'   infectious-agent section's per-infection-type clause block, which the
+#'   resources word as its own sentence.
+#' @return One character string.
+opening_omitted <- function(sR, findings, form) {
+  form <- rlang::arg_match(form, c("clause", "opening", "sentence", "types"))
+  note <- switch(form,
+                 clause = sR$severe_infection_counts_omitted,
+                 opening = sR$opening_counts_omitted,
+                 sentence = sR$severe_infection_counts_omitted_sentence,
+                 types = sR$infection_type_figures_omitted)
+  closed <- !identical(form, "clause")
+  if (!findings) {
+    if (closed) paste0(note, ".") else note
+  } else if (closed) {
+    paste0(note, ". ", sR$opening_counts_validation_hint, ".")
+  } else {
+    paste0(note, ". ", sR$opening_counts_validation_hint)
   }
-  invisible(count)
+}
+
+#' Whether a dataset's validation summary records any finding
+#'
+#' The hint on an omitted opening's figures rides only where a Validation
+#' Report could say something: neoipcr's validation pass counts its findings
+#' in the dataset's `validationSummary`, one row per rule that flagged a
+#' record; a warned record stays in the dataset and a removed record leaves
+#' it, and either kind can stand behind counts that disagree. A dataset
+#' rendered without a validation pass carries a 0-row summary and one
+#' serialized before the slot existed carries none, and nothing then names
+#' any record: bare note.
+#' NEOIPC-PERMANENT(dataset-format): never drop the reading of a dataset
+#' without the slot: a stored dataset outlives every release, and its
+#' openings still render, only without the hint.
+#' @param summary The dataset's `validationSummary`, or NULL where the slot
+#'   carries nothing.
+#' @return TRUE where any row counts a removed or a warned record.
+validation_summary_has_findings <- function(summary) {
+  if (!is.data.frame(summary) || nrow(summary) == 0L) return(FALSE)
+  flagged <- intersect(c("n_removed", "n_warned"), names(summary))
+  sum(vapply(flagged, \(col) sum(summary[[col]], na.rm = TRUE), numeric(1))) > 0
 }
 
 #' Join a number and the percent sign as the language spells them
@@ -1559,6 +1619,42 @@ format_percent_value <- function(number_text, sR) {
   as.character(interpolate_translation(sR$percent_value, value = number_text))
 }
 
+#' Whether every standing per-type count can fill a printed figure
+#'
+#' The clause block a type's figures stand in prints whole or not at all, so
+#' the setups ask this once before formatting: a type the counts are absent
+#' for takes no figure and no check, and the same holds of its tested and
+#' agent counts once its infection count stands at none — a type whose
+#' infections are none keeps its clause out whatever else its counts hold. A
+#' standing count that is not one number keeps the whole clause block from
+#' printing, and the setups then replace it with [opening_omitted()].
+#' @param with_agent Named list of the infections with an infectious agent
+#'   recorded, by type key.
+#' @param tested Named list of the tested infections of the same keys.
+#' @param totals Named list of the infection counts of the same keys.
+#' @return TRUE where no standing count of the keys all three lists name is
+#'   missing its single number.
+agent_type_fields_printable <- function(with_agent, tested, totals) {
+  absent <- \(v) is.null(v) || length(v) == 0L
+  types <- Reduce(intersect, list(names(with_agent), names(tested),
+                                  names(totals)))
+  types <- types[vapply(types, \(t) !(absent(with_agent[[t]]) ||
+                                      absent(tested[[t]]) ||
+                                      absent(totals[[t]])), logical(1))]
+  # The total decides before the zero-drop: a type stands out as having no
+  # infection only once its own infection count is one number, and only then
+  # do its tested and agent counts enter the clause.
+  for (type in types) {
+    if (!opening_count_printable(totals[[type]])) return(FALSE)
+  }
+  types <- types[vapply(types, \(t) totals[[t]] > 0, logical(1))]
+  for (type in types) {
+    if (!opening_count_printable(tested[[type]]) ||
+        !opening_count_printable(with_agent[[type]])) return(FALSE)
+  }
+  TRUE
+}
+
 #' Format the per-infection-type infectious-agent figures the texts give
 #'
 #' The infectious-agent sections of both reports give, per infection type, the
@@ -1568,11 +1664,11 @@ format_percent_value <- function(number_text, sR) {
 #' share over all types would follow each department's mix of infection types
 #' rather than what the departments test. A type a count is absent for, or one
 #' whose infections stand at none, is absent from the result, and the text then
-#' omits its clause; a count that stands must be one non-missing number, and
-#' stops the render beside the opening whose figures it fills — the setups
-#' call it only where that opening prints. A tested count of 0 leaves the
-#' share among the tested without a denominator, and the clause assembler
-#' takes the form that names no figure for the agent.
+#' omits its clause. The setups call this only once
+#' [agent_type_fields_printable()] has cleared the counts, so no standing
+#' count of a printed type lacks its single number here. A tested count of 0
+#' leaves the share among the tested without a denominator, and the clause
+#' assembler takes the form that names no figure for the agent.
 #'
 #' @param with_agent Named list of the infections with an infectious agent
 #'   recorded, by type key (`bsi`, `hap`, `ssi`).
@@ -1590,20 +1686,7 @@ format_agent_type_fields <- function(with_agent, tested, totals, sR) {
   types <- types[vapply(types, \(t) !(absent(with_agent[[t]]) ||
                                       absent(tested[[t]]) ||
                                       absent(totals[[t]])), logical(1))]
-  # The total is validated before the zero-drop: a type stands out as
-  # having no infection only once its own infection count is one number.
-  for (type in types) {
-    require_opening_count(
-      totals[[type]], sprintf("infections of the %s type", type))
-  }
   types <- types[vapply(types, \(t) totals[[t]] > 0, logical(1))]
-  for (type in types) {
-    require_opening_count(
-      tested[[type]], sprintf("tested infections of the %s type", type))
-    require_opening_count(
-      with_agent[[type]],
-      sprintf("infections with an infectious agent of the %s type", type))
-  }
   fmt_pct <- function(x) {
     mark <- if (!is.null(sR$decimal_mark)) sR$decimal_mark else "."
     format_percent_value(sub(".", mark, sprintf("%.1f", x), fixed = TRUE), sR)
@@ -1781,21 +1864,15 @@ is_count_one <- function(x) length(x) == 1L && !is.na(x) && x == 1
 #'
 #' The same selection in both reports' setups, so the shape lives once: the
 #' text agrees with the count it gives, English taking the plural at zero and
-#' at two or more. The setups reach it only where the opening prints, which
-#' is where the dataset carries the count; a count it does carry that is not
-#' one value, one missing value, or several values has no figure to print:
-#' a report without its primary figure should not go out, so the render
-#' stops naming the count.
+#' at two or more. The setups reach it only once the opening's counts are all
+#' printable, as [opening_count_printable()] reads them; where a standing
+#' count is not one number, the setups leave its figures out with
+#' [opening_omitted()] instead.
 #' @param count The raw severe-infection count, as the dataset stored it.
 #' @param count_text The formatted count, as the dataset resources give it.
 #' @param sR String resources; `nosocomial_severe_infections_clause` gives them.
 #' @return One character string.
 severe_infections_clause <- function(count, count_text, sR) {
-  require_opening_count(count, "severe infections")
-  if (length(count_text) != 1L || is.na(count_text)) {
-    rlang::abort(paste0("The dataset resources carry no single formatted ",
-                        "count of severe infections."))
-  }
   if (is_count_one(count)) {
     interpolate_translation(sR$nosocomial_severe_infections_clause_one,
                             count = count_text)
@@ -1820,6 +1897,12 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' the smaller of the two. The stamp the dataset stores separates the
 #' contracts; a stamp that is missing or does not parse counts as earlier,
 #' so no newer contract is imposed on it.
+#' NEOIPC-PERMANENT(dataset-format): never drop the older branch of this
+#' reading. A stored dataset of 0.0.0.9008 and earlier counts an infection
+#' with any finding row as one with an agent, even rows the catalogue does
+#' not classify, while its agents come from after that join, so its smaller
+#' agents count follows from how it was calculated; a dataset stored before
+#' 0.0.0.9009 outlives every release and keeps rendering its own counts.
 #' @param metadata The dataset's metadata, as the dataset stored it.
 #' @return TRUE where `neoipcr_version` stands 0.0.0.9009 or later, FALSE
 #'   for an older, a missing, or an unparseable stamp.
@@ -1836,59 +1919,23 @@ dataset_agents_invariant_holds <- function(metadata) {
 #' The opening gives the recorded agents and the confirmed infections they
 #' stand in. Each count reads in the singular exactly where it is one: one
 #' confirmed infection stands singular even with several agents, and one
-#' agent stands singular even against several infections. Under the count
-#' contract of neoipcr 0.0.0.9009 and later the agents
-#' count records each confirmed infection under each of the agents it names,
-#' so it cannot fall below the infections count — and where counts of a
-#' dataset standing under that contract contradict it, the render stops
-#' rather than print a sentence contradicting itself. A dataset calculated
-#' before that release guarantees nothing of the kind — see
-#' [dataset_agents_invariant_holds()] — and prints its own counts without
-#' the stop. The setups reach it only where the opening prints, which is
-#' where the dataset carries both counts; a count it does carry that is not
-#' one value has no figure to print, and a report without its primary figure
-#' should not go out.
+#' agent stands singular even against several infections. The setups call
+#' this only once every count behind the opening prints, raw and formatted
+#' alike, and once the dataset's count contract leaves no contradiction
+#' between the agents count and the infections count standing under it; a
+#' dataset whose counts fail either test leaves its figures out with
+#' [opening_omitted()] — see [dataset_agents_invariant_holds()] for the
+#' contract that tells a contradiction from two counts that legitimately
+#' differ.
 #' @param agents The raw count of infectious agents, as the dataset stored it.
 #' @param infections The raw count of infections with an agent, as stored.
 #' @param agents_text The formatted agent count.
 #' @param infections_text The formatted infection count.
 #' @param sR String resources; `infectious_agents_recorded` and its three
 #'   singular forms give them.
-#' @param agents_invariant_holds TRUE where the dataset's count contract
-#'   guarantees that its agents count stands no lower than the infections
-#'   those agents stand in, as [dataset_agents_invariant_holds()] reads it
-#'   from the dataset; FALSE prints counts of a dataset under no such
-#'   contract. The default applies the stop, so a call naming no dataset
-#'   stays fail-closed.
-#' @return One character string.
+#' @return One character string, closed with its own full stop.
 infectious_agents_opening <- function(agents, infections, agents_text,
-                                      infections_text, sR,
-                                      agents_invariant_holds = TRUE) {
-  require_opening_count(agents, "infectious agents")
-  require_opening_count(infections, "infections with an infectious agent")
-  if (length(agents_text) != 1L || is.na(agents_text)) {
-    rlang::abort(paste0("The dataset resources carry no single formatted ",
-                        "count of infectious agents."))
-  }
-  if (length(infections_text) != 1L || is.na(infections_text)) {
-    rlang::abort(paste0("The dataset resources carry no single formatted ",
-                        "count of infections with an infectious agent."))
-  }
-  # NEOIPC-PERMANENT(dataset-format): never remove the passing of datasets
-  # that do not guarantee the invariant. A stored dataset of 0.0.0.9008 and
-  # earlier counts an infection with any finding row as one with an agent,
-  # even rows the catalogue does not classify, while its agents come from
-  # after that join, so its smaller agents count follows from how it was
-  # calculated; without this path such a dataset could no longer be
-  # rendered.
-  if (agents_invariant_holds && agents < infections) {
-    rlang::abort(sprintf(paste0("Fewer infectious agents (%s) were counted ",
-                                "than the infections with an agent (%s) they ",
-                                "stand in; the dataset's two counts ",
-                                "contradict each other."),
-                         format(agents, scientific = FALSE),
-                         format(infections, scientific = FALSE)))
-  }
+                                      infections_text, sR) {
   if (is_count_one(infections)) {
     if (is_count_one(agents)) {
       interpolate_translation(

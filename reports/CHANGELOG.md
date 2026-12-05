@@ -82,8 +82,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   least one stand in a slot of the calculated datasets; a dataset saved before
   the slot ends the sentence at the infections. The opening's introduction
   prints only where the dataset carries a severe-infection count; where the
-  count is there but is not a single number, the render stops rather than
-  prints an opening without its figure.
+  count is there but is not a single number, the opening leaves its figures
+  out and says so rather than the render stopping, and where the dataset's
+  validation summary records a finding the sentence also points at the
+  Validation Report, which names the flagged records and how to correct them.
 - The infectious-agent section of both reports opens with the recorded agents
   and the confirmed infections they stand in, agreeing with both counts, and
   gives, per infection type, the infections with an infectious agent recorded
@@ -94,10 +96,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   leaves its clause out. The section's introduction prints only where the
   dataset carries its counts, so a dataset calculated before the
   infectious-agent columns keeps rendering with that introduction left out;
-  where the introduction prints, a count that is not a single number stops
-  the render, and two counts that contradict each other stop it on a dataset
-  calculated by neoipcr 0.0.0.9009 or later, whose count contract rules them
-  out, while an older dataset prints the counts it holds.
+  where the introduction prints, a count that is not a single number, or two
+  counts that contradict each other on a dataset calculated by neoipcr
+  0.0.0.9009 or later whose count contract rules them out, takes the
+  introduction's figures out in its place with a note naming the counts it
+  withholds and its hint,
+  while an older dataset prints the counts it holds. The opening closes its
+  own sentence now, secondary-infection tail included, so the note can
+  replace the sentence whole. The per-infection-type sentences stand and
+  fall with that opening: where it leaves its figures out they print
+  nothing, and where it prints but the type figures cannot, a sentence of
+  its own says so, the Validation Report hint riding on either where the
+  dataset's validation summary records a finding.
 - The prose of both reports takes its decimal mark from gt's own formatter for
   the report language and territory, the mark the tables print: the comma
   that French, Turkish, Afrikaans, and Ukrainian take and the dot that

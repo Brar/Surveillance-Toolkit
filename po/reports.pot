@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-04 20:00+0100\n"
+"POT-Creation-Date: 2026-12-05 15:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -493,28 +493,34 @@ msgstr ""
 msgid "Surgical Procedures by Category"
 msgstr ""
 
+#. type: Hash Value: infection_type_figures_omitted
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figures by infection type cannot be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
+msgstr ""
+
 #. type: Hash Value: infectious_agents_recorded
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
+msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
 msgstr ""
 
 #. type: Hash Value: infectious_agents_recorded_agents_one
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections"
+msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
 msgstr ""
 
 #. type: Hash Value: infectious_agents_recorded_infections_one
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection"
+msgid "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
 msgstr ""
 
 #. type: Hash Value: infectious_agents_recorded_infections_one_agents_one
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection"
+msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
 msgstr ""
 
 #. type: Hash Value: methods agent_per_infection
@@ -715,6 +721,18 @@ msgstr ""
 msgid "The reference data for this table were calculated under other rate definitions than the department's data, so the two cannot be compared here. The table shows the department's rows only."
 msgstr ""
 
+#. type: Hash Value: opening_counts_omitted
+#: reports/common.yaml:1
+#, no-wrap
+msgid "no figures can be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
+msgstr ""
+
+#. type: Hash Value: opening_counts_validation_hint
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures"
+msgstr ""
+
 #. type: Hash Value: other
 #: reports/common.yaml:1
 #, no-wrap
@@ -737,6 +755,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Above the genus, a row marked n.o.s. counts the infectious agents recorded at its node that no row beneath it counts."
+msgstr ""
+
+#. type: Hash Value: severe_infection_counts_omitted
+#: reports/common.yaml:1
+#, no-wrap
+msgid "no figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
+msgstr ""
+
+#. type: Hash Value: severe_infection_counts_omitted_sentence
+#: reports/common.yaml:1
+#, no-wrap
+msgid "No figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
 msgstr ""
 
 #. type: Hash Value: si
@@ -3559,7 +3589,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_infectious-agents.Rmd:3
 #, markdown-text, no-wrap
-msgid "In your department, `r infectious_agents_recorded`, in the primary infection or a secondary bloodstream infection following it. `r dR$own$agentTypeClauses` The following tables provide detailed information on the distribution of infectious agents and antimicrobial resistance patterns.\n"
+msgid "In your department, `r infectious_agents_recorded` `r dR$own$agentTypeClauses` The following tables provide detailed information on the distribution of infectious agents and antimicrobial resistance patterns.\n"
 msgstr ""
 
 #. type: Plain text
@@ -4239,7 +4269,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:5
 #, markdown-text, no-wrap
-msgid "In total, `r infectious_agents_recorded`, in the primary infection or a secondary bloodstream infection following it. `r dR$agentTypeClauses`\n"
+msgid "In total, `r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""
 
 #. type: Plain text

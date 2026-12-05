@@ -186,7 +186,6 @@ cat(if (ok) "PASS" else paste("FAIL:", paste(langs, got, collapse = " "), "es-MX
             $helpersText | Should -Match 'table_decimal_mark <- function' -Because 'one function takes the gt locale and returns the mark'
             $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?requireNamespace\("gt"' -Because 'the function names gt as absent when it refuses'
             $helpersText | Should -Match 'table_decimal_mark[\s\S]{0,1200}?rlang::abort\(' -Because 'absence or an unknown locale stops the render where no fallback would quietly print the wrong mark'
-            $helpersText | Should -Match 'Fewer infectious agents' -Because 'the selection stops on a stored dataset whose agent count falls below its infection count wherever the caller does not exempt it, so a call naming no dataset stays fail-closed'
             foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
                 Get-ReportSource $file |
                     Should -Match 'options\([^\r\n]*gt\.locale[^\r\n]*locale_gt\)[\s\S]{0,400}?sR <- get_string_resources\(localeObj\)[\s\S]{0,400}?sR\$decimal_mark <- table_decimal_mark\(locale_gt\)' -Because "$file reads the mark once, for the very locale it hands gt"
@@ -216,27 +215,26 @@ cat(if (ok) "PASS" else paste("FAIL:", out$averageSurveillancePeriod, out$number
             $out | Should -MatchExactly '\bPASS\b' -Because 'the decimals the dataset resources format print at the resources'' decimal mark, the dot where the mark is the dot'
         }
 
-        It 'the openings agree with one infection and one agent and stop on counts they cannot print' {
+        It 'the openings agree with one infection and one agent, and the printability rule names their shapes' {
             # The selection may be handed one number, no number, or a missing
-            # value; only the single number one takes the singular. The other
-            # shapes carry no figure to interpolate: a report without its
-            # primary figure should not go out, so the selection stops naming
-            # the count it was handed. The setups reach a selection only where
+            # value; only the single number one takes the singular, and the
+            # shapes without a figure to interpolate never reach the
+            # selection: opening_count_printable reads them where the setups
+            # gate every opening, and a gated opening stands in its place
+            # with the omission note. The setups reach a selection only where
             # the opening prints, which is where the dataset carries a value:
             # this is the shared contract the setups guard by hiding the
-            # opening. The same holds where the stored agent count falls
-            # below the infections the agents stand in — each confirmed
-            # infection is recorded under each of the agents it names, so the
-            # agents count cannot be the smaller of the two.
+            # opening and, for a standing but broken count, by falling back.
             $out = Invoke-RSnippet -Guard @('is_count_one', 'severe_infections_clause',
-                                            'infectious_agents_opening') -Body @'
+                                            'infectious_agents_opening',
+                                            'opening_count_printable') -Body @'
 sR <- list(
   nosocomial_severe_infections_clause = "{count} severe infections were recorded",
   nosocomial_severe_infections_clause_one = "{count} severe infection was recorded",
-  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
-  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
-  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection",
-  infectious_agents_recorded_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections")
+  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.",
+  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.",
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.",
+  infectious_agents_recorded_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.")
 plain <- c(
   as.character(severe_infections_clause(1, "1", sR)),
   as.character(severe_infections_clause(2, "2", sR)),
@@ -244,84 +242,112 @@ plain <- c(
   as.character(infectious_agents_opening(3, 1, "3", "1", sR)),
   as.character(infectious_agents_opening(1, 1, "1", "1", sR)),
   as.character(infectious_agents_opening(3, 2, "3", "2", sR)),
-  as.character(infectious_agents_opening(1, 2, "1", "2", sR,
-                                         agents_invariant_holds = FALSE)))
+  as.character(infectious_agents_opening(1, 2, "1", "2", sR)))
 wanted <- c(
   "1 severe infection was recorded",
   "2 severe infections were recorded",
   "0 severe infections were recorded",
-  "3 infectious agents were recorded in 1 microbiologically confirmed infection",
-  "1 infectious agent was recorded in 1 microbiologically confirmed infection",
-  "3 infectious agents were recorded in 2 microbiologically confirmed infections",
-  "1 infectious agent was recorded in 2 microbiologically confirmed infections")
-stops <- c(
-  tryCatch({ severe_infections_clause(1, character(0), sR); FALSE },
-           error = function(e) grepl("severe infection", conditionMessage(e))),
-  tryCatch({ severe_infections_clause(NULL, character(0), sR); FALSE },
-           error = function(e) grepl("severe infection", conditionMessage(e))),
-  tryCatch({ severe_infections_clause(NA, "NA", sR); FALSE },
-           error = function(e) grepl("severe infection", conditionMessage(e))),
-  tryCatch({ infectious_agents_opening(NULL, 2, character(0), "2", sR); FALSE },
-           error = function(e) grepl("infectious agent", conditionMessage(e))),
-  tryCatch({ infectious_agents_opening(2, NULL, "2", character(0), sR); FALSE },
-           error = function(e) grepl("infection", conditionMessage(e))),
-  tryCatch({ infectious_agents_opening(NA, NA, "NA", "NA", sR); FALSE },
-           error = function(e) grepl("infectious agent", conditionMessage(e))),
-  tryCatch({ infectious_agents_opening(1, 2, "1", "2", sR); FALSE },
-           error = function(e) grepl("Fewer infectious agents", conditionMessage(e))))
-cat(if (identical(plain, wanted) && all(stops)) "PASS"
-    else paste("FAIL:", paste(plain, collapse = " / "), "|", paste(stops, collapse = ",")), "\n")
+  "3 infectious agents were recorded in 1 microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.",
+  "1 infectious agent was recorded in 1 microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.",
+  "3 infectious agents were recorded in 2 microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.",
+  "1 infectious agent was recorded in 2 microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.")
+read <- vapply(list(1L, 0, "3", NA, NA_character_, NULL, character(0), c(3L, 2L)),
+               opening_count_printable, logical(1))
+cat(if (identical(plain, wanted) && identical(unname(read),
+        c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))) "PASS"
+    else paste("FAIL:", paste(plain, collapse = " / "), "|", paste(read, collapse = ",")), "\n")
 '@
-            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one and the selections stop on a count they were handed that is not one number, naming it'
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the openings agree with the count of one, and the printability rule admits exactly one standing non-missing value, raw or formatted, and refuses the missing, the empty, and the several'
         }
 
-        It 'the opening prints the stored counts of an older dataset and stops on a newer one' {
-            # The contradiction stop belongs to the count contract of neoipcr
-            # 0.0.0.9009 and later, which counts an infection with an agent
-            # only through the catalogue and so cannot carry fewer agents than
-            # the infections they stand in. Older stored datasets counted the
-            # infections before that join, and one naming only codes the
-            # catalogue lacks stands in the infections alone: their render
-            # prints the counts the dataset holds, while every other check
-            # on the counts stands for them as for any dataset. A dataset
-            # whose stamp is missing or does not parse counts as older,
-            # never newer.
+        It 'the older count contract prints its stored counts against the invariant' {
+            # The agents-below-infections contradiction belongs to the count
+            # contract of neoipcr 0.0.0.9009 and later, which counts an
+            # infection with an agent only through the catalogue and so
+            # cannot carry fewer agents than the infections they stand in.
+            # Older stored datasets counted the infections before that join,
+            # and one naming only codes the catalogue lacks stands in the
+            # infections alone: their opening prints the counts the dataset
+            # holds, while every other check on the counts stands for them as
+            # for any dataset. A dataset whose stamp is missing or does not
+            # parse counts as older, never newer. The setups' fallback reads
+            # the contradiction only under this contract, pinned textually
+            # where the contract is carried to the openings.
             $out = Invoke-RSnippet -Guard @('is_count_one', 'interpolate_translation',
                                             'infectious_agents_opening',
                                             'dataset_agents_invariant_holds') -Body @'
 sR <- list(
-  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections",
-  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection",
-  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection")
-legacy <- as.character(infectious_agents_opening(
-  2, 3, "2", "3", sR,
-  agents_invariant_holds = dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9008"))))
-rework_stops <- tryCatch({
-  infectious_agents_opening(
-    2, 3, "2", "3", sR,
-    agents_invariant_holds = dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9009")))
-  FALSE
-}, error = function(e) grepl("Fewer infectious agents", conditionMessage(e)))
-unmarked <- as.character(infectious_agents_opening(
-  2, 3, "2", "3", sR,
-  agents_invariant_holds = dataset_agents_invariant_holds(list())))
-older_stops <- tryCatch({
-  infectious_agents_opening(NULL, 2, character(0), "2", sR,
-                            agents_invariant_holds = FALSE)
-  FALSE
-}, error = function(e) grepl("infectious agent", conditionMessage(e)))
+  infectious_agents_recorded = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.",
+  infectious_agents_recorded_infections_one = "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.",
+  infectious_agents_recorded_infections_one_agents_one = "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it.")
+legacy <- as.character(infectious_agents_opening(2, 3, "2", "3", sR))
 older_shapes <- identical(dataset_agents_invariant_holds(list()), FALSE) &&
                 identical(dataset_agents_invariant_holds(list(neoipcr_version = NA)), FALSE) &&
                 identical(dataset_agents_invariant_holds(list(neoipcr_version = "n/a")), FALSE)
-newer_stamps <- dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9100")) &&
+newer_stamps <- dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9009")) &&
+                dataset_agents_invariant_holds(list(neoipcr_version = "0.0.0.9100")) &&
                 dataset_agents_invariant_holds(list(neoipcr_version = "1.2.3"))
-cat(if (identical(legacy, "2 infectious agents were recorded in 3 microbiologically confirmed infections") &&
-         rework_stops &&
-         identical(unmarked, "2 infectious agents were recorded in 3 microbiologically confirmed infections") &&
-         older_stops && older_shapes && newer_stamps) "PASS"
-    else paste("FAIL:", legacy, rework_stops, unmarked, older_stops, older_shapes, newer_stamps), "\n")
+cat(if (identical(legacy, "2 infectious agents were recorded in 3 microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it.") &&
+         older_shapes && newer_stamps) "PASS"
+    else paste("FAIL:", legacy, older_shapes, newer_stamps), "\n")
 '@
-            $out | Should -MatchExactly '\bPASS\b' -Because 'a stored dataset of 0.0.0.9008 or earlier prints its counts where they contradict the newer contract, a dataset of 0.0.0.9009 or later stops on the same counts, and a missing or unparseable stamp counts as earlier'
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the opening prints the counts of any stored dataset, the classification tells the older contract from the newer one, and a missing or unparseable stamp counts as earlier'
+        }
+
+        It 'the omission note carries its hint only on a validation finding' {
+            # The report never stops on a disagreement its data can produce:
+            # the openings fall back to one composed note in four forms —
+            # the clause form for the nosocomial opening the static prose
+            # closes, the sentence form for the reference comparison holding
+            # a whole sentence, the opening form for the infectious-agent
+            # opening a lead-in stands before, and the types form for that
+            # section's per-infection-type clause block. The clause and
+            # sentence forms read the severe-infection pair, the opening and
+            # types forms the infectious-agent keys, each closed as its slot
+            # needs. The Validation Report hint rides only where the
+            # dataset's validation summary records a removed or a warned
+            # record — a dataset rendered without a validation pass or
+            # stored before the slot existed gets the bare note, and a record
+            # exempted from the one rule that names it stays in the dataset,
+            # nothing flagged about it.
+            $out = Invoke-RSnippet -Guard @('opening_omitted',
+                                            'validation_summary_has_findings') -Body @'
+sR <- list(
+  opening_counts_omitted = "AG",
+  severe_infection_counts_omitted = "SV",
+  severe_infection_counts_omitted_sentence = "SS",
+  infection_type_figures_omitted = "TP",
+  opening_counts_validation_hint = "HI")
+forms <- c(
+  opening_omitted(sR, FALSE, "clause"),
+  opening_omitted(sR, TRUE, "clause"),
+  opening_omitted(sR, FALSE, "opening"),
+  opening_omitted(sR, TRUE, "opening"),
+  opening_omitted(sR, FALSE, "sentence"),
+  opening_omitted(sR, TRUE, "sentence"),
+  opening_omitted(sR, FALSE, "types"),
+  opening_omitted(sR, TRUE, "types"))
+wanted <- c("SV", "SV. HI", "AG.", "AG. HI.",
+            "SS.", "SS. HI.", "TP.", "TP. HI.")
+refused <- tryCatch({ opening_omitted(sR, FALSE, "clause "
+                                      ); FALSE },
+                    error = function(e) TRUE)
+sum_row <- function(removed, warned, exempted = 0L) data.frame(
+  rule_id = c(7L, NA_integer_), n_removed = removed, n_exempted = exempted,
+  n_warned = warned, stringsAsFactors = FALSE)
+read <- c(
+  validation_summary_has_findings(NULL),
+  validation_summary_has_findings(data.frame()),
+  validation_summary_has_findings(sum_row(1L, 0L)),
+  validation_summary_has_findings(sum_row(0L, 1L)),
+  validation_summary_has_findings(sum_row(0L, 0L, 3L)),
+  validation_summary_has_findings(sum_row(NA_integer_, 0L)),
+  validation_summary_has_findings(data.frame(rule_id = 7L)))
+cat(if (identical(forms, wanted) && refused &&
+         identical(unname(read), c(FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE))) "PASS"
+    else paste("FAIL:", paste(forms, collapse = " / "), paste(read, collapse = ",")), "\n")
+'@
+            $out | Should -MatchExactly '\bPASS\b' -Because 'the note composes in its four forms with and without the hint, an unknown form is refused, and the hint condition reads exactly a removed or a warned record — not an exempted one, not a missing count, and not a dataset the pass did not run'
         }
 
         It 'interpolate_translation refuses a template the layer does not carry' {
@@ -404,11 +430,11 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # The reference infection figure and the patients clause stand on
             # their own guards: a stored reference dataset without the slot
             # still has the figure, and only the clause leaves.
-            $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence stops only where the nosocomial opening block prints'
+            $text | Should -Match 'reference_comparison_printable <-\s*\r?\n\s*opening_count_printable\(ref_counts\$n_severe_infections\)' -Because 'the sentence reads every count it prints for one standing value before it builds the clause forms'
+            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,120}?paste0\(" ", opening_omitted\(sR, opening_flags_records_ref, "sentence"\)\)' -Because 'a reference count that stands but is not one number puts the omission note in the sentence, with the hint read from the reference dataset'
+            $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence is written only where the nosocomial opening block prints'
             $text | Should -Match 'length\(ref_counts\$n_severe_infections\) > 0L' -Because 'the reference sentence guards only the infection count'
-            $text | Should -Match 'severe infections in the reference data' -Because 'a reference infection count that stands is held to one number where the sentence prints'
             $text | Should -Match 'length\(ref_counts\$n_patients_with_severe_infection\) == 0L' -Because 'the patients clause alone leaves where the reference dataset lacks the slot'
-            $text | Should -Match 'reference patients with a severe infection' -Because 'a reference patients count that stands is held to one number where the clause prints'
             $sR = Get-EnglishStringLayer 'Partner-Report/content/_sR.yaml'
             $sR.nosocomial_reference_infections | Should -Not -Match 'patient' -Because 'the reference sentence itself carries no patient figure'
             (Get-StringPlaceholders $sR.nosocomial_reference_infections) |
@@ -517,13 +543,15 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
         }
 
         It 'both setups carry the stored count contract to the opening' {
-            # The contradiction stop reads the dataset's own stamp: each
-            # setup classifies the metadata its counts were calculated with
-            # and hands the result to the shared selection, which applies the
-            # stop only where the contract guarantees it.
+            # The contract's test reads the dataset's own stamp: each setup
+            # classifies the metadata its counts were calculated with and
+            # applies it at the infectious opening's fallback, where the
+            # agents-below-infections comparison carries force. The shared
+            # selection takes no verdict from a caller at all: the check
+            # stands in the setups, so no call can silently acquire it.
             $helpersText = Get-ReportSource 'common/helpers.R'
             $helpersText | Should -Match 'dataset_agents_invariant_holds <- function\(' -Because 'the classification of the stored stamp lives in the shared helpers, where both setups reach it'
-            $helpersText | Should -Match 'agents_invariant_holds = TRUE' -Because 'the shared selection applies the stop by default, so a call that names no dataset stays fail-closed'
+            $helpersText | Should -Not -Match 'agents_invariant_holds\s*=' -Because 'the shared selection reads no stored-contract verdict, so no call can quietly take an unconditional check of its own'
             foreach ($file in 'Reference-Report/_setup.qmd', 'Partner-Report/_setup.qmd') {
                 $text = Get-ReportSource $file
                 if ($file -like 'Reference*') {
@@ -531,21 +559,34 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 } else {
                     $text | Should -Match 'dataset_agents_invariant_holds\(\s*benchmark_data\$metadata\$own\s*\)' -Because "$file classifies the metadata of the dataset whose counts the opening prints"
                 }
-                $text | Should -Match 'infectious_agents_opening\([\s\S]{0,300}agents_invariant_holds\s*=\s*agents_invariant_holds\b' -Because "$file hands the shared selection the contract it read from the dataset, never a hard-coded verdict"
+                $text | Should -Match '!\(agents_invariant_holds &&\s*\w+\$n_infectious_agents <\s*\w+\$n_infections_with_agent\)' -Because "$file applies the contract it read from the dataset to the opening's own comparison, in the fallback, never a hard-coded verdict"
             }
         }
 
-        It 'each selector stops only where its opening prints' {
+        It 'each opening prints its figures only where the dataset allows them' {
             # A stored dataset predating the agents columns keeps rendering
             # with the infectious-agent opening hidden, as the markers marked
-            # NEOIPC-PERMANENT(dataset-format) promise; where an opening is
-            # shown, a missing or contradictory count still stops the render.
-            # Each opening therefore has a flag of its own — printed where the
-            # visibility params ask for it and the dataset carries its counts
-            # — computed before the selectors, gating both the selector call
-            # and the content block that prints the opening.
+            # NEOIPC-PERMANENT(dataset-format) promise; where the opening is
+            # shown, a standing count that is not one number, or a pair of
+            # counts the dataset's own contract says cannot differ yet do,
+            # falls the opening back to the composed omission note with its
+            # hint. Each opening therefore stands under two flags, computed
+            # before the selectors: a visibility flag, printed where the
+            # visibility params ask for the opening and the dataset carries
+            # its counts, gating the content block and every read behind it,
+            # and a printability flag, gating the selector call and the note
+            # that takes the figures' place.
             foreach ($setup in 'Partner-Report/_setup.qmd', 'Reference-Report/_setup.qmd') {
                 $text = Get-ReportSource $setup
+                # The Partner Report reads a per-dataset flag (own vs reference
+                # summary); the Reference Report has one dataset and one bare
+                # flag. Pin each file's real spelling so a rename to the other
+                # file's flag cannot slip past a shared optional group.
+                if ($setup -like 'Partner*') {
+                    $flagName = 'opening_flags_records_own'
+                } else {
+                    $flagName = 'opening_flags_records'
+                }
                 $text | Should -Match 'show_nosocomial_opening <- params\$includeIntroductionTexts &&' -Because "$setup computes the nosocomial opening's flag from the introduction-texts param before selecting its clause"
                 $text | Should -Match 'show_infectious_opening <- params\$includeIntroductionTexts &&' -Because "$setup computes the infectious-agent opening's flag from the introduction-texts param before selecting its opening"
                 $text | Should -Match 'show_nosocomial_opening <- params\$includeIntroductionTexts &&\s*\n\s+show_section_nosocomial' -Because "$setup hides the nosocomial opening together with its section"
@@ -557,14 +598,21 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                     $text | Should -Match 'is\.null\(reference_data\$infectious_agent_detection_rate_per_agent_table\)' -Because "$setup guards the agent-table read against a stored dataset that lacks the table"
                     $text | Should -Match 'is\.null\(reference_data\$infectious_agent_detection_rate_per_inf_type_table\)' -Because "$setup guards the infections-with-an-agent read the same way"
                 }
-                # The flag tests a value the dataset carries, not a NULL: a
-                # filter that matches no row pulls a length-zero vector, so a
-                # !is.null test would let the selector abort all the same.
+                # The visibility flag tests a value the dataset carries, not a
+                # NULL: a filter that matches no row pulls a length-zero
+                # vector, which the printability rule refuses — one standing
+                # value it is not — so a length-zero pull routes to the
+                # omission note; the >= 1L test hides the opening at absence
+                # instead, before any fallback.
                 $text | Should -Match 'length\(\w+\$n_severe_infections\) >= 1L' -Because "$setup reads an absent severe-infection count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'length\(\w+\$n_infectious_agents\) >= 1L' -Because "$setup reads an absent agent count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'length\(\w+\$n_infections_with_agent\) >= 1L' -Because "$setup reads an absent infections-with-an-agent count as no value, including the length-zero pull of a table without the row"
-                $text | Should -Match 'if \(show_nosocomial_opening\)\s*\n\s+severe_infections_clause\(' -Because "$setup runs the severe-infections selector in the shown branch, not its negation or its else arm"
-                $text | Should -Match 'if \(show_infectious_opening\)\s*\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector in the shown branch, not its negation or its else arm"
+                $text | Should -Match 'if \(!show_nosocomial_opening\) "" else\s*\r?\n\s+if \(nosocomial_opening_printable\)\s*\r?\n\s+severe_infections_clause\(' -Because "$setup runs the severe-infections selector only in the shown branch under its printability flag"
+                $text | Should -Match 'if \(!show_infectious_opening\) "" else\s*\r?\n\s+if \(infectious_opening_printable\)\s*\r?\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector only in the shown branch under its printability flag"
+                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "clause"\)') -Because "$setup puts the clause-form note in the severe opening's place where its standing counts cannot be printed"
+                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the content file's lead-in stands before the slot, so a capital sentence would read wrong after the comma"
+                $text | Should -Match 'infectious_opening_clauses <- if \(!show_infectious_opening \|\|\s+!infectious_opening_printable\) "" else' -Because "$setup prints the per-type clause block only where the opening itself prints: a note already standing in the opening's place says the figures are missing, and the block would only repeat it"
+                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "types"\)') -Because "$setup puts the per-type figures' own sentence in the clause block's place where an opening that prints loses its type counts"
                 $flagIndex = $text.IndexOf('show_section_infectious  <-')
                 $selectorIndex = $text.IndexOf('severe_infections_clause(')
                 $flagIndex | Should -BeGreaterOr 0 -Because "$setup keeps the aligned section-flag block the opening flags read"
@@ -626,8 +674,51 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             foreach ($file in 'Reference-Report/content/_infectious_agents.Rmd',
                               'Partner-Report/content/_infectious-agents.Rmd') {
                 $text = Get-ReportSource $file
-                $text | Should -Match '`r infectious_agents_recorded`' -Because "$file prints the count-agreeing infectious-agent opening"
+                $text | Should -Match '`r infectious_agents_recorded` `r dR(\$own)?\$agentTypeClauses`' -Because "$file prints the count-agreeing infectious-agent opening and its per-type clauses as one pair of slots"
+                $text | Should -Not -Match 'primary infection or a secondary' -Because "$file carries no static tail for the opening: the note must be able to replace the whole sentence, so its closing prose belongs to the translatable keys"
             }
+            $common = Get-EnglishStringLayer 'common.yaml'
+            foreach ($key in 'infectious_agents_recorded',
+                             'infectious_agents_recorded_infections_one',
+                             'infectious_agents_recorded_infections_one_agents_one',
+                             'infectious_agents_recorded_agents_one') {
+                $common.$key |
+                    Should -Match ', in the primary infection or a secondary bloodstream infection following it\.$' -Because "$key now closes its own sentence, which the fallback replaces whole"
+            }
+            foreach ($key in 'opening_counts_omitted',
+                             'severe_infection_counts_omitted',
+                             'severe_infection_counts_omitted_sentence',
+                             'opening_counts_validation_hint',
+                             'infection_type_figures_omitted') {
+                # A $null from a deleted key matches nothing, so absence must
+                # fail here: the R tests compose their expectations from the
+                # same keys and would stay green while a render printed a
+                # bare period.
+                $common.$key |
+                    Should -Not -BeNullOrEmpty -Because "common.yaml carries $key, which the composition reads"
+            }
+            $common.opening_counts_omitted |
+                Should -BeExactly 'no figures can be given, because the dataset''s counts of infectious agents are incomplete or inconsistent' -Because 'the infectious-agent opening keeps the decided lower-case wording, so it reads right after the lead-in comma'
+            $common.opening_counts_omitted |
+                Should -Not -Match '\.$' -Because 'the opening-form note is closed by the code, which also joins the hint with its own full stop'
+            $common.severe_infection_counts_omitted |
+                Should -BeExactly 'no figures can be given, because the dataset''s counts of severe infections are incomplete or inconsistent' -Because 'the nosocomial opening names the figures its own sentence withholds'
+            $common.severe_infection_counts_omitted |
+                Should -Not -Match '\.$' -Because 'the clause-form note ends open, the static prose closes it'
+            $common.severe_infection_counts_omitted_sentence |
+                Should -BeExactly 'No figures can be given, because the dataset''s counts of severe infections are incomplete or inconsistent' -Because 'the reference comparison holds a whole sentence and opens it in the capital form'
+            $common.severe_infection_counts_omitted_sentence |
+                Should -Not -Match '\.$' -Because 'the sentence-form note is closed by the code, which also joins the hint with its own full stop'
+            $common.opening_counts_validation_hint |
+                Should -BeExactly 'Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures' -Because 'the hint is the translator-facing pointer to the Validation Report, so its decided wording stands pinned like the note wordings'
+            $common.opening_counts_validation_hint |
+                Should -Not -Match '\.$' -Because 'the hint carries no closing full stop, which the composition adds with the sentence'
+            $common.infection_type_figures_omitted |
+                Should -BeExactly 'The figures by infection type cannot be given, because the dataset''s counts of infectious agents are incomplete or inconsistent' -Because 'the clause block says with its own decided sentence which figures are missing'
+            $common.infection_type_figures_omitted |
+                Should -Not -Match '\.$' -Because 'the block-form note is closed by the code, which also joins the hint with its own full stop'
+            Get-ReportSource 'common.yaml' |
+                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'the capital infectious-agent note lost its only reader when the comparison moved to the severe pair, and a string left in the catalogues teaches translators a form the reports no longer print'
         }
     }
 
@@ -687,10 +778,17 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                              'infectious_agents_recorded',
                              'infectious_agents_recorded_infections_one',
                              'infectious_agents_recorded_infections_one_agents_one',
-                             'infectious_agents_recorded_agents_one') {
+                             'infectious_agents_recorded_agents_one',
+                             'opening_counts_omitted',
+                             'severe_infection_counts_omitted',
+                             'severe_infection_counts_omitted_sentence',
+                             'opening_counts_validation_hint',
+                             'infection_type_figures_omitted') {
                 $commonLine[0] |
                     Should -Match ([regex]::Escape($key) + '(?![a-z0-9_-])') -Because "the common.yaml keys list extracts $key"
             }
+            $commonLine[0] |
+                Should -Not -Match 'opening_counts_omitted_sentence' -Because 'the retired key stays out of the extraction list'
             foreach ($key in 'nosocomial_reference_infections', 'nosocomial_reference_infections_one') {
                 $partnerLine[0] |
                     Should -Match ([regex]::Escape($key) + '(?![a-z0-9_])') -Because "the Partner Report's keys list extracts $key"

@@ -46,24 +46,23 @@ agent-type-clauses:
   ssi_alone_total_one_tested_one: "Of the {total} SSI, {tested} ({tested_share}) was tested, and the test recorded one in {count} ({share})"
   ssi_alone_not_tested: "Of the {total} SSIs, {tested} ({tested_share}) were tested"
   ssi_alone_total_one_not_tested: "Of the {total} SSI, {tested} ({tested_share}) were tested"
-# The counts opening the infectious-agent section of the Partner and Reference
-# Reports.
+# The whole sentence opening the infectious-agent section of the Partner and
+# Reference Reports; the openings introduce it with the words standing before
+# this text ("In your department," / "In total,") and each form closes its own
+# sentence.
 # Translators: the count {agent_count} is the infectious agents recorded and
 # {infection_count} the microbiologically confirmed infections they were
-# recorded in; the openings add the words standing before this text ("In your
-# department," / "In total,") and the words after it (", in the primary
-# infection or a secondary bloodstream infection following it."). The code
-# selects the form, each count standing in the singular exactly where it is
-# one: _infections_one agrees with one confirmed infection, _agents_one with
-# one agent, and _infections_one_agents_one with one of both. From neoipcr
-# 0.0.0.9009 the agents count records each confirmed infection under each of
-# the agents it names, so it never falls below the infection count and
-# _agents_one does not arise; an older stored dataset can print such counts.
-# English takes the plural at zero.
-infectious_agents_recorded: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections"
-infectious_agents_recorded_agents_one: "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections"
-infectious_agents_recorded_infections_one: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection"
-infectious_agents_recorded_infections_one_agents_one: "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection"
+# recorded in. The code selects the form, each count standing in the singular
+# exactly where it is one: _infections_one agrees with one confirmed infection,
+# _agents_one with one agent, and _infections_one_agents_one with one of both.
+# From neoipcr 0.0.0.9009 the agents count records each confirmed infection
+# under each of the agents it names, so it never falls below the infection
+# count and _agents_one does not arise; an older stored dataset can print such
+# counts. English takes the plural at zero.
+infectious_agents_recorded: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
+infectious_agents_recorded_agents_one: "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infections, in the primary infection or a secondary bloodstream infection following it."
+infectious_agents_recorded_infections_one: "{agent_count} infectious agents were recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
+infectious_agents_recorded_infections_one_agents_one: "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
 carbr_label: "Carbapenem resistance (CARBR)"
 colr_label: "Colistin resistance (COLR)"
 countryNames:
@@ -172,6 +171,34 @@ nosocomial_patients_clause_one: ", and {infected_count} of {patient_count} patie
 # at zero.
 nosocomial_severe_infections_clause: "{count} severe infections were recorded"
 nosocomial_severe_infections_clause_one: "{count} severe infection was recorded"
+# The note standing in an opening where the dataset's own counts no longer
+# support the figures it gives. Each note names what its sentence withholds:
+# the two keys here are the infectious-agent section's, one for its opening
+# slot and one for its per-infection-type clause block, and the severe-
+# infection pair below them serves the nosocomial opening of both reports
+# and the reference comparison of the Partner Report. The report never stops
+# on a disagreement; the opening leaves its figures out and says so.
+# Translators: these keys say that the counts of what they name are
+# incomplete or inconsistent in the dataset and that the figures they back
+# are therefore not printed. None carries a final full stop: the prose closes
+# the clause shape, and the code closes the shapes it selects as sentences.
+opening_counts_omitted: "no figures can be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
+infection_type_figures_omitted: "The figures by infection type cannot be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
+# Translators: the opening's lead-in ("In your department," / "Overall,") may
+# stand before the first key, which then reads as the clause the sentence
+# goes on with; the second key fills a slot holding a whole sentence, the
+# Partner Report's comparison with the reference dataset.
+severe_infection_counts_omitted: "no figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
+severe_infection_counts_omitted_sentence: "No figures can be given, because the dataset's counts of severe infections are incomplete or inconsistent"
+# The hint riding the note where the dataset's validation summary records any
+# finding: the records behind the disagreement are in the dataset, and the
+# Validation Report names them and how to correct them.
+# Translators: "Validation Report" is the name of the NeoIPC report built from
+# the same dataset; building one means generating it, in the reporting service
+# or with the toolkit. The key carries no final full stop: where the code
+# joins the hint to a note it closes, the code closes the hint too, and where
+# the note stands open, the static prose closes it.
+opening_counts_validation_hint: "Build a Validation Report; it names the records behind the flagged data and how to correct them, and correcting what it reports restores these figures"
 nos_footnote: "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate

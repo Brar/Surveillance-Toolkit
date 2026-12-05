@@ -1,43 +1,43 @@
 # One rule for every count the openings print: a count the dataset does not
 # carry is absent and leaves its clause out; a count it does carry must be
-# one non-missing number wherever its clause prints, and the render stops
-# where a figure the opening names would have no value. The tests evaluate
-# the setups' own assignments, so a malformed count stops only in a render
-# that prints the opening, and an absent slot still leaves its clause out.
+# one non-missing number wherever its clause prints. A standing count that
+# is not one number never stops the render: the opening it backs leaves its
+# figures out and says so with the shared note, which carries the hint
+# pointing at the Validation Report where the dataset's validation summary
+# records a finding. The tests evaluate the setups' own assignments, so a
+# malformed count falls back only in a render that prints the opening, and
+# an absent slot still leaves its clause out without a note.
 
-test_that("the per-type fields stop on a present count that is not one number", {
+test_that("the per-type printability rule reads the counts the clause block prints", {
   local((function() {
     leaked <- c("sR")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
-    # The tested count of NA would divide the share by it.
-    expect_error(
-      format_agent_type_fields(list(bsi = 40L), list(bsi = NA_real_),
-                               list(bsi = 100L), sR),
-      "no single count")
-    # The agent count of NA would print as a figure of NA.
-    expect_error(
-      format_agent_type_fields(list(bsi = NA_real_), list(bsi = 95L),
-                               list(bsi = 100L), sR),
-      "no single count")
-    # The total of NA stops too: the type stands in the table with a broken
-    # count, and only a type the table does not carry is absent from it.
-    expect_error(
-      format_agent_type_fields(list(bsi = 40L), list(bsi = 95L),
-                               list(bsi = NA_real_), sR),
-      "no single count")
+    # A standing tested count of NA would divide the share by it, and an
+    # agent count of NA would print as a figure of NA: the block's rule
+    # refuses both where the block prints.
+    expect_false(agent_type_fields_printable(list(bsi = 40L), list(bsi = NA_real_),
+                                             list(bsi = 100L)))
+    expect_false(agent_type_fields_printable(list(bsi = NA_real_), list(bsi = 95L),
+                                             list(bsi = 100L)))
+    # The total of NA keeps the block too: the type stands in the table with
+    # a broken count, and only a type the table does not carry is absent
+    # from it.
+    expect_false(agent_type_fields_printable(list(bsi = 40L), list(bsi = 95L),
+                                             list(bsi = NA_real_)))
     # Two counts for one type are not one count either.
-    expect_error(
-      format_agent_type_fields(list(bsi = c(40L, 2L)), list(bsi = 95L),
-                               list(bsi = 100L), sR),
-      "no single count")
+    expect_false(agent_type_fields_printable(list(bsi = c(40L, 2L)), list(bsi = 95L),
+                                             list(bsi = 100L)))
     # A count the table lacks leaves the type out, its clause with it, and
-    # a type without any infection keeps its clause out whatever the other
-    # counts hold: neither count reaches a printed figure.
-    expect_null(format_agent_type_fields(list(bsi = NULL), list(bsi = 95L),
-                                         list(bsi = 100L), sR)$bsi)
-    expect_null(format_agent_type_fields(list(bsi = 0L), list(bsi = NA_real_),
-                                         list(bsi = 0L), sR)$bsi)
+    # without a check: neither count reaches a printed figure. A type whose
+    # infections stand at none keeps its clause out whatever else its counts
+    # hold, but only once its own total shows it is one number.
+    expect_true(agent_type_fields_printable(list(bsi = NULL), list(bsi = 95L),
+                                            list(bsi = 100L)))
+    expect_true(agent_type_fields_printable(list(bsi = 0L), list(bsi = NA_real_),
+                                            list(bsi = 0L)))
+    expect_false(agent_type_fields_printable(list(bsi = 0L), list(bsi = NA_real_),
+                                             list(bsi = NA_real_)))
     # Sound counts still format: 40 of 95 tested infections, 95 of 100.
     # English closes the percent sign up: the spacing is the language's,
     # held in the percent resource rather than assembled at the number.
@@ -50,72 +50,146 @@ test_that("the per-type fields stop on a present count that is not one number", 
 
 test_that("the Reference patients clause follows the opening-count rule", {
   local((function() {
-    leaked <- c("dR", "params", "ref_counts", "sR", "show_section_nosocomial",
-                "show_nosocomial_opening", "nosocomial_patients_clause")
+    leaked <- c("dR", "params", "ref_counts", "reference_data", "sR",
+                "show_section_nosocomial", "show_nosocomial_opening",
+                "opening_flags_records", "nosocomial_opening_printable",
+                "nosocomial_severe_infections_clause",
+                "nosocomial_patients_clause")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
                     includeIncidenceDensityTable = TRUE)
+    reference_data <<- list()
     # Sound counts fill the clause: three of ten patients.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(numberOfPatients = "10",
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
                 numberOfPatientsWithSevereInfection = "3")
     setup_definition("Reference-Report", "show_section_nosocomial")
     setup_definition("Reference-Report", "show_nosocomial_opening")
     expect_true(show_nosocomial_opening)
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_false(opening_flags_records)
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"),
                      interpolate_translation(sR$nosocomial_patients_clause,
                                              infected_count = "3",
                                              patient_count = "10"))
+    # A standing count that is not one number takes the opening's figures
+    # out with the note, and the clause it would have filled stays empty.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
-    dR <<- list(numberOfPatients = "10",
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
                 numberOfPatientsWithSevereInfection = "NA")
-    expect_error(setup_definition("Reference-Report",
-                                 "nosocomial_patients_clause"),
-                 "no single count")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    expect_identical(setup_definition("Reference-Report",
+                                       "nosocomial_severe_infections_clause"),
+                     opening_omitted(sR, opening_flags_records, "clause"))
+    # The note names the figures its sentence withholds: the severe
+    # infections the opening was about to count, not another section's.
+    expect_match(setup_definition("Reference-Report",
+                                  "nosocomial_severe_infections_clause"),
+                 "counts of severe infections", fixed = TRUE)
+    expect_identical(setup_definition("Reference-Report",
+                                      "nosocomial_patients_clause"), "")
     # A two-element count is not one number either.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = c(3L, 2L))
-    dR <<- list(numberOfPatients = "10",
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
                 numberOfPatientsWithSevereInfection = "3 2")
-    expect_error(setup_definition("Reference-Report",
-                                 "nosocomial_patients_clause"),
-                 "no single count")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
     # The patient count follows the same rule as the patients it names.
     ref_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(numberOfPatients = "NA",
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "NA",
                 numberOfPatientsWithSevereInfection = "3")
-    expect_error(setup_definition("Reference-Report",
-                                 "nosocomial_patients_clause"),
-                 "no single count")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    # The rule reads the formatted figure of the severe infections too: a
+    # raw count that stands at one number still cannot print when the
+    # dataset resources carry no single value for it.
+    ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(numberOfSevereInfections = NA_character_,
+                numberOfPatients = "10",
+                numberOfPatientsWithSevereInfection = "3")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    expect_identical(setup_definition("Reference-Report",
+                                      "nosocomial_severe_infections_clause"),
+                     opening_omitted(sR, opening_flags_records, "clause"))
     # The slot the dataset lacks leaves the clause out where the opening
-    # prints.
+    # prints, and the opening prints its figures: an absent count is no
+    # disagreement to say anything about.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NULL)
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
+    expect_identical(setup_definition("Reference-Report",
+                                      "nosocomial_severe_infections_clause"),
+                     severe_infections_clause(5L, "5", sR))
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"), "")
     # An absent patient denominator leaves the clause out too: the count of
     # patients with a severe infection has no patients to stand among.
     ref_counts <<- list(n_patients = NULL, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
+    dR <<- list(numberOfSevereInfections = "5",
+                numberOfPatientsWithSevereInfection = "3")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"), "")
     # A slot carrying no value at all is absent in the same way: it holds
     # nothing the clause could print, and the opening leaves it out.
     ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = integer(0))
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"), "")
-    # A render that keeps the opening out stops on none of these counts.
+    # The hint rides only where the dataset's validation summary records a
+    # finding: the same broken count gets the note with the pointer to the
+    # Validation Report when a rule warned a record, and the bare note for
+    # a dataset the pass did not run.
+    ref_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = NA_integer_)
+    dR <<- list(numberOfSevereInfections = "5", numberOfPatients = "10",
+                numberOfPatientsWithSevereInfection = "NA")
+    setup_definition("Reference-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    reference_data <<- list(validationSummary = data.frame(
+      rule_id = 7L, n_removed = 0L, n_exempted = 0L, n_warned = 2L,
+      stringsAsFactors = FALSE))
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_true(opening_flags_records)
+    expect_identical(setup_definition("Reference-Report",
+                                      "nosocomial_severe_infections_clause"),
+                     paste0(sR$severe_infection_counts_omitted, ". ",
+                            sR$opening_counts_validation_hint))
+    reference_data <<- list(validationSummary = data.frame(
+      rule_id = integer(), n_removed = integer(), n_exempted = integer(),
+      n_warned = integer(), stringsAsFactors = FALSE))
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_false(opening_flags_records)
+    expect_identical(setup_definition("Reference-Report",
+                                       "nosocomial_severe_infections_clause"),
+                     sR$severe_infection_counts_omitted)
+    # A render that keeps the opening out falls back on none of these
+    # counts: its introduction block stands empty, note included.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     ref_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
     setup_definition("Reference-Report", "show_nosocomial_opening")
     expect_false(show_nosocomial_opening)
+    expect_identical(setup_definition("Reference-Report",
+                                      "nosocomial_severe_infections_clause"), "")
     expect_identical(setup_definition("Reference-Report",
                                       "nosocomial_patients_clause"), "")
   })())
@@ -123,20 +197,29 @@ test_that("the Reference patients clause follows the opening-count rule", {
 
 test_that("the Partner patients clause follows the opening-count rule", {
   local((function() {
-    leaked <- c("dR", "params", "own_counts", "sR", "show_section_nosocomial",
-                "show_nosocomial_opening", "nosocomial_patients_clause")
+    leaked <- c("dR", "params", "benchmark_data", "own_counts", "sR",
+                "show_section_nosocomial", "show_nosocomial_opening",
+                "opening_flags_records_own", "nosocomial_opening_printable",
+                "nosocomial_severe_infections_clause",
+                "nosocomial_patients_clause")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
                     includeIncidenceDensityTable = TRUE)
+    benchmark_data <<- list()
     # Sound counts fill the clause: three of ten patients.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
-    dR <<- list(own = list(numberOfPatients = "10",
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "show_section_nosocomial")
     setup_definition("Partner-Report", "show_nosocomial_opening")
     expect_true(show_nosocomial_opening)
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    expect_false(opening_flags_records_own)
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"),
                      interpolate_translation(sR$nosocomial_patients_clause,
@@ -144,42 +227,101 @@ test_that("the Partner patients clause follows the opening-count rule", {
                                              patient_count = "10"))
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
-    dR <<- list(own = list(numberOfPatients = "10",
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "NA"))
-    expect_error(setup_definition("Partner-Report",
-                                 "nosocomial_patients_clause"),
-                 "no single count")
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    expect_identical(setup_definition("Partner-Report",
+                                       "nosocomial_severe_infections_clause"),
+                     opening_omitted(sR, opening_flags_records_own, "clause"))
+    # The note names the department's severe infections, the figures its
+    # own sentence withholds.
+    expect_match(setup_definition("Partner-Report",
+                                  "nosocomial_severe_infections_clause"),
+                 "counts of severe infections", fixed = TRUE)
+    expect_identical(setup_definition("Partner-Report",
+                                      "nosocomial_patients_clause"), "")
     # A two-element count is not one number either.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = c(3L, 2L))
-    dR <<- list(own = list(numberOfPatients = "10",
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3 2"))
-    expect_error(setup_definition("Partner-Report",
-                                 "nosocomial_patients_clause"),
-                 "no single count")
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
     # The slot the dataset lacks leaves the clause out where the opening
-    # prints.
+    # prints, without the note.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NULL)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10"))
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
+    expect_identical(setup_definition("Partner-Report",
+                                      "nosocomial_severe_infections_clause"),
+                     severe_infections_clause(5L, "5", sR))
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
-    # An absent patient denominator leaves the clause out too: the count of
-    # patients with a severe infection has no patients to stand among.
+    # An absent patient denominator leaves the clause out too.
     own_counts <<- list(n_patients = NULL, n_severe_infections = 5L,
                         n_patients_with_severe_infection = 3L)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatientsWithSevereInfection = "3"))
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
     # A slot carrying no value at all is absent in the same way.
     own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
                         n_patients_with_severe_infection = integer(0))
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10"))
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_true(nosocomial_opening_printable)
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
-    # A render that keeps the opening out stops on none of these counts.
+    # The department's own summary decides the hint: a removed record of
+    # its dataset rides the hint, and the reference dataset's findings do
+    # not reach the department's opening.
+    own_counts <<- list(n_patients = 10L, n_severe_infections = 5L,
+                        n_patients_with_severe_infection = NA_integer_)
+    dR <<- list(own = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "NA"))
+    setup_definition("Partner-Report", "nosocomial_opening_printable")
+    expect_false(nosocomial_opening_printable)
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = 7L, n_removed = 1L, n_exempted = 0L,
+                       n_warned = 0L, stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = 7L, n_removed = 4L, n_exempted = 0L,
+                       n_warned = 0L, stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    expect_true(opening_flags_records_own)
+    expect_identical(setup_definition("Partner-Report",
+                                       "nosocomial_severe_infections_clause"),
+                     paste0(sR$severe_infection_counts_omitted, ". ",
+                            sR$opening_counts_validation_hint))
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = 7L, n_removed = 4L, n_exempted = 0L,
+                       n_warned = 0L, stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    expect_false(opening_flags_records_own)
+    expect_identical(setup_definition("Partner-Report",
+                                       "nosocomial_severe_infections_clause"),
+                     sR$severe_infection_counts_omitted)
+    # A render that keeps the opening out falls back on none of these
+    # counts.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     own_counts <<- list(n_patients = NA_integer_, n_severe_infections = 5L,
                         n_patients_with_severe_infection = NA_integer_)
     setup_definition("Partner-Report", "show_nosocomial_opening")
     expect_false(show_nosocomial_opening)
+    expect_identical(setup_definition("Partner-Report",
+                                      "nosocomial_severe_infections_clause"), "")
     expect_identical(setup_definition("Partner-Report",
                                       "nosocomial_patients_clause"), "")
   })())
@@ -187,53 +329,103 @@ test_that("the Partner patients clause follows the opening-count rule", {
 
 # The reference comparison sentence stands inside the nosocomial section's
 # introduction block, which the content file prints under the opening's
-# flag; its own patients clause follows the same rule as the department's.
+# flag; a count of it that stands but cannot be printed falls the sentence
+# back to the sentence-form note, reading the reference dataset's own
+# validation summary for the hint.
 test_that("the reference comparison follows the opening-count rule", {
   local((function() {
-    leaked <- c("dR", "params", "ref_counts", "own_counts", "sR",
+    leaked <- c("benchmark_data", "dR", "opening_flags_records_ref", "own_counts",
+                "params", "ref_counts", "reference_comparison_printable", "sR",
                 "show_section_nosocomial", "show_nosocomial_opening",
                 "nosocomial_reference_comparison")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
                     includeIncidenceDensityTable = TRUE)
+    benchmark_data <<- list()
     own_counts <<- list(n_severe_infections = 2L)
+    setup_definition("Partner-Report", "show_section_nosocomial")
+    setup_definition("Partner-Report", "show_nosocomial_opening")
+    expect_true(show_nosocomial_opening)
+    setup_definition("Partner-Report", "opening_flags_records_ref")
+    expect_false(opening_flags_records_ref)
+    # A standing count that is not one number puts the note in the whole
+    # sentence's place, figures of the clause included.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = NA_integer_)
     dR <<- list(ref = list(numberOfSevereInfections = "5",
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "NA"))
-    setup_definition("Partner-Report", "show_section_nosocomial")
-    setup_definition("Partner-Report", "show_nosocomial_opening")
-    expect_true(show_nosocomial_opening)
-    expect_error(setup_definition("Partner-Report",
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
+    expect_identical(
+      setup_definition("Partner-Report", "nosocomial_reference_comparison"),
+      paste0(" ", sR$severe_infection_counts_omitted_sentence, "."))
+    # The sentence names the reference dataset's severe infections, not
+    # the infectious agents of the other section's note.
+    expect_match(setup_definition("Partner-Report",
                                   "nosocomial_reference_comparison"),
-                 "no single count")
+                 "counts of severe infections", fixed = TRUE)
     # A two-element count is not one number either.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = c(3L, 2L))
     dR <<- list(ref = list(numberOfSevereInfections = "5",
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3 2"))
-    expect_error(setup_definition("Partner-Report",
-                                  "nosocomial_reference_comparison"),
-                 "no single count")
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
     # The reference infection count follows the same rule as the rest of
-    # the opening: a count that stands must be one number.
+    # the sentence: a count that stands must be one number.
     ref_counts <<- list(n_severe_infections = NA_integer_, n_patients = 10L,
                         n_patients_with_severe_infection = 3L)
     dR <<- list(ref = list(numberOfSevereInfections = "NA",
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3"))
-    expect_error(setup_definition("Partner-Report",
-                                  "nosocomial_reference_comparison"),
-                 "no single count")
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
+    # The formatted figure follows the same rule: a raw infection count that
+    # stands at one number cannot print when the reference dataset's own
+    # resources carry two values of it.
+    ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(ref = list(numberOfSevereInfections = c("5", "5"),
+                           numberOfPatients = "10",
+                           numberOfPatientsWithSevereInfection = "3"))
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
+    expect_identical(
+      setup_definition("Partner-Report", "nosocomial_reference_comparison"),
+      paste0(" ", opening_omitted(sR, opening_flags_records_ref, "sentence")))
+    # The hint reads the reference dataset's summary, not the department's:
+    # findings in the reference dataset ride the sentence's note, and the
+    # department's own findings do not.
+    ref_counts <<- list(n_severe_infections = 5L, n_patients = NA_integer_,
+                        n_patients_with_severe_infection = 3L)
+    dR <<- list(ref = list(numberOfSevereInfections = "5",
+                           numberOfPatients = "NA",
+                           numberOfPatientsWithSevereInfection = "3"))
+    benchmark_data <<- list(validationSummary = list(
+      own = data.frame(rule_id = integer(), n_removed = integer(),
+                       n_exempted = integer(), n_warned = integer(),
+                       stringsAsFactors = FALSE),
+      ref = data.frame(rule_id = 7L, n_removed = 0L, n_exempted = 0L,
+                       n_warned = 1L, stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "opening_flags_records_ref")
+    expect_true(opening_flags_records_ref)
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_false(reference_comparison_printable)
+    expect_identical(
+      setup_definition("Partner-Report", "nosocomial_reference_comparison"),
+      paste0(" ", sR$severe_infection_counts_omitted_sentence, ". ",
+             sR$opening_counts_validation_hint, "."))
     # A sound patients count completes the sentence in full.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = 3L)
     dR <<- list(ref = list(numberOfSevereInfections = "5",
                            numberOfPatients = "10",
                            numberOfPatientsWithSevereInfection = "3"))
+    setup_definition("Partner-Report", "reference_comparison_printable")
+    expect_true(reference_comparison_printable)
     expect_identical(
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ",
@@ -244,7 +436,8 @@ test_that("the reference comparison follows the opening-count rule", {
                                      patient_count = "10"),
              "."))
     # The infection count the reference dataset lacks takes the whole
-    # sentence out: there is no figure left to state.
+    # sentence out: there is no figure left to state, and nothing to note
+    # the omission of.
     ref_counts <<- list(n_severe_infections = integer(0), n_patients = 10L,
                         n_patients_with_severe_infection = 3L)
     dR <<- list(ref = list(numberOfSevereInfections = "",
@@ -254,7 +447,8 @@ test_that("the reference comparison follows the opening-count rule", {
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       "")
     # The slot the reference dataset lacks ends the comparison at the
-    # recorded infections, without a stop: the infection count stands whole.
+    # recorded infections: the infection count stands whole, without a
+    # note.
     ref_counts <<- list(n_severe_infections = 5L, n_patients = 10L,
                         n_patients_with_severe_infection = NULL)
     dR <<- list(ref = list(numberOfSevereInfections = "5",
@@ -273,7 +467,7 @@ test_that("the reference comparison follows the opening-count rule", {
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ", interpolate_translation(sR$nosocomial_reference_infections,
                                           infection_count = "5"), "."))
-    # A render that keeps the nosocomial opening out stops on nothing.
+    # A render that keeps the nosocomial opening out falls back on nothing.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     ref_counts <<- list(n_severe_infections = 5L, n_patients = NA_integer_,
                         n_patients_with_severe_infection = NA_integer_)
@@ -285,38 +479,162 @@ test_that("the reference comparison follows the opening-count rule", {
   })())
 })
 
-test_that("the Reference per-type figures stop with the opening that prints them", {
+test_that("the Reference infectious opening reads its formatted figures and the dataset's count contract", {
   local((function() {
-    leaked <- c("dR", "params", "reference_data", "ref_counts",
+    leaked <- c("agents_invariant_holds", "dR", "infectious_opening_printable",
+                "params", "reference_data", "ref_counts", "sR",
+                "show_infectious_opening", "show_section_infectious")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    params <<- list(includeIntroductionTexts = TRUE,
+                    includeAgentPerInfectionRateTable = TRUE)
+    ref_counts <<- list(n_infectious_agents = 120L,
+                        n_infections_with_agent = 100L)
+    dR <<- list(numberOfInfectiousAgents = NA_character_,
+                numberOfInfectionsWithAgent = "100")
+    reference_data <<- list(metadata = list(neoipcr_version = "0.0.0.9009"))
+    setup_definition("Reference-Report", "show_section_infectious")
+    setup_definition("Reference-Report", "show_infectious_opening")
+    expect_true(show_infectious_opening)
+    setup_definition("Reference-Report", "agents_invariant_holds")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    # A raw agents count that stands at one number still cannot print when
+    # the dataset resources carry no value for it: the opening reads both.
+    expect_false(infectious_opening_printable)
+    dR <<- list(numberOfInfectiousAgents = "120",
+                numberOfInfectionsWithAgent = "100")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    # The contradiction the newer count contract rules out falls back: an
+    # agents count below the infections standing under it cannot print on a
+    # dataset stamped 0.0.0.9009, and the same counts print on a dataset
+    # from before that contract.
+    ref_counts <<- list(n_infectious_agents = 2L,
+                        n_infections_with_agent = 3L)
+    dR <<- list(numberOfInfectiousAgents = "2",
+                numberOfInfectionsWithAgent = "3")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_false(infectious_opening_printable)
+    reference_data <<- list(metadata = list(neoipcr_version = "0.0.0.9008"))
+    setup_definition("Reference-Report", "agents_invariant_holds")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+  })())
+})
+
+test_that("the Reference per-type clause block falls back with the opening that prints it", {
+  local((function() {
+    leaked <- c("params", "reference_data", "ref_counts", "sR",
                 "show_section_infectious", "show_infectious_opening",
-                "agent_type_pick", "agent_types", "agent_type_table",
-                "agent_type_list", "infectious_opening_types",
-                "infectious_opening_clauses")
+                "opening_flags_records", "agent_type_pick", "agent_types",
+                "agent_type_table", "agent_type_list", "agent_type_raw_counts",
+                "agents_invariant_holds", "dR", "infectious_agents_recorded",
+                "infectious_opening_printable",
+                "infectious_opening_type_counts",
+                "infectious_opening_types_printable",
+                "infectious_opening_types", "infectious_opening_clauses")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
                     includeAgentPerInfectionRateTable = TRUE)
     reference_data <<- list(
-      metadata = list(neoipcr_version = "0.0.0.9009"),
       infectious_agent_detection_rate_per_inf_type_table = data.frame(
         inf = "bsi", n = 40L, tested = NA_real_, total = 100L,
         stringsAsFactors = FALSE))
     ref_counts <<- list(n_infectious_agents = 120L,
                         n_infections_with_agent = 100L)
+    dR <<- list(numberOfInfectiousAgents = "120",
+                numberOfInfectionsWithAgent = "100")
     setup_definition("Reference-Report", "show_section_infectious")
     setup_definition("Reference-Report", "show_infectious_opening")
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_true(show_infectious_opening)
+    setup_definition("Reference-Report", "agents_invariant_holds")
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
     setup_definition("Reference-Report", "agent_type_pick")
     setup_definition("Reference-Report", "agent_types")
     setup_definition("Reference-Report", "agent_type_table")
     setup_definition("Reference-Report", "agent_type_list")
-    expect_true(show_infectious_opening)
-    expect_error(setup_definition("Reference-Report",
-                                 "infectious_opening_types"),
-                 "no single count")
+    setup_definition("Reference-Report", "agent_type_raw_counts")
+    # The picks hand on the raw column, malformed or not, so the rule can
+    # reach the broken count; the rule then keeps the whole clause block
+    # from printing while the opening above it stands, and the block says
+    # with a sentence of its own which of the section's figures are missing.
+    setup_definition("Reference-Report", "infectious_opening_type_counts")
+    expect_identical(infectious_opening_type_counts$tested$bsi, NA_real_)
+    setup_definition("Reference-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
+    expect_null(setup_definition("Reference-Report",
+                                "infectious_opening_types"))
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_opening_clauses"),
+                     opening_omitted(sR, opening_flags_records, "types"))
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_opening_clauses"),
+                     paste0(sR$infection_type_figures_omitted, "."))
+    # A finding of the reference dataset rides the hint on its own block.
+    reference_data <<- modifyList(reference_data, list(
+      validationSummary = data.frame(
+        rule_id = 7L, n_removed = 2L, n_exempted = 0L, n_warned = 0L,
+        stringsAsFactors = FALSE)))
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_true(opening_flags_records)
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_opening_clauses"),
+                     paste0(sR$infection_type_figures_omitted, ". ",
+                            sR$opening_counts_validation_hint, "."))
+    reference_data <<- modifyList(reference_data,
+                                 list(validationSummary = NULL))
+    setup_definition("Reference-Report", "opening_flags_records")
+    expect_false(opening_flags_records)
+    # Where the opening itself leaves its figures out, the block prints
+    # nothing: the note already says the section's figures are missing, and
+    # a second one in the same lead-in sentence would repeat it. The opening
+    # takes the lower-case note the code closes, since the content file's
+    # lead-in stands before its slot.
+    ref_counts <<- modifyList(ref_counts, list(n_infectious_agents = c(1L, 2L)))
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_false(infectious_opening_printable)
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_agents_recorded"),
+                     opening_omitted(sR, opening_flags_records, "opening"))
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_agents_recorded"),
+                     paste0(sR$opening_counts_omitted, "."))
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_opening_clauses"), "")
+    ref_counts <<- modifyList(ref_counts, list(n_infectious_agents = 120L))
+    setup_definition("Reference-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    # Sound counts print the block again: the figures format as before.
+    reference_data <<- modifyList(reference_data, list(
+      infectious_agent_detection_rate_per_inf_type_table = data.frame(
+        inf = "bsi", n = 40L, tested = 95L, total = 100L,
+        stringsAsFactors = FALSE)))
+    setup_definition("Reference-Report", "agent_type_table")
+    setup_definition("Reference-Report", "infectious_opening_type_counts")
+    setup_definition("Reference-Report", "infectious_opening_types_printable")
+    expect_true(infectious_opening_types_printable)
+    expect_match(setup_definition("Reference-Report",
+                                  "infectious_opening_types")$bsi$share,
+                 "42.1%", fixed = TRUE)
+    expect_match(setup_definition("Reference-Report",
+                                  "infectious_opening_clauses"),
+                 "42.1%", fixed = TRUE)
+    # The opening prints its figures again once its counts stand: the
+    # fallback leaves nothing behind that would keep the note standing.
+    expect_identical(setup_definition("Reference-Report",
+                                      "infectious_agents_recorded"),
+                     infectious_agents_opening(120L, 100L, "120", "100", sR))
     # A render that keeps the opening out never reads the table's counts.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     setup_definition("Reference-Report", "show_infectious_opening")
     expect_false(show_infectious_opening)
+    setup_definition("Reference-Report", "infectious_opening_type_counts")
+    expect_null(infectious_opening_type_counts)
+    setup_definition("Reference-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
     expect_null(setup_definition("Reference-Report",
                                 "infectious_opening_types"))
     expect_identical(setup_definition("Reference-Report",
@@ -324,34 +642,109 @@ test_that("the Reference per-type figures stop with the opening that prints them
   })())
 })
 
-test_that("the Partner per-type figures stop with the opening that prints them", {
+test_that("the Partner per-type clause block falls back with the opening that prints it", {
   local((function() {
-    leaked <- c("dR", "params", "benchmark_data", "own_counts",
+    leaked <- c("benchmark_data", "own_counts", "params", "sR",
                 "show_section_infectious", "show_infectious_opening",
-                "agent_type_fields", "infectious_opening_types",
-                "infectious_opening_clauses")
+                "opening_flags_records_own", "agent_type_raw_fields",
+                "agents_invariant_holds", "dR", "infectious_agents_recorded",
+                "infectious_opening_printable",
+                "infectious_opening_type_counts",
+                "infectious_opening_types_printable",
+                "infectious_opening_types", "infectious_opening_clauses")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
     params <<- list(includeIntroductionTexts = TRUE,
                     includeAgentPerInfectionRateTable = TRUE)
     benchmark_data <<- list(
-      metadata = list(own = list(neoipcr_version = "0.0.0.9009")),
       infectious_agent_detection_rate_per_inf_type_table = data.frame(
         inf = "bsi", n_own = 40L, tested_own = NA_real_,
         total_own = 100L, stringsAsFactors = FALSE))
     own_counts <<- list(n_infectious_agents = 120L,
                         n_infections_with_agent = 100L)
+    dR <<- list(own = list(numberOfInfectiousAgents = "120",
+                           numberOfInfectionsWithAgent = "100"))
     setup_definition("Partner-Report", "show_section_infectious")
     setup_definition("Partner-Report", "show_infectious_opening")
-    setup_definition("Partner-Report", "agent_type_fields")
+    setup_definition("Partner-Report", "opening_flags_records_own")
     expect_true(show_infectious_opening)
-    expect_error(setup_definition("Partner-Report",
-                                 "infectious_opening_types"),
-                 "no single count")
+    setup_definition("Partner-Report", "agents_invariant_holds")
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    setup_definition("Partner-Report", "agent_type_raw_fields")
+    setup_definition("Partner-Report", "infectious_opening_type_counts")
+    expect_identical(infectious_opening_type_counts$tested$bsi, NA_real_)
+    setup_definition("Partner-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
+    expect_null(setup_definition("Partner-Report",
+                                "infectious_opening_types"))
+    # The opening stands and the block says with a sentence of its own
+    # which of the section's figures are missing.
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_opening_clauses"),
+                     opening_omitted(sR, opening_flags_records_own, "types"))
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_opening_clauses"),
+                     paste0(sR$infection_type_figures_omitted, "."))
+    # A removed record of the department's dataset rides the hint on its
+    # own clause block.
+    benchmark_data <<- modifyList(benchmark_data, list(
+      validationSummary = list(own = data.frame(
+        rule_id = 7L, n_removed = 2L, n_exempted = 0L, n_warned = 0L,
+        stringsAsFactors = FALSE))))
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    expect_true(opening_flags_records_own)
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_opening_clauses"),
+                     paste0(sR$infection_type_figures_omitted, ". ",
+                            sR$opening_counts_validation_hint, "."))
+    benchmark_data <<- modifyList(benchmark_data,
+                                 list(validationSummary = NULL))
+    setup_definition("Partner-Report", "opening_flags_records_own")
+    expect_false(opening_flags_records_own)
+    # Where the opening itself leaves its figures out, the block prints
+    # nothing: the note already says the section's figures are missing, and
+    # a second one in the same lead-in sentence would repeat it. The opening
+    # takes the lower-case note the code closes, since the content file's
+    # lead-in stands before its slot.
+    own_counts <<- modifyList(own_counts, list(n_infectious_agents = c(1L, 2L)))
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_false(infectious_opening_printable)
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_agents_recorded"),
+                     opening_omitted(sR, opening_flags_records_own, "opening"))
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_agents_recorded"),
+                     paste0(sR$opening_counts_omitted, "."))
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_opening_clauses"), "")
+    # Counts standing again: the opening prints its figures and the clause
+    # block prints with it, so nothing a fallback left keeps either down.
+    own_counts <<- modifyList(own_counts, list(n_infectious_agents = 120L))
+    setup_definition("Partner-Report", "infectious_opening_printable")
+    expect_true(infectious_opening_printable)
+    benchmark_data <<- modifyList(benchmark_data, list(
+      infectious_agent_detection_rate_per_inf_type_table = data.frame(
+        inf = "bsi", n_own = 40L, tested_own = 95L,
+        total_own = 100L, stringsAsFactors = FALSE)))
+    setup_definition("Partner-Report", "infectious_opening_type_counts")
+    setup_definition("Partner-Report", "infectious_opening_types_printable")
+    expect_true(infectious_opening_types_printable)
+    setup_definition("Partner-Report", "infectious_opening_types")
+    expect_match(setup_definition("Partner-Report",
+                                  "infectious_opening_clauses"),
+                 "42.1%", fixed = TRUE)
+    expect_identical(setup_definition("Partner-Report",
+                                      "infectious_agents_recorded"),
+                     infectious_agents_opening(120L, 100L, "120", "100", sR))
     # A render that keeps the opening out never reads the table's counts.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     setup_definition("Partner-Report", "show_infectious_opening")
     expect_false(show_infectious_opening)
+    setup_definition("Partner-Report", "infectious_opening_type_counts")
+    expect_null(infectious_opening_type_counts)
+    setup_definition("Partner-Report", "infectious_opening_types_printable")
+    expect_false(infectious_opening_types_printable)
     expect_null(setup_definition("Partner-Report",
                                 "infectious_opening_types"))
     expect_identical(setup_definition("Partner-Report",
