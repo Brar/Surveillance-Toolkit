@@ -133,8 +133,9 @@ counts <- list(n_departments = 7L, n_patients = 100L, n_enrollments = 120L,
                n_patient_days = 400L, n_severe_infections = 30L,
                n_patients_with_severe_infection = 25L)
 sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
-           not_available = "n/a", unit_separator = " ", percent_symbol = "%",
-           digit_group_separator = " ", decimal_mark = ".")
+             not_available = "n/a",
+             unit_separator = " ",
+             digit_group_separator = " ", decimal_mark = ".")
 out <- format_dataset_resources(list(), counts, sR)
 without <- format_dataset_resources(
   list(), counts[names(counts) != "n_patients_with_severe_infection"], sR)
@@ -867,6 +868,42 @@ Describe 'The exposed patients and their days are a table of their own' {
     }
 }
 
+Describe 'The case-mix figure captions spell the percent through the language' {
+    It 'the quartile markers join through the percent resource in all four figures' {
+        foreach ($file in 'Partner-Report/figures/_fig-bw.qmd',
+                          'Partner-Report/figures/_fig-ga.qmd',
+                          'Reference-Report/figures/_fig-bw.qmd',
+                          'Reference-Report/figures/_fig-ga.qmd') {
+            $text = Get-ReportSource $file
+            foreach ($q in '25', '50', '75') {
+                $text | Should -Match ('format_percent_value\("' + $q + '", sR\)') -Because "$file joins the $q marker through the percent resource, so a language that spaces the sign spaces it"
+            }
+            $text | Should -Not -Match 'sprintf\("%i%s",\s*\d+L,\s*sR\$percent_symbol\)' -Because "$file must not put the percent sign on the number in code"
+        }
+    }
+
+    It 'the markers print closed in English and after a space where the resource says so' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
+        $out = Invoke-RSnippet -Guard @('format_percent_value') -Body @'
+sR <- list(percent_value = "{value}%")
+spaced <- modifyList(sR, list(percent_value = "{value} %"))
+ok <- identical(format_percent_value("25", sR), "25%") &&
+      identical(format_percent_value("25", spaced), "25 %")
+cat(if (ok) "PASS" else "FAIL", "\n")
+'@
+        $out | Should -MatchExactly '\bPASS\b' -Because 'every percentage, the quartile markers among them, leaves the code only through the percent resource, which holds the spacing'
+    }
+
+    It 'no report file assembles a percent sign at a number anymore' {
+        (Find-ReportSourceMatching 'sR\$percent_symbol') | Should -BeNullOrEmpty -Because 'the percent symbol key is leaving the string layer, and a file still reading it would print what only the percent resource may place'
+    }
+
+    It 'the percent symbol key has left the string layer and the extraction list' {
+        Get-ReportSource 'common.yaml' | Should -Not -Match 'percent_symbol' -Because 'nothing reads the bare symbol anymore, and a string left in the catalogues teaches translators a form the reports no longer print'
+        $cfg = Get-Content -LiteralPath (Join-Path $repoRoot 'po/reports.po4a.cfg') -Raw
+        $cfg | Should -Not -Match 'percent_symbol' -Because 'the extraction list carries only keys the master still holds'
+    }
+}
+
 Describe 'The infectious-agent texts quote the types, not the pooled share' {
 
     Context 'the pooled read is gone' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
@@ -882,8 +919,9 @@ counts <- list(n_departments = 7L, n_patients = 100L, n_enrollments = 120L,
                n_infectious_agents = 40L, n_infections_with_agent = 20L,
                n_infections_overall = 60L)
 sR <- list(headerList = list(allBirthweights = "all", allGestationalAges = "all"),
-           not_available = "n/a", unit_separator = " ", percent_symbol = "%",
-           digit_group_separator = " ", decimal_mark = ".")
+             not_available = "n/a",
+             unit_separator = " ",
+             digit_group_separator = " ", decimal_mark = ".")
 out <- format_dataset_resources(list(), counts, sR)
 cat(if (is.null(out$infectiousAgentDetectionRate)) "PASS" else "FAIL", "\n")
 '@

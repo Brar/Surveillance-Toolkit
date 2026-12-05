@@ -151,7 +151,6 @@ no_data: No data.
 not_available: Not available.
 other: Other
 patient_days: "Patient days"
-percent_symbol: "%"
 # The one resource that spells a percentage: English closes the percent
 # sign up, and a language that puts a space before it decides that in its
 # own translation.

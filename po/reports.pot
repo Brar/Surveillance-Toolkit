@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-04 19:13+0100\n"
+"POT-Creation-Date: 2026-12-04 20:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -725,12 +725,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Patient days"
-msgstr ""
-
-#. type: Hash Value: tbl-patients-exposed percent
-#: reports/common.yaml:1
-#, no-wrap
-msgid "%"
 msgstr ""
 
 #. type: Hash Value: percent_value
@@ -1481,6 +1475,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Patients exposed (%)"
+msgstr ""
+
+#. type: Hash Value: tbl-patients-exposed percent
+#: reports/common.yaml:1
+#, no-wrap
+msgid "%"
 msgstr ""
 
 #. type: Hash Value: tbl-patients-exposed tbl-cap
