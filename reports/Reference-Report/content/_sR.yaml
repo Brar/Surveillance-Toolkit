@@ -59,10 +59,10 @@ tbl-infectious-agent-detection-rate:
     infections{reference}
   # Keep the two lines below split as written. Rejoining them leaves a colon
   # and a space before the placeholder's opening brace on one line, and po4a's
-  # YAML module dies on any line of that shape, taking the extraction of
-  # this whole file with it; no CI job runs po4a over the reports to notice,
-  # so the breakage waits for the next template regeneration. The trap stands
-  # beside the single-letter keys in .claude/rules/localization.md.
+  # YAML module dies on any line of that shape, which stops the whole po4a
+  # run before any template is written; no CI job runs po4a over the reports
+  # to notice, so the breakage waits for the next template regeneration. The
+  # trap stands beside the single-letter keys in .claude/rules/localization.md.
   lead_in_engine: >-
     make up the share of all infections with at least one infectious agent
     recorded:
