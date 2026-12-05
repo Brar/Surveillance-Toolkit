@@ -23,21 +23,7 @@ cat(
   "\\vspace*{-1.25\\baselineskip}",
   "",
   paste(
-    c(
-      certificate_period_block(sR, data),
-      interpolate_translation(
-        sR$content[4],
-        hospital = paste(
-          "\\vspace*{1.25\\baselineskip}",
-          paste0(
-            "\\large \\bfseries ",
-            data$hospitalName,
-            "\\normalsize \\normalfont"
-          ),
-          "\\vspace*{1.25\\baselineskip}",
-          sep = "\n\n")
-      )
-    ),
+    certificate_period_block(sR, data),
     collapse = "\n\n"
   ),
   "",

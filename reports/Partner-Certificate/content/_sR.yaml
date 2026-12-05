@@ -22,7 +22,12 @@ content:
   - for the NeoIPC Surveillance team
   - Berlin, 
 
-# Translators: "0.0.0.9009" is a version number: leave it as it stands. The
-# sentence says the certified period could not be computed from the recorded
-# data and needs a newer neoipcr than the one that produced them.
+# Translators: The version number 0.0.0.9009 and the package name neoipcr are
+# fixed tokens, leave both as they stand. The sentence says the certified
+# period could not be computed from the recorded data and needs a newer
+# neoipcr than the one that produced them.
 period_unavailable_note: The certified period cannot be shown, because computing it needs version 0.0.0.9009 or later of the NeoIPC R package, neoipcr.
+# Translators: the placeholder {hospital} stands for the department's location,
+# leave the braces and the name inside them as they stand. This sentence names
+# the department that participated, used where the certified period is omitted.
+department_participated: The neonatal department at {hospital} participated in the NeoIPC Surveillance network.
