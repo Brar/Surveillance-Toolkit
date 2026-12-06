@@ -268,7 +268,10 @@ tbl-antibiotic-utilization:
   abbreviations: >-
     Abbreviations: ATC, the Anatomical Therapeutic Chemical classification of
     WHO; AWaRe, the Access, Watch, and Reserve classification of WHO, in its 2025
-    edition; CI, confidence interval.
+    edition.
+  # Translators: "Not classified" must read exactly as the glossary's entry of
+  # that name renders in your language, the same word the table's AWaRe column
+  # and the table of risk and protective factors print. See {link}.
   aware_column_footnote: >-
     AWaRe: the substance's category, Access, Watch, or Reserve, or Not
     classified where it has none. See {link}.
@@ -286,12 +289,18 @@ tbl-antibiotic-utilization:
     substance's tally, so the substances' and groups' substance-days can add up
     to more than the days with any antibiotic, which the table of risk and
     protective factors gives.
+  # Translators: the placeholder {scale} is the rate's scale, the whole number
+  # the use rate is taken per (1000 for the table this string stands on); keep
+  # the placeholder as written.
   days_of_therapy_footnote: >-
-    Days of therapy per 1000 patient-days, the scale of the NeoIPC Core
+    Days of therapy per {scale} patient-days, the scale of the NeoIPC Core
     Protocol's use rates of substances and groups; the table of risk and
     protective factors gives the days of therapy of each AWaRe category per 100
     patient-days.
-  exposure_density_rate: "Days of therapy per 1000 patient-days"
+  # Translators: the placeholder {scale} is the rate's scale, the whole number
+  # the use rate is taken per (1000 for the table this header stands on); keep
+  # the placeholder as written.
+  exposure_density_rate: "Days of therapy per {scale} patient-days"
   exposure_density_rate_stored: "Antibiotic Exposure Density Rate"
   n_footnote: >-
     {column}: The aggregated number of days of therapy recorded across all infants.
@@ -302,8 +311,11 @@ tbl-antibiotic-utilization:
   patients_receiving_footnote: >-
     Patients receiving it: the share of the patients given any antibiotic who
     received the substance or group.
+  # Translators: the placeholder {column} is the column's header and {scale}
+  # the rate's scale, the whole number the use rate is taken per (1000 for the
+  # table this string stands on). Keep both placeholders as written.
   pooled_footnote: >-
-    {column}: The days of therapy per 1000 patient-days calculated across all
+    {column}: The days of therapy per {scale} patient-days calculated across all
     infants from all departments in the reference data.
   pooled_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated across all infants
@@ -627,11 +639,16 @@ tbl-risk-density-rates:
   any_antibiotic: "Any antibiotic"
   aware_footnote: "WHO AWaRe group (see {link}). Each antibiotic substance is counted separately. A patient receiving two antibiotics on the same day contributes one day to each substance's tally — so one patient-day may be counted in both the Access and Watch group totals simultaneously."
   days_of_therapy: "Days of therapy"
+  # Translators: the placeholder {rows} lists the AWaRe-category rows this
+  # footnote stands on — Access, Watch, Reserve, and Not classified — and
+  # {link} is the link to the classification. "Not classified" must read
+  # exactly as the glossary's entry of that name renders in your language, the
+  # same word the table of antibiotic use's AWaRe column prints.
   days_of_therapy_footnote: >-
     {rows}: days of therapy per 100 patient-days, each substance counted on each
     day from its first to its last dose; a patient given two antibiotics on one
     day contributes two days of therapy, so these rows can add up to more than
-    the row of any antibiotic. Not classified: substances without an AWaRe
+    the "Any antibiotic" row. Not classified: substances without an AWaRe
     category. The table of antibiotic use gives the days of therapy per
     substance and ATC 4th-level group per 1000 patient-days. See {link}.
   days_with_risk_factor: "Days with risk/protective factor"

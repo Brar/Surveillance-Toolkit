@@ -294,12 +294,12 @@ outlier:
   # is its own metric beside the substance-days rate, so its outlier texts
   # name the measure rather than saying "the following metrics".
   share_framing_above_q3: >-
-    The share of the patients given any antibiotic who were given the
-    following groups is above the 75th percentile of the reference
+    The shares of the patients given any antibiotic who were given each of the
+    following groups are above the 75th percentile of the reference
     population:
   share_framing_below_q1: >-
-    The share of the patients given any antibiotic who were given the
-    following groups is below the 25th percentile of the reference
+    The shares of the patients given any antibiotic who were given each of the
+    following groups are below the 25th percentile of the reference
     population:
   generic_summary: >-
     The values for {metric_names} are notably different from the
@@ -841,8 +841,11 @@ tbl-antibiotic-utilization:
   n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in your department's
     infants.
+  # Translators: the placeholder {column} is the column's header and {scale}
+  # the rate's scale, the whole number the use rate is taken per (1000 for the
+  # table this string stands on). Keep both placeholders as written.
   rate_footnote: >-
-    {column}: The days of therapy per 1000 patient-days calculated for your
+    {column}: The days of therapy per {scale} patient-days calculated for your
     department's infants.
   rate_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated for your department's

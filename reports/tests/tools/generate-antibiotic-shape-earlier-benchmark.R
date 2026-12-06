@@ -25,11 +25,13 @@
 # Run the two phases in turn (from the repository root, or with an absolute path):
 #   NEOIPC_SRC_STORED=<tag v0.0.0.9008>        NEOIPC_STREAM_JOB_DIRECTORY=<dir> \
 #     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase stored
-#   NEOIPC_SRC_DECEMBER=<8f43b86 or later>      NEOIPC_STREAM_JOB_DIRECTORY=<dir> \
+#   NEOIPC_SRC_DECEMBER=<December checkout>    NEOIPC_STREAM_JOB_DIRECTORY=<dir> \
 #     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase benchmark
-# Both source paths are by environment, with no default: the workspace's own pin
-# is the tag, not the December merge. It reads neoipcr only to run its
-# calculations, never to change it.
+# The December checkout must carry the commit named in
+# reports/tests/fixtures/neoipcr-commit — the one the fixtures and the CI reports-
+# test step stand at, which the benchmark phase checks. Both source paths are by
+# environment, with no default: the workspace's own pin is the tag, not the
+# December shape. It reads neoipcr only to run its calculations, never to change it.
 #
 # Author: NeoIPC
 
@@ -128,7 +130,11 @@ if (identical(phase, "stored")) {
 
 if (identical(phase, "benchmark")) {
   december_src <- need_src("NEOIPC_SRC_DECEMBER",
-                           "at 8f43b86 or later, the December shape and get_benchmark_data's stamps")
+                           "at or after the commit named in reports/tests/fixtures/neoipcr-commit,")
+  source(file.path(tool_dir, "fixture-commit-check.R"))
+  require_fixture_commit(december_src,
+                         file.path(fixtures_dir, "neoipcr-commit"),
+                         "reports/tests/fixtures")
   dep_path <- file.path(job_dir, "antibiotic-earlier-department.json")
   if (!file.exists(dep_path)) {
     stop("run --phase=stored first; no earlier department at ", dep_path, ".")

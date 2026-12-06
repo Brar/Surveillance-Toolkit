@@ -352,21 +352,33 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # Density Rate" and its per-100-patient-days formula, while the December shape
   # states days of therapy per 1000 patient-days. The label follows the table.
   ed_tbl <- sR$`tbl-antibiotic-utilization`
-  ed_spanner_label <-
-    if (new_shape) ed_tbl$exposure_density_rate else ed_tbl$exposure_density_rate_stored
+  # The December scale strings name the scale through {scale}, filled from the
+  # one function that knows it; the earlier strings carry their wording fixed
+  # and the formula below takes the number from the same call.
+  ed_scale <- format(abx_rate_scale(tbl_data))
+  ed_spanner_label <- if (new_shape) {
+    interpolate_translation(ed_tbl$exposure_density_rate, scale = ed_scale)
+  } else {
+    ed_tbl$exposure_density_rate_stored
+  }
   ed_spanner_footnote <- if (new_shape) {
-    ed_tbl$days_of_therapy_footnote
+    interpolate_translation(ed_tbl$days_of_therapy_footnote, scale = ed_scale)
   } else {
     md(paste0(
       "$$\\text{", ed_tbl$exposure_density_rate_stored,
       "} = \\frac{\\text{", ed_tbl$substance_days,
       "}}{\\text{", sR$patient_days,
-      "}} \\times ", format(abx_rate_scale(tbl_data)), "$$"))
+      "}} \\times ", ed_scale, "$$"))
   }
-  ed_pooled_footnote <-
-    if (new_shape) ed_tbl$pooled_footnote else ed_tbl$pooled_footnote_stored
-  ed_rate_footnote <-
-    if (new_shape) ed_tbl$rate_footnote else ed_tbl$rate_footnote_stored
+  # The December footnotes add {scale} to the {column} both shapes carry; the
+  # stored strings name only {column}, so this fills scale only where a template
+  # asks for it and a literal placeholder never reaches the reader.
+  ed_pooled_footnote <- interpolate_translation(
+    if (new_shape) ed_tbl$pooled_footnote else ed_tbl$pooled_footnote_stored,
+    column = sR$table_headers$pooled, scale = ed_scale)
+  ed_rate_footnote <- interpolate_translation(
+    if (new_shape) ed_tbl$rate_footnote else ed_tbl$rate_footnote_stored,
+    column = sR$table_headers$rate, scale = ed_scale)
 
   # Two-level header. The measure spanner groups a complete common-header column
   # set and the side spanner splits that set into "Your data" and "Reference
@@ -417,9 +429,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         id = "rate_ref"
       ) |>
       tab_footnote(
-        footnote = interpolate_translation(
-          ed_pooled_footnote,
-          column = sR$table_headers$pooled),
+        footnote = ed_pooled_footnote,
         locations = cells_column_labels(columns = sR$table_headers$pooled),
         placement = "right")
   }
@@ -484,9 +494,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   if (has_reference) {
     gt_tbl <- gt_tbl |>
       tab_footnote(
-        footnote = interpolate_translation(
-          ed_rate_footnote,
-          column = sR$table_headers$rate),
+        footnote = ed_rate_footnote,
         locations = cells_column_labels(
           columns = tidyselect::any_of(sR$table_headers$rate)),
         placement = "right")

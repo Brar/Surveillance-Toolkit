@@ -14,10 +14,12 @@
 #     reports/tests/tools/generate-antibiotic-shape-fixtures.R
 #
 # It needs a neoipcr that writes the December shape and carries the test-fixture
-# builder it reads: a checkout of neoipcr main at commit 8f43b86 or later. Give it
-# through NEOIPC_SRC; the workspace's own pin of repos/neoipcr can trail this floor
-# and then cannot build these fixtures. It reads neoipcr only to run its
-# calculations, never to change it.
+# builder it reads: a checkout of neoipcr main at the commit named in
+# reports/tests/fixtures/neoipcr-commit or later, which the generator checks.
+# There is no default for NEOIPC_SRC: it would name a path that does not exist
+# outside this workspace, and the workspace's own pin of repos/neoipcr can trail
+# this floor and then cannot build these fixtures. It reads neoipcr only to run
+# its calculations, never to change it.
 #
 # Author: NeoIPC
 
@@ -29,23 +31,30 @@ test_dir <- dirname(tool_dir)
 reports_dir <- dirname(test_dir)
 repo_dir <- dirname(reports_dir)
 
-neoipcr_src <- Sys.getenv("NEOIPC_SRC", unset = normalizePath(
-  file.path(repo_dir, "..", "repos", "neoipcr"), mustWork = FALSE))
-if (!dir.exists(file.path(neoipcr_src, "R"))) {
-  stop("neoipcr checkout not found at '", neoipcr_src,
-       "'; set NEOIPC_SRC to one with an R/ directory.")
+neoipcr_src <- Sys.getenv("NEOIPC_SRC")
+if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
+  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, at or after the commit",
+       " named in reports/tests/fixtures/neoipcr-commit.")
 }
+
+# The pointer file is the one name of the commit the fixtures stand at: the CI
+# reports-test step installs neoipcr at it, so a regeneration that moves it
+# moves the checkout this generator must read along with the fixtures it writes.
+source(file.path(tool_dir, "fixture-commit-check.R"))
+require_fixture_commit(neoipcr_src,
+                       file.path(test_dir, "fixtures", "neoipcr-commit"),
+                       "reports/tests/fixtures")
 
 # pkgload::load_all(helpers = TRUE) has segfaulted under some R builds, so load
 # the package silently and source the fixture builder by hand. The builder and
-# the calculations need nothing beyond the package namespace.
-suppressWarnings({
-  old <- getwd()
-  setwd(neoipcr_src)
-  on.exit(setwd(old), add = TRUE)
-  suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
-  source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
-})
+# the calculations need nothing beyond the package namespace. The working
+# directory stays inside the checkout until the process ends: pkgload resolves
+# the package's paths against it, and the only later step that depends on the
+# directory is this same session's calculation calls.
+old <- getwd()
+setwd(neoipcr_src)
+suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
+source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 
 # A reference of seven departments of five patients each: enough infants per
 # department for the per-cent share's quartiles, and enough substance-days per
@@ -104,6 +113,17 @@ if (!"nc" %in% unique(as.character(bnch$antibiotic_utilization_table$aware)) ||
     !"nc" %in% unique(as.character(rd$factor)) ||
     !"access_share" %in% unique(as.character(rd$factor))) {
   stop("the fixtures no longer carry the nc and access_share rows.")
+}
+# The render test reads the stub label of the group of no ATC code; neoipcr
+# names it "No ATC group" on its row with the missing identifier, which the
+# table folds into a stub row the test finds by label. A build that left the
+# label out would print the row's number and go unnoticed.
+aut <- bnch$antibiotic_utilization_table
+no_code_rows <- aut[aut$row_type == "atc5" & is.na(aut$row_id), , drop = FALSE]
+if (nrow(no_code_rows) != 1L ||
+    !identical(as.character(no_code_rows$display_name), "No ATC group")) {
+  stop("the antibiotic table does not carry exactly one atc5 row without an",
+       " identifier labelled \"No ATC group\"; the render test names that label.")
 }
 
 fixtures_dir <- file.path(test_dir, "fixtures")

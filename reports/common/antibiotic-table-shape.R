@@ -82,13 +82,13 @@ classify_antibiotic_share <- function(table_data) {
   classify_metrics(projection, identifier_col = "row_id")
 }
 
-# The scale the antibiotic rate's earlier-shape footnote formula multiplies by:
-# 1000 for the December table, whose `pooled` the getter already bakes per 1000
-# patient-days, and 100 for the stored earlier one. The number the table prints is
-# the getter's; this only names the scale in that formula. The December table
-# states its scale in prose (its translation strings), which are not generated
-# here; the risk-density table's per-100 Exposure Density Rate is a different
-# measure and does not use this.
+# The one source of the antibiotic rate's scale: 1000 for the December table,
+# whose `pooled` the getter already bakes per 1000 patient-days, and 100 for the
+# stored earlier one. The number the table prints is the getter's; this names
+# the scale everywhere the reports state it — the {scale} placeholder of the
+# December translation strings and the earlier shape's footnote formula alike.
+# The risk-density table's per-100 Exposure Density Rate is a different measure
+# and does not use this.
 abx_rate_scale <- function(table_data) {
   if (abx_new_shape(table_data)) 1000L else 100L
 }

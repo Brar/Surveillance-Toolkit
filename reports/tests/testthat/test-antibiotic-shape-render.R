@@ -8,25 +8,26 @@ if (!requireNamespace("gt", quietly = TRUE)) {
   stop("gt is required to build the antibiotic tables these tests read")
 }
 
-# The Reference Report's shape-detection chunk calls
+# The Reference Report's table chunk calls
 # get_antibiotic_utilization_table() on the stored dataset directly, which the
 # harness cannot fake; it reads a real classed neoipcr_ds / neoipcr_ref_ds. So a
 # Reference render drives that getter over a stored dataset the release itself
 # serialized — the December reference from the merged build, and the earlier
 # reference from tag v0.0.0.9008 (see
 # reports/tests/tools/generate-antibiotic-shape-reference-stored.R). Both shapes
-# are drivable that way; nothing is stamped or faked. These tests still skip where
-# neoipcr is absent, since the getter is not present to read the stored dataset,
-# which includes the CI run until its reports-test step installs the version
-# reports/compatibility.yml names. The Partner side renders its hand-built
-# benchmark with gt alone and needs no neoipcr.
-skip_without_neoipcr <- function() {
-  if (!requireNamespace("neoipcr", quietly = TRUE)) {
-    skip("neoipcr is required to render the Reference Report's shape-detection chunk")
-  }
+# are drivable that way; nothing is stamped or faked. neoipcr is required, not
+# skipped: without it the getter is not present to read the stored dataset, the
+# render cannot run, and a skipped case would stay green while the December
+# Reference render went unchecked. The CI step running this suite installs
+# neoipcr at the commit reports/tests/fixtures/neoipcr-commit records — the one
+# the fixtures were generated from — so the getter here reads the same shape the
+# fixtures hold. The Partner table renders from gt alone, but every case loads in
+# this one file, so the guard below holds the whole file: with no neoipcr it
+# stops before any case runs, which CI's install step keeps from happening.
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  stop("neoipcr is required to render the Reference Report's antibiotic table; the CI step installs the commit named in reports/tests/fixtures/neoipcr-commit")
 }
 
-# The LaTeX scale factor as it stands inside the built table's footnote text.
 # The December shape states the use rate's per-1000 scale in prose, not in the
 # earlier per-100 LaTeX formula: its rate measure spanner is labelled "Days of
 # therapy per 1000 patient-days" and a footnote spells the scale out. The checks
@@ -36,7 +37,7 @@ skip_without_neoipcr <- function() {
 # risk table that the same footnote also carries.
 
 test_that("the Partner antibiotic utilization table states the rate at 1000
-           patient-days on the new shape, matching the value it prints", {
+           patient-days on the new shape", {
   tbl <- render_case("Partner-Report", "rate", "benchmark_data",
                      antibiotic_shape_benchmark(),
                      label = "tbl-antibiotic-utilization")
@@ -54,11 +55,14 @@ test_that("the Partner antibiotic utilization table states the rate at 1000
   expect_match(paste(notes, collapse = "\n"),
                "The aggregated number of days of therapy recorded", fixed = TRUE)
   expect_no_match(paste(notes, collapse = "\n"), "substance-days", fixed = TRUE)
+  # The December footnotes fill both {column} and {scale}; a leftover placeholder
+  # token would mean a call site stopped filling one of them.
+  expect_no_match(paste(notes, collapse = "\n"), "\\{column\\}")
+  expect_no_match(paste(notes, collapse = "\n"), "\\{scale\\}")
 })
 
 test_that("the Reference antibiotic utilization table states the rate at 1000
-           patient-days on the new shape, matching the value it prints", {
-  skip_without_neoipcr()
+           patient-days on the new shape", {
   tbl <- render_case("Reference-Report", "none", "reference_data",
                      antibiotic_shape_reference(),
                      label = "tbl-antibiotic-utilization")
@@ -102,6 +106,10 @@ test_that("an earlier-shape antibiotic table states the rate at per 100 patient-
   expect_false(grepl("1000 patient-days", notes, fixed = TRUE))
   # The earlier "No." column counts substance-days, kept by the stored variant.
   expect_match(notes, "substance-days", fixed = TRUE)
+  # The stored pooled and rate footnotes carry the {column} placeholder, which the
+  # chunk fills for both shapes; a literal "{column}" left in a footnote means a
+  # shape's fill was dropped at the call site and the token prints to the reader.
+  expect_false(grepl("{column}", notes, fixed = TRUE))
 })
 
 # A department whose data file is the earlier shape, benchmarked against the
@@ -152,8 +160,9 @@ test_that("the earlier department against the December network flags the antibio
 # through to the literal for the December shape's `nc` and `access_share`, so
 # the reader saw the internal codes and the AWaRe rows sat under "Antibiotics"
 # with no scale footnote distinguishing days-of-therapy from any-antibiotic.
-# The December shape puts them under a new "Days of therapy" row group and gives
-# the Access share its own ungrouped row and footnote.
+# The December shape puts them under a new "Days of therapy" row group; the
+# Access share, a share of days of therapy, joins that group directly after
+# "Not classified" — asserted in the case below.
 
 test_that("the Partner risk-density table renders the December shape's nc and access_share
            factors with their labels, and groups the AWaRe rows under 'Days of therapy'", {
@@ -174,17 +183,26 @@ test_that("the Partner risk-density table renders the December shape's nc and ac
   expect_equal(grp, "grp_dot")
   ids <- as.character(stub$row_id)
   expect_equal(ids[which(ids == "Not classified") + 1L], "Access share")
-  # The days-of-therapy footnote names all four AWaRe-category rows, and the
+  # All four AWaRe-category rows and the Access share stand in the group the
+  # days-of-therapy footnote explains.
+  expect_equal(sum(stub$group_id == "grp_dot"), 5L)
+  expect_setequal(ids[stub$group_id == "grp_dot"],
+                  c("Access", "Watch", "Reserve", "Not classified", "Access share"))
+  # The days-of-therapy footnote names the category rows it covers; the
   # Access-share footnote states the scale, the reason no target is shown, and
   # the two sources by locator (the full citation for each source is given with
   # the report's other sources, not in this table's footnote).
   notes <- unlist(tbl$`_footnotes`$footnotes)
-  expect_match(paste(notes, collapse = "\n"),
-               "days of therapy per 100 patient-days", fixed = TRUE)
-  expect_match(paste(notes, collapse = "\n"),
-               "Access days of therapy among all days of therapy", fixed = TRUE)
-  expect_match(paste(notes, collapse = "\n"), "target 4b", fixed = TRUE)
-  expect_match(paste(notes, collapse = "\n"), "paragraph 64", fixed = TRUE)
+  joined <- paste(notes, collapse = "\n")
+  expect_match(joined, "days of therapy per 100 patient-days", fixed = TRUE)
+  expect_match(joined, "Access days of therapy among all days of therapy", fixed = TRUE)
+  expect_match(joined, "target 4b", fixed = TRUE)
+  expect_match(joined, "paragraph 64", fixed = TRUE)
+  expect_match(joined, "No target is shown", fixed = TRUE)
+  dot_note <- notes[grepl("days of therapy per 100 patient-days", notes, fixed = TRUE)]
+  for (row_label in c("Access", "Watch", "Reserve", "Not classified")) {
+    expect_match(paste(dot_note, collapse = "\n"), row_label, fixed = TRUE)
+  }
 })
 
 # The same risk-density table on a STORED earlier-shape dataset keeps the
@@ -218,9 +236,10 @@ test_that("an earlier-shape risk-density table groups the AWaRe rows under Antib
 # category), indistinguishable from an ATC5 group's empty cell. The report shows
 # the plain text "Not classified" there instead.
 
-# The Partner side renders from the hand-built benchmark fixture with gt alone,
-# so its assertions run whether or not neoipcr is installed; only the Reference
-# side's shape-detection chunk needs neoipcr, so that one skips without it.
+# This case drives the Partner chunk, which renders the benchmark from gt alone;
+# the Reference case below drives the Reference chunk, which calls the getter
+# itself. Both load under the file's neoipcr guard, which the header explains:
+# CI installs neoipcr, so neither case is left out.
 test_that("the Partner antibiotic-utilization table prints 'Not classified'
            in the AWaRe column on the row of a substance without an AWaRe category", {
   tbP <- render_case("Partner-Report", "rate", "benchmark_data",
@@ -236,11 +255,22 @@ test_that("the Partner antibiotic-utilization table prints 'Not classified'
 
 test_that("the Reference antibiotic-utilization table prints 'Not classified'
            in the AWaRe column on the row of a substance without an AWaRe category", {
-  skip_without_neoipcr()
   tbR <- render_case("Reference-Report", "none", "reference_data",
                      antibiotic_shape_reference(),
                      label = "tbl-antibiotic-utilization")
   expect_true("Not classified" %in% as.character(tbR$`_data`$aware))
+})
+
+# The group of no ATC code carries no identifier; the fixture's neoipcr build
+# names its row "No ATC group" (the label the pointer commit's neoipcr gives it,
+# and the label the outlier callout reads from the same field). The table must
+# print that name, not the row's index, which is what an unnamed stub row shows.
+test_that("the Partner antibiotic-utilization table names the group of no ATC code 'No ATC group'", {
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data",
+                     antibiotic_shape_benchmark(),
+                     label = "tbl-antibiotic-utilization")
+  stub <- tbl$`_stub_df`
+  expect_true("No ATC group" %in% as.character(stub$row_id))
 })
 
 # The December shape's benchmark carries a second metric, the share of the
@@ -265,9 +295,12 @@ test_that("the Partner antibiotic-utilization table shows the share as a second
   share_row <- which(sp$spanner_id == "patients_receiving_it")
   expect_length(rate_row, 1L)
   expect_length(share_row, 1L)
-  # The two sets are siblings at the measure level, and the side spanners
-  # ("Your data", "Reference data") nest one level below within each set.
+  # The two measures are siblings at one level, and the side spanners ("Your
+  # data", "Reference data") crown them one level above, gt adding a later
+  # spanner over the earlier ones.
   expect_equal(sp$spanner_level[rate_row], sp$spanner_level[share_row])
+  expect_gt(sp$spanner_level[which(sp$spanner_id == "rate_your")],
+            sp$spanner_level[rate_row])
   # The rate measure covers the rate's own No. and Rate plus its reference set;
   # the share measure covers the share's own No. and Rate plus its reference set.
   expect_true(all(c("N", "Rate", "Pooled", "Q₁", "Q₂", "Q₃") %in% sp$vars[[rate_row]]))
@@ -284,7 +317,6 @@ test_that("the Partner antibiotic-utilization table shows the share as a second
 
 test_that("the Reference antibiotic-utilization table shows the share as a second
            common-header set under its own measure spanner, with its own 'No.'", {
-  skip_without_neoipcr()
   tbR <- render_case("Reference-Report", "none", "reference_data",
                      antibiotic_shape_reference(),
                      label = "tbl-antibiotic-utilization")
@@ -392,7 +424,6 @@ test_that("the Partner antibiotic-utilization table's earlier source note is the
 })
 
 test_that("the Reference antibiotic-utilization table's December source note is the days-of-therapy one", {
-  skip_without_neoipcr()
   tbl <- render_case("Reference-Report", "none", "reference_data",
                      antibiotic_shape_reference(),
                      label = "tbl-antibiotic-utilization")
@@ -407,7 +438,6 @@ test_that("the Reference antibiotic-utilization table's December source note is 
 })
 
 test_that("the Reference antibiotic-utilization table's earlier source note is the substance-days one", {
-  skip_without_neoipcr()
   tbl <- render_case("Reference-Report", "none", "reference_data",
                      antibiotic_shape_reference_stored(),
                      label = "tbl-antibiotic-utilization")

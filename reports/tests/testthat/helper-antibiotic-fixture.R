@@ -17,18 +17,19 @@ antibiotic_fixture_path <- function(name) {
 }
 
 # The serialized stored dataset a report reads, in the shape it holds after
-# unserializeJSON. rename_legacy_antibiotic_table() lives in each report's
-# _setup.qmd and is not sourced by the render harness; the fixtures already
+# unserializeJSON. rename_legacy_antibiotic_table() is defined in the Partner
+# Report's _setup.qmd, the only report setup that needs it, applied there on the
+# report's own read, and not sourced by the render harness; the fixtures already
 # carry the renamed slot, so a test that drives a report needs no extra step.
 antibiotic_fixture <- function(name) {
   path <- antibiotic_fixture_path(name)
   jsonlite::unserializeJSON(readChar(path, file.info(path)$size, useBytes = TRUE))
 }
 
-# The three fixtures together, for a case that runs both the own and reference
-# side as the report's setup would.
+# The fixtures the tests read. The generator also writes the unit dataset
+# (antibiotic-shape-own.json), which feeds the benchmark's join and records its
+# input.
 antibiotic_shape_benchmark <- function() antibiotic_fixture("antibiotic-shape-benchmark.json")
-antibiotic_shape_own <- function() antibiotic_fixture("antibiotic-shape-own.json")
 antibiotic_shape_reference <- function() antibiotic_fixture("antibiotic-shape-reference.json")
 
 # The stored earlier-shape reference, the classed neoipcr_ref_ds the release tag

@@ -237,16 +237,23 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # Density Rate" and its per-100-patient-days formula, while the December shape
   # states days of therapy per 1000 patient-days. The label follows the table.
   ed_tbl <- sR$`tbl-antibiotic-utilization`
-  ed_spanner_label <-
-    if (new_shape) ed_tbl$exposure_density_rate else ed_tbl$exposure_density_rate_stored
+  # The December scale strings name the scale through {scale}, filled from the
+  # one function that knows it; the earlier strings carry their wording fixed
+  # and the formula below takes the number from the same call.
+  ed_scale <- format(abx_rate_scale(tbl_data))
+  ed_spanner_label <- if (new_shape) {
+    interpolate_translation(ed_tbl$exposure_density_rate, scale = ed_scale)
+  } else {
+    ed_tbl$exposure_density_rate_stored
+  }
   ed_spanner_footnote <- if (new_shape) {
-    ed_tbl$days_of_therapy_footnote
+    interpolate_translation(ed_tbl$days_of_therapy_footnote, scale = ed_scale)
   } else {
     md(paste0(
       "$$\\text{", ed_tbl$exposure_density_rate_stored,
       "} = \\frac{\\text{", ed_tbl$substance_days,
       "}}{\\text{", sR$patient_days,
-      "}} \\times ", format(abx_rate_scale(tbl_data)), "$$"))
+      "}} \\times ", ed_scale, "$$"))
   }
 
   gt_tbl <- gt_tbl |>

@@ -37,7 +37,7 @@
               "value": ["UTC"]
             }
           },
-          "value": [1796428345.40184689]
+          "value": [1796595103.09814501]
         },
         {
           "type": "character",
@@ -50,7 +50,7 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["table", "version", "common_commensal_digest", "concept_mapping_digest", "groups_tree_digest", "ontology_tree_digest", "layout", "applicability_digest"]
+              "value": ["table", "version", "common_commensal_digest", "concept_mapping_digest", "groups_tree_digest", "ontology_tree_digest", "layout", "applicability_digest", "aware_category_digest", "atc5_group_digest"]
             },
             "row.names": {
               "type": "integer",
@@ -103,6 +103,16 @@
               "type": "character",
               "attributes": {},
               "value": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "2b0aa0b4f981297677995b643544b000f0ded888415fdf3e32444ea4982837fe", "2b0aa0b4f981297677995b643544b000f0ded888415fdf3e32444ea4982837fe", "2b0aa0b4f981297677995b643544b000f0ded888415fdf3e32444ea4982837fe", "2b0aa0b4f981297677995b643544b000f0ded888415fdf3e32444ea4982837fe", null, null, "2b0aa0b4f981297677995b643544b000f0ded888415fdf3e32444ea4982837fe"]
+            },
+            {
+              "type": "character",
+              "attributes": {},
+              "value": [null, null, null, null, null, null, null, null, null, "7e50d008585d2b529334953589a38578328349e33c202a7f9422d590a7bccdf6", null, "7e50d008585d2b529334953589a38578328349e33c202a7f9422d590a7bccdf6", null, null, null, null, null, null, null, null, null, null, null, null, null]
+            },
+            {
+              "type": "character",
+              "attributes": {},
+              "value": [null, null, null, null, null, null, null, null, null, null, null, "f755119eea7b2f576425c589ead981f313149a2881f722b0215a8d543e2b0c93", null, null, null, null, null, null, null, null, null, null, null, null, null]
             }
           ]
         },
@@ -1437,7 +1447,7 @@
         {
           "type": "character",
           "attributes": {},
-          "value": ["Beta-lactamase resistant penicillins", "Oxacillin", null, "Amoxicillin", "Sparfloxacin"]
+          "value": ["Beta-lactamase resistant penicillins", "Oxacillin", "No ATC group", "Amoxicillin", "Sparfloxacin"]
         },
         {
           "type": "integer",

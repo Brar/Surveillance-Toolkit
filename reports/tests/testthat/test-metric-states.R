@@ -136,7 +136,7 @@ test_that("the labels of an identity win over the glossary, and the category
     "3GCR: Enterobacterales with resistance")
   # Every block's Total reads as its block's, not as any other's.
   expect_identical(localize_metric_name("3gcr:total", sR, labels = labels),
-                    "3GCR: Agents (total)")
+                   "3GCR: Agents (total)")
 })
 
 # The December risk-density shape adds an `nc` factor code (substances with no
