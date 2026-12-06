@@ -1691,6 +1691,22 @@ organism_resistance_intro <- if (organism_rate_engine)
 organism_resistance_closing <- if (organism_rate_engine)
   sR$`tbl-organism-resistance-rate`$closing_engine else
   sR$`tbl-organism-resistance-rate`$closing
+
+# The antibiotic utilization table's methods text states the use rate's scale, so
+# it follows the department's own shape: the December shape counts days of therapy
+# per 1000 patient-days, a stored earlier dataset counts substance-days per 100.
+# The check is the department's own share column, not the reference's, because a
+# December reference beside an earlier department must not make the methods text
+# claim the December scale over a per-100 table — the same rule the table chunk's
+# own-side shape decision follows. The chunk at `_tbl-antibiotic-utilization.qmd`
+# only prints the value chosen here.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch: a
+# stored dataset outlives every release and keeps the substance-days scale forever.
+antibiotic_rate_engine <- !is.null(benchmark_data$antibiotic_utilization_table) &&
+  antibiotic_share_own_column %in% names(benchmark_data$antibiotic_utilization_table)
+antibiotic_methods <- if (antibiotic_rate_engine)
+  sR$methods$antibiotic_utilization else
+  sR$methods$antibiotic_utilization_stored
 ```
 
 ```{r Classify metrics}

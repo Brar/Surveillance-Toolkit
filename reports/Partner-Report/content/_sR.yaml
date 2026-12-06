@@ -848,6 +848,9 @@ tbl-resistance-test-rate:
 
 tbl-antibiotic-utilization:
   n_footnote: >-
+    {column}: The aggregated number of days of therapy recorded in your department's
+    infants.
+  n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in your department's
     infants.
   rate_footnote: >-

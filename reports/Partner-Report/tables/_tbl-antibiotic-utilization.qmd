@@ -22,7 +22,7 @@ include_localised("_tbl-intro-antibiotic-utilization.Rmd")
 
 ```{r}
 #| output: asis
-cat(sR$methods$antibiotic_utilization, "", sep = "\n")
+cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
@@ -40,7 +40,13 @@ cat(sR$methods$antibiotic_utilization, "", sep = "\n")
 if (!is.null(benchmark_data$antibiotic_utilization_table) &&
     sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0) {
 
-  has_reference <- "pooled_ref" %in% names(benchmark_data$antibiotic_utilization_table)
+  # A department earlier than the network is not comparable with it:
+  # get_benchmark_data() leaves the reference's columns of this table empty and
+  # records it in `not_comparable`, so the bare presence of `pooled_ref` is not
+  # enough — the reference set stands under a reference that holds values. The
+  # same `any(!is.na(...))` the infectious-agent tables use for it.
+  has_reference <- "pooled_ref" %in% names(benchmark_data$antibiotic_utilization_table) &&
+    any(!is.na(benchmark_data$antibiotic_utilization_table$pooled_ref))
 
   tbl_data <- benchmark_data$antibiotic_utilization_table
 
@@ -64,6 +70,18 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # counting days of therapy and the share's counting patients given the
   # substance. The earlier shape carries no share columns and shows the single
   # rate set alone.
+  # A department earlier than the network is not comparable with it: get_benchmark_-
+  # data() has no matching stamps to join on, so it leaves every reference column
+  # of this table empty and records the table in `not_comparable`, and the
+  # department keeps its own earlier per-100 figures alone. The reference's
+  # columns — the share set and the reference's quartile band both named for the
+  # reference — are empty then, so they come out; what is left is the one earlier
+  # shape, on the same scale, for `abx_new_shape()` and the classifiers to agree
+  # on. The reference side of the join is dropped by its `_ref` suffix, so it is
+  # derived by the join, not by one column word.
+  if (!has_reference) {
+    tbl_data <- tbl_data |> dplyr::select(-tidyselect::ends_with("_ref"))
+  }
   new_shape <- abx_new_shape(tbl_data)
   # Two complete sets share the table's width, so each numeric column takes half
   # its single-set width once the share set is present; the earlier shape's
@@ -139,9 +157,13 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       "share_q1", "q1_ci_lower_share_ref", "q1_ci_upper_share_ref",
       "share_q2", "q2_ci_lower_share_ref", "q2_ci_upper_share_ref",
       "share_q3", "q3_ci_lower_share_ref", "q3_ci_upper_share_ref"))
-  tbl <- tbl |> dplyr::select(
-    tidyselect::all_of(intersect(display_order, names(tbl))),
-    tidyselect::everything())
+  # Keep exactly the columns laid out above. A trailing `everything()` would sweep
+  # every column the layout does not name into the visible table, so a column
+  # neoipcr names differently than the chunk lists — a share interval under a
+  # spelling the chunk does not carry — prints under its internal name, outside
+  # both spanners. Selecting only the laid-out columns keeps such a column out of
+  # the reader's view until the chunk learns its name.
+  tbl <- tbl |> dplyr::select(tidyselect::all_of(intersect(display_order, names(tbl))))
 
   gt_tbl <- tbl |>
     gt(rowname_col = "display_name") |>
@@ -436,7 +458,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
     ) |>
     tab_footnote(
       footnote = interpolate_translation(
-        sR$`tbl-antibiotic-utilization`$n_footnote,
+        if (new_shape) ed_tbl$n_footnote else ed_tbl$n_footnote_stored,
         column = sR$table_headers$count),
       locations = cells_column_labels(columns = sR$table_headers$count),
       placement = "right") |>
@@ -455,7 +477,9 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       locations = cells_column_labels(columns = "aware"),
       placement = "right") |>
     tab_source_note(source_note = sR$`tbl-antibiotic-utilization`$abbreviations) |>
-    tab_source_note(source_note = sR$aware_combination_therapy_footnote)
+    tab_source_note(source_note =
+      if (new_shape) ed_tbl$combination_therapy_note
+      else ed_tbl$combination_therapy_note_stored)
 
   if (has_reference) {
     gt_tbl <- gt_tbl |>
@@ -492,6 +516,21 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   gt_tbl
 } else {
   no_data_table(sR$`tbl-antibiotic-utilization`$no_data)
+}
+```
+
+```{r}
+#| output: asis
+# A department earlier than the network cannot be compared with the reference
+# under a different rate definition, so get_benchmark_data() refused the join:
+# the table above stands own-only. The same callout the infectious-agent tables
+# print, on this table's slot. NEOIPC-PERMANENT(dataset-format): a stored
+# dataset outlives every release and cannot be compared with the department's,
+# however the reports evolve.
+if (not_comparable_here("antibiotic_utilization_table", not_comparable_tables)) {
+  cat("\n\n::: {.callout-warning}\n")
+  cat(sR$not_comparable_note, "\n")
+  cat(":::\n")
 }
 ```
 

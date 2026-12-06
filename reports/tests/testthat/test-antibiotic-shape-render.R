@@ -8,13 +8,18 @@ if (!requireNamespace("gt", quietly = TRUE)) {
   stop("gt is required to build the antibiotic tables these tests read")
 }
 
-# Only the Reference Report's shape-detection chunk calls
+# The Reference Report's shape-detection chunk calls
 # get_antibiotic_utilization_table() on the stored dataset directly, which the
-# harness cannot fake; the Reference side is genuinely undrivable without
-# neoipcr installed, while the Partner side renders its hand-built benchmark
-# with gt alone. So the tests that read the Reference table skip on its absence
-# and the Partner-only tests still run — not the whole file, as a file-level
-# skip would.
+# harness cannot fake; it reads a real classed neoipcr_ds / neoipcr_ref_ds. So a
+# Reference render drives that getter over a stored dataset the release itself
+# serialized — the December reference from the merged build, and the earlier
+# reference from tag v0.0.0.9008 (see
+# reports/tests/tools/generate-antibiotic-shape-reference-stored.R). Both shapes
+# are drivable that way; nothing is stamped or faked. These tests still skip where
+# neoipcr is absent, since the getter is not present to read the stored dataset,
+# which includes the CI run until its reports-test step installs the version
+# reports/compatibility.yml names. The Partner side renders its hand-built
+# benchmark with gt alone and needs no neoipcr.
 skip_without_neoipcr <- function() {
   if (!requireNamespace("neoipcr", quietly = TRUE)) {
     skip("neoipcr is required to render the Reference Report's shape-detection chunk")
@@ -40,6 +45,15 @@ test_that("the Partner antibiotic utilization table states the rate at 1000
   expect_match(unlist(sp$spanner_label)[rate_row], "1000 patient-days", fixed = TRUE)
   notes <- unlist(tbl$`_footnotes`$footnotes)
   expect_true(any(grepl("Days of therapy per 1000 patient-days", notes, fixed = TRUE)))
+  # No column the chunk does not display prints under its internal name: every
+  # label a reader sees is one of the report's header words or the AWaRe header.
+  allowed <- c(unname(unlist(header_en)), "AWaRe")
+  expect_equal(setdiff(shown_labels(tbl), allowed), character(0))
+  # The December "No." column counts days of therapy, so its count footnote names
+  # days of therapy, never the earlier shape's substance-days.
+  expect_match(paste(notes, collapse = "\n"),
+               "The aggregated number of days of therapy recorded", fixed = TRUE)
+  expect_no_match(paste(notes, collapse = "\n"), "substance-days", fixed = TRUE)
 })
 
 test_that("the Reference antibiotic utilization table states the rate at 1000
@@ -53,6 +67,10 @@ test_that("the Reference antibiotic utilization table states the rate at 1000
   expect_match(unlist(sp$spanner_label)[rate_row], "1000 patient-days", fixed = TRUE)
   notes <- unlist(tbl$`_footnotes`$footnotes)
   expect_true(any(grepl("Days of therapy per 1000 patient-days", notes, fixed = TRUE)))
+  # No column the chunk does not display prints under its internal name: every
+  # label a reader sees is one of the report's header words or the AWaRe header.
+  allowed <- c(unname(unlist(header_en)), "AWaRe")
+  expect_equal(setdiff(shown_labels(tbl), allowed), character(0))
 })
 
 # A stored earlier-shape dataset (no share columns, the rate per 100) keeps the
@@ -82,6 +100,51 @@ test_that("an earlier-shape antibiotic table states the rate at per 100 patient-
   expect_match(notes, "Antibiotic Exposure Density Rate", fixed = TRUE)
   expect_match(notes, "The Antibiotic Exposure Density Rate calculated across", fixed = TRUE)
   expect_false(grepl("1000 patient-days", notes, fixed = TRUE))
+  # The earlier "No." column counts substance-days, kept by the stored variant.
+  expect_match(notes, "substance-days", fixed = TRUE)
+})
+
+# A department whose data file is the earlier shape, benchmarked against the
+# December network, is not comparable: get_benchmark_data() refuses the join (no
+# matching stamps), leaves every reference column empty, and records the table in
+# not_comparable. The report must then render the department's own earlier table
+# alone — never its per-100 figures under December reference columns. The fixture
+# is that real merge result (see generate-antibiotic-shape-earlier-benchmark.R),
+# so this drives what a report actually receives, not a hand-trimmed table.
+test_that("a department earlier than the network renders its own earlier table, own-only", {
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data",
+                     antibiotic_shape_benchmark_earlier(),
+                     label = "tbl-antibiotic-utilization")
+  # The earlier rate label, never the December per-1000 one.
+  sp <- tbl$`_spanners`
+  rate_row <- which(sp$spanner_id == "exposure_density_rate")
+  lab <- unname(unlist(sp$spanner_label)[rate_row])
+  expect_match(lab, "Antibiotic Exposure Density Rate", fixed = TRUE)
+  expect_false(grepl("1000 patient-days", lab, fixed = TRUE))
+  # The reference set is gone entirely, not rendered empty: no `_ref`-suffixed
+  # column of the getter survives, and no share set. (`pooled_ref` itself is
+  # renamed to the "Pooled" header by the chunk, so checking the variable name
+  # alone would pass even on a buggy render; the `_ref` suffix catches every
+  # reference column the getter emits.)
+  expect_false(any(grepl("_ref$", names(tbl$`_data`))))
+  expect_false("share_count" %in% names(tbl$`_data`))
+  # The department keeps its own earlier per-100 figure (≈19 for Amoxicillin),
+  # the value the fixture holds — never a December per-1000 magnitude. A per-100
+  # rate cannot reach 1000.
+  amox <- which(tbl$`_data`$display_name == "Amoxicillin")
+  cell <- tbl$`_data`[[as.character(sp$vars[[rate_row]])]][amox]
+  expect_equal(as.numeric(gsub(",", "", cell)), 19.1, tolerance = 0.1)
+})
+
+# The render's not-comparable callout turns on the same decision the infectious-
+# agent tables use, on this table's slot: the merge records the antibiotic table
+# in not_comparable, so the callout's gate holds and prints the department-rows-
+# only note. The note's text and the flag's own logic are tested in
+# test-not-comparable.R and the string resources.
+test_that("the earlier department against the December network flags the antibiotic table not comparable", {
+  bnch <- antibiotic_shape_benchmark_earlier()
+  nc_tables <- if (is.data.frame(bnch$not_comparable)) as.character(bnch$not_comparable$table) else character(0)
+  expect_true(not_comparable_here("antibiotic_utilization_table", nc_tables))
 })
 
 # The Partner risk-density table's factor recode, before this change, mapped
@@ -287,6 +350,73 @@ test_that("the Partner antibiotic-utilization table fails on a December shape wi
     render_case("Partner-Report", "rate", "benchmark_data",
                 list(antibiotic_utilization_table =
                        fixture_antibiotic_new_without_own_receiving()),
-                label = "tbl-antibiotic-utilization"),
+                     label = "tbl-antibiotic-utilization"),
     "Can't rename columns that don't exist")
+})
+
+# Each antibiotic-utilization table carries a combination-therapy source note of
+# its own, chosen on the table's shape; the risk-density table keeps the shared
+# note. NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier
+# shape forever, so both wordings stand. The December note speaks of days of
+# therapy, the earlier note of substance-days; neither may print under the other
+# shape.
+test_that("the Partner antibiotic-utilization table's December source note is the days-of-therapy one, with no empty note", {
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data",
+                     antibiotic_shape_benchmark(),
+                     label = "tbl-antibiotic-utilization")
+  sn <- source_note_texts(tbl)
+  joined <- paste(sn, collapse = "\n")
+  expect_match(joined,
+               "days of therapy can add up to more than the days with any antibiotic",
+               fixed = TRUE)
+  expect_no_match(joined, "substance-days can add up", fixed = TRUE)
+  # The note is real text and nothing prints as an empty note row, the gap gt
+  # left where the shared note stood undefined for this report.
+  expect_gt(length(sn), 0L)
+  expect_equal(sum(vapply(tbl$`_source_notes`, is.null, logical(1))), 0L)
+})
+
+test_that("the Partner antibiotic-utilization table's earlier source note is the substance-days one, with no empty note", {
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data",
+                     list(antibiotic_utilization_table =
+                            fixture_antibiotic_old_render()),
+                     label = "tbl-antibiotic-utilization")
+  sn <- source_note_texts(tbl)
+  joined <- paste(sn, collapse = "\n")
+  expect_match(joined,
+               "substance-days can add up to more than the days with any antibiotic",
+               fixed = TRUE)
+  expect_no_match(joined, "days of therapy can add up", fixed = TRUE)
+  expect_gt(length(sn), 0L)
+  expect_equal(sum(vapply(tbl$`_source_notes`, is.null, logical(1))), 0L)
+})
+
+test_that("the Reference antibiotic-utilization table's December source note is the days-of-therapy one", {
+  skip_without_neoipcr()
+  tbl <- render_case("Reference-Report", "none", "reference_data",
+                     antibiotic_shape_reference(),
+                     label = "tbl-antibiotic-utilization")
+  sn <- source_note_texts(tbl)
+  joined <- paste(sn, collapse = "\n")
+  expect_match(joined,
+               "days of therapy can add up to more than the days with any antibiotic",
+                fixed = TRUE)
+  expect_no_match(joined, "substance-days can add up", fixed = TRUE)
+  expect_gt(length(sn), 0L)
+  expect_equal(sum(vapply(tbl$`_source_notes`, is.null, logical(1))), 0L)
+})
+
+test_that("the Reference antibiotic-utilization table's earlier source note is the substance-days one", {
+  skip_without_neoipcr()
+  tbl <- render_case("Reference-Report", "none", "reference_data",
+                     antibiotic_shape_reference_stored(),
+                     label = "tbl-antibiotic-utilization")
+  sn <- source_note_texts(tbl)
+  joined <- paste(sn, collapse = "\n")
+  expect_match(joined,
+               "substance-days can add up to more than the days with any antibiotic",
+               fixed = TRUE)
+  expect_no_match(joined, "days of therapy can add up", fixed = TRUE)
+  expect_gt(length(sn), 0L)
+  expect_equal(sum(vapply(tbl$`_source_notes`, is.null, logical(1))), 0L)
 })

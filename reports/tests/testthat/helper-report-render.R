@@ -236,3 +236,14 @@ declared_widths <- function(gt_tbl) {
   }
   stats::setNames(widths, labels)
 }
+
+# The reader-facing note texts under a built table, in gt's order: the text of
+# each `tab_source_note()`. gt stores them as a list in `_source_notes`, and a
+# note added with `source_note = NULL` lands there as a NULL element, which gt
+# leaves out of the rendered page; this helper returns the real texts, and a test
+# tells an absent note from a real one by counting the NULLs against
+# `length(gt_tbl$`_source_notes`)`.
+source_note_texts <- function(gt_tbl) {
+  notes <- gt_tbl$`_source_notes`
+  as.character(unlist(Filter(Negate(is.null), notes)))
+}

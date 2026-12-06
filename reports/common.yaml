@@ -168,6 +168,16 @@ tbl-antibiotic-utilization:
   atc_footnote: >-
     ATC: Anatomical Therapeutic Chemical classification (WHO). Substances are
     grouped by pharmacological subgroup (ATC 5th level). See {link} for details.
+  combination_therapy_note: >-
+    A patient given two substances on one day contributes a day of therapy to
+    each, so the substances' and groups' days of therapy can add up to more than
+    the days with any antibiotic, which the table of risk and protective factors
+    gives.
+  combination_therapy_note_stored: >-
+    A patient given two substances on one day contributes a day to each
+    substance's tally, so the substances' and groups' substance-days can add up
+    to more than the days with any antibiotic, which the table of risk and
+    protective factors gives.
   days_of_therapy_footnote: >-
     Days of therapy per 1000 patient-days, the scale of the NeoIPC Core
     Protocol's use rates of substances and groups; the table of risk and
@@ -176,6 +186,8 @@ tbl-antibiotic-utilization:
   exposure_density_rate: "Days of therapy per 1000 patient-days"
   exposure_density_rate_stored: "Antibiotic Exposure Density Rate"
   n_footnote: >-
+    {column}: The aggregated number of days of therapy recorded across all infants.
+  n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded across all infants.
   no_data: "No antibiotic utilization data available for these report settings."
   patients_receiving_it: "Patients receiving it (%)"
@@ -672,6 +684,15 @@ methods:
     curve) and summary statistics (boxplot with quartiles and pooled arithmetic
     mean).
   antibiotic_utilization: >-
+    Antibiotic utilization is reported per individual substance, grouped by ATC
+    pharmacological subgroup. Days of therapy are counted per 1000 patient-days.
+    Antibiotic days are counted from the first dose to the last dose of a therapy
+    inclusive. Each substance is counted separately; a patient receiving two
+    antibiotics on the same day contributes one day to each substance's tally.
+    Because of combination therapy, the sum of individual substance rates can
+    exceed the total antibiotic exposure rate shown in the risk and protective
+    factors table.
+  antibiotic_utilization_stored: >-
     Antibiotic utilization is reported per individual substance, grouped by ATC
     pharmacological subgroup. The exposure density rate measures substance-days
     per 100 patient-days. Antibiotic days are counted from the first dose to the

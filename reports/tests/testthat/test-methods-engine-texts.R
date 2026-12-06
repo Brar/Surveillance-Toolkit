@@ -533,3 +533,35 @@ test_that("the per-agent table's texts keep the rows' denominator apart from the
     }
   })())
 })
+
+# The antibiotic utilization methods text states the use rate's scale, so the
+# setup chooses it on the department's own shape: days of therapy per 1000 on the
+# December table, substance-days per 100 on a stored earlier one. The choice is
+# the same own-side decision the antibiotic table chunk makes.
+test_that("the antibiotic methods text follows the department's own shape", {
+  local((function() {
+    leaked <- c("antibiotic_rate_engine", "antibiotic_methods",
+                "benchmark_data", "infectious_agent_rows")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Partner-Report", "none")
+    infectious_agent_rows <<- "groups"
+    benchmark_data <<- list(antibiotic_utilization_table =
+                              antibiotic_shape_benchmark()$antibiotic_utilization_table)
+    setup_definition("Partner-Report", "antibiotic_rate_engine")
+    setup_definition("Partner-Report", "antibiotic_methods")
+    expect_true(antibiotic_rate_engine)
+    expect_match(collapse_ws(antibiotic_methods),
+                 "Days of therapy are counted per 1000 patient-days",
+                 fixed = TRUE)
+    expect_no_match(collapse_ws(antibiotic_methods), "substance-days",
+                    fixed = TRUE)
+    benchmark_data <<- list(antibiotic_utilization_table =
+                              fixture_antibiotic_old_render())
+    setup_definition("Partner-Report", "antibiotic_rate_engine")
+    setup_definition("Partner-Report", "antibiotic_methods")
+    expect_false(antibiotic_rate_engine)
+    expect_match(collapse_ws(antibiotic_methods), "substance-days", fixed = TRUE)
+    expect_match(collapse_ws(antibiotic_methods), "per 100 patient-days",
+                 fixed = TRUE)
+  })())
+})

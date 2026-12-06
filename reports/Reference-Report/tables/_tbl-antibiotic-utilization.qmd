@@ -7,7 +7,7 @@
 
 ```{r}
 #| output: asis
-cat(sR$methods$antibiotic_utilization, "", sep = "\n")
+cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
@@ -82,9 +82,13 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       "share_q1", "q1_ci_lower_share", "q1_ci_upper_share",
       "share_q2", "q2_ci_lower_share", "q2_ci_upper_share",
       "share_q3", "q3_ci_lower_share", "q3_ci_upper_share"))
-  tbl <- tbl |> dplyr::select(
-    tidyselect::all_of(intersect(display_order, names(tbl))),
-    tidyselect::everything())
+  # Keep exactly the columns laid out above. A trailing `everything()` would sweep
+  # every column the layout does not name into the visible table, so a column
+  # neoipcr names differently than the chunk lists — a share interval under a
+  # spelling the chunk does not carry — prints under its internal name, outside
+  # both spanners. Selecting only the laid-out columns keeps such a column out of
+  # the reader's view until the chunk learns its name.
+  tbl <- tbl |> dplyr::select(tidyselect::all_of(intersect(display_order, names(tbl))))
 
   gt_tbl <- tbl |>
     gt(rowname_col = "display_name") |>
@@ -281,7 +285,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
     ) |>
     tab_footnote(
       footnote = interpolate_translation(
-        sR$`tbl-antibiotic-utilization`$n_footnote,
+        if (new_shape) ed_tbl$n_footnote else ed_tbl$n_footnote_stored,
         column = sR$table_headers$count),
       locations = cells_column_labels(columns = sR$table_headers$count),
       placement = "right") |>
@@ -300,7 +304,9 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       locations = cells_column_labels(columns = "aware"),
       placement = "right") |>
     tab_source_note(source_note = sR$`tbl-antibiotic-utilization`$abbreviations) |>
-    tab_source_note(source_note = sR$aware_combination_therapy_footnote)
+    tab_source_note(source_note =
+      if (new_shape) ed_tbl$combination_therapy_note
+      else ed_tbl$combination_therapy_note_stored)
 
   if (new_shape) {
     gt_tbl <- gt_tbl |>
