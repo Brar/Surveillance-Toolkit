@@ -81,6 +81,15 @@ BeforeAll {
         }
     }
 
+    # The places a report's own top-level `_quarto.yml` carries an execute setting beyond
+    # its single sanctioned top-level `execute: error: false` — a bare top-level `error`, or
+    # an execute or error under a format or its `variables:`. Those all swallow the halt,
+    # while the top-level `execute` is the setting the report is supposed to carry.
+    function Find-ExecuteSettingBeyondOwnTopLevel {
+        param([System.Collections.IDictionary] $Config)
+        @(Find-ExecuteSetting $Config) | Where-Object { $_ -ne 'execute' }
+    }
+
     # The YAML Quarto reads from a .qmd or .Rmd, as one document, found the way
     # quarto-cli's readYamlFromMarkdown finds it.
     function Get-DocumentYaml {
@@ -193,6 +202,16 @@ Describe 'The <_> fails the render on a failing chunk' -ForEach $reports {
         $execute['error'] | Should -BeFalse -Because 'a failing chunk must fail the render, not print into the report'
     }
 
+    It 'sets nothing beyond that execute in its _quarto.yml' {
+        # The report's own `_quarto.yml` is a Quarto configuration like any other, so a
+        # `format: <fmt>: execute:` there, a bare `error`, or a bare top-level `error`
+        # would re-enable the swallowed halt. Only the top-level `execute` the test above
+        # fixes to false is sanctioned.
+        $config = Get-Content -Raw -LiteralPath (Join-Path $reportDir '_quarto.yml') | ConvertFrom-Yaml
+        @(Find-ExecuteSettingBeyondOwnTopLevel $config) |
+            Should -BeNullOrEmpty -Because 'the master file''s own top-level execute: error: false is the only execute setting Quarto may read from it'
+    }
+
     It 'sets no chunk error through knitr.opts_chunk in its _quarto.yml' {
         $config = Get-Content -Raw -LiteralPath (Join-Path $reportDir '_quarto.yml') | ConvertFrom-Yaml
         @(Find-ChunkErrorKnitrSetting $config) | Should -BeNullOrEmpty -Because 'Quarto merges that map over the options built from execute, so it would swallow the halt again'
@@ -280,6 +299,10 @@ Describe 'The detectors find what they forbid' {
         [System.IO.File]::WriteAllText((Join-Path $scratch 'under-format.yml'), "format:`n  pdf:`n    execute:`n      error: true`n")
         [System.IO.File]::WriteAllText((Join-Path $scratch 'under-format-bare-error.yml'), "format:`n  pdf:`n    error: true`n")
         [System.IO.File]::WriteAllText((Join-Path $scratch 'variables.yml'), "format:`n  html:`n    variables:`n      execute:`n        error: true`n")
+        # A master _quarto.yml that carries its sanctioned top-level execute: false and,
+        # beyond it, a format that swallows the halt; and one that carries only the sanction.
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'master-format.yml'), "execute:`n  error: false`nformat:`n  pdf:`n    execute:`n      error: true`n")
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'master-clean.yml'), "execute:`n  error: false`n")
         [System.IO.File]::WriteAllText((Join-Path $scratch 'document.qmd'), "---`nexecute:`n  error: true`n---`n`nText.`n")
         [System.IO.File]::WriteAllText((Join-Path $scratch 'opt-outs.qmd'),
             ('```{r Show}' + "`n" + '#| error: TRUE' + "`n" + '1 + 1' + "`n" + '```' + "`n"))
@@ -305,9 +328,17 @@ Describe 'The detectors find what they forbid' {
             '1 + 1'
             '```'
             ''
-            '```{r Five}'
+            '```{r Five-false}'
             '#| error: false # the halt stays'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Five-empty}'
             '#| error:'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Five-zero}'
             '#| error: 0'
             '1 + 1'
             '```'
@@ -409,6 +440,30 @@ Describe 'The detectors find what they forbid' {
         $discarded | Should -Be @('opts-set-forms.qmd:2', 'opts-set-forms.qmd:14')
     }
 
+    It 'reads a chunk that sets error to a name, never R''s false, as discarding the halt' {
+        # `f <- TRUE; opts_chunk$set(error = f)` gives the render a logical TRUE, which
+        # discards the halt. The lower-cased reading mistook the name `f` for R's false
+        # `F` and let it keep the halt; a name is not R's false, and the reader reads it
+        # as discarding the halt, the safe direction. The reader never evaluates the
+        # binding — it flags any unresolved name, whatever it is bound to — so the binding
+        # stands here for what the render would see, not because the reader resolves it.
+        $dir = Join-Path $TestDrive 'alias-true-error'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'alias-true.qmd'), (@(
+            '```{r Alias-true}'
+            'f <- TRUE'
+            'knitr::opts_chunk$set(error = f)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'alias-true.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the fixture'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be 'alias-true.qmd:3'
+    }
+
     It 'reads a bare error key that Quarto lifts into the execute settings' {
         Find-ExecuteSetting (ConvertFrom-Yaml (Get-Content -Raw (Join-Path $scratch 'bare-error.yml'))) |
             Should -Be 'error'
@@ -429,6 +484,16 @@ Describe 'The detectors find what they forbid' {
             Should -Be 'format.html.variables.execute'
     }
 
+    It 'reads a format that swallows the halt beyond a master file''s own top-level execute' {
+        @(Find-ExecuteSettingBeyondOwnTopLevel (ConvertFrom-Yaml (Get-Content -Raw (Join-Path $scratch 'master-format.yml')))) |
+            Should -Be 'format.pdf.execute'
+    }
+
+    It 'leaves a master file that carries only its sanctioned top-level execute alone' {
+        @(Find-ExecuteSettingBeyondOwnTopLevel (ConvertFrom-Yaml (Get-Content -Raw (Join-Path $scratch 'master-clean.yml')))) |
+            Should -BeNullOrEmpty
+    }
+
     It 'reads execute from a document''s own YAML' {
         $config = ConvertFrom-Yaml (Get-DocumentYaml (Join-Path $scratch 'document.qmd'))
         $config.Contains('execute') | Should -BeTrue
@@ -443,9 +508,10 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'reads every spelling of the opt-out and none of the values that keep the halt' {
-        # 2 `true`, 7 the `!expr`, 11 `T`, 22 the numeric 0, 27 `on` discard the halt; the
-        # `false` and empty value on 20 and 21, and the header `FALSE` on 15, keep it.
-        Find-ChunkErrorOptOut (Join-Path $scratch 'opt-out-forms.qmd') | Should -Be @(2, 7, 11, 22, 27)
+        # 2 `true`, 7 the `!expr`, 11 `T`, 30 the numeric 0, 35 `on` discard the halt; the
+        # `false` on 20, the empty value on 25, and the header `FALSE` on 15 keep it. Each
+        # value stands in its own chunk, since knitr refuses a repeated block option key.
+        Find-ChunkErrorOptOut (Join-Path $scratch 'opt-out-forms.qmd') | Should -Be @(2, 7, 11, 30, 35)
     }
 
     It 'flags a chunk whose numeric error lets the render pass an error' {
@@ -894,14 +960,25 @@ Describe 'The detectors find what they forbid' {
         $dir = Join-Path $TestDrive 'exec-splice-set'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
-            '```{r s}'
+            '```{r Splice-true}'
             'rlang::exec(knitr::opts_chunk$set, !!!list(error = TRUE))'
+            '```'
+            ''
+            '```{r Splice-false}'
+            'rlang::exec(knitr::opts_chunk$set, !!!list(error = FALSE))'
+            '```'
+            ''
+            '```{r Splice-dpi}'
+            'rlang::exec(knitr::opts_chunk$set, !!!list(dpi = 300))'
             '```'
             ''
         ) -join "`n"))
         $setsFile = Join-Path $TestDrive 'exec-splice.tsv'
         & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
         $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the chunk'
+        # Only the spliced TRUE discards the halt. The spliced FALSE and the spliced list
+        # that names no `error` are decided solely by unwrapping the `!!!`: a reader that left
+        # them opaque would read each as the store's value and report a third discarded line.
         $discarded = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" })
         $discarded | Should -Be @('Doc.qmd:2')
@@ -927,7 +1004,7 @@ Describe 'The detectors find what they forbid' {
             '{{< include _skip.qmd >}}'
             '```'
             ''
-            '```{r, shortcodes = false}'
+            '```{r, shortcodes = FALSE}'
             '{{< include _splice.qmd >}}'
             '```'
             ''
@@ -980,11 +1057,14 @@ Describe 'The detectors find what they forbid' {
         $discarded | Should -Be @('_tail.qmd:2')
     }
 
-    It 'holds no skip for a shortcodes cell written as text inside a longer-fence cell' {
-        # a three-backtick fence inside a four-backtick cell is literal text: it opens no cell,
-        # so no skip opens and the include standing between the literal fences is real text
-        # Quarto expands; a line scanner that let it open a skip lost the alias bound there.
-        $dir = Join-Path $TestDrive 'literal-fence-in-cell'
+    It 'skips every include in a cell whose text holds the shortcodes-false marker' {
+        # Quarto's skip is an unanchored search over the cell's whole text (base.ts:357-361),
+        # so a ` ```markdown ` cell whose body holds a literal ` ```{shortcodes=false} ` line
+        # is skipped whole, and the include inside it is never expanded. With `_bind.qmd`
+        # unexpanded, `oc` is no known alias, so `_use.qmd`'s `oc$set(error = TRUE)` is not a
+        # chunk-error setting — nothing is reported. A line scanner that skipped only on an
+        # opening fence wrongly expanded `_bind.qmd` here and reported `_use.qmd:2`.
+        $dir = Join-Path $TestDrive 'marker-in-cell'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
             '````markdown'
@@ -1008,11 +1088,203 @@ Describe 'The detectors find what they forbid' {
             '```'
             ''
         ) -join "`n"))
-        $setsFile = Join-Path $TestDrive 'literal-fence.tsv'
+        $setsFile = Join-Path $TestDrive 'marker-in-cell.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile) |
+            Should -BeNullOrEmpty -Because 'the whole markdown cell is skipped, so _bind.qmd never expands and _use.qmd''s oc is no opts_chunk alias'
+    }
+
+    It 'splices an include in an ordinary markdown cell that holds no such marker' {
+        # The same document without the marker line: an ordinary ` ```markdown ` cell is still
+        # a cell to Quarto, and its include is expanded like any other, so `oc` is bound and
+        # `_use.qmd`'s `oc$set(error = TRUE)` is the opt-out that must be reported.
+        $dir = Join-Path $TestDrive 'ordinary-markdown-cell'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '````markdown'
+            'some prose text'
+            '{{< include _bind.qmd >}}'
+            '````'
+            ''
+            '{{< include _use.qmd >}}'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir '_bind.qmd'), (@(
+            '```{r b}'
+            'oc <- knitr::opts_chunk'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir '_use.qmd'), (@(
+            '```{r u}'
+            'oc$set(error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'ordinary-markdown.tsv'
         & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
         $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
         $discarded = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" })
         $discarded | Should -Be @('_use.qmd:2')
+    }
+}
+
+# Each report's own code uses none of these six forms, so the per-report scan above never
+# exercises the rule that handles it. Each test here carries one such form, and the rule goes
+# red the moment it is dropped: the rule is real but was reading nothing the reports contain.
+Describe 'A form no report uses still fails the reader when its rule is dropped' {
+    BeforeAll {
+        $reader = Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R'
+    }
+
+    It 'reads an opts_chunk alias bound with the equals sign' {
+        # The alias scan admits `<-`, `<<-` and `=`; the reports bind with `<-` alone, so the
+        # `=` branch is exercised nowhere but here. A binding made with `=` reaches the very
+        # store the render reads, so a set through it must be reported like one through `<-`.
+        $dir = Join-Path $TestDrive 'alias-equals'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Bind}'
+            'ac = knitr::opts_chunk'
+            '```'
+            ''
+            '```{r Set}'
+            'ac$set(error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'alias-equals.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:6')
+    }
+
+    It 'reads opts_chunk$set made through a bare exec' {
+        # The reader matches both `rlang::exec` and a bare `exec`, which is what a file that
+        # attaches rlang runs; only the qualified form appears in the existing test, so the
+        # bare symbol is exercised nowhere else.
+        $dir = Join-Path $TestDrive 'bare-exec'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Set}'
+            'exec(knitr::opts_chunk$set, error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'bare-exec.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:2')
+    }
+
+    It 'resolves an include led by a slash against the project root, not the file holding it' {
+        # A document in a subdirectory includes a partial by a root-led path. The document
+        # binds an opts_chunk alias that the partial then sets through, so the partial's
+        # `oc$set` is readable only once spliced after the binding — scanned on its own it
+        # names an unknown alias and yields nothing. Resolving the slash against the
+        # document's own directory instead of the project root finds no partial to splice, so
+        # the setting is never read: only the root-led resolution surfaces it.
+        $proj = Join-Path $TestDrive 'slash-include'
+        $sub = Join-Path $proj 'sub'
+        New-Item -ItemType Directory -Force -Path $sub | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $proj '_quarto.yml'), "title: proj`n")
+        [System.IO.File]::WriteAllText((Join-Path $sub 'Doc.qmd'), (@(
+            '```{r Bind}'
+            'oc <- knitr::opts_chunk'
+            '```'
+            ''
+            '{{< include /_inc.qmd >}}'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $proj '_inc.qmd'), (@(
+            '```{r Set}'
+            'oc$set(error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'slash-include.tsv'
+        & Rscript --vanilla $reader $proj $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the project'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('_inc.qmd:2')
+    }
+
+    It 'keeps the halt for a chunk that sets error to F' {
+        # R's own false is the literal `FALSE` and the constant `F`; the reports set the halt
+        # with `FALSE`, so the `F` constant is exercised nowhere but here. A chunk setting
+        # `error = F` keeps the halt and must not be read as an opt-out.
+        $dir = Join-Path $TestDrive 'false-constant'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Set}'
+            'knitr::opts_chunk$set(error = F)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'false-constant.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        @($rows | Where-Object { $_.keeps_halt -ne 'TRUE' }) |
+            Should -BeNullOrEmpty -Because 'a chunk setting error to F keeps the halt, not opts out of it'
+        $rows | ForEach-Object keeps_halt | Should -Be @('TRUE') -Because 'the F constant is R''s false'
+    }
+
+    It 'reads a numeric, no, off, and F error through Quarto''s knitr opts_chunk map' {
+        # The numeric branch of the value reader is reached only by a number a parsed
+        # configuration hands it, and powershell-yaml types `no`, `off` and `F` as text and
+        # `0`/`1`/`2` as integers; the per-report scan never carries a number or these
+        # spellings, so both the number reading and these keeps-halt words are tested only
+        # here. A number keeps the halt only at 2; no, off and F keep it.
+        $cases = @(
+            @{ Text = '0'; Flagged = $true }
+            @{ Text = '1'; Flagged = $true }
+            @{ Text = '2'; Flagged = $false }
+            @{ Text = 'no'; Flagged = $false }
+            @{ Text = 'off'; Flagged = $false }
+            @{ Text = 'F'; Flagged = $false }
+        )
+        foreach ($case in $cases) {
+            $config = "knitr:`n  opts_chunk:`n    error: $($case.Text)" | ConvertFrom-Yaml
+            $found = @(Find-ChunkErrorKnitrSetting $config)
+            if ($case.Flagged) {
+                $found | Should -Be @('knitr.opts_chunk') -Because "a configuration error of $($case.Text) discards the halt"
+            } else {
+                $found | Should -BeNullOrEmpty -Because "a configuration error of $($case.Text) keeps the halt"
+            }
+        }
+    }
+
+    It 'keeps a code chunk open past a shorter fence, by its run length' {
+        # A chunk opened with four backticks closes only on four, not on the three that sit
+        # inside it; the reports open every chunk with three, so the run-length close is
+        # exercised nowhere but here. The three sit inside a multi-line string, so the chunk is
+        # valid R and the set on the line after them must be read. A close that matched the
+        # three would end the chunk mid-string, leaving the set outside and the chunk
+        # unparseable.
+        $dir = Join-Path $TestDrive 'fence-run-length'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '````{r Set}'
+            'x <- "'
+            '```'
+            '"'
+            'knitr::opts_chunk$set(error = TRUE)'
+            '````'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'fence-run-length.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:5')
     }
 }

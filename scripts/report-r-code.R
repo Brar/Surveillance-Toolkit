@@ -11,12 +11,17 @@
 # (all_patterns$md$inline.code) is read too, since a render runs it. Reading every R chunk
 # a document defines is wider than the render's own set: a chunk whose pipe options name
 # another engine or ask for eval: false is never run, and is read here anyway, which can
-# name something no render executes. That is the safe direction for a check, and the one
-# place it reads too little is a malformed document where a non-R chunk's header is followed
-# by another chunk header with no closing fence between them: this reader folds them into one
-# chunk and reads neither, where knitr ends the first chunk at the second header. No report
-# reaches it, since each closes every fence and defines no non-R chunk. Each
-# extracted line keeps the number it had in its file, so a finding names the file and the
+# name something no render executes. That is the safe direction for a check. Against the
+# engine the reader takes too little in three places, named once here and referred to by
+# number below:
+#   1. a malformed document where a non-R chunk's header is followed by another chunk header
+#      with no closing fence between them — this reader folds them into one chunk and reads
+#      neither, where knitr ends the first chunk at the second header; no report reaches it,
+#      since each closes every fence and defines no non-R chunk;
+#   2. knitr's multi-line block option, `key: !expr |` with the expression on the lines below,
+#      which is not read as an expression;
+#   3. an inline `r` span written across lines, which is read from neither line.
+# Each extracted line keeps the number it had in its file, so a finding names the file and the
 # line a reader opens.
 #
 # knitr::purl() is what one reaches for here, and it does not serve: its chunk options are
@@ -42,8 +47,8 @@ quarto_inline <- "(^|[^`])`[{]r}([ \\t][^`]+)`"
 # header's line and the option's line. knitr recognizes a block option only on a chunk's first
 # body line, at column 1 and followed by a space (xfun's divide_chunk), so a `#|` line written
 # elsewhere is R the engine reads as a comment; this reader reads those too, which can name a
-# call no render evaluates — the safe over-read. The one form it does not read is knitr's
-# multi-line block option, `key: !expr |` with the expression on the lines below.
+# call no render evaluates — the safe over-read. The block-option form it does not read is
+# under-read 2 of the header: knitr's multi-line `key: !expr |` with the expression below.
 block_option <- "^[ \t]*#[ \t]*\\|"
 
 # getParseData keeps the quoting characters of a name written `neoipcr::"get_x"()`
@@ -113,7 +118,7 @@ r_code_of <- function(path) {
     # Inline R outside any chunk is a render's own code path, so a qualified call
     # there counts: a span `r neoipcr::foo()` runs as surely as one in a chunk. Each
     # span is read from the line it starts on; one written across lines is not taken,
-    # which is the one place this differs from the engine.
+    # under-read 3 of the header.
     if (!grepl(fence_open, text)) {
       for (span in regmatches(text, gregexpr(inline_code, text, perl = TRUE))[[1]]) {
         expression_text <- sub("^`r[ #]", "", span)
@@ -164,7 +169,7 @@ r_code_of <- function(path) {
 parse_chunk <- function(code, where) {
   parsed <- tryCatch(
     parse(text = code, keep.source = TRUE),
-    error = function(e) stop(sprintf("%s: %s", where, conditionMessage(e)))
+    error = function(e) rlang::abort(sprintf("%s: %s", where, conditionMessage(e)))
   )
   pd <- utils::getParseData(parsed)
   if (is.null(pd) || nrow(pd) == 0L) {
@@ -179,7 +184,7 @@ parse_chunk <- function(code, where) {
 parse_chunk_trees <- function(code, where) {
   parsed <- tryCatch(
     parse(text = code, keep.source = TRUE),
-    error = function(e) stop(sprintf("%s: %s", where, conditionMessage(e)))
+    error = function(e) rlang::abort(sprintf("%s: %s", where, conditionMessage(e)))
   )
   list(expressions = parsed, references = attr(parsed, "srcref"))
 }

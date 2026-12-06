@@ -1,7 +1,12 @@
 #!/usr/bin/env Rscript
-# Writes every place a report's R code sets the chunk option `error` from within R, as a
-# tab-separated file: the document, the line the setting's statement starts on, the value
-# as R prints it, and whether that value keeps the render's halt.
+# Writes the places a report's R code sets the chunk option `error` from within R that this
+# reader reads, as a tab-separated file: the document, the line the setting's statement
+# starts on, the value as R prints it, and whether that value keeps the render's halt. R
+# can reach the knitr option store by forms no static reader exhausts (an alias of an alias,
+# `eval(parse(...))`, a `get("opts_chunk")`); every report registers a knitr option hook for
+# `error` in its first rendered chunk (reports/common/error-halt-guard.R) which stops the
+# render wherever the effective value does not keep the halt. This static gate is CI's early
+# warning, so a fix reaches the author before the render guard would.
 #
 #   Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>
 #
@@ -21,7 +26,7 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 2L) {
-  stop("usage: Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>")
+  rlang::abort("usage: Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>")
 }
 reports_dir <- args[[1]]
 sets_out <- args[[2]]
@@ -38,15 +43,18 @@ source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 # as discarding it, the safe direction: a false alarm costs one look at a line, a miss
 # publishes an error.
 chunk_error_keeps_halt <- function(value) {
-  text <- tolower(trimws(paste(deparse(value), collapse = "")))
-  # R's own false: the literal `FALSE` and the constant `F`. Nothing else here — a name the
-  # render resolves, however it reads, is left to the safe default below.
-  if (text %in% c("false", "f")) {
+  text <- trimws(paste(deparse(value), collapse = ""))
+  # R's own false, read case-sensitively: the literal `FALSE` and the constant `F`. A name
+  # such as `f` is a name, not R's false, even though `f` is bound to FALSE in base R — a
+  # chunk can write `f <- TRUE` and set `error = f`, and mistaking the name for false here
+  # would hide the opt-out. Any name the render resolves is left to the safe default below.
+  if (text %in% c("FALSE", "F")) {
     return(TRUE)
   }
-  # A bare number, with or without R's integer suffix, is evaluate's stop_on_error.
-  if (grepl("^[0-9]+(l)?$", text)) {
-    return(as.numeric(sub("l$", "", text)) == 2)
+  # A bare number, with or without R's integer suffix, is evaluate's stop_on_error. Only the
+  # suffix is read case-insensitively, so `2L` and `2l` both give the number 2.
+  if (grepl("^[0-9]+[lL]?$", text)) {
+    return(as.numeric(sub("[lL]$", "", text)) == 2)
   }
   FALSE
 }
@@ -248,10 +256,17 @@ error_values_of <- function(expr, aliases = character()) {
 #     against the project root, never against the file holding the shortcode
 #     (base.ts:224-235 resolvePath);
 #   - the target is whatever file the path names, whatever its extension
-#     (include-standalone.ts:47-52), and a non-R file simply yields no chunks;
+#     (include-standalone.ts:47-52); the reader reads a spliced target's own code chunks as it
+#     reads the document's, so a `.qmd` target's chunks are not text the engine never runs but
+#     code Quarto runs once spliced; only for a `.R` target does it read every line as code, and
+#     that is the gate's own stricter rule (report-r-code.R reads a `.R` file as one), not a
+#     Quarto behaviour;
 #   - a cell that declares `shortcodes = false` is skipped (base.ts:358-361);
-#   - the expansion runs before the R engine reads the document, so a shortcode standing inside
-#     a code cell never reaches the engine as code, and its line is dropped from the chunk.
+#   - the expansion runs before the R engine reads the document, and Quarto looks for a shortcode
+#     in every cell, an ordinary code cell among them (base.ts:356-396 `processMarkdownIncludes`),
+#     so one standing inside a code cell is expanded into that cell's own code and the engine runs
+#     the target's lines there; this reader expands it the same way and drops the raw shortcode
+#     line from the cell, since keeping it would hand the parser text the engine never sees.
 # A circular include makes Quarto fail the render (include-standalone.ts:41-45); the reader
 # keeps reading instead, since its task is to flag settings, so it stops at a file already on
 # the current include stack.
@@ -305,44 +320,49 @@ spliced_line <- function(text) {
   grepl(include_block_regex, text, perl = TRUE)
 }
 
-# Lines eligible to be read as a root document's include shortcodes. Quarto skips the scan for
-# the cell whose opening fence is exactly ` ```{shortcodes = false} ` (base.ts:358-361); the
-# pattern needs the `{` directly before the word, so a cell carrying the option after its
-# engine — ` ```{r, shortcodes = false} ` — is processed like any other, and the
-# `#| shortcodes: false` form of the cell option is not this pattern's text at all. The same
-# fence with another value is an ordinary cell to Quarto, so the word `false` is matched whole.
-# The document is walked as cells: a fence of three or more backticks opens one only where the
-# previous cell has closed, and closes it only as a bare fence of at least its length; a
-# shorter literal fence inside a longer-fence cell is text, and neither opens nor closes a
-# cell. A line inside the skipped cell loses its eligibility; every other line keeps it.
+# Lines eligible to be read as a root document's include shortcodes. Quarto expands an include
+# in every cell whose verbatim text does NOT hold the option fence ` ```{shortcodes = false} `
+# anywhere: its skip is an unanchored search over the whole cell (`base.ts:357-361`), so a cell
+# carrying that fence on any line — on its opening fence, or the same fence written as literal
+# text inside a longer-fence cell — loses its whole body to the include scan. A cell of another
+# language (a ` ```markdown ` block) is still a cell to Quarto, so the marker on one of its
+# lines skips all of it; without the marker that cell's includes are expanded like any other
+# cell's. A cell whose option stands after its engine — ` ```{r, shortcodes = false} ` — and a
+# `#| shortcodes: false` chunk option are not this fence's text at all, so neither is skipped.
+# The document is walked as fenced cells: a fence of three or more backticks opens one only
+# where the previous cell has closed, and closes it only as a bare fence of at least its
+# length; a shorter literal fence inside a longer-fence cell is text and neither opens nor
+# closes a cell. Lines outside any cell keep their eligibility, so a top-level include stands.
 non_open_regex <- "^[ \t]*(`{3,})(.*)$"
 non_close_regex <- "^[ \t]*(`{3,})[ \t]*$"
-non_skip_header_regex <- "^[ \t]*\\{[ \t]*shortcodes[ \t]*=[ \t]*false[ \t]*\\}[ \t]*$"
+non_skip_regex <- "(`{3,})[ \t]*\\{[ \t]*shortcodes[ \t]*=[ \t]*false[ \t]*\\}"
 non_include_mask <- function(lines) {
   eligible <- rep(TRUE, length(lines))
-  open_len <- 0L
-  skip <- FALSE
-  for (i in seq_along(lines)) {
-    text <- lines[[i]]
-    if (open_len == 0L) {
-      opened <- regmatches(text, regexec(non_open_regex, text))[[1]]
-      if (length(opened) >= 3L) {
-        open_len <- nchar(opened[[2]])
-        skip <- grepl(non_skip_header_regex, opened[[3]])
-        if (skip) {
-          eligible[[i]] <- FALSE
-        }
-      }
+  n <- length(lines)
+  i <- 1L
+  while (i <= n) {
+    opened <- regmatches(lines[[i]], regexec(non_open_regex, lines[[i]]))[[1]]
+    if (length(opened) < 3L) {
+      i <- i + 1L
       next
     }
-    if (skip) {
-      eligible[[i]] <- FALSE
+    open_len <- nchar(opened[[2]])
+    open_idx <- i
+    close_idx <- n
+    j <- i + 1L
+    while (j <= n) {
+      closed <- regmatches(lines[[j]], regexec(non_close_regex, lines[[j]]))[[1]]
+      if (length(closed) >= 2L && nchar(closed[[2]]) >= open_len) {
+        close_idx <- j
+        break
+      }
+      j <- j + 1L
     }
-    closed <- regmatches(text, regexec(non_close_regex, text))[[1]]
-    if (length(closed) >= 2L && nchar(closed[[2]]) >= open_len) {
-      open_len <- 0L
-      skip <- FALSE
+    # The marker may sit on any line of the cell, Quarto's search being over its whole text.
+    if (grepl(non_skip_regex, paste(lines[open_idx:close_idx], collapse = "\n"), perl = TRUE)) {
+      eligible[open_idx:close_idx] <- FALSE
     }
+    i <- close_idx + 1L
   }
   eligible
 }
@@ -454,7 +474,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
   # Chunks run in assembled order; each keeps the aliases bound up to and including itself.
   key <- paste(seq$file, seq$chunk)
   rl <- rle(key)
-  starts <- cumsum(c(1L, head(rl$lengths, -1L)))
+  starts <- cumsum(c(1L, utils::head(rl$lengths, -1L)))
   aliases <- character()
   for (b in seq_along(rl$lengths)) {
     block <- seq[starts[[b]]:(starts[[b]] + rl$lengths[[b]] - 1L), , drop = FALSE]
@@ -497,7 +517,7 @@ sets <- sets[order(sets$file, sets$line), ]
 # writer ends lines with CR LF on Windows.
 connection <- file(sets_out, open = "wb")
 on.exit(close(connection), add = TRUE)
-write.table(sets, connection, sep = "\t", eol = "\n", quote = FALSE, row.names = FALSE)
+utils::write.table(sets, connection, sep = "\t", eol = "\n", quote = FALSE, row.names = FALSE)
 close(connection)
 on.exit()
 

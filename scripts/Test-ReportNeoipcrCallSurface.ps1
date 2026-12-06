@@ -127,13 +127,14 @@ try {
             Reason = "is not exported by $Label"
         })
     }
-    # The reports attach the package through the loader every `_setup.qmd` sources, so a
-    # bare name R resolves to one of its exports is a call of it. A name the project
-    # assigns for itself is left alone: R's scoping sends that call to the project's own
-    # function, and only the render can say which binding a name reaches. A name an
-    # export pattern admits is not flagged here either: such a pattern admits base names
-    # like `c` and `list`, which the reports call by their own right, while a named
-    # export of neoipcr is the API the reports are meant to qualify.
+    # The reports load neoipcr without attaching it (reports/common/load-neoipcr.R), so a bare
+    # call of one of its exports finds no function on the search path and halts the render; the
+    # check catches it here as CI's early warning. A name the report assigns for itself is left
+    # alone: the report means its own value there, and only the render can say which binding a
+    # name reaches — R skips a binding that is not a function, but with neoipcr unattached such a
+    # call finds no function and halts. A name an export pattern admits is not flagged here
+    # either: such a pattern admits base names like `c` and `list`, which the reports call by
+    # their own right, while a named export of neoipcr is the API the reports are meant to qualify.
     $unqualified = 0
     foreach ($symbol in $symbols) {
         if ($symbol.kind -ne 'call') { continue }
@@ -166,4 +167,3 @@ try {
         Remove-Item -LiteralPath $createdDirectory -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
-

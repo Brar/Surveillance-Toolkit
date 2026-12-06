@@ -1,7 +1,8 @@
 #!/usr/bin/env Rscript
-# Writes the R code of the reports as three tables a check reads: the calls qualified to
-# one package, the exports a NAMESPACE declares, and — when asked — every call head and
-# every name the code assigns, which is what a call without a namespace can reach.
+# Writes the R code of the reports as four tables a check reads: the calls qualified to one
+# package, the exports a NAMESPACE declares, the called names an export pattern admits, and,
+# when asked, every call head and every name the code assigns — the last is what a call
+# without a namespace can reach.
 #
 #   Rscript --vanilla scripts/Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> \
 #       <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]
@@ -21,7 +22,7 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 4L) {
-  stop("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]")
+  rlang::abort("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]")
 }
 reports_dir <- args[[1]]
 calls_out <- args[[2]]
@@ -38,11 +39,16 @@ this_script <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = F
   value = TRUE)[[1]])
 source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 
-# A name the project binds for itself by the arrow or a for loop is its own just as one
-# bound by `<-`, so a later bare call of it reaches the project's value, not the package's.
+# A name the report binds for itself by the arrow or a for loop is the report's own, as one bound
+# by `<-` is, so the check leaves it alone rather than reporting it as an unqualified call; the
+# report means its own value there. A bare call of it reaches that value. R's call lookup skips a
+# binding that is not a function, so such a call could pass the value by; but the reports load
+# neoipcr without attaching it (reports/common/load-neoipcr.R), so it finds no function on the
+# search path and the render halts on the error — the check need not report a name the report binds.
 # R's parser rewrites `value -> name` to `name <- value`, so in the parsed expressions the
 # arrow binding stands as an ordinary left-assignment and is read from the target left of `<-`
-# or `<<-`; the getParseData scan above misses it only because the arrow's raw token there is
+# or `<<-`; the getParseData `scan` function below, over `SYMBOL_FUNCTION_CALL` and the assignment
+# operators, misses it only because the arrow's raw token there is
 # RIGHT_ASSIGN, which its LEFT_ASSIGN/EQ_ASSIGN filter drops. `for (name in …)` leaves its
 # name bound and is read from the loop's second slot.
 binding_names_by_arrow_or_for <- function(expressions, file, line) {
@@ -153,8 +159,8 @@ for (path in sources) {
         name = unquote_name(bound$text[[1L]]), stringsAsFactors = FALSE
       )
     }
-    # The arrow and the for loop bind a name the project owns in forms the scan above misses;
-    # without them a later bare call would be wrongly blamed on the package.
+    # The arrow and the for loop bind a name the project owns in forms the `scan` function above
+    # misses; without them a later bare call would be wrongly blamed on the package.
     tree <- parse_chunk_trees(part$code, sprintf("%s, chunk %d", rel, id))
     for (row in binding_names_by_arrow_or_for(tree$expressions, rel, part$line[[1]])) {
       symbols[[length(symbols) + 1L]] <- row
@@ -178,14 +184,14 @@ symbols_table <- symbols_table[order(symbols_table$file, symbols_table$line), ]
 # No call at all is a failure of this script's own reading, not a clean report: a
 # source that holds no R chunk would yield the same empty result.
 if (nrow(calls) == 0L && nrow(symbols_table) == 0L) {
-  stop(sprintf("no R call was read under %s, which holds %d source file(s).",
+  rlang::abort(sprintf("no R call was read under %s, which holds %d source file(s).",
     reports_dir, length(sources)))
 }
 # Both outputs are written through a binary connection with the line feed pinned,
 # since R's text-mode writer ends lines with CR LF on Windows.
 calls_connection <- file(calls_out, open = "wb")
 on.exit(close(calls_connection), add = TRUE)
-write.table(calls, calls_connection, sep = "\t", eol = "\n", quote = FALSE, row.names = FALSE)
+utils::write.table(calls, calls_connection, sep = "\t", eol = "\n", quote = FALSE, row.names = FALSE)
 close(calls_connection)
 on.exit()
 
@@ -224,7 +230,7 @@ if (!is.na(pattern_hits_out) && nzchar(pattern_hits_out)) {
 if (!is.na(symbols_out) && nzchar(symbols_out)) {
   symbols_connection <- file(symbols_out, open = "wb")
   on.exit(close(symbols_connection), add = TRUE)
-  write.table(symbols_table, symbols_connection, sep = "\t", eol = "\n",
+  utils::write.table(symbols_table, symbols_connection, sep = "\t", eol = "\n",
     quote = FALSE, row.names = FALSE)
   close(symbols_connection)
   on.exit()

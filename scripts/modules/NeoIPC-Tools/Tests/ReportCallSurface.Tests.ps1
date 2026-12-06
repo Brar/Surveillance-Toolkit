@@ -108,15 +108,19 @@ Describe 'The neoipcr call surface of the reports' {
         ) -join "`n"))
         $script:attachedDirectory = $attached
 
-        # A name the project binds with the arrow or a for loop is its own exactly as one
-        # bound with `<-`, so the check stays silent on a later call of it; these two forms
-        # are the ones a scan of only `<-` and `=` would miss.
+        # A name the report binds with the arrow or a for loop is its own, exactly as one bound
+        # with `<-`, so the check stays silent on a later call of it; the arrow and the for loop
+        # are the two forms a scan of only `<-` and `=` would miss. The bindings here are functions
+        # so the later call returns a value. The check treats a self-bound name as the report's own
+        # whatever it holds; R resolves a call past a binding that holds no function, but the
+        # reports load neoipcr unattached, so such a bare call reaches no package function and
+        # halts the render rather than being something the check would report.
         $bound = Join-Path $fixture 'bound-arrow'
         New-Item -ItemType Directory -Path $bound -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $bound '_setup.qmd'), (@(
             '```{r Bind}'
-            '42 -> exported_fun'
-            'for (kept_fun in list(1)) {}'
+            '(function() 1) -> exported_fun'
+            'for (kept_fun in list(function() 2)) {}'
             '```'
             ''
         ) -join "`n"))
@@ -266,10 +270,15 @@ Describe 'The neoipcr call surface of the reports' {
         [System.IO.File]::WriteAllText((Join-Path $parent 'marker.txt'), 'stay')
         $decoy = Join-Path $parent 'neoipc-call-surface-decoy'
         New-Item -ItemType Directory -Path $decoy | Out-Null
-        $envTemporary = @{ TMP = $env:TMP; TEMP = $env:TEMP }
+        # All three temp variables are redirected: .NET's GetTempPath reads TMPDIR on Linux
+        # (else /tmp) and TMP/TEMP on Windows, and the build job that runs this suite on
+        # ubuntu needs TMPDIR set for the run's own directory to land under $parent at all.
+        $envSaved = @{ TMP = $env:TMP; TEMP = $env:TEMP; TMPDIR = $env:TMPDIR }
+        $hadTmpDir = $null -ne $env:TMPDIR
         try {
             $env:TMP = $parent
             $env:TEMP = $parent
+            $env:TMPDIR = $parent
             & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
                 -ReportsPath $exportsDirectory | Out-Null
             $LASTEXITCODE | Should -Be 0 -Because 'the run read its fixtures through a directory of its own'
@@ -279,8 +288,10 @@ Describe 'The neoipcr call surface of the reports' {
             Test-Path -LiteralPath (Join-Path $parent 'marker.txt') | Should -BeTrue -Because 'only what the run made is removed'
             Test-Path -LiteralPath $decoy | Should -BeTrue -Because 'a directory of the same shape is not the run''s own'
         } finally {
-            $env:TMP = $envTemporary.TMP
-            $env:TEMP = $envTemporary.TEMP
+            $env:TMP = $envSaved.TMP
+            $env:TEMP = $envSaved.TEMP
+            if ($hadTmpDir) { $env:TMPDIR = $envSaved.TMPDIR }
+            else { Remove-Item -LiteralPath 'Env:\TMPDIR' -ErrorAction SilentlyContinue }
             Remove-Item -LiteralPath $parent -Recurse -Force -ErrorAction SilentlyContinue
         }
     }
