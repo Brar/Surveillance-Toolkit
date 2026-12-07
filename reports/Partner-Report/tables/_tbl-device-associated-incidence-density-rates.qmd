@@ -47,6 +47,16 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   check_outlier_interpretation <- has_reference
 
   tbl_data <- benchmark_data$dev_ass_incidence_density_rate_table
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone; the key column is the one the engine names for the slot
+  # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b).
+  ref_withheld_rows <- if (has_reference) {
+    withheld_reference_rows(
+      benchmark_data$withheld, "dev_ass_incidence_density_rate_table",
+      list(dev = as.character(tbl_data$dev)), dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(tbl_data))
+  }
   cw <- compute_col_widths(tbl_data, stub_min = 25, has_reference = has_reference)
 
   ci_pattern <- ci_pattern_inline
@@ -200,6 +210,11 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
         sR$table_headers$count ~ pct(cw$n),
         sR$table_headers$rate ~ pct(cw$rate)
       )
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from printed.
+    if ("ref" %in% benchmark_data$dataset_names)
+      tbl <- tbl |>
+        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
   
   # Add footnotes
@@ -252,6 +267,20 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
         locations = cells_body(
           columns = sR$table_headers$count,
           rows = !is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold),
+        placement = "right")
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures, at
+  # the pooled column and the quartiles under the reference spanner.
+  if (any(ref_withheld_rows)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c(
+            sR$table_headers$pooled, sR$table_headers$q1,
+            sR$table_headers$q2, sR$table_headers$q3)),
+          rows = ref_withheld_rows),
         placement = "right")
   }
 

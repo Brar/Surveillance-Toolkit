@@ -79,3 +79,37 @@ withheld_is_withheld <- function(dataset, table, part = "",
   }
   FALSE
 }
+
+# Which printed rows of one table the dataset withholds as whole rows.
+# `key_values` is a list with one vector per key column of the table, each
+# vector holding that key's value of one printed row in table order; the
+# answer is TRUE for a row whose keys the index holds a mark over — the
+# whole-table mark, or the mark of the row with exactly those keys. A mark
+# of a part withholds no row: the table prints that row, only without the
+# one figure. The row note therefore stands apart from a blanked cell the
+# dataset never had. The engine names each slot's key columns in
+# `.withheld_key_columns` and blanks every non-key column of a whole-row
+# mark's row (R/calc-api.R:2716-2733 and :2781-2790, neoipcr commit dce4e0b).
+withheld_reference_rows <- function(dataset, table, key_values,
+                                    dataset_name = NULL) {
+  if (length(key_values) == 0L) {
+    return(logical())
+  }
+  # A key column of a different length means the caller's table is not what
+  # its own answer is about; answering from the first column alone would
+  # leave later key columns unread.
+  column_lengths <- vapply(key_values, length, integer(1))
+  if (any(column_lengths != column_lengths[[1]])) {
+    stop("withheld_reference_rows() needs every key column as long as the others")
+  }
+  if (column_lengths[[1]] == 0L) {
+    return(logical())
+  }
+  n <- column_lengths[[1]]
+  vapply(seq_len(n), function(i) {
+    keys <- vapply(key_values, function(column) as.character(column[[i]]),
+                   character(1))
+    withheld_is_withheld(dataset, table, dataset_name = dataset_name,
+                         keys = keys)
+  }, logical(1))
+}

@@ -714,6 +714,10 @@ outlier:
 own_data_label: "Your data"
 own_unit: Own department
 reference_data: Reference data
+reference_row_withheld_note: The reference dataset withholds this row.
+reference_lacking_table_note: >-
+  The reference dataset carries only the tables its report printed, and this
+  table is not one of them.
 
 tbl-abr-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with resistant pathogens in your department's infants."

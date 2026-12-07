@@ -69,6 +69,17 @@ if (!is.null(sec_bsi) &&
   check_outlier_interpretation <- has_reference
 
   tbl_data <- sec_bsi
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone; the key column is the one the engine names for the slot
+  # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b).
+  ref_withheld_rows <- if (has_reference) {
+    withheld_reference_rows(
+      benchmark_data$withheld, "secondary_bsi_rate_table",
+      list(event_type_key = as.character(tbl_data$event_type_key)),
+      dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(tbl_data))
+  }
   cw <- compute_col_widths(tbl_data, stub_min = 25, has_reference = has_reference)
 
   # The follow-up share's width comes out of the stub, as the resistance
@@ -310,6 +321,11 @@ if (!is.null(sec_bsi) &&
             sR$table_headers$rate)),
         id = "secondary_bsi_rate"
       )
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from printed.
+    if ("ref" %in% benchmark_data$dataset_names)
+      tbl <- tbl |>
+        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
 
   if (sec_followup) {
@@ -360,6 +376,23 @@ if (!is.null(sec_bsi) &&
             columns = sR$table_headers$followed_up,
             rows = followup_sparse),
           placement = "right")
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures: the
+  # pooled column and the quartiles under the reference spanner, and the
+  # reference's own Followed up share, which a whole-row mark blanks with the
+  # rest. It keeps its engine name under the shared header, as elsewhere.
+  if (any(ref_withheld_rows)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c(
+            sR$table_headers$pooled, sR$table_headers$q1,
+            sR$table_headers$q2, sR$table_headers$q3,
+            "followup_pooled_ref")),
+          rows = ref_withheld_rows),
+        placement = "right")
   }
 
   tbl
