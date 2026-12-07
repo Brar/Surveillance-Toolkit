@@ -94,6 +94,20 @@ headings:
 nosocomial_reference_infections: "In the reference data, {infection_count} severe infections were recorded"
 nosocomial_reference_infections_one: "In the reference data, {infection_count} severe infection was recorded"
 
+# Where the reference dataset withholds what the comparison would print, the
+# withheld note takes the sentence's place or ends it: the first replaces the
+# whole sentence when the severe-infection figures are withheld, and the
+# second clause ends the sentence at the infections when the patient figures
+# are. The code closes both with the full stop.
+nosocomial_reference_infections_withheld: "No figures can be given for the reference data, because the reference dataset withholds its severe-infection figures"
+nosocomial_patients_withheld_clause: ", but the reference dataset withholds its patient figures"
+
+# Where the reference dataset withholds a case-mix figure, the figure prints
+# the department's own alone and this sentence stands under it. The code
+# closes each with the full stop.
+figure_reference_withheld_birth_weight: "The reference dataset withholds its distribution of birth weights"
+figure_reference_withheld_gestational_age: "The reference dataset withholds its distribution of gestational ages"
+
 outlier:
 
   # ── Agent detection interpretation ─────────────────────────────────

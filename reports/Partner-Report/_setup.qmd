@@ -18,6 +18,7 @@ library(gt, warn.conflicts = FALSE, quietly = TRUE)
 source("../common/helpers.R")
 source("../common/logging.R")
 source("../common/infectious-agent-rows.R")
+source("../common/withheld.R")
 source("metric-states.R")
 configure_logging(report = "partner-report")
 # Under Quarto/knitr, configure_logging() installs an output hook that routes R
@@ -2047,18 +2048,39 @@ nosocomial_patients_clause <- if (!show_nosocomial_opening ||
 # without the patients clause.
 reference_comparison_printable <-
   opening_count_printable(ref_counts$n_severe_infections)
+# The withheld reading of the comparison, inlined in its branches: the engine
+# blanks a withheld cell's figures as it records the coordinate, so a blanked
+# count whose coordinate stands in the reference dataset's index says "the
+# reference dataset withholds this", where one whose coordinate is absent
+# stays the incomplete-counts case. `reports/common/withheld.R` names the
+# rule's lines in the engine.
 nosocomial_reference_comparison <- if (show_nosocomial_opening &&
                                        !is.null(ref_counts) &&
                                        length(ref_counts$n_severe_infections) > 0L &&
                                        !is.null(dR$ref$numberOfSevereInfections)) {
   if (!reference_comparison_printable) {
-    paste0(" ", opening_omitted(sR, FALSE, "sentence"))
+    if (withheld_is_withheld(benchmark_data$withheld,
+                             "incidence_density_rate_table",
+                             part = "n", keys = c(inf = "si"),
+                             dataset_name = "ref")) {
+      paste0(" ", sR$nosocomial_reference_infections_withheld, ".")
+    } else {
+      paste0(" ", opening_omitted(sR, FALSE, "sentence"))
+    }
   } else {
     ref_patients_clause <- if (length(ref_counts$n_patients_with_severe_infection) == 0L ||
                                length(ref_counts$n_patients) == 0L ||
                                !opening_count_printable(ref_counts$n_patients_with_severe_infection) ||
                                !opening_count_printable(ref_counts$n_patients)) {
-      ""
+      if (withheld_is_withheld(benchmark_data$withheld,
+                               "n_patients_with_severe_infection",
+                               part = "n", dataset_name = "ref") ||
+          withheld_is_withheld(benchmark_data$withheld, "n_patients",
+                               part = "total", dataset_name = "ref")) {
+        sR$nosocomial_patients_withheld_clause
+      } else {
+        ""
+      }
     } else {
       if (is_count_one(ref_counts$n_patients)) {
         interpolate_translation(
@@ -2110,6 +2132,27 @@ wb_class_mismatch <- if (!is.null(dR$ref)) {
 } else {
   NULL
 }
+
+# The withheld reading of the case-mix figures: where the reference dataset
+# withholds one, the figure prints without the reference density curve, the
+# reference marks, and the reference mentions in its caption, and a sentence
+# under the figure says that the reference dataset withholds it. The
+# coordinate is the whole figure, which is the unit a case-mix figure is
+# withheld as. Each verdict is computed once here because the figure file
+# needs it at four points of its own chunk; the note is report prose from a
+# string resource, closed to a sentence here.
+birth_weight_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &&
+  withheld_is_withheld(benchmark_data$withheld, "birth_weight_figure",
+                       dataset_name = "ref")
+gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &&
+  withheld_is_withheld(benchmark_data$withheld, "gestational_age_figure",
+                       dataset_name = "ref")
+bw_reference_withheld_note <- if (birth_weight_figure_ref_withheld) {
+  paste0(sR$figure_reference_withheld_birth_weight, ".")
+} else ""
+ga_reference_withheld_note <- if (gestational_age_figure_ref_withheld) {
+  paste0(sR$figure_reference_withheld_gestational_age, ".")
+} else ""
 
 ```
 

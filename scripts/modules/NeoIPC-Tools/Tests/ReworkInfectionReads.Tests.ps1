@@ -53,11 +53,12 @@ BeforeAll {
     # the two, so an older marker cannot stand in for the guard's own.
     function Measure-MarkerBoundClauseReads {
         param([string]$Text)
-        # The bound stands between the guards' real windows and the nearest
-        # later interpolation a stray marker could otherwise reach: the
-        # extract_counts marker's first such target sits thousands of
-        # characters away, behind other interpolations.
-        ([regex]::Matches($Text, 'NEOIPC-PERMANENT\(dataset-format\)((?!interpolate_translation\()[\s\S]){0,1500}?interpolate_translation\(\s*sR\$nosocomial_patients_clause')).Count
+        # The 2400 characters bound the distance a stray marker could
+        # otherwise reach — the extract_counts marker's first such target
+        # sits thousands of characters away — and nothing more: the pairing
+        # rule stands in the lookahead, which lets no interpolation stand
+        # between a marker and the clause read it governs.
+        ([regex]::Matches($Text, 'NEOIPC-PERMANENT\(dataset-format\)((?!interpolate_translation\()[\s\S]){0,2400}?interpolate_translation\(\s*sR\$nosocomial_patients_clause')).Count
     }
 
     # Runs an R snippet against a freshly sourced helpers.R and returns its stdout, so each
@@ -431,7 +432,12 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # their own guards: a stored reference dataset without the slot
             # still has the figure, and only the clause leaves.
             $text | Should -Match 'reference_comparison_printable <-\s*\r?\n\s*opening_count_printable\(ref_counts\$n_severe_infections\)' -Because 'the reference sentence prints its infection count alone, and that count alone decides whether the comparison stands'
-            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,120}?paste0\(" ", opening_omitted\(sR, FALSE, "sentence"\)\)' -Because 'the comparison note stands bare: a partner can build a Validation Report over their own departments only, so no validation finding ever rides the hint onto the comparison'
+            # The 400 characters bound the distance another note could
+            # otherwise reach from the guard — the withheld verdict of the
+            # reference's own index stands between them — and nothing more:
+            # the rule is the note's own text, the bare opening_omitted
+            # sentence, which the match names.
+            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,400}?paste0\(" ", opening_omitted\(sR, FALSE, "sentence"\)\)' -Because 'the comparison note stands bare: a partner can build a Validation Report over their own departments only, so no validation finding ever rides the hint onto the comparison'
             $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence is written only where the nosocomial opening block prints'
             $text | Should -Match 'length\(ref_counts\$n_severe_infections\) > 0L' -Because 'the reference sentence guards only the infection count'
             $text | Should -Match 'length\(ref_counts\$n_patients_with_severe_infection\) == 0L' -Because 'the patients clause alone leaves where the reference dataset lacks the slot'

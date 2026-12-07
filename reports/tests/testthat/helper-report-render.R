@@ -37,6 +37,7 @@ install_render_setup <- function(report, ci) {
   logDebug <<- function(...) invisible(NULL)
   source("../common/helpers.R")
   source("../common/infectious-agent-rows.R")
+  source("../common/withheld.R")
   localeObj <<- list(language = "en")
   locale_gt <<- "en"
   ci_config <<- ci
@@ -108,9 +109,8 @@ header_en <- local((function() {
 # the chunk's own code, and the render runs it before the labelled chunk
 # anyway. A preceding chunk that includes localized prose is not a
 # dependency and needs helpers the harness does not supply.
-build_table_chunk <- function(report, label) {
-  purled <- knitr::purl(report_path(report, "tables",
-    paste0("_tbl-", sub("^tbl-", "", label), ".qmd")), quiet = TRUE,
+build_labelled_chunk <- function(path, label) {
+  purled <- knitr::purl(path, quiet = TRUE,
     output = tempfile(fileext = ".R"))
   lines <- readLines(purled, warn = FALSE)
   sep <- grep("^## -{4}", lines)
@@ -119,7 +119,7 @@ build_table_chunk <- function(report, label) {
     paste0("^#\\|[[:space:]]*label:[[:space:]]*", label, "[[:space:]]*$"),
     lines[(sep[i] + 1L):(ends[i] - 1L)])), logical(1)))
   if (length(region) != 1L || ends[region] - 1L < sep[region] + 1L) {
-    rlang::abort(paste0("the table file holds no labelled chunk `", label,
+    rlang::abort(paste0("the file holds no labelled chunk `", label,
                         "` with a body to read."))
   }
   from <- sep[region] + 1L
@@ -136,6 +136,23 @@ build_table_chunk <- function(report, label) {
   suppressWarnings(suppressMessages(
     eval(parse(text = paste(lines[eval_from:to], collapse = "\n")),
          envir = globalenv())))
+}
+
+# The table's labelled chunk, through the shared region reader.
+build_table_chunk <- function(report, label) {
+  build_labelled_chunk(
+    report_path(report, "tables",
+                paste0("_tbl-", sub("^tbl-", "", label), ".qmd")), label)
+}
+
+# The figure's labelled chunk, read the same way out of the figures file the
+# label belongs to, as `fig-bw` stands in `_fig-bw.qmd`. The chunk's ggplot
+# object comes back and the names it assigns stand in the global environment,
+# which is what the render does with them; the caller removes them.
+build_figure_chunk <- function(report, label) {
+  build_labelled_chunk(
+    report_path(report, "figures",
+                paste0("_fig-", sub("^fig-", "", label), ".qmd")), label)
 }
 
 # Runs one case: the setup and the data in the global environment, the chunk
