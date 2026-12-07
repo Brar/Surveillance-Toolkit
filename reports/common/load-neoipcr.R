@@ -15,7 +15,7 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
     if (!requireNamespace("pkgload", quietly = TRUE)) {
       cat("Installing pkgload (needed to load neoipcr from local source)...\n",
         file = stderr())
-      install.packages("pkgload", repos = "https://cloud.r-project.org")
+      utils::install.packages("pkgload", repos = "https://cloud.r-project.org")
     }
     # pkgload::load_all is where `attach` is defined (devtools wraps this and forwards it).
     # attach = FALSE loads the namespace and registers it for `neoipcr::` without putting
@@ -30,7 +30,9 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
         checked), file = stderr())
     }
     # loadNamespace loads neoipcr and registers it for `neoipcr::` without attaching it to the
-    # search path, matching the source branch.
-    loadNamespace("neoipcr")
+    # search path, matching the source branch. It returns the namespace visibly, where the source
+    # branch's load_all(attach = FALSE) returns invisibly; a bare `load_neoipcr()` at a chunk's top
+    # level would then typeset the namespace, so this branch returns the value invisibly too.
+    invisible(loadNamespace("neoipcr"))
   }
 }

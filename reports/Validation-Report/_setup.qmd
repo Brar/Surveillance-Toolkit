@@ -1,9 +1,3 @@
-```{r Render halt guard}
-#| include: false
-source("../common/error-halt-guard.R")
-register_render_halt_guard()
-```
-
 ```{r Attach packages, message=FALSE, warning=FALSE}
 source("../common/load-neoipcr.R")
 load_neoipcr(dev_pkg_path = "../../../neoipcr")

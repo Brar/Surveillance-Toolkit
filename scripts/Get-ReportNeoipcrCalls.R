@@ -42,12 +42,13 @@ source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 # A name the report binds for itself by the arrow or a for loop is the report's own, as one bound
 # by `<-` is, so the check leaves it alone rather than reporting it as an unqualified call; the
 # report means its own value there. A bare call of it reaches that value. R's call lookup skips a
-# binding that is not a function, so such a call could pass the value by; but the reports load
-# neoipcr without attaching it (reports/common/load-neoipcr.R), so it finds no function on the
-# search path and the render halts on the error — the check need not report a name the report binds.
+# binding that is not a function; but the reports never attach neoipcr (reports/common/load-neoipcr.R),
+# every call they make is qualified `neoipcr::`, and a call that omits `neoipcr::` finds no function
+# on the search path at render time, halting the render rather than silently running the package —
+# so the check need not report a name the report binds.
 # R's parser rewrites `value -> name` to `name <- value`, so in the parsed expressions the
 # arrow binding stands as an ordinary left-assignment and is read from the target left of `<-`
-# or `<<-`; the getParseData `scan` function below, over `SYMBOL_FUNCTION_CALL` and the assignment
+# or `<<-`; the getParseData `assigns` loop below, over `SYMBOL_FUNCTION_CALL` and the assignment
 # operators, misses it only because the arrow's raw token there is
 # RIGHT_ASSIGN, which its LEFT_ASSIGN/EQ_ASSIGN filter drops. `for (name in …)` leaves its
 # name bound and is read from the loop's second slot.
@@ -120,13 +121,14 @@ for (path in sources) {
         stringsAsFactors = FALSE
       )
     }
-    # A call of the attached package carries no namespace operator: the reports attach
-    # it through the loader their `_setup.qmd` sources, and R then resolves the bare
-    # name. The parser marks a call position with SYMBOL_FUNCTION_CALL, which the head
-    # of a qualified call also is — its node holds the namespace operator beside it, so
-    # those are left out. Names the project assigns are reported as assignments of the
-    # same name; R's own scoping decides which function a given call reaches, and the
-    # check stays silent on a name the project binds itself.
+    # A bare call carries no namespace operator. The reports never attach neoipcr, so a bare call
+    # of one of its exports finds no function on the search path and halts at render time rather
+    # than silently reaching the package; the check lists the bare name so a qualified call written
+    # without `neoipcr::` is caught, whether as an unqualified call or a name the project binds.
+    # The parser marks a call position with SYMBOL_FUNCTION_CALL, which the head of a qualified
+    # call also is — its node holds the namespace operator beside it, so those are left out. Names
+    # the project assigns are reported as assignments of the same name; R's own scoping decides
+    # which function a given call reaches, and the check stays silent on a name the project binds.
     heads <- pd[pd$token == "SYMBOL_FUNCTION_CALL", , drop = FALSE]
     for (j in seq_len(nrow(heads))) {
       head <- heads[j, ]
@@ -159,8 +161,9 @@ for (path in sources) {
         name = unquote_name(bound$text[[1L]]), stringsAsFactors = FALSE
       )
     }
-    # The arrow and the for loop bind a name the project owns in forms the `scan` function above
-    # misses; without them a later bare call would be wrongly blamed on the package.
+    # The arrow and the for loop bind a name the project owns in forms the getParseData `assigns`
+    # loop above misses; the walker below reads them from the parsed tree, where `value -> name`
+    # stands as `name <- value`. Without it a later bare call would be wrongly blamed on the package.
     tree <- parse_chunk_trees(part$code, sprintf("%s, chunk %d", rel, id))
     for (row in binding_names_by_arrow_or_for(tree$expressions, rel, part$line[[1]])) {
       symbols[[length(symbols) + 1L]] <- row

@@ -109,18 +109,18 @@ BeforeAll {
 
     # Whether a chunk-option `error` value discards the halt. Two readings, because the
     # renderer has two: a logical value is a truth value, so only `false`, `no`, `off`, `F`
-    # keep the halt; a number is handed to evaluate as stop_on_error, whose measured scale is
-    # 0 continue over the error and 1 stop without signalling, so a number keeps the halt only
-    # at 2. An empty value is no value at all and keeps it; a name, an expression, or anything
+    # keep the halt; a number, read through its text, is evaluate's stop_on_error, whose measured
+    # scale is 0 continue over the error and 1 stop without signalling, so a number keeps the halt
+    # only at 2. An empty value is no value at all and keeps it; a name, an expression, or anything
     # else is read as discarding it, because a false alarm here costs one look at a line while
     # a miss typesets an error into a published report.
     function Test-ChunkErrorValue {
         param($Value)
         if ($null -eq $Value) { return $false }
         if ($Value -is [bool]) { return $Value }
-        if ($Value -is [int] -or $Value -is [long] -or $Value -is [double]) {
-            return ($Value -ne 2)
-        }
+        # A number is read as its text: powershell-yaml hands `0`/`1`/`2` as integers, and the
+        # text below is what every number, however typed, becomes — so a raw [int] needs no branch
+        # of its own; the reader is fed a real integer directly in a dedicated test below.
         $text = "$Value".Trim().ToLowerInvariant()
         if (-not $text) { return $false }
         if ($text -in @('false', 'no', 'off', 'f')) { return $false }
@@ -333,11 +333,6 @@ Describe 'The detectors find what they forbid' {
             '1 + 1'
             '```'
             ''
-            '```{r Five-empty}'
-            '#| error:'
-            '1 + 1'
-            '```'
-            ''
             '```{r Five-zero}'
             '#| error: 0'
             '1 + 1'
@@ -345,6 +340,15 @@ Describe 'The detectors find what they forbid' {
             ''
             '```{r Six}'
             '#| error: on'
+            '1 + 1'
+            '```'
+            ''
+        ) -join "`n"))
+        # `error:` with no value stops knitr 1.51 ("invalid 'x' type in 'x && y'") and is not a
+        # boolean to Quarto's schema, so it stands in its own document, not the forms document.
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'empty-error.qmd'), (@(
+            '```{r Empty}'
+            '#| error:'
             '1 + 1'
             '```'
             ''
@@ -508,10 +512,17 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'reads every spelling of the opt-out and none of the values that keep the halt' {
-        # 2 `true`, 7 the `!expr`, 11 `T`, 30 the numeric 0, 35 `on` discard the halt; the
-        # `false` on 20, the empty value on 25, and the header `FALSE` on 15 keep it. Each
-        # value stands in its own chunk, since knitr refuses a repeated block option key.
-        Find-ChunkErrorOptOut (Join-Path $scratch 'opt-out-forms.qmd') | Should -Be @(2, 7, 11, 30, 35)
+        # 2 `true`, 7 the `!expr`, 11 `T`, 25 the numeric 0, 30 `on` discard the halt; the
+        # `false` on 20 and the header `FALSE` on 15 keep it. Each value stands in its own chunk,
+        # since knitr refuses a repeated block option key. 0 and `on` reach knitr as a halt value
+        # only with Quarto's YAML validation off (the schema wants a boolean); the reader still
+        # reads what stands in the file.
+        Find-ChunkErrorOptOut (Join-Path $scratch 'opt-out-forms.qmd') | Should -Be @(2, 7, 11, 25, 30)
+    }
+
+    It 'reads an empty chunk error as keeping the halt' {
+        # `error:` with no value is no opt-out; its own document because both renderers refuse it.
+        @(Find-ChunkErrorOptOut (Join-Path $scratch 'empty-error.qmd')) | Should -BeNullOrEmpty
     }
 
     It 'flags a chunk whose numeric error lets the render pass an error' {
@@ -985,12 +996,13 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'splices no include inside a cell whose fence declares shortcodes = false' {
-        # Quarto skips the include scan for a cell whose opening fence is exactly
-        # `shortcodes = false`, and processes every other cell, one carrying the option after
-        # an engine name included. _skip.qmd is reached only by the skipped cell, so a correctly
-        # skipping reader reads it standalone, where `oc` binds nowhere and its set is no
-        # opts_chunk set; a reader that spliced it would report it through the document's own
-        # alias. _splice.qmd stands in the processed cell and is reported. The document's own
+        # Quarto skips the include scan for a cell whose whole verbatim carries the marker
+        # `shortcodes = false`, matched case-sensitively and at any position in the cell. The
+        # opening cell `{shortcodes=false}` carries it and is skipped; the `{r, shortcodes = FALSE}`
+        # cell is not, because `FALSE` is not `false`. _skip.qmd, in the skipped cell, is read
+        # standalone, where `oc` binds nowhere and its set is no opts_chunk set, so nothing is
+        # reported for it; a reader that spliced it would report it through the document's own
+        # alias. _splice.qmd, in the unmarked cell, is expanded and reported. The document's own
         # set controls that the reader ran.
         $dir = Join-Path $TestDrive 'shortcodes-false-cell'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -1058,12 +1070,11 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'skips every include in a cell whose text holds the shortcodes-false marker' {
-        # Quarto's skip is an unanchored search over the cell's whole text (base.ts:357-361),
-        # so a ` ```markdown ` cell whose body holds a literal ` ```{shortcodes=false} ` line
-        # is skipped whole, and the include inside it is never expanded. With `_bind.qmd`
-        # unexpanded, `oc` is no known alias, so `_use.qmd`'s `oc$set(error = TRUE)` is not a
-        # chunk-error setting — nothing is reported. A line scanner that skipped only on an
-        # opening fence wrongly expanded `_bind.qmd` here and reported `_use.qmd:2`.
+        # Quarto searches the cell's whole text for the marker (base.ts:356-361), so the
+        # ` ```{shortcodes=false} ` line standing inside this ` ```markdown ` cell makes Quarto
+        # skip the cell for the include scan, and the include inside it is never expanded. With
+        # `_bind.qmd` unexpanded, `oc` is no known alias, so `_use.qmd`'s `oc$set(error = TRUE)`
+        # is no chunk-error setting — nothing is reported.
         $dir = Join-Path $TestDrive 'marker-in-cell'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -1096,9 +1107,10 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'splices an include in an ordinary markdown cell that holds no such marker' {
-        # The same document without the marker line: an ordinary ` ```markdown ` cell is still
-        # a cell to Quarto, and its include is expanded like any other, so `oc` is bound and
-        # `_use.qmd`'s `oc$set(error = TRUE)` is the opt-out that must be reported.
+        # The same document without the marker: a plain ` ```markdown ` block is not a cell of its
+        # own — it toggles the code state inside the surrounding markdown cell — so that cell keeps
+        # its include, `oc` is bound, and `_use.qmd`'s `oc$set(error = TRUE)` is the opt-out that
+        # must be reported.
         $dir = Join-Path $TestDrive 'ordinary-markdown-cell'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -1128,6 +1140,211 @@ Describe 'The detectors find what they forbid' {
         $discarded = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" })
         $discarded | Should -Be @('_use.qmd:2')
+    }
+
+    It 'keeps a fence open to its own run length, leaving the marker and include in one cell' {
+        # Quarto closes a fence only on a bare fence of its OWN run length (break-quarto-md.ts),
+        # so the four-backtick line below does not close the three-backtick region it stands in.
+        # The marker line, that 4-backtick line, and the ` ```markdown ` include all stay inside
+        # one markdown cell, which the marker then skips whole: `_bind.qmd` never splices, `oc`
+        # binds nowhere, and `_use.qmd`'s `oc$set(error = TRUE)` is no reported setting. A reader
+        # that closed on a longer fence would split the cell here, expand `_bind.qmd`, and report
+        # `_use.qmd:2`.
+        $dir = Join-Path $TestDrive 'run-length-close'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```'
+            '```{shortcodes=false}'
+            '````'
+            '```markdown'
+            '{{< include _bind.qmd >}}'
+            '```'
+            '{{< include _use.qmd >}}'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir '_bind.qmd'), (@(
+            '```{r b}'
+            'oc <- knitr::opts_chunk'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir '_use.qmd'), (@(
+            '```{r u}'
+            'oc$set(error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'run-length-close.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile) |
+            Should -BeNullOrEmpty -Because 'the equal-length close keeps the marker and the include in one markdown cell, which Quarto skips whole'
+    }
+
+    It 'flags a chunk that replaces the error output hook, at the line it stands on' {
+        # The one way past the render guard is code that replaces knitr's `error` output hook
+        # again. The static gate flags each removal form it can read on the hooks table or a name
+        # bound to it, through the same alias and qualified forms it follows for opts_chunk; the
+        # render guard is the defence for the rest. A write to another hook (`chunk`, `warning`,
+        # `message`) is legitimate report code and is not flagged.
+        $dir = Join-Path $TestDrive 'hook-removal-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Set-true}'
+            'knitr::knit_hooks$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Alias-set}'
+            'kh <- knitr::knit_hooks'
+            'kh$set(error = "x")'
+            '```'
+            ''
+            '```{r List-set}'
+            'knitr::knit_hooks$set(list(error = "x", dpi = 300))'
+            '```'
+            ''
+            '```{r Merge-list}'
+            'knitr::knit_hooks$merge(list(error = "x"))'
+            '```'
+            ''
+            '```{r Restore}'
+            'knitr::knit_hooks$restore()'
+            '```'
+            ''
+            '```{r Delete-error}'
+            'knitr::knit_hooks$delete("error")'
+            '```'
+            ''
+            '```{r Delete-vector}'
+            'knitr::knit_hooks$delete(c("plot", "error"))'
+            '```'
+            ''
+            '```{r Do-call-delete}'
+            'do.call(knitr::knit_hooks$delete, list("error"))'
+            '```'
+            ''
+            '```{r Exec-delete}'
+            'rlang::exec(knitr::knit_hooks$delete, "error")'
+            '```'
+            ''
+            '```{r Chunk-option}'
+            'knitr::opts_chunk$set(error = TRUE)'
+            '```'
+            ''
+            '```{r Legit-chunk-hook}'
+            'knitr::knit_hooks$set(chunk = function(x, options) x)'
+            '```'
+            ''
+            '```{r Delete-other}'
+            'knitr::knit_hooks$delete(c("plot", "source"))'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'hook-removal.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $hookRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $hookRows | Should -Be @(
+            'Doc.qmd:2',   # knit_hooks$set(error = ...)
+            'Doc.qmd:7',   # kh$set(error = ...) through an alias
+            'Doc.qmd:11',  # set(list(error = ...))
+            'Doc.qmd:15',  # merge(list(error = ...))
+            'Doc.qmd:19',  # restore() resets every hook, the guard among them
+            'Doc.qmd:23',  # delete("error")
+            'Doc.qmd:27',  # delete(c("plot", "error")) names error among a vector of keys
+            'Doc.qmd:31',  # do.call(knit_hooks$delete, list("error"))
+            'Doc.qmd:35'   # rlang::exec(knit_hooks$delete, "error")
+        ) -Because 'each form that removes the error output hook is flagged, and a write or delete that leaves it is not'
+        $chunkRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'chunk-option' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $chunkRows | Should -Be @('Doc.qmd:39') -Because 'the chunk-option `error: true` is read as a chunk-option setting, not a hook removal'
+    }
+
+    It 'flags a hook removal written in a sourced helper, not only in a chunk' {
+        # The setup chunks source() helper .R files, whose code runs in the render exactly as
+        # chunk code does; a hook replaced there defeats the guard as surely as in a chunk. The
+        # reader already reads such a file on its own, so the detector reads it too.
+        $dir = Join-Path $TestDrive 'hook-in-sourced-helper'
+        New-Item -ItemType Directory -Path (Join-Path $dir 'common') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Load}'
+            'source("common/_helper.R")'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir 'common' '_helper.R'), (@(
+            'knitr::knit_hooks$set(error = function(x, options) x)'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'hook-in-helper.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the helper'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('common/_helper.R:1') -Because 'a hook write in a sourced helper is flagged where it stands'
+    }
+
+    It 'does not flag the guard file that installs the error hook' {
+        # error-halt-guard.R installs the guard with knit_hooks$set(error = ...); it is the file
+        # the gate exempts by path, the legitimate installer. Every other write is flagged. The
+        # control file stands in the same `common/` directory with the same hook write, and must
+        # be flagged: that proves the gate read the guard file's own directory, so its empty result
+        # is the exemption at work, not a file the reader never reached.
+        $dir = Join-Path $TestDrive 'guard-exempt'
+        New-Item -ItemType Directory -Path (Join-Path $dir 'common') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Guard}'
+            'source("common/error-halt-guard.R")'
+            'register_render_halt_guard()'
+            '```'
+            ''
+        ) -join "`n"))
+        $install = @(
+            'register_render_halt_guard <- function() {'
+            '  knitr::knit_hooks$set(error = function(x, options) {'
+            '    rlang::abort("render halt guard")'
+            '  })'
+            '}'
+            ''
+        )
+        [System.IO.File]::WriteAllText((Join-Path $dir 'common' 'error-halt-guard.R'), ($install -join "`n"))
+        # Same hook write, a name the gate does not exempt: the positive control.
+        [System.IO.File]::WriteAllText((Join-Path $dir 'common' '_control.R'), ($install -join "`n"))
+        $setsFile = Join-Path $TestDrive 'guard-exempt.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the guard'
+        $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        ($rows | Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('common/_control.R:1') -Because 'the identical write at a non-exempt path is flagged, so the reader did reach this directory'
+        @($rows | Where-Object { $_.file -eq 'common/error-halt-guard.R' }) |
+            Should -BeNullOrEmpty -Because 'the file that installs the guard is exempt, so its own write is no finding'
+    }
+
+    It 'emits a kind column naming each finding chunk-option or knit-hooks' {
+        # The two findings are different things; the column names them, and the summary counts
+        # each kind. This pins the column the other hook tests read.
+        $dir = Join-Path $TestDrive 'kind-column'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Hook}'
+            'knitr::knit_hooks$set(error = "x")'
+            '```'
+            ''
+            '```{r Opt}'
+            'knitr::opts_chunk$set(error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'kind-column.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        ($rows.kind | Sort-Object -Unique) | Should -Be @('chunk-option', 'knit-hooks')
+        ($rows | Where-Object { $_.file -eq 'Doc.qmd' -and $_.line -eq '2' }).kind |
+            Should -Be 'knit-hooks' -Because 'the hook write on line 2 is a knit-hooks finding'
+        ($rows | Where-Object { $_.file -eq 'Doc.qmd' -and $_.line -eq '6' }).kind |
+            Should -Be 'chunk-option' -Because 'the chunk-option error on line 6 is a chunk-option setting'
     }
 }
 
@@ -1238,11 +1455,10 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
     }
 
     It 'reads a numeric, no, off, and F error through Quarto''s knitr opts_chunk map' {
-        # The numeric branch of the value reader is reached only by a number a parsed
-        # configuration hands it, and powershell-yaml types `no`, `off` and `F` as text and
-        # `0`/`1`/`2` as integers; the per-report scan never carries a number or these
-        # spellings, so both the number reading and these keeps-halt words are tested only
-        # here. A number keeps the halt only at 2; no, off and F keep it.
+        # powershell-yaml types `no`, `off` and `F` as text and `0`/`1`/`2` as integers, which
+        # the value reader reaches through their text; the per-report scan never carries a number
+        # or these spellings, so both the number reading and these keeps-halt words are tested
+        # only here. A number keeps the halt only at 2; no, off and F keep it.
         $cases = @(
             @{ Text = '0'; Flagged = $true }
             @{ Text = '1'; Flagged = $true }
@@ -1262,16 +1478,27 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         }
     }
 
+    It 'reads a real integer error through the value reader itself' {
+        # The value reader is called directly with the typed value too, not only through the YAML
+        # map above, so a genuine [int] must reach its text: 2 keeps the halt, 0 and 1 discard it.
+        # Without the reader's numeric text handling a raw integer would fall through as a name.
+        Test-ChunkErrorValue ([int]2) | Should -BeFalse -Because 'the number 2 keeps the halt'
+        Test-ChunkErrorValue ([int]0) | Should -BeTrue -Because 'the number 0 discards the halt'
+        Test-ChunkErrorValue ([int]1) | Should -BeTrue -Because 'the number 1 discards the halt'
+    }
+
     It 'keeps a code chunk open past a shorter fence, by its run length' {
         # A chunk opened with four backticks closes only on four, not on the three that sit
         # inside it; the reports open every chunk with three, so the run-length close is
         # exercised nowhere but here. The three sit inside a multi-line string, so the chunk is
-        # valid R and the set on the line after them must be read. A close that matched the
-        # three would end the chunk mid-string, leaving the set outside and the chunk
-        # unparseable.
+        # valid R and the set on the line after them must be read. A line stands before the
+        # opening fence because knitr 1.51 closes a four-backtick chunk that opens on the first
+        # line at the inner three and then fails to parse; a close that matched the three would
+        # end the chunk mid-string, leaving the set outside and the chunk unparseable.
         $dir = Join-Path $TestDrive 'fence-run-length'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            'Prose before the chunk.'
             '````{r Set}'
             'x <- "'
             '```'
@@ -1285,6 +1512,6 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
         @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
-            Should -Be @('Doc.qmd:5')
+            Should -Be @('Doc.qmd:6')
     }
 }

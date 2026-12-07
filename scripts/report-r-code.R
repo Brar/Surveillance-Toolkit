@@ -1,9 +1,13 @@
 # The R code of the reports' documents, read the way a render reads it.
 #
-# Sourced, not run. Two checks need exactly this: the call-surface collector in
-# scripts/Get-ReportNeoipcrCalls.R, and the halt gate's reader of chunk options set from
-# within R. One reading of knitr's chunk rules and of R's parse data keeps the two from
-# drifting apart.
+# Sourced, not run. Three readers need exactly this: the call-surface collector in
+# scripts/Get-ReportNeoipcrCalls.R, the halt gate's reader of chunk options set from within R
+# (scripts/Get-ReportChunkErrorSets.R), and the test that asserts a report's guard chunk runs
+# first. One reading of knitr's chunk rules and of R's parse data keeps the three from
+# drifting apart. Besides the R code of one document, this module expands a rendered document's
+# `{{< include >}}` shortcodes into the order a render runs its chunks, which a check reading
+# chunk order needs; the halt gate's own detection of a chunk option that discards the halt, and
+# of a knitr output-hook removal, stay in that gate's reader, where only it needs them.
 #
 # The chunks come from knitr's own patterns, all_patterns$md$chunk.begin and $chunk.end,
 # whose first group is the engine name; only R chunks are read, and a chunk is closed by a
@@ -22,7 +26,14 @@
 #      which is not read as an expression;
 #   3. an inline `r` span written across lines, which is read from neither line.
 # Each extracted line keeps the number it had in its file, so a finding names the file and the
-# line a reader opens.
+# line a reader opens. Every row carries an `inline` column, TRUE where one of the two inline-span
+# branches added it and FALSE for a chunk's own code, a chunk header's options, and a `.R` file's
+# lines. The over-read of point 1 and the inline read include an inline span standing in prose or
+# the YAML header, and a render does run those, its header's spans first: knitr reads the header as
+# text like any other and evaluates its spans in document order. An inline span, though, is no
+# chunk — its error is never typeset (it halts the render even under `execute: error: true`), so it
+# cannot reach the chunk store the halt guard protects; `inline` lets a consumer take the first
+# chunk row without dropping these spans, which would narrow the over-read.
 #
 # knitr::purl() is what one reaches for here, and it does not serve: its chunk options are
 # evaluated as it extracts, so a report's `eval: !expr` guard fails on the objects it names
@@ -80,11 +91,12 @@ r_code_of <- function(path) {
   ext <- tolower(sub(".*[.]", "", path))
   if (identical(ext, "r")) {
     return(data.frame(code = lines, line = seq_along(lines), chunk = rep(1L, length(lines)),
-      stringsAsFactors = FALSE))
+      inline = rep(FALSE, length(lines)), stringsAsFactors = FALSE))
   }
   code <- character()
   line <- integer()
   chunk_id <- integer()
+  inline_row <- logical()
   this_chunk <- 0L
   inside <- NA_character_
   in_r <- FALSE
@@ -104,12 +116,14 @@ r_code_of <- function(path) {
         code <- c(code, text)
         line <- c(line, i)
         chunk_id <- c(chunk_id, this_chunk)
+        inline_row <- c(inline_row, FALSE)
         if (grepl(block_option, text)) {
           expression_text <- block_expression_of(text)
           if (nzchar(expression_text) && is_r_text(expression_text)) {
             code <- c(code, expression_text)
             line <- c(line, i)
             chunk_id <- c(chunk_id, this_chunk)
+            inline_row <- c(inline_row, FALSE)
           }
         }
       }
@@ -128,6 +142,7 @@ r_code_of <- function(path) {
         code <- c(code, expression_text)
         line <- c(line, i)
         chunk_id <- c(chunk_id, this_chunk)
+        inline_row <- c(inline_row, TRUE)
       }
       for (found in regmatches(text, gregexpr(quarto_inline, text, perl = TRUE))[[1]]) {
         expression_text <- trimws(sub("`$", "", sub("^.*`[{]r}[ \t]*", "", found)))
@@ -136,6 +151,7 @@ r_code_of <- function(path) {
         code <- c(code, expression_text)
         line <- c(line, i)
         chunk_id <- c(chunk_id, this_chunk)
+        inline_row <- c(inline_row, TRUE)
       }
     }
     opened <- regmatches(text, regexec(fence_open, text))[[1]]
@@ -156,11 +172,13 @@ r_code_of <- function(path) {
           code <- c(code, candidate)
           line <- c(line, i)
           chunk_id <- c(chunk_id, this_chunk)
+          inline_row <- c(inline_row, FALSE)
         }
       }
     }
   }
-  data.frame(code = code, line = line, chunk = chunk_id, stringsAsFactors = FALSE)
+  data.frame(code = code, line = line, chunk = chunk_id, inline = inline_row,
+    stringsAsFactors = FALSE)
 }
 
 # The parse data of one chunk's code, with R's own error text when it does not parse.
@@ -202,4 +220,280 @@ sub_terminals <- function(pd, id) {
     frontier <- kids$id[!kids$terminal]
   }
   pd[pd$id %in% taken, , drop = FALSE]
+}
+
+# Quarto reads a document's `{{< include >}}` shortcodes before the R engine runs, so the
+# chunks they splice run in the render's one session. Quarto has no R parser for shortcodes,
+# so they are read here by these rules, each taken from the source at quarto-cli v1.11.9:
+#   - a line is an include only where Quarto's block test matches it
+#     (parse-shortcode.ts:23 `^\\s*{{< (?!/\\*)(.+?)(?<!\\*/) >}}\\s*$`): a single space after
+#     `{{<` and before `>}}`, and nothing else on the line;
+#   - the name is `include` exactly on the document's own lines (the handler dispatches by the
+#     exact name, base.ts:368) and in any letter case on an included file's lines
+#     (include-standalone.ts:69 `toLocaleLowerCase()`);
+#   - the file is the first unnamed parameter, its quotes stripped as the parser strips them
+#     (parse-shortcode.ts:73-91);
+#   - the path resolves against the rendered document's directory, and one starting with `/`
+#     against the project root, never against the file holding the shortcode
+#     (base.ts:224-235 resolvePath);
+#   - the target is whatever file the path names, whatever its extension
+#     (include-standalone.ts:47-52). A `.qmd` target contributes only its fenced R chunks and
+#     inline spans to the spliced text; the bare lines Quarto joins around them are prose, which
+#     the gate does not read as code, so an `opts_chunk` alias that prose could name binds no
+#     alias here. Only a top-level `.R` target is read every line as code, and that is the gate's
+#     own stricter rule (report-r-code.R reads a `.R` file as one), not a Quarto behaviour;
+#   - a cell whose whole verbatim carries the marker fence ` ```{shortcodes = false} ` is skipped
+#     for the include scan, wherever the marker sits in the cell (base.ts:356-361);
+#   - the expansion runs before the R engine reads the document, and Quarto looks for a shortcode
+#     in every cell, an ordinary code cell among them (base.ts:356-396 `processMarkdownIncludes`),
+#     so one standing inside a code cell is expanded into that cell's own code and the engine runs
+#     the target's lines there; the reader splices them after the cell's own lines, so an alias a
+#     target binds cannot reach a setting that already stands earlier in that cell. It drops the
+#     raw shortcode line, since keeping it would hand the parser text the engine never sees.
+# A circular include makes Quarto fail the render (include-standalone.ts:41-45); the reader
+# keeps reading instead, since its task is to flag settings, so it stops at a file already on
+# the current include stack.
+include_block_regex <- "^\\s*\\{\\{< (?!/\\*)(.+?)(?<!\\*/) >\\}\\}\\s*$"
+named_param_regex <- "^[a-zA-Z0-9_-]+=(\"[^\"]*\"|'[^']*'|[^\"'\\s]+)"
+bare_param_regex <- "^[^\"'\\s]+"
+quoted_param_regex <- "^(\"[^\"]*\"|'[^']*')"
+
+# The first unnamed parameter of a block shortcode on a line, or NA where the line is no
+# block shortcode. `insensitive` decides how the name `include` is matched, per Quarto level.
+include_param <- function(line, insensitive) {
+  block <- regmatches(line, regexec(include_block_regex, line, perl = TRUE))[[1]]
+  if (length(block) < 2L) {
+    return(NA_character_)
+  }
+  capture <- block[[2]]
+  name <- regmatches(capture, regexec("^/?[a-zA-Z0-9_]+", capture))[[1]]
+  if (length(name) < 1L) {
+    return(NA_character_)
+  }
+  name <- name[[1]]
+  if (if (insensitive) tolower(name) != "include" else !identical(name, "include")) {
+    return(NA_character_)
+  }
+  rest <- trimws(substring(capture, nchar(name) + 1L))
+  while (nzchar(rest)) {
+    # A named parameter is skipped; the file is the first unnamed one.
+    if (grepl(named_param_regex, rest, perl = TRUE)) {
+      matched <- regmatches(rest, regexec(named_param_regex, rest, perl = TRUE))[[1]]
+      rest <- trimws(substring(rest, nchar(matched[[1]]) + 1L))
+      next
+    }
+    if (grepl(bare_param_regex, rest, perl = TRUE)) {
+      return(regmatches(rest, regexec(bare_param_regex, rest, perl = TRUE))[[1]][[1]])
+    }
+    if (grepl(quoted_param_regex, rest, perl = TRUE)) {
+      matched <- regmatches(rest, regexec(quoted_param_regex, rest, perl = TRUE))[[1]][[1]]
+      return(substring(matched, 2L, nchar(matched) - 1L))
+    }
+    # An unparseable parameter makes Quarto fail the render; here it is no include.
+    return(NA_character_)
+  }
+  NA_character_
+}
+
+# A line a standalone block shortcode fills. Quarto expands an `include` shortcode standing in a
+# code cell before the engine reads it (base.ts:367-368, :543); another block shortcode is left
+# in the cell but is no R either, and a chunk holding one fails the render — so no line carrying
+# a setting is ever dropped here, and dropping it keeps the chunk parseable.
+spliced_line <- function(text) {
+  grepl(include_block_regex, text, perl = TRUE)
+}
+
+# Lines eligible to be read as a root document's include shortcodes. Quarto walks the document
+# into cells and skips the include scan for a cell whose whole verbatim carries the marker fence
+# ` ```{shortcodes = false} ` — an unanchored `\s*` search over the cell, not its opening fence
+# (base.ts:356-361). So a line is ineligible exactly when the cell it falls in carries that
+# marker somewhere. Quarto's match is case-sensitive and position-free, so a lower-case
+# ` ```{r, shortcodes = false} ` is skipped too — the option after the engine name still carries
+# the marker's text — whereas ` ```{r, shortcodes = FALSE} ` is not, since `FALSE` is not `false`,
+# and a `#| shortcodes: false` chunk option is not either, since the marker matches `=`, not `:`.
+# The cells are Quarto's own, walked by breakQuartoMd's rules (break-quarto-md.ts:44-249): YAML
+# front matter, a block-shortcode directive, a `{lang}` code cell, and the markdown between them.
+# A plain or ` ```markdown ` fence does NOT open a cell of its own — it only toggles the code
+# state INSIDE the surrounding markdown cell, so the fence and everything up to its matching
+# close stay one cell with the prose around them. A code cell opens only on a `{lang}` fence and,
+# like a region, closes only on a bare fence of the SAME run length; a bare longer fence standing
+# inside a shorter one's region is text, not a close. A reader that opened a cell on any backtick
+# fence and closed on a longer one would split one markdown cell at a 4-backtick line inside a
+# 3-backtick region and expand an include the marker should have skipped with it. A region fence
+# opens with no leading space (`/^```/`) while every close tolerates it (`/^\s*(```+)\s*$/`), as in
+# the source.
+non_marker_regex <- "\\s*```\\s*\\{\\s*shortcodes\\s*=\\s*false\\s*\\}"
+non_cell_open_regex <- "^\\s*(`{3,})\\s*\\{[=A-Za-z][=A-Za-z0-9._]*( *[ ,].*)?\\}\\s*$"
+non_region_open_regex <- "^```"
+non_fence_close_regex <- "^\\s*(`{3,})\\s*$"
+non_yaml_regex <- "^---\\s*$"
+non_run_ticks <- function(line) {
+  token <- sub(" .*", "", line, perl = TRUE)
+  if (is.na(token)) token <- ""
+  nchar(gsub("[^`]", "", token, perl = TRUE))
+}
+non_fence_len <- function(line, fence_regex) {
+  hit <- regmatches(line, regexec(fence_regex, line, perl = TRUE))[[1]]
+  if (length(hit) < 2L) 0L else nchar(hit[[2]])
+}
+# Give every line the Quarto cell it falls in, following breakQuartoMd's state machine. The
+# current markdown cell, the front-matter cell while in it, and the code cell while in it are
+# each one cell id; a directive and a front-matter span are cells of their own.
+quarto_cell_of <- function(lines) {
+  cell <- integer(length(lines))
+  cid <- 0L
+  markdown <- NA_integer_
+  front_matter <- NA_integer_
+  code_cell <- NA_integer_
+  in_yaml <- FALSE
+  in_code_cell <- FALSE
+  fence <- 0L
+  next_id <- function() { cid <<- cid + 1L; cid }
+  close_markdown <- function() markdown <<- NA_integer_
+  current <- function(i) {
+    if (in_code_cell) {
+      code_cell
+    } else if (in_yaml) {
+      front_matter
+    } else {
+      if (is.na(markdown)) markdown <<- next_id()
+      markdown
+    }
+  }
+  for (i in seq_along(lines)) {
+    line <- lines[[i]]
+    plain <- !in_code_cell && fence == 0L && !in_yaml
+    # A `---` fenced by whitespace-only lines on both sides is a horizontal rule, not the start
+    # of front matter; inside front matter a bare `---` always closes it (skipHRs is off).
+    front_matter_delim <- grepl(non_yaml_regex, line, perl = TRUE) && !in_code_cell && fence == 0L
+    front_matter_delim <- front_matter_delim &&
+      (!plain || !(i > 1L && i < length(lines) &&
+        !nzchar(trimws(lines[[i - 1L]])) && !nzchar(trimws(lines[[i + 1L]]))))
+    if (front_matter_delim) {
+      if (in_yaml) {
+        cell[[i]] <- front_matter
+        in_yaml <- FALSE
+      } else {
+        close_markdown()
+        front_matter <- next_id()
+        cell[[i]] <- front_matter
+        in_yaml <- TRUE
+      }
+      next
+    }
+    if (plain && grepl(include_block_regex, line, perl = TRUE)) {
+      close_markdown()
+      cell[[i]] <- next_id()
+      next
+    }
+    cell_open <- non_fence_len(line, non_cell_open_regex)
+    if (plain && cell_open > 0L) {
+      close_markdown()
+      code_cell <- next_id()
+      cell[[i]] <- code_cell
+      in_code_cell <- TRUE
+      fence <- cell_open
+      next
+    }
+    closed <- non_fence_len(line, non_fence_close_regex)
+    if (fence > 0L && closed == fence) {
+      cell[[i]] <- if (in_code_cell) code_cell else current(i)
+      if (in_code_cell) in_code_cell <- FALSE
+      fence <- 0L
+      next
+    }
+    if (fence == 0L && grepl(non_region_open_regex, line)) {
+      fence <- non_run_ticks(line)
+      cell[[i]] <- current(i)
+      next
+    }
+    cell[[i]] <- current(i)
+  }
+  cell
+}
+non_include_mask <- function(lines) {
+  eligible <- rep(TRUE, length(lines))
+  cell <- quarto_cell_of(lines)
+  for (id in unique(cell[cell > 0L])) {
+    idx <- which(cell == id)
+    if (grepl(non_marker_regex, paste(lines[idx], collapse = "\n"), perl = TRUE)) {
+      eligible[idx] <- FALSE
+    }
+  }
+  eligible
+}
+
+# The R chunks of one rendered document, in the order the assembled document runs them: the
+# file's own chunks with each include's chunks spliced where its shortcode stands. Every path
+# resolves against the rendered document's directory or the project root, matching resolvePath;
+# `active` holds the files on the current include stack, so a cyclic include cannot spin;
+# `insensitive` is FALSE for the document's own lines and TRUE once inside any include.
+document_chunks <- function(path, entry_dir, project_root, active, insensitive) {
+  lines <- readLines(path, warn = FALSE)
+  eligible <- if (insensitive) rep(TRUE, length(lines)) else non_include_mask(lines)
+  own <- r_code_of(path)
+  own$file <- rep_len(path, nrow(own))
+  if (nrow(own) > 0L) {
+    first <- stats::aggregate(list(line = own$line), list(chunk = own$chunk), min)
+  } else {
+    first <- data.frame(chunk = integer(), line = integer(), stringsAsFactors = FALSE)
+  }
+  includes <- list()
+  for (i in seq_along(lines)) {
+    if (!eligible[[i]]) next
+    token <- include_param(lines[[i]], insensitive)
+    if (is.na(token)) next
+    target <- if (startsWith(token, "/")) {
+      file.path(project_root, substring(token, 2L))
+    } else {
+      file.path(entry_dir, token)
+    }
+    if (file.exists(target)) {
+      includes[[length(includes) + 1L]] <- list(line = i, target = normalizePath(target))
+    }
+  }
+  events <- c(
+    lapply(seq_len(nrow(first)), function(k)
+      list(line = first$line[[k]], rank = 0L, chunk = first$chunk[[k]], target = NA_character_)),
+    lapply(includes, function(e)
+      list(line = e$line, rank = 1L, chunk = NA_integer_, target = e$target))
+  )
+  if (length(events) == 0L) {
+    return(own[0, , drop = FALSE])
+  }
+  events <- events[order(vapply(events, function(e) e$line, integer(1)),
+                         vapply(events, function(e) e$rank, integer(1)))]
+  out <- list()
+  for (e in events) {
+    if (is.na(e$target)) {
+      rows <- own[own$chunk == e$chunk, , drop = FALSE]
+      # Quarto expands a shortcode inside the cell before the engine reads the chunk; keeping
+      # its line would hand the parser text the engine never sees.
+      rows <- rows[!vapply(rows$code, spliced_line, logical(1)), , drop = FALSE]
+      out[[length(out) + 1L]] <- rows
+    } else if (!e$target %in% active) {
+      out[[length(out) + 1L]] <- document_chunks(
+        e$target, entry_dir, project_root, c(active, normalizePath(path)), TRUE)
+    }
+  }
+  do.call(rbind, out)
+}
+
+# A `/`-led include resolves against the Quarto project's directory — each report family is its
+# own project — not the directory the gate was pointed at, which can span families
+# (base.ts:224-235 rootDir). That directory is the nearest one at or above the document holding a
+# `_quarto.yml`, and no higher than the gate's root: absent such a directory in that range the
+# gate's root is used, so a `/`-led include is never resolved above the tree the gate was pointed at.
+project_root_of <- function(doc, root) {
+  slashed <- gsub("\\", "/", normalizePath(dirname(doc)), fixed = TRUE)
+  repeat {
+    if (file.exists(file.path(slashed, "_quarto.yml"))) {
+      return(slashed)
+    }
+    parent <- dirname(slashed)
+    if (identical(parent, slashed) || !startsWith(parent, root)) {
+      return(root)
+    }
+    slashed <- parent
+  }
 }

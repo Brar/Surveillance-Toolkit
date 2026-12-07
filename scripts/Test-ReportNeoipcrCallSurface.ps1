@@ -13,10 +13,10 @@
     namespace loader reads it. Each finding is printed as file, line, and the called
     name, so the reader can open the call.
 
-    A name the reports attach rather than qualify is checked too: each report's
-    `_setup.qmd` sources the loader that attaches neoipcr, so a call of an exported
-    name without a namespace is a call of the package, and the finding says to write
-    `neoipcr::name()`. Two kinds of name are left alone: one the reports assign for
+    A bare call is checked too: the reports never attach neoipcr — their `_setup.qmd` sources
+    the loader, which loads it without attaching — so a call of an exported name without a
+    namespace finds no function on the search path and halts at render time; the finding says
+    to write `neoipcr::name()`. Two kinds of name are left alone: one the reports assign for
     themselves, since R's scoping sends that call to the project's own function, and one
     an export pattern admits, since such a pattern admits base names like `c` and `list`
     that the reports call by their own right.

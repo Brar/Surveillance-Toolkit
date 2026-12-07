@@ -86,8 +86,8 @@ Describe 'The neoipcr call surface of the reports' {
         [System.IO.File]::WriteAllText((Join-Path $posix '_content.qmd'), $document)
         $script:posixDirectory = $posix
 
-        # A report attaches the package through the loader its `_setup.qmd` sources, so a
-        # bare call of an exported name reaches it. A name the project assigns itself and
+        # The reports never attach neoipcr, so a bare call of an exported name halts at render
+        # time; the check flags it as CI's early warning. A name the project assigns itself and
         # a name of no export are the two calls that are not the package's.
         $attached = Join-Path $fixture 'attached'
         New-Item -ItemType Directory -Path $attached -Force | Out-Null
@@ -194,7 +194,7 @@ Describe 'The neoipcr call surface of the reports' {
         ($out -join "`n") | Should -Match 'neoipcr:::kept_fun'
     }
 
-    It 'flags a call of the attached package that does not name it' {
+    It 'flags a bare call of an exported name that does not name the package' {
         $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
             -ReportsPath $attachedDirectory -Label 'the fixture'
         $LASTEXITCODE | Should -Be 1
@@ -297,8 +297,8 @@ Describe 'The neoipcr call surface of the reports' {
     }
 
     It 'leaves a bare call of a name an export pattern admits unqualified' {
-        # The reports attach the package, so a bare name is a call of it — but a name an
-        # export pattern admits is left alone, because such a pattern admits base names.
+        # The reports never attach neoipcr, so a bare call of an exported name is a finding —
+        # but a name an export pattern admits is left alone, because such a pattern admits base names.
         # Under this NAMESPACE the bare `exported_fun` is admitted by the pattern, so the
         # run must find nothing at all.
         $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern') `

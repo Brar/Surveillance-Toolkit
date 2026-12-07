@@ -1,12 +1,21 @@
 #!/usr/bin/env Rscript
 # Writes the places a report's R code sets the chunk option `error` from within R that this
-# reader reads, as a tab-separated file: the document, the line the setting's statement
-# starts on, the value as R prints it, and whether that value keeps the render's halt. R
-# can reach the knitr option store by forms no static reader exhausts (an alias of an alias,
-# `eval(parse(...))`, a `get("opts_chunk")`); every report registers a knitr option hook for
-# `error` in its first rendered chunk (reports/common/error-halt-guard.R) which stops the
-# render wherever the effective value does not keep the halt. This static gate is CI's early
-# warning, so a fix reaches the author before the render guard would.
+# reader reads, as a tab-separated file: the document, the line the statement starts on, the
+# value as R prints it, whether that value keeps the render's halt, and the kind of finding —
+# `chunk-option` or `knit-hooks`. R can reach the knitr option store by forms no static reader
+# exhausts (an alias of an alias, `eval(parse(...))`, a `get("opts_chunk")`); every report
+# replaces knitr's `error` output hook in its first rendered chunk (reports/common/error-halt-guard.R),
+# which stops the render whenever an error would be typeset, whatever the route the option
+# reached. This static gate is CI's early warning, so a fix reaches the author before the render
+# guard would.
+# The `knit-hooks` kind is the one way past that guard: code that removes the `error` output hook
+# again. The gate flags each removal form it can read as it reads opts_chunk — `$set` or `$merge`
+# taking an `error`, `$restore` (resets every hook, the guard among them), `$delete("error")` —
+# bare, as `knitr::knit_hooks`, through a name bound to it, or handed to do.call or rlang::exec,
+# in a sourced helper as surely as in a chunk. A write to another hook (`chunk`, `warning`,
+# `message`) is legitimate report code and is not a finding. `reports/common/error-halt-guard.R`
+# installs the guard and is exempt by path, named once as `guard_file`; every other write is
+# flagged until reviewed. Forms no static reader exhausts are left to the render guard.
 #
 #   Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>
 #
@@ -21,8 +30,10 @@
 #
 # The calls come from R's parser rather than from a search over the text: a comment or a
 # string naming the call is no call, and a call written across several lines is read as
-# the one call it is. The documents are read by scripts/report-r-code.R, shared with the
-# call-surface collector, so both checks take the same R code out of a document.
+# the one call it is. The documents, and the order a render runs their chunks once a document's
+# `{{< include >}}` shortcodes are expanded, come from scripts/report-r-code.R, shared with the
+# call-surface collector and the guard-order test, so all three take the same R code and the same
+# chunk order out of a document.
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 2L) {
@@ -45,7 +56,7 @@ source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 chunk_error_keeps_halt <- function(value) {
   text <- trimws(paste(deparse(value), collapse = ""))
   # R's own false, read case-sensitively: the literal `FALSE` and the constant `F`. A name
-  # such as `f` is a name, not R's false, even though `f` is bound to FALSE in base R — a
+  # such as `f` is a name, not R's false: base R binds `F` but never `f`, so a
   # chunk can write `f <- TRUE` and set `error = f`, and mistaking the name for false here
   # would hide the opt-out. Any name the render resolves is left to the safe default below.
   if (text %in% c("FALSE", "F")) {
@@ -59,20 +70,22 @@ chunk_error_keeps_halt <- function(value) {
   FALSE
 }
 
-# Whether an expression is the opts_chunk option table: the bare symbol `opts_chunk`, or
-# `knitr::opts_chunk` / `knitr:::opts_chunk`.
-opts_chunk_table <- function(expr) {
-  identical(as.character(expr), "opts_chunk") ||
+# Whether an expression is one of knitr's option or hook tables — opts_chunk or knit_hooks: the
+# bare symbol, or `knitr::name` / `knitr:::name`.
+knitr_table <- function(expr, which = c("opts_chunk", "knit_hooks")) {
+  which <- match.arg(which)
+  identical(as.character(expr), which) ||
     (is.call(expr) && length(expr) == 3L && is.symbol(expr[[1]]) &&
       as.character(expr[[1]]) %in% c("::", ":::") &&
-      identical(as.character(expr[[3]]), "opts_chunk"))
+      identical(as.character(expr[[3]]), which))
 }
+opts_chunk_table <- function(expr) knitr_table(expr, "opts_chunk")
 
-# The names a chunk's code binds to the opts_chunk table with `<-`, `<<-` or `=`, so that a
-# set made through one is read as surely as one written on the table itself: `opts_chunk` is a
-# bundle of closures over one environment, which no binding operator severs, so an alias
-# reaches the very store the render reads.
-opts_chunk_aliases <- function(expressions) {
+# The names a chunk's code binds to one of knitr's tables with `<-`, `<<-` or `=`, so that a set
+# made through one is read as surely as one written on the table itself: `opts_chunk` and
+# `knit_hooks` are bundles of closures over one environment, which no binding operator severs,
+# so an alias reaches the very store or hook set the render reads.
+knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
   found <- character()
   scan <- function(e) {
     force(e)
@@ -80,7 +93,7 @@ opts_chunk_aliases <- function(expressions) {
     callee <- e[[1]]
     if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=")) {
       lhs <- e[[2]]
-      if (is.symbol(lhs) && opts_chunk_table(e[[3]])) {
+      if (is.symbol(lhs) && knitr_table(e[[3]], which)) {
         found[[length(found) + 1L]] <<- as.character(lhs)
       }
     }
@@ -96,15 +109,19 @@ opts_chunk_aliases <- function(expressions) {
   for (i in seq_along(expressions)) scan(expressions[[i]])
   unique(found)
 }
+opts_chunk_aliases <- function(expressions) knitr_aliases(expressions, "opts_chunk")
 
-# Whether an expression is the option table's `$set`, on the table itself or through a name
-# bound to it, so it can be read whether called directly or handed to do.call or rlang::exec.
-opts_chunk_set_receiver <- function(node, aliases) {
+# Whether an expression is one of knitr's tables reached by `$method`, on the table itself or
+# through a name bound to it, so it can be read whether called directly or handed to do.call or
+# rlang::exec. `method` is the slot name: opts_chunk only exposes `$set`, knit_hooks `$set`,
+# `$merge`, `$restore` and `$delete` as well.
+knitr_receiver <- function(node, aliases, method, which = c("opts_chunk", "knit_hooks")) {
   is.call(node) && identical(as.character(node[[1]]), "$") && length(node) == 3L &&
-    identical(as.character(node[[3]]), "set") &&
-    (opts_chunk_table(node[[2]]) ||
+    identical(as.character(node[[3]]), method) &&
+    (knitr_table(node[[2]], which) ||
       (is.symbol(node[[2]]) && as.character(node[[2]]) %in% aliases))
 }
+opts_chunk_set_receiver <- function(node, aliases) knitr_receiver(node, aliases, "set", "opts_chunk")
 
 # The values one statement gives to `error`, whether the table is reached bare, as
 # knitr::opts_chunk, through a name bound to it, or handed to do.call or rlang::exec. A
@@ -241,186 +258,195 @@ error_values_of <- function(expr, aliases = character()) {
   walk(expr)
 }
 
-# Quarto reads a document's `{{< include >}}` shortcodes before the R engine runs, so the
-# chunks they splice run in the render's one session. Quarto has no R parser for shortcodes,
-# so they are read here by these rules, each taken from the source at quarto-cli v1.11.9:
-#   - a line is an include only where Quarto's block test matches it
-#     (parse-shortcode.ts:23 `^\\s*{{< (?!/\\*)(.+?)(?<!\\*/) >}}\\s*$`): a single space after
-#     `{{<` and before `>}}`, and nothing else on the line;
-#   - the name is `include` exactly on the document's own lines (the handler dispatches by the
-#     exact name, base.ts:368) and in any letter case on an included file's lines
-#     (include-standalone.ts:69 `toLocaleLowerCase()`);
-#   - the file is the first unnamed parameter, its quotes stripped as the parser strips them
-#     (parse-shortcode.ts:73-91);
-#   - the path resolves against the rendered document's directory, and one starting with `/`
-#     against the project root, never against the file holding the shortcode
-#     (base.ts:224-235 resolvePath);
-#   - the target is whatever file the path names, whatever its extension
-#     (include-standalone.ts:47-52); the reader reads a spliced target's own code chunks as it
-#     reads the document's, so a `.qmd` target's chunks are not text the engine never runs but
-#     code Quarto runs once spliced; only for a `.R` target does it read every line as code, and
-#     that is the gate's own stricter rule (report-r-code.R reads a `.R` file as one), not a
-#     Quarto behaviour;
-#   - a cell that declares `shortcodes = false` is skipped (base.ts:358-361);
-#   - the expansion runs before the R engine reads the document, and Quarto looks for a shortcode
-#     in every cell, an ordinary code cell among them (base.ts:356-396 `processMarkdownIncludes`),
-#     so one standing inside a code cell is expanded into that cell's own code and the engine runs
-#     the target's lines there; this reader expands it the same way and drops the raw shortcode
-#     line from the cell, since keeping it would hand the parser text the engine never sees.
-# A circular include makes Quarto fail the render (include-standalone.ts:41-45); the reader
-# keeps reading instead, since its task is to flag settings, so it stops at a file already on
-# the current include stack.
-include_block_regex <- "^\\s*\\{\\{< (?!/\\*)(.+?)(?<!\\*/) >\\}\\}\\s*$"
-named_param_regex <- "^[a-zA-Z0-9_-]+=(\"[^\"]*\"|'[^']*'|[^\"'\\s]+)"
-bare_param_regex <- "^[^\"'\\s]+"
-quoted_param_regex <- "^(\"[^\"]*\"|'[^']*')"
+# The file that installs the render guard, exempted by path from the knit_hooks detector below.
+# It writes the guard with `knit_hooks$set(error = ...)` on purpose; the gate exempts it alone,
+# so any other write — a future helper's included — is flagged until someone reviews it and adds
+# its own exemption. Named once, here; the file is read by its path relative to the reports root.
+guard_file <- "common/error-halt-guard.R"
 
-# The first unnamed parameter of a block shortcode on a line, or NA where the line is no
-# block shortcode. `insensitive` decides how the name `include` is matched, per Quarto level.
-include_param <- function(line, insensitive) {
-  block <- regmatches(line, regexec(include_block_regex, line, perl = TRUE))[[1]]
-  if (length(block) < 2L) {
-    return(NA_character_)
+# The `error` of a literal `list(...)`, as opts_chunk's reader reads it.
+hooks_list_error <- function(node) {
+  nm <- names(node)
+  if (is.null(nm)) {
+    return(FALSE)
   }
-  capture <- block[[2]]
-  name <- regmatches(capture, regexec("^/?[a-zA-Z0-9_]+", capture))[[1]]
-  if (length(name) < 1L) {
-    return(NA_character_)
+  any(!is.na(nm) & nm == "error")
+}
+# Whether a call hands `error` to the hooks table: a named `error` argument, or a single unnamed
+# literal list with an `error` element. A single unnamed non-literal argument cannot be proven to
+# carry `error` and is left to the render guard, never flagged on a guess; a literal list naming
+# no `error` writes other hooks and is not a bypass either.
+hooks_args_reach_error <- function(node) {
+  nm <- names(node)
+  if (!is.null(nm) && any(!is.na(nm) & nm == "error")) {
+    return(TRUE)
   }
-  name <- name[[1]]
-  if (if (insensitive) tolower(name) != "include" else !identical(name, "include")) {
-    return(NA_character_)
+  if (length(node) == 2L && (is.null(nm) || is.na(nm[[1L]]))) {
+    arg <- node[[2]]
+    return(is.call(arg) && identical(as.character(arg[[1]]), "list") && hooks_list_error(arg))
   }
-  rest <- trimws(substring(capture, nchar(name) + 1L))
-  while (nzchar(rest)) {
-    # A named parameter is skipped; the file is the first unnamed one.
-    if (grepl(named_param_regex, rest, perl = TRUE)) {
-      matched <- regmatches(rest, regexec(named_param_regex, rest, perl = TRUE))[[1]]
-      rest <- trimws(substring(rest, nchar(matched[[1]]) + 1L))
-      next
-    }
-    if (grepl(bare_param_regex, rest, perl = TRUE)) {
-      return(regmatches(rest, regexec(bare_param_regex, rest, perl = TRUE))[[1]][[1]])
-    }
-    if (grepl(quoted_param_regex, rest, perl = TRUE)) {
-      matched <- regmatches(rest, regexec(quoted_param_regex, rest, perl = TRUE))[[1]][[1]]
-      return(substring(matched, 2L, nchar(matched) - 1L))
-    }
-    # An unparseable parameter makes Quarto fail the render; here it is no include.
-    return(NA_character_)
+  FALSE
+}
+# Whether a `$delete` call names the `error` hook. `delete` takes one argument, `keys`; the call
+# names the hook when that argument is the string "error", or a literal vector or list naming it, as
+# `c("plot", "error")` (which removes `error` alongside the others). The same argument reaches
+# `delete` bare, `knit_hooks$delete("error")`, in `do.call`'s `args` (where a real removal takes
+# `list("error")`, since `do.call` rejects a bare string as its second argument), and as `exec` /
+# `rlang::exec`'s positional argument after the function. A name the reader cannot read as a literal
+# string — a symbol, a computed vector — is left to the render guard, never flagged on a guess.
+# Whether the keys argument is a literal c(...) or list(...) naming "error" among its elements; the
+# form `delete` reaches through do.call, whose args must be a list (a bare string is what R rejects).
+hooks_delete_vector_names_error <- function(keys) {
+  is.call(keys) && length(keys) > 1L &&
+    as.character(keys[[1L]]) %in% c("c", "list") &&
+    any(vapply(as.list(keys)[-1L], function(a) identical(a, quote("error")), logical(1)))
+}
+hooks_delete_reaches_error <- function(keys) {
+  if (identical(keys, quote("error"))) {
+    return(TRUE)
   }
-  NA_character_
+  hooks_delete_vector_names_error(keys)
 }
 
-# A line a standalone block shortcode fills. Quarto expands an `include` shortcode standing in a
-# code cell before the engine reads it (base.ts:367-368, :543); another block shortcode is left
-# in the cell but is no R either, and a chunk holding one fails the render — so no line carrying
-# a setting is ever dropped here, and dropping it keeps the chunk parseable.
-spliced_line <- function(text) {
-  grepl(include_block_regex, text, perl = TRUE)
+# The arguments an exec / rlang::exec call passes positionally to the function it calls: the
+# unnamed elements after the function itself, which stands in slot 2. A named element (a `quote` or
+# `envir` argument to exec, or an R 4.9 named-pair) is not a positional argument to that function,
+# so it is left out — `exec(knit_hooks$delete, envir = "error")` names no key and R rejects it.
+exec_positional_args <- function(call) {
+  if (length(call) <= 2L) {
+    return(list())
+  }
+  slots <- seq_len(length(call))[-1L][-1L]
+  nm <- names(call)
+  unnamed <- if (is.null(nm)) slots else slots[vapply(slots, function(i) {
+    n <- nm[[i]]
+    is.na(n) || !nzchar(n)
+  }, logical(1))]
+  lapply(unnamed, function(i) call[[i]])
 }
 
-# Lines eligible to be read as a root document's include shortcodes. Quarto expands an include
-# in every cell whose verbatim text does NOT hold the option fence ` ```{shortcodes = false} `
-# anywhere: its skip is an unanchored search over the whole cell (`base.ts:357-361`), so a cell
-# carrying that fence on any line — on its opening fence, or the same fence written as literal
-# text inside a longer-fence cell — loses its whole body to the include scan. A cell of another
-# language (a ` ```markdown ` block) is still a cell to Quarto, so the marker on one of its
-# lines skips all of it; without the marker that cell's includes are expanded like any other
-# cell's. A cell whose option stands after its engine — ` ```{r, shortcodes = false} ` — and a
-# `#| shortcodes: false` chunk option are not this fence's text at all, so neither is skipped.
-# The document is walked as fenced cells: a fence of three or more backticks opens one only
-# where the previous cell has closed, and closes it only as a bare fence of at least its
-# length; a shorter literal fence inside a longer-fence cell is text and neither opens nor
-# closes a cell. Lines outside any cell keep their eligibility, so a top-level include stands.
-non_open_regex <- "^[ \t]*(`{3,})(.*)$"
-non_close_regex <- "^[ \t]*(`{3,})[ \t]*$"
-non_skip_regex <- "(`{3,})[ \t]*\\{[ \t]*shortcodes[ \t]*=[ \t]*false[ \t]*\\}"
-non_include_mask <- function(lines) {
-  eligible <- rep(TRUE, length(lines))
-  n <- length(lines)
-  i <- 1L
-  while (i <= n) {
-    opened <- regmatches(lines[[i]], regexec(non_open_regex, lines[[i]]))[[1]]
-    if (length(opened) < 3L) {
-      i <- i + 1L
-      next
+# Whether one statement removes knitr's `error` output hook from knit_hooks, the one way past the
+# render guard: `$set` or `$merge` taking an `error`, `$restore` (which resets every hook, the
+# guard among them), or `$delete("error")`, each reached bare, as `knitr::knit_hooks`, through a
+# name bound to it, or handed to do.call or rlang::exec — the same routes opts_chunk is followed
+# through. Forms the reader cannot read (an `eval(parse(...))`, an alias of an alias) are left to
+# the render guard, which is the defence for the rest.
+knit_hooks_bypass_of <- function(expr, aliases = character()) {
+  slot_names <- function(call) {
+    nm <- names(call)
+    if (is.null(nm)) rep(NA_character_, length(call)) else nm
+  }
+  is_unnamed <- function(nm) is.na(nm) || !nzchar(nm)
+  # do.call's formals and the slot an argument of a given name lands on: named ones by exact name,
+  # unnamed ones by the remaining formal order. R also partial-matches a named argument to a formal
+  # (`do.call(fn, a = ...)` to `args`); a bypass spelled that way is left to the render guard, as a
+  # name the reader did not resolve, rather than guessed at.
+  do_call_slot <- function(call) {
+    given <- slot_names(call)
+    named_slot <- function(label) {
+      hit <- which(!is.na(given) & given == label)
+      if (length(hit) >= 1L) hit[[1L]] else NA_integer_
     }
-    open_len <- nchar(opened[[2]])
-    open_idx <- i
-    close_idx <- n
-    j <- i + 1L
-    while (j <= n) {
-      closed <- regmatches(lines[[j]], regexec(non_close_regex, lines[[j]]))[[1]]
-      if (length(closed) >= 2L && nchar(closed[[2]]) >= open_len) {
-        close_idx <- j
-        break
+    formals <- c("what", "args", "quote", "envir")
+    slot_of <- function(label) {
+      by_name <- named_slot(label)
+      if (!is.na(by_name)) return(by_name)
+      unnamed <- setdiff(which(vapply(given, is_unnamed, logical(1))), 1L)
+      rank <- 1L + sum(vapply(formals[seq_len(match(label, formals)) - 1L],
+        function(earlier) is.na(named_slot(earlier)), logical(1)))
+      if (length(unnamed) >= rank) unnamed[[rank]] else NA_integer_
+    }
+    list(given = given, slot_of = slot_of)
+  }
+  walk <- function(e) {
+    force(e)
+    if (!is.call(e)) {
+      return(FALSE)
+    }
+    given <- slot_names(e)
+    callee <- e[[1]]
+    # A direct `$method` call: the callee is the receiver `table$method`.
+    if (is.call(callee) && identical(as.character(callee[[1]]), "$") && length(callee) == 3L) {
+      method <- as.character(callee[[3]])
+      receiver_ok <- function(m) {
+        rec <- callee[[2]]
+        knitr_table(rec, "knit_hooks") ||
+          (is.symbol(rec) && as.character(rec) %in% aliases)
       }
-      j <- j + 1L
+      if (receiver_ok(method) && method %in% c("set", "merge") && hooks_args_reach_error(e)) {
+        return(TRUE)
+      }
+      if (receiver_ok(method) && identical(method, "restore")) {
+        return(TRUE)
+      }
+      if (receiver_ok(method) && identical(method, "delete") && length(e) >= 2L &&
+          hooks_delete_reaches_error(e[[2L]])) {
+        return(TRUE)
+      }
     }
-    # The marker may sit on any line of the cell, Quarto's search being over its whole text.
-    if (grepl(non_skip_regex, paste(lines[open_idx:close_idx], collapse = "\n"), perl = TRUE)) {
-      eligible[open_idx:close_idx] <- FALSE
+    # The receiver, or a direct call, reached through do.call.
+    if (is.symbol(callee) && identical(as.character(callee), "do.call")) {
+      s <- do_call_slot(e)
+      what_slot <- s$slot_of("what")
+      if (!is.na(what_slot)) {
+        what <- e[[what_slot]]
+        if (is.call(what) && identical(as.character(what[[1]]), "$") && length(what) == 3L) {
+          method <- as.character(what[[3]])
+          rec <- what[[2]]
+          ok <- knitr_table(rec, "knit_hooks") ||
+            (is.symbol(rec) && as.character(rec) %in% aliases)
+          if (ok && method %in% c("set", "merge")) {
+            args_slot <- s$slot_of("args")
+            if (!is.na(args_slot) && !identical(e[[args_slot]], quote(expr=)) &&
+                hooks_args_reach_error(e[[args_slot]])) {
+              return(TRUE)
+            }
+          }
+          if (ok && identical(method, "restore")) {
+            return(TRUE)
+          }
+          if (ok && identical(method, "delete")) {
+            args_slot <- s$slot_of("args")
+            if (!is.na(args_slot) && !identical(e[[args_slot]], quote(expr =)) &&
+                hooks_delete_vector_names_error(e[[args_slot]])) {
+              return(TRUE)
+            }
+          }
+        }
+      }
     }
-    i <- close_idx + 1L
-  }
-  eligible
-}
-
-# The R chunks of one rendered document, in the order the assembled document runs them: the
-# file's own chunks with each include's chunks spliced where its shortcode stands. Every path
-# resolves against the rendered document's directory or the project root, matching resolvePath;
-# `active` holds the files on the current include stack, so a cyclic include cannot spin;
-# `insensitive` is FALSE for the document's own lines and TRUE once inside any include.
-document_chunks <- function(path, entry_dir, project_root, active, insensitive) {
-  lines <- readLines(path, warn = FALSE)
-  eligible <- if (insensitive) rep(TRUE, length(lines)) else non_include_mask(lines)
-  own <- r_code_of(path)
-  own$file <- rep_len(path, nrow(own))
-  if (nrow(own) > 0L) {
-    first <- stats::aggregate(list(line = own$line), list(chunk = own$chunk), min)
-  } else {
-    first <- data.frame(chunk = integer(), line = integer(), stringsAsFactors = FALSE)
-  }
-  includes <- list()
-  for (i in seq_along(lines)) {
-    if (!eligible[[i]]) next
-    token <- include_param(lines[[i]], insensitive)
-    if (is.na(token)) next
-    target <- if (startsWith(token, "/")) {
-      file.path(project_root, substring(token, 2L))
-    } else {
-      file.path(entry_dir, token)
+    # The receiver reached through exec / rlang::exec: its named arguments and unnamed ones.
+    exec_head <- (is.symbol(callee) && identical(as.character(callee), "exec")) ||
+      (is.call(callee) && identical(as.character(callee[[1]]), "::") &&
+        identical(as.character(callee[[2]]), "rlang") &&
+        identical(as.character(callee[[3]]), "exec"))
+    if (exec_head && length(e) >= 2L) {
+      fn <- e[[2]]
+      if (is.call(fn) && identical(as.character(fn[[1]]), "$") && length(fn) == 3L) {
+        method <- as.character(fn[[3]])
+        rec <- fn[[2]]
+        ok <- knitr_table(rec, "knit_hooks") ||
+          (is.symbol(rec) && as.character(rec) %in% aliases)
+        if (ok && method %in% c("set", "merge") && hooks_args_reach_error(e)) {
+          return(TRUE)
+        }
+        if (ok && identical(method, "restore")) {
+          return(TRUE)
+        }
+        if (ok && identical(method, "delete") &&
+            any(vapply(exec_positional_args(e), hooks_delete_reaches_error, logical(1)))) {
+          return(TRUE)
+        }
+      }
     }
-    if (file.exists(target)) {
-      includes[[length(includes) + 1L]] <- list(line = i, target = normalizePath(target))
+    for (child in Filter(is.recursive, as.list(e))) {
+      if (walk(child)) {
+        return(TRUE)
+      }
     }
+    FALSE
   }
-  events <- c(
-    lapply(seq_len(nrow(first)), function(k)
-      list(line = first$line[[k]], rank = 0L, chunk = first$chunk[[k]], target = NA_character_)),
-    lapply(includes, function(e)
-      list(line = e$line, rank = 1L, chunk = NA_integer_, target = e$target))
-  )
-  if (length(events) == 0L) {
-    return(own[0, , drop = FALSE])
-  }
-  events <- events[order(vapply(events, function(e) e$line, integer(1)),
-                         vapply(events, function(e) e$rank, integer(1)))]
-  out <- list()
-  for (e in events) {
-    if (is.na(e$target)) {
-      rows <- own[own$chunk == e$chunk, , drop = FALSE]
-      # Quarto expands a shortcode inside the cell before the engine reads the chunk; keeping
-      # its line would hand the parser text the engine never sees.
-      rows <- rows[!vapply(rows$code, spliced_line, logical(1)), , drop = FALSE]
-      out[[length(out) + 1L]] <- rows
-    } else if (!e$target %in% active) {
-      out[[length(out) + 1L]] <- document_chunks(
-        e$target, entry_dir, project_root, c(active, normalizePath(path)), TRUE)
-    }
-  }
-  do.call(rbind, out)
+  walk(expr)
 }
 
 sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
@@ -443,32 +469,13 @@ rel_of <- function(path) {
 # binding cannot see one another document binds.
 rendered <- sources[!startsWith(basename(sources), "_")]
 
-# A `/`-led include resolves against the Quarto project's directory, which is the directory
-# holding the document's `_quarto.yml` — each report family is its own project — not the
-# directory the gate was pointed at, which can span families (base.ts:224-235 rootDir). The
-# nearest `_quarto.yml` at or above the document is that directory; the gate's own root is the
-# fallback when none is found between the document and it.
-project_root_of <- function(doc) {
-  slashed <- gsub("\\", "/", normalizePath(dirname(doc)), fixed = TRUE)
-  repeat {
-    if (file.exists(file.path(slashed, "_quarto.yml"))) {
-      return(slashed)
-    }
-    parent <- dirname(slashed)
-    if (identical(parent, slashed) || !startsWith(parent, root)) {
-      return(root)
-    }
-    slashed <- parent
-  }
-}
-
 rows <- list()
 seen <- character()
 for (doc in c(rendered, setdiff(sources, rendered))) {
   # A file already reached through another root is read within that root, where its setting sits
   # in a real chunk order; only a source no root reaches is read on its own.
   if (norm(doc) %in% seen) next
-  seq <- document_chunks(doc, dirname(doc), project_root_of(doc), character(), FALSE)
+  seq <- document_chunks(doc, dirname(doc), project_root_of(doc, root), character(), FALSE)
   if (is.data.frame(seq) && nrow(seq) > 0L) seen <- c(seen, norm(unique(seq$file)))
   if (!is.data.frame(seq) || nrow(seq) == 0L) next
   # Chunks run in assembled order; each keeps the aliases bound up to and including itself.
@@ -476,6 +483,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
   rl <- rle(key)
   starts <- cumsum(c(1L, utils::head(rl$lengths, -1L)))
   aliases <- character()
+  hooks_aliases <- character()
   for (b in seq_along(rl$lengths)) {
     block <- seq[starts[[b]]:(starts[[b]] + rl$lengths[[b]] - 1L), , drop = FALSE]
     rel <- rel_of(block$file[[1L]])
@@ -483,17 +491,29 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
     fileline <- block$line
     tree <- parse_chunk_trees(code, sprintf("%s, chunk %d", rel, block$chunk[[1L]]))
     aliases <- union(aliases, opts_chunk_aliases(tree$expressions))
+    hooks_aliases <- union(hooks_aliases, knitr_aliases(tree$expressions, "knit_hooks"))
+    exempt <- identical(rel, guard_file)
     for (i in seq_along(tree$expressions)) {
       ref <- tree$references[[i]]
       if (is.null(ref)) next
+      line <- fileline[[ref[1]]]
       values <- error_values_of(tree$expressions[[i]], aliases)
       for (value in values) {
         rows[[length(rows) + 1L]] <- data.frame(
           file = rel,
-          line = fileline[[ref[1]]],
+          line = line,
           value = paste(deparse(value), collapse = " "),
           keeps_halt = chunk_error_keeps_halt(value),
+          kind = "chunk-option",
           stringsAsFactors = FALSE
+        )
+      }
+      # The guard file installs the error hook on purpose and is exempt; every other source's
+      # write that can remove it is flagged, in a helper as surely as in a chunk.
+      if (!exempt && knit_hooks_bypass_of(tree$expressions[[i]], hooks_aliases)) {
+        rows[[length(rows) + 1L]] <- data.frame(
+          file = rel, line = line, value = "<hook removal>",
+          keeps_halt = FALSE, kind = "knit-hooks", stringsAsFactors = FALSE
         )
       }
     }
@@ -502,14 +522,14 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
 
 sets <- if (length(rows) == 0L) {
   data.frame(file = character(), line = integer(), value = character(),
-    keeps_halt = logical(), stringsAsFactors = FALSE)
+    keeps_halt = logical(), kind = character(), stringsAsFactors = FALSE)
 } else {
   do.call(rbind, rows)
 }
 # One setting can stand in several rendered documents through a shared include; a single row
 # names it, since a reader opens one file and line whichever render reads it.
 if (nrow(sets) > 0L) {
-  sets <- sets[!duplicated(sets[, c("file", "line", "value")]), , drop = FALSE]
+  sets <- sets[!duplicated(sets[, c("file", "line", "value", "kind")]), , drop = FALSE]
 }
 sets <- sets[order(sets$file, sets$line), ]
 
@@ -521,5 +541,7 @@ utils::write.table(sets, connection, sep = "\t", eol = "\n", quote = FALSE, row.
 close(connection)
 on.exit()
 
-cat(sprintf("%d chunk-option error setting(s), %d of them discarding the halt\n",
-  nrow(sets), sum(!sets$keeps_halt)))
+chunk_option <- sets$kind == "chunk-option"
+knit_hooks <- sets$kind == "knit-hooks"
+cat(sprintf("%d chunk-option error setting(s), %d of them discarding the halt; %d knit_hooks error-hook removal(s)\n",
+  sum(chunk_option), sum(chunk_option & !sets$keeps_halt), sum(knit_hooks)))
