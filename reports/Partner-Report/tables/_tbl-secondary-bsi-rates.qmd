@@ -80,6 +80,24 @@ if (!is.null(sec_bsi) &&
   } else {
     rep(FALSE, nrow(tbl_data))
   }
+  # Whole reference columns the same index withholds by marks over no row:
+  # such a mark blanks its measure in every row, so the printed column
+  # stands blank as a whole. The parts are the measures of the dataset's
+  # slot table, named as the joined columns carry them; the interval of a
+  # rate belongs to the column it is printed under. The follow-up share
+  # carries no interval of its own, so it stands alone.
+  ref_parts <- c("pooled", "ci_lower", "ci_upper",
+                 "q1", "q1_ci_lower", "q1_ci_upper",
+                 "q2", "q2_ci_lower", "q2_ci_upper",
+                 "q3", "q3_ci_lower", "q3_ci_upper",
+                 "followup_pooled")
+  ref_withheld_columns <- if (has_reference) {
+    withheld_reference_columns(benchmark_data$withheld,
+                               "secondary_bsi_rate_table", ref_parts,
+                               dataset_name = "ref")
+  } else {
+    stats::setNames(rep(FALSE, length(ref_parts)), ref_parts)
+  }
   cw <- compute_col_widths(tbl_data, stub_min = 25, has_reference = has_reference)
 
   # The follow-up share's width comes out of the stub, as the resistance
@@ -394,6 +412,32 @@ if (!is.null(sec_bsi) &&
           rows = ref_withheld_rows),
         placement = "right")
   }
+
+  # A whole withheld reference column stands noted at its header, the way
+  # the withheld row stands noted on its figures. The follow-up share is a
+  # measure whose column a stored dataset may predate, as everywhere else in
+  # this chunk; a withheld mark answers it from the reference's slot, so only
+  # labels of columns the built table carries can stand a note.
+  ref_withheld_labels <- c(
+    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")]))
+      sR$table_headers$pooled,
+    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")]))
+      sR$table_headers$q1,
+    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")]))
+      sR$table_headers$q2,
+    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")]))
+      sR$table_headers$q3,
+    if (any(ref_withheld_columns["followup_pooled"]))
+      "followup_pooled_ref")
+  ref_withheld_labels <-
+    ref_withheld_labels[ref_withheld_labels %in% names(tbl$`_data`)]
+  if (length(ref_withheld_labels) > 0L)
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_column_withheld_note,
+        locations = cells_column_labels(
+          columns = tidyselect::all_of(ref_withheld_labels)),
+        placement = "right")
 
   tbl
 } else {

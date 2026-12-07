@@ -106,6 +106,21 @@ if (all(pe_own_columns %in% names(pe_data))) {
       dataset_name = "ref")
   }
 
+  # Whole reference columns the same index withholds by marks over no row:
+  # the slot carries one measure column over both printed blocks, so a
+  # keyless mark of it blanks the measure in both at once.
+  pe_ref_parts <- c("pooled", "ci_lower", "ci_upper",
+                    "q1", "q1_ci_lower", "q1_ci_upper",
+                    "q2", "q2_ci_lower", "q2_ci_upper",
+                    "q3", "q3_ci_lower", "q3_ci_upper")
+  ref_withheld_columns <- if (has_reference) {
+    withheld_reference_columns(benchmark_data$withheld,
+                               "patients_exposed_table", pe_ref_parts,
+                               dataset_name = "ref")
+  } else {
+    stats::setNames(rep(FALSE, length(pe_ref_parts)), pe_ref_parts)
+  }
+
   ci_pattern <- ci_pattern_inline
 
   tbl <- tbl_data |>
@@ -275,6 +290,28 @@ if (all(pe_own_columns %in% names(pe_data))) {
           rows = ref_withheld_days),
         placement = "right")
   }
+
+  # A whole withheld reference column stands noted at its header. Each
+  # measure of the slot prints in both blocks, so one keyless mark notes
+  # its column twice.
+  pe_withheld_labels <- c(
+    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")]))
+      c("pooled_exp", "pooled_days"),
+    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")]))
+      c("q1_exp", "q1_days"),
+    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")]))
+      c("q2_exp", "q2_days"),
+    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")]))
+      c("q3_exp", "q3_days"))
+  pe_withheld_labels <-
+    pe_withheld_labels[pe_withheld_labels %in% names(tbl$`_data`)]
+  if (length(pe_withheld_labels) > 0L)
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_column_withheld_note,
+        locations = cells_column_labels(
+          columns = tidyselect::all_of(pe_withheld_labels)),
+        placement = "right")
 
   tbl
 } else {

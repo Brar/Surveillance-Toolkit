@@ -57,6 +57,22 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
   } else {
     rep(FALSE, nrow(tbl_data))
   }
+  # Whole reference columns the same index withholds by marks over no row:
+  # such a mark blanks its measure in every row, so the printed column
+  # stands blank as a whole. The parts are the measures of the dataset's
+  # slot table, named as the joined columns carry them; the interval of a
+  # rate belongs to the column it is printed under.
+  ref_parts <- c("pooled", "ci_lower", "ci_upper",
+                 "q1", "q1_ci_lower", "q1_ci_upper",
+                 "q2", "q2_ci_lower", "q2_ci_upper",
+                 "q3", "q3_ci_lower", "q3_ci_upper")
+  ref_withheld_columns <- if (has_reference) {
+    withheld_reference_columns(benchmark_data$withheld,
+                               "incidence_density_rate_table", ref_parts,
+                               dataset_name = "ref")
+  } else {
+    stats::setNames(rep(FALSE, length(ref_parts)), ref_parts)
+  }
   cw <- compute_col_widths(tbl_data, stub_min = 23, has_reference = has_reference)
 
   # The kinds rows carry the 3 kinds of primary sepsis/BSI and the 2 of NEC
@@ -361,6 +377,27 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
           rows = ref_withheld_rows),
         placement = "right")
   }
+
+  # A whole withheld reference column stands noted at its header, the way
+  # the withheld row stands noted on its figures.
+  ref_withheld_labels <- c(
+    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")]))
+      sR$table_headers$pooled,
+    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")]))
+      sR$table_headers$q1,
+    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")]))
+      sR$table_headers$q2,
+    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")]))
+      sR$table_headers$q3)
+  ref_withheld_labels <-
+    ref_withheld_labels[ref_withheld_labels %in% names(tbl$`_data`)]
+  if (length(ref_withheld_labels) > 0L)
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_column_withheld_note,
+        locations = cells_column_labels(
+          columns = tidyselect::all_of(ref_withheld_labels)),
+        placement = "right")
 
   tbl
 } else {

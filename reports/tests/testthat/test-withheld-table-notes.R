@@ -529,12 +529,8 @@ test_that("the Partner resistance-category infection table footnotes the
            reference cells of a withheld row", {
   note <- "The reference dataset withholds this row."
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
-    abr_infection_rate_table = {
-      abr_rows <- withhold_second_row(engine_rows_fixture(
-        abr = c("3gcr", "3gcr")))
-      abr_rows$tested_pooled_own <- c(85, 90)
-      abr_rows
-    },
+    abr_infection_rate_table = withhold_second_row(
+      engine_rows_fixture(abr = c("3gcr", "3gcr"))),
     dataset_names = c("own", "ref"),
     withheld = list(ref = withheld_mark_cells(
       withheld_mark_cells_empty_index(), "abr_infection_rate_table",
@@ -619,4 +615,394 @@ test_that("the four tables printed without a reference block name the
     expect_equal(length(grep(lacking_note, notes, fixed = TRUE)), 0L,
                  info = case$slot)
   }
+})
+
+# A keyless part mark — no row keys — withholds one measure of the slot in
+# every row (`.withheld_blank_cell`, R/calc-api.R:2832-2839 at dce4e0b), so
+# the printed reference column stands blank as a whole. The note says so at
+# the column; the measures the marks do not name keep printing, because a
+# benchmark shows every measure no mark names.
+column_note <- "The reference dataset withholds this column."
+
+test_that("the whole-measure reading answers keyless marks and whole-table
+           marks, and no keyed one", {
+  parts <- c("pooled", "ci_lower", "ci_upper")
+  # A keyless part mark withholds its one measure.
+  keyless <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                 "secondary_bsi_rate_table", part = "pooled")
+  expect_equal(withheld_reference_columns(keyless, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = TRUE, ci_lower = FALSE, ci_upper = FALSE))
+  # A part mark of one row withholds that row's figure, not the column.
+  keyed <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                               "secondary_bsi_rate_table", part = "pooled",
+                               keys = c(event_type_key = "hap"))
+  expect_equal(withheld_reference_columns(keyed, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = FALSE, ci_lower = FALSE, ci_upper = FALSE))
+  # A whole-row mark withholds the row's figures, not a measure.
+  row_mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                  "secondary_bsi_rate_table",
+                                  keys = c(event_type_key = "hap"))
+  expect_equal(withheld_reference_columns(row_mark, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = FALSE, ci_lower = FALSE, ci_upper = FALSE))
+  # A whole-table mark withholds every measure.
+  whole <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                               "secondary_bsi_rate_table")
+  expect_equal(withheld_reference_columns(whole, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = TRUE, ci_lower = TRUE, ci_upper = TRUE))
+  # The named benchmark entry and the empty index read as the row reading
+  # does.
+  expect_equal(withheld_reference_columns(list(ref = keyless),
+                                          "secondary_bsi_rate_table", parts,
+                                          dataset_name = "ref"),
+               c(pooled = TRUE, ci_lower = FALSE, ci_upper = FALSE))
+  expect_equal(withheld_reference_columns(list(), "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = FALSE, ci_lower = FALSE, ci_upper = FALSE))
+  # A mark over another table's slot answers no part of this one.
+  other <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                               "usage_density_rate_table", part = "pooled")
+  expect_equal(withheld_reference_columns(other, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = FALSE, ci_lower = FALSE, ci_upper = FALSE))
+  # A restored index row with a missing part names no coordinate and adds
+  # no hit, beside a keyless mark or on its own.
+  restored <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                  "secondary_bsi_rate_table",
+                                  part = NA_character_)
+  expect_equal(withheld_reference_columns(restored, "secondary_bsi_rate_table",
+                                          parts),
+               c(pooled = FALSE, ci_lower = FALSE, ci_upper = FALSE))
+  expect_equal(withheld_reference_columns(withheld_mark_cells(restored,
+                                          "secondary_bsi_rate_table",
+                                          part = "pooled"),
+                                          "secondary_bsi_rate_table", parts),
+               c(pooled = TRUE, ci_lower = FALSE, ci_upper = FALSE))
+})
+
+# The agent-per-infection table with the department's sepsis/BSI share: the
+# shape the engine hands the chunk when the table carries type columns.
+agent_fixture_with_types <- function() {
+  fixture <- engine_rows_fixture()
+  fixture$pooled_bsi_own <- c(45, 55)
+  fixture$ci_lower_bsi_own <- c(35, 45)
+  fixture$ci_upper_bsi_own <- c(55, 65)
+  fixture
+}
+
+test_that("the Partner agent-per-infection table keeps the reference measures
+           no withheld mark names when a keyless mark withholds the
+           all-types column", {
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  withheld_table <- agent_fixture_with_types() |>
+    dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                  ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(), slot,
+                              part = "pooled")
+  for (part in c("ci_lower", "ci_upper", "pooled_ssi", "ci_lower_ssi",
+                 "ci_upper_ssi"))
+    mark <- withheld_mark_cells(mark, slot, part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_detection_rate_per_agent_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-agent-per-infection-rate")
+
+  # The reference block stands with its four columns; the department's own
+  # sepsis/BSI column prints its share of every row beside them.
+  labels <- shown_labels(tbl)
+  expect_true(all(c(header_en$pooled, header_en$q1, header_en$q2,
+                    header_en$q3) %in% labels))
+  bsi_label <- labels[grepl("BSI", labels, fixed = TRUE)]
+  expect_equal(length(bsi_label), 1L)
+  em_dash <- "\u2014"
+  expect_true(all(body_cells(tbl, bsi_label) != em_dash))
+  # The withheld Pooled column prints blank in every row, the kept quartiles
+  # print their figures, and the note stands at the withheld column's header
+  # beside its standing explanation — not at the quartiles.
+  expect_true(all(body_cells(tbl, header_en$pooled) == em_dash))
+  expect_true(all(body_cells(tbl, header_en$q1) != em_dash))
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == header_en$pooled])
+  for (column in c(header_en$q1, header_en$q2, header_en$q3))
+    expect_equal(length(grep("withholds this column", fn[names(fn) == column],
+                             fixed = TRUE)),
+                 0L, info = column)
+  # Nothing claims the reference lacks this table: it holds it, withheld.
+  notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the three infectious-agent tables name the reference dataset as
+           lacking their table, and go unexplained without a reference
+           dataset", {
+  trio_cases <- list(
+    list(label = "tbl-agent-per-infection-rate",
+         slot = "infectious_agent_detection_rate_per_agent_table",
+         fixture = agent_fixture_with_types),
+    list(label = "tbl-abr-infection-rate", slot = "abr_infection_rate_table",
+          fixture = function() engine_rows_fixture(abr = c("3gcr", "3gcr"))),
+    list(label = "tbl-organism-resistance-rate",
+         slot = "infectious_agent_resistance_rate_table",
+         fixture = function() {
+           rows <- engine_rows_fixture(abr = c("3gcr", "3gcr"))
+           rows$tested_pooled_own <- c(85, 90)
+           rows$tested_ci_lower_own <- c(80, 85)
+           rows$tested_ci_upper_own <- c(90, 95)
+           rows
+         }))
+  for (case in trio_cases) {
+    own_only <- case$fixture() |>
+      dplyr::select(-dplyr::ends_with("_ref"))
+    benchmark <- c(
+      stats::setNames(list(own_only), case$slot),
+      list(dataset_names = c("own", "ref")))
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = case$label)
+    notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+    expect_match(notes, lacking_note, fixed = TRUE, info = case$slot)
+
+    benchmark$dataset_names <- "own"
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = case$label)
+    notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+    expect_equal(length(grep(lacking_note, notes, fixed = TRUE)), 0L,
+                 info = case$slot)
+  }
+})
+
+test_that("a refused benchmark join keeps the agent-per-infection table
+           department-only, with no note of a lacking table", {
+  all_na_ref <- engine_rows_fixture() |>
+    dplyr::mutate(dplyr::across(dplyr::ends_with("_ref"),
+                                ~ NA_real_))
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_detection_rate_per_agent_table = all_na_ref,
+    dataset_names = c("own", "ref"),
+    not_comparable = data.frame(
+      table = "infectious_agent_detection_rate_per_agent_table",
+      stringsAsFactors = FALSE)),
+    label = "tbl-agent-per-infection-rate")
+  # The department's rows stand alone: no reference block.
+  expect_false(header_en$pooled %in% shown_labels(tbl))
+  # And nothing says the reference lacks the table — the join was refused,
+  # the not-comparable callout below the table says so.
+  notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the Partner resistance table keeps its reference block when the
+           Tested share of the reference is withheld", {
+  rows <- engine_rows_fixture(abr = c("3gcr", "3gcr"))
+  rows$tested_pooled_own <- c(85, 90)
+  rows$tested_ci_lower_own <- c(80, 85)
+  rows$tested_ci_upper_own <- c(90, 95)
+  rows$tested_n_own <- c(35L, 55L)
+  rows$tested_total_own <- c(38L, 58L)
+  # What the marks below leave the joined table: the reference's Tested
+  # columns stand blank, as `withhold_cells()` blanks them.
+  rows$tested_pooled_ref <- NA_real_
+  rows$tested_ci_lower_ref <- NA_real_
+  rows$tested_ci_upper_ref <- NA_real_
+  slot <- "infectious_agent_resistance_rate_table"
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(), slot,
+                              part = "tested_pooled")
+  for (part in c("tested_ci_lower", "tested_ci_upper", "tested_n",
+                 "tested_total"))
+    mark <- withheld_mark_cells(mark, slot, part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_resistance_rate_table = rows,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-organism-resistance-rate")
+  # The printed reference block stands untouched: the reference's Tested
+  # share is no column of this table, and no mark names a printed column.
+  expect_true(all(c(header_en$pooled, header_en$q1, header_en$q2,
+                    header_en$q3) %in% shown_labels(tbl)))
+  fn <- column_footnotes(tbl)
+  expect_equal(length(grep("withholds this column", fn, fixed = TRUE)), 0L)
+})
+
+test_that("the Partner resistance-test table notes a whole withheld
+           reference column and keeps the quartiles", {
+  withheld_table <- resistance_fixture() |>
+    dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                  ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                              "resistance_test_rate_table", part = "pooled")
+  for (part in c("ci_lower", "ci_upper"))
+    mark <- withheld_mark_cells(mark, "resistance_test_rate_table",
+                                part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    resistance_test_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-resistance-test-rate")
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == header_en$pooled])
+  for (column in c(header_en$q1, header_en$q2, header_en$q3))
+    expect_equal(length(grep("withholds this column", fn[names(fn) == column],
+                             fixed = TRUE)),
+                 0L, info = column)
+  # A part withholds no row: no row note stands anywhere.
+  row_notes <- tbl$`_footnotes`
+  expect_equal(length(grep("withholds this row", row_notes$footnotes,
+                           fixed = TRUE)), 0L)
+})
+
+test_that("the Partner detection table notes its Tested column when the
+           reference withholds it wholly", {
+  slot <- "infectious_agent_detection_rate_per_inf_type_table"
+  withheld_table <- detection_fixture() |>
+    dplyr::mutate(tested_pooled_ref = NA_real_,
+                  tested_ci_lower_ref = NA_real_,
+                  tested_ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(), slot,
+                              part = "tested_pooled")
+  for (part in c("tested_ci_lower", "tested_ci_upper"))
+    mark <- withheld_mark_cells(mark, slot, part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_detection_rate_per_inf_type_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-infectious-agent-detection-rate")
+  # The reference's Tested column keeps its engine name under the shared
+  # header, so the note stands on that variable.
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == "tested_pooled_ref"])
+  expect_equal(length(grep("withholds this column",
+                           fn[names(fn) == header_en$pooled],
+                           fixed = TRUE)), 0L)
+})
+
+test_that("the Partner patients-exposed table notes both Pooled columns when
+           the reference withholds the measure of both", {
+  # The slot carries one `pooled` column over both measures, so a keyless
+  # mark of it blanks both printed shares at once.
+  withheld_table <- exposed_fixture() |>
+    dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                  ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                              "patients_exposed_table", part = "pooled")
+  for (part in c("ci_lower", "ci_upper"))
+    mark <- withheld_mark_cells(mark, "patients_exposed_table", part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    patients_exposed_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-patients-exposed")
+  fn <- column_footnotes(tbl)
+  expect_equal(unique(fn[names(fn) == "pooled_exp"]), column_note)
+  expect_equal(unique(fn[names(fn) == "pooled_days"]), column_note)
+  for (column in c("q1_exp", "q1_days", "q2_exp", "q2_days",
+                   "q3_exp", "q3_days"))
+    expect_equal(length(grep("withholds this column", fn[names(fn) == column],
+                             fixed = TRUE)),
+                 0L, info = column)
+})
+
+test_that("the Partner antibiotic-utilization table notes its Pooled column
+           when the reference withholds it wholly", {
+  withheld_table <- antibiotic_fixture() |>
+    dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                  ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                              "antibiotic_utilization_table", part = "pooled")
+  for (part in c("ci_lower", "ci_upper"))
+    mark <- withheld_mark_cells(mark, "antibiotic_utilization_table",
+                                part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-antibiotic-utilization")
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == header_en$pooled])
+  for (column in c(header_en$q1, header_en$q2, header_en$q3))
+    expect_equal(length(grep("withholds this column", fn[names(fn) == column],
+                             fixed = TRUE)),
+                 0L, info = column)
+})
+
+test_that("the Partner rate tables note a wholly withheld reference column
+           at its header, over the same shapes as the withheld row", {
+  for (case in rate_table_cases) {
+    withheld_table <- merged_rate_fixture(case$key, case$keys, case$extra) |>
+      dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                    ci_upper_ref = NA_real_)
+    mark <- withheld_mark_cells(withheld_mark_cells_empty_index(), case$slot,
+                                part = "pooled")
+    for (part in c("ci_lower", "ci_upper"))
+      mark <- withheld_mark_cells(mark, case$slot, part = part)
+    benchmark <- c(
+      stats::setNames(list(withheld_table), case$slot),
+      list(dataset_names = c("own", "ref"),
+           withheld = list(ref = mark)))
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = case$label)
+    fn <- column_footnotes(tbl)
+    expect_true(column_note %in% fn[names(fn) == header_en$pooled],
+                info = case$slot)
+    for (column in c(header_en$q1, header_en$q2, header_en$q3))
+      expect_equal(length(grep("withholds this column",
+                               fn[names(fn) == column], fixed = TRUE)),
+                   0L, info = case$slot)
+  }
+})
+
+test_that("the Partner resistance-category infection table notes its Pooled
+           column when the reference withholds it wholly", {
+  withheld_table <- engine_rows_fixture(abr = c("3gcr", "3gcr")) |>
+    dplyr::mutate(pooled_ref = NA_real_, ci_lower_ref = NA_real_,
+                  ci_upper_ref = NA_real_)
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                              "abr_infection_rate_table", part = "pooled")
+  for (part in c("ci_lower", "ci_upper"))
+    mark <- withheld_mark_cells(mark, "abr_infection_rate_table", part = part)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    abr_infection_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-abr-infection-rate")
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == header_en$pooled])
+  for (column in c(header_en$q1, header_en$q2, header_en$q3))
+    expect_equal(length(grep("withholds this column", fn[names(fn) == column],
+                             fixed = TRUE)),
+                 0L, info = column)
+})
+
+test_that("the Partner secondary-BSI table notes the follow-up column, and a
+           stored shape without it stands unnoted", {
+  mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                              "secondary_bsi_rate_table",
+                              part = "followup_pooled")
+  with_followup <- fixture_secbsi_own() |>
+    dplyr::mutate(followup_pooled_ref = NA_real_)
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    secondary_bsi_rate_table = with_followup,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-secondary-bsi-rates")
+  fn <- column_footnotes(tbl)
+  expect_true(column_note %in% fn[names(fn) == "followup_pooled_ref"])
+  expect_equal(length(grep("withholds this column",
+                           fn[names(fn) == header_en$pooled],
+                           fixed = TRUE)), 0L)
+  # A stored shape that predates the follow-up share: the mark stands, its
+  # measure is no column of this table, and the table renders unnoted there.
+  without_followup <- fixture_secbsi_own() |>
+    dplyr::select(-dplyr::starts_with("followup_"))
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    secondary_bsi_rate_table = without_followup,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = mark)),
+    label = "tbl-secondary-bsi-rates")
+  fn <- column_footnotes(tbl)
+  expect_equal(length(grep("withholds this column", fn, fixed = TRUE)), 0L)
 })

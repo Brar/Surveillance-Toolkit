@@ -113,3 +113,47 @@ withheld_reference_rows <- function(dataset, table, key_values,
                          keys = keys)
   }, logical(1))
 }
+
+# Which printed reference measures a dataset withholds in whole columns.
+# `parts` names the measures, by the column names of the dataset's own slot
+# table; the answer is a named logical over them, TRUE where the index holds
+# a mark of that part with no row keys — the mark that blanks the measure of
+# every row at once (`.withheld_blank_cell`, R/calc-api.R:2832-2839, neoipcr
+# commit dce4e0b). A whole-table mark, which names no part and no row,
+# answers every part; a mark with row keys withholds single rows and no
+# whole column, and a whole-row mark — no part, but row keys — likewise. The
+# readings stand apart from `withheld_reference_rows()`: a keyless part mark
+# answers only this function and a whole-row mark only that one, so a blank
+# figure carries one note; a whole-table mark answers both and reads as every
+# cell withheld. A whole-table mark names no part, so unlike a part mark it
+# is not confined to columns of the reading's own dataset; the chunks
+# therefore filter the labels the answer yields against the built table
+# before placing their notes, and a withheld measure a table does not print
+# stands unnoted rather than aborting the build.
+withheld_reference_columns <- function(dataset, table, parts,
+                                       dataset_name = NULL) {
+  hit <- stats::setNames(rep(FALSE, length(parts)), parts)
+  index <- if (is.data.frame(dataset)) dataset else
+    withheld_dataset_index(dataset, dataset_name)
+  if (is.null(index) || !is.data.frame(index) || nrow(index) == 0L) {
+    return(hit)
+  }
+  if (length(table) != 1L || is.na(table)) {
+    return(hit)
+  }
+  rows <- !is.na(index$table) & index$table == table
+  for (cell in unique(index$cell[rows])) {
+    held <- index$cell == cell
+    mark_part <- index$part[held][1]
+    # A restored index row with a missing part names no coordinate (as in
+    # `withheld_is_withheld()`); keys name the mark's rows, and their absence
+    # is what spreads the mark over every row of the measure.
+    if (is.na(mark_part) || any(!is.na(index$key_column[held]))) next
+    if (identical(mark_part, "")) {
+      hit[] <- TRUE
+      break
+    }
+    hit[parts == mark_part] <- TRUE
+  }
+  hit
+}

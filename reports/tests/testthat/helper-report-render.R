@@ -3,10 +3,9 @@
 # through knitr's own extraction, one case run at a time, and the readers
 # that take the built table apart — the labels its columns show in built
 # order, which columns a spanner covers, one body column's rendered text,
-# the footnotes on a column's cells, and the widths `cols_width()` declared.
-# The tests that use it are the resistance, microbiological-testing,
-# secondary-BSI, and exposed-patients table tests; they keep only their own
-# assertions and the readers specific to one table.
+# the footnotes on a column's cells and at its label, and the widths
+# `cols_width()` declared. Each test keeps only its own assertions and the
+# readers specific to its table.
 
 report_path <- function(...) {
   rel <- file.path("..", "..", ...)
@@ -171,6 +170,20 @@ render_case <- function(report, ci, data_name, data_value, label,
   install_render_setup(report, ci)
   if (length(extras) > 0L) params <<- modifyList(params, extras)
   assign(data_name, data_value, envir = globalenv())
+  # `_setup.qmd` reads the refused joins out of the joined data into
+  # `not_comparable_tables` before the table chunks run; the harness reads
+  # them the same way over the case's data, so a case refusing a join
+  # renders the table as the render renders it. The copy of those statements
+  # stands here because a `setup_definition()` read could only take the
+  # setup's single top-level assignment, its initialisation to no refusals;
+  # the refusals come from the following statement, which no single-name read
+  # reaches.
+  if (identical(data_name, "benchmark_data")) {
+    nc <- data_value$not_comparable
+    not_comparable_tables <<- if (!is.null(nc) && is.data.frame(nc) &&
+                                 nrow(nc) > 0) unique(nc$table) else
+                                 character(0)
+  }
   build_table_chunk(report, label)
 }
 
@@ -234,6 +247,16 @@ cell_footnotes <- function(gt_tbl, column) {
   data_notes <- notes[notes$locname == "data" & notes$colname == column, ]
   stats::setNames(as.character(data_notes$footnotes),
                   data_notes$rownum)
+}
+
+# The footnotes gt placed at column labels, keyed by the column's stored
+# variable name — the display text where the chunk renamed the column before
+# building the table. gt records these under its `columns_columns` location,
+# probed on gt 1.4.0.
+column_footnotes <- function(gt_tbl) {
+  fn <- gt_tbl$`_footnotes`
+  cols <- fn[fn$locname == "columns_columns", ]
+  stats::setNames(as.character(cols$footnotes), cols$colname)
 }
 
 # The declared column widths in percent, named by their column, as

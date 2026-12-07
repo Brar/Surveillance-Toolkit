@@ -64,9 +64,16 @@ if (!is.null(tbl_data) &&
   ia_engine <- "node_id" %in% names(tbl_data)
   ia_groups <- !identical(ia_slot, "infectious_agent_resistance_rate_ontology_table")
 
-  # Check if reference data columns exist
-  has_reference <- "pooled_ref" %in% names(tbl_data) &&
-    any(!is.na(tbl_data$pooled_ref))
+  # The reference block stands wherever the join ran and was not refused.
+  # The withheld marks are read measure by measure below, and one measure's
+  # mark must not hide the measures it does not name, so no value of a
+  # single column decides the block. The refused join is what leaves the
+  # table department-only, under its callout below; a reference dataset
+  # lacking the table contributes no reference columns at all, which the
+  # note below tells from the refusal.
+  ia_ref_joined <- "pooled_ref" %in% names(tbl_data)
+  has_reference <- ia_ref_joined &&
+    !not_comparable_here(ia_slot, not_comparable_tables)
 
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone; the key columns are the ones the engine names for the slot
@@ -88,6 +95,23 @@ if (!is.null(tbl_data) &&
       dataset_name = "ref")
   } else {
     rep(FALSE, nrow(tbl_data))
+  }
+
+  # Whole reference columns the same index withholds by marks over no row:
+  # such a mark blanks its measure in every row, so the printed column
+  # stands blank as a whole. The parts are the measures of the dataset's
+  # slot table, named as the joined columns carry them; the reference's
+  # Tested share is no column of this table, so marks of it withhold no
+  # printed column and stand unnoted.
+  ia_ref_parts <- c("pooled", "ci_lower", "ci_upper",
+                    "q1", "q1_ci_lower", "q1_ci_upper",
+                    "q2", "q2_ci_lower", "q2_ci_upper",
+                    "q3", "q3_ci_lower", "q3_ci_upper")
+  ref_withheld_columns <- if (has_reference) {
+    withheld_reference_columns(benchmark_data$withheld, ia_slot,
+                               ia_ref_parts, dataset_name = "ref")
+  } else {
+    stats::setNames(rep(FALSE, length(ia_ref_parts)), ia_ref_parts)
   }
 
   # A refused benchmark join still contributes all-NA `_ref` columns for the
@@ -421,6 +445,13 @@ if (!is.null(tbl_data) &&
         sR$table_headers$rate ~ pct(cw$rate * data_scale),
         tidyselect::any_of(sR$table_headers$tested) ~ pct(tested_w)
       )
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from
+    # printed. The refused join keeps its reference columns and speaks in
+    # its own callout below, so it stands unnoted here.
+    if (!ia_ref_joined && "ref" %in% benchmark_data$dataset_names)
+      tbl <- tbl |>
+        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
 
   # The Tested share is flagged on its own denominator: a department may
@@ -495,6 +526,27 @@ if (!is.null(tbl_data) &&
           rows = ref_withheld_rows),
         placement = "right")
   }
+
+  # A whole withheld reference column stands noted at its header, the way
+  # the withheld row stands noted on its figures.
+  ia_withheld_labels <- c(
+    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")]))
+      sR$table_headers$pooled,
+    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")]))
+      sR$table_headers$q1,
+    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")]))
+      sR$table_headers$q2,
+    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")]))
+      sR$table_headers$q3)
+  ia_withheld_labels <-
+    ia_withheld_labels[ia_withheld_labels %in% names(tbl$`_data`)]
+  if (length(ia_withheld_labels) > 0L)
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_column_withheld_note,
+        locations = gt::cells_column_labels(
+          columns = tidyselect::all_of(ia_withheld_labels)),
+        placement = "right")
 
   tbl
 } else {
