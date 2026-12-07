@@ -237,3 +237,261 @@ test_that("the Partner rate tables printed without a reference block name the
     expect_equal(length(unlist(tbl$`_source_notes`)), 0L, info = case$slot)
   }
 })
+
+# The four tables whose reference block stands apart: the resistance-test
+# table arranges its rows under the render, the antibiotic table carries a
+# stub of its own, the detection table adds the Tested share, and the patients
+# exposed table joins two measures into one row. Each case marks one whole
+# row of the reference dataset; the resistance case takes the row the
+# arrangement moves, pinning that the mask follows the arranged order.
+resistance_fixture <- function() {
+  data.frame(
+    cond = c("routine", "routine"),
+    abr = c("mrsa", "3gcr"),
+    n_own = c(20L, 30L),
+    pooled_own = c(50, 60),
+    ci_lower_own = c(40, 50), ci_upper_own = c(60, 70),
+    n_ref = c(40L, 50L),
+    pooled_ref = c(55, 65),
+    ci_lower_ref = c(45, 55), ci_upper_ref = c(65, 75),
+    q1_ref = c(30, 40), q2_ref = c(55, 65), q3_ref = c(80, 90),
+    stringsAsFactors = FALSE)
+}
+
+antibiotic_fixture <- function() {
+  data.frame(
+    display_name = c("Cephalosporins", "Cefotaxime"),
+    aware = c("", ""),
+    row_id = c("ATC5_J01DD", "J01DD04"),
+    atc5_group = c("J01DD", "J01DD"),
+    row_type = c("atc5", "substance"),
+    n_own = c(20L, 30L),
+    pooled_own = c(1.5, 2.5),
+    ci_lower_own = c(1, 2), ci_upper_own = c(2, 3),
+    n_ref = c(40L, 50L),
+    pooled_ref = c(1.8, 2.8),
+    ci_lower_ref = c(1.2, 2.2), ci_upper_ref = c(2.4, 3.4),
+    q1_ref = c(1, 2), q2_ref = c(1.8, 2.8), q3_ref = c(2.5, 3.5),
+    stringsAsFactors = FALSE)
+}
+
+# The engine's shape, with the tested columns; the case avoids the NEC row,
+# whose note is another table's standing story.
+detection_fixture <- function() {
+  data.frame(
+    inf = c("si", "vai"),
+    n_own = c(20L, 30L), total_own = c(40L, 60L), tested_own = c(35L, 55L),
+    pooled_own = c(50, 60),
+    ci_lower_own = c(40, 50), ci_upper_own = c(60, 70),
+    tested_pooled_own = c(85, 90),
+    tested_ci_lower_own = c(80, 85), tested_ci_upper_own = c(90, 95),
+    n_ref = c(40L, 60L), total_ref = c(70L, 90L), tested_ref = c(65L, 85L),
+    pooled_ref = c(55, 65),
+    ci_lower_ref = c(45, 55), ci_upper_ref = c(65, 75),
+    tested_pooled_ref = c(88, 92),
+    tested_ci_lower_ref = c(84, 88), tested_ci_upper_ref = c(92, 96),
+    q1_ref = c(30, 40), q2_ref = c(55, 65), q3_ref = c(80, 90),
+    stringsAsFactors = FALSE)
+}
+
+# One row per factor and measure, as the joined table arrives before the
+# chunk pivots the measures into columns.
+exposed_fixture <- function() {
+  data.frame(
+    factor = rep(c("vent", "cvp"), each = 2L),
+    measure = rep(c("patients_exposed", "mean_days"), 2L),
+    n_own = c(20L, 30L, 40L, 50L),
+    pooled_own = c(1, 2, 3, 4),
+    ci_lower_own = c(0.5, 1.5, 2.5, 3.5),
+    ci_upper_own = c(1.5, 2.5, 3.5, 4.5),
+    n_ref = c(25L, 35L, 45L, 55L),
+    pooled_ref = c(1.2, 2.2, 3.2, 4.2),
+    ci_lower_ref = c(0.6, 1.6, 2.6, 3.6),
+    ci_upper_ref = c(1.8, 2.8, 3.8, 4.8),
+    q1_ref = c(1, 2, 3, 4), q2_ref = c(1.2, 2.2, 3.2, 4.2),
+    q3_ref = c(1.4, 2.4, 3.4, 4.4),
+    q1_ci_lower_ref = c(0.9, 1.9, 2.9, 3.9),
+    q1_ci_upper_ref = c(1.1, 2.1, 3.1, 4.1),
+    q2_ci_lower_ref = c(1.1, 2.1, 3.1, 4.1),
+    q2_ci_upper_ref = c(1.3, 2.3, 3.3, 4.3),
+    q3_ci_lower_ref = c(1.3, 2.3, 3.3, 4.3),
+    q3_ci_upper_ref = c(1.5, 2.5, 3.5, 4.5),
+    quartile_departments_own = c(3L, 3L, 3L, 3L),
+    quartile_departments_ref = c(4L, 4L, 4L, 4L),
+    stringsAsFactors = FALSE)
+}
+
+test_that("the Partner resistance-test table footnotes the withheld row the
+           arrangement moves, over the pooled column and the quartiles", {
+  note <- "The reference dataset withholds this row."
+  # The MRSA row stands first in the data and second once the chunk arranges
+  # by its composite stub key; the mask must follow the arrangement.
+  withheld_table <- resistance_fixture()
+  withheld_table[1, c("pooled_ref", "q1_ref", "q2_ref", "q3_ref")] <- NA_real_
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    resistance_test_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(), "resistance_test_rate_table",
+      keys = c(cond = "routine", abr = "mrsa")))),
+    label = "tbl-resistance-test-rate")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the Partner antibiotic-utilization table footnotes the withheld
+           row and keeps the AWaRe badge first among the printed columns", {
+  note <- "The reference dataset withholds this row."
+  withheld_table <- antibiotic_fixture()
+  withheld_table[2, c("pooled_ref", "q1_ref", "q2_ref", "q3_ref")] <- NA_real_
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(), "antibiotic_utilization_table",
+      keys = c(row_id = "J01DD04", atc5_group = "J01DD")))),
+    label = "tbl-antibiotic-utilization")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+  # The badge stands directly after the stub: its column is the first
+  # printed column of the table.
+  bh <- tbl$`_boxhead`
+  printed <- as.character(unlist(bh$var[
+    !bh$type %in% c("hidden", "row_group", "stub")]))
+  expect_equal(printed[1], "aware")
+})
+
+test_that("the Partner detection table footnotes the withheld row over the
+           quartiles and the reference's Tested share", {
+  note <- "The reference dataset withholds this row."
+  withheld_table <- detection_fixture()
+  withheld_table[2, c("pooled_ref", "q1_ref", "q2_ref", "q3_ref",
+                     "tested_pooled_ref")] <- NA_real_
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_detection_rate_per_inf_type_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(),
+      "infectious_agent_detection_rate_per_inf_type_table",
+      keys = c(inf = "vai")))),
+    label = "tbl-infectious-agent-detection-rate")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  # The reference's Tested share carries the note too; the footnote reader
+  # reads the stored column name, which is the joined name the chunk only
+  # relabels for display. The department's own share carries none.
+  tested <- cell_footnotes(tbl, "tested_pooled_ref")
+  expect_equal(names(tested), "2")
+  expect_equal(unname(tested[[1]]), note)
+  own_tested <- cell_footnotes(tbl, header_en$tested)
+  expect_equal(length(grep("withholds this row", own_tested, fixed = TRUE)),
+               0L)
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the Partner patients-exposed table footnotes each measure's
+           withheld reference figures on their own block", {
+  note <- "The reference dataset withholds this row."
+  # The reference withholds the exposed share of one factor and the mean
+  # days of the other: the wide row shows one blanked block each, and each
+  # block's note must stand on its own rows.
+  withheld_table <- exposed_fixture()
+  withheld_table[withheld_table$factor == "cvp" &
+                   withheld_table$measure == "patients_exposed",
+                 c("pooled_ref", "q1_ref", "q2_ref", "q3_ref")] <- NA_real_
+  withheld_table[withheld_table$factor == "vent" &
+                   withheld_table$measure == "mean_days",
+                 c("pooled_ref", "q1_ref", "q2_ref", "q3_ref")] <- NA_real_
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    patients_exposed_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = {
+      # Sequential marking, as the engine numbers cells in mark order:
+      # starting each mark from an empty index would number both cells 1
+      # and fuse them into one impossible coordinate.
+      pe_mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                     "patients_exposed_table",
+                                     keys = c(factor = "cvp",
+                                              measure = "patients_exposed"))
+      withheld_mark_cells(pe_mark, "patients_exposed_table",
+                          keys = c(factor = "vent",
+                                   measure = "mean_days"))
+    })),
+    label = "tbl-patients-exposed")
+
+  # The columns keep their joined names under the shared headers.
+  for (column in c("pooled_exp", "q1_exp", "q2_exp", "q3_exp")) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  for (column in c("pooled_days", "q1_days", "q2_days", "q3_days")) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "1", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  # The department's own figures carry no such note: only the eight
+  # blanked reference cells above do.
+  all_notes <- tbl$`_footnotes`
+  all_notes <- all_notes[all_notes$locname == "data" &
+                           grepl(note, all_notes$footnotes, fixed = TRUE), ]
+  expect_equal(nrow(all_notes), 8L)
+})
+
+lacking_note <- "carries only the tables its report printed"
+lacking_cases <- list(
+  list(label = "tbl-resistance-test-rate",
+       slot = "resistance_test_rate_table", fixture = resistance_fixture),
+  list(label = "tbl-antibiotic-utilization",
+       slot = "antibiotic_utilization_table", fixture = antibiotic_fixture),
+  list(label = "tbl-infectious-agent-detection-rate",
+       slot = "infectious_agent_detection_rate_per_inf_type_table",
+       fixture = detection_fixture),
+  list(label = "tbl-patients-exposed",
+       slot = "patients_exposed_table", fixture = exposed_fixture))
+
+test_that("the four tables printed without a reference block name the
+           reference dataset as lacking the table, and go unexplained without
+           a reference dataset", {
+  for (case in lacking_cases) {
+    own_only <- case$fixture() |>
+      dplyr::select(-dplyr::ends_with("_ref"))
+    benchmark <- c(
+      stats::setNames(list(own_only), case$slot),
+      list(dataset_names = c("own", "ref")))
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = case$label)
+    notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+    expect_match(notes, lacking_note, fixed = TRUE, info = case$slot)
+
+    benchmark$dataset_names <- "own"
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = case$label)
+    notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+    expect_equal(length(grep(lacking_note, notes, fixed = TRUE)), 0L,
+                 info = case$slot)
+  }
+})

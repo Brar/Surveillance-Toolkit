@@ -43,6 +43,18 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   has_reference <- "pooled_ref" %in% names(benchmark_data$antibiotic_utilization_table)
 
   tbl_data <- benchmark_data$antibiotic_utilization_table
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b).
+  ref_withheld_rows <- if (has_reference) {
+    withheld_reference_rows(
+      benchmark_data$withheld, "antibiotic_utilization_table",
+      list(row_id = as.character(tbl_data$row_id),
+           atc5_group = as.character(tbl_data$atc5_group)),
+      dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(tbl_data))
+  }
 
   # Map AWaRe factor to inline badge (HTML) or letter (PDF)
   aware_colors <- c(A = "#6eb43d", W = "#fddf01", R = "#ee2d24")
@@ -81,7 +93,12 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       !!sR$table_headers$pooled := tidyselect::any_of("pooled_ref"),
       !!sR$table_headers$q1 := tidyselect::any_of("q1_ref"),
       !!sR$table_headers$q2 := tidyselect::any_of("q2_ref"),
-      !!sR$table_headers$q3 := tidyselect::any_of("q3_ref"))
+      !!sR$table_headers$q3 := tidyselect::any_of("q3_ref")) |>
+    # The AWaRe badge prints directly after the stub. gt keeps the frame's
+    # column order for the boxhead, so the column moves here, before the
+    # table is built: gt 1.4.0 resolves `cols_move(after = 1)` to no column
+    # at all over a table with a stub column and aborts the move.
+    dplyr::relocate("aware")
 
   ci_cols_to_drop <- character(0)
   if (!include_rate_ci)
@@ -119,13 +136,12 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       min_sep_threshold = 2) |>
     gt::fmt_markdown(columns = "aware")
 
-  # Move AWaRe column right after stub and set column widths. The column
-  # holds only a narrow badge/letter, so 3% suits the PDF; the "AWaRe" header
-  # needs more room in HTML or it clips, so widen it there — taken from the
-  # stub, keeping the row total unchanged. PDF layout is untouched.
+  # Set the column widths. The AWaRe column holds only a narrow badge/letter,
+  # so 3% suits the PDF; the "AWaRe" header needs more room in HTML or it
+  # clips, so widen it there — taken from the stub, keeping the row total
+  # unchanged. PDF layout is untouched.
   aware_w <- if (knitr::is_html_output()) 5 else 3
   gt_tbl <- gt_tbl |>
-    gt::cols_move(columns = "aware", after = 1) |>
     gt::cols_label(aware = sR$aware) |>
     cols_width(
       stub() ~ pct(cw$stub - aware_w),
@@ -233,6 +249,11 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
           column = sR$table_headers$pooled),
         locations = cells_column_labels(columns = sR$table_headers$pooled),
         placement = "right")
+  } else if ("ref" %in% benchmark_data$dataset_names) {
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from printed.
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
 
   gt_tbl <- gt_tbl |>
@@ -302,6 +323,20 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         locations = cells_body(
           columns = sR$table_headers$count,
           rows = !is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold),
+        placement = "right")
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures, at
+  # the pooled column and the quartiles under the reference spanner.
+  if (any(ref_withheld_rows)) {
+    gt_tbl <- gt_tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c(
+            sR$table_headers$pooled, sR$table_headers$q1,
+            sR$table_headers$q2, sR$table_headers$q3)),
+          rows = ref_withheld_rows),
         placement = "right")
   }
 

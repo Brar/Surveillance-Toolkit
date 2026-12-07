@@ -80,6 +80,16 @@ if (!is.null(iad_table) &&
       "tested_ci_lower_ref", "tested_ci_upper_ref",
       paste0("tested_q", rep(1:3, each = 2), "_ci_",
              rep(c("lower_ref", "upper_ref"), 3)))))
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone; the key column is the one the engine names for the slot
+  # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b).
+  ref_withheld_rows <- if (has_reference) {
+    withheld_reference_rows(
+      benchmark_data$withheld, "infectious_agent_detection_rate_per_inf_type_table",
+      list(inf = as.character(iad_table$inf)), dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(iad_table))
+  }
   cw <- compute_col_widths(tbl_data, stub_min = 18, has_reference = has_reference)
 
   # Reset to the default CI pattern in case an earlier sibling table mutated
@@ -276,6 +286,11 @@ if (!is.null(iad_table) &&
         tidyselect::any_of(sR$table_headers$tested) ~ pct(tested_each_w),
         sR$table_headers$rate ~ pct(cw$rate * data_scale)
       )
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from printed.
+    if ("ref" %in% benchmark_data$dataset_names)
+      tbl <- tbl |>
+        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
 
   # Add footnotes: the engine's count and rate stand over the tested
@@ -431,6 +446,23 @@ if (!is.null(iad_table) &&
         sR$`tbl-infectious-agent-detection-rate`$nec_note_secondary_bsi)
     tbl <- tbl |>
       gt::tab_source_note(source_note = nec_note)
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures: the
+  # pooled column and the quartiles under the reference spanner, and the
+  # reference's own Tested share, which a whole-row mark blanks with the rest.
+  # It keeps its engine name under the shared header, as elsewhere.
+  if (any(ref_withheld_rows)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c(
+            sR$table_headers$pooled, sR$table_headers$q1,
+            sR$table_headers$q2, sR$table_headers$q3,
+            "tested_pooled_ref")),
+          rows = ref_withheld_rows),
+        placement = "right")
   }
 
   tbl

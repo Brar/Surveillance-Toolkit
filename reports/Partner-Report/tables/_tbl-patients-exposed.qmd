@@ -87,6 +87,25 @@ if (all(pe_own_columns %in% names(pe_data))) {
   if (length(cols_to_drop) > 0)
     tbl_data <- tbl_data |> dplyr::select(-tidyselect::all_of(cols_to_drop))
 
+  # The joined rows are factors with both measures as columns; the engine
+  # withholds a row per factor and measure (`.withheld_key_columns`,
+  # R/calc-api.R:2716-2733, neoipcr commit dce4e0b), so each reference block
+  # gets its own mask.
+  ref_withheld_exp <- rep(FALSE, nrow(tbl_data))
+  ref_withheld_days <- ref_withheld_exp
+  if (has_reference) {
+    factors <- as.character(tbl_data$factor)
+    ref_withheld_exp <- withheld_reference_rows(
+      benchmark_data$withheld, "patients_exposed_table",
+      list(factor = factors,
+           measure = rep("patients_exposed", length(factors))),
+      dataset_name = "ref")
+    ref_withheld_days <- withheld_reference_rows(
+      benchmark_data$withheld, "patients_exposed_table",
+      list(factor = factors, measure = rep("mean_days", length(factors))),
+      dataset_name = "ref")
+  }
+
   ci_pattern <- ci_pattern_inline
 
   tbl <- tbl_data |>
@@ -209,6 +228,11 @@ if (all(pe_own_columns %in% names(pe_data))) {
         stub() ~ pct(30),
         count_exp ~ pct(15), rate_exp ~ pct(20),
         count_days ~ pct(15), rate_days ~ pct(20))
+    # The reference dataset took part in the render but does not hold this
+    # table: it carries only the tables the report it was stored from printed.
+    if ("ref" %in% benchmark_data$dataset_names)
+      tbl <- tbl |>
+        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
 
   if (any(!is.na(tbl_data$rate_exp) & tbl_data$count_exp < sparse_threshold,
@@ -224,6 +248,31 @@ if (all(pe_own_columns %in% names(pe_data))) {
           columns = count_exp,
           rows = !is.na(tbl_data$rate_exp) &
             tbl_data$count_exp < sparse_threshold),
+        placement = "right")
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures, by
+  # measure: the exposed block's pooled figure and quartiles, and the mean
+  # days' block below them. The columns keep their joined variable names
+  # under the shared headers, as elsewhere in the reference blocks.
+  if (any(ref_withheld_exp)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c("pooled_exp", "q1_exp", "q2_exp",
+                                         "q3_exp")),
+          rows = ref_withheld_exp),
+        placement = "right")
+  }
+  if (any(ref_withheld_days)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c("pooled_days", "q1_days", "q2_days",
+                                         "q3_days")),
+          rows = ref_withheld_days),
         placement = "right")
   }
 
