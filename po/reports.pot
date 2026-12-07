@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-07 01:09+0100\n"
+"POT-Creation-Date: 2026-12-07 15:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4202,6 +4202,18 @@ msgstr ""
 #: reports/Partner-Certificate/content/_sR.yaml:1
 #, no-wrap
 msgid "Berlin,"
+msgstr ""
+
+#. type: Hash Value: department_participated
+#: reports/Partner-Certificate/content/_sR.yaml:1
+#, no-wrap
+msgid "The neonatal department at {hospital} participated in the NeoIPC Surveillance network."
+msgstr ""
+
+#. type: Hash Value: period_unavailable_note
+#: reports/Partner-Certificate/content/_sR.yaml:1
+#, no-wrap
+msgid "The certified period cannot be shown, because computing it needs version 0.0.0.9009 or later of the NeoIPC R package, neoipcr."
 msgstr ""
 
 #. type: Hash Value: signature_alt

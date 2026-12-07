@@ -71,6 +71,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Partner Certificate reads its certified period from the department's stays: the two
+  year values now join the events by the stay's department (`enrollment_department_key`)
+  instead of the plain `department_key` neoipcr retired from the events table. The certificate
+  needs the release of neoipcr that introduced `enrollment_department_key`, `v0.0.0.9009`:
+  rendered with an older neoipcr, whose events carry no department of the stay, it leaves
+  the certified period out of the document and prints a note naming that release. A form
+  of the department's stay recorded under another organisation unit now counts in the
+  department's certified period.
 - The Partner Report now defaults the secondary bloodstream infection table
   and the antibiotic utilization table on, where both needed a parameter.
 - The antibiotic utilization table is captioned "Antibiotic Use by ATC 4th
