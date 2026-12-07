@@ -89,9 +89,9 @@ Describe 'The neoipcr call surface of the reports' {
         # The reports never attach neoipcr, so a bare call of an exported name halts at render
         # time; the check flags it as CI's early warning. A name the project assigns itself and
         # a name of no export are the two calls that are not the package's.
-        $attached = Join-Path $fixture 'attached'
-        New-Item -ItemType Directory -Path $attached -Force | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $attached '_setup.qmd'), (@(
+        $bareExport = Join-Path $fixture 'bare-export'
+        New-Item -ItemType Directory -Path $bareExport -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $bareExport '_setup.qmd'), (@(
             '```{r Load}'
             'helper <- function() 1'
             'kept_fun <- function() 2'
@@ -99,14 +99,14 @@ Describe 'The neoipcr call surface of the reports' {
             '```'
             ''
         ) -join "`n"))
-        [System.IO.File]::WriteAllText((Join-Path $attached '_content.qmd'), (@(
+        [System.IO.File]::WriteAllText((Join-Path $bareExport '_content.qmd'), (@(
             '```{r Body}'
             'x <- kept_fun()'
             'y <- tidyverse_call()'
             '```'
             ''
         ) -join "`n"))
-        $script:attachedDirectory = $attached
+        $script:bareExportDirectory = $bareExport
 
         # A name the report binds with the arrow or a for loop is its own, exactly as one bound
         # with `<-`, so the check stays silent on a later call of it; the arrow and the for loop
@@ -161,6 +161,27 @@ Describe 'The neoipcr call surface of the reports' {
         ) -join "`n"
         [System.IO.File]::WriteAllText((Join-Path $optionsDirectory '_content.qmd'), $option_document)
         $script:optionsDirectory = $optionsDirectory
+
+        # reports/tests/ holds testthat fixtures that call a fake neoipcr's names on purpose, so the
+        # collector leaves that directory out; otherwise a fixture's call would read as a report call
+        # no release exports. The clean top-level report below carries one exported call the scan
+        # counts, so a passing run proves the scan read the report tree and skipped the tests/, not
+        # that it read nothing at all; the unexported call under tests/ is what a missing skip would
+        # turn into a finding.
+        $testsExcluded = Join-Path $fixture 'tests-excluded'
+        New-Item -ItemType Directory -Path (Join-Path $testsExcluded 'tests') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $testsExcluded '_content.qmd'), (@(
+            '```{r Report}'
+            'tbl <- neoipcr::exported_fun(x = 1)'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $testsExcluded 'tests' 'helper-package.R'), (@(
+            'local_call <- function() neoipcr::gone_fun(1)'
+            ''
+        ) -join "`n"))
+        $script:testsExcludedDirectory = $testsExcluded
+
         $script:fixture = $fixture
         $script:exportsDirectory = $exports
         $script:unexportedDirectory = $unexported
@@ -196,7 +217,7 @@ Describe 'The neoipcr call surface of the reports' {
 
     It 'flags a bare call of an exported name that does not name the package' {
         $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $attachedDirectory -Label 'the fixture'
+            -ReportsPath $bareExportDirectory -Label 'the fixture'
         $LASTEXITCODE | Should -Be 1
         ($out -join "`n") | Should -Match '_setup\.qmd:4\s+exported_fun\s+is a call of an exported name'
         ($out -join "`n") | Should -Match 'write neoipcr::exported_fun'
@@ -237,6 +258,17 @@ Describe 'The neoipcr call surface of the reports' {
         ($out -join "`n") | Should -Match '_content\.qmd:1\s+neoipcr::quarto_span'
         ($out -join "`n") | Should -Match '_content\.qmd:3\s+neoipcr::header_option'
         ($out -join "`n") | Should -Match '_content\.qmd:4\s+neoipcr::block_option'
+    }
+
+    It 'leaves a fake package under reports/tests out of the report call surface' {
+        # The tests/ fixture's unexported call is no report call. A clean top-level report
+        # carries one exported call, so the scan demonstrably ran and skipped the tests/: with the
+        # skip removed, gone_fun would make the run report a finding and exit 1.
+        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
+            -ReportsPath $script:testsExcludedDirectory -Label 'the tests fixture'
+        $LASTEXITCODE | Should -Be 0 -Because 'the unexported call under tests/ is skipped, so the report tree has no finding'
+        ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
+        ($out -join "`n") | Should -Not -Match 'gone_fun' -Because 'a call under reports/tests/ is not a report call'
     }
 
     It 'reads a qualified call spread over lines as one call' {
@@ -302,7 +334,7 @@ Describe 'The neoipcr call surface of the reports' {
         # Under this NAMESPACE the bare `exported_fun` is admitted by the pattern, so the
         # run must find nothing at all.
         $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern') `
-            -ReportsPath $attachedDirectory -Label 'the pattern fixture'
+            -ReportsPath $bareExportDirectory -Label 'the pattern fixture'
         ($out -join "`n") | Should -Not -Match 'does not name the package'
         $LASTEXITCODE | Should -Be 0
     }

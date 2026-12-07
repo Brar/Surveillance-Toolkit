@@ -221,18 +221,37 @@ test_that("the walk reports the guard as not first when code, an include, or a n
   }), "entry.Rmd")
   expect_false(first_chunk_is_guard(entry, env))
 
-  # 2. an include before the guard, whose file holds a chunk.
+  # 2. an include before the guard, whose `.R` file holds bare code. Quarto splices a bare `.R` as
+  #    the surrounding chunk's text, and the reader reads a `.R` target's lines as R directly.
   dir <- scratch_tree(function(d) {
     writeLines("stop('boom')\n", file.path(d, "early.R"))
     writeLines(paste0("{{< include early.R >}}\n\n", guard_code()), file.path(d, "entry.Rmd"))
   })
   expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 
-  # 3. an include nested in such an include, so the code reaches two splices deep, still ahead.
+  # 3. an `.R` include nested in another, so the code reaches two splices deep, still ahead.
   dir <- scratch_tree(function(d) {
     writeLines("stop('boom')\n", file.path(d, "deep.R"))
     writeLines("{{< include deep.R >}}\n", file.path(d, "mid.Rmd"))
     writeLines(paste0("{{< include mid.Rmd >}}\n\n", guard_code()), file.path(d, "entry.Rmd"))
+  })
+  expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  # 4. a `.qmd` include before the guard, holding a fenced chunk. Quarto splices a `.qmd` target's raw
+  #    text just as it splices a `.R` one; what makes it a distinct route is that the reader picks up
+  #    the fenced R chunk inside that spliced `.qmd` text: a reader that read a `.qmd` target as bare
+  #    prose, or dropped its fenced chunks, would miss the code and call the guard first. This pins it.
+  dir <- scratch_tree(function(d) {
+    writeLines(paste0(fence_r("stop('boom')"), "\n"), file.path(d, "early.qmd"))
+    writeLines(paste0("{{< include early.qmd >}}\n\n", guard_code()), file.path(d, "entry.Rmd"))
+  })
+  expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  # 5. a `.qmd` include nested in another `.qmd`, the chunk two document splices deep, still ahead.
+  dir <- scratch_tree(function(d) {
+    writeLines(paste0(fence_r("stop('boom')"), "\n"), file.path(d, "deep.qmd"))
+    writeLines(paste0("{{< include deep.qmd >}}\n\n"), file.path(d, "mid.qmd"))
+    writeLines(paste0("{{< include mid.qmd >}}\n\n", guard_code()), file.path(d, "entry.Rmd"))
   })
   expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 })
@@ -244,6 +263,15 @@ test_that("the walk reports the guard as first when it leads a scratch document 
   dir <- scratch_tree(function(d) {
     writeLines("stop('boom')\n", file.path(d, "late.R"))
     writeLines(paste0(guard_code(), "\n{{< include late.R >}}\n"), file.path(d, "entry.Rmd"))
+  })
+  expect_true(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  # The guard ahead of a `.qmd` include that holds a chunk: green, the guard still leads. This is the
+  # counterpart of red case 4 above — same `.qmd` route, guard first — so that case is red for the
+  # ordering and not because the walk cannot read a `.qmd` include at all.
+  dir <- scratch_tree(function(d) {
+    writeLines(paste0(fence_r("stop('boom')"), "\n"), file.path(d, "late.qmd"))
+    writeLines(paste0(guard_code(), "\n{{< include late.qmd >}}\n"), file.path(d, "entry.Rmd"))
   })
   expect_true(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 })

@@ -10,11 +10,10 @@ profile:
     - [en, de]
 alwaysTrue: true
 execute:
-  # A chunk that fails fails the render. With error: true the halt is discarded where
-  # the chunk is shown: its error message is typeset into the document, the chunks
-  # after it go on without what it should have bound, and the render still reports
-  # success. A hidden chunk (include: false) halts a logical error; only a numeric
-  # error, which knitr hands to evaluate as stop_on_error, would let it through.
+  # `error: false` halts the render on a failing chunk. A chunk that opts to an `error: true` would
+  # let knitr typeset the error into the document and carry on, still reporting success; the render
+  # halt guard (reports/common/error-halt-guard.R) stops that, halting whenever knitr would typeset
+  # a chunk's error — including a numeric `error` a chunk hides with `include = false`.
   error: false
 filters:
   - "../filters/pandoc-quotes.lua"

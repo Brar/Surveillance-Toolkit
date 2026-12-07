@@ -48,9 +48,9 @@ source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 # so the check need not report a name the report binds.
 # R's parser rewrites `value -> name` to `name <- value`, so in the parsed expressions the
 # arrow binding stands as an ordinary left-assignment and is read from the target left of `<-`
-# or `<<-`; the getParseData `assigns` loop below, over `SYMBOL_FUNCTION_CALL` and the assignment
-# operators, misses it only because the arrow's raw token there is
-# RIGHT_ASSIGN, which its LEFT_ASSIGN/EQ_ASSIGN filter drops. `for (name in …)` leaves its
+# or `<<-`; the getParseData `heads` loop reads `SYMBOL_FUNCTION_CALL` and the `assigns` loop below
+# reads the assignment operators, and neither catches the arrow because its raw token there is
+# RIGHT_ASSIGN, which the `assigns` loop's LEFT_ASSIGN/EQ_ASSIGN filter drops. `for (name in …)` leaves its
 # name bound and is read from the loop's second slot.
 binding_names_by_arrow_or_for <- function(expressions, file, line) {
   rows <- list()
@@ -79,7 +79,11 @@ binding_names_by_arrow_or_for <- function(expressions, file, line) {
   rows
 }
 
-sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
+all_sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
+# reports/tests/ holds testthat fixtures that call a fake neoipcr's names on purpose; they are not
+# report code, so the collector skips them by directory, or the call-surface check would read a
+# fixture's `neoipcr::fake` as a report call that no release exports.
+sources <- all_sources[!grepl("[/\\\\]tests[/\\\\]", all_sources)]
 root <- sub("/$", "", gsub("\\", "/", tools::file_path_as_absolute(reports_dir), fixed = TRUE))
 
 rows <- list()
@@ -123,8 +127,11 @@ for (path in sources) {
     }
     # A bare call carries no namespace operator. The reports never attach neoipcr, so a bare call
     # of one of its exports finds no function on the search path and halts at render time rather
-    # than silently reaching the package; the check lists the bare name so a qualified call written
-    # without `neoipcr::` is caught, whether as an unqualified call or a name the project binds.
+    # than silently reaching the package; the check lists the bare call so a use written without
+    # `neoipcr::` is caught. It stays silent on a bare name the project itself binds, which R's
+    # lexical scoping resolves to that binding rather than the package, and on a call qualified to
+    # another namespace: `::` and `:::` reach the named namespace, not the project's binding, so
+    # such a call names a package the reader already sees and is no unqualified use of neoipcr.
     # The parser marks a call position with SYMBOL_FUNCTION_CALL, which the head of a qualified
     # call also is — its node holds the namespace operator beside it, so those are left out. Names
     # the project assigns are reported as assignments of the same name; R's own scoping decides

@@ -237,19 +237,23 @@ sub_terminals <- function(pd, id) {
 #     against the project root, never against the file holding the shortcode
 #     (base.ts:224-235 resolvePath);
 #   - the target is whatever file the path names, whatever its extension
-#     (include-standalone.ts:47-52). A `.qmd` target contributes only its fenced R chunks and
-#     inline spans to the spliced text; the bare lines Quarto joins around them are prose, which
-#     the gate does not read as code, so an `opts_chunk` alias that prose could name binds no
-#     alias here. Only a top-level `.R` target is read every line as code, and that is the gate's
-#     own stricter rule (report-r-code.R reads a `.R` file as one), not a Quarto behaviour;
+#     (include-standalone.ts:47-52). Quarto splices a target's RAW text verbatim, recursing only
+#     into `{{< include >}}` shortcodes within it: it parses no `.qmd` target into cells here, so an
+#     `.R`, `.qmd`, or `.md` target contributes its bare lines to the spliced text, and a bare line
+#     that lands inside a code cell is code to the engine. The reader reads only a top-level `.R`
+#     file's every line as code (its own stricter rule, not a Quarto behaviour) and a `.qmd` target's
+#     fenced R chunks, so an `opts_chunk` alias bound on a spliced bare line that is neither — a `.qmd`
+#     target's prose line, a top-level `.md` target's line — binds no alias the reader sees. That gap
+#     is left to the render guard;
 #   - a cell whose whole verbatim carries the marker fence ` ```{shortcodes = false} ` is skipped
 #     for the include scan, wherever the marker sits in the cell (base.ts:356-361);
 #   - the expansion runs before the R engine reads the document, and Quarto looks for a shortcode
 #     in every cell, an ordinary code cell among them (base.ts:356-396 `processMarkdownIncludes`),
 #     so one standing inside a code cell is expanded into that cell's own code and the engine runs
-#     the target's lines there; the reader splices them after the cell's own lines, so an alias a
-#     target binds cannot reach a setting that already stands earlier in that cell. It drops the
-#     raw shortcode line, since keeping it would hand the parser text the engine never sees.
+#     the target's lines there. The reader splices them after all of the cell's own lines, so an alias
+#     the target binds cannot reach a setting that already stands earlier in that cell. That gap is
+#     left to the render guard, as is the one above. The reader drops the raw shortcode line, since
+#     keeping it would hand the parser text the engine never sees.
 # A circular include makes Quarto fail the render (include-standalone.ts:41-45); the reader
 # keeps reading instead, since its task is to flag settings, so it stops at a file already on
 # the current include stack.
@@ -307,10 +311,10 @@ spliced_line <- function(text) {
 # into cells and skips the include scan for a cell whose whole verbatim carries the marker fence
 # ` ```{shortcodes = false} ` — an unanchored `\s*` search over the cell, not its opening fence
 # (base.ts:356-361). So a line is ineligible exactly when the cell it falls in carries that
-# marker somewhere. Quarto's match is case-sensitive and position-free, so a lower-case
-# ` ```{r, shortcodes = false} ` is skipped too — the option after the engine name still carries
-# the marker's text — whereas ` ```{r, shortcodes = FALSE} ` is not, since `FALSE` is not `false`,
-# and a `#| shortcodes: false` chunk option is not either, since the marker matches `=`, not `:`.
+# marker somewhere. Quarto's match needs `shortcodes` to follow the fence and `{` with nothing but
+# whitespace between, so ` ```{r, shortcodes = false} ` is NOT skipped — the engine name sits where the
+# match needs `shortcodes` — and neither ` ```{r, shortcodes = FALSE} ` (case is significant, `FALSE`
+# is not `false`) nor a `#| shortcodes: false` chunk option (the marker matches `=`, not `:`).
 # The cells are Quarto's own, walked by breakQuartoMd's rules (break-quarto-md.ts:44-249): YAML
 # front matter, a block-shortcode directive, a `{lang}` code cell, and the markdown between them.
 # A plain or ` ```markdown ` fence does NOT open a cell of its own — it only toggles the code
