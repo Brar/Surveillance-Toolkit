@@ -461,6 +461,131 @@ test_that("the Partner patients-exposed table footnotes each measure's
   expect_equal(nrow(all_notes), 8L)
 })
 
+# The shape the classification engine hands the three infectious-agent
+# tables: tree rows keyed by node identifiers in the engine's own key
+# formats, as `helper-engine-fixtures.R` keeps them, the printed label in
+# `group`, and the resistance-category tables carrying `abr` as the engine's
+# factor. Two species rows; the case withholds the second.
+engine_rows_fixture <- function(abr = NULL) {
+  base <- list(
+    node_id = c("LPSN|species/staphylococcus-aureus",
+                "LPSN|species/escherichia-coli"),
+    parent_id = c("NeoIPC|63", "LPSN|genus/escherichia"),
+    rank = c("Species", "Species"),
+    level = c(3L, 3L),
+    group = c("Staphylococcus aureus", "Escherichia coli"),
+    n_own = c(20L, 30L),
+    total_own = c(40L, 60L),
+    pooled_own = c(50, 60),
+    ci_lower_own = c(40, 50), ci_upper_own = c(60, 70),
+    n_ref = c(40L, 60L),
+    total_ref = c(70L, 90L),
+    pooled_ref = c(55, 65),
+    ci_lower_ref = c(45, 55), ci_upper_ref = c(65, 75),
+    q1_ref = c(30, 40), q2_ref = c(55, 65), q3_ref = c(80, 90),
+    quartile_departments_ref = c(4L, 4L))
+  if (!is.null(abr)) {
+    base$abr <- factor(abr, levels = c("3gcr", "car", "cor", "mrsa", "vre"))
+  }
+  do.call(data.frame, c(base, list(stringsAsFactors = FALSE)))
+}
+
+# A whole-row mark blanks every non-key column of its row
+# (`.withheld_blankable_columns`, R/calc-api.R:2781-2790 at dce4e0b); the
+# key columns of these tables carry no `_ref` suffix, so marking the
+# withheld second row is exactly its reference columns falling to NA.
+withhold_second_row <- function(table) {
+  ref <- endsWith(names(table), "_ref")
+  table[2, ref] <- NA_real_
+  table
+}
+
+test_that("the Partner infectious-agent-per-infection table footnotes the
+           reference cells of a withheld row", {
+  note <- "The reference dataset withholds this row."
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_detection_rate_per_agent_table =
+      withhold_second_row(engine_rows_fixture()),
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(),
+      "infectious_agent_detection_rate_per_agent_table",
+      keys = c(node_id = "LPSN|species/escherichia-coli",
+               group = "Escherichia coli")))),
+    label = "tbl-agent-per-infection-rate")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the Partner resistance-category infection table footnotes the
+           reference cells of a withheld row", {
+  note <- "The reference dataset withholds this row."
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    abr_infection_rate_table = {
+      abr_rows <- withhold_second_row(engine_rows_fixture(
+        abr = c("3gcr", "3gcr")))
+      abr_rows$tested_pooled_own <- c(85, 90)
+      abr_rows
+    },
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(), "abr_infection_rate_table",
+      keys = c(abr = "3gcr", node_id = "LPSN|species/escherichia-coli",
+               group = "Escherichia coli")))),
+    label = "tbl-abr-infection-rate")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+})
+
+test_that("the Partner infectious-agent resistance table footnotes the
+           reference cells of a withheld row", {
+  note <- "The reference dataset withholds this row."
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    infectious_agent_resistance_rate_table = {
+      resistance_rows <- withhold_second_row(engine_rows_fixture(
+        abr = c("3gcr", "3gcr")))
+      resistance_rows$tested_pooled_own <- c(85, 90)
+      resistance_rows$tested_ci_lower_own <- c(80, 85)
+      resistance_rows$tested_ci_upper_own <- c(90, 95)
+      resistance_rows$tested_n_own <- c(35L, 55L)
+      resistance_rows$tested_total_own <- c(38L, 58L)
+      resistance_rows
+    },
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = withheld_mark_cells(
+      withheld_mark_cells_empty_index(),
+      "infectious_agent_resistance_rate_table",
+      keys = c(abr = "3gcr", node_id = "LPSN|species/escherichia-coli",
+               group = "Escherichia coli")))),
+    label = "tbl-organism-resistance-rate")
+
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    fn <- cell_footnotes(tbl, column)
+    expect_equal(names(fn), "2", info = column)
+    expect_equal(unname(fn[[1]]), note, info = column)
+  }
+  own_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
+               0L)
+})
+
 lacking_note <- "carries only the tables its report printed"
 lacking_cases <- list(
   list(label = "tbl-resistance-test-rate",

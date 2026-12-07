@@ -96,6 +96,23 @@ if (!is.null(tbl_data) &&
     any(!is.na(tbl_data$pooled_ref))
   check_outlier_interpretation <- has_reference
 
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b).
+  # Rows from before the classification engine carry no node id, so the
+  # reading names only the key columns the printed table actually has; a
+  # mark naming a column the table lacks cannot single out a printed row.
+  ref_withheld_rows <- if (has_reference) {
+    withheld_reference_rows(
+      benchmark_data$withheld, ia_slot,
+      c(if ("node_id" %in% names(tbl_data))
+          list(node_id = as.character(tbl_data$node_id)),
+        list(group = as.character(tbl_data$group))),
+      dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(tbl_data))
+  }
+
   # A refused benchmark join still contributes all-NA `_ref` columns for the
   # table. Dropping them when there is no reference is what makes the table
   # show department rows only, as the not-comparable callout says it does.
@@ -509,6 +526,20 @@ if (!is.null(tbl_data) &&
     tbl <- tbl |>
       gt::tab_source_note(
         source_note = sR$summary_block_note)
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures, at
+  # the pooled column and the quartiles under the reference spanner.
+  if (any(ref_withheld_rows)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::any_of(c(
+            sR$table_headers$pooled, sR$table_headers$q1,
+            sR$table_headers$q2, sR$table_headers$q3)),
+          rows = ref_withheld_rows),
+        placement = "right")
   }
 
   tbl
