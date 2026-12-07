@@ -530,7 +530,7 @@ test_that("the Reference antibiotic-utilization table's December source note is 
   joined <- paste(sn, collapse = "\n")
   expect_match(joined,
                "days of therapy can add up to more than the days with any antibiotic",
-                fixed = TRUE)
+               fixed = TRUE)
   expect_no_match(joined, "substance-days can add up", fixed = TRUE)
   expect_gt(length(sn), 0L)
   expect_equal(sum(vapply(tbl$`_source_notes`, is.null, logical(1))), 0L)

@@ -370,15 +370,18 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       "}}{\\text{", sR$patient_days,
       "}} \\times ", ed_scale, "$$"))
   }
-  # The December footnotes add {scale} to the {column} both shapes carry; the
-  # stored strings name only {column}, so this fills scale only where a template
-  # asks for it and a literal placeholder never reaches the reader.
-  ed_pooled_footnote <- interpolate_translation(
-    if (new_shape) ed_tbl$pooled_footnote else ed_tbl$pooled_footnote_stored,
-    column = sR$table_headers$pooled, scale = ed_scale)
-  ed_rate_footnote <- interpolate_translation(
-    if (new_shape) ed_tbl$rate_footnote else ed_tbl$rate_footnote_stored,
-    column = sR$table_headers$rate, scale = ed_scale)
+  # Each shape's call passes the placeholders its own template names: the December
+  # footnotes add {scale} to the {column} both shapes carry, so scale stands on the
+  # December call alone and the stored call passes column. A single call over the
+  # if/else passes scale to the stored template, which names only {column}.
+  ed_pooled_footnote <- if (new_shape)
+    interpolate_translation(ed_tbl$pooled_footnote,
+                            column = sR$table_headers$pooled, scale = ed_scale) else
+    interpolate_translation(ed_tbl$pooled_footnote_stored, column = sR$table_headers$pooled)
+  ed_rate_footnote <- if (new_shape)
+    interpolate_translation(ed_tbl$rate_footnote,
+                            column = sR$table_headers$rate, scale = ed_scale) else
+    interpolate_translation(ed_tbl$rate_footnote_stored, column = sR$table_headers$rate)
 
   # Two-level header. The measure spanner groups a complete common-header column
   # set and the side spanner splits that set into "Your data" and "Reference

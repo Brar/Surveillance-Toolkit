@@ -3,7 +3,7 @@
 # installs neoipcr at this commit, so the render tests exercise the same shape
 # the fixtures hold and fail rather than skip. Regenerating the fixtures against
 # a newer commit — reports/tests/tools/generate-antibiotic-shape-fixtures.R and
-# generate-antibiotic-shape-earlier-benchmark.R read this line as their floor —
+# generate-antibiotic-shape-earlier-benchmark.R require the checkout at this commit —
 # and updating CI's install move together here. The reports' compatibility pin
 # names no released neoipcr carrying this shape yet, so CI installs neoipcr from
 # this pointer rather than from a release.

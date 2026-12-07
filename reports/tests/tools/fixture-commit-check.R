@@ -8,7 +8,14 @@
 
 require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
   pointer_lines <- trimws(readLines(pointer_file))
-  fixture_commit <- pointer_lines[nzchar(pointer_lines) & !grepl("^#", pointer_lines)][1]
+  # Indexing [1] of an empty selection yields NA_character_, and nzchar(NA) is
+  # TRUE, so the count is checked before the element is taken: a pointer file
+  # naming no commit is exactly what this guard is for.
+  named <- pointer_lines[nzchar(pointer_lines) & !grepl("^#", pointer_lines)]
+  if (length(named) == 0L) {
+    stop("no commit named in ", fix_dir, "/neoipcr-commit.")
+  }
+  fixture_commit <- named[1]
   git <- function(args) {
     # The return value carries stdout only. `stderr = ""` sends git's stderr to R's
     # error stream rather than into `out`, so a stray advisory (an unsafe-directory
@@ -22,9 +29,6 @@ require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
   # system2 sets the status attribute only on a non-zero exit, leaving it NULL
   # on success, so a command is clean when the attribute is absent or zero.
   ok <- function(res) is.null(res$status) || identical(res$status, 0L)
-  if (!nzchar(fixture_commit)) {
-    stop("no commit named in ", fix_dir, "/neoipcr-commit.")
-  }
   want <- git(c("rev-parse", "--verify", "--quiet", paste0(fixture_commit, "^{commit}")))
   if (!ok(want) || !nzchar(paste0(want$out, collapse = ""))) {
     stop("the checkout ", neoipcr_src, " cannot resolve commit ", fixture_commit,

@@ -3,12 +3,11 @@
 #
 # Regenerates the new-shape fixtures the antibiotic-utilization and risk-density
 # table tests read: a reference holding several departments, and that reference
-# joined through neoipcr's benchmark to a single-department report unit, which the
-# generator keeps in memory alone. The fixtures carry
-# the December shape — the use rate baked per 1000 patient-days, a per-cent share
-# column, and the WHO AWaRe "nc" (no category) and Access-share risk-density
-# rows — so the table tests assert against real neoipcr output rather than
-# hand-written rows.
+# joined through neoipcr's benchmark to a single-department report unit, which
+# the generator keeps in memory alone. The fixtures carry the December shape —
+# the use rate baked per 1000 patient-days, a per-cent share column, and the WHO
+# AWaRe "nc" (no category) and Access-share risk-density rows — so the table
+# tests assert against real neoipcr output rather than hand-written rows.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -20,7 +19,7 @@
 # generator requires. CI installs that same commit, so the fixtures and the test
 # step build against one tree. There is no default for NEOIPC_SRC: it would name a
 # path that does not exist outside this workspace, and the workspace's own pin of
-# repos/neoipcr can trail this floor and then cannot build these fixtures. It reads
+# repos/neoipcr can trail this commit and then cannot build these fixtures. It reads
 # neoipcr only to run its calculations, never to change it.
 #
 # Author: NeoIPC

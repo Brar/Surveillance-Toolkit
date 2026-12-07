@@ -27,7 +27,8 @@ antibiotic_fixture <- function(name) {
 }
 
 # The fixtures the tests read. There is no own-only fixture file: the own-only
-# case is derived from the benchmark fixture in the test itself.
+# case is derived from the benchmark fixture by fixture_antibiotic_new_own_render()
+# in helper-antibiotic-shape.R.
 antibiotic_shape_benchmark <- function() antibiotic_fixture("antibiotic-shape-benchmark.json")
 antibiotic_shape_reference <- function() antibiotic_fixture("antibiotic-shape-reference.json")
 
