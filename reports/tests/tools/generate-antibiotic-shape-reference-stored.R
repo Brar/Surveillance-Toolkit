@@ -50,9 +50,7 @@ if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
 # reference calculation, so load the package with them. Its calculations need
 # nothing beyond the namespace.
 suppressWarnings({
-  old <- getwd()
   setwd(neoipcr_src)
-  on.exit(setwd(old), add = TRUE)
   suppressMessages(pkgload::load_all(neoipcr_src, helpers = TRUE, quiet = TRUE))
 })
 

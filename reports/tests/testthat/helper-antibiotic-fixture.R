@@ -26,9 +26,8 @@ antibiotic_fixture <- function(name) {
   jsonlite::unserializeJSON(readChar(path, file.info(path)$size, useBytes = TRUE))
 }
 
-# The fixtures the tests read. The generator also writes the unit dataset
-# (antibiotic-shape-own.json), which feeds the benchmark's join and records its
-# input.
+# The fixtures the tests read. There is no own-only fixture file: the own-only
+# case is derived from the benchmark fixture in the test itself.
 antibiotic_shape_benchmark <- function() antibiotic_fixture("antibiotic-shape-benchmark.json")
 antibiotic_shape_reference <- function() antibiotic_fixture("antibiotic-shape-reference.json")
 

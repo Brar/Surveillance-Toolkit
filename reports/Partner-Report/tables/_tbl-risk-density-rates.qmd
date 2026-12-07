@@ -60,7 +60,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   ci_pattern <- ci_pattern_inline
 
   tbl <- tbl_data |>
-    dplyr::select(-tidyselect::any_of("n_ref")) |>
+    dplyr::select(-tidyselect::any_of(c("n_ref", "quartile_departments_ref"))) |>
     dplyr::rename(
         !!sR$table_headers$count := "days_own",
         !!sR$table_headers$rate := "rate_own",
@@ -234,6 +234,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
           interpolate_translation(
             sR$`tbl-risk-density-rates`$days_of_therapy_footnote,
             rows = paste(sR$access, sR$watch, sR$reserve, sR$not_classified, sep = ", "),
+            scale = format(abx_rate_scale(benchmark_data$antibiotic_utilization_table)),
             link = "[aware.essentialmeds.org](https://aware.essentialmeds.org/)")),
         locations = gt::cells_stub(
           rows = tidyselect::any_of(c(

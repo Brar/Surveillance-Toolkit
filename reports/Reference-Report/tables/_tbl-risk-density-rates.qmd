@@ -30,6 +30,10 @@ tbl <- tbl_data |>
     !!sR$table_headers$q1 := "q1",
     !!sR$table_headers$q2 := "q2",
     !!sR$table_headers$q3 := "q3") |>
+  # The reference carries the number of departments behind each quartile beside the
+  # printed quartiles; the table shows the quartiles alone, so this internal column
+  # is dropped, as the antibiotic tables drop their quartile-department counts.
+  dplyr::select(-tidyselect::any_of("quartile_departments")) |>
   dplyr::mutate(
     factor = dplyr::recode_values(
       as.character(.data$factor),
@@ -232,6 +236,7 @@ if (rd_new_shape) {
         interpolate_translation(
           sR$`tbl-risk-density-rates`$days_of_therapy_footnote,
           rows = paste(sR$access, sR$watch, sR$reserve, sR$not_classified, sep = ", "),
+          scale = format(abx_rate_scale(reference_data$antibiotic_utilization_table)),
           link = "[aware.essentialmeds.org](https://aware.essentialmeds.org/)")),
       locations = gt::cells_stub(
         rows = tidyselect::any_of(c(

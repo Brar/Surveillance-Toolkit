@@ -2,8 +2,9 @@
 # generate-antibiotic-shape-fixtures.R
 #
 # Regenerates the new-shape fixtures the antibiotic-utilization and risk-density
-# table tests read: a reference holding several departments, a single-department
-# report unit, and the two joined through neoipcr's benchmark. The fixtures carry
+# table tests read: a reference holding several departments, and that reference
+# joined through neoipcr's benchmark to a single-department report unit, which the
+# generator keeps in memory alone. The fixtures carry
 # the December shape — the use rate baked per 1000 patient-days, a per-cent share
 # column, and the WHO AWaRe "nc" (no category) and Access-share risk-density
 # rows — so the table tests assert against real neoipcr output rather than
@@ -14,12 +15,13 @@
 #     reports/tests/tools/generate-antibiotic-shape-fixtures.R
 #
 # It needs a neoipcr that writes the December shape and carries the test-fixture
-# builder it reads: a checkout of neoipcr main at the commit named in
-# reports/tests/fixtures/neoipcr-commit or later, which the generator checks.
-# There is no default for NEOIPC_SRC: it would name a path that does not exist
-# outside this workspace, and the workspace's own pin of repos/neoipcr can trail
-# this floor and then cannot build these fixtures. It reads neoipcr only to run
-# its calculations, never to change it.
+# builder it reads: a checkout of neoipcr main checked out exactly at the commit
+# named in reports/tests/fixtures/neoipcr-commit, with a clean tree, which the
+# generator requires. CI installs that same commit, so the fixtures and the test
+# step build against one tree. There is no default for NEOIPC_SRC: it would name a
+# path that does not exist outside this workspace, and the workspace's own pin of
+# repos/neoipcr can trail this floor and then cannot build these fixtures. It reads
+# neoipcr only to run its calculations, never to change it.
 #
 # Author: NeoIPC
 
@@ -33,8 +35,8 @@ repo_dir <- dirname(reports_dir)
 
 neoipcr_src <- Sys.getenv("NEOIPC_SRC")
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
-  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, at or after the commit",
-       " named in reports/tests/fixtures/neoipcr-commit.")
+  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, checked out at the",
+       " commit named in reports/tests/fixtures/neoipcr-commit.")
 }
 
 # The pointer file is the one name of the commit the fixtures stand at: the CI
@@ -51,7 +53,6 @@ require_fixture_commit(neoipcr_src,
 # directory stays inside the checkout until the process ends: pkgload resolves
 # the package's paths against it, and the only later step that depends on the
 # directory is this same session's calculation calls.
-old <- getwd()
 setwd(neoipcr_src)
 suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
 source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
@@ -138,8 +139,10 @@ write_json <- function(obj, name) {
   writeBin(charToRaw(enc2utf8(text)), path)
   path
 }
+# own_ds stays in memory for the join above and is not committed: the own-only
+# case the tests drive is derived from the benchmark fixture, so the generator
+# writes no own-only dataset.
 written <- c(
-  write_json(own_ds, "antibiotic-shape-own.json"),
   write_json(ref_ds, "antibiotic-shape-reference.json"),
   write_json(bnch, "antibiotic-shape-benchmark.json"))
 cat("wrote new-shape fixtures with states",

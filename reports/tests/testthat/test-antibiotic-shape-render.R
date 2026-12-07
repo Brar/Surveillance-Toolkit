@@ -59,6 +59,13 @@ test_that("the Partner antibiotic utilization table states the rate at 1000
   # token would mean a call site stopped filling one of them.
   expect_no_match(paste(notes, collapse = "\n"), "\\{column\\}")
   expect_no_match(paste(notes, collapse = "\n"), "\\{scale\\}")
+  # The printed rate cell carries the December per-1000 magnitude, not the earlier
+  # per-100 one. Amoxicillin's own rate is 1000 days of therapy per 1000 patient-days
+  # in the fixture (its reference CI merged into the cell); a chunk that scaled the
+  # rate at the earlier per-100 would print "100.0" here, and this fails.
+  amox <- which(as.character(tbl$`_data`$display_name) == "Amoxicillin")
+  rate_cell <- body_cells(tbl, header_en$rate, nth = 1L)[amox]
+  expect_equal(sub(" \\(.*$", "", rate_cell), "1,000.0")
 })
 
 test_that("the Reference antibiotic utilization table states the rate at 1000
@@ -75,6 +82,12 @@ test_that("the Reference antibiotic utilization table states the rate at 1000
   # label a reader sees is one of the report's header words or the AWaRe header.
   allowed <- c(unname(unlist(header_en)), "AWaRe")
   expect_equal(setdiff(shown_labels(tbl), allowed), character(0))
+  # The printed reference value is the December per-1000 rate, not the earlier
+  # per-100 one: Amoxicillin's network rate is 542.9 days of therapy per 1000
+  # patient-days in the fixture; a chunk that scaled it at the earlier per-100
+  # would print "54.3" here, and this fails.
+  amox <- which(as.character(tbl$`_data`$display_name) == "Amoxicillin")
+  expect_equal(body_cells(tbl, header_en$pooled, nth = 1L)[amox], "542.9")
 })
 
 # A stored earlier-shape dataset (no share columns, the rate per 100) keeps the
@@ -142,6 +155,13 @@ test_that("a department earlier than the network renders its own earlier table, 
   amox <- which(tbl$`_data`$display_name == "Amoxicillin")
   cell <- tbl$`_data`[[as.character(sp$vars[[rate_row]])]][amox]
   expect_equal(as.numeric(gsub(",", "", cell)), 19.1, tolerance = 0.1)
+  # The earlier shape's own footnotes stand: the per-100 Exposure Density Rate
+  # formula, never the December days-of-therapy footnote over the per-1000 scale.
+  notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(notes, "Antibiotic Exposure Density Rate", fixed = TRUE)
+  expect_match(notes, "\\times 100", fixed = TRUE)
+  expect_false(grepl("\\times 1000", notes, fixed = TRUE))
+  expect_no_match(notes, "Days of therapy per 1000", fixed = TRUE)
 })
 
 # The render's not-comparable callout turns on the same decision the infectious-
@@ -153,6 +173,22 @@ test_that("the earlier department against the December network flags the antibio
   bnch <- antibiotic_shape_benchmark_earlier()
   nc_tables <- if (is.data.frame(bnch$not_comparable)) as.character(bnch$not_comparable$table) else character(0)
   expect_true(not_comparable_here("antibiotic_utilization_table", nc_tables))
+})
+
+# The gate above is only the decision; the note is a separate callout chunk that
+# cat()s it after the table. Driving that chunk over the earlier benchmark asserts
+# the note the reader actually sees: the gate test alone does not reach the note,
+# so dropping the chunk's cat() turns this red while the gate test stays green.
+test_that("the earlier department's render prints the not-comparable callout over the antibiotic table", {
+  printed <- capture.output(
+    render_case("Partner-Report", "rate", "benchmark_data",
+                antibiotic_shape_benchmark_earlier(),
+                label = "not_comparable_antibiotic_utilization",
+                table = "tbl-antibiotic-utilization", preceding = FALSE))
+  joined <- paste(printed, collapse = "\n")
+  expect_match(joined, "{.callout-warning}", fixed = TRUE)
+  expect_match(joined, "calculated under other rate definitions", fixed = TRUE)
+  expect_match(joined, "The table shows the department's rows only.", fixed = TRUE)
 })
 
 # The Partner risk-density table's factor recode, before this change, mapped
@@ -174,6 +210,11 @@ test_that("the Partner risk-density table renders the December shape's nc and ac
   expect_true("Access share" %in% factors)
   expect_false("nc" %in% factors)
   expect_false("access_share" %in% factors)
+  # No column the chunk does not display prints under its internal name: the only
+  # header words a reader sees are the report's own. The reference's department-
+  # count column behind the quartiles (quartile_departments_ref) stays out; a render
+  # that leaves it shows that internal name among the labels.
+  expect_equal(setdiff(shown_labels(tbl), unname(unlist(header_en))), character(0))
   # grp_dot is the new row group; its label is `sR$days_of_therapy`. The Access
   # share is a share of days of therapy, so it belongs in that group, directly
   # after "Not classified" — not left ungrouped under the patient-days spanner.
@@ -199,10 +240,47 @@ test_that("the Partner risk-density table renders the December shape's nc and ac
   expect_match(joined, "target 4b", fixed = TRUE)
   expect_match(joined, "paragraph 64", fixed = TRUE)
   expect_match(joined, "No target is shown", fixed = TRUE)
-  dot_note <- notes[grepl("days of therapy per 100 patient-days", notes, fixed = TRUE)]
-  for (row_label in c("Access", "Watch", "Reserve", "Not classified")) {
-    expect_match(paste(dot_note, collapse = "\n"), row_label, fixed = TRUE)
-  }
+  # The footnote cross-refers the antibiotic table's scale, filled from the one
+  # reader of the dataset's shape (1000 on the December benchmark); a leftover
+  # {scale} would mean the chunk stopped filling it.
+  expect_match(joined, "ATC 4th-level group per 1000 patient-days", fixed = TRUE)
+  expect_no_match(joined, "\\{scale\\}")
+  # The footnote stands on exactly the four AWaRe-category stub rows, read by where
+  # gt placed it rather than by matching each label anywhere in the note (the note's
+  # own text says "Not classified: substances without an AWaRe category", and the
+  # Access-share note says "Access days of therapy", so a substring match passes even
+  # when the footnote drops a category or narrows its cells_stub to Access alone).
+  fnotes <- tbl$`_footnotes`
+  dot <- fnotes[fnotes$locname == "stub" &
+                  grepl("days of therapy per 100 patient-days",
+                        as.character(fnotes$footnotes), fixed = TRUE), ]
+  expect_equal(nrow(dot), 4L)
+  dot_rows <- as.character(tbl$`_stub_df`$row_id[as.integer(dot$rownum)])
+  expect_setequal(dot_rows, c("Access", "Watch", "Reserve", "Not classified"))
+  # The filled {rows} prefix names all four categories in one list, not left a
+  # placeholder or filled with a subset.
+  expect_match(unique(as.character(dot$footnotes))[1],
+               "Access, Watch, Reserve, Not classified", fixed = TRUE)
+})
+
+# The Reference risk-density table is the same December shape over the network
+# reference; the quartile department-count column behind the quartiles stays out
+# of its header, as the Partner table's and the antibiotic tables' header checks
+# require. Driven on the December reference the chunk reads through the getter,
+# it shows no internal header.
+test_that("the Reference risk-density table renders the December shape and shows no internal header", {
+  tbl <- render_case("Reference-Report", "none", "reference_data",
+                     antibiotic_shape_reference(),
+                     label = "tbl-risk-density-rates")
+  factors <- as.character(tbl$`_data`$factor)
+  expect_true(all(c("Not classified", "Access share") %in% factors))
+  expect_false(any(c("nc", "access_share") %in% factors))
+  expect_equal(setdiff(shown_labels(tbl), unname(unlist(header_en))), character(0))
+  # The days-of-therapy footnote cross-refers the antibiotic table's scale, filled
+  # from the December reference's shape (1000); a leftover {scale} is a dropped fill.
+  joined <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(joined, "ATC 4th-level group per 1000 patient-days", fixed = TRUE)
+  expect_no_match(joined, "\\{scale\\}")
 })
 
 # The same risk-density table on a STORED earlier-shape dataset keeps the
@@ -271,6 +349,27 @@ test_that("the Partner antibiotic-utilization table names the group of no ATC co
                      label = "tbl-antibiotic-utilization")
   stub <- tbl$`_stub_df`
   expect_true("No ATC group" %in% as.character(stub$row_id))
+})
+
+# The outlier callout reaches that same ungrouped row. It is driven by the
+# chunk's own classifier and section builder over the fixture's real ATC5 rows —
+# the row's label is the one neoipcr's build gave it, not one the test types — so
+# the callout names the group of no ATC code by the label and through the same
+# NA row_id the classifier folds its key on, never a bare "NA".
+test_that("the antibiotic outlier callout names the fixture's group of no ATC code when its share is outside the reference", {
+  aut <- antibiotic_shape_benchmark()$antibiotic_utilization_table
+  atc5_rows <- aut[aut$row_type == "atc5", ]
+  no_atc <- atc5_rows[is.na(atc5_rows$row_id), ]
+  expect_equal(nrow(no_atc), 1L)
+  label <- as.character(no_atc$display_name)
+  # The fixture places that group's own share above the reference's third
+  # quartile, so the share classifier marks it an outlier above the reference.
+  expect_gt(no_atc$pooled_share_own, no_atc$q3_share_ref)
+  sections <- antibiotic_outlier_sections(
+    classify_antibiotic_share(aut), atc5_rows, "above the reference", "below the reference")
+  text <- paste(sections, collapse = "\n")
+  expect_match(text, label, fixed = TRUE)
+  expect_false(grepl("(^|[^A-Za-z])NA([^A-Za-z]|$)", text))
 })
 
 # The December shape's benchmark carries a second metric, the share of the
@@ -382,7 +481,7 @@ test_that("the Partner antibiotic-utilization table fails on a December shape wi
     render_case("Partner-Report", "rate", "benchmark_data",
                 list(antibiotic_utilization_table =
                        fixture_antibiotic_new_without_own_receiving()),
-                     label = "tbl-antibiotic-utilization"),
+                label = "tbl-antibiotic-utilization"),
     "Can't rename columns that don't exist")
 })
 

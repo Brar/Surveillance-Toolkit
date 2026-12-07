@@ -271,7 +271,8 @@ tbl-antibiotic-utilization:
     edition.
   # Translators: "Not classified" must read exactly as the glossary's entry of
   # that name renders in your language, the same word the table's AWaRe column
-  # and the table of risk and protective factors print. See {link}.
+  # and the table of risk and protective factors print. {link} is the link to the
+  # WHO AWaRe classification (aware.essentialmeds.org); leave it as written.
   aware_column_footnote: >-
     AWaRe: the substance's category, Access, Watch, or Reserve, or Not
     classified where it has none. See {link}.
@@ -640,17 +641,20 @@ tbl-risk-density-rates:
   aware_footnote: "WHO AWaRe group (see {link}). Each antibiotic substance is counted separately. A patient receiving two antibiotics on the same day contributes one day to each substance's tally — so one patient-day may be counted in both the Access and Watch group totals simultaneously."
   days_of_therapy: "Days of therapy"
   # Translators: the placeholder {rows} lists the AWaRe-category rows this
-  # footnote stands on — Access, Watch, Reserve, and Not classified — and
-  # {link} is the link to the classification. "Not classified" must read
-  # exactly as the glossary's entry of that name renders in your language, the
-  # same word the table of antibiotic use's AWaRe column prints.
+  # footnote stands on, Access, Watch, Reserve, and Not classified. {scale} is
+  # the use rate's scale, the number the table of antibiotic use counts days of
+  # therapy per (1000 in the December dataset), filled from the one source that
+  # reads the dataset's shape. {link} is the link to the classification. "Not
+  # classified" and "Any antibiotic" must read exactly as the glossary's entries
+  # of those names render in your language, the same words the table of antibiotic
+  # use's AWaRe column and the "Any antibiotic" row print.
   days_of_therapy_footnote: >-
     {rows}: days of therapy per 100 patient-days, each substance counted on each
     day from its first to its last dose; a patient given two antibiotics on one
     day contributes two days of therapy, so these rows can add up to more than
     the "Any antibiotic" row. Not classified: substances without an AWaRe
     category. The table of antibiotic use gives the days of therapy per
-    substance and ATC 4th-level group per 1000 patient-days. See {link}.
+    substance and ATC 4th-level group per {scale} patient-days. See {link}.
   days_with_risk_factor: "Days with risk/protective factor"
   access_share_footnote: >-
     Access share: Access days of therapy among all days of therapy. No target
@@ -845,9 +849,14 @@ methods:
     The figures show both the frequency distribution (histogram with density
     curve) and summary statistics (boxplot with quartiles and pooled arithmetic
     mean).
+  # Translators: the placeholder {scale} is the use rate's scale, the number the
+  # days of therapy are counted per (1000 in the December dataset); it is filled
+  # from the one source that reads the dataset's shape, so leave it as the bare
+  # number.
   antibiotic_utilization: >-
-    Antibiotic utilization is reported per individual substance, grouped by ATC
-    pharmacological subgroup. Days of therapy are counted per 1000 patient-days.
+    Antibiotic utilization is reported per individual substance, the substances
+    grouped by their ATC 4th level. Days of therapy are counted per {scale}
+    patient-days.
     Antibiotic days are counted from the first dose to the last dose of a therapy
     inclusive. Each substance is counted separately; a patient receiving two
     antibiotics on the same day contributes one day to each substance's tally.

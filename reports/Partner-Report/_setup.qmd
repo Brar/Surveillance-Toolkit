@@ -1723,7 +1723,8 @@ organism_resistance_closing <- if (organism_rate_engine)
 antibiotic_rate_engine <- !is.null(benchmark_data$antibiotic_utilization_table) &&
   antibiotic_share_own_column %in% names(benchmark_data$antibiotic_utilization_table)
 antibiotic_methods <- if (antibiotic_rate_engine)
-  sR$methods$antibiotic_utilization else
+  interpolate_translation(sR$methods$antibiotic_utilization,
+    scale = format(abx_rate_scale(benchmark_data$antibiotic_utilization_table))) else
   sR$methods$antibiotic_utilization_stored
 ```
 
@@ -1801,10 +1802,10 @@ if (length(share_states) > 0)
 # department's rows without reference columns under a callout. The callout
 # itself is `not_comparable_here()` in `reports/common/infectious-agent-rows.R`
 # and stands under `NEOIPC-PERMANENT(dataset-format)`.
-not_comparable_tables <- character(0)
-nc <- benchmark_data$not_comparable
-if (!is.null(nc) && is.data.frame(nc) && nrow(nc) > 0)
-  not_comparable_tables <- unique(nc$table)
+not_comparable_tables <- local({
+  nc <- benchmark_data$not_comparable
+  if (!is.null(nc) && is.data.frame(nc) && nrow(nc) > 0) unique(nc$table) else character(0)
+})
 ```
 
 ```{r Preparing localised data}

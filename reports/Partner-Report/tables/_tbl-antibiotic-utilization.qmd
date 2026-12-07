@@ -70,10 +70,10 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # counting days of therapy and the share's counting patients given the
   # substance. The earlier shape carries no share columns and shows the single
   # rate set alone.
-  # A department earlier than the network is not comparable with it: get_benchmark_-
-  # data() has no matching stamps to join on, so it leaves every reference column
-  # of this table empty and records the table in `not_comparable`, and the
-  # department keeps its own earlier per-100 figures alone. The reference's
+  # A department earlier than the network is not comparable with it: the function
+  # get_benchmark_data() has no matching stamps to join on, so it leaves every
+  # reference column of this table empty, records the table in `not_comparable`,
+  # and the department keeps its own earlier per-100 figures alone. The reference's
   # columns — the share set and the reference's quartile band both named for the
   # reference — are empty then, so they come out; what is left is the one earlier
   # shape, on the same scale, for `abx_new_shape()` and the classifiers to agree
@@ -529,6 +529,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
 
 ```{r}
 #| output: asis
+#| label: not_comparable_antibiotic_utilization
 # A department earlier than the network cannot be compared with the reference
 # under a different rate definition, so get_benchmark_data() refused the join:
 # the table above stands own-only. The same callout the infectious-agent tables

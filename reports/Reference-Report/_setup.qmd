@@ -291,7 +291,8 @@ agent_per_infection_engine <- ia_engine_table(
 antibiotic_rate_engine <- !is.null(reference_data$antibiotic_utilization_table) &&
   antibiotic_share_bare_column %in% names(reference_data$antibiotic_utilization_table)
 antibiotic_methods <- if (antibiotic_rate_engine)
-  sR$methods$antibiotic_utilization else
+  interpolate_translation(sR$methods$antibiotic_utilization,
+    scale = format(abx_rate_scale(reference_data$antibiotic_utilization_table))) else
   sR$methods$antibiotic_utilization_stored
 ```
 

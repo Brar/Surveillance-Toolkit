@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-06 23:19+0100\n"
+"POT-Creation-Date: 2026-12-07 01:09+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -538,7 +538,7 @@ msgstr ""
 #. type: Hash Value: methods antibiotic_utilization
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Antibiotic utilization is reported per individual substance, grouped by ATC pharmacological subgroup. Days of therapy are counted per 1000 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
+msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. Days of therapy are counted per {scale} patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
 msgstr ""
 
 #. type: Hash Value: methods antibiotic_utilization_stored
@@ -1810,7 +1810,7 @@ msgstr ""
 #. type: Hash Value: tbl-risk-density-rates days_of_therapy_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{rows}: days of therapy per 100 patient-days, each substance counted on each day from its first to its last dose; a patient given two antibiotics on one day contributes two days of therapy, so these rows can add up to more than the \"Any antibiotic\" row. Not classified: substances without an AWaRe category. The table of antibiotic use gives the days of therapy per substance and ATC 4th-level group per 1000 patient-days. See {link}."
+msgid "{rows}: days of therapy per 100 patient-days, each substance counted on each day from its first to its last dose; a patient given two antibiotics on one day contributes two days of therapy, so these rows can add up to more than the \"Any antibiotic\" row. Not classified: substances without an AWaRe category. The table of antibiotic use gives the days of therapy per substance and ATC 4th-level group per {scale} patient-days. See {link}."
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates days_with_risk_factor

@@ -20,16 +20,18 @@
 # directory (the job's NEOIPC_STREAM_JOB_DIRECTORY, or an explicit --dep-dir=):
 #   --phase=stored      the tag v0.0.0.9008 builds the earlier department and
 #                       serializes it to <dir>/antibiotic-earlier-department.json
-#   --phase=benchmark   the December release reads that file, builds the December
-#                       reference, and writes the not-comparable benchmark fixture
+#   --phase=benchmark   the December release reads that file and the committed
+#                       December reference fixture, and writes the not-comparable
+#                       benchmark fixture
 # Run the two phases in turn (from the repository root, or with an absolute path):
 #   NEOIPC_SRC_STORED=<tag v0.0.0.9008>        NEOIPC_STREAM_JOB_DIRECTORY=<dir> \
-#     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase stored
+#     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase=stored
 #   NEOIPC_SRC_DECEMBER=<December checkout>    NEOIPC_STREAM_JOB_DIRECTORY=<dir> \
-#     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase benchmark
-# The December checkout must carry the commit named in
-# reports/tests/fixtures/neoipcr-commit — the one the fixtures and the CI reports-
-# test step stand at, which the benchmark phase checks. Both source paths are by
+#     Rscript --vanilla reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R --phase=benchmark
+# The December checkout must be checked out exactly at the commit named in
+# reports/tests/fixtures/neoipcr-commit, with a clean tree — the one the fixtures
+# and the CI reports-test step stand at, which the benchmark phase requires. Both
+# source paths are by
 # environment, with no default: the workspace's own pin is the tag, not the
 # December shape. It reads neoipcr only to run its calculations, never to change it.
 #
@@ -93,8 +95,6 @@ rename_legacy_antibiotic_table <- function(ds) {
 december_own_cols <- c("pooled_share_own", "n_receiving_own", "n_any_antibiotic_own",
                        "ci_lower_share_own", "ci_upper_share_own")
 
-orig_wd <- getwd()
-on.exit(setwd(orig_wd), add = TRUE)
 load_neoipcr <- function(src) {
   suppressWarnings(suppressMessages(
     pkgload::load_all(src, helpers = TRUE, quiet = TRUE)))
@@ -130,7 +130,7 @@ if (identical(phase, "stored")) {
 
 if (identical(phase, "benchmark")) {
   december_src <- need_src("NEOIPC_SRC_DECEMBER",
-                           "at or after the commit named in reports/tests/fixtures/neoipcr-commit,")
+                           "checked out at the commit named in reports/tests/fixtures/neoipcr-commit,")
   source(file.path(tool_dir, "fixture-commit-check.R"))
   require_fixture_commit(december_src,
                          file.path(fixtures_dir, "neoipcr-commit"),
@@ -143,7 +143,19 @@ if (identical(phase, "benchmark")) {
     readChar(dep_path, file.info(dep_path)$size, useBytes = TRUE))
   setwd(december_src)
   load_neoipcr(december_src)
-  ref_ds <- calculate_reference_data(make_calc_test_ds(), use_cache = FALSE)
+  # The December reference is the committed fixture the reference tests already
+  # read, not a freshly calculated one: benchmarking against the very tree the
+  # reports are tested against carries that fixture's rate-definition stamps into
+  # this result, so its not_comparable record and empty reference columns match the
+  # render the reports produce. A fresh calculate_reference_data() here would carry
+  # whatever the working tree holds and could drift from the committed reference.
+  ref_path <- file.path(fixtures_dir, "antibiotic-shape-reference.json")
+  if (!file.exists(ref_path)) {
+    stop("run reports/tests/tools/generate-antibiotic-shape-fixtures.R first;",
+         " no December reference at ", ref_path, ".")
+  }
+  ref_ds <- jsonlite::unserializeJSON(
+    readChar(ref_path, file.info(ref_path)$size, useBytes = TRUE))
   stopifnot(inherits(ref_ds, "neoipcr_ref_ds"))
   # get_benchmark_data() benchmarks the antibiotic table each dataset already
   # carries, reading its `antibiotic_utilization_table` slot; it does not
