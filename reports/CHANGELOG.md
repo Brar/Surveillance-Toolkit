@@ -68,9 +68,45 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   row-identity helpers the tables render with, builds each report's resistance table and reads the
   printed columns, footnotes and widths, and resolves every identity the Partner Report's outlier
   texts name against tables in the engine's shape.
+- The Validation Report lists four surgical warnings of the procedure form: a procedure recorded
+  with wound class I although one of its own codes opens a tract (rule 66), a procedure placed by
+  its approach codes alone, with no code placing the operation done (rule 67), a procedure holding a
+  code NeoIPC cannot group from the procedure's codes (rule 68), and a procedure carrying a
+  percutaneous abdominal drainage, which is no surgical procedure (rule 69). A new problem detail
+  explains the four together and points at the existing solutions for the procedure form.
+- The Validation Report lists two further findings: the entries of one antibiotic substance
+  together recording more days than the patient days of the surveillance end form (rule 63), and a
+  patient record holding no birth weight although its gestational age is recorded (rule 73). The
+  problem detail on the antibiotic substance entries explains rule 63 beside the sum above the
+  total antibiotic days, and a new problem detail explains the missing birth weight.
+- The Validation Report lists two department warnings: an event recorded under a department other
+  than its stay's (rule 64), and a patient record standing under a department none of the patient's
+  stays stands under (rule 65). A new problem detail explains the two together and says why the
+  record, not the figures, is what these warnings ask the team to look at.
+- The Validation Report lists three attribution warnings of the surgical site infection: an infection
+  a second surgical procedure's follow-up window also holds (rule 70), an infection that two or more
+  procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
+  window holds although no counted procedure takes it (rule 72). A new problem detail explains the
+  attribution by date once and then says what each warning asks the team to look at.
 
 ### Changed
 
+- The Validation Report's summary of rule 54 now names both rules that report a repeated
+  substance's entries instead of that rule, one for each bound the entries' sum exceeds.
+- The Validation Report's problem detail on the missing birth weight now asks for the infant's
+  weight immediately after birth, from the birth register or the delivery or transfer records, and
+  for the estimate the NeoIPC Surveillance Protocol allows the treating physician where that weight
+  is unknown; the first weight taken in the department can be a later one, which the Protocol's
+  definition of the birth weight excludes.
+- The Validation Report's message of rule 49 now gives the days between the infection and the one it
+  is measured against, the patient's last infection of the same type that itself stands as a new
+  infection, and the detail on the 14-day rule walks the validation's own steps: on one date the
+  infection no microbiological test confirmed is the one reported, and a reported form opens no new
+  interval.
+- The Validation Report's note on warnings no longer says that warnings alone keep the patient record
+  out of removal. It says what holds: warnings remove nothing, the messages that report an infection
+  the analyses leave out on its own remove that infection while the patient record stays, and the
+  other messages remove the patient record.
 - The Partner Certificate reads its certified period from the department's stays: the two
   year values now join the events by the stay's department (`enrollment_department_key`)
   instead of the plain `department_key` neoipcr retired from the events table. The certificate
@@ -157,6 +193,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   both stayed before, and the render helpers write a failed child's error lines to the error
   stream instead of the console. A build that fails now gives its reason on the error stream,
   quiet or not: each error the build collects, once, and the failed status with it.
+- The Validation Report's early-onset and stay rules 29, 30, 33, 34, 37, and 38 tell the reader how
+  the report arrives at the day it judged: the rule descriptions say the day of life and the day of
+  the stay are derived from the dates, the day of life taking its base from the admission form,
+  rather than read off the infection form; the stay summaries name the third-day boundary the rules
+  apply; and problem details 19 and 20 name the cut-off each finding rests on — the Protocol's
+  72-hour window after birth, and the Protocol's day-3 cut-off for transferred or readmitted
+  infants, which the report applies to every admission. Problem detail 19 states the window the
+  rules flag (days 1 to 3 of life), and solution 18 now also leads through a wrong day of life
+  recorded on a transfer or readmission after the day of birth.
+- The German Validation Report shows problem detail 19 in English until the rewritten source is
+  translated: po4a's keep threshold dropped the stale German file, and the report says so with a
+  warning where it falls back.
 
 ### Fixed
 
