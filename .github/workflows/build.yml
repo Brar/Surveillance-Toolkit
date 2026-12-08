@@ -965,9 +965,12 @@ jobs:
               # the missing package, so it belongs in this list.
               shell: bash
               run: |
+                # libssl-dev and libsodium-dev are httr2's and askpass's build requirements, and
+                # libicu-dev readr's; the CRAN closure of neoipcr builds those for the step below,
+                # and r-base-dev carries no ICU headers.
                 sudo apt-get update -qq
                 sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev libxml2-dev \
-                  libuv1-dev libcurl4-openssl-dev \
+                  libuv1-dev libcurl4-openssl-dev libssl-dev libsodium-dev libicu-dev \
                   r-cran-glue r-cran-yaml r-cran-stringr \
                   r-cran-knitr r-cran-tibble r-cran-dplyr r-cran-tidyr r-cran-purrr r-cran-lubridate r-cran-jsonlite \
                   r-cran-testthat r-cran-rlang
@@ -1005,9 +1008,13 @@ jobs:
               # a regeneration moves CI with the fixtures. A test step that checks
               # the reports against the shape their fixtures read claims nothing for
               # a release; the tag-only step above still refuses a reports release
-              # that names an unreleased neoipcr. neoipcr's hard dependencies build
-              # from cloud.r-project.org into the user library, as gt above pulls
-              # its dependencies and not its Suggests.
+              # that names an unreleased neoipcr. The checkout's own DESCRIPTION
+              # names its hard dependencies, which build from cloud.r-project.org
+              # into the user library, as gt above pulls its dependencies and not its
+              # Suggests; neoipcr itself then installs from the checkout with R CMD
+              # INSTALL, since install.packages reads a directory as a CRAN package
+              # name and finds none unless repos is NULL, and R CMD INSTALL needs the
+              # Imports already present.
               shell: bash
               run: |
                 set -euo pipefail
