@@ -1019,7 +1019,9 @@ jobs:
                 # clone of the default branch cannot check it out without it.
                 git -C /tmp/neoipcr-src fetch -q origin pull/67/head
                 git -C /tmp/neoipcr-src checkout -q "$neoipcr_commit"
-                Rscript -e 'install.packages("/tmp/neoipcr-src", repos = "https://cloud.r-project.org", dependencies = c("Depends", "Imports", "LinkingTo"), lib = path.expand(Sys.getenv("R_LIBS_USER")), Ncpus = 4)'
+                lib="$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
+                Rscript -e 'dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION"); specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)), function(f) strsplit(dcf[1, f], ",")[[1]])); deps <- unique(regmatches(specs, regexpr("[A-Za-z][A-Za-z0-9.]*", specs))); install.packages(setdiff(deps, "R"), repos = "https://cloud.r-project.org", lib = commandArgs(TRUE)[1], Ncpus = 4)' "$lib"
+                R CMD INSTALL -l "$lib" /tmp/neoipcr-src
                 Rscript -e 'stopifnot(requireNamespace("neoipcr", quietly = TRUE))'
 
             - name: Run the reports' R helper tests
