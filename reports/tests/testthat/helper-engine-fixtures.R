@@ -44,7 +44,27 @@ fixture_agent_per_infection_typed <- function() {
       pooled_bsi = c(200, 100, 150, 100, 100, NA_real_, NA_real_),
       pooled_hap = c(100, 50, 100, 50, 60, NA_real_, NA_real_),
       pooled_nec = c(0, 0, 0, 0, 0, NA_real_, NA_real_),
-      pooled_ssi = c(75, 60, 80, 50, 50, NA_real_, NA_real_))
+      pooled_ssi = c(75, 60, 80, 50, 50, NA_real_, NA_real_),
+      # The engine always returns the order-statistic interval beside each
+      # quartile (`API-DESIGN.md` §13.8); the two rows with no quartile
+      # (`quartile_departments` 0) carry none, so their bounds stand NA and
+      # the table leaves the cell bare.
+      q1_ci_lower = c(80, 62, 82, 32, 33, NA_real_, NA_real_),
+      q1_ci_upper = c(98, 94, 99, 66, 68, NA_real_, NA_real_),
+      q2_ci_lower = c(104, 84, 96, 42, 55, NA_real_, NA_real_),
+      q2_ci_upper = c(132, 114, 122, 78, 92, NA_real_, NA_real_),
+      q3_ci_lower = c(122, 112, 114, 70, 72, NA_real_, NA_real_),
+      q3_ci_upper = c(155, 146, 144, 105, 108, NA_real_, NA_real_),
+      # Beside each type's share the engine returns its exact interval, whose
+      # limits never open; the two rows the type does not reach stand NA.
+      ci_lower_bsi = c(150, 62, 108, 60, 62, NA_real_, NA_real_),
+      ci_upper_bsi = c(255, 148, 200, 145, 148, NA_real_, NA_real_),
+      ci_lower_hap = c(62, 22, 65, 22, 28, NA_real_, NA_real_),
+      ci_upper_hap = c(148, 92, 145, 92, 105, NA_real_, NA_real_),
+      ci_lower_nec = c(0, 0, 0, 0, 0, NA_real_, NA_real_),
+      ci_upper_nec = c(34, 30, 25, 30, 40, NA_real_, NA_real_),
+      ci_lower_ssi = c(42, 30, 50, 25, 26, NA_real_, NA_real_),
+      ci_upper_ssi = c(95, 85, 98, 78, 76, NA_real_, NA_real_))
 }
 
 # The per-agent table as the Partner Report's join hands it over when the

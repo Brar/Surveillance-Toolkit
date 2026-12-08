@@ -73,6 +73,26 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   has_pooled_ci <- !is.null(pooled_ref) && !is.null(ci_lower_ref) && !is.null(ci_upper_ref)
   has_own_ci <- !is.null(ci_lower_own) && !is.null(ci_upper_own)
 
+  # The engine's flags beside the reference's pooled figure, as the caller's
+  # benchmark join hands them over with the `_ref` suffix. A caller without
+  # these columns — no stored flag to read — keeps the interval and magnitude
+  # gates alone.
+  flag_column <- function(name) {
+    if (name %in% col_names) table_data[[name]] else
+      rep(FALSE, nrow(table_data))
+  }
+  no_interval_ref <- flag_column("no_interval_ref")
+  df_low_ref <- flag_column("df_low_ref")
+  sparse_data_ref <- flag_column("sparse_data_ref")
+  pooled_flagged <- function(i) {
+    # TRUE and an unreadable flag both suppress: a pooled figure that is
+    # uncertain in its width, or whose uncertainty no caller can even show,
+    # cannot carry an extreme-deviation verdict.
+    !identical(no_interval_ref[i], FALSE) ||
+      !identical(df_low_ref[i], FALSE) ||
+      !identical(sparse_data_ref[i], FALSE)
+  }
+
   # Classify states (check order matters)
   states <- character(length(identifiers))
   for (i in seq_along(identifiers)) {
@@ -80,15 +100,20 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     if (is.na(own)) {
       states[i] <- "na"
     } else if (is.na(q1[i]) || is.na(q3[i])) {
-      # Quartiles suppressed — check if CIs indicate extreme deviation.
-      # Triple gate: non-overlapping CIs, magnitude > 10×, pooled CI
-      # narrow enough to be meaningful.
+      # Quartiles suppressed — check if the intervals indicate extreme
+      # deviation: the two intervals must not overlap and the deviation must
+      # exceed ten times. That the pooled interval can carry the verdict is
+      # said by the engine's flags on the row, not by the width of the
+      # interval: a design-effect interval is legitimately wide where few
+      # departments enter the row, while a pooled figure without an interval,
+      # one resting on fewer than 8 degrees of freedom, and one flagged as
+      # sparse cannot carry it.
       if (has_pooled_ci && !is.na(pooled_ref[i]) &&
           !is.na(ci_lower_ref[i]) && !is.na(ci_upper_ref[i]) &&
-          pooled_ref[i] > 0) {
-        # Gate 1: CI non-overlap test. When the department CI is available,
-        # require that the two CIs don't overlap at all. Fall back to
-        # point-vs-CI when department CI is unavailable.
+          pooled_ref[i] > 0 && !pooled_flagged(i)) {
+        # Non-overlap test. When the department's interval is available,
+        # require that the two intervals do not overlap at all. Fall back to
+        # point-vs-interval when it is unavailable.
         if (has_own_ci && !is.na(ci_lower_own[i]) && !is.na(ci_upper_own[i])) {
           outside_ci <- ci_upper_own[i] < ci_lower_ref[i] ||
                         ci_lower_own[i] > ci_upper_ref[i]
@@ -97,9 +122,7 @@ classify_metrics <- function(table_data, identifier_col = NULL,
         }
         magnitude <- own / pooled_ref[i]
         extreme_magnitude <- magnitude > 10 || magnitude < 0.1
-        ci_width_ratio <- (ci_upper_ref[i] - ci_lower_ref[i]) / pooled_ref[i]
-        narrow_enough <- ci_width_ratio < 2.0
-        if (outside_ci && extreme_magnitude && narrow_enough) {
+        if (outside_ci && extreme_magnitude) {
           states[i] <- if (own > pooled_ref[i]) "extreme_above_pooled"
                        else "extreme_below_pooled"
         } else {
