@@ -9,7 +9,7 @@
 
 .DESCRIPTION
     No CI job renders a report, so the code between the string resources and the rendered text is
-    exercised nowhere else. Nine parts:
+    exercised nowhere else. Ten parts:
 
     - The YAML handlers every string resource is read with (string_resource_handlers() in
       reports/common/helpers.R). A translated label such as Yes reaches the catalogue unquoted, and
@@ -23,7 +23,10 @@
       the choice among a rule's sentences, the rule number each problem starts with and the label of
       a problem a warning found, and the escaping
       that keeps a typed value as typed while a translated label takes the typography of the sentence
-      around it. Where Pandoc is installed, a test also has Pandoc read a finding's Markdown.
+      around it. That part also pins the four surgical warnings: the sentences, the summaries the
+      header list shows, the routing of all four to the one problem detail that explains them, and
+      that detail's note that all four are warnings, the terms it introduces, and its pointers to the
+      solutions. Where Pandoc is installed, a test also has Pandoc read a finding's Markdown.
     - The Validation Report's validation-exception list (reports/common/helpers.R): how its state is
       derived from the parameters, given a stand-in for neoipcr's reader; the upload time it reads; the
       header entry for each state; the hint on requesting an exception with its e-mail link; and the
@@ -35,7 +38,8 @@
       authenticates, a test that needs no R.
     - The check that holds the Validation Report's rule sentences to the rules neoipcr defines, in
       both directions (check_validation_rule_texts() in reports/common/helpers.R), given the rule
-      ids.
+      ids, and the guard that the detail routing table holds a row for every rule the resources
+      carry sentences for.
     - The rows of the reconciliation summary table in the Partner and Reference Reports
       (reconciliation_summary_rows() in reports/common/helpers.R, which the gt formatter wraps): a
       label per reconciliation id and a fallback for an id without one, the record kinds, when the
@@ -51,6 +55,18 @@
       warnings, with the note on data built before warnings were counted apart. The metadata job's R
       carries gt, so this part runs on every push; where a local R has no gt it skips, and the parts
       above need no gt.
+    - The Validation Report's day-of-onset sentences and the two problem details they cite and the
+      solution one of them sends the reader to: that the stay rules name no admission type and keep
+      the third-day boundary in the one sentence the header and the NeoIPC app show, that the
+      first-three-days-of-life sentences name the admission form as where their day comes from, that
+      the stay detail names whose cut-off the report applies to every admission and credits the
+      Protocol with no exception to it, that the early-onset detail states the Protocol's own
+      72-hour boundary and the days of life the report flags as its reading of it, counts from the
+      admission rather than reading the stored day, confines the derivation to the admissions which
+      record a day of life, offers no advice to correct that value for any other stay, and promises
+      no module this repository's metadata does not carry, that the placeholder comments of all six
+      rules state the range of the derived day, and that the solution for the day of life at
+      admission leads through both the value the platform sets and the one the team records.
 
     The report's other setup checks call neoipcr, which no CI runner installs, and are not covered here.
 
@@ -228,6 +244,561 @@ cat(problem_text(62L, context, sR))
         Invoke-ValidationReportSnippet $body |
             Should -Match ('^\* Rule 62: The antibiotic substance J99XX99 is recorded in more than one entry, ' +
                 'and its entries together record more days \(7\) than the total antibiotic days \(5\)\.')
+    }
+
+    It 'renders rule 63''s sentence, naming the substance and both day counts' {
+        $body = @'
+context <- tibble::tibble(substance_code = "J01CA04", substance = "Amoxicillin",
+  substance_days = 25L, patient_days = 20L)
+cat(problem_text(63L, context, sR))
+'@
+        $expected = '^\* Rule 63: The antibiotic substance Amoxicillin is recorded in more than one ' +
+            'entry, and its entries together record more days \(25\) than the patient days \(20\)\. ' +
+            'Separate treatment courses cannot add up to more than the patient days either, since a ' +
+            'substance day is an antibiotic day and an antibiotic day is a patient day, so either a ' +
+            'course was entered twice, an entry records too many days, or the patient days are too ' +
+            'few\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 63''s sentence, with the stored code where the substance has no name' {
+        $body = @'
+context <- tibble::tibble(substance_code = "J99XX99", substance = NA_character_,
+  substance_days = 25L, patient_days = 20L)
+cat(problem_text(63L, context, sR))
+'@
+        Invoke-ValidationReportSnippet $body |
+            Should -Match ('^\* Rule 63: The antibiotic substance J99XX99 is recorded in more than one ' +
+                'entry, and its entries together record more days \(25\) than the patient days \(20\)\.')
+    }
+
+    It 'renders rule 73''s warning sentence, which carries no context' {
+        $body = @'
+context <- tibble::tibble(.rows = 1L)
+cat(problem_text(73L, context, sR, warning_rule_ids = c(1L, 73L)))
+'@
+        $expected = '^\* Rule 73 \(warning\): The patient record holds no birth weight although a ' +
+            'gestational age is recorded\. Without a birth weight the patient falls outside the ' +
+            'reports that group by birth weight\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 66''s sentence, naming the tract-opening code' {
+        $body = @'
+context <- tibble::tibble(wound_class = "1", procedure_code = "KMA.DB.BB")
+cat(problem_text(66L, context, sR))
+'@
+        # The interpolated code reaches the report's markdown with its dots escaped.
+        $expected = '^\* Rule 66: The surgical procedure is recorded with wound class I, although one of ' +
+            "its codes opens a tract \('KMA\\\.DB\\\.BB'\)\. The NeoIPC Surveillance Protocol rules an " +
+            'operation that opens a tract out of class I, and the full wound criteria decide how ' +
+            'high its class reaches, so either the wound class is recorded too low or the codes do ' +
+            'not describe the operation that was done\. See @sec-problem-details-38\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 67''s sentence, naming the approach code' {
+        $body = @'
+context <- tibble::tibble(procedure_code = "KMA.PB.AA")
+cat(problem_text(67L, context, sR))
+'@
+        $expected = "^\* Rule 67: The surgical procedure is placed by its approach codes alone " +
+            "\('KMA\\\.PB\\\.AA'\)\. The code names the road taken \(a laparoscopy, a thoracotomy, or a " +
+            'craniotomy\), and no other code of the procedure places an operation in a group, so the ' +
+            'operation itself may have been left out of the codes\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 68''s sentence, naming the code NeoIPC cannot group' {
+        $body = @'
+context <- tibble::tibble(procedure_code = "KMA.FA.AA")
+cat(problem_text(68L, context, sR))
+'@
+        $expected = '^\* Rule 68: The surgical procedure holds a code NeoIPC cannot group from the ' +
+            "procedure's codes \('KMA\\\.FA\\\.AA'\): no procedure group places it, NeoIPC has asked " +
+            'the partners what the code means, or its group depends on the procedure''s other ' +
+            'codes or on what was done\. The report asks what the form describes\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 69''s sentence, and its wording for a missing description' {
+        $body = @'
+context <- tibble::tibble(procedure_description = "Open appendectomy", procedure_code = "KMA.JB.AE")
+cat(problem_text(69L, context, sR), "\n", sep = "")
+context <- tibble::tibble(procedure_description = NA_character_, procedure_code = "KMA.JB.AE")
+cat(problem_text(69L, context, sR))
+'@
+        $entered, $missing = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $entered | Should -Match ("^\* Rule 69: The surgical procedure \('Open appendectomy'\) carries a " +
+            "percutaneous abdominal drainage \('KMA\\\.JB\\\.AE'\), which is no surgical procedure, so the " +
+            'report asks what the form describes beside it: an open drainage coded percutaneous belongs ' +
+            'among the abdominal procedures and should carry their codes, while a true percutaneous ' +
+            'drainage is no procedure and should not stand on the surgical procedure form\.')
+        $missing | Should -Match "^\* Rule 69: The surgical procedure \('not available'\)"
+    }
+
+    It 'renders rule 64''s sentence about the record''s department' {
+        $body = @'
+context <- tibble::tibble(event_department_key = 42L, enrollment_department_key = 17L)
+cat(problem_text(64L, context, sR))
+'@
+        # The department keys are internal integers the report never shows, so the sentence names
+        # no department; the report files each finding under its record's own department.
+        $expected = '^\* Rule 64: The event is recorded under a department other than the one its ' +
+            'stay stands under\. The analyses count an infection and its days for the department of ' +
+            'the stay wherever the record was recorded, so what the message reports is a record the ' +
+            'team wants to look at, not one the analyses misread, and it asks which side of the ' +
+            'pair carries the wrong department\. See @sec-problem-details-40\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 65''s sentence about the record''s department' {
+        $body = @'
+context <- tibble::tibble(department_key = 42L, enrollment_department_key = c(17L, 44L))
+cat(problem_text(65L, context, sR))
+'@
+        # The context holds one row per stay; the sentence reads it no deeper, as it names nothing.
+        $expected = '^\* Rule 65: The patient record stands under a department none of the ' +
+            'patient''s stays stands under\. The analyses count each stay, and what it contributes, ' +
+            'for the department of that stay, so what this message reports is a record the team ' +
+            'wants to look at, not one the analyses misread; where the patient moved between ' +
+            'departments and the record stands under the department of one of its stays, nothing ' +
+            'is reported\. See @sec-problem-details-40\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 70''s sentence, naming another procedure that holds the infection' {
+        $body = @'
+context <- tibble::tibble(procedure_description = "Revision of hip replacement", procedure_code = "ZFZ.GZ.AA")
+cat(problem_text(70L, context, sR, warning_rule_ids = 70L:72L))
+'@
+        $expected = '^\* Rule 70 \(warning\): Another surgical procedure \(''Revision of hip replacement''\) ' +
+            'with its code ''ZFZ\\\.GZ\\\.AA'' holds this surgical site infection in its follow-up window ' +
+            'beside the one the infection is attributed to, and the record cannot tell which of the ' +
+            'operations opened the infected site\. See @sec-problem-details-41\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 71''s sentence, naming one of the procedures of the shared date' {
+        $body = @'
+context <- tibble::tibble(procedure_description = "Laparoscopic cholecystectomy", procedure_code = "KND.JB.AA")
+cat(problem_text(71L, context, sR, warning_rule_ids = 70L:72L))
+'@
+        $expected = '^\* Rule 71 \(warning\): Two or more of the patient''s surgical procedures of one date ' +
+            'hold this surgical site infection in their follow-up windows, so the surgical site infection ' +
+            'rate counts it once; one of them is the procedure \(''Laparoscopic cholecystectomy''\) with its ' +
+            'code ''KND\\\.JB\\\.AA'', and the record cannot tell which of the operations opened the infected ' +
+            'site\. See @sec-problem-details-41\.'
+        Invoke-ValidationReportSnippet $body | Should -Match $expected
+    }
+
+    It 'renders rule 72''s sentence, and its wording for a missing description and code' {
+        $body = @'
+context <- tibble::tibble(procedure_description = "Percutaneous drainage of abdomen", procedure_code = "JHJ.FC.BA")
+cat(problem_text(72L, context, sR, warning_rule_ids = 70L:72L), "\n", sep = "")
+context <- tibble::tibble(procedure_description = NA_character_, procedure_code = "JHJ.FC.BA")
+cat(problem_text(72L, context, sR, warning_rule_ids = 70L:72L), "\n", sep = "")
+context <- tibble::tibble(procedure_description = NA_character_, procedure_code = NA_character_)
+cat(problem_text(72L, context, sR, warning_rule_ids = 70L:72L))
+'@
+        $entered, $missing, $codeless = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $expected = '^\* Rule 72 \(warning\): A surgical procedure form \(''Percutaneous drainage of abdomen''\) ' +
+            'with its code ''JHJ\\\.FC\\\.BA'' holds this surgical site infection in its follow-up window, ' +
+            'but no surgical procedure the report can attribute the infection to takes it: no procedure ' +
+            'group places the operation the form describes; a recorded revision closed the window of the ' +
+            'operation the form describes before the infection''s date; a procedure that no procedure ' +
+            'group places, dated on or after the most recent procedure whose window holds the infection, ' +
+            'has voided the attribution; the form describes no surgical procedure at all; ' +
+            'or the operation took place on the patient''s death date, which takes only the infection ' +
+            'recorded as present at that surgery, so the surgical site infection rate leaves the ' +
+            'infection out while every other count keeps it\. See @sec-problem-details-41\.'
+        $entered | Should -Match $expected
+        $missing | Should -Match "^\* Rule 72 \(warning\): A surgical procedure form \('not available'\) with its code"
+        $codeless | Should -Match (
+            "^\* Rule 72 \(warning\): A surgical procedure form \('not available'\) with its code " +
+            "'not available' holds this surgical site infection") -Because (
+            'a form without any code reaches this message as readily as one with it, and the sentence ' +
+            'has to read with the wording for a missing value in the code place too')
+    }
+
+    It 'summarizes the four surgical warnings for the header list' {
+        $body = @'
+cat(sR$problems[["66"]]$summary, sR$problems[["67"]]$summary, sR$problems[["68"]]$summary,
+    sR$problems[["69"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'A surgical procedure is recorded with wound class I although one of its codes opens a tract.')
+        $summaries[1] | Should -BeExactly (
+            'A surgical procedure is placed by its approach codes alone, with no code placing the operation done through them.')
+        $summaries[2] | Should -BeExactly (
+            'A surgical procedure holds a code NeoIPC cannot group from the procedure''s codes.')
+        $summaries[3] | Should -BeExactly (
+            'A surgical procedure carries a percutaneous abdominal drainage, which is no surgical procedure.')
+    }
+
+    It 'routes the four surgical warnings to their problem detail' {
+        $body = @'
+cat(vapply(66L:69L, problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '38|38|38|38'
+    }
+
+    It 'summarizes rules 63 and 73 for the header list' {
+        $body = @'
+cat(sR$problems[["63"]]$summary, sR$problems[["73"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'The entries of one antibiotic substance together record more days than the patient days.')
+        $summaries[1] | Should -BeExactly (
+            'A patient record holds no birth weight although its gestational age is recorded.')
+    }
+
+    It 'summarizes the two department warnings for the header list' {
+        $body = @'
+cat(sR$problems[["64"]]$summary, sR$problems[["65"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'An event is recorded under a department other than the one its stay stands under.')
+        $summaries[1] | Should -BeExactly (
+            'A patient record stands under a department none of the patient''s stays stands under.')
+    }
+
+    It 'summarizes the three attribution warnings for the header list' {
+        $body = @'
+cat(sR$problems[["70"]]$summary, sR$problems[["71"]]$summary, sR$problems[["72"]]$summary, sep = "\n")
+'@
+        $summaries = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $summaries[0] | Should -BeExactly (
+            'A second surgical procedure holds a surgical site infection in its follow-up window beside ' +
+            'the one the infection is attributed to, so the record cannot say which operation opened the ' +
+            'infected site.')
+        $summaries[1] | Should -BeExactly (
+            'Two or more surgical procedures of one date hold a surgical site infection in their ' +
+            'follow-up windows together, so the surgical site infection rate counts it once.')
+        $summaries[2] | Should -BeExactly (
+            'A surgical procedure form holds a surgical site infection in its follow-up window although ' +
+            'no surgical procedure takes it.')
+    }
+
+    It 'routes the two department warnings to their problem detail' {
+        $body = @'
+cat(vapply(c(64L, 65L), problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '40|40'
+    }
+
+    It 'routes the three attribution warnings to their problem detail' {
+        $body = @'
+cat(vapply(70L:72L, problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '41|41|41'
+    }
+
+    It 'routes the attribution warnings to the surgical forms'' solutions' {
+        # Detail 41 sends the team to the surgery forms like detail 38: correct the record, reopen
+        # for editing, complete again, delete a form that is no procedure — the same set.
+        $body = @'
+cat(identical(problem_detail_info$usedSolutions[[which(problem_detail_info$id == 41L)]],
+              c(15L, 9L, 8L, 12L)))
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly 'TRUE'
+    }
+
+    It 'summarizes rule 54''s pair with both rules that supplant it' {
+        $body = @'
+cat(sR$problems[["54"]]$summary)
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly (
+            'The same antibiotic substance is recorded in two substance entries; where its entries ' +
+            'together record more days than the total antibiotic days or the patient days, rule 62 ' +
+            'or 63 reports them instead.')
+    }
+
+    It 'routes rules 63 and 73 to their problem details' {
+        $body = @'
+cat(vapply(c(63L, 73L), problem_primary_detail, integer(1)), sep = "|")
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39'
+    }
+
+    It 'includes the patient days detail wherever the substance entries detail appears' {
+        # Problem detail 30 links to problem detail 10, which the report only prints when a
+        # finding's usedDetails name it; every problem drawing on detail 30 has to name it too.
+        $body = @'
+hit <- vapply(problem_info$usedDetails, function(d) 30L %in% d, logical(1))
+cat(all(vapply(problem_info$usedDetails[hit], function(d) 10L %in% d, logical(1))))
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly 'TRUE'
+    }
+
+    It 'carries problem detail 38 for the surgical warnings' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0038.Rmd') -Raw
+        $detail | Should -Match (
+            '### The Codes of a Surgical Procedure Leave a Question Open \{#sec-problem-details-38\}')
+        $detail | Should -Match (
+            'NeoIPC Surveillance groups a surgical procedure by the codes of the International ' +
+            'Classification of Health Interventions \(ICHI\) recorded on its surgical procedure form:')
+        $detail | Should -Match (
+            'All four are warnings: the patient record stays in the analyses, ' +
+            'and the message asks the team to look at the form\.')
+        $detail | Should -Match (
+            'The NeoIPC Surveillance Protocol rules an operation that opens a tract out of class I, ' +
+            'and the full wound criteria decide whether it is class II, III, or IV')
+        $detail | Should -Match (
+            'no procedure group places it, NeoIPC has asked the partners what the code means, ' +
+            'or its group depends on the procedure''s other codes or on what was done')
+        $detail | Should -Match (
+            'What is open is NeoIPC''s grouping of the code, not the code''s ICHI classification')
+        $detail | Should -Match (
+            'the codes name a laparoscopy, a thoracotomy, or a craniotomy')
+        $detail | Should -Match (
+            'see @sec-solution-15\), reopen it for editing if it is complete \(see @sec-solution-9\) ' +
+            'and check the wound class and the codes against the operation that was done')
+        $detail | Should -Match (
+            'Correct a recording error where you find one; where the record is correct after all, ' +
+            'tell the NeoIPC Surveillance support team what was done\.')
+        $detail | Should -Match (
+            'If you reopened the form, complete it again after the correction \(see @sec-solution-8\)\.')
+        $detail | Should -Match (
+            'If the form does not describe a surgical procedure at all, delete it \(see @sec-solution-12\)\.')
+    }
+
+    It 'carries problem detail 39 for the missing birth weight' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0039.Rmd') -Raw
+        $detail | Should -Match (
+            '### The Patient Record Lacks the Birth Weight \{#sec-problem-details-39\}')
+        $detail | Should -Match (
+            'falls outside every birth-weight range and is missing from the reports of those ' +
+            'ranges, while the overall report and the reports of the gestational-age groups keep ' +
+            'the patient')
+        $detail | Should -Match (
+            'The registration form of a site outside the NeoDeco trial requires a birth weight only ' +
+            'where the gestational age is missing')
+        $detail | Should -Match (
+            'at a trial site the birth weight is required, and a record that lacks one reached the ' +
+            'dataset around the form')
+        $detail | Should -Match (
+            'see @sec-solution-1\) and edit its profile \(see @sec-solution-17\)')
+        $detail | Should -Match (
+            'the patient stays in the surveillance')
+    }
+
+    It 'names the immediately-after-birth weight in the missing-birth-weight detail' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0039.Rmd') -Raw
+        $detail | Should -Match (
+            'enter the infant''s weight immediately after birth, for instance from the birth ' +
+            'register or the delivery or transfer records')
+        $detail | Should -Match (
+            'where that weight is unknown, the NeoIPC Surveillance Protocol lets the treating ' +
+            'physician estimate the birth weight')
+        $detail | Should -Not -Match 'first measurement' -Because (
+            'the first weight taken in the department can be a later one, which the Protocol''s ' +
+            'definition of the birth weight excludes')
+    }
+
+    It 'carries problem detail 40 for the department warnings' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0040.Rmd') -Raw
+        $detail | Should -Match (
+            '### A Record Stands Under a Department Other Than Its Stay''s \{#sec-problem-details-40\}')
+        $detail | Should -Match (
+            'counts an infection, and its days, for the department of its stay wherever the ' +
+            'record was recorded')
+        $detail | Should -Match (
+            'Both are warnings: nothing is removed from the analyses, the figures already stand ' +
+            'under the department of the stay, and the message asks the team to look at where the ' +
+            'record sits\.')
+        $detail | Should -Match (
+            'Either the event was recorded under the wrong department or the enrolment itself ' +
+            'stands under the wrong one')
+        $detail | Should -Match (
+            'a record standing under the department of any one of the patient''s stays is left ' +
+            'alone; what is reported is a record that no stay of the patient can explain')
+        $detail | Should -Match (
+            'tell the NeoIPC Surveillance support team which department is the right one, so the ' +
+            'record can be placed under it\.')
+    }
+
+    It 'carries problem detail 41 for the attribution warnings' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0041.Rmd') -Raw
+        $detail | Should -Match (
+            '### The Record Cannot Say Which Operation Opened the Infected Site \{#sec-problem-details-41\}')
+        $detail | Should -Match (
+            'attributes each surgical site infection by date to the most recent surgical procedure of ' +
+            'the patient''s record whose follow-up window holds the infection''s date')
+        $detail | Should -Match (
+            'an infection whose type the form does not record') -Because (
+            'the 90-day window after an implant holds an infection of an unrecorded type as well')
+        $detail | Should -Match (
+            'A procedure recorded as a revision closes the windows of the procedures before it, its own ' +
+            'date included in every window it closes') -Because (
+            'a revision can leave an infection held by no open window although every form reads right, ' +
+            'and an infection on the revision''s own date is still held by the earlier window')
+        $detail | Should -Match (
+            'opens a window of its own if a procedure group places it') -Because (
+            'a revision no procedure group places closes windows without opening one')
+        $detail | Should -Match (
+            'All three are warnings: no record is removed and the figures stand as they are calculated')
+        $detail | Should -Match (
+            'Rule 70 reports a surgical site infection') -Because (
+            'a reader who arrives from "Rule 70 (warning)" must find the paragraph that explains it')
+        $detail | Should -Match (
+            'Rule 71 reports a surgical site infection') -Because (
+            'every rule''s paragraph opens with its number, not only two of the three')
+        $detail | Should -Match (
+            'The rate counts the infection only under the most recent procedure whose window holds it') -Because (
+            'rule 70 reports one window holding the infection beside another, so the rate''s single ' +
+            'placement must not read as the only window holding it')
+        $detail | Should -Not -Match 'window holds it alone' -Because (
+            '"holds it alone" describes a window no other window shares, which rule 70 reports the ' +
+            'opposite of')
+        $detail | Should -Match (
+            'the record cannot tell which of the operations opened the infected site, which the ' +
+            'definition of an organ/space surgical site infection needs to know\.')
+        $detail | Should -Match (
+            'counts the infection once, in the row of the procedures'' group where they share a group ' +
+            'and otherwise in the overall row alone')
+        $detail | Should -Match (
+            'Rule 72 reports a surgical site infection')
+        $detail | Should -Match (
+            'a procedure that no procedure group places, dated on or after the most recent procedure ' +
+            'whose window holds the infection, has voided the attribution') -Because (
+            'the voiding procedure''s date stands against the most recent procedure whose window holds ' +
+            'the infection, which is what the message''s own terms name it by')
+        $detail | Should -Match (
+            'the form describes; a recorded revision closed') -Because (
+            'items that carry commas of their own are separated by semicolons, which the AMA Manual ' +
+            'requires where a series is not simple')
+        $detail | Should -Match (
+            'which takes only the infection recorded as present at that surgery') -Because (
+            'a procedure on the death date does take one infection, and it leaves the rate alone ' +
+            'silently')
+        $detail | Should -Match (
+            'whether the infection was recorded as present at that surgery') -Because (
+            'that item of the infection form is what the team checks when the form names a procedure ' +
+            'on the death date')
+        $detail | Should -Match (
+            'leaves the surgical site infection rate alone while every other count that holds surgical ' +
+            'site infections keeps it')
+        $detail | Should -Match (
+            'where the forms are right as recorded, the finding stands as a warning about what the ' +
+            'record cannot tell')
+        $detail | Should -Match (
+            'see @sec-solution-15\), reopen it for editing if it is complete \(see @sec-solution-9\)')
+        $detail | Should -Match (
+            'If you reopened a form, complete it again after the correction \(see @sec-solution-8\)\.')
+    }
+
+    It 'gives rule 49''s sentence the days between the two infections' {
+        $body = @'
+cat(sR$problems[["49"]]$description, sR$problems[["49"]]$summary, sep = "\n")
+'@
+        $description, $summary = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $description | Should -Match ('Between the infection dated \{occurredAt\} and the patient''s ' +
+            'last infection of the same type that stands as a new infection, dated ' +
+            '\{occurredAt_previous\}, lie fewer than the 14 days the NeoIPC Surveillance Protocol ' +
+            'requires between two such infections \(days between them: \{days_between\}\)\.') -Because (
+            'the walk measures the interval to the previous infection that is itself no repeat, and ' +
+            'the count in parentheses reads whatever it is, one day or none')
+        $description | Should -Not -Match '\{days_between\} days\)' -Because (
+            'the noun beside the number inside the parentheses prints as "1 days", where the ' +
+            'antibiotic rules set the bare count inside and the noun outside')
+        $description | Should -Not -Match 'is recorded after' -Because (
+            'two infections of one date carry no after, and the rule reports the unconfirmed one of ' +
+            'them, or the later-created of two alike')
+        $summary | Should -Match ('recorded again fewer than 14 days from the patient''s last infection ' +
+            'of the type that stood as a new one\.') -Because (
+            'two infections of one date leave no after in the summary either, which shows beside ' +
+            'the rule''s checkbox on its own')
+        $body = @'
+context <- tibble::tibble(occurredAt = as.Date("2024-01-16"),
+                          occurredAt_previous = as.Date("2024-01-15"), days_between = 1L)
+cat(problem_text(49L, context, sR), "\n", sep = "")
+context <- tibble::tibble(occurredAt = as.Date("2024-01-16"),
+                          occurredAt_previous = as.Date("2024-01-16"), days_between = 0L)
+cat(problem_text(49L, context, sR))
+'@
+        $oneDay, $noDay = (Invoke-ValidationReportSnippet $body) -split "`n"
+        $oneDay | Should -Match ('^\* Rule 49: Between the infection dated .+ and the patient''s last ' +
+            'infection of the same type that stands as a new infection, dated .+, lie fewer than the ' +
+            '14 days the NeoIPC Surveillance Protocol requires between two such infections ' +
+            '\(days between them: 1\)\. See @sec-problem-details-27\.') -Because (
+            'a one-day interval reads as one day, not as "1 days"')
+        $noDay | Should -Match '\* Rule 49: .+\(days between them: 0\)\. See @sec-problem-details-27\.' -Because (
+            'two infections of one date give the count 0, and the sentence says neither stands after ' +
+            'the other')
+    }
+
+    It 'writes the 14-day detail as the validation now walks the patient''s infections' {
+        $detail = Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0027.Rmd') -Raw
+        $detail | Should -Match (
+            'dated fewer than 14 days after that patient''s last infection of the same type that ' +
+            'itself stands as a new infection')
+        $detail | Should -Match 'the message names the one no microbiological test confirmed' -Because (
+            'infections of one date are ordered by confirmation, and the unconfirmed one fails')
+        $detail | Should -Match 'a form the message names opens no new interval'
+        $detail | Should -Match (
+            'opens no new interval: the next infection of the type is measured ' +
+            'against the same previous infection\.') -Because (
+            'the sentence opens with the rule so the reader learns the consequence first')
+        $detail | Should -Match 'a new infectious agent isolated in the same organ system' -Because (
+            'what causes an infection is an infectious agent, which may be neither a pathogen nor an ' +
+            'organism')
+        $detail | Should -Not -Match 'pathogen|organism' -Because (
+            'the report''s own term is infectious agent')
+        $detail | Should -Not -Match 'either may carry the message' -Because (
+            'a tie on the date is decided, not left to chance')
+    }
+
+    It 'says what the note on warnings holds now: warnings remove nothing, and not every error removes the patient' {
+        $note = Invoke-ValidationReportSnippet 'cat(sR$problems_warning_note)'
+        $note | Should -Match 'so the validation removes nothing because of it\.'
+        $note | Should -Match (
+            'on its own \(rules 19, 29, 30, 33, 34, 37, 38, and 49\), the validation') -Because (
+            'the labels beside the note print rule numbers, and the rules belong in parentheses, as ' +
+            'an appositive would read as the subject of the clause that follows')
+        $note | Should -Not -Match 'on its own, the messages of rules' -Because (
+            'the bare appositive reads as the subject of "the validation removes"')
+        $note | Should -Match 'while the patient record stays; the other messages remove the patient record itself\.' -Because (
+            'the errors that report an infection the analyses leave out on its own remove that ' +
+            'infection, not the patient')
+        $note | Should -Not -Match 'unlike the other problems'
+        $note | Should -Match (
+            'An enrolment that is still open stays out of the analyses until its surveillance has ' +
+            'ended, warning or not\.')
+    }
+
+    It 'takes the patient days into problem detail 30' {
+        $detail = (Get-Content -LiteralPath (
+            Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0030.Rmd') -Raw) -replace '\s+', ' '
+        $detail | Should -Match 'Five messages report a violation of these rules' -Because (
+            'rule 63 adds the sum of a substance''s entries above the patient days to the shapes ' +
+            'this detail explains, beside the sum above the total antibiotic days')
+        $detail | Should -Match (
+            'so their message is no warning: either a course was entered twice, an entry records too ' +
+            'many days, or the days they are judged against are too few')
+        $detail | Should -Match (
+            'the stored number can be too low even though every date on the form is right, and ' +
+            'another message reports such a number')
+        $detail | Should -Match (
+            'When the record also carries the message on the stored patient days, correct the ' +
+            'patient days first \(see @sec-problem-details-10\)')
+    }
+
+    It 'lists a problem detail for every rule whose sentences the resources carry' {
+        $body = @'
+missing <- setdiff(as.integer(names(sR$problems)), problem_info$id)
+cat(if (length(missing) == 0L) "ok" else paste("no detail for", paste(missing, collapse = ", ")))
+'@
+        Invoke-ValidationReportSnippet $body | Should -BeExactly 'ok'
     }
 
     It 'starts each problem with its rule number' {
@@ -769,7 +1340,10 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # check_validation_rule_texts() is given the rule ids, so it runs without neoipcr. Each case
         # prints `ok`, or the class of the error raised and its message, on a line of its own. The ids
         # given are the ones the English string resources carry sentences for, and each case changes
-        # one side.
+        # one side. The last four cases name rules by number whose sentences the resources must carry
+        # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, rules
+        # 63 and 73, the two department warnings, rules 64 and 65, and the three attribution warnings,
+        # rules 70 to 72, so that a resources file missing one of their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -789,7 +1363,9 @@ bare_text$problems[["7"]] <- "A sentence where the rule's templates and summary 
 no_same_days <- sR
 no_same_days$problems[["54"]]$description_same_days <- NULL
 cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids),
-    check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids), sep = "\n")
+    check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
+    check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))),
+    check(sR, union(ids, c(64L, 65L))), check(sR, union(ids, 70L:72L)), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -812,6 +1388,22 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
     ) {
         $lines[$Line] | Should -BeExactly ("neoipc_validation_rule_without_text`tThe string resources " +
             "carry no complete description and summary for validation rule(s) $Rule.")
+    }
+
+    It 'carries sentences for the four surgical warnings, rules 66 to 69' {
+        $lines[7] | Should -BeExactly 'ok'
+    }
+
+    It 'carries sentences for rules 63 and 73' {
+        $lines[8] | Should -BeExactly 'ok'
+    }
+
+    It 'carries sentences for the two department warnings, rules 64 and 65' {
+        $lines[9] | Should -BeExactly 'ok'
+    }
+
+    It 'carries sentences for the three attribution warnings, rules 70 to 72' {
+        $lines[10] | Should -BeExactly 'ok'
     }
 }
 
@@ -1217,5 +1809,154 @@ cat(identical(notes_on(mixed, "removed_1"), absent),
     sep = "|")
 '@
         Invoke-SummaryTableSnippet $body | Should -BeExactly 'TRUE|TRUE|TRUE'
+    }
+}
+
+Describe 'The Validation Report''s day-of-onset texts' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
+
+    BeforeAll {
+        # The sentences of the six onset rules, each prefixed with its rule id and the kind of sentence,
+        # the groups separated by a marker. The stay rules (30, 34, and 38) judge every admission and
+        # derive the day of the stay from the dates; the early-onset rules (29, 33, and 37) derive the
+        # day of life and never read the one stored on the infection form. No Rscript run is free, so
+        # one run prints all twelve sentences; the marker separates them because a run's line breaks
+        # reach the caller as whatever the platform writes.
+        $body = @'
+for (id in c("29", "33", "37")) {
+  cat(id, "D", sR$problems[[id]]$description, "%%@%%", sep = "\t")
+  cat(id, "S", sR$problems[[id]]$summary, "%%@%%", sep = "\t")
+}
+for (id in c("30", "34", "38")) {
+  cat(id, "D", sR$problems[[id]]$description, "%%@%%", sep = "\t")
+  cat(id, "S", sR$problems[[id]]$summary, "%%@%%", sep = "\t")
+}
+'@
+        $sentences = @{}
+        foreach ($chunk in ((Invoke-ValidationReportSnippet $body) -split '%%@%%')) {
+            $parts = ($chunk.Trim()) -split "`t", 3
+            if ($parts.Count -eq 3) {
+                $sentences["$($parts[0])$($parts[1])"] = ($parts[2] -replace '\s+', ' ').Trim()
+            }
+        }
+    }
+
+    It 'states the stay rule for every admission, naming no admission type: <Rule>' -ForEach @(
+        @{ Rule = '30'; Text = 'the sepsis rule' }
+        @{ Rule = '34'; Text = 'the pneumonia rule' }
+        @{ Rule = '38'; Text = 'the necrotizing enterocolitis rule' }
+    ) {
+        $text = $sentences["${Rule}D"]
+        $text | Should -Not -BeNullOrEmpty -Because 'the catalogue carries a sentence for the rule'
+        ($text -replace '\s+', ' ') | Should -Not -Match 'admitted|referr' -Because (
+            "$Text flags an infection before the third day of any stay, so its sentence has no reason " +
+            'to name an admission type or a referral, and naming one would narrow the rule')
+        $sentences["${Rule}S"] | Should -Match 'before the third day of the stay' -Because (
+            "$Text is the one sentence the report's header and the NeoIPC app show for the rule, and a " +
+            'summary naming another boundary would contradict the finding beside it')
+    }
+
+    It 'names where it takes the day of life, in each first-three-days-of-life sentence: <Rule>' -ForEach @(
+        @{ Rule = '29'; Text = 'the sepsis rule' }
+        @{ Rule = '33'; Text = 'the pneumonia rule' }
+        @{ Rule = '37'; Text = 'the necrotizing enterocolitis rule' }
+    ) {
+        $text = ($sentences["${Rule}D"] -replace '\s+', ' ')
+        $text | Should -Not -BeNullOrEmpty -Because 'the catalogue carries a sentence for the rule'
+        $text | Should -Match 'admission form' -Because (
+            "$Text judges a day of life the report derives rather than the one stored on the infection " +
+            'form, and the sentence has to say where it comes from')
+        $sentences["${Rule}S"] | Should -Match 'within the first three days of life' -Because (
+            "$Text is the one sentence the report's header and the NeoIPC app show for the rule, and a " +
+            'summary naming another boundary would contradict the finding beside it')
+    }
+
+    It 'states the stay rule for every admission in its problem detail' {
+        $detail = (Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0020.Rmd') -Raw) -replace '\s+', ' '
+        $detail | Should -Match 'The Infection Occurred Before the Third Day of the Stay' -Because (
+            'the heading names the stay and its third day as the boundary and no admission type, ' +
+            'the restriction the rule no longer carries')
+        $detail | Should -Match 'only where one of them was entered as the wrong date' -Because (
+            'the detail asks for a date correction only where a date really stands wrong, not as a ' +
+            'blanket instruction')
+        $detail | Should -Match 'before the third day of the stay — day 1 or day 2 of it' -Because (
+            'a whole day of the stay below 3 is day 1 or day 2, and the detail has to say which ' +
+            'days of the stay a finding in fact means')
+        $detail | Should -Match 'to every admission' -Because (
+            'the stay rule judges every admission, and the detail a finding cites has to say so')
+        $detail | Should -Match 'transferred or readmitted' -Because (
+            'the day-of-stay cut-off stands in the Protocol for a transferred or readmitted infant, ' +
+            'and the detail has to say whose cut-off the report applies to every admission')
+        $detail | Should -Not -Match 'Protocol''s own exception' -Because (
+            'the Protocol sets the exception for its 72-hour window after birth and states none for ' +
+            'the day-3 cut-off, so the detail may not credit one to it for the stay rule')
+        $detail | Should -Match 'exception the NeoIPC support team has accepted keeps a record out' -Because (
+            'the exception list is the report''s own mechanism for these rules, and the detail has to ' +
+            'say what an accepted exception does without attributing it to the Protocol')
+    }
+
+    It 'states the range of the derived day in each rule''s translator comment' {
+        # The placeholder comments are the translators' only notice of what values reach {dol} and
+        # {dos}: the rules judge a day of life of 1, 2, or 3 and a day of the stay of 1 or 2, and
+        # leave an infection dated before the stay's first day to rules 12 to 14, which report it
+        # where the enrolment carries its admission event. The comment wraps, so the file is
+        # collapsed before the ranges are counted.
+        $yaml = Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'content' '_sR.yaml') -Raw
+        $flat = ($yaml -replace '(?m)^\s*#\s*', ' ') -replace '\s+', ' '
+        $dol = [regex]::Matches($flat, '\{dol\}[^.]*?a whole number from 1 to 3, the day of birth being day 1\.')
+        $dos = [regex]::Matches($flat, '\{dos\}[^.]*?a whole number 1 or 2, the day of admission being day 1\.')
+        $dol.Count | Should -Be 3 -Because (
+            'rules 29, 33, and 37 each derive a day of life the report flags on days 1 to 3, and no ' +
+            'other rule shows a {dol} that is derived')
+        $dos.Count | Should -Be 3 -Because (
+            'rules 30, 34, and 38 each derive a day of the stay before its third day, and no other ' +
+            'rule shows a {dos} that is derived')
+    }
+
+    It 'leads through a wrong recorded day of life at admission for a transfer or readmission too' {
+        $solution = (Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_solution_0018.Rmd') -Raw) -replace '\s+', ' '
+        $solution | Should -Match 'transferred or readmitted after the day of birth' -Because (
+            'problem detail 19 sends a reader whose admission form records the day of life there, ' +
+            'which is the admission type 3 case, to this solution, and a type-2 infant on the day ' +
+            'of birth is the case the platform itself sets to day 1')
+        $solution | Should -Match 'a value the team records' -Because (
+            'the platform sets day 1 only for the other admission types, so the solution has to say ' +
+            'this value is corrected by recording it, not by reopening for the platform to set it')
+        $solution | Should -Match 'need the same treatment as above' -Because (
+            'a wrong recorded day of life reaches the derived day wherever that day is used, so the ' +
+            'solution has to send the reader through the infection and procedure forms as well')
+    }
+
+    It 'states the early-onset detail in the Protocol''s own terms and its own derivation' {
+        $detail = (Get-Content -LiteralPath (Join-Path $repoRoot 'reports' 'Validation-Report' 'en' '_problem_detail_0019.Rmd') -Raw) -replace '\s+', ' '
+        $detail | Should -Match 'read as an entry error' -Because (
+            'an early-onset finding is a notice that the surveillance does not count the infection, ' +
+            'not a claim of an entry error, and the detail opens by saying so')
+        $detail | Should -Match 'within 72 hours after birth' -Because (
+            'the Protocol sets the early-onset boundary as a 72-hour window after birth, which the ' +
+            'day-of-life filter only approximates')
+        $detail | Should -Match 'distorts their own statistics and the reference data' -Because (
+            'the detail has to say why recording early-onset infections matters beyond the finding ' +
+            'itself: the department''s statistics and the reference data both take the distortion')
+        $detail | Should -Match 'only where one of them was entered as the wrong date' -Because (
+            'the detail asks for a date correction only where a date really stands wrong, not as a ' +
+            'blanket instruction')
+        $detail | Should -Match 'flags an infection on a day of life of 1, 2, or 3, the day of birth being day 1' -Because (
+            'the Protocol speaks in hours and the rules flag whole days, and the reader has to be ' +
+            'told which days of life a finding in fact means')
+        $detail | Should -Not -Match 'early-onset infection module' -Because (
+            'this repository''s metadata carries one program with no early-onset stage, so the ' +
+            'detail may not offer its readers a module they cannot opt into')
+        $detail | Should -Match 'counts the days from the admission in the enrolment to the date of the infection' -Because (
+            'the detail has to tell the partner how the report arrives at the day of life it judged, ' +
+            'that it counts from the admission date in the enrolment rather than reading the stored ' +
+            'day, and whose admission date moves the day when the two disagree')
+        $detail | Should -Match 'records as a transfer or readmission after the day of birth' -Because (
+            'only such an admission contributes a recorded day of life to the derivation')
+        $detail | Should -Not -Match 'if[^.]*wrong[^.]*correct it' -Because (
+            'correcting the admission form''s recorded day of life changes the derived day only for the ' +
+            'admissions that record one, and unqualified advice sends a partner to edit a value that ' +
+            'settles nothing for any other stay')
+        $detail | Should -Not -Match 'We have planned|will in any case be done' -Because (
+            'checked-in prose describes what is, not what the project intends to offer')
     }
 }
