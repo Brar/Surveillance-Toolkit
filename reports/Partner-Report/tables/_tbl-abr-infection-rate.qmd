@@ -237,7 +237,7 @@ if (!is.null(tbl_data) &&
           if (ia_engine) sR$`tbl-abr-infection-rate`$rate_numerator_engine else
             sR$`tbl-abr-infection-rate`$`rate_numerator`,
           "}}{\\text{",
-          if (ia_engine) sR$`tbl-abr-infection-rate`$rate_denominator_engine else
+          if (ia_engine) sR$patient_days else
             sR$`tbl-abr-infection-rate`$`rate_denominator`,
           "}} \\times ",
           format_integer(if (ia_engine) 1000 else 100),
@@ -409,6 +409,26 @@ if (!is.null(tbl_data) &&
           source_note = sR$residual_above_genus_footnote)
   }
 
+  # The reference's contributors beneath the table, as the dataset carries
+  # them for this slot; a render without one prints none. The table's
+  # quartiles stand on its patient-days, its rates' denominator; the rows'
+  # counts reach the clause under the labels this table prints, matched to
+  # the stored rows by their keys; a stored row no printed row shows enters
+  # no count.
+  ia_ref <- reference_data[[ia_slot]]
+  ia_row_labels <- if (is.null(ia_ref)) NULL else {
+    ia_key <- if ("node_id" %in% names(ia_ref)) "node_id" else "group"
+    setNames(
+      as.character(tbl$`_data`$group), as.character(tbl_data[[ia_key]]))[
+        as.character(ia_ref[[ia_key]])]
+  }
+  ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "days",
+                                  units = sR$contributors$unitsPatientDays,
+                                  row_labels = ia_row_labels)
+  if (length(ia_contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = ia_contrib)
+
   tbl
 } else {
   no_data_table()
@@ -427,7 +447,7 @@ if (not_comparable_here(ia_slot, not_comparable_tables)) {
 
 ```{r}
 #| output: asis
-# Show explanation when no resistant pathogens were detected
+# Show explanation when no resistant infectious agents were detected
 if (is.null(tbl_data) ||
     !("n_own" %in% rlang::names2(tbl_data)) ||
     sum(tbl_data$n_own, na.rm = TRUE) == 0) {

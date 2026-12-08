@@ -333,6 +333,23 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
         placement = "right")
   }
 
+  # The reference's contributors beneath the table, as the reference
+  # dataset carries them for this slot; a render without one prints none.
+  # The statement is the reference's, so its rows are the reference's own,
+  # named as the stub prints them.
+  ref_inc <- reference_data$incidence_density_rate_table
+  contrib <- contributors_note(reference_data, "incidence_density_rate_table",
+                               sR, rule = "days",
+                               units = sR$contributors$unitsPatientDays,
+                               row_labels = if (is.null(ref_inc)) NULL else
+                                 setNames(
+                                   as.character(tbl$`_data`$inf),
+                                   benchmark_data$incidence_density_rate_table$inf)[
+                                   ref_inc$inf])
+  if (length(contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   tbl
 } else {
   no_data_table()

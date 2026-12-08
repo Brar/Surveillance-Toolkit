@@ -33,7 +33,7 @@ include_localised("_methods-organism-resistance.Rmd")
 ```{r}
 #| output: asis
 #| label: tbl-organism-resistance-rate
-#| tbl-cap: !expr 'sR$`tbl-organism-resistance-rate`$`tbl-cap`'
+#| tbl-cap: !expr 'sR$headings$organism_resistance'
 #| tbl-cap-location: top
 
 # The version of the table the report renders, as for the infectious-agent
@@ -459,6 +459,25 @@ if (!is.null(tbl_data) &&
       tbl <- tbl |>
         gt::tab_source_note(source_note = sR$residual_above_genus_footnote)
   }
+
+  # The reference's contributors beneath the table, as the reference
+  # dataset carries them for this slot; a render without one, a legacy
+  # table among them, prints none. The rows' counts reach the clause under
+  # the labels this table prints, matched to the stored rows by their keys;
+  # a stored row no printed row shows enters no count.
+  ia_ref <- reference_data[[ia_slot]]
+  ia_row_labels <- if (is.null(ia_ref)) NULL else {
+    ia_key <- if ("node_id" %in% names(ia_ref)) "node_id" else "group"
+    setNames(
+      as.character(tbl$`_data`$group), as.character(tbl_data[[ia_key]]))[
+        as.character(ia_ref[[ia_key]])]
+  }
+  ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "count",
+                                  units = sR$contributors$unitsTestedDetections,
+                                  row_labels = ia_row_labels)
+  if (length(ia_contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = ia_contrib)
 
   tbl
 } else {

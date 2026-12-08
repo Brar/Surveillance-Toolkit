@@ -433,6 +433,25 @@ if (!is.null(iad_table) &&
       gt::tab_source_note(source_note = nec_note)
   }
 
+  # The reference's contributors beneath the table, as the reference
+  # dataset carries them for this slot; a render without one prints none.
+  # The rows' counts reach the clause under the labels this table prints,
+  # matched to the stored rows by the infection type; a stored row no
+  # printed row shows enters no count.
+  iad_ref <- reference_data[["infectious_agent_detection_rate_per_inf_type_table"]]
+  iad_row_labels <- if (is.null(iad_ref)) NULL else {
+    setNames(
+      as.character(tbl$`_data`$inf), as.character(iad_table$inf))[
+        as.character(iad_ref$inf)]
+  }
+  contrib <- contributors_note(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table", sR,
+    rule = "count", units = sR$contributors$unitsDenominatorInfections,
+    row_labels = iad_row_labels)
+  if (length(contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   tbl
 } else {
   no_data_table()

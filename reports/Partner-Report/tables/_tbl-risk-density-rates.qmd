@@ -298,6 +298,29 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
         placement = "right")
   }
 
+  # The reference's contributors beneath the table, as the reference
+  # dataset carries them for this slot; a render without one prints none.
+  # The statement is the reference's, so its rows are the reference's own,
+  # named as the stub prints them; its clauses follow the two rules, the
+  # exposure rows' patient-days and the Access share's days of therapy.
+  ref_usd <- reference_data$usage_density_rate_table
+  us_rows <- as.character(ref_usd$factor)
+  us_days <- us_rows != "access_share"
+  contrib <- contributors_note(
+    reference_data, "usage_density_rate_table", sR,
+    measures = if (is.null(ref_usd)) NULL else list(
+      list(rule = "days", units = sR$contributors$unitsPatientDays,
+           labels = setNames(
+             as.character(tbl$`_data`$factor),
+             benchmark_data$usage_density_rate_table$factor)[us_rows[us_days]],
+           counts = ref_usd$quartile_departments[us_days]),
+      list(measure = sR$contributors$measureAccessShare,
+           rule = "days", units = sR$contributors$unitsDaysOfTherapy,
+           counts = ref_usd$quartile_departments[!us_days])))
+  if (length(contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   tbl
 } else {
   no_data_table()
