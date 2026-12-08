@@ -408,41 +408,8 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
           columns = sR$table_headers$rate, rows = own_few_patients),
         placement = "right")
   }
-  if (has_reference && use_flags &&
-      "sparse_data_ref" %in% names(tbl_data)) {
-    ref_figure <- !is.na(tbl_data$pooled_ref)
-    ref_no_interval <- stored_flag(tbl_data, "no_interval_ref") & ref_figure
-    ref_sparse <- stored_flag(tbl_data, "sparse_data_ref") & ref_figure &
-      !ref_no_interval
-    ref_df_low <- stored_flag(tbl_data, "df_low_ref") & ref_figure &
-      !ref_no_interval
-    if (include_pooled_ci && any(ref_sparse)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(
-            sR$sparse_data_footnote, threshold = sparse_threshold),
-          locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_sparse),
-          placement = "right")
-    }
-    if (any(ref_no_interval)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = if (include_pooled_ci) sR$no_interval_note
-                     else sR$no_interval_note_short,
-          locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_no_interval),
-          placement = "right")
-    }
-    if (include_pooled_ci && any(ref_df_low)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = sR$df_low_footnote,
-          locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_df_low),
-          placement = "right")
-    }
-  }
+  tbl <- partner_ref_notes(
+    tbl, tbl_data, sR, sparse_threshold, include_pooled_ci, has_reference)
 
   # The zero note explains why the reference's Q1 interval can only start at
   # zero; its counts are the row's own, so each row carries its own note.

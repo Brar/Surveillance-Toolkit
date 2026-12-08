@@ -81,9 +81,17 @@ ci_pattern <- ci_pattern_default
 ci_pattern_text <- ci_pattern_text_default
 
 # The interval texts the merged cells print, one column per figure, read as
-# the engine stores it: an open lower limit as the minimum of this measure, 0,
-# and an open upper limit as open. A limit a row lacks without an open flag —
-# the older shape — leaves no text, and that cell stands with the bare figure.
+# the engine stores it: an open lower limit as the minimum of the row's own
+# measure and an open upper limit as open. The Total is infectious agents per
+# 100 confirmed infections, a measure that never drops below 100; a group or
+# agent row's share reaches 0 (§13.1.4 of the engine's API-DESIGN.md). A limit
+# a row lacks without an open flag — the older shape — leaves no text, and
+# that cell stands with the bare figure.
+ia_q_min <- if ("level" %in% names(tbl_data)) {
+  ifelse(tbl_data$level == 0, 100, 0)
+} else {
+  0
+}
 fmt_ci <- function(x) format_ci_number(
   x, big_mark = sR$digit_group_separator,
   decimal_mark = table_decimal_mark(locale_gt))
@@ -133,17 +141,17 @@ tbl$q1_ci_text <- interval_display(
   tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
   stored_flag(tbl_data, "q1_ci_lower_open"),
   stored_flag(tbl_data, "q1_ci_upper_open"),
-  0, sR$interval_open, fmt_ci)
+  ia_q_min, sR$interval_open, fmt_ci)
 tbl$q2_ci_text <- interval_display(
   tbl_data$q2_ci_lower, tbl_data$q2_ci_upper,
   stored_flag(tbl_data, "q2_ci_lower_open"),
   stored_flag(tbl_data, "q2_ci_upper_open"),
-  0, sR$interval_open, fmt_ci)
+  ia_q_min, sR$interval_open, fmt_ci)
 tbl$q3_ci_text <- interval_display(
   tbl_data$q3_ci_lower, tbl_data$q3_ci_upper,
   stored_flag(tbl_data, "q3_ci_lower_open"),
   stored_flag(tbl_data, "q3_ci_upper_open"),
-  0, sR$interval_open, fmt_ci)
+  ia_q_min, sR$interval_open, fmt_ci)
 for (ia_type in names(ia_types))
   tbl[[paste0("ci_text_", ia_type)]] <- interval_display(
     tbl_data[[paste0("ci_lower_", ia_type)]],
@@ -388,12 +396,18 @@ if (ia_engine) {
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  # The engine's figure is a share over microbiologically confirmed
-  # infections, so its sparse-data footnote takes the share form.
+  ia_few_patients <- ia_with_figure &
+    stored_flag(tbl_data, "few_patients")
+  # A group or agent row prints a share over microbiologically confirmed
+  # infections, so its sparse-data footnote takes the share form; the Total
+  # is a count of agents flagged on that count and takes the rate keys
+  # instead.
   ia_sparse_note <- interpolate_translation(
     sR$sparse_data_share_footnote,
     units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
     threshold = sparse_threshold)
+  ia_sparse_total_note <- interpolate_translation(
+    sR$sparse_data_footnote, threshold = sparse_threshold)
   if (include_pooled_ci) {
     if (any(ia_sparse & !ia_no_interval))
       gt_tbl <- gt_tbl |>
@@ -419,10 +433,18 @@ if (ia_engine) {
             columns = sR$table_headers$pooled,
             rows = ia_df_low),
           placement = "right")
+    if (any(ia_few_patients, na.rm = TRUE))
+      gt_tbl <- gt_tbl |>
+        gt::tab_footnote(
+          footnote = sR$few_patients_footnote,
+          locations = cells_body(
+            columns = sR$table_headers$pooled,
+            rows = ia_few_patients),
+          placement = "right")
     if (any(ia_sparse_total & !ia_no_interval, na.rm = TRUE))
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
-          footnote = ia_sparse_note,
+          footnote = ia_sparse_total_note,
           locations = cells_body(
             columns = sR$table_headers$count,
             rows = ia_sparse_total & !ia_no_interval),
@@ -432,6 +454,8 @@ if (ia_engine) {
       sR$sparse_data_share_footnote_no_ci,
       units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
       threshold = sparse_threshold)
+    fn_total_text <- interpolate_translation(
+      sR$sparse_data_footnote_no_ci, threshold = sparse_threshold)
     if (any(ia_sparse & !ia_no_interval, na.rm = TRUE))
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
@@ -443,7 +467,7 @@ if (ia_engine) {
     if (any(ia_sparse_total & !ia_no_interval, na.rm = TRUE))
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
-          footnote = fn_text,
+          footnote = fn_total_text,
           locations = cells_body(
             columns = sR$table_headers$count,
             rows = ia_sparse_total & !ia_no_interval),

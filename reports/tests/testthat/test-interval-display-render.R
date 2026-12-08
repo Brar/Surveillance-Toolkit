@@ -85,8 +85,14 @@ test_that("the stored flags choose the footnotes", {
   q1_notes <- body_notes[body_notes$colname == header_en$q1, ]
   notes_text <- paste(unlist(body_notes$footnotes), collapse = "\n")
   expect_match(notes_text, "fewer than 16 independent events", fixed = TRUE)
-  expect_match(notes_text, "cannot be estimated", fixed = TRUE)
-  expect_match(notes_text, "fewer than 8 degrees of freedom", fixed = TRUE)
+  # Interval mode prints the long form of the no-interval note, naming the
+  # absent confidence interval, on the figure it qualifies — the short form,
+  # which also contains "cannot be estimated", would not say so.
+  pooled_notes_by_row <- cell_footnotes(tbl, header_en$pooled)
+  expect_equal(pooled_notes_by_row[["3"]],
+    "Its uncertainty cannot be estimated from the data, so it has no confidence interval.")
+  expect_match(pooled_notes_by_row[["5"]], "fewer than 8 degrees of freedom",
+               fixed = TRUE)
   expect_match(notes_text, "None recorded in 3 of 10 departments",
                fixed = TRUE)
   expect_equal(nrow(count_notes), 1L)
@@ -228,7 +234,8 @@ test_that("the detection table's notes follow the stored flags", {
                      detection_fixture(), "tbl-infectious-agent-detection-rate")
   body_notes <- detection_flags(tbl)
   text <- paste(unlist(body_notes$footnotes), collapse = "\n")
-  expect_match(text, "Fewer than 16 infections of this type", fixed = TRUE)
+  expect_match(text, "16 independent infections of this type in the denominator",
+               fixed = TRUE)
   expect_match(text, "cannot be estimated", fixed = TRUE)
   expect_match(text, "None recorded in 2 of 12 departments", fixed = TRUE)
   expect_match(text, "no share tested", fixed = TRUE)
@@ -386,10 +393,15 @@ test_that("the secondary-BSI table merges stored intervals and flags", {
   expect_equal(body_cells(tbl, header_en$q3)[[2]], "5.0 (4.0\u2013open)")
   text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   expect_match(text, "cannot be estimated", fixed = TRUE)
-  # The hap row is sparse in both figures: one note on the rate's count and
-  # the follow-up share's own note on its cell, so the count cell carries no
-  # second sparse note beyond the no-interval note on the pooled cell.
-  expect_match(text, "Fewer than 16 infections of this type", fixed = TRUE)
+  # The hap row's 11 infections of the type stand below the threshold (9 of
+  # them followed up): the follow-up share's note names all infections of the
+  # type, without an interval clause — the share has no interval of its own.
+  # The count carries no second sparse note beyond the no-interval note on
+  # the pooled cell: the rate's stored flag stands on this row, but its
+  # interval cannot be estimated, and the no-interval note takes its place.
+  expect_match(text,
+               "16 independent infections of this type",
+               fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
@@ -459,6 +471,47 @@ test_that("the agent tree merges the pooled, type, and quartile intervals", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The agent tree's other flags, each on its own cell: the Total, flagged on
+# its count, takes the rate sentence, a group row flagged sparse the share
+# sentence, and a flagged row the few-infants note beside the figure it
+# qualifies. The Total's Q1, open below, prints the measure's minimum there —
+# 100 agents per 100 confirmed infections — and an open side elsewhere prints
+# 0, each row reading its own minimum.
+test_that("the agent table notes the Total, the few infants and the open Total quartile by their flags", {
+  local_requireNamespace_neoipcr()
+  fixture <- agent_tree_fixture()
+  fixture$sparse_data <- c(TRUE, TRUE, FALSE)
+  fixture$few_patients <- c(FALSE, FALSE, TRUE)
+  fixture$q1 <- c(120, 30, 8)
+  fixture$q1_ci_lower <- c(95, 22, 5)
+  fixture$q1_ci_upper <- c(140, 38, 10)
+  fixture$q1_ci_lower_open[1] <- TRUE
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+    list(infectious_agent_detection_rate_per_agent_table = fixture),
+    label = "tbl-agent-per-infection-rate")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_match(count_notes[["1"]],
+               "independent events; the rate is uncertain", fixed = TRUE)
+  pooled_notes <- cell_footnotes(tbl, header_en$pooled)
+  expect_match(pooled_notes[["2"]],
+               "microbiologically confirmed infections in the denominator",
+               fixed = TRUE)
+  # The third row carries two notes on its pooled cell, its no-interval note
+  # and the few-infants note; gt records one row per call, both named for the
+  # row, so the wording is sought across that row's notes only — and nowhere
+  # else, which is what fails if the chunk drops the flag's row mask.
+  expect_true(any(grepl("Fewer than 9 infants",
+                        pooled_notes[names(pooled_notes) == "3"],
+                        fixed = TRUE)))
+  expect_false(any(grepl("Fewer than 9 infants",
+                         pooled_notes[names(pooled_notes) != "3"],
+                         fixed = TRUE)))
+  norm <- function(cells) gsub("[[:space:]]+|<br>", " ", cells)
+  expect_match(norm(body_cells(tbl, header_en$q1))[[1]],
+               "(100.0\u2013140.0)", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
 abr_fixture <- function() {
   tibble::tibble(
     abr = c("3gcr", "3gcr"),
@@ -524,10 +577,42 @@ test_that("a stored table without flags keeps the raw-count notes", {
                      detection_fixture(flags = FALSE),
                      "tbl-infectious-agent-detection-rate")
   text <- paste(unlist(detection_flags(tbl)$footnotes), collapse = "\n")
-  expect_match(text, "Fewer than 16 tested infections", fixed = TRUE)
+  # The engine-shape table without flags falls back to the raw tested counts,
+  # and the note names that denominator in the share form.
+  expect_match(text, "16 independent tested infections in the denominator",
+               fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
   pooled <- gsub("[[:space:]]+|<br>", " ", body_cells(tbl, header_en$pooled))
   expect_equal(pooled[[1]], "60.0 (45.0–75.0)")
+})
+
+# The density table as a dataset stored before the interval engine holds it:
+# the raw patient-days under the threshold choose the one note, with no flag
+# column standing anywhere; the no-interval, degrees-of-freedom and
+# quartile-zero notes, which have no raw-count counterpart, stand nowhere,
+# while every stored interval — the pooled figure's and the quartiles' —
+# merges as it does beside the engine's columns.
+test_that("a risk-density table stored before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  local_requireNamespace_neoipcr()
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     structure(
+                       list(usage_density_rate_table =
+                          old_shape(interval_fixture())),
+                       class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+                     "tbl-risk-density-rates")
+  expect_equal(body_cells(tbl, header_en$pooled)[[1]], "2.5 (1.2\u20133.4)")
+  expect_equal(body_cells(tbl, header_en$q3)[[1]], "3.0 (2.0\u20134.1)")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "2")
+  expect_equal(count_notes[[1]],
+    "The equivalent of fewer than 16 independent events; the rate is uncertain, as its confidence interval shows.")
+  text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_false(grepl("cannot be estimated", text, fixed = TRUE))
+  expect_false(grepl("degrees of freedom", text, fixed = TRUE))
+  expect_false(grepl("None recorded", text, fixed = TRUE))
+  expect_equal(engine_workings_shown(tbl), character(0))
 })
 
 # The remaining rate tables share the inline shape: one pooled figure with a
@@ -586,54 +671,27 @@ test_that("the device-associated table merges the stored intervals", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
-surgical_fixture <- function() {
-  tibble::tibble(
-    pro_cat = c("overall", "abdominal_surgery"),
-    n = c(900L, 40L),
-    pooled = c(12.5, 8.0),
-    ci_lower = c(11.4, NA_real_),
-    ci_upper = c(13.7, NA_real_),
-    effective_value = c(850, 32),
-    ci_df = c(14, NA_real_),
-    no_interval = c(FALSE, TRUE),
-    sparse_data = c(FALSE, TRUE),
-    df_low = rep(FALSE, 2),
-    few_patients = rep(FALSE, 2),
-    n_contributing_patients = rep(NA_integer_, 2),
-    q1 = c(9.0, 6.0),
-    q2 = c(12.0, 8.0),
-    q3 = c(15.0, 10.0),
-    q1_ci_lower = c(8.0, 4.0),
-    q1_ci_upper = c(10.0, 7.0),
-    q2_ci_lower = c(10.5, 6.5),
-    q2_ci_upper = c(13.5, 9.5),
-    q3_ci_lower = c(13.0, 8.5),
-    q3_ci_upper = c(17.0, 12.0),
-    q1_ci_lower_open = c(TRUE, FALSE),
-    q1_ci_upper_open = rep(FALSE, 2),
-    q2_ci_lower_open = rep(FALSE, 2),
-    q2_ci_upper_open = rep(FALSE, 2),
-    q3_ci_lower_open = rep(FALSE, 2),
-    q3_ci_upper_open = rep(FALSE, 2),
-    q1_zero_note = c(TRUE, FALSE),
-    zero_departments = c(3L, 0L),
-    entering_departments = rep(12L, 2),
-    quartile_departments = rep(12L, 2))
-}
-
-test_that("the surgical-procedure table merges the stored intervals", {
+test_that("the device-associated table picks the no-interval footnote when
+           the configuration prints no intervals", {
   local_requireNamespace_neoipcr()
-  tbl <- render_case("Reference-Report", "all", "reference_data", structure(
-    list(surgery_rate_table = surgical_fixture()),
+  fixture <- device_fixture()
+  # The second row's own sparse flag stands beside `no_interval`, so the
+  # no-interval note alone reaches it; the third row's flag decides without a
+  # no-interval note competing, and it takes the short-form sparse note.
+  fixture$sparse_data[3] <- TRUE
+  tbl <- render_case("Reference-Report", "none", "reference_data", structure(
+    list(dev_ass_incidence_density_rate_table = fixture),
     class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
-    "tbl-surgical-procedure-rates")
-  expect_equal(body_cells(tbl, header_en$pooled)[[1]],
-               "12.5 (11.4–13.7)")
-  expect_equal(body_cells(tbl, header_en$pooled)[[2]], "8.0")
-  expect_equal(body_cells(tbl, header_en$q1)[[1]], "9.0 (0.0–10.0)")
-  text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
-  expect_match(text, "cannot be estimated", fixed = TRUE)
-  expect_match(text, "None recorded in 3 of 12 departments", fixed = TRUE)
+    "tbl-device-associated-incidence-density-rates")
+  notes <- tbl$`_footnotes`
+  body_notes <- notes[notes$locname == "data", ]
+  count_notes <- body_notes[body_notes$colname == header_en$count, ]
+  expect_equal(unique(as.character(count_notes$footnotes)),
+               "The equivalent of fewer than 16 independent events; the rate is uncertain.")
+  expect_equal(nrow(count_notes), 1L)
+  expect_no_match(
+    paste(unlist(body_notes$footnotes), collapse = "\n"),
+    "as its confidence interval shows", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 

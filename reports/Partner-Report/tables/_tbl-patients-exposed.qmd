@@ -326,11 +326,15 @@ if (all(pe_own_columns %in% names(pe_data))) {
       ref_fig & !ref_no_interval
     ref_df_low <- stored_flag(tbl_data, "df_low_ref_patients_exposed") &
       ref_fig & !ref_no_interval
-    if (include_pooled_ci && any(ref_sparse)) {
+    if (any(ref_sparse)) {
+      # The sparse-data rule does not depend on the interval being shown: the
+      # note stands in no-interval mode too, in the `_no_ci` form, as the
+      # helper and the department's own block do.
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = interpolate_translation(
-            sR$sparse_data_share_footnote,
+            if (include_pooled_ci) sR$sparse_data_share_footnote
+            else sR$sparse_data_share_footnote_no_ci,
             units = sR$`tbl-patients-exposed`$sparse_units,
             threshold = sparse_threshold),
           locations = cells_body(

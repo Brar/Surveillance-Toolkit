@@ -779,3 +779,82 @@ fixture_registry_abr_ontology <- function() {
     "vre", "LPSN|genus/enterococcus", "Enterococcus",
   )
 }
+
+# The shape a dataset stored before the interval engine carries: the engine's
+# own columns — effective values, degrees of freedom, flags, open interval
+# sides, quartile-zero counts — gone, every interval, quartile and raw count
+# it stored before the engine standing. `test-interval-display-render.R` and
+# its Partner twin take an engine-shape table through this to pin the
+# tables' raw-count renderings.
+old_shape <- function(t) {
+  drop <- grep(
+    paste("effective_value", "ci_df", "no_interval", "sparse_data", "df_low",
+          "few_patients", "n_contributing", "_open", "zero_note",
+          "zero_departments", "entering_departments", "quartile_departments",
+          sep = "|"),
+    names(t))
+  if (length(drop) == 0L) {
+    rlang::abort(paste0(
+      "old_shape() dropped no engine column from a table naming: ",
+      paste(names(t), collapse = ", ")))
+  }
+  t |> dplyr::select(-tidyselect::all_of(names(t)[drop]))
+}
+
+# The stored interval flags, prefixed and suffixed as the join names them:
+# `flags = list(sparse_data = c(FALSE, TRUE))` over `n` rows becomes
+# `sparse_data_own` (or `_ref`, or `tested_…_own`).
+flag_cols <- function(flags, n, suffix = "_own", prefix = "") {
+  tibble::as_tibble(stats::setNames(
+    lapply(flags, function(v) rep_len(v, n)),
+    paste0(prefix, names(flags), suffix)))
+}
+
+# The vascular-catheter table as the engine joins it for the Partner Report:
+# the department's density with its interval, the reference's figures and
+# quartile intervals with one open side. Row group ids aside, row 2 carries
+# the department's sparse flag, row 3 the no-interval figure, row 5 the
+# reference's degrees-of-freedom flag and row 4 the reference's Q1 zero note.
+# Its rendering on the engine's terms is pinned in
+# `test-interval-display-render-partner.R`; `old_shape()` of it is the same
+# table without the engine's columns.
+fixture_risk_own <- function() {
+  n <- 7L
+  tibble::tibble(
+    factor = c("cvc", "pvc", "inv", "vs", "ab", "human_milk", "w"),
+    days_own = c(1200, 90, 300, 1000, 700, 300, 500),
+    rate_own = c(1.5, 0.5, 0.3, 4.0, 1.5, 1.2, 0.9),
+    ci_lower_own = c(0.9, 0.2, NA_real_, 2.0, 0.2, 0.8, 0.6),
+    ci_upper_own = c(2.3, 0.9, NA_real_, 6.0, 12.0, 1.9, 1.4),
+    n_ref = c(1200L, 110L, 800L, 1400L, 900L, 300L, 500L),
+    pooled_ref = c(2.5, 0.6, 4.0, 3.2, 1.8, 1.1, 0.8),
+    ci_lower_ref = c(1.2, 0.3, 2.0, 2.4, 0.5, 0.7, 0.5),
+    ci_upper_ref = c(3.4, 1.0, 6.5, NA_real_, 12.0, 1.9, 1.4),
+    q1_ref = c(1.0, 0.4, 2.0, 2.0, 1.0, 0.7, 0.6),
+    q2_ref = c(2.0, 0.5, 3.0, 3.0, 2.2, 1.6, 1.4),
+    q3_ref = c(3.0, 0.9, 4.5, 4.5, 3.3, 2.4, 2.0),
+    q1_ci_lower_ref = c(0.5, 0.2, 1.4, 1.0, 0.6, 0.4, 0.3),
+    q1_ci_upper_ref = c(1.5, 0.7, 2.6, 2.5, 1.4, 1.2, 1.1),
+    q2_ci_lower_ref = c(1.4, 0.3, 2.2, 2.2, 1.7, 1.2, 1.0),
+    q2_ci_upper_ref = c(2.6, 0.8, 3.8, 3.8, 2.8, 2.2, 1.9),
+    q3_ci_lower_ref = c(2.0, 0.6, 3.2, 3.2, 2.5, 1.9, 1.6),
+    q3_ci_upper_ref = c(4.1, 1.2, 5.8, NA_real_, 4.4, 3.3, 2.9),
+    q3_ci_upper_open_ref = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
+    q1_zero_note_ref = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
+    zero_departments_ref = c(0L, 0L, 0L, 3L, 0L, 0L, 0L),
+    entering_departments_ref = rep(10L, n),
+    quartile_departments_ref = rep(10L, n)) |>
+    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE, FALSE,
+                                         FALSE, FALSE),
+                         no_interval = c(FALSE, FALSE, TRUE, FALSE, FALSE,
+                                         FALSE, FALSE),
+                         df_low = FALSE, few_patients = FALSE),
+                    n, suffix = "_own")) |>
+    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE, FALSE,
+                                         FALSE, FALSE),
+                         no_interval = FALSE,
+                         df_low = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE,
+                                    FALSE),
+                         few_patients = FALSE),
+                    n, suffix = "_ref"))
+}

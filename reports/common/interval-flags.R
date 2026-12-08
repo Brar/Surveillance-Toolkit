@@ -21,8 +21,9 @@
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
 # A rename of an
 # engine column would read as this older shape and silently drop a footnote;
-# the fixture literals are captured from the engine's own builders, so a
-# rename turns red at their capture before any render trusts it.
+# the patients-exposed test fixtures are captured from the engine's own
+# builders, so a rename turns red at their capture before any render trusts
+# it; the other test fixtures name the engine columns as literals.
 stored_flag <- function(data, column) {
   if (!column %in% names(data)) {
     return(rep(FALSE, nrow(data)))
@@ -33,9 +34,12 @@ stored_flag <- function(data, column) {
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
 # figure beside it: `decimals` places, the decimal mark, and the digit group
-# mark where the tables' own formatter puts it — measured at the call sites'
-# arguments, gt groups integers of four digits and up, in groups of three from
-# the decimal point.
+# mark where the tables' own formatter puts it. gt's `format_num_to_str()`
+# (read at gt 1.4.0) marks magnitudes at or above 10^(min_sep_threshold + 2),
+# the rounded value compared as a number — 10,000 at the call sites'
+# `min_sep_threshold = 2` whatever the decimals — in groups of three from the
+# decimal point; measured at the call sites' arguments, 1234.5 prints
+# ungrouped beside its figure and 12345.6 prints "12,345.6".
 format_ci_number <- function(x, decimals = 1L, big_mark = "",
                              decimal_mark = ".") {
   vapply(x, function(value) {
@@ -52,7 +56,7 @@ format_ci_number <- function(x, decimals = 1L, big_mark = "",
     if (negative) {
       whole <- substring(whole, 2)
     }
-    if (nchar(whole) > 3L) {
+    if (abs(as.numeric(text)) >= 10000) {
       digits <- rev(strsplit(whole, "")[[1]])
       groups <- split(digits, (seq_along(digits) - 1L) %/% 3L)
       whole <- paste(rev(vapply(groups, function(g) {
@@ -67,14 +71,20 @@ format_ci_number <- function(x, decimals = 1L, big_mark = "",
 # The text of the interval a merged cell prints between its parentheses, one
 # entry per row: the two limits through `fmt`, the table's own number
 # formatter, joined by the en dash of the CI convention. `fmt(minimum)` prints
-# an open lower limit, and `open_text` an open upper one. A limit that is
-# missing without its open flag — the older shape — leaves the whole text
-# `NA`, so the caller merges nothing and the bare figure stands
+# an open lower limit, and `open_text` an open upper one. `minimum` is one
+# measure minimum or one per row — a measure whose every denominator unit
+# holds a numerator has a minimum above zero, so a table mixing such rows
+# passes the minimum of the row's own measure. A limit that is missing without
+# its open flag — the older shape — leaves the whole text `NA`, so the caller
+# merges nothing and the bare figure stands
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
 interval_display <- function(lower, upper, lower_open, upper_open, minimum,
                              open_text, fmt) {
+  if (length(minimum) == 1L) {
+    minimum <- rep(minimum, length(lower))
+  }
   vapply(seq_along(lower), function(i) {
-    lo <- if (isTRUE(lower_open[i])) fmt(minimum) else fmt(lower[i])
+    lo <- if (isTRUE(lower_open[i])) fmt(minimum[i]) else fmt(lower[i])
     up <- if (isTRUE(upper_open[i])) open_text else fmt(upper[i])
     if (is.na(lo) || is.na(up)) {
       NA_character_
@@ -129,9 +139,15 @@ partner_own_ci_text <- function(tbl_data, sR, fmt_ci, out,
 # The reference's pooled interval text and the three quartile texts, the
 # quartiles open on either side as the engine flags. Built only where those
 # columns are present: a reference stored before the engine carries none, and
-# a benchmark built without one carries nothing.
+# a benchmark built without one carries nothing. `minimum` is one measure
+# minimum or one per row, used on an open lower quartile limit
+# (`quartile_minimum`); the pooled design-effect interval never opens a side.
 # NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file.
-partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0) {
+partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
+                                 quartile_minimum = NULL) {
+  if (is.null(quartile_minimum)) {
+    quartile_minimum <- minimum
+  }
   if ("ci_lower_ref" %in% names(tbl_data)) {
     tbl_data$pooled_ref_ci_text <- interval_display(
       tbl_data$ci_lower_ref, tbl_data$ci_upper_ref, FALSE, FALSE,
@@ -144,7 +160,8 @@ partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0) {
         tbl_data[[paste0("q", q, "_ci_upper_ref")]],
         stored_flag(tbl_data, paste0("q", q, "_ci_lower_open_ref")),
         stored_flag(tbl_data, paste0("q", q, "_ci_upper_open_ref")),
-        minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci)
+        minimum = quartile_minimum, open_text = sR$interval_open,
+        fmt = fmt_ci)
     }
   }
   tbl_data
@@ -195,12 +212,14 @@ partner_ref_ci_merge <- function(tbl, tbl_data, sR, ci_pattern_text,
 
 # The reference's pooled-flag footnotes on the pooled cell: sparse data, no
 # interval, and an interval resting on few degrees of freedom. They stand only
-# where the engine stored the flags. `pooled_figure` is the reference's pooled
-# figure, non-null where it has one. `sparse_text` replaces the sparse wording
-# where the measure's denominator counts units and the share form applies.
+# where the engine stored the flags. `sparse_text` replaces the sparse wording
+# where the measure's denominator counts units and the share form applies;
+# `sparse_total_rows` names the rows that are a ratio flagged on a count, not
+# a share — a table whose Total mixes the two passes them so those rows take
+# the rate keys while the share rows take `sparse_text`.
 partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_pooled_ci, has_reference,
-                              sparse_text = NULL) {
+                              sparse_text = NULL, sparse_total_rows = NULL) {
   if (!isTRUE(has_reference) || !("sparse_data_ref" %in% names(tbl_data))) {
     return(tbl)
   }
@@ -210,17 +229,35 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
     !ref_no_interval
   ref_df_low <- stored_flag(tbl_data, "df_low_ref") & ref_figure &
     !ref_no_interval
-  if (any(ref_sparse)) {
+  sparse_rate_form <- interpolate_translation(
+    if (include_pooled_ci) sR$sparse_data_footnote
+    else sR$sparse_data_footnote_no_ci,
+    threshold = sparse_threshold)
+  if (!is.null(sparse_total_rows)) {
+    # A Total row flagged sparse takes the rate keys even where the share
+    # rows take the share form; the two calls mark their own rows.
+    ref_total_sparse <- ref_sparse & as.logical(sparse_total_rows)
+    ref_share_sparse <- ref_sparse & !as.logical(sparse_total_rows)
+    if (any(ref_share_sparse, na.rm = TRUE)) {
+      tbl <- tbl |>
+        gt::tab_footnote(
+          footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
+          locations = cells_body(
+            columns = sR$table_headers$pooled, rows = ref_share_sparse),
+          placement = "right")
+    }
+    if (any(ref_total_sparse, na.rm = TRUE)) {
+      tbl <- tbl |>
+        gt::tab_footnote(
+          footnote = sparse_rate_form,
+          locations = cells_body(
+            columns = sR$table_headers$pooled, rows = ref_total_sparse),
+          placement = "right")
+    }
+  } else if (any(ref_sparse)) {
     tbl <- tbl |>
       gt::tab_footnote(
-        footnote = if (is.null(sparse_text)) {
-          interpolate_translation(
-            if (include_pooled_ci) sR$sparse_data_footnote
-            else sR$sparse_data_footnote_no_ci,
-            threshold = sparse_threshold)
-        } else {
-          sparse_text
-        },
+        footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
         locations = cells_body(
           columns = sR$table_headers$pooled, rows = ref_sparse),
         placement = "right")

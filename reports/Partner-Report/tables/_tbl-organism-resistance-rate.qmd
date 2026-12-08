@@ -433,17 +433,19 @@ if (!is.null(tbl_data) &&
         value_column = sR$table_headers$tested,
         raw = tbl_data$tested_total_own,
         prefix = "tested_",
+        # The Tested share denominates on the infections with an agent to
+        # which the category applies, named in its units for the share form;
+        # the engine's flag and the older raw counts decide the rows, not the
+        # wording.
         sparse_text_flag = interpolate_translation(
-          if (include_rate_ci)
-            sR$`tbl-organism-resistance-rate`$tested_sparse_footnote
-          else
-            sR$`tbl-organism-resistance-rate`$tested_sparse_footnote_no_ci,
+          if (include_rate_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-organism-resistance-rate`$tested_sparse_units,
           threshold = sparse_threshold),
         sparse_text_fallback = interpolate_translation(
-          if (include_rate_ci)
-            sR$`tbl-organism-resistance-rate`$tested_sparse_footnote
-          else
-            sR$`tbl-organism-resistance-rate`$tested_sparse_footnote_no_ci,
+          if (include_rate_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-organism-resistance-rate`$tested_sparse_units,
           threshold = sparse_threshold))
   }
 

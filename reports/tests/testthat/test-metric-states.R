@@ -143,10 +143,10 @@ one_suppressed_row <- function(ci_lower_ref, ci_upper_ref,
     sparse_data_ref = sparse_data_ref)
 }
 
-test_that("the width of the pooled interval no longer gates the extreme callout", {
-  # A design-effect interval of a few departments is legitimately wide; the
-  # engine's flags, not a width ratio, say whether the pooled interval can
-  # carry an extreme callout.
+test_that("the flags, not the width, gate the extreme callout of a flagged table", {
+  # A design-effect interval of a few departments is legitimately wide; where
+  # the table carries the engine's flags, those flags — not a width ratio —
+  # say whether the pooled interval can carry an extreme callout.
   states <- classify_metrics(
     one_suppressed_row(4, 25), identifiers = "row-x")
   expect_identical(as.character(states), "extreme_above_pooled")
@@ -184,12 +184,23 @@ test_that("the pooled row of a no-interval row reads no extreme", {
 })
 
 test_that("an absent flag column leaves a well-flagged row's callout standing", {
-  # A caller that hands no flag columns — no stored flag to read — keeps the
-  # non-overlap and magnitude gates alone.
+  # A caller that hands no flag columns — a dataset stored before the engine —
+  # keeps the non-overlap, magnitude, and width gates alone. A narrow pooled
+  # interval passes all three, so the callout stands.
   tbl <- one_suppressed_row(9, 11) |>
     dplyr::select(-no_interval_ref, -df_low_ref, -sparse_data_ref)
   states <- classify_metrics(tbl, identifiers = "row-x")
   expect_identical(as.character(states), "extreme_above_pooled")
+})
+
+test_that("a wide pooled interval suppresses the callout where no flags stand", {
+  # A dataset stored before the engine carries none of the three flag columns,
+  # so the width gate `narrow_enough` decides for it: a pooled interval wider
+  # than twice the figure cannot carry an extreme verdict.
+  tbl <- one_suppressed_row(4, 25) |>
+    dplyr::select(-no_interval_ref, -df_low_ref, -sparse_data_ref)
+  states <- classify_metrics(tbl, identifiers = "row-x")
+  expect_identical(as.character(states), "no_benchmark")
 })
 
 test_that("the labels of an identity win over the glossary, and the category

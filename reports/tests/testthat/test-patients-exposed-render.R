@@ -131,14 +131,25 @@ test_that("the Partner exposed-patients table keeps only the intervals its
   expect_equal(unname(body_cells(rate, header_en$q2, nth = 1L)[1]), "50.0")
 
   # The department's own share clears the threshold on its effective
-  # patients, and the reference's notes stand on the pool's interval: with
-  # the pool's interval out of the configuration, no share footnote is due
-  # at all. Only the stored flags decide, and the mean-days note — the
-  # engine gives the mean no interval in any configuration — stays.
+  # patients, so no share note is due on its own columns. The pool's rows
+  # stand below theirs, so the reference block's pooled column carries the
+  # short-form note: the configuration leaves the pool's interval out, and
+  # the note then names no interval. Only the stored flags decide, and the
+  # mean-days note — the engine gives the mean no interval in any
+  # configuration — stays.
   rate_notes <- paste(unlist(rate$`_footnotes`$footnotes), collapse = "\n")
   expect_match(rate_notes, "16 independent exposed patients; the mean is uncertain.",
                fixed = TRUE)
-  expect_false(grepl("share is uncertain", rate_notes, fixed = TRUE))
+  rate_fns <- rate$`_footnotes`
+  own_notes <- paste(unlist(
+    rate_fns$footnotes[rate_fns$colname %in% c("count_exp", "rate_exp")]),
+    collapse = "\n")
+  expect_false(grepl("share is uncertain", own_notes, fixed = TRUE))
+  pool_notes <- paste(unlist(
+    rate_fns$footnotes[rate_fns$colname == "pooled_exp"]), collapse = "\n")
+  expect_match(pool_notes,
+               "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.",
+               fixed = TRUE)
 
   none <- render_case("Partner-Report", "none", "benchmark_data", list(
     patients_exposed_table = fixture_patients_exposed_benchmark_with_reference()),
@@ -155,11 +166,23 @@ test_that("the Partner exposed-patients table keeps only the intervals its
     body_cells(none, header_en$q2, nth = 1L),
     body_cells(none, header_en$q3, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
+  # The same division in the bare configuration: the own columns keep no
+  # share note, and the pool's sparse rows keep the short-form note on the
+  # reference block's pooled column.
   none_notes <- paste(unlist(none$`_footnotes`$footnotes), collapse = "\n")
   expect_match(none_notes,
                "16 independent exposed patients; the mean is uncertain.",
                fixed = TRUE)
-  expect_false(grepl("share is uncertain", none_notes, fixed = TRUE))
+  none_fns <- none$`_footnotes`
+  own_notes <- paste(unlist(
+    none_fns$footnotes[none_fns$colname %in% c("count_exp", "rate_exp")]),
+    collapse = "\n")
+  expect_false(grepl("share is uncertain", own_notes, fixed = TRUE))
+  pool_notes <- paste(unlist(
+    none_fns$footnotes[none_fns$colname == "pooled_exp"]), collapse = "\n")
+  expect_match(pool_notes,
+               "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.",
+               fixed = TRUE)
 })
 
 test_that("the Partner exposed-patients table drops the reference block for a

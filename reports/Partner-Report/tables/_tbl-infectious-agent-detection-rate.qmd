@@ -342,20 +342,18 @@ if (!is.null(iad_table) &&
       value_column = sR$table_headers$rate,
       raw = if (iad_engine) iad_table$tested_own else iad_table$n_own,
       sparse_text_flag = interpolate_translation(
-        if (include_rate_ci)
-          det_sR$positive_sparse_footnote
-        else
-          det_sR$positive_sparse_footnote_no_ci,
+        if (include_rate_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        units = det_sR$positive_sparse_units,
         threshold = sparse_threshold),
       sparse_text_fallback = if (iad_engine)
         interpolate_translation(
-          if (include_rate_ci)
-            det_sR$positive_sparse_footnote
-          else
-            det_sR$positive_sparse_footnote_no_ci,
+          if (include_rate_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = det_sR$positive_sparse_units,
           threshold = sparse_threshold)
         # The older dataset's rate is a share of the type's infections, so
-        # its footnote takes the share form.
+        # its footnote names those units.
         else
           interpolate_translation(
             if (include_rate_ci) sR$sparse_data_share_footnote
@@ -367,10 +365,9 @@ if (!is.null(iad_table) &&
       include_pooled_ci = include_pooled_ci,
       has_reference = has_reference,
       sparse_text = interpolate_translation(
-        if (include_pooled_ci)
-          det_sR$positive_sparse_footnote
-        else
-          det_sR$positive_sparse_footnote_no_ci,
+        if (include_pooled_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        units = det_sR$positive_sparse_units,
         threshold = sparse_threshold))
   if (iad_engine) {
     tbl <- tbl |>
@@ -382,17 +379,16 @@ if (!is.null(iad_table) &&
         value_column = sR$table_headers$tested,
         raw = iad_table$total_own,
         prefix = "tested_",
+        # The Tested share denominates on every infection of the type.
         sparse_text_flag = interpolate_translation(
-          if (include_rate_ci)
-            sR$`tbl-infectious-agent-detection-rate`$tested_sparse_footnote
-          else
-            sR$type_sparse_footnote_no_ci,
+          if (include_rate_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = det_sR$sparse_units,
           threshold = sparse_threshold),
         sparse_text_fallback = interpolate_translation(
-          if (include_rate_ci)
-            sR$`tbl-infectious-agent-detection-rate`$tested_sparse_footnote
-          else
-            sR$type_sparse_footnote_no_ci,
+          if (include_rate_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = det_sR$sparse_units,
           threshold = sparse_threshold)) |>
       partner_q1_zero_notes(
         tbl_data, sR,

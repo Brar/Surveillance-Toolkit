@@ -8,6 +8,13 @@
 # `infectious-agent-rows.R`, not the printed label, so a row the engine
 # labels or places otherwise cannot leave the texts without a word — and an
 # identifier column of the table otherwise.
+#
+# NEOIPC-PERMANENT(dataset-format): never drop the width gate in
+# `classify_metrics`. A stored dataset outlives every release; one saved
+# before the interval engine carries no flag columns, and its wide pooled
+# interval must keep suppressing the extreme callout as it did before the
+# flags. Without the gate such a row gains a verdict its interval cannot
+# carry, and a report of an older dataset no longer reads as before.
 
 # ── Metric state levels (ordered) ──────────────────────────────────
 metric_state_levels <- c("na", "no_benchmark",
@@ -75,8 +82,10 @@ classify_metrics <- function(table_data, identifier_col = NULL,
 
   # The engine's flags beside the reference's pooled figure, as the caller's
   # benchmark join hands them over with the `_ref` suffix. A caller without
-  # these columns — no stored flag to read — keeps the interval and magnitude
-  # gates alone.
+  # any of these columns — a dataset stored before the engine — keeps the
+  # interval, magnitude, and width gates of that older shape.
+  has_engine_flags <- any(c("no_interval_ref", "df_low_ref",
+                            "sparse_data_ref") %in% col_names)
   flag_column <- function(name) {
     if (name %in% col_names) table_data[[name]] else
       rep(FALSE, nrow(table_data))
@@ -107,7 +116,9 @@ classify_metrics <- function(table_data, identifier_col = NULL,
       # interval: a design-effect interval is legitimately wide where few
       # departments enter the row, while a pooled figure without an interval,
       # one resting on fewer than 8 degrees of freedom, and one flagged as
-      # sparse cannot carry it.
+      # sparse cannot carry it. A table stored before the engine carries none
+      # of those flags, and there the width of the pooled interval still
+      # gates the callout on its own.
       if (has_pooled_ci && !is.na(pooled_ref[i]) &&
           !is.na(ci_lower_ref[i]) && !is.na(ci_upper_ref[i]) &&
           pooled_ref[i] > 0 && !pooled_flagged(i)) {
@@ -122,7 +133,12 @@ classify_metrics <- function(table_data, identifier_col = NULL,
         }
         magnitude <- own / pooled_ref[i]
         extreme_magnitude <- magnitude > 10 || magnitude < 0.1
-        if (outside_ci && extreme_magnitude) {
+        # The width gate the engine's flags replace for stored tables; a
+        # pre-engine table with none of them still needs it (NEOIPC-PERMANENT
+        # (dataset-format): see the marker at the head of this file).
+        narrow_enough <- has_engine_flags ||
+          (ci_upper_ref[i] - ci_lower_ref[i]) / pooled_ref[i] < 2.0
+        if (outside_ci && extreme_magnitude && narrow_enough) {
           states[i] <- if (own > pooled_ref[i]) "extreme_above_pooled"
                        else "extreme_below_pooled"
         } else {

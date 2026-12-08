@@ -21,15 +21,6 @@ join <- function(name, tbl) {
     list(dataset_names = c("own", "ref")))
 }
 
-# The stored interval flags, prefixed and suffixed as the join names them:
-# `flags = list(sparse_data = c(FALSE, TRUE))` over `n` rows becomes
-# `sparse_data_own` (or `_ref`, or `tested_…_own`).
-flag_cols <- function(flags, n, suffix = "_own", prefix = "") {
-  tibble::as_tibble(stats::setNames(
-    lapply(flags, function(v) rep_len(v, n)),
-    paste0(prefix, names(flags), suffix)))
-}
-
 norm <- function(cells) gsub("[[:space:]]+|<br>", " ", cells)
 
 notes_text <- function(tbl) {
@@ -52,44 +43,7 @@ test_that("the Partner risk-density table merges both stored intervals", {
   # The rows carry every factor group the table builds, as gt refuses a
   # group order over an id no row holds; a row the interval could not be
   # estimated stands with NA bounds, as the engine stores it.
-  n <- 7L
-  t <- tibble::tibble(
-    factor = c("cvc", "pvc", "inv", "vs", "ab", "human_milk", "w"),
-    days_own = c(1200, 90, 300, 1000, 700, 300, 500),
-    rate_own = c(1.5, 0.5, 0.3, 4.0, 1.5, 1.2, 0.9),
-    ci_lower_own = c(0.9, 0.2, NA_real_, 2.0, 0.2, 0.8, 0.6),
-    ci_upper_own = c(2.3, 0.9, NA_real_, 6.0, 12.0, 1.9, 1.4),
-    n_ref = c(1200L, 110L, 800L, 1400L, 900L, 300L, 500L),
-    pooled_ref = c(2.5, 0.6, 4.0, 3.2, 1.8, 1.1, 0.8),
-    ci_lower_ref = c(1.2, 0.3, 2.0, 2.4, 0.5, 0.7, 0.5),
-    ci_upper_ref = c(3.4, 1.0, 6.5, NA_real_, 12.0, 1.9, 1.4),
-    q1_ref = c(1.0, 0.4, 2.0, 2.0, 1.0, 0.7, 0.6),
-    q2_ref = c(2.0, 0.5, 3.0, 3.0, 2.2, 1.6, 1.4),
-    q3_ref = c(3.0, 0.9, 4.5, 4.5, 3.3, 2.4, 2.0),
-    q1_ci_lower_ref = c(0.5, 0.2, 1.4, 1.0, 0.6, 0.4, 0.3),
-    q1_ci_upper_ref = c(1.5, 0.7, 2.6, 2.5, 1.4, 1.2, 1.1),
-    q2_ci_lower_ref = c(1.4, 0.3, 2.2, 2.2, 1.7, 1.2, 1.0),
-    q2_ci_upper_ref = c(2.6, 0.8, 3.8, 3.8, 2.8, 2.2, 1.9),
-    q3_ci_lower_ref = c(2.0, 0.6, 3.2, 3.2, 2.5, 1.9, 1.6),
-    q3_ci_upper_ref = c(4.1, 1.2, 5.8, NA_real_, 4.4, 3.3, 2.9),
-    q3_ci_upper_open_ref = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-    q1_zero_note_ref = c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE),
-    zero_departments_ref = c(0L, 0L, 0L, 3L, 0L, 0L, 0L),
-    entering_departments_ref = rep(10L, n),
-    quartile_departments_ref = rep(10L, n)) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE, FALSE,
-                                         FALSE, FALSE),
-                         no_interval = c(FALSE, FALSE, TRUE, FALSE, FALSE,
-                                         FALSE, FALSE),
-                         df_low = FALSE, few_patients = FALSE),
-                    n, suffix = "_own")) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE, FALSE,
-                                         FALSE, FALSE),
-                         no_interval = FALSE,
-                         df_low = c(FALSE, FALSE, FALSE, FALSE, TRUE, FALSE,
-                                    FALSE),
-                         few_patients = FALSE),
-                    n, suffix = "_ref"))
+  t <- fixture_risk_own()
   tbl <- render_case("Partner-Report", "all", "benchmark_data",
                      join("usage_density_rate_table", t),
                      "tbl-risk-density-rates")
@@ -99,8 +53,16 @@ test_that("the Partner risk-density table merges both stored intervals", {
   expect_equal(norm(body_cells(tbl, header_en$q3))[[4]], "4.5 (3.2\u2013open)")
   text <- notes_text(tbl)
   expect_match(text, rate_note, fixed = TRUE)
-  expect_match(text, "cannot be estimated", fixed = TRUE)
-  expect_match(text, "fewer than 8 degrees of freedom", fixed = TRUE)
+  # Interval mode prints the long form of the no-interval note, the one
+  # naming the absent confidence interval, on the row's own figure.
+  rate_notes <- cell_footnotes(tbl, header_en$rate)
+  expect_equal(rate_notes[["3"]],
+    "Its uncertainty cannot be estimated from the data, so it has no confidence interval.")
+  # And the reference's degrees-of-freedom note stands on the pooled cell of
+  # its own row, not in the footnote footer alone.
+  pooled_notes <- cell_footnotes(tbl, header_en$pooled)
+  expect_match(pooled_notes[["5"]], "fewer than 8 degrees of freedom",
+               fixed = TRUE)
   expect_match(text, "None recorded in 3 of 10 departments", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
   # Placement of the zero note in the rendered table, not in gt's record: gt
@@ -130,6 +92,22 @@ test_that("the Partner risk-density table merges both stored intervals", {
   marked <- grep(paste0("<sup>", mark, "</sup>"), body_q1_cells, fixed = TRUE)
   expect_length(marked, 1L)
   expect_match(body_q1_cells[marked], 'headers="grp_vs', fixed = TRUE)
+})
+
+# The reference block's notes do not depend on the interval being printed: in
+# no-interval mode the sparse reference row keeps its note in the short
+# `_no_ci` form on the pooled cell, as the helper and the own block do.
+test_that("the Partner risk-density table notes the reference's sparse row short when no interval prints", {
+  t <- fixture_risk_own()
+  tbl <- render_case("Partner-Report", "none", "benchmark_data",
+                     join("usage_density_rate_table", t),
+                     "tbl-risk-density-rates")
+  pooled_notes <- cell_footnotes(tbl, header_en$pooled)
+  expect_equal(pooled_notes[["2"]],
+    "The equivalent of fewer than 16 independent events; the rate is uncertain.")
+  text <- notes_text(tbl)
+  expect_no_match(text, "confidence interval", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
 })
 
 # The incidence table: the department's own density merges and takes the
@@ -177,9 +155,9 @@ test_that("the Partner incidence table merges the joined intervals", {
 
 # The device-associated table, its own row flagged sparse on an interval it
 # still carries, so the note stands; the reference opens its third quartile.
-test_that("the Partner device-associated table merges the joined intervals", {
+device_join_fixture <- function() {
   n <- 3L
-  t <- tibble::tibble(
+  tibble::tibble(
     dev = c("cvc", "pvc", "inv"),
     n_own = c(300L, 12L, 60L),
     pooled_own = c(4.5, 1.0, 2.0),
@@ -201,6 +179,10 @@ test_that("the Partner device-associated table merges the joined intervals", {
     q3_ci_upper_open_ref = c(TRUE, FALSE, FALSE)) |>
     cbind(flag_cols(list(sparse_data = c(FALSE, FALSE, TRUE),
                          no_interval = c(FALSE, TRUE, FALSE)), n))
+}
+
+test_that("the Partner device-associated table merges the joined intervals", {
+  t <- device_join_fixture()
   tbl <- render_case("Partner-Report", "all", "benchmark_data",
                      join("dev_ass_incidence_density_rate_table", t),
                      "tbl-device-associated-incidence-density-rates")
@@ -214,147 +196,21 @@ test_that("the Partner device-associated table merges the joined intervals", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
-# The surgical-procedure table: the department's share of procedures is a
-# ratio, so its note keeps the rate form even though its figure prints as a
-# percentage; its own low-degrees-of-freedom flag notes the department's own
-# interval, and the reference's Q1 zero note counts its departments.
-test_that("the Partner surgical-procedure table merges the joined intervals", {
-  n <- 2L
-  t <- tibble::tibble(
-    pro_cat = c("overall", "abdominal_surgery"),
-    n_own = c(900L, 40L),
-    pooled_own = c(12.5, 8.0),
-    ci_lower_own = c(11.4, NA_real_),
-    ci_upper_own = c(13.7, NA_real_),
-    n_ref = c(1500L, 120L),
-    pooled_ref = c(11.0, 7.5),
-    ci_lower_ref = c(10.2, 6.0),
-    ci_upper_ref = c(11.9, 9.2),
-    q1_ref = c(9.0, 6.0),
-    q2_ref = c(12.0, 8.0),
-    q3_ref = c(15.0, 10.0),
-    q1_ci_lower_ref = c(8.0, 4.0),
-    q1_ci_upper_ref = c(10.0, 7.0),
-    q2_ci_lower_ref = c(10.5, 6.5),
-    q2_ci_upper_ref = c(13.5, 9.5),
-    q3_ci_lower_ref = c(13.0, 8.5),
-    q3_ci_upper_ref = c(17.0, 12.0),
-    q1_ci_lower_open_ref = c(TRUE, FALSE),
-    q1_zero_note_ref = c(TRUE, FALSE),
-    zero_departments_ref = c(3L, 0L),
-    entering_departments_ref = rep(12L, n),
-    quartile_departments_ref = rep(12L, n)) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE),
-                         no_interval = c(FALSE, TRUE),
-                         df_low = c(TRUE, FALSE)), n))
-  tbl <- render_case("Partner-Report", "all", "benchmark_data",
-                     join("surgery_rate_table", t),
-                     "tbl-surgical-procedure-rates")
-  expect_equal(norm(body_cells(tbl, header_en$rate))[[1]],
-               "12.5 (11.4\u201313.7)")
-  expect_equal(norm(body_cells(tbl, header_en$rate))[[2]], "8.0")
-  expect_equal(norm(body_cells(tbl, header_en$q1))[[1]], "9.0 (0.0\u201310.0)")
-  text <- notes_text(tbl)
-  expect_match(text, "fewer than 8 degrees of freedom", fixed = TRUE)
-  expect_match(text, "None recorded in 3 of 12 departments", fixed = TRUE)
-  expect_equal(engine_workings_shown(tbl), character(0))
-})
-
-# Where the table prints no interval, the row that has none still carries the
-# no-interval note, in its short form; the forced sparse flag of such a row
-# (the engine marks every figure without an interval sparse, however large the
-# denominator behind it) does not make the table call it sparse.
-test_that("the Partner surgical-procedure table notes a no-interval row short when no interval prints", {
-  n <- 2L
-  t <- tibble::tibble(
-    pro_cat = c("overall", "abdominal_surgery"),
-    n_own = c(900L, 900L),
-    pooled_own = c(12.5, 8.0),
-    ci_lower_own = c(11.4, NA_real_),
-    ci_upper_own = c(13.7, NA_real_),
-    n_ref = c(1500L, 120L),
-    pooled_ref = c(11.0, 7.5),
-    ci_lower_ref = c(10.2, 6.0),
-    ci_upper_ref = c(11.9, 9.2),
-    q1_ref = c(9.0, 6.0),
-    q2_ref = c(12.0, 8.0),
-    q3_ref = c(15.0, 10.0),
-    q1_ci_lower_ref = c(8.0, 4.0),
-    q1_ci_upper_ref = c(10.0, 7.0),
-    q2_ci_lower_ref = c(10.5, 6.5),
-    q2_ci_upper_ref = c(13.5, 9.5),
-    q3_ci_lower_ref = c(13.0, 8.5),
-    q3_ci_upper_ref = c(17.0, 12.0),
-    q1_ci_lower_open_ref = c(FALSE, FALSE),
-    q1_zero_note_ref = rep(FALSE, n),
-    zero_departments_ref = rep(0L, n),
-    entering_departments_ref = rep(12L, n),
-    quartile_departments_ref = rep(12L, n)) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE),
-                         no_interval = c(FALSE, TRUE),
-                         df_low = FALSE, few_patients = FALSE), n))
+# The device table's reference block too: with no interval printed, its
+# flagged sparse row keeps the note in the short `_no_ci` form.
+test_that("the Partner device table notes the reference's sparse row short when no interval prints", {
+  t <- device_join_fixture() |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, FALSE, FALSE),
+                         no_interval = FALSE), nrow(device_join_fixture()),
+                    suffix = "_ref"))
   tbl <- render_case("Partner-Report", "none", "benchmark_data",
-                     join("surgery_rate_table", t),
-                     "tbl-surgical-procedure-rates")
+                     join("dev_ass_incidence_density_rate_table", t),
+                     "tbl-device-associated-incidence-density-rates")
+  pooled_notes <- cell_footnotes(tbl, header_en$pooled)
+  expect_equal(pooled_notes[["1"]],
+    "The equivalent of fewer than 16 independent events; the rate is uncertain.")
   text <- notes_text(tbl)
-  expect_match(text, "Its uncertainty cannot be estimated from the data.",
-               fixed = TRUE)
-  expect_no_match(text, "fewer than 16 independent events", fixed = TRUE)
-  notes <- tbl$`_footnotes`
-  body_notes <- notes[notes$locname == "data" &
-                       notes$colname == header_en$rate, ]
-  expect_equal(unique(as.character(body_notes$footnotes)),
-               "Its uncertainty cannot be estimated from the data.")
-  expect_equal(nrow(body_notes), 1L)
-  expect_equal(engine_workings_shown(tbl), character(0))
-})
-
-# Where the table prints no interval, the reference block prints its
-# sparse-data note too, in the short form, as the department's own block does:
-# the sparse-data rule does not depend on the interval being shown.
-test_that("the Partner surgical-procedure table notes the reference's sparse row short when no interval prints", {
-  n <- 2L
-  t <- tibble::tibble(
-    pro_cat = c("overall", "abdominal_surgery"),
-    n_own = c(900L, 900L),
-    pooled_own = c(12.5, 8.0),
-    ci_lower_own = c(11.4, 7.2),
-    ci_upper_own = c(13.7, 8.7),
-    n_ref = c(1500L, 120L),
-    pooled_ref = c(11.0, 7.5),
-    ci_lower_ref = c(10.2, 6.0),
-    ci_upper_ref = c(11.9, 9.2),
-    q1_ref = c(9.0, 6.0),
-    q2_ref = c(12.0, 8.0),
-    q3_ref = c(15.0, 10.0),
-    q1_ci_lower_ref = c(8.0, 4.0),
-    q1_ci_upper_ref = c(10.0, 7.0),
-    q2_ci_lower_ref = c(10.5, 6.5),
-    q2_ci_upper_ref = c(13.5, 9.5),
-    q3_ci_lower_ref = c(13.0, 8.5),
-    q3_ci_upper_ref = c(17.0, 12.0),
-    q1_ci_lower_open_ref = c(FALSE, FALSE),
-    q1_zero_note_ref = rep(FALSE, n),
-    zero_departments_ref = rep(0L, n),
-    entering_departments_ref = rep(12L, n),
-    quartile_departments_ref = rep(12L, n)) |>
-    cbind(flag_cols(list(sparse_data = FALSE, no_interval = FALSE,
-                         df_low = FALSE, few_patients = FALSE), n)) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE),
-                         no_interval = FALSE), n, suffix = "_ref"))
-  tbl <- render_case("Partner-Report", "none", "benchmark_data",
-                     join("surgery_rate_table", t),
-                     "tbl-surgical-procedure-rates")
-  text <- notes_text(tbl)
-  expect_match(
-    text,
-    "The equivalent of fewer than 16 independent events; the rate is uncertain.",
-    fixed = TRUE)
-  expect_no_match(text, "as its confidence interval shows", fixed = TRUE)
-  notes <- tbl$`_footnotes`
-  body_notes <- notes[notes$locname == "data" &
-                        notes$colname == header_en$pooled, ]
-  expect_equal(nrow(body_notes), 1L)
+  expect_no_match(text, "confidence interval", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
@@ -381,9 +237,9 @@ test_that("the Partner testing table notes the reference's sparse share short wh
   text <- notes_text(tbl)
   expect_match(
     text,
-    "Fewer than 16 tested infections; interpret the share with caution.",
+    "The equivalent of fewer than 16 independent tested infections in the denominator; the share is uncertain.",
     fixed = TRUE)
-  expect_no_match(text, "interpret the share and its confidence interval",
+  expect_no_match(text, "the share is uncertain, as its confidence interval",
                   fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
@@ -532,9 +388,16 @@ test_that("the Partner secondary-BSI table merges the joined intervals", {
                "75.0 (59.1\u201386.1)")
   expect_equal(norm(body_cells(tbl, header_en$pooled))[[1]], "5.0 (3.0\u20138.0)")
   expect_equal(norm(body_cells(tbl, header_en$q3))[[2]], "80.0 (75.0\u2013open)")
+  # The two sparse notes stand apart: the rate's own note names the
+  # followed-up infections its denominator counts, and the follow-up share's
+  # note names all infections of the type without an interval clause.
   expect_match(
     notes_text(tbl),
     share_note("infections with follow-up for secondary BSI"), fixed = TRUE)
+  expect_match(
+    notes_text(tbl),
+    "The equivalent of fewer than 16 independent infections of this type in the denominator; the share is uncertain.",
+    fixed = TRUE)
   expect_match(notes_text(tbl), "cannot be estimated", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
@@ -681,11 +544,11 @@ test_that("the Partner testing table's notes follow the stored flags", {
   text <- notes_text(tbl)
   expect_match(
     text,
-    "Fewer than 16 tested infections; interpret the share and its confidence interval with caution.",
+    "The equivalent of fewer than 16 independent tested infections in the denominator; the share is uncertain, as its confidence interval shows.",
     fixed = TRUE)
   expect_match(
     text,
-    "Fewer than 16 infections of this type; interpret the share and its confidence interval with caution.",
+    "The equivalent of fewer than 16 independent infections of this type in the denominator; the share is uncertain, as its confidence interval shows.",
     fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
@@ -721,6 +584,94 @@ test_that("the Partner infectious-agent table merges the own intervals", {
     notes_text(tbl),
     share_note("microbiologically confirmed infections"), fixed = TRUE)
   expect_match(notes_text(tbl), "cannot be estimated", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The same table with a reference beside the department: both blocks' stored
+# flags choose their notes — the department's sparse share and its few infants
+# on the own cells, the reference's sparse rows and degrees of freedom beside
+# the pooled figure. The Total takes the rate keys on both sides, a share row
+# the share form, and the reference's open Total quartile prints the measure's
+# minimum there, 100 agents per 100 confirmed infections (§13.1.4 of the
+# engine's API-DESIGN.md).
+test_that("the Partner infectious-agent table notes both blocks by their flags", {
+  n <- 3L
+  t <- tibble::tibble(
+    level = c(0L, 1L, 2L),
+    rank = c(NA_character_, "Domain", "Species"),
+    node_id = c(NA_character_, "ncbitaxon:2", "ncbitaxon:Ecoli"),
+    parent_id = c(NA_character_, NA_character_, "ncbitaxon:2"),
+    group = c("Total", "Bacteria", "Escherichia coli"),
+    n_own = c(250L, 100L, 12L),
+    total_own = c(455L, 455L, 11L),
+    pooled_own = c(55.0, 40.0, 10.0),
+    ci_lower_own = c(48.0, 33.0, 4.0),
+    ci_upper_own = c(62.0, 47.0, 20.0),
+    n_total_only_own = c(3L, NA_integer_, NA_integer_),
+    n_ref = c(3000L, 1200L, 60L),
+    pooled_ref = c(60.0, 45.0, 8.0),
+    ci_lower_ref = c(55.0, 40.0, 5.0),
+    ci_upper_ref = c(65.0, 50.0, 12.0),
+    q1_ref = c(120, 30, 5),
+    q2_ref = c(140, 42, 7),
+    q3_ref = c(160, 52, 9),
+    q1_ci_lower_ref = c(95, 22, 2.0),
+    q1_ci_upper_ref = c(140, 38, 9.5),
+    q2_ci_lower_ref = c(120, 35, 4.0),
+    q2_ci_upper_ref = c(160, 49, 11.0),
+    q3_ci_lower_ref = c(140, 44, 5.0),
+    q3_ci_upper_ref = c(190, 60, 14.0),
+    q1_ci_lower_open_ref = c(TRUE, FALSE, FALSE),
+    q1_ci_upper_open_ref = rep(FALSE, n),
+    q2_ci_lower_open_ref = rep(FALSE, n),
+    q2_ci_upper_open_ref = rep(FALSE, n),
+    q3_ci_lower_open_ref = rep(FALSE, n),
+    q3_ci_upper_open_ref = rep(FALSE, n),
+    q1_zero_note_ref = c(FALSE, TRUE, FALSE),
+    zero_departments_ref = c(0L, 4L, 0L),
+    entering_departments_ref = rep(18L, n),
+    quartile_departments_ref = rep(18L, n)) |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, TRUE, FALSE),
+                         no_interval = FALSE, df_low = FALSE,
+                         few_patients = c(FALSE, FALSE, TRUE)),
+                    n, suffix = "_own")) |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, TRUE, FALSE),
+                         no_interval = FALSE,
+                         df_low = c(FALSE, FALSE, TRUE),
+                         few_patients = FALSE),
+                    n, suffix = "_ref"))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("infectious_agent_detection_rate_per_agent_table", t),
+                     "tbl-agent-per-infection-rate")
+  rate_notes <- cell_footnotes(tbl, header_en$rate)
+  expect_match(rate_notes[["2"]],
+               "microbiologically confirmed infections in the denominator",
+               fixed = TRUE)
+  expect_match(rate_notes[["3"]], "Fewer than 9 infants", fixed = TRUE)
+  # The Total's count cell carries two notes — the sparse-data rate sentence
+  # and the uncounted-agents note — and gt records one row per call, both
+  # named for the row, so each wording is sought across that row's notes only;
+  # the second assertion pins the sentence to the flagged Total row, which
+  # fails if the chunk drops the flag's row mask.
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_true(any(grepl("independent events; the rate is uncertain",
+                        count_notes[names(count_notes) == "1"],
+                        fixed = TRUE)))
+  expect_false(any(grepl("independent events; the rate is uncertain",
+                         count_notes[names(count_notes) != "1"],
+                         fixed = TRUE)))
+  pooled_notes <- cell_footnotes(tbl, header_en$pooled)
+  expect_match(pooled_notes[["1"]],
+               "independent events; the rate is uncertain", fixed = TRUE)
+  expect_match(pooled_notes[["2"]],
+               "microbiologically confirmed infections in the denominator",
+               fixed = TRUE)
+  expect_match(pooled_notes[["3"]], "fewer than 8 degrees of freedom",
+               fixed = TRUE)
+  expect_match(norm(body_cells(tbl, header_en$q1))[[1]],
+               "(100.0\u2013140.0)", fixed = TRUE)
+  expect_match(notes_text(tbl), "None recorded in 4 of 18 departments",
+               fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
@@ -770,5 +721,122 @@ test_that("the Partner patients-exposed table notes both sparse means", {
   expect_equal(sum(grepl("the mean is uncertain.", notes, fixed = TRUE)), 2)
   expect_equal(
     sum(grepl("as its confidence interval shows", notes, fixed = TRUE)), 0)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The few-infants note is the engine's own remark on the width of the
+# interval, and the flag on the row calls it; interval mode is where it
+# stands, beside the merged figure it qualifies.
+test_that("the Partner risk-density table notes few infants where the flag stands", {
+  t <- fixture_risk_own()
+  t$few_patients_own <- c(FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE)
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("usage_density_rate_table", t),
+                     "tbl-risk-density-rates")
+  rate_notes <- cell_footnotes(tbl, header_en$rate)
+  expect_match(rate_notes[["4"]], "Fewer than 9 infants", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The density table as a dataset stored before the interval engine held it:
+# no flag column stands anywhere, so the raw department-day count chooses the
+# department's sparse row — the third row with its 12 patient-days, where the
+# engine's flag had called the second — while the reference block, which
+# before the engine no raw count of it printed, keeps no note of its own and
+# the no-interval, degrees-of-freedom and quartile-zero notes, which no raw
+# count can produce, stand nowhere. The stored intervals still merge.
+test_that("the Partner risk-density table from before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  t <- old_shape(fixture_risk_own())
+  # Row 1 stands below the threshold on its raw days; its own interval prints,
+  # so the long-form note's clause points at a printed interval.
+  t$days_own[1] <- 12
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("usage_density_rate_table", t),
+                     "tbl-risk-density-rates")
+  expect_equal(norm(body_cells(tbl, header_en$rate))[[1]], "1.5 (0.9\u20132.3)")
+  expect_equal(norm(body_cells(tbl, header_en$pooled))[[1]],
+               "2.5 (1.2\u20133.4)")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "1")
+  expect_equal(count_notes[[1]], rate_note)
+  text <- notes_text(tbl)
+  expect_false(grepl("cannot be estimated", text, fixed = TRUE))
+  expect_false(grepl("degrees of freedom", text, fixed = TRUE))
+  expect_false(grepl("None recorded", text, fixed = TRUE))
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The exposed-patients table from the same pre-engine shape: the raw exposed-
+# patient count below the threshold calls the department's one note — the
+# percutaneous-catheter row with its 8 patients, which the engine's flags had
+# kept clean — in the share form naming patients, with the clause on its
+# printed interval; the mean rows, whose flags the engine alone carries, print
+# no note at all.
+test_that("the Partner patients-exposed table from before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  n <- 4L
+  t <- old_shape(tibble::tibble(
+    factor = rep(c("cvc", "pvc"), each = 2),
+    measure = rep(c("patients_exposed", "mean_days"), 2),
+    n_own = c(120L, 300L, 8L, 20L),
+    pooled_own = c(50.0, 2.5, 12.5, 4.0),
+    ci_lower_own = c(45, NA_real_, 10, NA_real_),
+    ci_upper_own = c(55, NA_real_, 15, NA_real_),
+    n_ref = c(1200L, 3000L, 60L, 90L),
+    pooled_ref = c(48.0, 3.2, 11.0, 3.8),
+    ci_lower_ref = c(43, NA_real_, 6, NA_real_),
+    ci_upper_ref = c(53, NA_real_, 17, NA_real_),
+    q1_ref = c(38, 2.4, 8, 3.1),
+    q2_ref = c(48, 3.2, 11, 3.8),
+    q3_ref = c(58, 4.0, 14, 4.5),
+    q1_ci_lower_ref = c(33, 1.9, 5, 2.5),
+    q1_ci_upper_ref = c(43, 3.0, 10, 3.6),
+    q2_ci_lower_ref = c(42, 2.6, 9, 3.2),
+    q2_ci_upper_ref = c(54, 4.0, 13, 4.5),
+    q3_ci_lower_ref = c(52, 3.3, 12, 3.9),
+    q3_ci_upper_ref = c(64, 4.9, 17, 5.3),
+    q1_ci_lower_open_ref = rep(FALSE, n),
+    q1_ci_upper_open_ref = rep(FALSE, n),
+    q2_ci_lower_open_ref = rep(FALSE, n),
+    q2_ci_upper_open_ref = rep(FALSE, n),
+    q3_ci_lower_open_ref = rep(FALSE, n),
+    q3_ci_upper_open_ref = rep(FALSE, n)))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("patients_exposed_table", t),
+                     "tbl-patients-exposed")
+  # The patients-exposed table labels its columns rather than renaming them,
+  # so the footnote record names the column by its variable.
+  count_notes <- cell_footnotes(tbl, "count_exp")
+  expect_equal(names(count_notes), "2")
+  expect_equal(
+    count_notes[[1]],
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain, as its confidence interval shows.")
+  text <- notes_text(tbl)
+  expect_false(grepl("the mean is uncertain", text, fixed = TRUE))
+  expect_false(grepl("cannot be estimated", text, fixed = TRUE))
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The exposed-patients table's reference block too, as captured from
+# neoipcr's own builder: with the setting printing no interval at all, every
+# flagged sparse reference figure still carries the patients note in its
+# short `_no_ci` form on the pooled cell.
+test_that("the Partner patients-exposed table notes the reference's sparse shares short when no interval prints", {
+  tbl <- render_case("Partner-Report", "none", "benchmark_data",
+                     join("patients_exposed_table",
+                          fixture_patients_exposed_benchmark_with_reference()),
+                     "tbl-patients-exposed")
+  pooled_notes <- cell_footnotes(tbl, "pooled_exp")
+  expect_match(pooled_notes[["1"]],
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.")
+  text <- notes_text(tbl)
+  # The abbreviation footnote spells out "CI, confidence interval", so the
+  # short form is shown by the note carrying no clause on an interval it
+  # suppressed, not by the phrase "confidence interval" being absent.
+  expect_no_match(text, "the share is uncertain, as its confidence interval",
+                  fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })

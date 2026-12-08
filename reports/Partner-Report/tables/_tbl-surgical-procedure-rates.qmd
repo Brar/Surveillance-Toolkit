@@ -48,19 +48,7 @@ if (has_data) {
   tbl_data <- benchmark_data$surgery_rate_table
   cw <- compute_col_widths(tbl_data, stub_min = 23, has_reference = has_reference, base_font_size = 10)
 
-  ci_pattern_text <- ci_pattern_text_inline
-
-  # The interval texts the merged cells print: the department's own interval
-  # never opens a side, the reference's quartiles print an open lower limit as
-  # the minimum of this measure, 0, and an open upper as open. A limit a row
-  # lacks without an open flag — the older shape — leaves no text, and that
-  # cell stands with the bare figure.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
-  tbl_data <- tbl_data |>
-    partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+  ci_pattern <- ci_pattern_inline
 
   tbl <- tbl_data |>
     dplyr::select(-tidyselect::any_of("n_ref")) |>
@@ -114,10 +102,7 @@ if (has_data) {
       footnotes.marks = "extended"
     ) |>
     fmt_number(
-      columns = tidyselect::any_of(c(
-        sR$table_headers$rate, sR$table_headers$pooled,
-        sR$table_headers$q1, sR$table_headers$q2,
-        sR$table_headers$q3)),
+      columns = !(tidyselect::any_of(sR$table_headers$count) | tidyselect::matches("^pro_cat$")),
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
@@ -176,21 +161,48 @@ if (has_data) {
         placement = "right"
       )
 
-  # The department's own interval, then the reference's pooled interval and
-  # order-statistic quartile intervals; a row whose figure carries no interval
-  # — no bounds, or none the engine lets it show — keeps its cell bare. The
-  # bounds and texts are hidden once merged, or when the setting prints no
-  # interval at all.
-  tbl <- tbl |>
-    partner_own_ci_merge(
-      tbl_data, sR, ci_pattern_text,
-      figure = !is.na(tbl_data$pooled_own),
-      value_column = sR$table_headers$rate,
-      text_column = "pooled_own_ci_text") |>
-    partner_ref_ci_merge(
-      tbl_data, sR, ci_pattern_text,
-      include_pooled_ci = include_pooled_ci,
-      include_quartile_ci = include_quartile_ci)
+  if (include_rate_ci && "ci_lower_own" %in% colnames(tbl$`_data`)) {
+    tbl <- tbl |>
+      gt::cols_merge(
+        columns = c(sR$table_headers$rate, "ci_lower_own", "ci_upper_own"),
+        pattern = ci_pattern,
+        rows = !is.na(tbl_data$pooled_own)
+      )
+  }
+  if (include_pooled_ci && "ci_lower_ref" %in% colnames(tbl$`_data`)) {
+    tbl <- tbl |>
+      gt::cols_merge(
+        columns = c(sR$table_headers$pooled, "ci_lower_ref", "ci_upper_ref"),
+        pattern = ci_pattern,
+        rows = !is.na(tbl_data$pooled_ref)
+      )
+  }
+  if ("q1_ci_lower_ref" %in% colnames(tbl$`_data`)) {
+    if (include_quartile_ci) {
+      has_boot <- !is.na(tbl$`_data`[["q1_ci_lower_ref"]])
+      tbl <- tbl |>
+        gt::cols_merge(
+          columns = c(sR$table_headers$q1, "q1_ci_lower_ref", "q1_ci_upper_ref"),
+          pattern = ci_pattern,
+          rows = has_boot
+        ) |>
+        gt::cols_merge(
+          columns = c(sR$table_headers$q2, "q2_ci_lower_ref", "q2_ci_upper_ref"),
+          pattern = ci_pattern,
+          rows = has_boot
+        ) |>
+        gt::cols_merge(
+          columns = c(sR$table_headers$q3, "q3_ci_lower_ref", "q3_ci_upper_ref"),
+          pattern = ci_pattern,
+          rows = has_boot
+        )
+    } else {
+      tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
+        "q1_ci_lower_ref", "q1_ci_upper_ref",
+        "q2_ci_lower_ref", "q2_ci_upper_ref",
+        "q3_ci_lower_ref", "q3_ci_upper_ref")))
+    }
+  }
 
   if (has_reference) {
     tbl <- tbl |>
@@ -232,34 +244,16 @@ if (has_data) {
       )
   }
 
-  # The stored flags choose the footnotes, not the raw counts, named by the
-  # dataset whose figure they belong to: the department's own flags sit on
-  # its rate, the reference's pooled flags on the pooled cell, and the
-  # department edition adds the note on few infants carrying the figure. A
-  # dataset stored before the interval engine carries no flags, and its
-  # notes stand where the raw counts fall below the threshold, as they
-  # always did.
-  tbl <- tbl |>
-    partner_own_notes(
-      tbl_data, sR, sparse_threshold,
-      include_rate_ci = include_rate_ci,
-      figure = !is.na(tbl_data$pooled_own),
-      count_column = sR$table_headers$count,
-      value_column = sR$table_headers$rate,
-      raw = tbl_data$n_own) |>
-    partner_ref_notes(
-      tbl_data, sR, sparse_threshold,
-      include_pooled_ci = include_pooled_ci,
-      has_reference = has_reference) |>
-    partner_q1_zero_notes(
-      tbl_data, sR,
-      include_quartile_ci = include_quartile_ci,
-      has_reference = has_reference)
-
-  # The engine's workings — effective values, degrees of freedom, and flags,
-  # each dataset's under its suffix — stand beside the figures and are never
-  # printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  if (any(!is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold, na.rm = TRUE)) {
+    sparse_note <- interpolate_translation(if (include_rate_ci) sR$sparse_data_footnote else sR$sparse_data_footnote_no_ci, threshold = sparse_threshold)
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sparse_note,
+        locations = cells_body(
+          columns = sR$table_headers$count,
+          rows = !is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold),
+        placement = "right")
+  }
 
   tbl
 } else {

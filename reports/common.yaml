@@ -219,7 +219,10 @@ residual_above_genus_footnote: >-
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator), or
 # the mean form for its figures, and the `_no_ci` form wherever it prints no
-# interval; a row without any interval carries `no_interval_note` alone.
+# interval; a row without any interval of its own carries `no_interval_note`
+# alone — in its short form wherever the table prints no interval at all — and
+# no note of its own where the figure is a mean, whose stored interval is
+# absent by the design of the measure.
 # Translators: the number {threshold} gives the sparse-data threshold in whole
 # numbers; {units} names the entity the share form's denominator counts.
 # Neither placeholder is translated, and both keep their braces.
@@ -249,9 +252,9 @@ no_interval_note: "Its uncertainty cannot be estimated from the data, so it has 
 # drops when no figure carries an interval at all — as it does in the `_no_ci`
 # forms of the sparse-data notes above.
 no_interval_note_short: "Its uncertainty cannot be estimated from the data."
-# The word an open upper confidence limit stands for inside the merged
-# interval, as "(2.5–open)"; the open lower limit prints the minimum of the
-# measure instead, so it needs no word.
+# The word an open upper confidence limit prints inside the merged interval,
+# as "(2.5–open)"; the open lower limit prints the minimum of the measure
+# instead, so it needs no word.
 interval_open: "open"
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
@@ -369,17 +372,12 @@ tbl-organism-resistance-rate:
     for the category among all its infections with an infectious agent to
     which this category applies, as a percentage; a blank test result counts
     as undocumented.
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are the infections with an infectious agent to
-  # which the category applies — the Tested share's own denominator — not the
-  # resistant infections the rate's sparse-data note counts.
-  tested_sparse_footnote: >-
-    Fewer than {threshold} infections with an infectious agent to which this
-    category applies; interpret the share and its confidence interval with
-    caution.
-  tested_sparse_footnote_no_ci: >-
-    Fewer than {threshold} infections with an infectious agent to which this
-    category applies; interpret the share with caution.
+  # The entity the Tested share's denominator counts, for the share form of
+  # its sparse-data footnote: the infections with an infectious agent to
+  # which the category applies, not the resistant infections the rate's
+  # sparse-data note counts.
+  tested_sparse_units: >-
+    infections with an infectious agent to which this category applies
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infectious agents in all infections."
   n_footnote_engine: >-
@@ -498,21 +496,15 @@ tbl-infectious-agent-detection-rate:
   no_data: "No infectious agent detection data available for these report settings."
   pooled_footnote: "{column}: The Infectious Agent Detection Rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The positive share calculated across the tested infections of all departments."
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are the tested infections — the positive
-  # share's own denominator — not the positive infections the count column
-  # shows.
-  positive_sparse_footnote: >-
-    Fewer than {threshold} tested infections; interpret the share and its
-    confidence interval with caution.
-  positive_sparse_footnote_no_ci: >-
-    Fewer than {threshold} tested infections; interpret the share with
-    caution.
+  # The entity the engine's positive share denominates on, for the share form
+  # of its sparse-data footnote: the tested infections, not the positive
+  # infections the count column shows.
+  positive_sparse_units: "tested infections"
   rate_denominator: "No of infections"
   rate_denominator_engine: "No of tested infections"
   # The entity the older dataset's rate denominates on, for the share form of
-  # the sparse-data footnote; the engine's share names its tested infections
-  # in the table's own key.
+  # the sparse-data footnote; the engine's share denominates on its tested
+  # infections, named in the table's own key above.
   sparse_units: "infections of this type"
   rate_name: "Infectious Agent Detection Rate"
   rate_name_engine: "Positive share"
@@ -534,13 +526,6 @@ tbl-infectious-agent-detection-rate:
     is that of the tested infections whose test recorded an infectious
     agent, "Unidentifiable" and "Not listed" and a code the released list
     lacks included.
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are every infection of the type — the
-  # Tested share's own denominator — not the tested infections the positive
-  # share's note counts.
-  tested_sparse_footnote: >-
-    Fewer than {threshold} infections of this type; interpret the share and its
-    confidence interval with caution.
 tbl-patients-exposed:
   abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
   mean: "Mean"
@@ -681,6 +666,16 @@ tbl-secondary-bsi-rates:
   # sparse-data footnote: the rate is the secondary bloodstream infections
   # among the infections followed up for one, as a percentage.
   sparse_units: "infections with follow-up for secondary BSI"
+  # Translators:
+  # The entity the Followed-up share's denominator counts, for the footnote on
+  # that share in the Partner and Reference Reports' secondary bloodstream
+  # infection table: the share is the followed-up infections among all
+  # infections of the type, so this names the type's infections, not the
+  # followed-up ones the rate's own note above names. The wording is shared
+  # with other tables' units on purpose; while the values are the same, po4a
+  # gives the keys the one catalogue entry, and the keys stay separate so
+  # either table's wording can change on its own.
+  followup_share_units: "infections of this type"
   rate_name: "Secondary BSI rate"
   rate_numerator: "Number of infections with secondary BSI"
   tbl-cap: "Secondary bloodstream infections"
@@ -797,15 +792,6 @@ tbl-validation-summary:
 # no-break space before the colon.
 term_label: "{term}:"
 total: "Total"
-# Translators: the number {threshold} gives the sparse-data threshold in
-# whole numbers. Both reports print this one note under the Tested column of
-# the table of microbiological testing and under the Followed up column of
-# the table of secondary bloodstream infections; what is counted is every
-# infection of the type — the share's own denominator in both tables — not
-# the events those columns' measures count.
-type_sparse_footnote_no_ci: >-
-  Fewer than {threshold} infections of this type; interpret the share with
-  caution.
 unit_separator: " "
 methods:
   heading: "Methodology"

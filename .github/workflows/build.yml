@@ -992,6 +992,36 @@ jobs:
                 EOF
                 Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "tidyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
+            - name: Install neoipcr for the render tests
+              # Render tests that call neoipcr themselves — the Reference
+              # Report's antibiotic table chunk calls
+              # neoipcr::get_antibiotic_utilization_table() — or drive the
+              # engine's stored shape need the package loaded and fail rather
+              # than skip without it (a skipped case is green). They read the
+              # engine's shape, which the
+              # compatibility.yml pin does not carry, so the step installs the
+              # exact commit the fixtures under reports/tests/fixtures/ were
+              # generated from — the commit that pointer names, read there alone, so
+              # a regeneration moves CI with the fixtures. A test step that checks
+              # the reports against the shape their fixtures read claims nothing for
+              # a release; the tag-only step above still refuses a reports release
+              # that names an unreleased neoipcr. neoipcr's hard dependencies build
+              # from cloud.r-project.org into the user library, as gt above pulls
+              # its dependencies and not its Suggests.
+              shell: bash
+              run: |
+                set -euo pipefail
+                neoipcr_commit="$(grep -v '^#' reports/tests/fixtures/neoipcr-commit | tr -d '[:space:]')"
+                git clone --filter=blob:none https://github.com/NeoIPC/neoipcr /tmp/neoipcr-src
+                # NEOIPC-COMPAT(neoipcr-pin-on-pull-request-head): drop the fetch
+                # once the pinned commit is on neoipcr's default branch. The pin
+                # names a commit that a pull request head alone carries, and a
+                # clone of the default branch cannot check it out without it.
+                git -C /tmp/neoipcr-src fetch -q origin pull/67/head
+                git -C /tmp/neoipcr-src checkout -q "$neoipcr_commit"
+                Rscript -e 'install.packages("/tmp/neoipcr-src", repos = "https://cloud.r-project.org", dependencies = c("Depends", "Imports", "LinkingTo"), lib = path.expand(Sys.getenv("R_LIBS_USER")), Ncpus = 4)'
+                Rscript -e 'stopifnot(requireNamespace("neoipcr", quietly = TRUE))'
+
             - name: Run the reports' R helper tests
               # The suite in reports/tests/ exercises the outlier framework and the
               # row-identity helpers the infectious-agent tables render with, against

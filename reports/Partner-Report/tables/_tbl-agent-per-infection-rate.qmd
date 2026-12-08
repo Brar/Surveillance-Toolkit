@@ -110,14 +110,22 @@ if (!is.null(tbl_data) &&
 
   # The interval texts the merged cells print: the department's own intervals
   # — the pooled share's and each infection type's — never open a side, the
-  # reference's quartiles print an open lower limit as the minimum of this
-  # measure, 0, and an open upper as open.
+  # reference's quartiles print an open lower limit as the minimum of their
+  # measure and an open upper as open. That minimum is 100 on the Total —
+  # infectious agents per 100 confirmed infections, where every infection
+  # holds at least one agent — and 0 on the shares (§13.1.4 of the engine's
+  # API-DESIGN.md).
+  ia_ref_q_min <- if ("level" %in% names(tbl_data)) {
+    ifelse(tbl_data$level == 0, 100, 0)
+  } else {
+    0
+  }
   fmt_ci <- function(x) format_ci_number(
     x, big_mark = sR$digit_group_separator,
     decimal_mark = table_decimal_mark(locale_gt))
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+    partner_ref_ci_texts(sR, fmt_ci, quartile_minimum = ia_ref_q_min)
   for (ia_type in names(ia_types)) {
     tbl_data <- partner_own_ci_text(
       tbl_data, sR, fmt_ci, paste0("ci_text_", ia_type),
@@ -454,9 +462,9 @@ if (!is.null(tbl_data) &&
       !ia_no_interval
     if (any(ia_sparse_share, na.rm = TRUE) ||
         any(ia_sparse_total, na.rm = TRUE)) {
+      # A group or agent row prints a share over microbiologically confirmed
+      # infections, so its footnote takes the share form.
       sparse_note <- interpolate_translation(
-        # The engine's figure is a share over microbiologically confirmed
-        # infections, so its sparse-data footnote takes the share form.
         if (include_rate_ci) sR$sparse_data_share_footnote
         else sR$sparse_data_share_footnote_no_ci,
         units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
@@ -470,9 +478,14 @@ if (!is.null(tbl_data) &&
               rows = ia_sparse_share & !ia_no_interval),
             placement = "right")
       if (any(ia_sparse_total & !ia_no_interval, na.rm = TRUE))
+        # The Total is a count of agents flagged on that count, not a share:
+        # its footnote takes the rate keys.
         tbl <- tbl |>
           gt::tab_footnote(
-            footnote = sparse_note,
+            footnote = interpolate_translation(
+              if (include_rate_ci) sR$sparse_data_footnote
+              else sR$sparse_data_footnote_no_ci,
+              threshold = sparse_threshold),
             locations = cells_body(
               columns = sR$table_headers$count,
               rows = ia_sparse_total & !ia_no_interval),
@@ -492,6 +505,16 @@ if (!is.null(tbl_data) &&
           footnote = sR$df_low_footnote,
           locations = cells_body(
             columns = sR$table_headers$rate, rows = ia_df_low),
+          placement = "right")
+    if (include_rate_ci &&
+        any(ia_flag_fig & stored_flag(tbl_data, "few_patients_own"),
+            na.rm = TRUE))
+      tbl <- tbl |>
+        gt::tab_footnote(
+          footnote = sR$few_patients_footnote,
+          locations = cells_body(
+            columns = sR$table_headers$rate,
+            rows = ia_flag_fig & stored_flag(tbl_data, "few_patients_own")),
           placement = "right")
 
     # The Total's infectious agents that no row counts, from the engine's
@@ -520,6 +543,25 @@ if (!is.null(tbl_data) &&
           placement = "right")
     }
   }
+
+  # The reference block's footnotes stand where its own flags say, as every
+  # other table has them: its sparse share rows take the share form over the
+  # confirmed infections, its Total — a count, not a share — the rate keys,
+  # and its Q1 zero note counts the reference's departments.
+  tbl <- partner_ref_notes(
+    tbl, tbl_data, sR, sparse_threshold,
+    include_pooled_ci = include_pooled_ci,
+    has_reference = has_reference,
+    sparse_text = interpolate_translation(
+      if (include_pooled_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
+      threshold = sparse_threshold),
+    sparse_total_rows = if (ia_engine) tbl_data$level == 0 else NULL) |>
+    partner_q1_zero_notes(
+      tbl_data, sR,
+      include_quartile_ci = include_quartile_ci,
+      has_reference = has_reference)
 
   # n.o.s. definition source note: the engine marks a residual row by its
   # identity, the older table by its taxon. The footnote beside `nos_footnote`
