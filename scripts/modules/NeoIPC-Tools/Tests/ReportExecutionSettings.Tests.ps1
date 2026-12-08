@@ -1491,8 +1491,8 @@ Describe 'The detectors find what they forbid' {
             '```'
             ''
             '```{r Bound-restore-method}'
-            'r <- knit_hooks$restore'
-            'r()'
+            'rs <- knit_hooks$restore'
+            'rs()'
             '```'
             ''
             '```{r Neg-bound-set-chunk}'
@@ -1538,6 +1538,38 @@ Describe 'The detectors find what they forbid' {
             'knitr::knit_hooks$append(chunk = function(x, options) x)'
             '```'
             ''
+            '```{r Two-set-names-one-chunk}'
+            'sa <- knitr::knit_hooks$set'
+            'sb <- knitr::knit_hooks$set'
+            'sa(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Append-symbol}'
+            'knitr::knit_hooks$append(tbl)'
+            '```'
+            ''
+            '```{r Base-do-call-set-option}'
+            'base::do.call(knitr::opts_chunk$set, list(error = TRUE))'
+            '```'
+            ''
+            '```{r Base3-do-call-set-option}'
+            'base:::do.call(knitr::opts_chunk$set, list(error = TRUE))'
+            '```'
+            ''
+            '```{r Base3-do-call-set-hook}'
+            'base:::do.call(knitr::knit_hooks$set, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Bound-opts-set}'
+            'oc <- knitr::opts_chunk$set'
+            'oc(error = TRUE)'
+            '```'
+            ''
+            '```{r Neg-bound-opts-dpi}'
+            'ocd <- knitr::opts_chunk$set'
+            'ocd(dpi = 300)'
+            '```'
+            ''
         ) -join "`n"))
         $setsFile = Join-Path $TestDrive 'hook-removal.tsv'
         & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
@@ -1575,7 +1607,7 @@ Describe 'The detectors find what they forbid' {
             'Doc.qmd:145',   # do.call(set, arg = list(error = ...)) a partly matched `args` argument
             'Doc.qmd:153',   # knitr:::render_markdown() the `:::` half of the render rule
             'Doc.qmd:158',   # s(error = ...) where s is bound to knitr::knit_hooks$set
-            'Doc.qmd:163',   # r() where r is bound to knit_hooks$restore
+            'Doc.qmd:163',   # rs() where rs is bound to knit_hooks$restore
             'Doc.qmd:172',   # base::do.call(knit_hooks$set, list(error = ...)) a qualified do.call
             'Doc.qmd:176',   # base::do.call(knit_hooks$restore, list()) a qualified do.call
             'Doc.qmd:180',   # rlang::exec("render_markdown") the render named as a string to exec
@@ -1583,11 +1615,14 @@ Describe 'The detectors find what they forbid' {
             'Doc.qmd:189',   # append(error = ...) turns the function hook into a list that can no longer be applied
             'Doc.qmd:194',   # a(error = ...) where a is bound to knitr::knit_hooks$append
             'Doc.qmd:198',   # do.call(append, list(error = ...)) an append reached through do.call
-            'Doc.qmd:202'    # rlang::exec(knit_hooks$append, error = ...) an append reached through exec
-        ) -Because 'each route that reinstalls or removes the error hook is flagged, and each negative that leaves it is not: the string-named report helper do.call("render_outlier_section", ...) stays unflagged, as does a name bound to the set method called with a chunk (never an error)'
+            'Doc.qmd:202',   # rlang::exec(knit_hooks$append, error = ...) an append reached through exec
+            'Doc.qmd:212',   # sa(error = ...) a name bound to set in the same chunk as a second such name
+            'Doc.qmd:216',   # append(tbl) a name bound to a hook table handed straight to append
+            'Doc.qmd:228'    # base:::do.call(knit_hooks$set, list(error = ...)) a triple-colon do.call
+        ) -Because 'each route that reinstalls or removes the error hook is flagged, and each negative that leaves it is not: the string-named report helper do.call("render_outlier_section", ...) stays unflagged, as does a name bound to the set method called with a chunk (never an error), or a second name bound to the set method in a chunk where the first name is the one called'
         $chunkRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.kind -eq 'chunk-option' } | ForEach-Object { "$($_.file):$($_.line)" })
-        $chunkRows | Should -Be @('Doc.qmd:63') -Because 'the chunk-option `error: true` is read as a chunk-option setting, not a hook removal'
+        $chunkRows | Should -Be @('Doc.qmd:63', 'Doc.qmd:220', 'Doc.qmd:224', 'Doc.qmd:233') -Because 'the chunk-option `error` set directly, through `base::do.call` or `base:::do.call`, or through a name bound to opts_chunk$set is read as a chunk-option setting, not a hook removal'
     }
 
     It 'flags a hook removal in a shared helper .R file, not only in a chunk' {
@@ -1909,7 +1944,7 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
 
     It 'keeps the halt for a chunk that sets error to F' {
         # R's own false is the constant `FALSE` and the name `F` base R binds to it; the reports set the halt
-        # with `FALSE`, so the `F` constant is exercised nowhere but here. A chunk setting
+        # with `FALSE`, so the name `F` is exercised nowhere but here. A chunk setting
         # `error = F` keeps the halt and must not be read as an opt-out.
         $dir = Join-Path $TestDrive 'false-constant'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -1925,7 +1960,7 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
         @($rows | Where-Object { $_.keeps_halt -ne 'TRUE' }) |
             Should -BeNullOrEmpty -Because 'a chunk setting error to F keeps the halt, not opts out of it'
-        $rows | ForEach-Object keeps_halt | Should -Be @('TRUE') -Because 'the F constant is R''s false'
+        $rows | ForEach-Object keeps_halt | Should -Be @('TRUE') -Because 'the name F is R''s false'
     }
 
     It 'reads a numeric, no, off, and F error through Quarto''s knitr opts_chunk map' {
@@ -1993,11 +2028,11 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
     It 'walks a short `::` call or a short assignment without crashing, reading it as no route' {
         # A `::` operator called as a function, and its result called, index slot 3 of a shorter
         # call than the reader's `ns::name` shape: `` `::`(rlang)(x) `` and `` `::`(knitr)() `` parse,
-        # though R refuses either the moment it runs them ("1 argument passed to '::' which needs 2").
+        # though R refuses either the moment it runs them ("1 argument passed to '::' which requires 2").
         # The reader walks the parsed tree without running it, so its arity guard steps over both and the
         # run exits clean rather than dying on the index. `=` and `<-` are ordinary names too: a call to
         # them on fewer than an assignment's two arguments (`` `<-`(y) ``, `` `=`() ``) likewise parses
-        # though R refuses it ("incorrect number of arguments for '<-'"); it has no right-hand side for
+        # though R refuses it ('incorrect number of arguments to "<-"'); it has no right-hand side for
         # the alias scanner, which steps over rather than indexing a slot the call does not hold.
         $dir = Join-Path $TestDrive 'arity-short-colons'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null

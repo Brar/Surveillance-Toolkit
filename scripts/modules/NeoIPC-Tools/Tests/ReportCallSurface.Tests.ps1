@@ -196,6 +196,27 @@ Describe 'The neoipcr call surface of the reports' {
         ) -join "`n"))
         $script:reportsUnderTestsDirectory = $reportsUnderTests
 
+        # A report's own `tests/` is not the top-level `reports/tests/`: the exclusion above is relative to
+        # the reports root and matches only `<root>/tests/`, so `MyReport/tests/` is report code the
+        # collector reads. The body carries one exported call the scan counts; the report's own tests carry
+        # an exported call the scan counts (proving it was read, unlike the top-level tests/) and an
+        # unexported call that turns into the finding — a report's own tests/ skipped the way the top level
+        # is skipped would report neither the extra call nor the finding.
+        $reportOwnTests = Join-Path $fixture 'report-own-tests'
+        New-Item -ItemType Directory -Path (Join-Path $reportOwnTests 'MyReport\tests') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport\_content.qmd'), (@(
+            '```{r Report}'
+            'tbl <- neoipcr::exported_fun(x = 1)'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport\tests\helper.R'), (@(
+            'local_call <- function() neoipcr::exported_fun(1)'
+            'local_miss <- function() neoipcr::gone_fun(1)'
+            ''
+        ) -join "`n"))
+        $script:reportOwnTestsDirectory = $reportOwnTests
+
         $script:fixture = $fixture
         $script:exportsDirectory = $exports
         $script:unexportedDirectory = $unexported
@@ -292,6 +313,17 @@ Describe 'The neoipcr call surface of the reports' {
             -ReportsPath $script:reportsUnderTestsDirectory -Label 'the nested-under-tests fixture'
         $LASTEXITCODE | Should -Be 0 -Because 'the single exported call is a real report call, not a test'
         ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the collector reads the tree under a parent named tests'
+    }
+
+    It 'reads a report''s own tests/ folder, which is not the top-level reports/tests/' {
+        # The exclusion covers only <root>/tests/, so a report's own tests/ folder is report code the
+        # collector reads. Its exported call is counted and its unexported call is flagged; a report's own
+        # tests/ skipped the way the top level is skipped would give a clean 1-call run with no finding.
+        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
+            -ReportsPath $script:reportOwnTestsDirectory -Label 'the report-own-tests fixture'
+        $LASTEXITCODE | Should -Be 1 -Because "a report's own tests/ is read, so its unexported call is a finding"
+        ($out -join "`n") | Should -Match 'MyReport.tests.helper\.R:2\s+neoipcr::gone_fun' -Because "a call under a report's own tests/ is a report call, not a skipped test"
+        ($out -join "`n") | Should -Match '3 calls into neoipcr' -Because 'all three qualified calls are counted: the body call, the report-own-tests exported call, and its unexported call'
     }
 
     It 'reads a qualified call spread over lines as one call' {

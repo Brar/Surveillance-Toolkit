@@ -14,11 +14,11 @@ if (!dir.exists(report_common)) {
 }
 
 # Writes fixture files with LF regardless of platform: R's writeLines ends each line with the native
-# newline, which is CRLF on Windows, and the repository keeps its text files LF on every platform. The
-# reader strips the newline with readLines, so CRLF would not change what it parses; the fixture is
-# written LF for the repository's own text-file policy, which pins LF on every platform and would see a
-# CRLF fixture stand out as a stray line-ending. `x` is the lines, `path` the file, mirroring
-# writeLines(x, path).
+# newline, which is CRLF on Windows. The reader strips the newline with readLines, so a CRLF fixture
+# would not change what it parses, and these fixtures stand under tempfile(), outside the working tree a
+# hygiene scan reads; the reason is the repository's own rule that any code writing a text file pins LF
+# on every platform, which this helper obeys whatever the fixture's destination. `x` is the lines,
+# `path` the file, mirroring writeLines(x, path).
 write_lf <- function(x, path) {
   con <- file(path, open = "wb")
   on.exit(close(con))

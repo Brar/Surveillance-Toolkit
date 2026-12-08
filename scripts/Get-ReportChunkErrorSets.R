@@ -10,27 +10,28 @@
 # guard would.
 # The `knit-hooks` kind is a write to that guard's own `error` hook. The gate flags each form it can
 # read as it reads opts_chunk — bare, as `knitr::knit_hooks`, through a name bound to the table
-# (`kh <- knitr::knit_hooks`) or to a method itself (`s <- knitr::knit_hooks$set`, `r <- knit_hooks$restore`),
-# or handed to do.call (bare or qualified as `base::do.call`) or rlang::exec, in a shared helper `.R` as
-# surely as in a chunk. The forms that put knitr's default `error` hook back get past the guard: `$set`
-# taking an `error` or a whole hook table that carries one back (`$set(knitr::hooks_markdown())`),
-# `$restore` (resets every hook, the guard among them), and any knitr `render_*` — qualified, or bare
-# and aliased under one of knitr's `render_*` export names — which reinstalls that output format's hook
-# set, knitr's default `error` among it. A `$delete("error")` is flagged as a hook write though it is no way past: the hook
-# gone, the next error still halts the render. A `$append` naming an `error` or handed a whole hook
-# table is a way past: merging into the `error` slot turns the function hook into a list, so the hook
-# can no longer be applied as a function and an erroring render fails with "attempt to apply non-function"
-# instead of the guard's halt. A write to
-# another hook (`chunk`, `warning`, `message`) is legitimate report code and is not a finding.
+# or handed to do.call (bare, or qualified as `base::do.call` / `base:::do.call`) or rlang::exec, in a
+# shared helper `.R` as surely as in a chunk. The forms that get past the guard are: `$set` taking an
+# `error` or a whole hook table that carries one back (`$set(knitr::hooks_markdown())`); `$restore`
+# (resets every hook, the guard among them); `$append` naming an `error` or handed a whole hook table
+# (merging into the `error` slot turns the function hook into a list, so an erroring render fails with
+# "attempt to apply non-function" instead of halting on the guard); and any knitr `render_*` — qualified,
+# bare by an export name, or reached through a name bound to it — which reinstalls that output format's
+# hook set, knitr's default `error` among it. A `$delete("error")` is flagged as a hook write, though it
+# is no way past: the hook gone, the next error still halts the render. A write to another hook (`chunk`,
+# `warning`, `message`) is legitimate report code and is not a finding.
 # `reports/common/error-halt-guard.R` installs the guard and is exempt by path, named once as
-# `guard_file`; every other write is flagged until reviewed. A hook table handed to `set` bare, as a
-# `list(...)` element, or through `do.call`/`rlang::exec` (a literal `list(...)` or not) is read
-# above, so the forms this reader cannot exhaust split two ways. A route that only sets the `error`
-# OPTION (an `eval(parse(...))`, an alias of an alias) leaves the guard's hook standing, so the render
-# guard still halts that error. A route that hands a hook table to `set` by a form this reader misses
-# — a hook write inside `eval(parse(...))`, a receiver bound so deeply it cannot be traced to the
-# table — removes the guard's own hook, and the render guard goes with it, so nothing halts that error;
-# it is caught nowhere. That unread hook route is why the gate flags every hook write it can read.
+# `guard_file`; every other write is flagged until reviewed. This reader cannot exhaust every form, and
+# the forms it misses split two ways. A route that only sets the `error` OPTION and leaves the guard's
+# hook standing — an option write inside `eval(parse(...))`, an option alias bound so deeply it cannot be
+# traced — is undone by the guard, which still halts that error. A route that removes the guard's own
+# hook, however, is caught nowhere: the render guard goes with it and nothing halts the error. The gate
+# reads a hook write made on the table itself or on a name bound directly to a method; these hook routes
+# slip past that reading and stay uncaught: a name bound to `knit_hooks$set` handed to `do.call` or
+# `rlang::exec` instead of called directly
+# (`s <- knitr::knit_hooks$set; do.call(s, list(error = f))`), and an alias of an alias
+# (`kh <- knitr::knit_hooks; s <- kh$set; s(error = f)`). That is why the gate flags every hook write it
+# can read: each unread route that replaces the guard's hook is a render that halts nowhere.
 #
 #   Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>
 #
@@ -112,7 +113,7 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
     callee <- e[[1]]
     # An assignment reaches here as a call; `=` and `<-` are ordinary names, so a document can hold a
     # call to them on fewer arguments than an assignment's two — `` `<-`(y) ``, `` `=`() `` — which parses
-    # though R refuses it when run (an "incorrect number of arguments" error), leaving no right-hand side
+    # though R refuses it when run ("incorrect number of arguments to \"<-\""), leaving no right-hand side
     # for the reader. A binding to a table needs all three slots, so the walk steps over anything shorter
     # rather than indexing a slot the call does not have.
     if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=") && length(e) == 3L) {
@@ -135,9 +136,9 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
 }
 opts_chunk_aliases <- function(expressions) knitr_aliases(expressions, "opts_chunk")
 
-# Whether a call's head is `do.call`, whether written bare or qualified as `base::do.call` /
-# `base:::do.call`, so a call spelled with its namespace read as surely as the bare one. `exec` is read
-# qualified the same way; `do.call` had matched a bare symbol only.
+# Whether a call's head is `do.call`: a bare `do.call`, or qualified as `base::do.call` or
+# `base:::do.call`, so a call spelled with its namespace is read as surely as the bare one. `exec` is read
+# bare and as `rlang::exec`; `rlang:::exec` is not a route the reader follows.
 do_call_head <- function(callee) {
   (is.symbol(callee) && identical(as.character(callee), "do.call")) ||
     (is.call(callee) && length(callee) == 3L && is.symbol(callee[[1]]) &&
@@ -199,15 +200,17 @@ knitr_render_aliases <- function(expressions) {
 # called through such a name — `s <- knitr::knit_hooks$set` then `s(error = ...)`, or
 # `r <- knit_hooks$restore` then `r()` — is read as surely as a write on the table itself. Each
 # method is a closure over the store the render reads, so calling it reaches that store. The result is
-# keyed "<store>:<method>" and a name is TRUE when bound to that method. Only a name bound to the
-# method reached on the table itself (`knit_hooks$set`, an alias of it) is captured; a name bound to a
-# method reached through another bound name (a `kh$set` where `kh` is itself an alias) is an alias of an
-# alias and stays in the unread bucket the file header names.
+# keyed "<store>:<method>" and each key holds the names bound to that method, so several names bound to
+# one method are all kept. Only a name bound to the method reached on the table itself
+# (`knit_hooks$set`, an alias of it) is captured; a name bound to a method reached through another bound
+# name (`kh <- knitr::knit_hooks; s <- kh$set; s(error = f)`) or handed to `do.call`/`rlang::exec` under
+# such a name (`s <- knitr::knit_hooks$set; do.call(s, list(error = f))`) is a hook route the header names
+# as caught nowhere.
 knitr_method_aliases <- function(expressions) {
   found <- list()
   mark <- function(name, store, method) {
     key <- paste0(store, ":", method)
-    current <- if (isTRUE(found[[key]])) found[[key]] else character()
+    current <- if (is.character(found[[key]])) found[[key]] else character()
     found[[key]] <<- unique(c(current, name))
   }
   method_access <- function(e, store) {
@@ -615,8 +618,9 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
     # `a(error = ...)`, or `d <- knit_hooks$delete` then `d("error")`. A direct `set(error = ...)` or
     # `set(<non-list table>)`, a bare `restore()`, and an `append(error = ...)` defeat the guard; a
     # `set(chunk = ...)` leaves it and is not flagged; a `delete` naming `error` is flagged
-    # as a hook write exactly as the direct call is. A method reached through do.call or exec under such
-    # a name is the deeper alias route the header leaves unread.
+    # as a hook write exactly as the direct call is. A method handed to do.call or exec under such a
+    # name (`s <- knit_hooks$set; do.call(s, list(error = f))`) is a hook route the header names as caught
+    # nowhere: the guard's own hook is replaced, and nothing halts the error.
     if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "set") &&
         (hooks_args_reach_error(e) || hooks_args_reinstate(e))) {
       return(TRUE)
@@ -736,14 +740,13 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
 }
 
 all_sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
-root <- sub("/$", "", gsub("\\", "/", tools::file_path_as_absolute(reports_dir), fixed = TRUE))
 norm <- function(path) normalizePath(path)
 rel_of <- function(path) {
   slashed <- gsub("\\", "/", path, fixed = TRUE)
   # the separator is required after the root, so a sibling whose name merely starts with
   # the root's (`../reports2/…`) is not relabelled into the reports tree
-  if (startsWith(slashed, paste0(root, "/"))) {
-    substring(slashed, nchar(root) + 2L)
+  if (startsWith(slashed, paste0(reports_dir, "/"))) {
+    substring(slashed, nchar(reports_dir) + 2L)
   } else {
     slashed
   }
@@ -752,14 +755,14 @@ rel_of <- function(path) {
 # reports/tests/ holds testthat fixtures that write hooks and exercise every removal form on purpose;
 # they are the tests, not the rendered reports, so a gate pointed at the whole reports/ tree skips
 # them (an exclusion no individual source can carry). The match is on the path relative to the reports
-# root, not the raw path: `list.files` gives absolute paths under CI, so a raw `tests/` search would
-# drop every source from a checkout that merely stands under a directory named `tests`, and a report's
-# own `tests/` folder with them. Relative, only the top-level reports/tests/ is skipped.
-root_abs <- sub("/$", "", gsub("\\", "/", normalizePath(reports_dir, winslash = "/"), fixed = TRUE))
+# root, not the raw path: `list.files` gives paths prefixed by the root it was called on, so a raw
+# `tests/` search would drop every source from a checkout that merely stands under a directory named
+# `tests`, and a report's own `tests/` folder with them. Relative, only the top-level reports/tests/ is
+# skipped.
 in_test_dir <- function(path) {
   slashed <- gsub("\\", "/", normalizePath(path, winslash = "/"), fixed = TRUE)
-  startsWith(slashed, paste0(root_abs, "/")) &&
-    startsWith(substring(slashed, nchar(root_abs) + 2L), "tests/")
+  startsWith(slashed, paste0(reports_dir, "/")) &&
+    startsWith(substring(slashed, nchar(reports_dir) + 2L), "tests/")
 }
 sources <- all_sources[!vapply(all_sources, in_test_dir, logical(1))]
 
@@ -775,7 +778,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
   # A file already reached through another root is read within that root, where its setting sits
   # in a real chunk order; only a source no root reaches is read on its own.
   if (norm(doc) %in% seen) next
-  seq <- document_chunks(doc, dirname(doc), project_root_of(doc, root), character(), FALSE)
+  seq <- document_chunks(doc, dirname(doc), project_root_of(doc, reports_dir), character(), FALSE)
   if (is.data.frame(seq) && nrow(seq) > 0L) seen <- c(seen, norm(unique(seq$file)))
   if (!is.data.frame(seq) || nrow(seq) == 0L) next
   # Chunks run in assembled order; each keeps the aliases bound up to and including itself.
