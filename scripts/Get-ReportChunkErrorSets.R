@@ -9,12 +9,14 @@
 # reached. This static gate is CI's early warning, so a fix reaches the author before the render
 # guard would.
 # The `knit-hooks` kind is a write to that guard's own `error` hook. The gate flags each form it can
-# read as it reads opts_chunk — bare, as `knitr::knit_hooks`, through a name bound to it, or handed to
-# do.call or rlang::exec, in a shared helper `.R` as surely as in a chunk. The forms that put knitr's
-# default `error` hook back get past the guard: `$set` taking an `error` or a whole hook table that
-# carries one back (`$set(knitr::hooks_markdown())`), `$restore` (resets every hook, the guard among
-# them), and `knitr::render_*` (reinstalls that output format's hook set, which carries knitr's default
-# `error` back). A `$delete("error")` is flagged as a hook write though it is no way past: the hook
+# read as it reads opts_chunk — bare, as `knitr::knit_hooks`, through a name bound to the table
+# (`kh <- knitr::knit_hooks`) or to a method itself (`s <- knitr::knit_hooks$set`, `r <- knit_hooks$restore`),
+# or handed to do.call (bare or qualified as `base::do.call`) or rlang::exec, in a shared helper `.R` as
+# surely as in a chunk. The forms that put knitr's default `error` hook back get past the guard: `$set`
+# taking an `error` or a whole hook table that carries one back (`$set(knitr::hooks_markdown())`),
+# `$restore` (resets every hook, the guard among them), and any knitr `render_*` — qualified, or bare
+# and aliased under one of knitr's `render_*` export names — which reinstalls that output format's hook
+# set, knitr's default `error` among it. A `$delete("error")` is flagged as a hook write though it is no way past: the hook
 # gone, the next error still halts the render. A write to
 # another hook (`chunk`, `warning`, `message`) is legitimate report code and is not a finding.
 # `reports/common/error-halt-guard.R` installs the guard and is exempt by path, named once as
@@ -49,7 +51,11 @@ args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 2L) {
   rlang::abort("usage: Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>")
 }
-reports_dir <- args[[1]]
+# Normalized once, forward-slashed, so a relative reports directory given at the call site resolves
+# against the working directory into the same absolute path every source carries back: the guard-file
+# exemption below compares a source's path relative to this root, and a relative root left unnormalized
+# would make no source match that root, flagging the guard file the path exempts.
+reports_dir <- sub("/$", "", gsub("\\", "/", normalizePath(args[[1]], winslash = "/", mustWork = FALSE), fixed = TRUE))
 sets_out <- args[[2]]
 
 this_script <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = FALSE),
@@ -65,7 +71,7 @@ source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 # publishes an error.
 chunk_error_keeps_halt <- function(value) {
   text <- trimws(paste(deparse(value), collapse = ""))
-  # R's own false, read case-sensitively: the literal `FALSE` and the constant `F`. A name
+  # R's own false, read case-sensitively: the constant `FALSE` and the name `F` base R binds to it. A name
   # such as `f` is a name, not R's false: base R binds `F` but never `f`, so a
   # chunk can write `f <- TRUE` and set `error = f`, and mistaking the name for false here
   # would hide the opt-out. Any name the render resolves is left to the safe default below.
@@ -101,10 +107,11 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
     force(e)
     if (!is.call(e)) return()
     callee <- e[[1]]
-    # An assignment reaches here as a call; `=` and `<-` are ordinary names and a chunk may call them
-    # as functions on fewer arguments than an assignment's two, when there is no right-hand side to
-    # read — `` `<-`(y) ``, `` `=`() ``. A binding to a table needs all three slots, so anything shorter
-    # steps over rather than indexing a slot the call does not have.
+    # An assignment reaches here as a call; `=` and `<-` are ordinary names, so a document can hold a
+    # call to them on fewer arguments than an assignment's two — `` `<-`(y) ``, `` `=`() `` — which parses
+    # though R refuses it when run (an "incorrect number of arguments" error), leaving no right-hand side
+    # for the reader. A binding to a table needs all three slots, so the walk steps over anything shorter
+    # rather than indexing a slot the call does not have.
     if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=") && length(e) == 3L) {
       lhs <- e[[2]]
       if (is.symbol(lhs) && knitr_table(e[[3]], which)) {
@@ -125,9 +132,21 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
 }
 opts_chunk_aliases <- function(expressions) knitr_aliases(expressions, "opts_chunk")
 
-# knitr's `render_*` namespace exports, checked against the installed package's NAMESPACE. They are
-# matched by exact name: a bare `render_markdown()` reinstalls knitr's hooks, but a report's own
-# helper that shares the prefix, `render_outlier_section`, is no such call and must stay unflagged.
+# Whether a call's head is `do.call`, whether written bare or qualified as `base::do.call` /
+# `base:::do.call`, so a call spelled with its namespace read as surely as the bare one. `exec` is read
+# qualified the same way; `do.call` had matched a bare symbol only.
+do_call_head <- function(callee) {
+  (is.symbol(callee) && identical(as.character(callee), "do.call")) ||
+    (is.call(callee) && length(callee) == 3L && is.symbol(callee[[1]]) &&
+      as.character(callee[[1]]) %in% c("::", ":::") &&
+      identical(as.character(callee[[2]]), "base") &&
+      identical(as.character(callee[[3]]), "do.call"))
+}
+
+# knitr's `render_*` namespace exports, the set on the knitr release this pins (1.52, whose exports the
+# settings test compares against the live `getNamespaceExports("knitr")`). They are matched by exact
+# name: a bare `render_markdown()` reinstalls knitr's hooks, but a report's own helper that shares the
+# prefix, `render_outlier_section`, is no such call and must stay unflagged.
 knitr_render_names <- c(
   "render_asciidoc", "render_html", "render_jekyll", "render_latex", "render_listings",
   "render_markdown", "render_rst", "render_sweave", "render_textile", "render_typst"
@@ -173,6 +192,56 @@ knitr_render_aliases <- function(expressions) {
   unique(found)
 }
 
+# The names a chunk binds to one of knitr's hook methods with `<-`, `<<-` or `=`, so that a method
+# called through such a name — `s <- knitr::knit_hooks$set` then `s(error = ...)`, or
+# `r <- knit_hooks$restore` then `r()` — is read as surely as a write on the table itself. Each
+# method is a closure over the store the render reads, so calling it reaches that store. The result is
+# keyed "<store>:<method>" and a name is TRUE when bound to that method. Only a name bound to the
+# method reached on the table itself (`knit_hooks$set`, an alias of it) is captured; a name bound to a
+# method reached through another bound name (a `kh$set` where `kh` is itself an alias) is an alias of an
+# alias and stays in the unread bucket the file header names.
+knitr_method_aliases <- function(expressions) {
+  found <- list()
+  mark <- function(name, store, method) {
+    key <- paste0(store, ":", method)
+    current <- if (isTRUE(found[[key]])) found[[key]] else character()
+    found[[key]] <<- unique(c(current, name))
+  }
+  method_access <- function(e, store) {
+    is.call(e) && identical(as.character(e[[1]]), "$") && length(e) == 3L &&
+      knitr_table(e[[2]], store)
+  }
+  scan <- function(e) {
+    force(e)
+    if (!is.call(e)) return()
+    callee <- e[[1]]
+    if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=") && length(e) == 3L) {
+      lhs <- e[[2]]
+      rhs <- e[[3]]
+      if (is.symbol(lhs)) {
+        for (store in c("opts_chunk", "knit_hooks")) {
+          if (method_access(rhs, store)) {
+            mark(as.character(lhs), store, as.character(rhs[[3]]))
+          }
+        }
+      }
+    }
+    kids <- as.list(e)
+    for (slot in seq_along(kids)) {
+      if (identical(kids[[slot]], quote(expr=))) next
+      scan(kids[[slot]])
+    }
+  }
+  for (i in seq_along(expressions)) scan(expressions[[i]])
+  found
+}
+
+# Whether a callee symbol is a name bound to the given method on the given knitr table.
+method_alias_call <- function(method_aliases, symbol_name, store, method) {
+  key <- paste0(store, ":", method)
+  !is.null(method_aliases[[key]]) && symbol_name %in% method_aliases[[key]]
+}
+
 # Whether an expression is one of knitr's tables reached by `$method`, on the table itself or
 # through a name bound to it, so it can be read whether called directly or handed to do.call or
 # rlang::exec. `method` is the slot name: opts_chunk only exposes `$set`, knit_hooks `$set`,
@@ -190,7 +259,7 @@ opts_chunk_set_receiver <- function(node, aliases) knitr_receiver(node, aliases,
 # literal list is read through to its `error`; a single unnamed argument that is not a
 # literal is read as the store's value, since the reader cannot tell which options it holds
 # and a miss publishes an error.
-error_values_of <- function(expr, aliases = character()) {
+error_values_of <- function(expr, aliases = character(), opts_m = list()) {
   # The `error` of a literal `list(...)`: the option named `error` within it.
   list_error <- function(node) {
     nm <- names(node)
@@ -248,10 +317,16 @@ error_values_of <- function(expr, aliases = character()) {
         out <- c(out, named_error(e), single_unnamed(e))
       }
     }
+    # A name bound to the opts_chunk `$set` method, called directly: `oc <- knitr::opts_chunk$set`
+    # then `oc(error = ...)`, read as the same setting on the store the render reads.
+    if (is.symbol(callee) &&
+        method_alias_call(opts_m, as.character(callee), "opts_chunk", "set")) {
+      out <- c(out, named_error(e), single_unnamed(e))
+    }
     # The receiver handed to do.call, the first positional argument or the one named `what`;
     # its arguments are the second positional, or the one named `args`. `quote` and `envir`
     # name other parameters and are not arguments of the call being made.
-    if (is.symbol(callee) && identical(as.character(callee), "do.call")) {
+    if (do_call_head(callee)) {
       given <- slot_names(e)
       # R fills do.call's formals in this order with the unnamed arguments and matches the
       # named ones by name, so an unnamed argument's formal is the one it reaches after the
@@ -334,10 +409,12 @@ hooks_list_error <- function(node) {
   }
   any(!is.na(nm) & nm == "error")
 }
-# Whether a call hands `error` to the hooks table: a named `error` argument, or a single unnamed
-# literal list with an `error` element. A single unnamed non-literal argument cannot be proven to
-# carry `error` and is left to the render guard, never flagged on a guess; a literal list naming
-# no `error` writes other hooks and is not a bypass either.
+# Whether a call hands `error` to the hooks table by a reading that can name it: a named `error`
+# argument, or a single unnamed literal list with an `error` element. A single unnamed non-literal
+# argument is not proven to carry `error` here and this predicate does not name it, so it is not a
+# way past on this reading alone; it is flagged instead by `hooks_args_reinstate`, which reads such a
+# lone unnamed argument for the shape of a whole hook table. A literal list naming no `error` writes
+# other hooks and is not a bypass either.
 hooks_args_reach_error <- function(node) {
   nm <- names(node)
   if (!is.null(nm) && any(!is.na(nm) & nm == "error")) {
@@ -432,19 +509,22 @@ wholesale_hook_arg <- function(arg) {
 
 # Whether one statement defeats the render guard, the one way past it being code that puts knitr's
 # default `error` output hook back, or removes the guard's: `$set` taking an `error` or a whole hook
-# table that carries one back, `$restore` (resets every hook, the guard among them), and any
-# `knitr::render_*` (reinstalls that output format's hook set, which carries knitr's default `error`). A
+# table that carries one back, `$restore` (resets every hook, the guard among them), and any knitr
+# `render_*` — qualified, or bare or aliased under one of knitr's `render_*` export names — which
+# reinstalls that output format's hook set, carrying knitr's default `error` back. A
 # `$delete("error")` is flagged as a hook write too: not a way past (with the hook gone the next error
 # halts the render with "attempt to apply non-function"), but the write is what a reader wants to see.
 # `$merge` is no way past and is not flagged: `knit_hooks$merge(values)` returns `merge_list(defaults,
 # values)` without reassigning the store the render reads, so the installed `error` hook stands after it
 # (observed on the live `knit_hooks`: `get("error")` is unchanged by a `merge` that names `error`).
-# Each route is followed bare, as `knitr::knit_hooks`, through a name bound to it, or handed to
-# do.call or rlang::exec — a literal `list(...)`, a bare hook table, or a name bound to one. What
+# Each route is followed bare, as `knitr::knit_hooks`, through a name bound to the table or to a method
+# (`knit_hooks$set`/`$restore` reached by its own name), or handed to a bare or `base::`-qualified
+# do.call or to rlang::exec — a literal `list(...)`, a bare hook table, or a name bound to one. What
 # this reader cannot exhaust (a hook write inside `eval(parse(...))`, an alias of an alias) splits as
 # the file header gives: an unread option route the render guard still halts, an unread hook route
 # that removes the guard and is caught nowhere.
-knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = character()) {
+knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = character(),
+                                 method_aliases = list()) {
   slot_names <- function(call) {
     nm <- names(call)
     if (is.null(nm)) rep(NA_character_, length(call)) else nm
@@ -516,8 +596,25 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
         return(TRUE)
       }
     }
+    # A name bound to a knit_hooks `$method`, called directly: `s <- knitr::knit_hooks$set` then
+    # `s(error = ...)`/`s(tbl)`, `r <- knit_hooks$restore` then `r()`, or `d <- knit_hooks$delete` then
+    # `d("error")`. A direct `set(error = ...)` or `set(<non-list table>)` and a bare `restore()` defeat
+    # the guard; a `set(chunk = ...)` leaves it and is not flagged; a `delete` naming `error` is flagged
+    # as a hook write exactly as the direct call is. A method reached through do.call or exec under such
+    # a name is the deeper alias route the header leaves unread.
+    if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "set") &&
+        (hooks_args_reach_error(e) || hooks_args_reinstate(e))) {
+      return(TRUE)
+    }
+    if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "restore")) {
+      return(TRUE)
+    }
+    if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "delete") &&
+        length(e) >= 2L && hooks_delete_reaches_error(e[[2L]])) {
+      return(TRUE)
+    }
     # The receiver, or a direct call, reached through do.call.
-    if (is.symbol(callee) && identical(as.character(callee), "do.call")) {
+    if (do_call_head(callee)) {
       s <- do_call_slot(e)
       what_slot <- s$slot_of("what")
       if (!is.na(what_slot)) {
@@ -655,6 +752,14 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
   aliases <- character()
   hooks_aliases <- character()
   render_aliases <- character()
+  opts_method_aliases <- list()
+  hooks_method_aliases <- list()
+  merge_method_aliases <- function(into, more) {
+    for (key in names(more)) {
+      into[[key]] <- unique(c(into[[key]], more[[key]]))
+    }
+    into
+  }
   for (b in seq_along(rl$lengths)) {
     block <- seq[starts[[b]]:(starts[[b]] + rl$lengths[[b]] - 1L), , drop = FALSE]
     rel <- rel_of(block$file[[1L]])
@@ -664,12 +769,15 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
     aliases <- union(aliases, opts_chunk_aliases(tree$expressions))
     hooks_aliases <- union(hooks_aliases, knitr_aliases(tree$expressions, "knit_hooks"))
     render_aliases <- union(render_aliases, knitr_render_aliases(tree$expressions))
+    doc_method_aliases <- knitr_method_aliases(tree$expressions)
+    opts_method_aliases <- merge_method_aliases(opts_method_aliases, doc_method_aliases)
+    hooks_method_aliases <- merge_method_aliases(hooks_method_aliases, doc_method_aliases)
     exempt <- identical(rel, guard_file)
     for (i in seq_along(tree$expressions)) {
       ref <- tree$references[[i]]
       if (is.null(ref)) next
       line <- fileline[[ref[1]]]
-      values <- error_values_of(tree$expressions[[i]], aliases)
+      values <- error_values_of(tree$expressions[[i]], aliases, opts_method_aliases)
       for (value in values) {
         rows[[length(rows) + 1L]] <- data.frame(
           file = rel,
@@ -682,7 +790,8 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
       }
       # The guard file installs the error hook on purpose and is exempt; every other source's
       # write that can remove it is flagged, in a helper as surely as in a chunk.
-      if (!exempt && knit_hooks_bypass_of(tree$expressions[[i]], hooks_aliases, render_aliases)) {
+      if (!exempt && knit_hooks_bypass_of(tree$expressions[[i]], hooks_aliases, render_aliases,
+                                          hooks_method_aliases)) {
         rows[[length(rows) + 1L]] <- data.frame(
           file = rel, line = line, value = "<hook removal>",
           keeps_halt = FALSE, kind = "knit-hooks", stringsAsFactors = FALSE

@@ -457,7 +457,7 @@ Describe 'The detectors find what they forbid' {
     It 'reads a chunk that sets error to a name, never R''s false, as discarding the halt' {
         # `f <- TRUE; opts_chunk$set(error = f)` gives the render a logical TRUE, which
         # discards the halt. A name is not R's false, even `f`; only `FALSE` and base's `F` read as
-        # false (the literal `FALSE` and the constant `F`), so an unresolved name such as `f` is read
+        # false (the constant `FALSE` and the name `F` base R binds to it), so an unresolved name such as `f` is read
         # as discarding the halt without resolving its binding, the safe direction. The `f <- TRUE`
         # stands for whatever the render resolves it to.
         $dir = Join-Path $TestDrive 'alias-true-error'
@@ -1481,6 +1481,38 @@ Describe 'The detectors find what they forbid' {
             'knitr:::render_markdown()'
             '```'
             ''
+            '```{r Bound-set-method}'
+            's <- knitr::knit_hooks$set'
+            's(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Bound-restore-method}'
+            'r <- knit_hooks$restore'
+            'r()'
+            '```'
+            ''
+            '```{r Neg-bound-set-chunk}'
+            's2 <- knitr::knit_hooks$set'
+            's2(chunk = function(x, options) x)'
+            '```'
+            ''
+            '```{r Base-do-call-set}'
+            'base::do.call(knitr::knit_hooks$set, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Base-do-call-restore}'
+            'base::do.call(knitr::knit_hooks$restore, list())'
+            '```'
+            ''
+            '```{r Exec-string-render}'
+            'rlang::exec("render_markdown")'
+            '```'
+            ''
+            '```{r Bound-delete-method}'
+            'd <- knitr::knit_hooks$delete'
+            'd("error")'
+            '```'
+            ''
         ) -join "`n"))
         $setsFile = Join-Path $TestDrive 'hook-removal.tsv'
         & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
@@ -1515,9 +1547,15 @@ Describe 'The detectors find what they forbid' {
             'Doc.qmd:133',  # do.call(knitr::render_html, list()) a render handed to do.call
             'Doc.qmd:137',  # rlang::exec(knitr::render_jekyll) a render reached through exec
             'Doc.qmd:141',  # do.call("render_markdown", list()) the render named as a string
-            'Doc.qmd:145',   # do.call(set, arg = list(error = ...)) a partly-matched `args` argument
-            'Doc.qmd:153'    # knitr:::render_markdown() the `:::` half of the render rule
-        ) -Because 'each route that reinstalls or removes the error hook is flagged, and each negative that leaves it is not (the string-named report helper do.call("render_outlier_section", ...) stays unflagged)'
+            'Doc.qmd:145',   # do.call(set, arg = list(error = ...)) a partly matched `args` argument
+            'Doc.qmd:153',   # knitr:::render_markdown() the `:::` half of the render rule
+            'Doc.qmd:158',   # s(error = ...) where s is bound to knitr::knit_hooks$set
+            'Doc.qmd:163',   # r() where r is bound to knit_hooks$restore
+            'Doc.qmd:172',   # base::do.call(knit_hooks$set, list(error = ...)) a qualified do.call
+            'Doc.qmd:176',   # base::do.call(knit_hooks$restore, list()) a qualified do.call
+            'Doc.qmd:180',   # rlang::exec("render_markdown") the render named as a string to exec
+            'Doc.qmd:185'    # d("error") where d is bound to knitr::knit_hooks$delete
+        ) -Because 'each route that reinstalls or removes the error hook is flagged, and each negative that leaves it is not: the string-named report helper do.call("render_outlier_section", ...) stays unflagged, as does a name bound to the set method called with a chunk (never an error)'
         $chunkRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.kind -eq 'chunk-option' } | ForEach-Object { "$($_.file):$($_.line)" })
         $chunkRows | Should -Be @('Doc.qmd:63') -Because 'the chunk-option `error: true` is read as a chunk-option setting, not a hook removal'
@@ -1641,6 +1679,95 @@ Describe 'The detectors find what they forbid' {
             Should -Not -BeNullOrEmpty -Because 'a report under a parent named tests is read, not skipped'
     }
 
+    It 'exempts the guard file when the reports directory is given as a relative path' {
+        # The guard-file exemption compares a source's path relative to the reports root; a relative
+        # reports directory given at the call site must be normalized to that same root, or the guard
+        # file's own install is reported. The reports root here is passed to the reader as a path
+        # relative to the working directory, exactly as `Rscript … scripts/Get-ReportChunkErrorSets.R
+        # reports <out>` does from the repository root. The guard is exempt; the control's identical
+        # write is flagged, so the reader reached the directory and the empty guard result is the
+        # exemption at work.
+        $base = Join-Path $TestDrive 'rel-path'
+        $reportsRoot = Join-Path $base 'reports'
+        New-Item -ItemType Directory -Force -Path (Join-Path $reportsRoot 'common') | Out-Null
+        $install = @(
+            'register_render_halt_guard <- function() {'
+            '  knitr::knit_hooks$set(error = function(x, options) rlang::abort("render halt guard"))'
+            '}'
+            ''
+        )
+        [System.IO.File]::WriteAllText((Join-Path $reportsRoot 'common' 'error-halt-guard.R'), ($install -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $reportsRoot 'common' '_control.R'), ($install -join "`n"))
+        $setsFile = Join-Path $TestDrive 'rel-path.tsv'
+        $relativeReports = [System.IO.Path]::GetRelativePath((Get-Location).Path, $reportsRoot)
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $relativeReports $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run on a relative reports path'
+        $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        $flagged = @($rows | Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { $_.file })
+        $flagged | Should -Contain 'common/_control.R' -Because 'the control write is flagged, so the relative tree was read at its real path'
+        @($rows | Where-Object { $_.file -eq 'common/error-halt-guard.R' }) |
+            Should -BeNullOrEmpty -Because 'the guard file is exempt by path even when the reports directory is given relatively'
+    }
+
+    It 'reads a tests folder that stands inside a report' {
+        # The reports/tests/ exclusion is only the top-level directory directly under the reports root.
+        # A `tests/` that belongs to one report (one level deeper) is ordinary report code and must be
+        # read, its hook write flagged.
+        $reportsRoot = Join-Path $TestDrive 'tests-in-report'
+        New-Item -ItemType Directory -Force -Path (Join-Path $reportsRoot 'MyReport' 'tests') | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $reportsRoot 'MyReport' 'tests' 'Broken.R'), (@(
+            'knitr::knit_hooks$set(error = function(x, options) x)'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'tests-in-report.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $reportsRoot $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over a tests folder inside a report'
+        @((Import-Csv -Delimiter "`t" -LiteralPath $setsFile) |
+            Where-Object { $_.file -eq 'MyReport/tests/Broken.R' -and $_.kind -eq 'knit-hooks' }) |
+            Should -Not -BeNullOrEmpty -Because 'a tests folder inside a report is read, not mistaken for the top-level reports/tests/'
+    }
+
+    It 'pins the knitr render names to the render_* exports of a knitr that offers them all' {
+        # The gate matches a bare or aliased render by an exact list of knitr's `render_*` export names,
+        # because a bare name carries no namespace. The list is checked against the installed NAMESPACE at
+        # the pin, so this test proves the comment by reading the same constant the gate uses and comparing
+        # it with `getNamespaceExports("knitr")`. The list stands for the knitr release that offers every
+        # one of those names; an older knitr missing one is not the release the list pins, so the check
+        # skips rather than fails there.
+        $gateLines = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R')
+        $start = ($gateLines | Select-String -Pattern 'knitr_render_names <- c\(' | Select-Object -First 1).LineNumber
+        $block = ''
+        for ($i = $start - 1; $i -lt $gateLines.Count; $i++) {
+            $block = $block + ' ' + $gateLines[$i]
+            if ($gateLines[$i].TrimEnd().EndsWith(')')) { break }
+        }
+        # Run the comparison in R, through a scratch script, so the pinned names — quoted names with
+        # commas — need no quoting through the shell: the block defining the constant is written verbatim
+        # and appended with the live comparison and a one-word verdict.
+        $probe = Join-Path $TestDrive 'render-names-check.R'
+        $probeBody = @(
+            $block.Trim()
+            'stopifnot(length(knitr_render_names) > 0L)'
+            'live <- sort(grep("^render_", getNamespaceExports("knitr"), value = TRUE))'
+            'pinned <- sort(knitr_render_names)'
+            'cat(if (all(pinned %in% live)) "ALLIN" else "MISSING")'
+            'cat("|", paste(pinned, collapse = ","))'
+            'cat("|", paste(live, collapse = ","))'
+            ''
+        ) -join "`n"
+        [System.IO.File]::WriteAllText($probe, $probeBody)
+        $out = (& Rscript --vanilla $probe 2>&1) -join ''
+        $LASTEXITCODE | Should -Be 0 -Because 'the extraction and comparison must run: a nonzero exit means the block was mis-captured or the probe failed to parse, not a pass'
+        $parts = $out -split '\|'
+        $pinned = @($parts[1].Trim() -split ',' | Where-Object { $_ })
+        $live = @($parts[2].Trim() -split ',' | Where-Object { $_ })
+        $pinned | Should -Not -BeNullOrEmpty -Because 'the gate must pin a non-empty render-name list; an empty read means the block extraction failed, which is a defect not a skip'
+        if ($parts[0].Trim() -eq 'MISSING') {
+            Set-ItResult -Skipped -Because 'this knitr does not export every name the list pins; the list stands for the knitr that does'
+        }
+        $pinned | Should -Be $live -Because 'the pinned render names equal the installed knitr render_* exports'
+    }
+
     It 'emits a kind column naming each finding chunk-option or knit-hooks' {
         # The two findings are different things; the column names them, and the summary counts
         # each kind. This pins the column the other hook tests read.
@@ -1754,7 +1881,7 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
     }
 
     It 'keeps the halt for a chunk that sets error to F' {
-        # R's own false is the literal `FALSE` and the constant `F`; the reports set the halt
+        # R's own false is the constant `FALSE` and the name `F` base R binds to it; the reports set the halt
         # with `FALSE`, so the `F` constant is exercised nowhere but here. A chunk setting
         # `error = F` keeps the halt and must not be read as an opt-out.
         $dir = Join-Path $TestDrive 'false-constant'
@@ -1838,12 +1965,13 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
 
     It 'walks a short `::` call or a short assignment without crashing, reading it as no route' {
         # A `::` operator called as a function, and its result called, index slot 3 of a shorter
-        # call than the reader's `ns::name` shape: `` `::`(rlang)(x) `` builds `rlang(x)` and
-        # `` `::`(knitr)() `` builds knitr's own name with no name at all. The reader's arity guard
-        # steps over both, so the run exits clean and finds nothing rather than dying on the index.
-        # `=` and `<-` are ordinary names too: called as functions with fewer than an assignment's
-        # two arguments (`` `<-`(y) ``, `` `=`() ``) they have no right-hand side for the alias
-        # scanner to read, and it steps over rather than indexing a slot the call does not hold.
+        # call than the reader's `ns::name` shape: `` `::`(rlang)(x) `` and `` `::`(knitr)() `` parse,
+        # though R refuses either the moment it runs them ("1 argument passed to '::' which needs 2").
+        # The reader walks the parsed tree without running it, so its arity guard steps over both and the
+        # run exits clean rather than dying on the index. `=` and `<-` are ordinary names too: a call to
+        # them on fewer than an assignment's two arguments (`` `<-`(y) ``, `` `=`() ``) likewise parses
+        # though R refuses it ("incorrect number of arguments for '<-'"); it has no right-hand side for
+        # the alias scanner, which steps over rather than indexing a slot the call does not hold.
         $dir = Join-Path $TestDrive 'arity-short-colons'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
