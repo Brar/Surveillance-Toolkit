@@ -10,16 +10,17 @@
 # copied onto `error` after the option hooks have run, or an `opts_chunk$restore()` back to knitr's
 # default. Whatever the route, an error that would be typeset stops the render here. The guard errs
 # towards halting: a chunk that sets a numeric `error` (evaluate's `stop_on_error`) with
-# `include = false` still reaches the hook and is halted, though knitr would print nothing. A render
+# `include: false` still reaches the hook and is halted, though knitr would print nothing. A render
 # with no failing chunk is never touched, because no error ever reaches the hook. A chunk that halts
 # on its own — `error = FALSE`, the value the reports set — halts before the hook is reached. The
 # one way past the guard is code that puts knitr's default `error` output hook back. The static gate
 # (scripts/Get-ReportChunkErrorSets.R) flags the forms it can read that do so: a `knit_hooks$set`
 # taking an `error` or a whole hook table that carries one back (`knitr::hooks_markdown()`), a
-# `knit_hooks$restore()` (resets every hook, this one among them), and a `knitr::render_*` (reinstalls
-# that output format's hook set, which carries knitr's default `error`). It follows these through
-# aliases and qualified forms, in a shared helper `.R` as in a chunk, this file excepted as the
-# installer. It also flags a `knit_hooks$delete("error")`, which is no way past the guard — with the
+# `knit_hooks$restore()` (resets every hook, this one among them), and a knitr render (a
+# `knitr::render_*`, or one of knitr's `render_*` exports called by name), which reinstalls that output
+# format's hook set with knitr's default `error`. It follows these bare, through an alias, qualified,
+# and handed to `do.call` or `rlang::exec`, in a shared helper `.R` as in a chunk, this file excepted as
+# the installer. It also flags a `knit_hooks$delete("error")`, which is no way past the guard — with the
 # hook gone the next error still halts the render, on "attempt to apply non-function" — so a reader
 # sees the removal. What the gate cannot read splits two ways. A route that only sets the `error`
 # OPTION (an `eval(parse(...))`, an alias of an alias) still reaches this hook, so the guard halts it

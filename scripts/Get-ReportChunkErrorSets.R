@@ -101,7 +101,11 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
     force(e)
     if (!is.call(e)) return()
     callee <- e[[1]]
-    if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=")) {
+    # An assignment reaches here as a call; `=` and `<-` are ordinary names and a chunk may call them
+    # as functions on fewer arguments than an assignment's two, when there is no right-hand side to
+    # read — `` `<-`(y) ``, `` `=`() ``. A binding to a table needs all three slots, so anything shorter
+    # steps over rather than indexing a slot the call does not have.
+    if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=") && length(e) == 3L) {
       lhs <- e[[2]]
       if (is.symbol(lhs) && knitr_table(e[[3]], which)) {
         found[[length(found) + 1L]] <<- as.character(lhs)
@@ -120,6 +124,54 @@ knitr_aliases <- function(expressions, which = c("opts_chunk", "knit_hooks")) {
   unique(found)
 }
 opts_chunk_aliases <- function(expressions) knitr_aliases(expressions, "opts_chunk")
+
+# knitr's `render_*` namespace exports, checked against the installed package's NAMESPACE. They are
+# matched by exact name: a bare `render_markdown()` reinstalls knitr's hooks, but a report's own
+# helper that shares the prefix, `render_outlier_section`, is no such call and must stay unflagged.
+knitr_render_names <- c(
+  "render_asciidoc", "render_html", "render_jekyll", "render_latex", "render_listings",
+  "render_markdown", "render_rst", "render_sweave", "render_textile", "render_typst"
+)
+
+# Whether an expression names a knitr render route, which reinstalls the whole hook set of its output
+# format, the guard's `error` among them: qualified as `knitr::render_*` / `knitr:::render_*` (the
+# namespace scopes the prefix, so any name under it is knitr's), a bare symbol that is one of knitr's
+# export names, or a name in `aliases` bound to such a route. The export names need the exact list
+# because, unlike the qualified form, a bare name carries no namespace to say whose it is.
+knitr_render_call <- function(expr, aliases = character()) {
+  if (is.symbol(expr)) {
+    return(as.character(expr) %in% c(knitr_render_names, aliases))
+  }
+  is.call(expr) && length(expr) == 3L && is.symbol(expr[[1]]) &&
+    as.character(expr[[1]]) %in% c("::", ":::") &&
+    identical(as.character(expr[[2]]), "knitr") &&
+    isTRUE(grepl("^render_", as.character(expr[[3]])))
+}
+
+# The names a chunk binds to a render route with `<-`, `<<-` or `=`, so `r <- knitr::render_markdown`
+# followed by `r()` is read as the render it is; a name bound to a bare export name is captured too.
+knitr_render_aliases <- function(expressions) {
+  found <- character()
+  scan <- function(e) {
+    if (!is.call(e)) return()
+    callee <- e[[1]]
+    # As in `knitr_aliases`: a `<-`/`=`/`<<-` shorter than a real assignment has no right-hand side to
+    # read, so it steps over rather than indexing a slot the call does not have.
+    if (is.symbol(callee) && as.character(callee) %in% c("<-", "<<-", "=") && length(e) == 3L) {
+      lhs <- e[[2]]
+      if (is.symbol(lhs) && knitr_render_call(e[[3]])) {
+        found[[length(found) + 1L]] <<- as.character(lhs)
+      }
+    }
+    kids <- as.list(e)
+    for (slot in seq_along(kids)) {
+      if (identical(kids[[slot]], quote(expr=))) next
+      scan(kids[[slot]])
+    }
+  }
+  for (i in seq_along(expressions)) scan(expressions[[i]])
+  unique(found)
+}
 
 # Whether an expression is one of knitr's tables reached by `$method`, on the table itself or
 # through a name bound to it, so it can be read whether called directly or handed to do.call or
@@ -392,29 +444,45 @@ wholesale_hook_arg <- function(arg) {
 # this reader cannot exhaust (a hook write inside `eval(parse(...))`, an alias of an alias) splits as
 # the file header gives: an unread option route the render guard still halts, an unread hook route
 # that removes the guard and is caught nowhere.
-knit_hooks_bypass_of <- function(expr, aliases = character()) {
+knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = character()) {
   slot_names <- function(call) {
     nm <- names(call)
     if (is.null(nm)) rep(NA_character_, length(call)) else nm
   }
   is_unnamed <- function(nm) is.na(nm) || !nzchar(nm)
-  # do.call's formals and the slot an argument of a given name lands on: named ones by exact name,
-  # unnamed ones by the remaining formal order. R also partial-matches a named argument to a formal
-  # (`do.call(fn, a = ...)` to `args`); a bypass spelled that way is left to the render guard, as a
-  # name the reader did not resolve, rather than guessed at.
+  # do.call's formals and the slot an argument of a given name lands on: named ones by exact name, or
+  # by R's partial match to a formal when the name is a unique prefix of it (`do.call(fn, arg = ...)`
+  # to `args`, `env = ...` to `envir`), unnamed ones by the remaining formal order after the formals
+  # the named arguments claimed. A name that matches no single formal is left to the render guard, as
+  # one the reader did not resolve, rather than guessed at.
   do_call_slot <- function(call) {
     given <- slot_names(call)
-    named_slot <- function(label) {
-      hit <- which(!is.na(given) & given == label)
+    formals <- c("what", "args", "quote", "envir")
+    # the formal a named slot lands on: exact name, else R's partial match among do.call's formals
+    formal_of <- function(i) {
+      nm <- given[[i]]
+      if (is.na(nm) || !nzchar(nm)) {
+        return(NA_character_)
+      }
+      exact <- match(nm, formals)
+      if (!is.na(exact)) {
+        return(formals[[exact]])
+      }
+      p <- pmatch(nm, formals, nomatch = 0L)
+      if (p == 0L) NA_character_ else formals[[p]]
+    }
+    named_idx <- which(!is.na(given) & nzchar(given))
+    lands <- vapply(named_idx, formal_of, character(1))
+    slot_for_formal <- function(label) {
+      hit <- named_idx[!is.na(lands) & lands == label]
       if (length(hit) >= 1L) hit[[1L]] else NA_integer_
     }
-    formals <- c("what", "args", "quote", "envir")
     slot_of <- function(label) {
-      by_name <- named_slot(label)
+      by_name <- slot_for_formal(label)
       if (!is.na(by_name)) return(by_name)
       unnamed <- setdiff(which(vapply(given, is_unnamed, logical(1))), 1L)
       rank <- 1L + sum(vapply(formals[seq_len(match(label, formals)) - 1L],
-        function(earlier) is.na(named_slot(earlier)), logical(1)))
+        function(earlier) is.na(slot_for_formal(earlier)), logical(1)))
       if (length(unnamed) >= rank) unnamed[[rank]] else NA_integer_
     }
     list(given = given, slot_of = slot_of)
@@ -454,6 +522,12 @@ knit_hooks_bypass_of <- function(expr, aliases = character()) {
       what_slot <- s$slot_of("what")
       if (!is.na(what_slot)) {
         what <- e[[what_slot]]
+        # A render handed to do.call reinstalls its format's hook set: `what` is a qualified call, a
+        # bare or aliased name, or the function's name written as a string.
+        if (knitr_render_call(what, render_aliases) ||
+            (is.character(what) && what %in% c(knitr_render_names, render_aliases))) {
+          return(TRUE)
+        }
         if (is.call(what) && identical(as.character(what[[1]]), "$") && length(what) == 3L) {
           method <- as.character(what[[3]])
           rec <- what[[2]]
@@ -506,16 +580,19 @@ knit_hooks_bypass_of <- function(expr, aliases = character()) {
           return(TRUE)
         }
       }
+      # A render reached through exec / rlang::exec, qualified, bare, aliased, or named as a string,
+      # reinstalls the format's hook set just as in a direct call.
+      if (knitr_render_call(fn, render_aliases) ||
+          (is.character(fn) && fn %in% c(knitr_render_names, render_aliases))) {
+        return(TRUE)
+      }
     }
-    # A `knitr::render_*` or `knitr:::render_*` call (render_markdown, render_html, …) reinstalls
-    # knitr's whole default hook set, the guard's `error` among them. A report's own render helper
-    # (render_outlier_section) is never a knitr-qualified call, so only that family is flagged; a
-    # render reached through a name bound to it is the route the header leaves unread.
-    if (is.call(callee) && length(callee) == 3L &&
-        (identical(as.character(callee[[1]]), "::") ||
-        identical(as.character(callee[[1]]), ":::")) &&
-        identical(as.character(callee[[2]]), "knitr") &&
-        isTRUE(grepl("^render_", as.character(callee[[3]])))) {
+    # A knitr render call reinstalls the whole hook set of its output format, the guard's `error`
+    # among them: qualified as `knitr::render_*` / `knitr:::render_*`, bare by its export name
+    # (`render_markdown()` after `library(knitr)`), or through a name bound to one. A report's own
+    # render helper shares the `render_` prefix but is no knitr export and never a qualified call,
+    # so only these routes are flagged.
+    if (knitr_render_call(callee, render_aliases)) {
       return(TRUE)
     }
     for (child in Filter(is.recursive, as.list(e))) {
@@ -529,10 +606,6 @@ knit_hooks_bypass_of <- function(expr, aliases = character()) {
 }
 
 all_sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
-# reports/tests/ holds testthat fixtures that write hooks and exercise every removal form on purpose;
-# they are the tests, not the rendered reports, so a gate pointed at the whole reports/ tree skips
-# them by directory (an exclusion no individual source can carry).
-sources <- all_sources[!grepl("[/\\\\]tests[/\\\\]", all_sources)]
 root <- sub("/$", "", gsub("\\", "/", tools::file_path_as_absolute(reports_dir), fixed = TRUE))
 norm <- function(path) normalizePath(path)
 rel_of <- function(path) {
@@ -545,6 +618,20 @@ rel_of <- function(path) {
     slashed
   }
 }
+
+# reports/tests/ holds testthat fixtures that write hooks and exercise every removal form on purpose;
+# they are the tests, not the rendered reports, so a gate pointed at the whole reports/ tree skips
+# them (an exclusion no individual source can carry). The match is on the path relative to the reports
+# root, not the raw path: `list.files` gives absolute paths under CI, so a raw `tests/` search would
+# drop every source from a checkout that merely stands under a directory named `tests`, and a report's
+# own `tests/` folder with them. Relative, only the top-level reports/tests/ is skipped.
+root_abs <- sub("/$", "", gsub("\\", "/", normalizePath(reports_dir, winslash = "/"), fixed = TRUE))
+in_test_dir <- function(path) {
+  slashed <- gsub("\\", "/", normalizePath(path, winslash = "/"), fixed = TRUE)
+  startsWith(slashed, paste0(root_abs, "/")) &&
+    startsWith(substring(slashed, nchar(root_abs) + 2L), "tests/")
+}
+sources <- all_sources[!vapply(all_sources, in_test_dir, logical(1))]
 
 # A rendered document is a source Quarto would render on its own: a leading underscore marks a
 # partial that only enters a document through an include. Each rendered document carries the
@@ -567,6 +654,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
   starts <- cumsum(c(1L, utils::head(rl$lengths, -1L)))
   aliases <- character()
   hooks_aliases <- character()
+  render_aliases <- character()
   for (b in seq_along(rl$lengths)) {
     block <- seq[starts[[b]]:(starts[[b]] + rl$lengths[[b]] - 1L), , drop = FALSE]
     rel <- rel_of(block$file[[1L]])
@@ -575,6 +663,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
     tree <- parse_chunk_trees(code, sprintf("%s, chunk %d", rel, block$chunk[[1L]]))
     aliases <- union(aliases, opts_chunk_aliases(tree$expressions))
     hooks_aliases <- union(hooks_aliases, knitr_aliases(tree$expressions, "knit_hooks"))
+    render_aliases <- union(render_aliases, knitr_render_aliases(tree$expressions))
     exempt <- identical(rel, guard_file)
     for (i in seq_along(tree$expressions)) {
       ref <- tree$references[[i]]
@@ -593,7 +682,7 @@ for (doc in c(rendered, setdiff(sources, rendered))) {
       }
       # The guard file installs the error hook on purpose and is exempt; every other source's
       # write that can remove it is flagged, in a helper as surely as in a chunk.
-      if (!exempt && knit_hooks_bypass_of(tree$expressions[[i]], hooks_aliases)) {
+      if (!exempt && knit_hooks_bypass_of(tree$expressions[[i]], hooks_aliases, render_aliases)) {
         rows[[length(rows) + 1L]] <- data.frame(
           file = rel, line = line, value = "<hook removal>",
           keeps_halt = FALSE, kind = "knit-hooks", stringsAsFactors = FALSE

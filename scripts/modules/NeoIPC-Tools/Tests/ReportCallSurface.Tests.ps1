@@ -182,6 +182,20 @@ Describe 'The neoipcr call surface of the reports' {
         ) -join "`n"))
         $script:testsExcludedDirectory = $testsExcluded
 
+        # The exclusion above is relative to the reports root, not the raw path. A report tree that
+        # merely stands under a directory named `tests` is no test directory: pointing the collector at
+        # `<...>/tests/reports` here must read the top-level report's call, not skip the whole tree as an
+        # absolute `tests/` search would. The exported call under it is what a raw-path match would drop.
+        $reportsUnderTests = Join-Path $fixture 'tests' 'reports'
+        New-Item -ItemType Directory -Path $reportsUnderTests -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $reportsUnderTests '_content.qmd'), (@(
+            '```{r Report}'
+            'tbl <- neoipcr::exported_fun(x = 1)'
+            '```'
+            ''
+        ) -join "`n"))
+        $script:reportsUnderTestsDirectory = $reportsUnderTests
+
         $script:fixture = $fixture
         $script:exportsDirectory = $exports
         $script:unexportedDirectory = $unexported
@@ -269,6 +283,15 @@ Describe 'The neoipcr call surface of the reports' {
         $LASTEXITCODE | Should -Be 0 -Because 'the unexported call under tests/ is skipped, so the report tree has no finding'
         ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
         ($out -join "`n") | Should -Not -Match 'gone_fun' -Because 'a call under reports/tests/ is not a report call'
+    }
+
+    It 'reads a report tree that stands under a directory named tests' {
+        # The tests/ exclusion is relative to the reports root, so a checkout merely nested under a
+        # directory named `tests` is read in full; a raw `tests/` path match would drop every source.
+        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
+            -ReportsPath $script:reportsUnderTestsDirectory -Label 'the nested-under-tests fixture'
+        $LASTEXITCODE | Should -Be 0 -Because 'the single exported call is a real report call, not a test'
+        ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the collector reads the tree under a parent named tests'
     }
 
     It 'reads a qualified call spread over lines as one call' {

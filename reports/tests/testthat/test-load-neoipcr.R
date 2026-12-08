@@ -5,23 +5,16 @@
 # with no network: after load_neoipcr() the package is loaded and its export resolves through `::`,
 # its name is not on search(), and the value it returns is invisible, so a bare call typesets
 # nothing. It is red while the loader attaches the package, or returns the namespace visibly.
-
-# A minimal package's files, written with LF regardless of platform: R's writeLines ends with the
-# native newline, which is CRLF on Windows, and the repository keeps its text files LF on every
-# platform.
-write_lf <- function(path, lines) {
-  con <- file(path, open = "wb")
-  on.exit(close(con))
-  writeBin(charToRaw(paste0(paste(lines, collapse = "\n"), "\n")), con)
-}
+# The package's files are written with `write_lf` (helper-report-common.R), which ends each line LF
+# on every platform; R's own writeLines would write CRLF on Windows.
 
 test_that("load_neoipcr() loads the source package without attaching it", {
   src <- tempfile("loaderfake")
   dir.create(file.path(src, "R"), recursive = TRUE)
-  write_lf(file.path(src, "DESCRIPTION"),
-           c("Package: loaderfake", "Version: 0.0.0", "Encoding: UTF-8"))
-  write_lf(file.path(src, "NAMESPACE"), "export(loaderfake_exported)")
-  write_lf(file.path(src, "R", "fun.R"), "loaderfake_exported <- function() 42")
+  write_lf(c("Package: loaderfake", "Version: 0.0.0", "Encoding: UTF-8"),
+           file.path(src, "DESCRIPTION"))
+  write_lf("export(loaderfake_exported)", file.path(src, "NAMESPACE"))
+  write_lf("loaderfake_exported <- function() 42", file.path(src, "R", "fun.R"))
 
   on.exit({
     if ("package:loaderfake" %in% search())
@@ -62,10 +55,10 @@ test_that("load_neoipcr() loads the source package without attaching it", {
 test_that("load_neoipcr() loads the installed package without attaching it or printing it", {
   pkg <- tempfile("neoipcr")
   dir.create(file.path(pkg, "R"), recursive = TRUE)
-  write_lf(file.path(pkg, "DESCRIPTION"),
-           c("Package: neoipcr", "Version: 0.0.0", "Encoding: UTF-8"))
-  write_lf(file.path(pkg, "NAMESPACE"), "export(neoipcr_exported)")
-  write_lf(file.path(pkg, "R", "fun.R"), "neoipcr_exported <- function() 42")
+  write_lf(c("Package: neoipcr", "Version: 0.0.0", "Encoding: UTF-8"),
+           file.path(pkg, "DESCRIPTION"))
+  write_lf("export(neoipcr_exported)", file.path(pkg, "NAMESPACE"))
+  write_lf("neoipcr_exported <- function() 42", file.path(pkg, "R", "fun.R"))
   lib <- tempfile("lib")
   dir.create(lib, recursive = TRUE)
 

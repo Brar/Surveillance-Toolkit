@@ -80,11 +80,20 @@ binding_names_by_arrow_or_for <- function(expressions, file, line) {
 }
 
 all_sources <- list.files(reports_dir, pattern = "[.](qmd|Rmd|R)$", recursive = TRUE, full.names = TRUE)
-# reports/tests/ holds testthat fixtures that call a fake neoipcr's names on purpose; they are not
-# report code, so the collector skips them by directory, or the call-surface check would read a
-# fixture's `neoipcr::fake` as a report call that no release exports.
-sources <- all_sources[!grepl("[/\\\\]tests[/\\\\]", all_sources)]
 root <- sub("/$", "", gsub("\\", "/", tools::file_path_as_absolute(reports_dir), fixed = TRUE))
+# reports/tests/ holds testthat fixtures that call a fake neoipcr's names on purpose; they are not
+# report code, so the collector skips them, or the call-surface check would read a fixture's
+# `neoipcr::fake` as a report call that no release exports. The match is on the path relative to the
+# reports root, not the raw path: `list.files` gives absolute paths under CI, so a raw `tests/` search
+# drops every source from a checkout that merely stands under a directory named `tests`, and a report's
+# own `tests/` folder with it. Relative, only the top-level reports/tests/ is skipped.
+root_abs <- sub("/$", "", gsub("\\", "/", normalizePath(reports_dir, winslash = "/"), fixed = TRUE))
+in_test_dir <- function(path) {
+  slashed <- gsub("\\", "/", normalizePath(path, winslash = "/"), fixed = TRUE)
+  startsWith(slashed, paste0(root_abs, "/")) &&
+    startsWith(substring(slashed, nchar(root_abs) + 2L), "tests/")
+}
+sources <- all_sources[!vapply(all_sources, in_test_dir, logical(1))]
 
 rows <- list()
 symbols <- list()
