@@ -210,12 +210,14 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
     !ref_no_interval
   ref_df_low <- stored_flag(tbl_data, "df_low_ref") & ref_figure &
     !ref_no_interval
-  if (include_pooled_ci && any(ref_sparse)) {
+  if (any(ref_sparse)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = if (is.null(sparse_text)) {
           interpolate_translation(
-            sR$sparse_data_footnote, threshold = sparse_threshold)
+            if (include_pooled_ci) sR$sparse_data_footnote
+            else sR$sparse_data_footnote_no_ci,
+            threshold = sparse_threshold)
         } else {
           sparse_text
         },

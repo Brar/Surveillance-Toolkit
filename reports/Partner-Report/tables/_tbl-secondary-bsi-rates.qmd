@@ -344,7 +344,8 @@ if (!is.null(sec_bsi) &&
       include_pooled_ci = include_pooled_ci,
       has_reference = has_reference,
       sparse_text = interpolate_translation(
-        sR$sparse_data_share_footnote,
+        if (include_pooled_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
         units = sR$`tbl-secondary-bsi-rates`$sparse_units,
         threshold = sparse_threshold)) |>
     partner_q1_zero_notes(

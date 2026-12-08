@@ -367,7 +367,11 @@ if (!is.null(iad_table) &&
       include_pooled_ci = include_pooled_ci,
       has_reference = has_reference,
       sparse_text = interpolate_translation(
-        det_sR$positive_sparse_footnote, threshold = sparse_threshold))
+        if (include_pooled_ci)
+          det_sR$positive_sparse_footnote
+        else
+          det_sR$positive_sparse_footnote_no_ci,
+        threshold = sparse_threshold))
   if (iad_engine) {
     tbl <- tbl |>
       partner_own_notes(

@@ -309,6 +309,85 @@ test_that("the Partner surgical-procedure table notes a no-interval row short wh
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# Where the table prints no interval, the reference block prints its
+# sparse-data note too, in the short form, as the department's own block does:
+# the sparse-data rule does not depend on the interval being shown.
+test_that("the Partner surgical-procedure table notes the reference's sparse row short when no interval prints", {
+  n <- 2L
+  t <- tibble::tibble(
+    pro_cat = c("overall", "abdominal_surgery"),
+    n_own = c(900L, 900L),
+    pooled_own = c(12.5, 8.0),
+    ci_lower_own = c(11.4, 7.2),
+    ci_upper_own = c(13.7, 8.7),
+    n_ref = c(1500L, 120L),
+    pooled_ref = c(11.0, 7.5),
+    ci_lower_ref = c(10.2, 6.0),
+    ci_upper_ref = c(11.9, 9.2),
+    q1_ref = c(9.0, 6.0),
+    q2_ref = c(12.0, 8.0),
+    q3_ref = c(15.0, 10.0),
+    q1_ci_lower_ref = c(8.0, 4.0),
+    q1_ci_upper_ref = c(10.0, 7.0),
+    q2_ci_lower_ref = c(10.5, 6.5),
+    q2_ci_upper_ref = c(13.5, 9.5),
+    q3_ci_lower_ref = c(13.0, 8.5),
+    q3_ci_upper_ref = c(17.0, 12.0),
+    q1_ci_lower_open_ref = c(FALSE, FALSE),
+    q1_zero_note_ref = rep(FALSE, n),
+    zero_departments_ref = rep(0L, n),
+    entering_departments_ref = rep(12L, n),
+    quartile_departments_ref = rep(12L, n)) |>
+    cbind(flag_cols(list(sparse_data = FALSE, no_interval = FALSE,
+                         df_low = FALSE, few_patients = FALSE), n)) |>
+    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE),
+                         no_interval = FALSE), n, suffix = "_ref"))
+  tbl <- render_case("Partner-Report", "none", "benchmark_data",
+                     join("surgery_rate_table", t),
+                     "tbl-surgical-procedure-rates")
+  text <- notes_text(tbl)
+  expect_match(
+    text,
+    "The equivalent of fewer than 16 independent events; the rate is uncertain.",
+    fixed = TRUE)
+  expect_no_match(text, "as its confidence interval shows", fixed = TRUE)
+  notes <- tbl$`_footnotes`
+  body_notes <- notes[notes$locname == "data" &
+                        notes$colname == header_en$pooled, ]
+  expect_equal(nrow(body_notes), 1L)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# Where the table prints no interval, the share form of the reference's
+# sparse-data note takes its short wording too: the microbiological-testing
+# table's reference row reads the short positive share note here.
+test_that("the Partner testing table notes the reference's sparse share short when no interval prints", {
+  n <- 3L
+  t <- fixture_detection_own() |>
+    dplyr::mutate(
+      q1_ci_lower_open_ref = rep(FALSE, n),
+      q1_ci_upper_open_ref = rep(FALSE, n),
+      q2_ci_lower_open_ref = rep(FALSE, n),
+      q2_ci_upper_open_ref = rep(FALSE, n),
+      q3_ci_lower_open_ref = rep(FALSE, n),
+      q3_ci_upper_open_ref = rep(FALSE, n)) |>
+    cbind(flag_cols(list(sparse_data = FALSE, no_interval = FALSE), n)) |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, FALSE, FALSE),
+                         no_interval = FALSE), n, suffix = "_ref"))
+  tbl <- render_case("Partner-Report", "none", "benchmark_data",
+                     join("infectious_agent_detection_rate_per_inf_type_table",
+                          t),
+                     "tbl-infectious-agent-detection-rate")
+  text <- notes_text(tbl)
+  expect_match(
+    text,
+    "Fewer than 16 tested infections; interpret the share with caution.",
+    fixed = TRUE)
+  expect_no_match(text, "interpret the share and its confidence interval",
+                  fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
 # The antibiotic-utilization table: a flagged row still carrying its interval
 # takes the rate-form note; the row without one stands bare with the
 # no-interval note.

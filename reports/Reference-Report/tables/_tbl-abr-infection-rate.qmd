@@ -117,25 +117,21 @@ fmt_ci <- function(x) format_ci_number(
 tbl$pooled_ci_text <- interval_display(
   tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
   minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
-# A table read without its quartile columns (`include_quartiles = FALSE`)
-# carries no bounds to read; its figures stand without interval texts.
-if ("q1_ci_lower" %in% names(tbl_data)) {
-  tbl$q1_ci_text <- interval_display(
-    tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
-    stored_flag(tbl_data, "q1_ci_lower_open"),
-    stored_flag(tbl_data, "q1_ci_upper_open"),
-    0, sR$interval_open, fmt_ci)
-  tbl$q2_ci_text <- interval_display(
-    tbl_data$q2_ci_lower, tbl_data$q2_ci_upper,
-    stored_flag(tbl_data, "q2_ci_lower_open"),
-    stored_flag(tbl_data, "q2_ci_upper_open"),
-    0, sR$interval_open, fmt_ci)
-  tbl$q3_ci_text <- interval_display(
-    tbl_data$q3_ci_lower, tbl_data$q3_ci_upper,
-    stored_flag(tbl_data, "q3_ci_lower_open"),
-    stored_flag(tbl_data, "q3_ci_upper_open"),
-    0, sR$interval_open, fmt_ci)
-}
+tbl$q1_ci_text <- interval_display(
+  tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
+  stored_flag(tbl_data, "q1_ci_lower_open"),
+  stored_flag(tbl_data, "q1_ci_upper_open"),
+  0, sR$interval_open, fmt_ci)
+tbl$q2_ci_text <- interval_display(
+  tbl_data$q2_ci_lower, tbl_data$q2_ci_upper,
+  stored_flag(tbl_data, "q2_ci_lower_open"),
+  stored_flag(tbl_data, "q2_ci_upper_open"),
+  0, sR$interval_open, fmt_ci)
+tbl$q3_ci_text <- interval_display(
+  tbl_data$q3_ci_lower, tbl_data$q3_ci_upper,
+  stored_flag(tbl_data, "q3_ci_lower_open"),
+  stored_flag(tbl_data, "q3_ci_upper_open"),
+  0, sR$interval_open, fmt_ci)
 
 gt_tbl <- tbl |>
   gt(rowname_col = "group") |>
@@ -172,8 +168,7 @@ if ("ci_lower" %in% colnames(gt_tbl$`_data`)) {
         pattern = ci_pattern_text,
         rows = !is.na(tbl_data$pooled) & !is.na(tbl$pooled_ci_text))
   }
-  gt_tbl <- gt_tbl |>
-    gt::cols_hide(columns = c("ci_lower", "ci_upper", "pooled_ci_text"))
+  gt_tbl <- gt_tbl |> gt::cols_hide(columns = c("ci_lower", "ci_upper"))
 }
 
 # Order-statistic quartile interval merge, each quartile on its own rows so
@@ -198,7 +193,7 @@ if ("q1_ci_lower" %in% colnames(gt_tbl$`_data`)) {
     "q1_ci_lower", "q1_ci_upper",
     "q2_ci_lower", "q2_ci_upper",
     "q3_ci_lower", "q3_ci_upper",
-    "q1_ci_text", "q2_ci_text", "q3_ci_text")))
+    "pooled_ci_text", "q1_ci_text", "q2_ci_text", "q3_ci_text")))
 }
 
 gt_tbl <- gt_tbl |>

@@ -786,6 +786,29 @@ test_that("the patients-exposed table notes a sparse mean with its interval", {
     fixed = TRUE)
 })
 
+# A sparse mean row stands in the interval-free form the engine stores for
+# every mean; its absent interval is by the design of the measure, not a data
+# limit, so the row never takes the no-interval note.
+test_that("the patients-exposed table gives a sparse mean no no-interval note", {
+  fixture <- pe_fixture()
+  fixture$sparse_data <- c(FALSE, TRUE, FALSE, FALSE)
+  fixture$no_interval <- c(FALSE, TRUE, FALSE, FALSE)
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+    list(patients_exposed_table = fixture),
+    "tbl-patients-exposed")
+  text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(text, "the mean is uncertain.", fixed = TRUE)
+  expect_no_match(text, "cannot be estimated", fixed = TRUE)
+  notes <- tbl$`_footnotes`
+  mean_body_notes <- notes[notes$locname == "data" &
+                             notes$colname == "count_days" &
+                             grepl("the mean is uncertain",
+                                   as.character(notes$footnotes), fixed = TRUE), ]
+  expect_equal(nrow(mean_body_notes), 1L)
+  expect_equal(as.character(mean_body_notes$footnotes),
+               "The equivalent of fewer than 16 independent exposed patients; the mean is uncertain.")
+})
+
 # The infectious-agent resistance table, engine rows: the rate and the
 # Tested share beside the tree, each with its own flags.
 organism_fixture <- function() {
