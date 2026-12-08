@@ -43,7 +43,9 @@
     reader, scripts/Get-ReportChunkErrorSets.R, flags every hook write it can read that does so — a
     `knit_hooks$set` taking an `error` or a whole hook table that carries one back, a `knit_hooks$restore`
     (which resets every hook), and a knitr render, each read bare, through a name bound to it, qualified,
-    or handed to `do.call` or `rlang::exec` — and it flags a `$delete("error")` as a hook write. `$merge`
+    or handed to `do.call` or `rlang::exec` — it flags a `$delete("error")` as a hook write, and a
+    `$append` naming an `error` or handed a whole hook table, which turns the hook into a list that no
+    longer dispatches as a function. `$merge`
     is no way past and is not flagged: it returns a merged list without reassigning the store the render
     reads, so the installed hook stands. The reader runs over every report in the tree, not the two with
     an `execute:` block alone, the guard file that installs the hook excepted.
@@ -1317,7 +1319,9 @@ Describe 'The detectors find what they forbid' {
         # the alias and qualified routes it follows for opts_chunk, and through `do.call` or
         # `rlang::exec` whether the argument is a literal `list(...)`, a bare hook table, or a name
         # bound to one; it also flags a `$delete("error")` as a hook write, though removing the hook is
-        # no way past (with it gone the next error still halts). What the gate cannot read is a hook
+        # no way past (with it gone the next error still halts), and a `$append(error = ...)` or
+        # `$append(<hook table>)`, which merges into the slot so a function hook becomes a list that can
+        # no longer be applied. What the gate cannot read is a hook
         # write behind `eval(parse(...))` or an untraceable alias: that route removes the guard and is
         # caught nowhere, so the gate flags every hook write it can read. Each flagged route carries a
         # negative — merge (it returns a merged list without reassigning the hook store, so the guard's
@@ -1513,6 +1517,27 @@ Describe 'The detectors find what they forbid' {
             'd("error")'
             '```'
             ''
+            '```{r Direct-append-error}'
+            'knitr::knit_hooks$append(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Alias-append-error}'
+            'a <- knitr::knit_hooks$append'
+            'a(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Do-call-append-error}'
+            'do.call(knitr::knit_hooks$append, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Exec-append-error}'
+            'rlang::exec(knit_hooks$append, error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-append-chunk}'
+            'knitr::knit_hooks$append(chunk = function(x, options) x)'
+            '```'
+            ''
         ) -join "`n"))
         $setsFile = Join-Path $TestDrive 'hook-removal.tsv'
         & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
@@ -1554,7 +1579,11 @@ Describe 'The detectors find what they forbid' {
             'Doc.qmd:172',   # base::do.call(knit_hooks$set, list(error = ...)) a qualified do.call
             'Doc.qmd:176',   # base::do.call(knit_hooks$restore, list()) a qualified do.call
             'Doc.qmd:180',   # rlang::exec("render_markdown") the render named as a string to exec
-            'Doc.qmd:185'    # d("error") where d is bound to knitr::knit_hooks$delete
+            'Doc.qmd:185',   # d("error") where d is bound to knitr::knit_hooks$delete
+            'Doc.qmd:189',   # append(error = ...) turns the function hook into a list that can no longer be applied
+            'Doc.qmd:194',   # a(error = ...) where a is bound to knitr::knit_hooks$append
+            'Doc.qmd:198',   # do.call(append, list(error = ...)) an append reached through do.call
+            'Doc.qmd:202'    # rlang::exec(knit_hooks$append, error = ...) an append reached through exec
         ) -Because 'each route that reinstalls or removes the error hook is flagged, and each negative that leaves it is not: the string-named report helper do.call("render_outlier_section", ...) stays unflagged, as does a name bound to the set method called with a chunk (never an error)'
         $chunkRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.kind -eq 'chunk-option' } | ForEach-Object { "$($_.file):$($_.line)" })
@@ -1727,13 +1756,15 @@ Describe 'The detectors find what they forbid' {
             Should -Not -BeNullOrEmpty -Because 'a tests folder inside a report is read, not mistaken for the top-level reports/tests/'
     }
 
-    It 'pins the knitr render names to the render_* exports of a knitr that offers them all' {
+    It 'pins every knitr render_* export in the render-name list the gate reads' {
         # The gate matches a bare or aliased render by an exact list of knitr's `render_*` export names,
         # because a bare name carries no namespace. The list is checked against the installed NAMESPACE at
         # the pin, so this test proves the comment by reading the same constant the gate uses and comparing
-        # it with `getNamespaceExports("knitr")`. The list stands for the knitr release that offers every
-        # one of those names; an older knitr missing one is not the release the list pins, so the check
-        # skips rather than fails there.
+        # it with `getNamespaceExports("knitr")`. The direction that matters is that every render_* the
+        # installed knitr exports is in the list: a knitr that adds a render the list lacks would leave that
+        # export unread by the gate, so this test fails there. A name the list carries that an older knitr
+        # does not export is harmless — no code can call a render that package does not have — so the check
+        # needs no skip whatever knitr CI's runner carries, and the version is never pinned.
         $gateLines = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R')
         $start = ($gateLines | Select-String -Pattern 'knitr_render_names <- c\(' | Select-Object -First 1).LineNumber
         $block = ''
@@ -1743,29 +1774,25 @@ Describe 'The detectors find what they forbid' {
         }
         # Run the comparison in R, through a scratch script, so the pinned names — quoted names with
         # commas — need no quoting through the shell: the block defining the constant is written verbatim
-        # and appended with the live comparison and a one-word verdict.
+        # and appended with the live comparison and the exports the list omits, if any.
         $probe = Join-Path $TestDrive 'render-names-check.R'
         $probeBody = @(
             $block.Trim()
             'stopifnot(length(knitr_render_names) > 0L)'
             'live <- sort(grep("^render_", getNamespaceExports("knitr"), value = TRUE))'
             'pinned <- sort(knitr_render_names)'
-            'cat(if (all(pinned %in% live)) "ALLIN" else "MISSING")'
-            'cat("|", paste(pinned, collapse = ","))'
-            'cat("|", paste(live, collapse = ","))'
+            'uncovered <- setdiff(live, pinned)'
+            'cat("UNCOVERED|", paste(uncovered, collapse = ","), "|", paste(live, collapse = ","))'
             ''
         ) -join "`n"
         [System.IO.File]::WriteAllText($probe, $probeBody)
         $out = (& Rscript --vanilla $probe 2>&1) -join ''
         $LASTEXITCODE | Should -Be 0 -Because 'the extraction and comparison must run: a nonzero exit means the block was mis-captured or the probe failed to parse, not a pass'
         $parts = $out -split '\|'
-        $pinned = @($parts[1].Trim() -split ',' | Where-Object { $_ })
+        $uncovered = @($parts[1].Trim() -split ',' | Where-Object { $_ })
         $live = @($parts[2].Trim() -split ',' | Where-Object { $_ })
-        $pinned | Should -Not -BeNullOrEmpty -Because 'the gate must pin a non-empty render-name list; an empty read means the block extraction failed, which is a defect not a skip'
-        if ($parts[0].Trim() -eq 'MISSING') {
-            Set-ItResult -Skipped -Because 'this knitr does not export every name the list pins; the list stands for the knitr that does'
-        }
-        $pinned | Should -Be $live -Because 'the pinned render names equal the installed knitr render_* exports'
+        $live | Should -Not -BeNullOrEmpty -Because 'the installed knitr must export at least one render_*, so the probe read its exports rather than coming back empty'
+        $uncovered | Should -BeNullOrEmpty -Because 'every render_* export of the installed knitr must stand in the list the gate reads; an export the list omits is a render the gate would not flag'
     }
 
     It 'emits a kind column naming each finding chunk-option or knit-hooks' {

@@ -17,7 +17,10 @@
 # `$restore` (resets every hook, the guard among them), and any knitr `render_*` — qualified, or bare
 # and aliased under one of knitr's `render_*` export names — which reinstalls that output format's hook
 # set, knitr's default `error` among it. A `$delete("error")` is flagged as a hook write though it is no way past: the hook
-# gone, the next error still halts the render. A write to
+# gone, the next error still halts the render. A `$append` naming an `error` or handed a whole hook
+# table is a way past: merging into the `error` slot turns the function hook into a list, so the hook
+# can no longer be applied as a function and an erroring render fails with "attempt to apply non-function"
+# instead of the guard's halt. A write to
 # another hook (`chunk`, `warning`, `message`) is legitimate report code and is not a finding.
 # `reports/common/error-halt-guard.R` installs the guard and is exempt by path, named once as
 # `guard_file`; every other write is flagged until reviewed. A hook table handed to `set` bare, as a
@@ -245,7 +248,7 @@ method_alias_call <- function(method_aliases, symbol_name, store, method) {
 # Whether an expression is one of knitr's tables reached by `$method`, on the table itself or
 # through a name bound to it, so it can be read whether called directly or handed to do.call or
 # rlang::exec. `method` is the slot name: opts_chunk only exposes `$set`, knit_hooks `$set`,
-# `$merge`, `$restore` and `$delete` as well.
+# `$merge`, `$append`, `$restore` and `$delete` as well.
 knitr_receiver <- function(node, aliases, method, which = c("opts_chunk", "knit_hooks")) {
   is.call(node) && identical(as.character(node[[1]]), "$") && length(node) == 3L &&
     identical(as.character(node[[3]]), method) &&
@@ -514,6 +517,10 @@ wholesale_hook_arg <- function(arg) {
 # reinstalls that output format's hook set, carrying knitr's default `error` back. A
 # `$delete("error")` is flagged as a hook write too: not a way past (with the hook gone the next error
 # halts the render with "attempt to apply non-function"), but the write is what a reader wants to see.
+# A `$append` naming an `error` or handed a whole hook table is a way past: merging into the `error`
+# slot turns the function hook into a list, so an erroring render fails with "attempt to apply
+# non-function" in place of the guard's halt (observed on knitr 1.52: `get("error")` is a list after an
+# `append` that names `error`).
 # `$merge` is no way past and is not flagged: `knit_hooks$merge(values)` returns `merge_list(defaults,
 # values)` without reassigning the store the render reads, so the installed `error` hook stands after it
 # (observed on the live `knit_hooks`: `get("error")` is unchanged by a `merge` that names `error`).
@@ -591,15 +598,23 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
       if (receiver_ok(method) && identical(method, "restore")) {
         return(TRUE)
       }
+      # `append` merges its value into the slot, turning a function hook into a list; the error hook can
+      # then no longer be applied as a function, and an erroring render fails with "attempt to apply
+      # non-function" rather than halting on the guard. Naming `error` (or handing a whole table) breaks it.
+      if (receiver_ok(method) && identical(method, "append") &&
+          (hooks_args_reach_error(e) || hooks_args_reinstate(e))) {
+        return(TRUE)
+      }
       if (receiver_ok(method) && identical(method, "delete") && length(e) >= 2L &&
           hooks_delete_reaches_error(e[[2L]])) {
         return(TRUE)
       }
     }
     # A name bound to a knit_hooks `$method`, called directly: `s <- knitr::knit_hooks$set` then
-    # `s(error = ...)`/`s(tbl)`, `r <- knit_hooks$restore` then `r()`, or `d <- knit_hooks$delete` then
-    # `d("error")`. A direct `set(error = ...)` or `set(<non-list table>)` and a bare `restore()` defeat
-    # the guard; a `set(chunk = ...)` leaves it and is not flagged; a `delete` naming `error` is flagged
+    # `s(error = ...)`/`s(tbl)`, `r <- knit_hooks$restore` then `r()`, `a <- knit_hooks$append` then
+    # `a(error = ...)`, or `d <- knit_hooks$delete` then `d("error")`. A direct `set(error = ...)` or
+    # `set(<non-list table>)`, a bare `restore()`, and an `append(error = ...)` defeat the guard; a
+    # `set(chunk = ...)` leaves it and is not flagged; a `delete` naming `error` is flagged
     # as a hook write exactly as the direct call is. A method reached through do.call or exec under such
     # a name is the deeper alias route the header leaves unread.
     if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "set") &&
@@ -607,6 +622,10 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
       return(TRUE)
     }
     if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "restore")) {
+      return(TRUE)
+    }
+    if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "append") &&
+        (hooks_args_reach_error(e) || hooks_args_reinstate(e))) {
       return(TRUE)
     }
     if (is.symbol(callee) && method_alias_call(method_aliases, as.character(callee), "knit_hooks", "delete") &&
@@ -641,6 +660,14 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
           if (ok && identical(method, "restore")) {
             return(TRUE)
           }
+          if (ok && identical(method, "append")) {
+            args_slot <- s$slot_of("args")
+            if (!is.na(args_slot) && !identical(e[[args_slot]], quote(expr =)) &&
+                (hooks_args_reach_error(e[[args_slot]]) ||
+                  wholesale_hook_arg(e[[args_slot]]))) {
+              return(TRUE)
+            }
+          }
           if (ok && identical(method, "delete")) {
             args_slot <- s$slot_of("args")
             if (!is.na(args_slot) && !identical(e[[args_slot]], quote(expr =)) &&
@@ -670,6 +697,12 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
           return(TRUE)
         }
         if (ok && identical(method, "restore")) {
+          return(TRUE)
+        }
+        if (ok && identical(method, "append") &&
+            (hooks_args_reach_error(e) ||
+              any(vapply(exec_positional_args(e), hooks_args_reach_error, logical(1))) ||
+              any(vapply(exec_positional_args(e), wholesale_hook_arg, logical(1))))) {
           return(TRUE)
         }
         if (ok && identical(method, "delete") &&
