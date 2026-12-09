@@ -4,7 +4,7 @@
     "names": {
       "type": "character",
       "attributes": {},
-      "value": ["withheld-base-46c0682593f7.json", "withheld-inc-pooled-nec-73eb3efd3859.json", "withheld-inc-q1-nec-29b5d7ea44ba.json", "withheld-inc-ci-lower-nec-b07cf8ab883c.json", "withheld-inc-row-nec-34280d729ef3.json", "withheld-inc-pooled-ci-dfa2bd876904.json", "withheld-inc-pooled-si-6b707fbb2cf7.json", "withheld-inc-n-si-4021a668c6d7.json", "withheld-inc-row-si-dfd39ff3222b.json", "withheld-inc-n-hap-2aad43b8379b.json", "withheld-devass-q1-vs-90f26cc00638.json", "withheld-devass-row-vs-27da8f73a725.json", "withheld-devass-pooled-ci-8b8408686380.json", "withheld-surg-q1-share-abdominal-ca9dd05ed84a.json", "withheld-surg-row-abdominal-6b1a08cf24e8.json", "withheld-surg-pooled-share-ci-b28650af2541.json", "withheld-surg-ci-lower-share-4da374323bbd.json", "withheld-usage-q1-a-68209d396afe.json", "withheld-usage-row-a-65ce91e62df9.json", "withheld-usage-pooled-ci-0271b5f0a45d.json", "withheld-usage-pooled-d8aad52299d0.json", "withheld-secbsi-row-hap-7643eadb3e3a.json", "withheld-secbsi-table-da844b8f6360.json", "withheld-secbsi-pooled-hap-eb517b6c1294.json", "withheld-secbsi-pooled-ci-d838c52ffb04.json", "withheld-secbsi-q1-ee2dda1271bf.json", "withheld-secbsi-followup-pooled-174c73fa71c9.json", "withheld-secbsi-q3-hap-853933092e89.json", "withheld-secbsi-pooled-keyless-4c0398089a94.json", "withheld-restest-pooled-mrsa-01e331449fe2.json", "withheld-restest-row-routine-mrsa-3027a96c11da.json", "withheld-restest-pooled-ci-3328ea0d374d.json", "withheld-antib-q2-j01cf04-f654afeec74c.json", "withheld-antib-q1-j01ca04-6c928a97bcca.json", "withheld-antib-pooled-ci-40489cc033d5.json", "withheld-antib-ci-lower-b06bc453b9ed.json", "withheld-antib-row-j01cf04-2dc295877277.json", "withheld-detinf-row-hap-c3f1ad68b9f6.json", "withheld-detinf-row-bsi-6cd63cb8efe1.json", "withheld-detinf-tested-ci-lower-hap-261b1e9bb107.json", "withheld-detinf-tested-pooled-ci-3004ccc6f9d6.json", "withheld-detinf-tested-ci-lower-keyless-a2a8f74cc2ef.json", "withheld-bsi-base-70c37ef34ea4.json", "withheld-bsi-det-tested-pooled-hap-59b145129e08.json", "withheld-bsi-det-tested-ci-lower-bsi-0ee54a07a65d.json", "withheld-bsi-det-tested-pooled-ssi-89bec3841306.json", "withheld-agent-q2-enterobacterales-a80db06ca46f.json", "withheld-agent-row-enterobacterales-dc701efeee88.json", "withheld-agent-row-enterobacterales-groups-name-8a7558c095cb.json", "withheld-agent-pooled-ci-ssi-e984ae415b6b.json", "withheld-ontology-row-ecoli-5b9ebb323bda.json", "withheld-abr-q1-3gcr-enterobacterales-c8244ab9ab7f.json", "withheld-abr-row-3gcr-enterobacterales-76d7253e4fb0.json", "withheld-abr-pooled-ci-10b334325045.json", "withheld-resrate-q3-3gcr-enterobacterales-fcd4f3a4dc7e.json", "withheld-resrate-row-3gcr-enterobacterales-499e3bf4acf5.json", "withheld-resrate-tested-parts-d81f4e5101e8.json", "withheld-exposed-cvc-pe-pvc-md-ae2fcfaffa66.json", "withheld-exposed-row-cvc-ee3f3fc0851f.json", "withheld-exposed-pooled-ci-c92905be31f7.json", "withheld-exposed-ci-lower-cvc-days-17bd84cd3975.json", "withheld-exposed-q2-cvc-pe-638881fc8e65.json", "withheld-exposed-pooled-cvc-f5182d3521aa.json", "withheld-exposed-pooled-cvc-pe-e856e5c9e2ab.json", "withheld-npatients-total-6fa67efda172.json", "withheld-npws-n-7af25f258aaf.json", "withheld-fig-bw-whole-9033cae594a1.json", "withheld-fig-ga-whole-6ca6c9ff582e.json", "withheld-fig-bw-density-384c26be9d4f.json", "withheld-fig-bw-location-parameters-21d129bdf7d9.json", "withheld-fig-bw-scale-826991d98d12.json", "withheld-fig-ga-density-41d2246dd026.json", "withheld-fig-ga-location-parameters-d05651f72616.json", "withheld-fig-ga-scale-5c5e89b45687.json"]
+      "value": ["withheld-base-46c0682593f7.json", "withheld-inc-pooled-nec-73eb3efd3859.json", "withheld-inc-q1-nec-29b5d7ea44ba.json", "withheld-inc-ci-lower-nec-b07cf8ab883c.json", "withheld-inc-row-nec-34280d729ef3.json", "withheld-inc-pooled-ci-dfa2bd876904.json", "withheld-inc-pooled-si-6b707fbb2cf7.json", "withheld-inc-n-si-4021a668c6d7.json", "withheld-inc-row-si-dfd39ff3222b.json", "withheld-inc-n-hap-2aad43b8379b.json", "withheld-devass-q1-vs-90f26cc00638.json", "withheld-devass-row-vs-27da8f73a725.json", "withheld-devass-pooled-ci-8b8408686380.json", "withheld-surg-q1-share-abdominal-ca9dd05ed84a.json", "withheld-surg-row-abdominal-6b1a08cf24e8.json", "withheld-surg-pooled-share-ci-b28650af2541.json", "withheld-surg-ci-lower-share-4da374323bbd.json", "withheld-usage-q1-a-68209d396afe.json", "withheld-usage-row-a-65ce91e62df9.json", "withheld-usage-pooled-ci-0271b5f0a45d.json", "withheld-usage-pooled-d8aad52299d0.json", "withheld-secbsi-row-hap-7643eadb3e3a.json", "withheld-secbsi-table-da844b8f6360.json", "withheld-secbsi-pooled-hap-eb517b6c1294.json", "withheld-secbsi-pooled-ci-d838c52ffb04.json", "withheld-secbsi-q1-ee2dda1271bf.json", "withheld-secbsi-followup-pooled-174c73fa71c9.json", "withheld-secbsi-q3-hap-853933092e89.json", "withheld-secbsi-pooled-keyless-4c0398089a94.json", "withheld-restest-pooled-mrsa-01e331449fe2.json", "withheld-restest-row-routine-mrsa-3027a96c11da.json", "withheld-restest-pooled-ci-3328ea0d374d.json", "withheld-antib-q2-j01cf04-f654afeec74c.json", "withheld-antib-q1-j01ca04-6c928a97bcca.json", "withheld-antib-pooled-ci-40489cc033d5.json", "withheld-antib-ci-lower-b06bc453b9ed.json", "withheld-antib-row-j01cf04-2dc295877277.json", "withheld-detinf-row-hap-c3f1ad68b9f6.json", "withheld-detinf-row-bsi-6cd63cb8efe1.json", "withheld-detinf-tested-ci-lower-hap-261b1e9bb107.json", "withheld-detinf-tested-pooled-ci-3004ccc6f9d6.json", "withheld-detinf-tested-ci-lower-keyless-a2a8f74cc2ef.json", "withheld-bsi-base-70c37ef34ea4.json", "withheld-bsi-det-tested-pooled-hap-59b145129e08.json", "withheld-bsi-det-tested-ci-lower-bsi-0ee54a07a65d.json", "withheld-bsi-det-tested-pooled-ssi-89bec3841306.json", "withheld-agent-q2-enterobacterales-a80db06ca46f.json", "withheld-agent-row-enterobacterales-dc701efeee88.json", "withheld-agent-row-enterobacterales-groups-name-8a7558c095cb.json", "withheld-agent-pooled-ci-ssi-e984ae415b6b.json", "withheld-ontology-row-ecoli-5b9ebb323bda.json", "withheld-abr-q1-3gcr-enterobacterales-c8244ab9ab7f.json", "withheld-abr-row-3gcr-enterobacterales-76d7253e4fb0.json", "withheld-abr-pooled-ci-10b334325045.json", "withheld-resrate-q3-3gcr-enterobacterales-fcd4f3a4dc7e.json", "withheld-resrate-row-3gcr-enterobacterales-499e3bf4acf5.json", "withheld-resrate-tested-parts-d81f4e5101e8.json", "withheld-exposed-cvc-pe-pvc-md-ae2fcfaffa66.json", "withheld-exposed-row-cvc-ee3f3fc0851f.json", "withheld-exposed-pooled-ci-c92905be31f7.json", "withheld-exposed-ci-lower-cvc-days-17bd84cd3975.json", "withheld-exposed-q2-cvc-pe-638881fc8e65.json", "withheld-exposed-pooled-cvc-f5182d3521aa.json", "withheld-exposed-pooled-cvc-pe-e856e5c9e2ab.json", "withheld-npatients-total-6fa67efda172.json", "withheld-npws-n-7af25f258aaf.json", "withheld-ovw-enrollments-ccb140984e10.json", "withheld-ovw-npatients-q1-91c7ca57d59a.json", "withheld-ovw-departments-n-380f00764dee.json", "withheld-ovw-patientdays-5eef829f4de1.json", "withheld-ovw-patients-enrollments-dc0365520f7c.json", "withheld-fig-bw-whole-9033cae594a1.json", "withheld-fig-ga-whole-6ca6c9ff582e.json", "withheld-fig-bw-density-384c26be9d4f.json", "withheld-fig-bw-location-parameters-21d129bdf7d9.json", "withheld-fig-bw-scale-826991d98d12.json", "withheld-fig-ga-density-41d2246dd026.json", "withheld-fig-ga-location-parameters-d05651f72616.json", "withheld-fig-ga-scale-5c5e89b45687.json"]
     }
   },
   "value": [
@@ -4638,6 +4638,308 @@
                   "type": "character",
                   "attributes": {},
                   "value": ["n"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "attributes": {
+        "names": {
+          "type": "character",
+          "attributes": {},
+          "value": ["alias", "family", "marks"]
+        }
+      },
+      "value": [
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["ovw-enrollments"]
+        },
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["rates"]
+        },
+        {
+          "type": "list",
+          "attributes": {},
+          "value": [
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_enrollments"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": [""]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "attributes": {
+        "names": {
+          "type": "character",
+          "attributes": {},
+          "value": ["alias", "family", "marks"]
+        }
+      },
+      "value": [
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["ovw-npatients-q1"]
+        },
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["rates"]
+        },
+        {
+          "type": "list",
+          "attributes": {},
+          "value": [
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_patients"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["q1"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "attributes": {
+        "names": {
+          "type": "character",
+          "attributes": {},
+          "value": ["alias", "family", "marks"]
+        }
+      },
+      "value": [
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["ovw-departments-n"]
+        },
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["rates"]
+        },
+        {
+          "type": "list",
+          "attributes": {},
+          "value": [
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_departments"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "attributes": {
+        "names": {
+          "type": "character",
+          "attributes": {},
+          "value": ["alias", "family", "marks"]
+        }
+      },
+      "value": [
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["ovw-patientdays"]
+        },
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["rates"]
+        },
+        {
+          "type": "list",
+          "attributes": {},
+          "value": [
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_patient_days"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": [""]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "attributes": {
+        "names": {
+          "type": "character",
+          "attributes": {},
+          "value": ["alias", "family", "marks"]
+        }
+      },
+      "value": [
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["ovw-patients-enrollments"]
+        },
+        {
+          "type": "character",
+          "attributes": {},
+          "value": ["rates"]
+        },
+        {
+          "type": "list",
+          "attributes": {},
+          "value": [
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_patients"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["total"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": []
+                }
+              ]
+            },
+            {
+              "type": "list",
+              "attributes": {
+                "names": {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["table", "part", "keys"]
+                }
+              },
+              "value": [
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": ["n_enrollments"]
+                },
+                {
+                  "type": "character",
+                  "attributes": {},
+                  "value": [""]
                 },
                 {
                   "type": "character",

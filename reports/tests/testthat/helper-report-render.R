@@ -46,6 +46,25 @@ install_render_setup <- function(report, ci) {
   ci_pattern_inline <<- "{1} ({2}–{3})"
   sparse_threshold <<- 16L
   params <<- list()
+  # The overview list reads the terms its withheld counts leave out; an
+  # installed render context starts at nothing withheld, computed through
+  # the reader the report's own setup calls so the default cannot drift
+  # from that computation. A case withholds by naming a marked
+  # `reference_data` and recomputing the assignment.
+  overview_withheld_terms <<- withheld_overview_counts(list())
+  # The nosocomial opening reads its severe-infections verdict beside the
+  # flags it already read; the installed context starts at nothing
+  # withheld, computed through the same reader the report's own setup
+  # calls. A case withholds by naming a marked `reference_data` and
+  # recomputing the assignment through `setup_definition()`.
+  nosocomial_severe_withheld <<- withheld_is_withheld(
+    list(), "incidence_density_rate_table", part = "n", keys = c(inf = "si"))
+  # The patients clause reads its own verdict beside the severe one; the
+  # installed context starts at nothing withheld, computed through the same
+  # two queries the report's own setup makes.
+  nosocomial_patients_withheld <<- withheld_is_withheld(
+    list(), "n_patients_with_severe_infection", part = "n") ||
+    withheld_is_withheld(list(), "n_patients", part = "total")
   infectious_agent_rows <<- "groups"
   setup_src <- knitr::purl("_setup.qmd", quiet = TRUE,
                            output = tempfile(fileext = ".R"))

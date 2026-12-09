@@ -49,3 +49,17 @@ tbl-antibiotic-utilization:
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
   n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+# An edition's report withholds figures to protect the departments behind
+# them and stores them withheld in its dataset; the report says so where the
+# figure would have stood.
+# Translators: this sentence continues "Overall, " and ends the sentence
+# after it: begin lowercase and leave no period at the end.
+nosocomial_severe_infections_withheld: "severe infections are withheld from this dataset"
+# Translators: this clause ends the sentence of the severe infections where
+# the report's dataset withholds the number of its patients or of those with
+# at least one severe infection: begin after a comma, and leave no period at
+# the end, since the sentence closes after it.
+nosocomial_patients_withheld_clause: ", but this report withholds its patient figures"
+# The one sentence under the overview list, printed where any of its counts
+# is withheld.
+overview_withheld_note: "Some figures in this overview are withheld from this dataset to protect the departments behind small figures."

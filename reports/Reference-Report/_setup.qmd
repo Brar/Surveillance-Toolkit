@@ -17,6 +17,7 @@ library(gt, warn.conflicts = FALSE, quietly = TRUE)
 source("../common/helpers.R")
 source("../common/logging.R")
 source("../common/infectious-agent-rows.R")
+source("../common/withheld.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -364,6 +365,26 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
+# The overview list's terms whose count the dataset stores as withheld, keyed
+# by the term's own name, which is how `_introduction-list.qmd` reads them:
+# an edition's report withholds an overview count to protect the departments
+# behind it, and a withheld count leaves the list with its note rather than
+# printing a figure that is not there. The mean surveillance period is no
+# slot of its own but the ratio of the patient-days over the patients, so it
+# leaves with either side.
+overview_withheld_terms <- local({
+  marks <- withheld_overview_counts(reference_data)
+  hit <- character()
+  if ("n_departments" %in% marks) hit <- c(hit, "numberOfDepartments")
+  if ("n_patients" %in% marks) hit <- c(hit, "numberOfPatients")
+  if ("n_enrollments" %in% marks) hit <- c(hit, "numberOfAdmissions")
+  if ("n_patient_days" %in% marks) hit <- c(hit, "sumOfPatientDays")
+  if (any(c("n_patients", "n_patient_days") %in% marks)) {
+    hit <- c(hit, "averageSurveillancePeriod")
+  }
+  hit
+})
+
 # ── Conditional cross-references ──────────────────────────────────
 # The clauses quote the per-infection-type shares, which the per-agent
 # distribution table does not carry; the reference that closes them reaches
@@ -455,7 +476,8 @@ show_infectious_opening <- params$includeIntroductionTexts &&
 # The count the opening's severe sentence gives decides like every opening
 # count. The patients' counts belong to the clause the opening adds after
 # it, which ends at the infections wherever its own figures are absent or
-# unprintable — they never take the severe figures down with them.
+# unprintable — or names the withholding wherever the dataset withholds
+# them — they never take the severe figures down with them.
 nosocomial_opening_printable <-
   opening_count_printable(ref_counts$n_severe_infections)
 # The contract's test stands with the infectious opening: an agents count
@@ -470,11 +492,34 @@ infectious_opening_printable <-
 # The severe-infections core of the section's opening and the infectious-
 # agent opening, each selected in reports/common/helpers.R to agree with the
 # counts it gives, one reading in the singular.
+# An edition's dataset marks the figures its report withheld, and the opening
+# says so where such a mark stands on its own figure: the severe-infections
+# coordinate is the severe row's count, queried at the part the opening
+# prints — the query that part answers is answered as well by the whole-row
+# mark of that row and the whole-table mark (`withheld_is_withheld()` and
+# the coverage rule in `reports/common/withheld.R`). A withheld sentence
+# stands in the figure's place ahead of the note for figures the dataset
+# could not print at all — the two states are told apart by the index, as
+# everywhere else in the two reports.
+nosocomial_severe_withheld <- withheld_is_withheld(
+  reference_data, "incidence_density_rate_table", part = "n",
+  keys = c(inf = "si"))
+# The patients clause reads its own verdict: ONE query at the printed part
+# of each of the two slots the clause gives — the single count of patients
+# with at least one severe infection at part `n`, and the patients' total —
+# the two queries the Partner Report's landed comparison makes of its
+# reference dataset, here on the report's own index. A mark on either count
+# withholds the figures the clause prints.
+nosocomial_patients_withheld <- withheld_is_withheld(
+  reference_data, "n_patients_with_severe_infection", part = "n") ||
+  withheld_is_withheld(reference_data, "n_patients", part = "total")
 nosocomial_severe_infections_clause <- if (!show_nosocomial_opening) "" else
   if (nosocomial_opening_printable)
     severe_infections_clause(
       ref_counts$n_severe_infections, dR$numberOfSevereInfections, sR) else
-    opening_omitted(sR, opening_flags_records, "clause")
+    if (nosocomial_severe_withheld)
+      sR$nosocomial_severe_infections_withheld else
+      opening_omitted(sR, opening_flags_records, "clause")
 infectious_agents_recorded <- if (!show_infectious_opening) "" else
   if (infectious_opening_printable)
     infectious_agents_opening(
@@ -486,16 +531,24 @@ infectious_agents_recorded <- if (!show_infectious_opening) "" else
 # patients with at least one among all patients, where the opening prints
 # and both counts the clause itself gives are print-ready. A slot the
 # dataset lacks and a count that is not one number end the clause at the
-# infections; the printed figures are formatted from these same raw
-# counts, so they stand or fall with them, and the severe figures the
-# opening gives stand regardless.
+# infections in silence — unless the dataset's index marks either of the
+# counts withheld, in which case the withheld clause ends the sentence of
+# the severe infections by naming the withholding, the two states told
+# apart by the index as everywhere else in the two reports; the static
+# prose of the content file closes the sentence after the clause. The
+# printed figures are formatted from these same raw counts, so they stand
+# or fall with them, and the severe figures the opening gives stand
+# regardless.
 # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
 # stored reference dataset outlives every release and gets no clause.
 # The clause agrees with the patients it counts: one patient reads
 # "1 of 1 patient", English taking the plural at zero and at two or more.
 nosocomial_patients_clause <- if (!show_nosocomial_opening ||
-    !nosocomial_opening_printable ||
-    length(ref_counts$n_patients_with_severe_infection) == 0L ||
+    !nosocomial_opening_printable) {
+  ""
+} else if (nosocomial_patients_withheld) {
+  sR$nosocomial_patients_withheld_clause
+} else if (length(ref_counts$n_patients_with_severe_infection) == 0L ||
     length(ref_counts$n_patients) == 0L ||
     !opening_count_printable(ref_counts$n_patients_with_severe_infection) ||
     !opening_count_printable(ref_counts$n_patients)) {

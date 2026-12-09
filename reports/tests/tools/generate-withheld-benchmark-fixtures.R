@@ -347,12 +347,32 @@ FAMILIES <- list(
   rates = make_rates_import,
   bsi = function(own) make_rates_import(own, keep_bsi = TRUE))
 
+# The stored import stamp. `calculate_department_data()` and
+# `calculate_reference_data()` write `metadata$calculated` with
+# `lubridate::now("UTC")` (R/calc-api.R:174 and :442 of the pinned commit),
+# and `get_benchmark_data()` copies each dataset's metadata into the
+# benchmark (R/calc-api.R:703 there), so a regeneration that let the wall
+# clock through would rewrite every fixture with changed epoch values
+# beside the change that caused it — and the diff of a regeneration is what
+# the fixture guard's readers and a reviewer read. The stamp is overwritten
+# with one fixed instant, on each calculated dataset after the calculation
+# and before any benchmark is joined, so fixtures regenerate byte for byte;
+# neoipcr is not changed for it. No test reads the stamp as a time of
+# generation: the one reader of `metadata$calculated` in the reports is the
+# Partner Report's displayed reference-dataset timestamp, which no test
+# asserts on. The instant stands one day after the synthetic import's own
+# dates, whose records run from 2024-01-01 in `tests/testthat/
+# helper-fixtures.R` of the same checkout.
+FIXTURE_IMPORT_TIME <- as.POSIXct("2024-01-03 12:00:00", tz = "UTC")
+
 family_cache <- new.env()
 family <- function(name) {
   if (!exists(name, envir = family_cache, inherits = FALSE)) {
     build <- FAMILIES[[name]]
     own <- calculate_department_data(build(own = TRUE), use_cache = FALSE)
     ref <- calculate_reference_data(build(own = FALSE), use_cache = FALSE)
+    own$metadata$calculated <- FIXTURE_IMPORT_TIME
+    ref$metadata$calculated <- FIXTURE_IMPORT_TIME
     assign(name, list(own = own, ref = ref), envir = family_cache)
     cat("family computed:", name, "\n")
   }
@@ -399,6 +419,9 @@ RES <- "infectious_agent_resistance_rate_table"
 EXP <- "patients_exposed_table"
 NP <- "n_patients"
 NPWS <- "n_patients_with_severe_infection"
+NE <- "n_enrollments"
+NPD <- "n_patient_days"
+ND <- "n_departments"
 
 mark <- function(table, part = "", keys = character()) {
   list(table = table, part = part, keys = keys)
@@ -618,6 +641,21 @@ REGISTRY <- list(
        marks = list(mark(NP, "total"))),
   list(alias = "npws-n", family = "rates",
        marks = list(mark(NPWS, "n"))),
+
+  # The overview-list counts: the whole-slot marks the reader's printed-part
+  # queries answer for the admissions and the patient-days, the quartile
+  # mark that withholds no printed overview count, the departments' single
+  # count at its part, and the pair the reader names in its slot order.
+  list(alias = "ovw-enrollments", family = "rates",
+       marks = list(mark(NE))),
+  list(alias = "ovw-npatients-q1", family = "rates",
+       marks = list(mark(NP, "q1"))),
+  list(alias = "ovw-departments-n", family = "rates",
+       marks = list(mark(ND, "n"))),
+  list(alias = "ovw-patientdays", family = "rates",
+       marks = list(mark(NPD))),
+  list(alias = "ovw-patients-enrollments", family = "rates",
+       marks = list(mark(NP, "total"), mark(NE))),
 
   # Case-mix figures: the whole-figure mark the figure verdict and note
   # cases read, and one fixture per drawn piece the verdict answers — the

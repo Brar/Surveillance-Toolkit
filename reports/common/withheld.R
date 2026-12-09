@@ -225,3 +225,33 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
     if (grepl("^q[123]_", part)) quartile_ci else pooled_ci
   }, logical(1)), parts)
 }
+
+# The overview counts of a calculated dataset and the part each is printed
+# from: in the reference dataset the patients, admissions, and patient-days
+# are one-row tables whose overview figure is the `total` column (the same
+# slots are lists with a `total` element in a department dataset, and the
+# query reads `total` in either shape), and the departments count is a
+# single count. The coordinate table is the slot itself, whatever shape it
+# has (`withhold_cells()`, R/calc-api.R:1542-1623 at dce4e0b, takes all
+# three shapes); a single count's mark stands at part `""` or at `n`, and
+# the query at `n` answers both, since a mark naming no part answers every
+# part of its coordinate.
+withheld_overview_slots <- list(
+  n_patients = "total",
+  n_enrollments = "total",
+  n_patient_days = "total",
+  n_departments = "n")
+
+# The names of the overview slots `dataset` withholds, in the order of
+# `withheld_overview_slots`: a slot is withheld when the index holds the
+# mark of its printed part — which the whole-slot mark answers as well,
+# since a mark naming no part covers every part of the coordinate, and
+# each slot is thus read by ONE query at the part the list prints.
+withheld_overview_counts <- function(dataset, dataset_name = NULL) {
+  hit <- vapply(names(withheld_overview_slots), function(slot) {
+    withheld_is_withheld(dataset, slot,
+                         part = withheld_overview_slots[[slot]],
+                         dataset_name = dataset_name)
+  }, logical(1))
+  names(hit)[hit]
+}
