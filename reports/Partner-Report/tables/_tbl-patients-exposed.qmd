@@ -143,12 +143,13 @@ if (all(pe_own_columns %in% names(pe_data))) {
       table.font.size = if (has_reference) 8 else 10,
       footnotes.marks = "extended"
     ) |>
-    # The figures the cells print; the interval texts beside them carry their
-    # own formatting, and the bounds are hidden once merged.
+    # Every value column that holds a figure, the counts excepted: the merged
+    # cells splice the interval texts interval_display() already printed at
+    # build time, and the type guard leaves the flags and those texts out of
+    # the formatting.
     fmt_number(
-      columns = tidyselect::any_of(c(
-        "rate_exp", "pooled_exp", "q1_exp", "q2_exp", "q3_exp",
-        "rate_days", "pooled_days", "q1_days", "q2_days", "q3_days")),
+      columns = !tidyselect::any_of(c("count_exp", "count_days")) &
+        tidyselect::where(is.numeric),
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
