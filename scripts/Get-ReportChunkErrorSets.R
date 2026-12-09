@@ -26,12 +26,11 @@
 # hook standing — an option write inside `eval(parse(...))`, an option alias bound so deeply it cannot be
 # traced — is undone by the guard, which still halts that error. A route that removes the guard's own
 # hook, however, is caught nowhere: the render guard goes with it and nothing halts the error. The gate
-# reads a hook write made on the table itself or on a name bound directly to a method; these hook routes
-# slip past that reading and stay uncaught: a name bound to `knit_hooks$set` handed to `do.call` or
-# `rlang::exec` instead of called directly
-# (`s <- knitr::knit_hooks$set; do.call(s, list(error = f))`), and an alias of an alias
-# (`kh <- knitr::knit_hooks; s <- kh$set; s(error = f)`). That is why the gate flags every hook write it
-# can read: each unread route that replaces the guard's hook is a render that halts nowhere.
+# reads a hook write made on the table itself or on a name bound directly to a method; these two hook
+# routes slip past that reading and stay uncaught: a name bound to `knit_hooks$set` handed to `do.call`
+# or `rlang::exec` (`s <- knitr::knit_hooks$set; do.call(s, list(error = f))`), and an alias of an alias
+# (`kh <- knitr::knit_hooks; s <- kh$set; s(error = f)`). That is why the gate flags every hook write
+# it can read: each unread route that replaces the guard's hook is a render that halts nowhere.
 #
 #   Rscript --vanilla scripts/Get-ReportChunkErrorSets.R <reports-dir> <sets.tsv>
 #
