@@ -186,6 +186,8 @@ if (!is.null(tbl_data)) {
         placement = "right")
   }
 
+  # The transmute above leaves no engine workings in the table; this call
+  # keeps the hiding uniform with the other table chunks.
   gt_tbl <- hide_engine_columns(gt_tbl)
 
   gt_tbl
