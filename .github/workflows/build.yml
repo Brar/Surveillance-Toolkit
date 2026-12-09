@@ -999,8 +999,9 @@ jobs:
               # The Reference Report's antibiotic table chunk calls
               # neoipcr::get_antibiotic_utilization_table() itself, so its render
               # tests need the package loaded and fail rather than skip without it
-              # (a skipped case is green). They read the December shape, which the
-              # compatibility.yml pin does not carry yet, so the step installs the
+              # (a skipped case is green). They read the table as the pinned commit
+              # builds it, which the release that compatibility.yml pins does not
+              # carry, so the step installs the
               # exact commit the fixtures under reports/tests/fixtures/ were
               # generated from — the commit that pointer names, read there alone, so
               # a regeneration moves CI with the fixtures. A test step that checks
