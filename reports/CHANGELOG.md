@@ -118,8 +118,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   patient data report all follow this. One German validation problem text
   that names a date in its own sentence, and the two edited paragraphs of the
   Reference Report's patient population and risk and protective factor
-  sections stand in English in the German, Spanish, and Italian reports until
-  the translators take them up again.
+  sections stand in English in the German, Spanish, and Italian reports, the
+  three that carry a translation of them.
 - The captions, notes and headings of the tables of both the Partner Report
   and the Reference Report, and the string layers the reports read for them,
   now speak of infectious agents where they spoke of pathogens, and the

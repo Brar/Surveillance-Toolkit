@@ -965,17 +965,25 @@ format_countries <- function(countries) {
 }
 
 #' Format a range filter (birthweight or gestational age) for display
-#' @param from Lower bound (NULL if no lower bound)
-#' @param to Upper bound (NULL if no upper bound)
+#' @param from Lower bound (NULL, NA or the empty string if no lower bound)
+#' @param to Upper bound (NULL, NA or the empty string if no upper bound)
 #' @param unit Unit string (e.g. "g" or sR$week_abbreviation)
-#' @param all_label Label when both bounds are NULL (e.g. sR$headerList$allBirthweights)
+#' @param all_label Label when both bounds are absent (e.g. sR$headerList$allBirthweights)
 #' @return Formatted filter string
 format_range_filter <- function(from, to, unit, all_label) {
-  if (is.null(from) && is.null(to)) {
+  # A bound counts only as a single non-empty value, so a stored NA or the
+  # empty string is no bound and answers the whole-cohort label or the other
+  # bound's end, never a "NA" placeholder. This is the unset reading the
+  # introduction's range edition makes in _setup.qmd.
+  bound_set <- function(bound)
+    length(bound) == 1L && !is.na(bound) && nzchar(as.character(bound))
+  has_from <- bound_set(from)
+  has_to <- bound_set(to)
+  if (!has_from && !has_to) {
     all_label
-  } else if (is.null(from)) {
+  } else if (!has_from) {
     paste0("\u2264 ", format_integer(to), " ", unit)
-  } else if (is.null(to)) {
+  } else if (!has_to) {
     paste0("\u2265 ", format_integer(from), " ", unit)
   } else {
     paste0(format_integer(from), "\u2013", format_integer(to), " ", unit)
@@ -1628,6 +1636,8 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' line whatever its dataset stores: the edition decides, not the dataset.
 #' A stored dataset predating the engine's quartiles stores none; NULL
 #' leaves the list's lines out.
+#' NEOIPC-PERMANENT(dataset-format): see the overview-quartiles marker in
+#' format_dataset_resources in this file; never drop the NULL return above.
 #' @param count The dataset's `n_patients` or `n_patient_days` entry.
 #' @param n_departments The dataset's single department count.
 #' @param range_edition Whether this edition divides its departments by a
@@ -2106,6 +2116,10 @@ contributors_measure_clauses <- function(measures, sR) {
 #' their benchmark from a reference carried under `ref`. The entry there
 #' answers the benchmark's pooled columns; a slot without that name, one an
 #' older engine wrote, answers nothing.
+#' NEOIPC-PERMANENT(dataset-format): never drop the NULL return and the
+#' keyed-slot read below. A stored dataset outlives every release; one saved
+#' before the engine wrote this slot carries none, and one an older engine
+#' wrote keys it another way, and its tables must still render.
 #' @param dataset The dataset the table reads.
 #' @return The frame of entries, or NULL where the dataset carries none.
 contributors_entry <- function(dataset) {

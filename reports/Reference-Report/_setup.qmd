@@ -332,6 +332,8 @@ ref_counts <- list(
   # them: in an overall edition, from 5 departments, and where the
   # dataset stores them — a stored dataset predating the engine's
   # quartiles does not.
+  # NEOIPC-PERMANENT(dataset-format): see the overview-quartiles marker in
+  # common/helpers.R; never drop the NULL read.
   n_patients_quartiles = overview_quartiles(
     reference_data$n_patients, reference_data$n_departments,
     overview_range_edition),

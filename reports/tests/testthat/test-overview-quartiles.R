@@ -86,6 +86,7 @@ test_that("the reference setup reads the range edition from the dataset's own bo
     expect_true(edition(list(gestational_age_to = 32L)))
     expect_false(edition(list(birth_weight_from = NULL)))
     expect_false(edition(list(birth_weight_from = NA)))
+    expect_false(edition(list(birth_weight_from = "")))
     expect_false(edition(list(birth_weight_from = character(0))))
     # A bound that is not a single value — a two-element range in one field —
     # is no single bound and answers unset, the way the period guards read it.

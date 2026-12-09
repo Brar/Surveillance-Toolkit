@@ -144,6 +144,28 @@ test_that("the range filter joins its bounds with an en dash and one unit", {
   })())
 })
 
+test_that("the range filter reads a missing or empty bound as no bound", {
+  local((function() {
+    install_render_setup("Reference-Report", "none")
+    # A stored bound of NA or the empty string is no bound, so the header
+    # shows the whole-cohort label or the other bound's end, never the
+    # placeholder ">= NA g". This is the same unset reading the introduction's
+    # range edition makes.
+    expect_identical(format_range_filter(NA, NULL, "g", "All eligible"),
+                     "All eligible")
+    expect_identical(format_range_filter("", NULL, "g", "All eligible"),
+                     "All eligible")
+    expect_identical(format_range_filter(NA, NA, "g", "All eligible"),
+                     "All eligible")
+    expect_identical(format_range_filter(NA, 1500, "g", "All eligible"),
+                     paste0(intToUtf8(8804), " 1500 g"))
+    expect_identical(format_range_filter(1000, NA, "g", "All eligible"),
+                     paste0(intToUtf8(8805), " 1000 g"))
+    expect_identical(format_range_filter(1000, "", "g", "All eligible"),
+                     paste0(intToUtf8(8805), " 1000 g"))
+  })())
+})
+
 test_that("the week stands as wk in the table unit", {
   config <- common_yaml()
   expect_identical(config$week_abbreviation, "wk")
