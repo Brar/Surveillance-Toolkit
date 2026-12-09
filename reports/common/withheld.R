@@ -83,11 +83,15 @@ withheld_is_withheld <- function(dataset, table, part = "",
 # Which printed rows of one table the dataset withholds as whole rows.
 # `key_values` is a list with one vector per key column of the table, each
 # vector holding that key's value of one printed row in table order; the
-# answer is TRUE for a row whose keys the index holds a mark over — the
-# whole-table mark, or the mark of the row with exactly those keys. A mark
-# of a part withholds no row: the table prints that row, only without the
-# one figure. The row note therefore stands apart from a blanked cell the
-# dataset never had. The engine names each slot's key columns in
+# answer is TRUE for a row whose keys the index holds a mark over: the
+# whole-table mark, or a mark whose keys each name a key column of the row
+# with the row's value — the engine's coverage rule is that subset test, so
+# a mark keyed by a subset of the table's key columns answers every row that
+# carries its values (R/calc-api.R:2596-2615 and :2690-2698, neoipcr commit
+# dce4e0b). A mark of a part withholds no row: the table prints that row,
+# only without the one figure. The row note therefore stands apart from a
+# blanked cell the dataset never had. The engine names each slot's key
+# columns in
 # `.withheld_key_columns` and blanks every non-key column of a whole-row
 # mark's row (R/calc-api.R:2716-2733 and :2781-2790, neoipcr commit dce4e0b).
 withheld_reference_rows <- function(dataset, table, key_values,
@@ -111,6 +115,42 @@ withheld_reference_rows <- function(dataset, table, key_values,
                    character(1))
     withheld_is_withheld(dataset, table, dataset_name = dataset_name,
                          keys = keys)
+  }, logical(1))
+}
+
+# Which printed rows of one table the dataset withholds one printed measure
+# of: `part` names that measure by the column of the dataset's own slot
+# table, and `key_values` is as in `withheld_reference_rows()`. The answer
+# is TRUE for a row whose coordinate the index holds, each row read by ONE
+# query to `withheld_is_withheld()` at `part` and the row's keys, never by
+# another reading: a mark of `part` answers only its own part, an
+# empty-part mark answers every part of its coordinate, and a mark reaches
+# the row whose keys carry its own, so a keyed part mark, a whole-row
+# mark, a keyless part mark over every row, and a whole-table mark all
+# answer their part here (the coverage rule, R/calc-api.R:2596-2615, and
+# the slot key columns of `.withheld_key_columns`, R/calc-api.R:2716-2733,
+# neoipcr commit dce4e0b). The chunks note a cell by this reading only
+# where the standing row or column note does not already cover it.
+withheld_reference_measure <- function(dataset, table, part, key_values,
+                                       dataset_name = NULL) {
+  if (length(key_values) == 0L) {
+    return(logical())
+  }
+  # A key column of a different length is the caller's bug, as in
+  # `withheld_reference_rows()`.
+  column_lengths <- vapply(key_values, length, integer(1))
+  if (any(column_lengths != column_lengths[[1]])) {
+    stop("withheld_reference_measure() needs every key column as long as the others")
+  }
+  if (column_lengths[[1]] == 0L) {
+    return(logical())
+  }
+  n <- column_lengths[[1]]
+  vapply(seq_len(n), function(i) {
+    keys <- vapply(key_values, function(column) as.character(column[[i]]),
+                   character(1))
+    withheld_is_withheld(dataset, table, part = part, keys = keys,
+                         dataset_name = dataset_name)
   }, logical(1))
 }
 
@@ -156,4 +196,32 @@ withheld_reference_columns <- function(dataset, table, parts,
     hit[parts == mark_part] <- TRUE
   }
   hit
+}
+
+# Which parts of a group the CURRENT table prints: a mark of a part the
+# report does not print withholds a figure no cell shows, so it stands
+# unnoted — the coordinate the readings must not answer. An interval part (a
+# name carrying `ci_lower` or `ci_upper` as a token: `ci_lower`,
+# `q1_ci_lower_share`) prints only where its bounds print: under a display
+# that keeps the interval of the figure it belongs to, and where the joined
+# table carries the column the reading would name. The display flags are the
+# Partner Report's own (`include_pooled_ci`, `include_quartile_ci`, from
+# `params$includeConfidenceIntervals`); the chunk names the joined table by
+# `suffix`, or builds each part's joined name through `column_name` when the
+# table's pivot names it beyond the suffix (the patients-exposed chunk).
+# Bounds the table never carries in any configuration pass no display flag:
+# the Tested share's interval, which the detection table drops under every
+# setting, names no column and answers no query. A non-interval part prints
+# wherever the table carries it.
+withheld_printed_parts <- function(parts, joined, suffix = "_ref",
+                                    column_name = NULL,
+                                    pooled_ci = TRUE, quartile_ci = TRUE) {
+  stats::setNames(vapply(parts, function(part) {
+    column <- if (is.null(column_name)) paste0(part, suffix) else
+      column_name(part)
+    if (!(column %in% names(joined))) return(FALSE)
+    interval <- grepl("(^|_)ci_(lower|upper)(_|$)", part)
+    if (!interval) return(TRUE)
+    if (grepl("^q[123]_", part)) quartile_ci else pooled_ci
+  }, logical(1)), parts)
 }

@@ -2136,17 +2136,43 @@ wb_class_mismatch <- if (!is.null(dR$ref)) {
 # The withheld reading of the case-mix figures: where the reference dataset
 # withholds one, the figure prints without the reference density curve, the
 # reference marks, and the reference mentions in its caption, and a sentence
-# under the figure says that the reference dataset withholds it. The
-# coordinate is the whole figure, which is the unit a case-mix figure is
-# withheld as. Each verdict is computed once here because the figure file
-# needs it at four points of its own chunk; the note is report prose from a
-# string resource, closed to a sentence here.
+# under the figure says that the reference dataset withholds it. The engine
+# accepts and records a mark on a single piece of a figure, naming the piece
+# (R/calc-api.R:1588-1593, neoipcr commit dce4e0b), so each verdict is one
+# query per piece the figure draws of the reference — the density curve, the
+# location-parameter box, and the shared scale ends that bound both axes —
+# and stands TRUE when any drawn piece is withheld. A whole-figure mark
+# answers every one of these queries the way the coverage rule has an empty
+# part answer every part (R/calc-api.R:2571-2579 at the same commit). The
+# reference's frequency piece is drawn nowhere: the histogram bars, the
+# caption's sample-size sentence, and the presence gate all read the
+# department's own frequency alone, so a mark on that piece withholds no
+# figure a cell shows and stands unnoted, as the tables leave an interval
+# part they never print. Where a verdict turns the benchmark off, each
+# drawn piece's absence is handled in the figure file: the reference curve
+# leaves panel A, the reference box leaves panel B, the interpretation
+# callout, which reads the reference quartiles of the location-parameter
+# piece, is not asked, and the blank scale ends fall to the standing
+# figure's own axis bounds through the na.rm minimum and maximum there.
+# Each verdict is
+# computed once here because the figure file reads it six times: once in its
+# alternative-text option, twice in its caption option, and three times in
+# its body; the note is report prose from a string resource, closed to a
+# sentence here.
 birth_weight_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &&
-  withheld_is_withheld(benchmark_data$withheld, "birth_weight_figure",
-                       dataset_name = "ref")
+  (withheld_is_withheld(benchmark_data$withheld, "birth_weight_figure",
+                        part = "density", dataset_name = "ref") ||
+   withheld_is_withheld(benchmark_data$withheld, "birth_weight_figure",
+                        part = "location_parameters", dataset_name = "ref") ||
+   withheld_is_withheld(benchmark_data$withheld, "birth_weight_figure",
+                        part = "scale", dataset_name = "ref"))
 gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &&
-  withheld_is_withheld(benchmark_data$withheld, "gestational_age_figure",
-                       dataset_name = "ref")
+  (withheld_is_withheld(benchmark_data$withheld, "gestational_age_figure",
+                        part = "density", dataset_name = "ref") ||
+   withheld_is_withheld(benchmark_data$withheld, "gestational_age_figure",
+                        part = "location_parameters", dataset_name = "ref") ||
+   withheld_is_withheld(benchmark_data$withheld, "gestational_age_figure",
+                        part = "scale", dataset_name = "ref"))
 bw_reference_withheld_note <- if (birth_weight_figure_ref_withheld) {
   paste0(sR$figure_reference_withheld_birth_weight, ".")
 } else ""

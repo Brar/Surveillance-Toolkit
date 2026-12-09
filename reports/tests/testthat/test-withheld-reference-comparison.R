@@ -6,8 +6,13 @@
 # `NA` whose coordinate stands in the index says "the reference withholds
 # this", where one whose coordinate is absent says "its counts are incomplete
 # or inconsistent" — the existing note. The cases follow the comparison's own
-# tests in `test-opening-count-rule.R`; the fixtures mark the index in the
-# shape the engine records (`helper-withheld-fixtures.R`).
+# tests in `test-opening-count-rule.R`; the fixtures mark reference datasets
+# through the engine (`withheld_dataset_with_marks()` of
+# `helper-withheld-fixtures.R`).
+
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+}
 
 test_that("a withheld reference severe count replaces the comparison with the withholding note", {
   local((function() {
@@ -29,9 +34,12 @@ test_that("a withheld reference severe count replaces the comparison with the wi
                            numberOfPatientsWithSevereInfection = "3"))
     setup_definition("Partner-Report", "reference_comparison_printable")
     expect_false(reference_comparison_printable)
-    index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                 "incidence_density_rate_table",
-                                 part = "n", keys = c(inf = "si"))
+    base <- withheld_base()
+    index <- withheld_dataset_with_marks(
+      list(incidence_density_rate_table = withheld_reference_slot(
+        base, "incidence_density_rate_table")),
+      list(list(table = "incidence_density_rate_table",
+                part = "n", keys = c(inf = "si"))))$withheld
     benchmark_data <<- list(withheld = list(ref = index))
     comparison <- setup_definition("Partner-Report",
                                    "nosocomial_reference_comparison")
@@ -43,18 +51,22 @@ test_that("a withheld reference severe count replaces the comparison with the wi
     expect_match(comparison, "reference", fixed = TRUE)
     # A whole-row mark over the severe row answers the same coordinate: the
     # engine may record either, and both blank the count the sentence reads.
-    row_mark <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                    "incidence_density_rate_table",
-                                    keys = c(inf = "si"))
+    row_mark <- withheld_dataset_with_marks(
+      list(incidence_density_rate_table = withheld_reference_slot(
+        base, "incidence_density_rate_table")),
+      list(list(table = "incidence_density_rate_table",
+                keys = c(inf = "si"))))$withheld
     benchmark_data <<- list(withheld = list(ref = row_mark))
     expect_identical(
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
       paste0(" ", sR$nosocomial_reference_infections_withheld, "."))
     # A mark on another infection type's row does not speak for this one:
     # the blanked count then keeps the incomplete-counts note.
-    other <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                 "incidence_density_rate_table",
-                                 part = "n", keys = c(inf = "hap"))
+    other <- withheld_dataset_with_marks(
+      list(incidence_density_rate_table = withheld_reference_slot(
+        base, "incidence_density_rate_table")),
+      list(list(table = "incidence_density_rate_table",
+                part = "n", keys = c(inf = "hap"))))$withheld
     benchmark_data <<- list(withheld = list(ref = other))
     expect_identical(
       setup_definition("Partner-Report", "nosocomial_reference_comparison"),
@@ -91,8 +103,12 @@ test_that("withheld reference patient figures end the sentence with a note", {
     # The severe figure stands; the patients figure the clause would print
     # is withheld: the sentence ends at the infections and says the
     # reference dataset withholds the patient figures.
-    index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                 "n_patients_with_severe_infection", part = "n")
+    base <- withheld_base()
+    index <- withheld_dataset_with_marks(
+      list(n_patients_with_severe_infection = withheld_reference_slot(
+        base, "n_patients_with_severe_infection")),
+      list(list(table = "n_patients_with_severe_infection",
+                part = "n")))$withheld
     benchmark_data <<- list(withheld = list(ref = index))
     comparison <- setup_definition("Partner-Report",
                                    "nosocomial_reference_comparison")
@@ -110,8 +126,9 @@ test_that("withheld reference patient figures end the sentence with a note", {
              sR$nosocomial_patients_withheld_clause, "."))
     # The patients count withheld by its own coordinate reaches the same
     # verdict.
-    denominator <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                       "n_patients", part = "total")
+    denominator <- withheld_dataset_with_marks(
+      list(n_patients = withheld_reference_slot(base, "n_patients")),
+      list(list(table = "n_patients", part = "total")))$withheld
     benchmark_data <<- list(withheld = list(ref = denominator))
     expect_match(setup_definition("Partner-Report",
                                   "nosocomial_reference_comparison"),

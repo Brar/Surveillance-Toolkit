@@ -2,10 +2,19 @@
 # Report's figure prints the department's own without the reference curve and
 # marks and says that the reference dataset withholds it. The verdict and its
 # note are setup assignments the figure files read, tested here as the render
-# computes them; the fixtures mark the index in the shape the engine records
-# (`helper-withheld-fixtures.R`). The figure's coordinate is the whole figure:
-# a withheld case-mix figure is stored withheld as the unit its report
-# withheld it as.
+# computes them; the fixtures mark reference datasets through the engine
+# (`withheld_dataset_with_marks()` of `helper-withheld-fixtures.R`), so the
+# index under test is the one `withhold_cells()` records. The engine can
+# mark a single piece of a figure, so each verdict answers every piece the
+# figure draws — one query for the density piece, one for the
+# location-parameters piece, one for the scale — and the whole-figure mark
+# keeps answering all three, the way the coverage rule has an empty part
+# answer every part: a figure the reference withheld whole and one it
+# withheld piece by piece both stand noted.
+
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+}
 
 test_that("a withheld reference birth-weight figure gets its verdict and note", {
   local((function() {
@@ -14,8 +23,10 @@ test_that("a withheld reference birth-weight figure gets its verdict and note", 
                 "ga_reference_withheld_note")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
-    index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                 "birth_weight_figure")
+    index <- withheld_dataset_with_marks(
+      list(birth_weight_figure = withheld_reference_slot(
+        withheld_base(), "birth_weight_figure")),
+      list(list(table = "birth_weight_figure")))$withheld
     benchmark_data <<- list(dataset_names = c("own", "ref"),
                             withheld = list(ref = index))
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
@@ -58,8 +69,10 @@ test_that("a withheld reference gestational-age figure gets its verdict and note
                 "ga_reference_withheld_note")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
-    index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                 "gestational_age_figure")
+    index <- withheld_dataset_with_marks(
+      list(gestational_age_figure = withheld_reference_slot(
+        withheld_base(), "gestational_age_figure")),
+      list(list(table = "gestational_age_figure")))$withheld
     benchmark_data <<- list(dataset_names = c("own", "ref"),
                             withheld = list(ref = index))
     setup_definition("Partner-Report", "gestational_age_figure_ref_withheld")
@@ -107,34 +120,20 @@ test_that("the withheld reference figure chunk prints the department's own witho
     # chunk reads it as data.
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     bw_figure_benchmark <- function(reference_withheld) {
-      blank <- function(x) if (reference_withheld) rep(NA_real_, length(x)) else x
-      list(
-        dataset_names = c("own", "ref"),
-        birth_weight_figure = list(
-          frequency = tibble::tibble(
-            dataset = c("own", "ref"),
-            birth_weight_cat = c("750", "750"),
-            n = c(5L, 50L)),
-          density = tibble::tibble(
-            dataset = rep(c("own", "ref"), each = 2L),
-            birth_weight = c(750, 800, 750, 800),
-            density = c(0.010, 0.012, blank(c(0.009, 0.011)))),
-          location_parameters = tibble::tibble(
-            dataset = c("own", "ref"),
-            q1 = c(700, blank(720)),
-            q2 = c(780, blank(800)),
-            q3 = c(850, blank(880)),
-            mean = c(780, blank(800))),
-          scale = tibble::tibble(
-            dataset = c("own", "ref"),
-            min = c(500, blank(600)),
-            max = c(1500, blank(2000)))),
-        withheld = if (reference_withheld) {
-          list(ref = withheld_mark_cells(withheld_mark_cells_empty_index(),
-                                         "birth_weight_figure"))
-        } else {
-          list()
-        })
+      # The stored benchmark is the engine's own `get_benchmark_data()`
+      # output, figure parts joined with the `dataset` column included; the
+      # marked state carries the whole-figure mark the engine recorded, so
+      # the render reads the engine's verdict on the engine's own parts.
+      base <- withheld_base()
+      if (!reference_withheld) {
+        return(base$benchmark)
+      }
+      ds <- withheld_dataset_with_marks(
+        list(birth_weight_figure = withheld_reference_slot(
+          base, "birth_weight_figure")),
+        list(list(table = "birth_weight_figure")))
+      ds$withheld <- list(ref = ds$withheld)
+      ds
     }
     benchmark_data <<- bw_figure_benchmark(TRUE)
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
@@ -145,9 +144,16 @@ test_that("the withheld reference figure chunk prints the department's own witho
     expect_false(any(B_plot$data$dataset == sR$reference_data))
     expect_true(any(B_plot$data$dataset == sR$own_unit))
     # The axis range is the department's own scale: the blanked reference
-    # ends must not turn it into NA.
-    expect_identical(bw_scale_min, 500)
-    expect_identical(bw_scale_max, 1500)
+    # ends must not turn it into NA. The case pins the axis range the
+    # figure draws and compares it by value: at the pin both datasets'
+    # scale ends are integer, from the floor rule of the scale
+    # computation (neoipcr R/calc-tables.R:15-16), and the numeric type
+    # is the engine's own detail, which the report never reads and which
+    # engine code newer than the pin changes — at neoipcr commit
+    # 0349e55, ahead of this pin, a reference's ends come from its bin
+    # centres and are double while a department's stay integer.
+    expect_equal(bw_scale_min, 500)
+    expect_equal(bw_scale_max, 1500)
     # Nothing withheld: the same chunk keeps the reference curve and marks,
     # and the scale spans both datasets as before.
     benchmark_data <<- bw_figure_benchmark(FALSE)
@@ -155,7 +161,394 @@ test_that("the withheld reference figure chunk prints the department's own witho
     run_fig_bw()
     expect_false(birth_weight_figure_ref_withheld)
     expect_true(any(B_plot$data$dataset == sR$reference_data))
-    expect_identical(bw_scale_min, 500)
-    expect_identical(bw_scale_max, 2000)
+    # Compared by value, as the comment above the marked render says.
+    expect_equal(bw_scale_min, 500)
+    expect_equal(bw_scale_max, 2000)
+  })())
+})
+
+# The gestational-age figure, built the way the birth-weight case above
+# builds its figure: a reference dataset marked through the engine, the
+# joined parts assembled from the (then blanked) values. The withheld
+# reference leaves panel A's reference curve, panel B's reference box and
+# both scale ends of the reference; the birth-weight case above pins the
+# same leaving for panel B and the scale, this one pins panel A's curve
+# beside them.
+test_that("the withheld reference gestational-age figure loses its reference
+           curve, box and scale", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    suppressMessages(library(ggplot2))
+    suppressMessages(library(dplyr))
+    install_render_setup("Partner-Report", "none")
+    run_fig_ga <- function() {
+      tryCatch(build_figure_chunk("Partner-Report", "fig-ga"),
+               error = function(e) {
+                 if (!grepl("Can't find method for generic",
+                            conditionMessage(e), fixed = TRUE)) {
+                   stop(e)
+                 }
+                 invisible(NULL)
+               })
+    }
+    pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
+    ga_figure_benchmark <- function(reference_withheld) {
+      # The stored benchmark as the birth-weight case above reads it, under
+      # the whole-figure mark of the gestational-age figure.
+      base <- withheld_base()
+      if (!reference_withheld) {
+        return(base$benchmark)
+      }
+      ds <- withheld_dataset_with_marks(
+        list(gestational_age_figure = withheld_reference_slot(
+          base, "gestational_age_figure")),
+        list(list(table = "gestational_age_figure")))
+      ds$withheld <- list(ref = ds$withheld)
+      ds
+    }
+    ref_layer_present <- function(plot) {
+      any(vapply(plot$layers, function(layer) {
+        d <- layer$data
+        !is.null(d) && nrow(d) > 0L && "dataset" %in% names(d) &&
+          any(as.character(d$dataset) == "ref")
+      }, logical(1)))
+    }
+    benchmark_data <<- ga_figure_benchmark(TRUE)
+    setup_definition("Partner-Report", "gestational_age_figure_ref_withheld")
+    run_fig_ga()
+    expect_true(gestational_age_figure_ref_withheld)
+    expect_false(any(B_plot$data$dataset == sR$reference_data))
+    expect_true(any(B_plot$data$dataset == sR$own_unit))
+    expect_false(ref_layer_present(A_plot))
+    # The case pins the axis range the figure draws and compares it by
+    # value: at the pin both datasets' scale ends are integer, from the
+    # floor rule of the scale computation (neoipcr R/calc-tables.R:69-70),
+    # and the numeric type is the engine's own detail, which the report
+    # never reads and which engine code newer than the pin changes — at
+    # neoipcr commit 0349e55, ahead of this pin, a reference's ends come
+    # from its bin centres and are double while a department's stay
+    # integer.
+    expect_equal(ga_scale_min, 210)
+    expect_equal(ga_scale_max, 301)
+    benchmark_data <<- ga_figure_benchmark(FALSE)
+    setup_definition("Partner-Report", "gestational_age_figure_ref_withheld")
+    run_fig_ga()
+    expect_false(gestational_age_figure_ref_withheld)
+    expect_true(any(B_plot$data$dataset == sR$reference_data))
+    expect_true(ref_layer_present(A_plot))
+    # Compared by value, as the comment above the marked render says.
+    expect_equal(ga_scale_min, 203)
+    expect_equal(ga_scale_max, 322)
+  })())
+})
+
+# The region of a figure file's purled form that cats the sentence under the
+# figure: the plain chunk whose condition tests the withheld note, evaluated
+# as the render evaluates it after the figure chunk, with the chunk's own
+# gate for the figure having printed standing in for the data reading above
+# it. The printed sentence comes back.
+run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
+  purled <- knitr::purl(report_path("Partner-Report", "figures", file),
+                        quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(purled, warn = FALSE)
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) any(grepl(
+    paste0("nzchar(", note_name, ")"),
+    lines[(sep[i] + 1L):(ends[i] - 1L)], fixed = TRUE)), logical(1)))
+  expect_length(region, 1L)
+  assign(gate_name, figure_printed, envir = globalenv())
+  paste(capture.output(suppressWarnings(suppressMessages(
+    eval(parse(text = paste(lines[(sep[region] + 1L):(ends[region] - 1L)],
+                            collapse = "\n")), envir = globalenv())))),
+    collapse = "\n")
+}
+
+# The evaluated `!expr` of one figure chunk option, as knitr evaluates it:
+# the option line of the purled form holds the code as a quoted string,
+# which knitr parses and evaluates for the option's value.
+figure_option <- function(file, option) {
+  purled <- knitr::purl(report_path("Partner-Report", "figures", file),
+                        quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(purled, warn = FALSE)
+  line <- grep(paste0("^#\\|[[:space:]]*", option, ":[[:space:]]*!expr"),
+               lines, value = TRUE)
+  expect_length(line, 1L)
+  code <- eval(parse(text = sub(
+    paste0("^#\\|[[:space:]]*", option, ":[[:space:]]*!expr[[:space:]]*"),
+    "", line[[1]])))
+  eval(parse(text = code))
+}
+
+# The sentence under the figure belongs to the withheld case alone: it
+# prints where the figure printed and the reference withholds the figure,
+# and stands nowhere else — neither beside a complete figure nor where the
+# figure printed no more than a "Not enough data", nor beside an own-only
+# render. Removing the note from the chunk's condition turns the withheld
+# case red nowhere else than its absence; the two negative states turn red
+# under any condition that no longer asks both questions.
+test_that("the sentence under each case-mix figure prints exactly when the
+           figure printed and the reference withholds it", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    install_render_setup("Partner-Report", "none")
+    sentence_cases <- list(
+      list(file = "_fig-bw.qmd", gate = "has_bw", slot = "birth_weight_figure",
+           verdict = "birth_weight_figure_ref_withheld",
+           note = "bw_reference_withheld_note"),
+      list(file = "_fig-ga.qmd", gate = "has_ga", slot = "gestational_age_figure",
+           verdict = "gestational_age_figure_ref_withheld",
+           note = "ga_reference_withheld_note"))
+    base <- withheld_base()
+    for (case in sentence_cases) {
+      for (state in c("withheld", "kept", "own-only")) {
+        index <- if (state == "withheld") {
+          withheld_dataset_with_marks(
+            stats::setNames(list(withheld_reference_slot(base, case$slot)),
+                            case$slot),
+            list(list(table = case$slot)))$withheld
+        } else {
+          withheld_mark_cells_empty_index()
+        }
+        benchmark_data <<- list(
+          dataset_names = if (state == "own-only") "own" else c("own", "ref"),
+          withheld = list(ref = index))
+        setup_definition("Partner-Report", case$verdict)
+        setup_definition("Partner-Report", case$note)
+        printed <- run_figure_sentence(case$file, case$gate, case$note, TRUE)
+        if (state == "withheld") {
+          expect_match(printed, get(case$note), fixed = TRUE,
+                       info = paste(case$slot, state))
+        } else {
+          # Empty to the byte: a chunk that catted an empty note would leave
+          # its newlines, which no trimming may hide.
+          expect_equal(printed, "", info = paste(case$slot, state))
+        }
+        printed <- run_figure_sentence(case$file, case$gate, case$note, FALSE)
+        expect_equal(printed, "", info = paste(case$slot, "figure absent"))
+      }
+    }
+  })())
+})
+
+# The caption and the alt text of both figures follow the same verdict:
+# with the reference withheld they describe the figure that prints, the
+# one-panel figure, exactly as they do without a reference dataset. The
+# verdict alone switches them, so dropping `!…_figure_ref_withheld` from
+# either option turns the withheld case red on the benchmark wording.
+test_that("the captions and alt texts of the case-mix figures describe the
+           figure that prints, withheld or without a reference", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    install_render_setup("Partner-Report", "none")
+    cap_cases <- list(
+      list(file = "_fig-bw.qmd", figure = "fig-bw", slot = "birth_weight_figure",
+           verdict = "birth_weight_figure_ref_withheld",
+           step = sprintf("%i%s%s", 50L, sR$unit_separator,
+                          sR$gramm_abbreviation)),
+      list(file = "_fig-ga.qmd", figure = "fig-ga",
+           slot = "gestational_age_figure",
+           verdict = "gestational_age_figure_ref_withheld",
+           step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)))
+    base <- withheld_base()
+    for (case in cap_cases) {
+      for (state in c("withheld", "no-reference")) {
+        index <- if (state == "withheld") {
+          withheld_dataset_with_marks(
+            stats::setNames(list(withheld_reference_slot(base, case$slot)),
+                            case$slot),
+            list(list(table = case$slot)))$withheld
+        } else {
+          withheld_mark_cells_empty_index()
+        }
+        benchmark_data <<- list(
+          dataset_names = if (state == "withheld") c("own", "ref") else "own",
+          withheld = list(ref = index))
+        benchmark_data[[case$slot]] <- base$benchmark[[case$slot]]
+        setup_definition("Partner-Report", case$verdict)
+        alt <- figure_option(case$file, "fig-alt")
+        expect_identical(alt, sR$`fig-alt`[[case$figure]]$`no-bnch`,
+                         info = paste(case$figure, state))
+        cap <- figure_option(case$file, "fig-cap")
+        expect_true(startsWith(cap, sR$`fig-cap`[[case$figure]]),
+                    info = paste(case$figure, state))
+        expect_match(
+          cap,
+          interpolate_translation(sR$`fig-cap`$panels$`no-bnch`,
+                                  step = case$step),
+          fixed = TRUE, info = paste(case$figure, state))
+      }
+      # Both datasets and nothing withheld: the benchmark wording stands.
+      benchmark_data <<- list(
+        dataset_names = c("own", "ref"),
+        withheld = list(ref = withheld_mark_cells_empty_index()))
+      benchmark_data[[case$slot]] <- base$benchmark[[case$slot]]
+      setup_definition("Partner-Report", case$verdict)
+      expect_identical(figure_option(case$file, "fig-alt"),
+                       sR$`fig-alt`[[case$figure]]$bnch,
+                       info = paste(case$figure, "complete"))
+      expect_match(
+        figure_option(case$file, "fig-cap"),
+        interpolate_translation(sR$`fig-cap`$panels$bnch, step = case$step),
+        fixed = TRUE, info = paste(case$figure, "complete"))
+    }
+  })())
+})
+
+# A reference dataset may withhold a single piece of a figure: the engine
+# records a mark naming that piece (R/calc-api.R:1588-1593 of the commit
+# named in reports/tests/fixtures/neoipcr-commit), and the figure then draws
+# a reference it cannot draw whole. Each drawn piece — the density curve,
+# the location-parameter box, and the shared scale ends — is one query of
+# the verdict, so a mark on any of them stands the verdict, the note, and
+# the non-benchmark caption and alt text; the whole-figure mark of the cases
+# above keeps answering all three queries the way the coverage rule has an
+# empty part answer every part.
+test_that("a reference mark on one drawn piece of a case-mix figure gets the figure's verdict, note, and non-benchmark text", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    install_render_setup("Partner-Report", "none")
+    piece_cases <- list(
+      list(file = "_fig-bw.qmd", figure = "fig-bw", slot = "birth_weight_figure",
+           verdict = "birth_weight_figure_ref_withheld",
+           note = "bw_reference_withheld_note",
+           note_string = "figure_reference_withheld_birth_weight",
+           step = sprintf("%i%s%s", 50L, sR$unit_separator,
+                          sR$gramm_abbreviation)),
+      list(file = "_fig-ga.qmd", figure = "fig-ga", slot = "gestational_age_figure",
+           verdict = "gestational_age_figure_ref_withheld",
+           note = "ga_reference_withheld_note",
+           note_string = "figure_reference_withheld_gestational_age",
+           step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)))
+    base <- withheld_base()
+    for (case in piece_cases) {
+      for (piece in c("density", "location_parameters")) {
+        ds <- withheld_dataset_with_marks(
+          stats::setNames(list(withheld_reference_slot(base, case$slot)),
+                          case$slot),
+          list(list(table = case$slot, part = piece)))
+        # The whole benchmark is assigned in one `<<-`: the figure files'
+        # chunk reads `benchmark_data` from the global environment, and a
+        # `benchmark_data[[slot]] <-` inside this function would shadow it.
+        bd <- list(dataset_names = c("own", "ref"),
+                   withheld = list(ref = ds$withheld))
+        bd[[case$slot]] <- ds[[case$slot]]
+        benchmark_data <<- bd
+        setup_definition("Partner-Report", case$verdict)
+        expect_true(get(case$verdict),
+                    info = paste(case$slot, "piece", piece))
+        setup_definition("Partner-Report", case$note)
+        expect_identical(get(case$note),
+                         paste0(sR[[case$note_string]], "."),
+                         info = paste(case$slot, "piece", piece))
+        expect_identical(figure_option(case$file, "fig-alt"),
+                         sR$`fig-alt`[[case$figure]]$`no-bnch`,
+                         info = paste(case$slot, "piece", piece))
+        cap <- figure_option(case$file, "fig-cap")
+        expect_true(startsWith(cap, sR$`fig-cap`[[case$figure]]),
+                    info = paste(case$slot, "piece", piece))
+        expect_match(
+          cap,
+          interpolate_translation(sR$`fig-cap`$panels$`no-bnch`,
+                                  step = case$step),
+          fixed = TRUE, info = paste(case$slot, "piece", piece))
+      }
+    }
+  })())
+})
+
+# The scale piece withheld is the drawn piece whose absence reaches furthest:
+# the axis bounds themselves. The figure still prints — the engine blanks
+# only the reference row of the scale, so the na.rm bounds fall to the
+# department's own ends, the same range the whole-figure cases above pin —
+# and it prints as the withheld state: own marks only, the note, and no
+# benchmark claim.
+test_that("a withheld reference scale prints the figure on the department's own axis bounds", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    suppressMessages(library(ggplot2))
+    suppressMessages(library(dplyr))
+    install_render_setup("Partner-Report", "none")
+    run_fig <- function(name) {
+      tryCatch(build_figure_chunk("Partner-Report", name),
+               error = function(e) {
+                 if (!grepl("Can't find method for generic",
+                            conditionMessage(e), fixed = TRUE)) {
+                   stop(e)
+                 }
+                 invisible(NULL)
+               })
+    }
+    pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
+    ref_layer_present <- function(plot) {
+      any(vapply(plot$layers, function(layer) {
+        d <- layer$data
+        !is.null(d) && nrow(d) > 0L && "dataset" %in% names(d) &&
+          any(as.character(d$dataset) == "ref")
+      }, logical(1)))
+    }
+    base <- withheld_base()
+    scale_cases <- list(
+      list(name = "fig-bw", slot = "birth_weight_figure",
+           verdict = "birth_weight_figure_ref_withheld",
+           note = "bw_reference_withheld_note",
+           note_string = "figure_reference_withheld_birth_weight",
+           scale_min = "bw_scale_min", scale_max = "bw_scale_max",
+           own_min = 500, own_max = 1500),
+      list(name = "fig-ga", slot = "gestational_age_figure",
+           verdict = "gestational_age_figure_ref_withheld",
+           note = "ga_reference_withheld_note",
+           note_string = "figure_reference_withheld_gestational_age",
+           scale_min = "ga_scale_min", scale_max = "ga_scale_max",
+           own_min = 210, own_max = 301))
+    for (case in scale_cases) {
+      ds <- withheld_dataset_with_marks(
+        stats::setNames(list(withheld_reference_slot(base, case$slot)),
+                        case$slot),
+        list(list(table = case$slot, part = "scale")))
+      # Assigned in one `<<-`, as in the piece case above: the figure
+      # chunk reads the global `benchmark_data`, which must hold the
+      # marked figure.
+      bd <- list(dataset_names = c("own", "ref"),
+                 withheld = list(ref = ds$withheld))
+      bd[[case$slot]] <- ds[[case$slot]]
+      benchmark_data <<- bd
+      setup_definition("Partner-Report", case$verdict)
+      expect_true(get(case$verdict), info = case$slot)
+      setup_definition("Partner-Report", case$note)
+      expect_identical(get(case$note),
+                       paste0(sR[[case$note_string]], "."),
+                       info = case$slot)
+      run_fig(case$name)
+      expect_true(get(paste0("has_", if (case$name == "fig-bw") "bw" else "ga")),
+                  info = paste(case$slot, "figure still prints"))
+      # The bounds stand at the department's own ends — the range the
+      # whole-figure case of each file pins — with the reference row blank.
+      expect_equal(get(case$scale_min), case$own_min, info = case$slot)
+      expect_equal(get(case$scale_max), case$own_max, info = case$slot)
+      expect_false(any(B_plot$data$dataset == sR$reference_data),
+                   info = case$slot)
+      expect_false(ref_layer_present(A_plot), info = case$slot)
+    }
   })())
 })

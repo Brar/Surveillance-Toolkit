@@ -15,10 +15,22 @@ test_that("the matcher answers the shared rule's cases", {
   }
 })
 
+# The engine records every coordinate the dataset fixtures below carry, so
+# it is required where they begin: without it a green file would vouch for
+# marking that never happened. The CI reports-test step installs the pinned
+# commit; a local run names a library carrying it on the library path. The
+# rule cases above answer the reports' matcher alone and stand without it.
+
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+}
+
 test_that("the matcher reads a dataset's own slot and a benchmark's named entry", {
-  index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                               "n_patients", part = "total")
-  dataset <- withheld_dataset_with_index(index)
+  dataset <- withheld_dataset_with_marks(
+    list(n_patients = withheld_reference_slot(withheld_base(),
+                                              "n_patients")),
+    list(list(table = "n_patients", part = "total")))
+  index <- dataset$withheld
   expect_true(withheld_is_withheld(dataset, "n_patients", part = "total"))
   expect_false(withheld_is_withheld(dataset, "n_patients",
                                     part = "severe_infection"))
@@ -37,12 +49,14 @@ test_that("an empty or absent index answers nothing", {
                                     "n_patients", part = "total"))
   expect_false(withheld_is_withheld(list(), "n_patients", part = "total"))
   expect_false(withheld_is_withheld(
-    withheld_dataset_with_index(NULL), "n_patients", part = "total"))
+    withheld_dataset_with_marks(list()), "n_patients", part = "total"))
 })
 
 test_that("a malformed query key is refused, as the engine refuses it", {
-  index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
-                               "n_patients", part = "total")
+  index <- withheld_dataset_with_marks(
+    list(n_patients = withheld_reference_slot(withheld_base(),
+                                              "n_patients")),
+    list(list(table = "n_patients", part = "total")))$withheld
   # An unnamed key would sign as no key at all and let a whole-table mark
   # answer for a row; the engine refuses the same query (`.withheld_keys`,
   # R/calc-api.R:2661-2679 at dce4e0b).
@@ -53,8 +67,8 @@ test_that("a malformed query key is refused, as the engine refuses it", {
                                     keys = c(inf = "si", inf = "bsi")),
                "named")
   # A well-formed query is answered by the rule, not refused: the index's
-  # keyless mark over `n_patients` is a whole-row mark, so it answers a
-  # fuller key inside that table as the coverage rule gives it.
+  # keyless mark over `n_patients` constrains no key of the table, so it
+  # covers a fuller key inside that table as the coverage rule gives it.
   expect_true(withheld_is_withheld(index, "n_patients", part = "total",
                                    keys = c(inf = "si")))
 })

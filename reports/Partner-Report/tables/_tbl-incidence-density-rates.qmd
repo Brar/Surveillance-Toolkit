@@ -42,8 +42,16 @@ check_outlier_interpretation <- FALSE
 if (!is.null(benchmark_data$incidence_density_rate_table) && 
     sum(benchmark_data$incidence_density_rate_table$n_own, na.rm = TRUE) > 0) {
   
-  # Check if reference data columns exist
-  has_reference <- "pooled_ref" %in% names(benchmark_data$incidence_density_rate_table)
+  # The reference block stands wherever the join ran and was not refused.
+  # The withheld marks are read measure by measure below, and one measure's
+  # mark must not hide the measures it does not name, so no value of a
+  # single column decides the block. The refused join is what leaves the
+  # table department-only, under its callout below; a reference dataset
+  # lacking the table contributes no reference columns at all, which the
+  # note below tells from the refusal.
+  ref_joined <- "pooled_ref" %in% names(benchmark_data$incidence_density_rate_table)
+  has_reference <- ref_joined &&
+    !not_comparable_here("incidence_density_rate_table", not_comparable_tables)
   check_outlier_interpretation <- has_reference
 
   tbl_data <- benchmark_data$incidence_density_rate_table
@@ -73,6 +81,11 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
   } else {
     stats::setNames(rep(FALSE, length(ref_parts)), ref_parts)
   }
+  # A refused benchmark join still contributes all-NA `_ref` columns for the
+  # table. Dropping them when there is no reference is what makes the table
+  # show department rows only, as the not-comparable callout says it does.
+  if (!has_reference)
+    tbl_data <- tbl_data |> dplyr::select(!dplyr::ends_with("_ref"))
   cw <- compute_col_widths(tbl_data, stub_min = 23, has_reference = has_reference)
 
   # The kinds rows carry the 3 kinds of primary sepsis/BSI and the 2 of NEC
@@ -113,6 +126,12 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
       "q3_ci_lower_ref", "q3_ci_upper_ref")
   if (length(ci_cols_to_drop) > 0)
     tbl <- tbl |> dplyr::select(-tidyselect::any_of(ci_cols_to_drop))
+  # A mark of a part the current configuration does not print withholds a
+  # figure no cell shows, so it stands unnoted; the readings answer only
+  # the parts whose columns the table now carries.
+  ref_parts_keep <- withheld_printed_parts(
+    ref_parts, tbl_data,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci)
 
   tbl <- tbl |>
     dplyr::mutate(
@@ -307,7 +326,9 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
       )
     # The reference dataset took part in the render but does not hold this
     # table: it carries only the tables the report it was stored from printed.
-    if ("ref" %in% benchmark_data$dataset_names)
+    # The refused join keeps its reference columns and speaks in its own
+    # callout below, so it stands unnoted here.
+    if (!ref_joined && "ref" %in% benchmark_data$dataset_names)
       tbl <- tbl |>
         gt::tab_source_note(source_note = sR$reference_lacking_table_note)
   }
@@ -381,13 +402,17 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
   # A whole withheld reference column stands noted at its header, the way
   # the withheld row stands noted on its figures.
   ref_withheld_labels <- c(
-    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")]))
+    if (any(ref_withheld_columns[c("pooled", "ci_lower", "ci_upper")] &
+            ref_parts_keep[c("pooled", "ci_lower", "ci_upper")]))
       sR$table_headers$pooled,
-    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")]))
+    if (any(ref_withheld_columns[c("q1", "q1_ci_lower", "q1_ci_upper")] &
+            ref_parts_keep[c("q1", "q1_ci_lower", "q1_ci_upper")]))
       sR$table_headers$q1,
-    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")]))
+    if (any(ref_withheld_columns[c("q2", "q2_ci_lower", "q2_ci_upper")] &
+            ref_parts_keep[c("q2", "q2_ci_lower", "q2_ci_upper")]))
       sR$table_headers$q2,
-    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")]))
+    if (any(ref_withheld_columns[c("q3", "q3_ci_lower", "q3_ci_upper")] &
+            ref_parts_keep[c("q3", "q3_ci_lower", "q3_ci_upper")]))
       sR$table_headers$q3)
   ref_withheld_labels <-
     ref_withheld_labels[ref_withheld_labels %in% names(tbl$`_data`)]
@@ -399,9 +424,58 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
           columns = tidyselect::all_of(ref_withheld_labels)),
         placement = "right")
 
+  # A mark of one measure on one row blanks exactly that figure, which
+  # neither the row nor the column reading answers: its cell stands noted,
+  # except where the standing row or column note already speaks for it.
+  # Each part a column prints is read per row, one engine query per part
+  # and row. A rate's merged interval is withheld as parts of its own,
+  # named after the rate: `ci_lower` and `ci_upper` under the pooled
+  # column, `q1_ci_lower` to `q3_ci_upper` under their quartile.
+  if (has_reference) {
+    ref_measure_groups <- stats::setNames(list(
+      c("pooled", "ci_lower", "ci_upper"),
+      c("q1", "q1_ci_lower", "q1_ci_upper"),
+      c("q2", "q2_ci_lower", "q2_ci_upper"),
+      c("q3", "q3_ci_lower", "q3_ci_upper")),
+      c(sR$table_headers$pooled, sR$table_headers$q1,
+        sR$table_headers$q2, sR$table_headers$q3))
+    for (ref_column in names(ref_measure_groups)) {
+      ref_column_parts <- ref_measure_groups[[ref_column]]
+      ref_column_parts <- ref_column_parts[ref_parts_keep[ref_column_parts]]
+      if (!ref_column %in% names(tbl$`_data`) || length(ref_column_parts) == 0L ||
+          any(ref_withheld_columns[ref_column_parts])) next
+      ref_measure_rows <- Reduce(`|`, lapply(
+        ref_column_parts, function(part) {
+          withheld_reference_measure(
+            benchmark_data$withheld, "incidence_density_rate_table",
+            part, list(inf = as.character(tbl_data$inf)),
+            dataset_name = "ref")
+        }))
+      ref_measure_rows <- ref_measure_rows & !ref_withheld_rows
+      if (any(ref_measure_rows)) {
+        tbl <- tbl |>
+          gt::tab_footnote(
+            footnote = sR$reference_cell_withheld_note,
+            locations = cells_body(
+              columns = tidyselect::all_of(ref_column),
+              rows = ref_measure_rows),
+            placement = "right")
+      }
+    }
+  }
+
   tbl
 } else {
   no_data_table()
+}
+```
+
+```{r}
+#| output: asis
+if (not_comparable_here("incidence_density_rate_table", not_comparable_tables)) {
+  cat("\n\n::: {.callout-warning}\n")
+  cat(sR$not_comparable_note, "\n")
+  cat(":::\n")
 }
 ```
 

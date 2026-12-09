@@ -1,19 +1,30 @@
 # The engine's own `withheld_is_withheld()` answers the shared case table of
 # `helper-withheld-rule.R`, so the reports' matcher cannot drift from the rule
-# it restates. The reports' helper suite does not install neoipcr and this
-# branch's CI does not either, so this file skips where the package is
-# absent — the cases then stand answered by `test-withheld-matcher.R` alone,
-# and a run with neoipcr installed (the pinned commit dce4e0b, in a library
-# named by R_LIBS) is what vouches the restatement against the engine.
+# it restates. neoipcr is required, not skipped: without it no run answers the
+# table against the engine, the restatement goes unvouched, and a skipped file
+# reads green — exactly while the drift this file exists to catch would stand
+# unchecked. The CI reports-test step installs neoipcr at the commit
+# reports/tests/fixtures/neoipcr-commit names, and a local run puts a library
+# carrying that install on the path (R_LIBS, or .libPaths() in the runner
+# script), so the guard below holds the whole file and stands answered
+# wherever the suite runs.
+
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  stop("neoipcr is required to answer the withheld rule table; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+}
 
 test_that("the engine answers the shared rule's cases as the table gives them", {
-  skip_if_not_installed("neoipcr")
-  # An engine of another version answers from its own rule, not the one the
-  # table restates: it vouches nothing, and a run must read as not run.
-  if (!identical(packageVersion("neoipcr"), package_version("0.0.0.9006"))) {
-    skip(paste0("the case table restates the matcher at neoipcr 0.0.0.9006 ",
-                "(commit dce4e0b); the installed engine is ",
-                packageVersion("neoipcr")))
+  # The version the pinned commit's DESCRIPTION stamps is the version a
+  # correct install carries. The number cannot name the commit — another
+  # tree could stamp the same one — and what vouches the commit here is the
+  # CI reports-test step installing the pointer's commit by SHA. An engine
+  # of a different number answers from its own rule, not the one this table
+  # restates, and vouches nothing; the run must fail rather than read green
+  # on a skip.
+  if (!identical(packageVersion("neoipcr"), package_version("0.0.0.9008"))) {
+    stop(paste0("the case table restates the matcher at neoipcr 0.0.0.9008 ",
+                "(the commit reports/tests/fixtures/neoipcr-commit names); ",
+                "the installed engine is ", packageVersion("neoipcr")))
   }
   matcher <- getFromNamespace("withheld_is_withheld", "neoipcr")
   for (case in withheld_rule_cases()) {
