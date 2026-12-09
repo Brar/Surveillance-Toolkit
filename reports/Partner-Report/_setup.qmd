@@ -1182,18 +1182,27 @@ interpret_distribution <- function(figure_data, metric_type, sR) {
 
   text_parts <- character(0)
 
-  # Compare medians (using q2 which is median)
+  # Compare medians (using q2 which is median). A reference mark may stand
+  # at the centre of its bin rather than the exact quantile, so the verdict
+  # is the department's median against that bin: similar while it lies in
+  # the bin the reference median stands in, lower or higher outside.
   own_median <- own_data$q2
   ref_median <- ref_data$q2
 
-  # Calculate difference as percentage of reference median
-  median_diff_pct <- ((own_median - ref_median) / ref_median) * 100
+  if (metric_type == "gestational_age") {
+    # One completed week, middle at 7 * (days %/% 7) + 3.5 (neoipcr's ga7).
+    week_middle <- 7 * (ref_median %/% 7) + 3.5
+    inside_mark_bin <- own_median >= week_middle - 3.5 &&
+      own_median < week_middle + 3.5
+  } else {
+    # One 50 g bin, middle at floor((g - 25) / 50) * 50 + 50 (neoipcr's
+    # bw50).
+    bin_middle <- floor((ref_median - 25) / 50) * 50 + 50
+    inside_mark_bin <- own_median >= bin_middle - 25 &&
+      own_median < bin_middle + 25
+  }
 
-  # Determine median comparison
-  # Threshold for "similar" is 2 for gestational age and 5 for birth weight
-  similar_threshold <- if (metric_type == "gestational_age") 2 else 5
-
-  if (abs(median_diff_pct) < similar_threshold) {
+  if (inside_mark_bin) {
     template_key <- paste0(metric_type, "_similar_median")
   } else if (own_median < ref_median) {
     template_key <- paste0(metric_type, "_lower_median")

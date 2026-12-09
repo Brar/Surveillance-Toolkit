@@ -17,9 +17,9 @@ include_localised("_fig-intro-birth-weight.Rmd")
 
 ```{r}
 #| label: fig-bw
-#| fig-alt: !expr 'if("ref" %in% benchmark_data$dataset_names) sR$`fig-alt`$`fig-bw`$bnch else sR$`fig-alt`$`fig-bw`$`no-bnch`'
+#| fig-alt: !expr 'if (!("ref" %in% benchmark_data$dataset_names)) sR$`fig-alt`$`fig-bw`$`no-bnch` else if (!is.null(benchmark_data$birth_weight_figure) && NROW(dplyr::filter(benchmark_data$birth_weight_figure$density, dataset == "ref")) > 1L) sR$`fig-alt`$`fig-bw`$bnch else sR$`fig-alt`$`fig-bw`$`bnch-no-curve`'
 #| results: asis
-#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-bw`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$birth_weight_figure)) 0L else sum(dplyr::filter(benchmark_data$birth_weight_figure$frequency, dataset == "own")$n))), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`no-bnch`, step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
+#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-bw`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$birth_weight_figure)) 0L else sum(dplyr::filter(benchmark_data$birth_weight_figure$frequency, dataset == "own")$n))), interpolate_translation(if (!("ref" %in% benchmark_data$dataset_names)) sR$`fig-cap`$panels$`no-bnch` else if (!is.null(benchmark_data$birth_weight_figure) && NROW(dplyr::filter(benchmark_data$birth_weight_figure$density, dataset == "ref")) > 1L) sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`bnch-no-curve`, step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 
 has_bw <- FALSE
 if (!is.null(benchmark_data) && !is.null(benchmark_data$birth_weight_figure)) {
@@ -76,21 +76,24 @@ if (has_bw) {
     density_data_ref <- benchmark_data$birth_weight_figure$density |>
       dplyr::filter(dataset == "ref")
 
-    density_factor_ref <-  density_factor *
-      (
-        density_data$birth_weight |> max() -
-          density_data$birth_weight |> min()) /
-      (
-        density_data_ref$birth_weight |> max() -
-          density_data_ref$birth_weight |> min())
+    # A reference curve is stored only between its trim points, so it takes
+    # its height from the department's count per 50 g bin over the spacing of
+    # its own stored points — the same area as the department's bars, over
+    # whatever span it kept. Where no curve was stored, none is drawn.
+    if (NROW(density_data_ref) > 1L) {
+      density_factor_ref <- sum(histogram_data$n) * 50 /
+        ((max(density_data_ref$birth_weight) -
+            min(density_data_ref$birth_weight)) /
+           (NROW(density_data_ref) - 1))
 
-    A_plot <- A_plot +
-      geom_line(
-        data = density_data_ref,
-        aes(
-          x = birth_weight,
-          y = density * density_factor_ref,
-          colour = "ref"))
+      A_plot <- A_plot +
+        geom_line(
+          data = density_data_ref,
+          aes(
+            x = birth_weight,
+            y = density * density_factor_ref,
+            colour = "ref"))
+    }
   }
 
   A_plot <- A_plot +

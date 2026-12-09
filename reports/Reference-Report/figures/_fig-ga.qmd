@@ -1,31 +1,37 @@
 ```{r}
 #| label: fig-ga
-#| fig-alt: !expr 'sR$`fig-alt`$`fig-ga`$`no-bnch`'
-#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(sum(reference_data$gestational_age_figure$frequency$n))), interpolate_translation(sR$`fig-cap`$panels$`no-bnch`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)), interpolate_translation(sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
+#| fig-alt: !expr 'if (nrow(reference_data$gestational_age_figure$density) > 1L) sR$`fig-alt`$`fig-ga`$reference else sR$`fig-alt`$`fig-ga`$`reference-no-curve`'
+#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(reference_data$gestational_age_figure$location_parameters$n)), (if (nrow(reference_data$gestational_age_figure$density) > 1L) interpolate_translation(sR$`fig-cap`$panels$reference, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)) else interpolate_translation(sR$`fig-cap`$panels$`reference-no-curve`)), interpolate_translation(sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 
 ga_scale_min <- reference_data$gestational_age_figure$scale$min
 ga_scale_max <- reference_data$gestational_age_figure$scale$max
-histogram_data <- reference_data$gestational_age_figure$frequency
 density_data <- reference_data$gestational_age_figure$density
+# The reference figure stores no counts: the marks carry the record count,
+# and the curve stands at the height of a count per completed week, so its
+# area and a histogram of the same records would have. Its stored points'
+# spacing comes from the points themselves, which a curve trimmed at both
+# ends has left.
+n_records <- reference_data$gestational_age_figure$location_parameters$n
+draw_curve <- NROW(density_data) > 1L
+density_factor <- if (draw_curve) {
+  n_records * 7 /
+    ((max(density_data$gestational_age) - min(density_data$gestational_age)) /
+       (NROW(density_data) - 1))
+} else {
+  NA_real_
+}
 
-density_factor <- sum(histogram_data$n) *
-  (nrow(density_data) / length(seq.int(from = min(density_data$gestational_age), to = max(density_data$gestational_age), by = 7L)))
-
-A_plot <- ggplot() +
-  geom_col(
-    data = histogram_data,
-    aes(
-      x = gestational_age_cat,
-      y = n),
-    fill = "white",
-    colour = NeoIPC_pallette[6]) +
-  geom_line(
-    data = density_data,
-    aes(
-      x = gestational_age,
-      y = density * density_factor)) +
+A_plot <- ggplot()
+if (draw_curve) {
+  A_plot <- A_plot +
+    geom_line(
+      data = density_data,
+      aes(
+        x = gestational_age,
+        y = density * density_factor))
+}
+A_plot <- A_plot +
   scale_x_continuous(breaks = breaks_wk) +
-  scale_colour_manual(values = rev(pal[2:3])) +
   coord_cartesian(xlim = c(ga_scale_min, ga_scale_max)) +
   theme(
     legend.position = "none",
@@ -48,7 +54,6 @@ B_plot <- ggplot(
     ) +
   geom_point(aes(y = mean), shape = 23, size = 3, fill = "white") +
   scale_y_continuous(breaks = breaks_wk, labels = labels_wk) +
-  scale_colour_manual(values = rev(pal[2:3])) +
   coord_flip(ylim = c(ga_scale_min, ga_scale_max)) +
   theme(
     legend.title = element_blank(),

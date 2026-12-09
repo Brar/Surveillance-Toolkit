@@ -17,9 +17,9 @@ include_localised("_fig-intro-gestational-age.Rmd")
 
 ```{r}
 #| label: fig-ga
-#| fig-alt: !expr 'if("ref" %in% benchmark_data$dataset_names) sR$`fig-alt`$`fig-ga`$bnch else sR$`fig-alt`$`fig-ga`$`no-bnch`'
+#| fig-alt: !expr 'if (!("ref" %in% benchmark_data$dataset_names)) sR$`fig-alt`$`fig-ga`$`no-bnch` else if (!is.null(benchmark_data$gestational_age_figure) && NROW(dplyr::filter(benchmark_data$gestational_age_figure$density, dataset == "ref")) > 1L) sR$`fig-alt`$`fig-ga`$bnch else sR$`fig-alt`$`fig-ga`$`bnch-no-curve`'
 #| results: asis
-#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$gestational_age_figure)) 0L else sum(dplyr::filter(benchmark_data$gestational_age_figure$frequency, dataset == "own")$n))), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`no-bnch`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
+#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$gestational_age_figure)) 0L else sum(dplyr::filter(benchmark_data$gestational_age_figure$frequency, dataset == "own")$n))), interpolate_translation(if (!("ref" %in% benchmark_data$dataset_names)) sR$`fig-cap`$panels$`no-bnch` else if (!is.null(benchmark_data$gestational_age_figure) && NROW(dplyr::filter(benchmark_data$gestational_age_figure$density, dataset == "ref")) > 1L) sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`bnch-no-curve`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)), interpolate_translation(if("ref" %in% benchmark_data$dataset_names) sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 
 has_ga <- FALSE
 if (!is.null(benchmark_data) && !is.null(benchmark_data$gestational_age_figure)) {
@@ -33,10 +33,15 @@ check_figure_interpretation <- has_ga && "ref" %in% benchmark_data$dataset_names
 
 if (has_ga) {
   week_breaks <- function(x) {
+    # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5
+    # days), so the breaks are shifted by the 3.5 days off the week's first
+    # day: "25 wk" then stands under the 25th completed week, not at its
+    # start.
     pretty(
-      x / 7,
-      as.integer((as.integer(x[2] / 7) + 1 - as.integer(x[1] / 7)) / 2)
-    ) * 7
+      (x - 3.5) / 7,
+      as.integer((as.integer((x[2] - 3.5) / 7) + 1 -
+                     as.integer((x[1] - 3.5) / 7)) / 2)
+    ) * 7 + 3.5
   }
   week_labels <- function(x) {
     paste(
@@ -78,21 +83,25 @@ if (has_ga) {
     density_data_ref <- benchmark_data$gestational_age_figure$density |>
       dplyr::filter(dataset == "ref")
 
-    density_factor_ref <-  density_factor *
-      (
-        density_data$gestational_age |> max() -
-          density_data$gestational_age |> min()) /
-      (
-        density_data_ref$gestational_age |> max() -
-          density_data_ref$gestational_age |> min())
+    # A reference curve is stored only between its trim points, so it takes
+    # its height from the department's count per completed week over the
+    # spacing of its own stored points — the same area as the department's
+    # bars, over whatever span it kept. Where no curve was stored, none is
+    # drawn.
+    if (NROW(density_data_ref) > 1L) {
+      density_factor_ref <- sum(histogram_data$n) * 7 /
+        ((max(density_data_ref$gestational_age) -
+            min(density_data_ref$gestational_age)) /
+           (NROW(density_data_ref) - 1))
 
-    A_plot <- A_plot +
-      geom_line(
-        data = density_data_ref,
-        aes(
-          x = gestational_age,
-          y = density * density_factor_ref,
-          colour = "ref"))
+      A_plot <- A_plot +
+        geom_line(
+          data = density_data_ref,
+          aes(
+            x = gestational_age,
+            y = density * density_factor_ref,
+            colour = "ref"))
+    }
   }
 
   A_plot <- A_plot +
