@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-08 21:31+0100\n"
+"POT-Creation-Date: 2026-12-09 21:44+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -499,6 +499,12 @@ msgstr ""
 msgid "Severe Neonatal Infections and Necrotizing Enterocolitis\n"
 msgstr ""
 
+#. type: Hash Value: headings ssi_rate
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Site Infections"
+msgstr ""
+
 #. type: Hash Value: headings surgical_procedures_by_category
 #: reports/common.yaml:1
 #, no-wrap
@@ -791,6 +797,42 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{value}%"
+msgstr ""
+
+#. type: Hash Value: procedure_groups abdominal_wall_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abdominal wall surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups cardiac_great_vessel_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Cardiac and great-vessel surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups head_neck_upper_airway_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Head, neck, and upper airway surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups inguinal_umbilical_hernia_repair
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Inguinal and umbilical hernia repair"
+msgstr ""
+
+#. type: Hash Value: procedure_groups non_cardiac_thoracic_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Non-cardiac thoracic surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups skin_soft_tissue_urogenital_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Skin, soft tissue, perineal, and urogenital surgery"
 msgstr ""
 
 #. type: Hash Value: q1_zero_note
@@ -1913,6 +1955,120 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Secondary bloodstream infections"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths deep_incisional
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Deep incisional"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths organ_space
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Organ/space"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths superficial_incisional
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Superficial incisional"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures n_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The surgical site infections attributed to the procedures of this row."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures no_data
+#: reports/common.yaml:1
+#, no-wrap
+msgid "No surgical site infection data available for these report settings."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures pooled_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The Surgical Site Infection Rate calculated across all infants from all departments."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures present
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSIs present at surgery"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures present_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Procedures"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The surgical procedures of this row; the rate stands per 100 of them."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures rate_name
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Site Infection Rate"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures remainder
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Remaining procedures"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures remainder_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Procedures in its group that stand in none of its strata."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures ssis
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSIs"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean_contaminated
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean-contaminated"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean_with_implant
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean with an implant"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata contaminated_dirty
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Contaminated or dirty"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures tbl-cap
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical site infections per 100 surgical procedures"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates abdominal_surgery
@@ -3593,6 +3749,24 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{column}: The Secondary Bloodstream Infection Rate for your department (percentage of infections with secondary BSI)."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures n_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: The surgical site infections attributed to your department's procedures of this row."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures rate_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: The Surgical Site Infection Rate for your department."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates n_footnote

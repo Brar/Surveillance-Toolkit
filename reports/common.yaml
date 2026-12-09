@@ -119,6 +119,7 @@ headings:
   secondary_bsi: Secondary Bloodstream Infections
   severe_infections_and_nec: >
     Severe Neonatal Infections and Necrotizing Enterocolitis
+  ssi_rate: Surgical Site Infections
   surgical_procedures_by_category: Surgical Procedures by Category
 headerList:
   allBirthweights: "All eligible birth weights"
@@ -158,6 +159,24 @@ patient_days: "Patient days"
 percent_value: "{value}%"
 si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
+# The names of the procedure groups of §13.9.2, keyed by
+# neoipcr's `.procedure_group_levels`; the engine returns the codes and no
+# prose, so these are their only display names. The SSI rate table reads
+# them.
+# Two group names — "Abdominal surgery" and "Neurosurgery" — stand under the
+# surgical-procedure table's own block, whose category labels they match to
+# the letter; the string layer holds each English string once, and the SSI
+# table reads those two from there.
+# Translators: these are the fixed names of the groups of similar surgical
+# procedures the protocol defines; the group's membership is the protocol's,
+# not yours — translate the name only.
+procedure_groups:
+  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
+  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
+  abdominal_wall_surgery: "Abdominal wall surgery"
+  inguinal_umbilical_hernia_repair: "Inguinal and umbilical hernia repair"
+  head_neck_upper_airway_surgery: "Head, neck, and upper airway surgery"
+  skin_soft_tissue_urogenital_surgery: "Skin, soft tissue, perineal, and urogenital surgery"
 # The clause the nosocomial openings add after the severe infections.
 # Translators: the count {patient_count} is the patients, {infected_count}
 # those with at least one severe infection. The _one key agrees with one patient.
@@ -679,6 +698,44 @@ tbl-secondary-bsi-rates:
   rate_name: "Secondary BSI rate"
   rate_numerator: "Number of infections with secondary BSI"
   tbl-cap: "Secondary bloodstream infections"
+tbl-ssi-rate-per-100-procedures:
+  # The row labels of the three infection-type depths of the overall row.
+  depths:
+    superficial_incisional: "Superficial incisional"
+    deep_incisional: "Deep incisional"
+    organ_space: "Organ/space"
+  # The row labels of the four infection-risk strata of a procedure group,
+  # by the surgery form's wound class, primary closure, and implant.
+  strata:
+    clean: "Clean"
+    clean_with_implant: "Clean with an implant"
+    clean_contaminated: "Clean-contaminated"
+    contaminated_dirty: "Contaminated or dirty"
+  # The row label of a group's procedures that stand in none of its strata,
+  # a class I procedure not closed primarily and without a code of the group
+  # opening a tract among them. The overall row's label is the surgical
+  # procedure table's own `overall`, shared as the string layer requires.
+  remainder: "Remaining procedures"
+  remainder_note: "Procedures in its group that stand in none of its strata."
+  ssis: "SSIs"
+  procedures: "Procedures"
+  present: "SSIs present at surgery"
+  # Translators: the placeholder {column} in these footnotes is replaced by
+  # the column's own heading from this table, already translated; keep it as
+  # written.
+  n_footnote: "{column}: The surgical site infections attributed to the procedures of this row."
+  procedures_footnote: "{column}: The surgical procedures of this row; the rate stands per 100 of them."
+  present_footnote: "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
+  # The reference's rate, pooled across departments — in the Reference
+  # Report's own table and in the Partner Report's reference column; the
+  # Partner layer adds a `rate_footnote` for the department's own column.
+  pooled_footnote: "{column}: The Surgical Site Infection Rate calculated across all infants from all departments."
+  # The rate's own name for the formula footnote; the formula's numerator is
+  # `ssis` and its denominator the section heading `surgical_procedures`,
+  # each shared as the string layer requires.
+  rate_name: "Surgical Site Infection Rate"
+  no_data: "No surgical site infection data available for these report settings."
+  tbl-cap: "Surgical site infections per 100 surgical procedures"
 tbl-surgical-procedure-rates:
   abdominal_surgery: "Abdominal surgery"
   cardiac_and_large_vessel_surgery: "Cardiac- / large vessel surgery"
