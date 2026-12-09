@@ -308,6 +308,7 @@ if (iad_engine && "tested_pooled" %in% names(tbl_data)) {
 contrib <- contributors_note(
   reference_data, "infectious_agent_detection_rate_per_inf_type_table", sR,
   rule = "count", units = sR$contributors$unitsDenominatorInfections,
+  scope = "share",
   row_labels = as.character(gt_tbl$`_data`$inf))
 if (length(contrib))
   gt_tbl <- gt_tbl |>

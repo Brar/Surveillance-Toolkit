@@ -233,6 +233,7 @@ if (sec_followup) {
 contrib <- contributors_note(reference_data, "secondary_bsi_rate_table", sR,
                              rule = "count",
                              units = sR$contributors$unitsFollowedUpInfections,
+                             scope = "row",
                              row_labels = tbl$Infection)
 if (length(contrib))
   gt_tbl <- gt_tbl |>

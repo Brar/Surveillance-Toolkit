@@ -255,10 +255,11 @@ if (has_data) {
         placement = "right")
   }
 
-  # The reference's contributors beneath the table. The surgery table
-  # prints no quartiles, so the statement carries no inclusion rule; its
-  # departments and patients stand as the reference dataset carries them.
-  contrib <- contributors_note(reference_data, "surgery_rate_table", sR)
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table. The surgery table prints no quartiles, so the
+  # statement carries no inclusion rule; its departments and patients stand
+  # as the benchmark carries them.
+  contrib <- contributors_note(benchmark_data, "surgery_rate_table", sR)
   if (length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)

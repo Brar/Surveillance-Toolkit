@@ -216,7 +216,8 @@ if (any(!is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold, na.rm = TRUE)) 
 rtr_slot_rank <- match(paste0(tbl_data$abr, "_", tbl_data$cond), rtr_levels)
 contrib <- contributors_note(reference_data, "resistance_test_rate_table", sR,
                              rule = "count",
-                             units = sR$contributors$unitsDenominatorInfections,
+                             units = sR$contributors$unitsApplicableDetections,
+                             scope = "row",
                              row_labels = tbl$abr[match(seq_along(rtr_slot_rank),
                                                         order(rtr_slot_rank))])
 if (length(contrib))

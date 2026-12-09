@@ -16,15 +16,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Added
 
 - A note beneath each table of the Partner and Reference Reports that pools
-  departments says what its pooled column pools: how many departments the pooled
-  figures come from and how many patients stand behind them, and, where the
-  table prints quartiles, how many enter the quartiles and which rule they meet. Where the rows a table shows differ in
-  the departments entering their quartiles, the note gives the rule once and
-  the count for each row, naming the rows as the table displays them; a row
-  the partner report does not print from the reference's figures enters no
-  count, and where the printed rows agree the note gives the one count. The
-  note
-  names the denominator it speaks of, patient-days in the period or a device's
+  departments says what its pooled column pools: how many departments the
+  pooled figures come from and how many patients stand behind them, and,
+  where the table prints quartiles, how many enter the quartiles and which
+  rule they meet. Where the rows a table shows differ in the departments
+  entering their quartiles, the note gives the rule once and the count for
+  each row, naming the rows as the table displays them; a stored row the table
+  does not print enters no clause, and where the printed rows agree the note
+  gives the one count they share. The note names
+  the denominator it speaks of, patient-days in the period or a device's
   days among them, so the pooled figures and their bases stay legible on a
   printed page.
 - The Reference Report's introductory list prints the distribution across the
@@ -116,8 +116,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   rendering machine's locale, and timestamps as the time of day in UTC; the
   report headers, the validation problems, the partner certificate and the
   patient data report all follow this. One German validation problem text
-  that names a date in its own sentence stands in English until a translator
-  takes it up again.
+  that names a date in its own sentence, and the two edited paragraphs of the
+  Reference Report's patient population and risk and protective factor
+  sections stand in English in the German, Spanish, and Italian reports until
+  the translators take them up again.
 - The captions, notes and headings of the tables of both the Partner Report
   and the Reference Report, and the string layers the reports read for them,
   now speak of infectious agents where they spoke of pathogens, and the

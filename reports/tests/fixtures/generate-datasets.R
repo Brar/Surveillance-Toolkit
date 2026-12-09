@@ -143,6 +143,14 @@ department_data <- calculate_department_data(
 calc_benchmark_data <- get_benchmark_data(own = department_data,
                                           ref = calc_reference_data)
 
+# A benchmark dataset carries its contributors slot keyed by the name of
+# the reference it joined — the reports' reader takes the entry from
+# `table_contributors$ref`; the engine writes this fixture's tables from a
+# build that carries no benchmark slot, so it is assembled here in the
+# engine's shape from the reference side.
+calc_benchmark_data$table_contributors <- list(
+  ref = calc_reference_data$table_contributors)
+
 write_dataset <- function(dataset, name) {
   # The synthetic data carries no non-ASCII string, so serializeJSON's text
   # is printable ASCII and charToRaw yields those bytes unchanged; writeBin

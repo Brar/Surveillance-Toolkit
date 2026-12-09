@@ -261,7 +261,7 @@ if (any(!is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold, na.rm = TRUE)) 
 contrib <- contributors_note(reference_data, "incidence_density_rate_table",
                              sR, rule = "days",
                              units = sR$contributors$unitsPatientDays,
-                             row_labels = tbl$inf)
+                             row_labels = as.character(tbl$inf))
 if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)

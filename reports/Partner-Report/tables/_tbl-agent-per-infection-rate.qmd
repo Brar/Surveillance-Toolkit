@@ -511,21 +511,14 @@ if (!is.null(tbl_data) &&
         source_note = sR$summary_block_note)
   }
 
-  # The reference's contributors beneath the table, as the reference
-  # dataset carries them for this slot; a render without one prints none.
-  # The rows' counts reach the clause under the labels this table prints,
-  # matched to the stored rows by their keys; a stored row no printed row
-  # shows enters no count.
-  ia_ref <- reference_data[[ia_slot]]
-  ia_row_labels <- if (is.null(ia_ref)) NULL else {
-    ia_key <- if ("node_id" %in% names(ia_ref)) "node_id" else "group"
-    setNames(
-      as.character(tbl$`_data`$group), as.character(tbl_data[[ia_key]]))[
-        as.character(ia_ref[[ia_key]])]
-  }
-  ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "count",
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The rendered rows stand in
+  # the stored order, so the built table's labels name the rows when their
+  # counts differ.
+  ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
                                   units = sR$contributors$unitsConfirmedInfections,
-                                  row_labels = ia_row_labels)
+                                  row_labels = as.character(tbl$`_data`$group))
   if (length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)

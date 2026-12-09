@@ -304,28 +304,24 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         placement = "right")
   }
 
-  # The reference's contributors beneath the table, as the reference
-  # dataset carries them for this slot; a render without one prints none.
-  # The statement is the reference's, so its rows are the reference's own,
-  # named as the stub prints them; its clauses follow the two measures, the
-  # days of therapy and the patients receiving a substance.
-  ref_ab <- reference_data$antibiotic_utilization_table
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement is the joined
+  # reference's, so its rows are the benchmark's own, named as the stub
+  # prints them; its clauses follow the two measures, the days of therapy
+  # and the patients receiving a substance.
+  ab_slot <- benchmark_data$antibiotic_utilization_table
+  ab_labels <- as.character(gt_tbl$`_data`$display_name)
   contrib <- contributors_note(
-    reference_data, "antibiotic_utilization_table", sR,
-    measures = if (is.null(ref_ab)) NULL else {
-      ab_labels <- setNames(
-        as.character(gt_tbl$`_data`$display_name),
-        as.character(benchmark_data$antibiotic_utilization_table$row_id))[
-        as.character(ref_ab$row_id)]
-      list(
-        list(rule = "days", units = sR$contributors$unitsPatientDays,
-             labels = ab_labels,
-             counts = ref_ab$quartile_departments),
-        list(measure = sR$contributors$measureReceiving, rule = "count",
-             units = sR$contributors$unitsPatientsGivenAntibiotic,
-             labels = ab_labels,
-             counts = ref_ab$share_quartile_departments))
-    })
+    benchmark_data, "antibiotic_utilization_table", sR,
+    measures = list(
+       list(rule = "days", units = sR$contributors$unitsPatientDays,
+            labels = ab_labels,
+            counts = ab_slot$quartile_departments_ref),
+       list(measure = sR$contributors$measureReceiving, rule = "count",
+            units = sR$contributors$unitsPatientsGivenAntibiotic,
+            labels = ab_labels,
+            counts = ab_slot$share_quartile_departments_ref)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)

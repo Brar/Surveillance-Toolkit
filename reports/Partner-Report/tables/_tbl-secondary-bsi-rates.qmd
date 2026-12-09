@@ -368,19 +368,20 @@ if (!is.null(sec_bsi) &&
           placement = "right")
   }
 
-  # The reference's contributors beneath the table, as the reference
-  # dataset carries them for this slot; a render without one prints none.
-  # The statement is the reference's, so its rows are the reference's own,
-  # named as the stub prints them.
-  ref_sec <- reference_data$secondary_bsi_rate_table
-  contrib <- contributors_note(reference_data, "secondary_bsi_rate_table", sR,
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement is the joined
+  # reference's, so its rows are the benchmark's own, named as the stub
+  # prints them.
+  sec_slot <- benchmark_data$secondary_bsi_rate_table
+  contrib <- contributors_note(benchmark_data, "secondary_bsi_rate_table", sR,
                                rule = "count",
                                units = sR$contributors$unitsFollowedUpInfections,
-                               row_labels = if (is.null(ref_sec)) NULL else
-                                 dplyr::recode_values(
-                                   as.character(ref_sec$event_type_key),
-                                   from = names(infection_factor_labels),
-                                   to = unname(infection_factor_labels)))
+                               scope = "row",
+                               row_labels = dplyr::recode_values(
+                                 as.character(sec_slot$event_type_key),
+                                 from = names(infection_factor_labels),
+                                 to = unname(infection_factor_labels)))
   if (length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)

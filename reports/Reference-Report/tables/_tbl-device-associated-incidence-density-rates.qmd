@@ -188,7 +188,7 @@ if (any(!is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold, na.rm = TRUE)) 
 # differ in the departments that enter their quartiles.
 contrib <- contributors_note(
   reference_data, "dev_ass_incidence_density_rate_table", sR,
-  rule = "days", units = sR$contributors$unitsDeviceDays,
+  rule = "days", units = sR$contributors$unitsDeviceDays, scope = "row",
   row_labels = tbl$dev)
 if (length(contrib))
   gt_tbl <- gt_tbl |>

@@ -112,8 +112,8 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     tbl <- tbl |> dplyr::select(-tidyselect::any_of(ci_cols_to_drop))
 
   # The printed labels in the slot's own row order, keyed by the row's
-  # category and condition: the table prints them arranged, while a
-  # reference dataset's rows stand in the order it was written.
+  # category and condition: the table prints them arranged, while the
+  # stored rows stand in the order the dataset was written.
   rtr_key <- paste0(tbl_data$abr, "_", tbl_data$cond)
   rtr_label_by_key <- setNames(as.character(tbl$abr),
                                rtr_key[order(match(rtr_key, rtr_levels))])
@@ -295,17 +295,16 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
         placement = "right")
   }
 
-  # The reference's contributors beneath the table, as the reference
-  # dataset carries them for this slot; a render without one prints none.
-  # The statement is the reference's, so its rows are the reference's own,
-  # named as the stub prints them.
-  ref_rtr <- reference_data$resistance_test_rate_table
-  contrib <- contributors_note(reference_data, "resistance_test_rate_table",
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement reads the
+  # benchmark's own rows, named as the stub prints them.
+  contrib <- contributors_note(benchmark_data, "resistance_test_rate_table",
                                sR, rule = "count",
-                               units = sR$contributors$unitsDenominatorInfections,
-                               row_labels = if (is.null(ref_rtr)) NULL else
-                                 rtr_label_by_key[paste0(ref_rtr$abr, "_",
-                                                         ref_rtr$cond)])
+                               units = sR$contributors$unitsApplicableDetections,
+                               scope = "row",
+                               row_labels = rtr_label_by_key[paste0(
+                                 tbl_data$abr, "_", tbl_data$cond)])
   if (length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)

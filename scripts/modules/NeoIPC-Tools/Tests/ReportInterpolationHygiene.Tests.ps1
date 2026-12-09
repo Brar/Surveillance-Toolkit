@@ -406,6 +406,25 @@ declared <- list(
       "concordant_high", "concordant_low", "concordant_high_pooled", "concordant_low_pooled",
       "discordant_high", "discordant_low", "discordant_high_pooled", "discordant_low_pooled",
       "within_iqr", "no_quartiles"))),
+  "common/helpers.R in contributors_statement(): contributors_pooled_only_key(sR, entry)" = list(
+    templates = paste0("contributors$pooledOnly", c("", "_departments_one"))),
+  "common/helpers.R in contributors_statement(): contributors_pooled_patients_key(sR, entry)" = list(
+    templates = paste0("contributors$pooledPatients", c(
+      "", "_departments_one", "_patients_one", "_departments_one_patients_one"))),
+  "common/helpers.R in contributors_statement(): contributors_measures_key(sR, entry)" = list(
+    templates = paste0("contributors$pooledPatientsQuartilesMeasures", c(
+      "", "_departments_one", "_patients_one", "_departments_one_patients_one"))),
+  "common/helpers.R in contributors_statement(): contributors_per_row_key(sR, scope, entry)" = list(
+    templates = paste0("contributors$pooledPatientsQuartilesPerRow", rep(c("", "Share"), each = 4),
+                       rep(c("", "_departments_one", "_patients_one",
+                             "_departments_one_patients_one"), 2))),
+  "common/helpers.R in contributors_statement(): contributors_quartiles_key(sR, scope, entry, inclusion)" = list(
+    templates = paste0("contributors$pooledPatientsQuartiles", rep(c("", "Row", "Share"), each = 8),
+                       rep(c("", "_departments_one", "_patients_one", "_quartile_departments_one",
+                             "_departments_one_patients_one",
+                             "_departments_one_quartile_departments_one",
+                             "_patients_one_quartile_departments_one",
+                             "_departments_one_patients_one_quartile_departments_one"), 3))),
   "common/helpers.R in labels_for(): template" = list(
     unchecked = "labels_for() hands its template and values on unchanged, and its calls are checked"),
   "Validation-Report/_problem_text.qmd in problem_text(): interpolate_translation passed as a value" = list(

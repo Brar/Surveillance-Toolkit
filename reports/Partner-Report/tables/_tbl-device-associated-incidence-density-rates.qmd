@@ -260,16 +260,16 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
         placement = "right")
   }
 
-  # The reference's contributors beneath the table, as the reference
-  # dataset carries them for this slot; a render without one prints none.
-  # The statement is the reference's, so its rows are the reference's own,
-  # named as the stub prints them.
-  ref_dev <- reference_data$dev_ass_incidence_density_rate_table
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement is the joined
+  # reference's, so its rows are the benchmark's own, named as the stub
+  # prints them.
   contrib <- contributors_note(
-    reference_data, "dev_ass_incidence_density_rate_table", sR,
-    rule = "days", units = sR$contributors$unitsDeviceDays,
-    row_labels = if (is.null(ref_dev)) NULL else dplyr::recode_values(
-      as.character(ref_dev$dev),
+    benchmark_data, "dev_ass_incidence_density_rate_table", sR,
+    rule = "days", units = sR$contributors$unitsDeviceDays, scope = "row",
+    row_labels = dplyr::recode_values(
+      as.character(tbl_data$dev),
       from = names(dev_factor_labels), to = unname(dev_factor_labels)))
   if (length(contrib))
     tbl <- tbl |>

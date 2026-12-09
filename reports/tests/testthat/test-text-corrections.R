@@ -72,18 +72,27 @@ test_that("the table strings name infectious agents and count in words", {
 
 test_that("every table caption is a title, in title case and without a period", {
   config <- common_yaml()
-  caps <- unlist(lapply(config[startsWith(names(config), "tbl-")],
-                        function(block) block$`tbl-cap`),
-                 use.names = FALSE)
+  blocks <- config[startsWith(names(config), "tbl-")]
+  # A caption is what a dataset actually prints under the table: the
+  # block's own tbl-cap, the engine caption of the tables the engine
+  # renders today, and the section heading of the three tables whose
+  # caption option names it.
+  caps <- unlist(lapply(blocks, function(block) {
+    c(block$`tbl-cap`, block$`tbl_cap_engine`)
+  }), use.names = FALSE)
+  caps <- c(caps, config$headings[c("organism_resistance", "secondary_bsi",
+                                     "surgical_procedures_by_category")])
   expect_gt(length(caps), 0L)
   expect_length(grep("\\.\\s*$", caps), 0L)
   # The forms the reports print, per the AMA Manual of Style's
   # title case: the first word and every noun, verb, adjective, adverb and
   # pronoun capitalized, subordinate words of three letters or fewer lower-
-  # cased, hyphenated compounds capitalized at both halves.
+  # cased — a preposition of four letters or more stands capitalized — and
+  # hyphenated compounds capitalized at both halves.
   expect_true(all(caps %in% c(
-    "Nosocomial Infections with Resistant Infectious Agents",
+    "Nosocomial Infections With Resistant Infectious Agents",
     "Antibiotic Use by ATC 4th Level and Substance",
+    "Infectious Agents Detected in Microbiologically Confirmed Nosocomial Infections",
     "Infectious Agents Detected in Nosocomial Infections",
     "Incidence Density Rates of Device-Associated Infections",
     "Incidence Density Rates of Nosocomial Infections",
@@ -92,7 +101,11 @@ test_that("every table caption is a title, in title case and without a period", 
     "Records the NeoIPC Coordinating Centre Reconciled",
     "Antibiotic Resistance Diagnostics",
     "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents",
-    "Records Flagged by the Validation Rules")))
+    "Records Flagged by the Validation Rules",
+    "Microbiological Testing of Nosocomial Infections and Its Yield by Infection Type",
+    "Resistance Rates by Infectious Agent",
+    "Secondary Bloodstream Infections",
+    "Surgical Procedures by Category")))
 })
 
 test_that("the header labels hyphenate the unit and name the agents", {
@@ -316,20 +329,23 @@ test_that("the setups read the period parameter in every shape a caller can pass
       paste(format_date_named(as.Date("2026-01-05"), sR),
             format_date_named(as.Date("2026-06-30"), sR),
             sep = "\u2013"))
-    run_partner <- function(value) {
-      stmt <- setup_assignment("Partner-Report",
-                               "reportingPeriodFrom = if (")
-      stmt <- sub("^\\s*reportingPeriodFrom\\s*=\\s*", "", stmt)
+    run_partner <- function(field, value) {
+      stmt <- setup_assignment("Partner-Report", paste0(field, " = if ("))
+      stmt <- sub(paste0("^\\s*", field, "\\s*=\\s*"), "", stmt)
       stmt <- sub(",\\s*$", "", stmt)
       env <- new.env(parent = environment())
-      env$params <- list(reportingPeriodFrom = value)
+      env$params <- stats::setNames(list(value), field)
       eval(parse(text = stmt), envir = env)
     }
-    expect_null(run_partner(NULL))
-    expect_null(run_partner(""))
-    expect_null(run_partner(character(0)))
-    expect_null(run_partner(NA_character_))
-    expect_identical(run_partner("2026-01-05"), as.Date("2026-01-05"))
+    # The two period guards must answer alike; the To guard reads the same
+    # shapes and would otherwise stand untested.
+    for (field in c("reportingPeriodFrom", "reportingPeriodTo")) {
+      expect_null(run_partner(field, NULL))
+      expect_null(run_partner(field, ""))
+      expect_null(run_partner(field, character(0)))
+      expect_null(run_partner(field, NA_character_))
+      expect_identical(run_partner(field, "2026-01-05"), as.Date("2026-01-05"))
+    }
   })())
 })
 
