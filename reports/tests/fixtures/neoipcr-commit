@@ -5,4 +5,4 @@
 # from a release: the tests exercise the same shape the fixtures hold and fail
 # rather than skip. Regenerating the fixtures against a newer commit and
 # updating CI's install move together here.
-d5e56c87ee246d24327b1d4fae2e9f063841fd82
+8194d94ef07b9d5b372a445b1664a363899f0fff
