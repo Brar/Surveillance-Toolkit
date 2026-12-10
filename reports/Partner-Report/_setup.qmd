@@ -1391,13 +1391,6 @@ show_section_patient_population <- params$includeIntroductionTexts ||
   ' when-meta="alwaysTrue"}\n', sep = '')
 .end <- function() cat(':::\n')
 
-# ── Sparse data threshold ──────────────────────────────────────────
-# Rows with fewer than this many events are flagged with a footnote.
-# Default: 16 (relative standard error ≥ 25%, aligned with WA DOH criterion).
-# Relative standard error = 1/√n: n=10 → 31.6%, n=16 → 25.0%, n=20 → 22.4%.
-# Source: https://doh.wa.gov/sites/default/files/legacy/Documents/1500/SmallNumbers.pdf
-sparse_threshold <- as.integer(params$sparseDataThreshold %||% 16L)
-
 # The rows the infectious-agent tables render: the reporting groups of the
 # released classification, or the full ontology when the parameter asks for
 # it. Any other value gives the groups, which both reports show by default.
@@ -1656,6 +1649,13 @@ if (!is.null(params$partnerDataFile)) {
       ref = reference_data)
   }
 }
+
+# The threshold the sparse footnotes name is the one the calculation stored:
+# in the dataset's metadata, or on the benchmark join built over two datasets
+# as its own member (API-DESIGN.md §13.1.2)
+# (NEOIPC-PERMANENT(sparse-threshold-from-metadata): see the marker at
+# `sparse_threshold_from()` in reports/common/interval-flags.R).
+sparse_threshold <- sparse_threshold_from(benchmark_data)
 
 ```
 

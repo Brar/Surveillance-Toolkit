@@ -103,3 +103,91 @@ test_that("hide_engine_columns hides the workings under prefixes and suffixes", 
   plain <- hide_engine_columns(gt::gt(tibble::tibble(pooled = 1)))
   expect_equal(nrow(plain$`_data`), 1L)
 })
+
+# The threshold a dataset's rows were flagged against, which the sparse
+# footnotes name: `calculate_reference_data()` and `calculate_department_data()`
+# store it in the dataset's metadata, and `get_benchmark_data()` stores the one
+# threshold it flagged the merged figures against as the join's own
+# `sparse_threshold` member (API-DESIGN.md §13.1.2). The report prints the one
+# its data carries, never a threshold of its own; a join spanning two dataset
+# thresholds is refused by the engine, so the read never sees two.
+join_ds <- function(table_names = "usage_density_rate_table", sparse_threshold,
+                    own, ref) {
+  slots <- stats::setNames(
+    lapply(table_names, function(name)
+      tibble::tibble(pooled_own = 1, pooled_ref = 2)),
+    table_names)
+  c(slots, list(dataset_names = c("own", "ref")),
+    list(sparse_threshold = sparse_threshold),
+    list(metadata = list(own = own, ref = ref)))
+}
+
+test_that("sparse_threshold_from reads the threshold a dataset stores", {
+  expect_identical(
+    sparse_threshold_from(list(metadata = list(sparse_threshold = 20L))), 20L)
+  # The whole number as a double: `check_number_whole()` accepts one and the
+  # calculation stores it as given.
+  expect_identical(
+    sparse_threshold_from(list(metadata = list(sparse_threshold = 20))), 20L)
+})
+
+test_that("sparse_threshold_from reads the threshold a join stores", {
+  # The join's own member answers for the merged figures.
+  expect_identical(
+    sparse_threshold_from(join_ds(
+      sparse_threshold = 20L,
+      own = list(sparse_threshold = 20L),
+      ref = list(sparse_threshold = 20L))),
+    20L)
+  # A dataset the join compares no table over keeps its own threshold in the
+  # metadata — the state the report prints a not-comparable notice for — and
+  # its figure stands in no table; the join's member names the threshold the
+  # merged figures were flagged against, and the per-dataset entries are no
+  # target of the read.
+  expect_identical(
+    sparse_threshold_from(join_ds(
+      sparse_threshold = 20L,
+      own = list(sparse_threshold = 20L),
+      ref = list(sparse_threshold = 40L))),
+    20L)
+  # The member answers over entries that carry no threshold at all.
+  expect_identical(
+    sparse_threshold_from(join_ds(
+      sparse_threshold = 20L, own = list(), ref = list())),
+    20L)
+  # The join's member as the engine stores it: `vapply(..., numeric(1))`
+  # answers the threshold as a double, and the read normalizes it.
+  expect_identical(
+    sparse_threshold_from(join_ds(
+      sparse_threshold = 20, own = list(), ref = list())),
+    20L)
+  # A benchmark of one unnamed dataset: its table's columns carry no
+  # suffix, its metadata stands under the empty name, and the join's member
+  # answers for the threshold as it does for a multi-dataset join.
+  single <- list(
+    usage_density_rate_table = tibble::tibble(pooled = 1),
+    dataset_names = "",
+    sparse_threshold = 20L,
+    metadata = stats::setNames(list(list()), ""))
+  expect_identical(sparse_threshold_from(single), 20L)
+})
+
+test_that("sparse_threshold_from keeps the default for a join serialized before the member", {
+  # NEOIPC-PERMANENT(sparse-threshold-from-metadata): this test pins the
+  # partner-data-file shape of that read; see the marker at
+  # `sparse_threshold_from()` in reports/common/interval-flags.R.
+  pre_member <- list(
+    usage_density_rate_table = tibble::tibble(pooled_own = 1, pooled_ref = 2),
+    dataset_names = c("own", "ref"),
+    metadata = list(own = list(), ref = list()))
+  expect_identical(sparse_threshold_from(pre_member), 16L)
+})
+
+test_that("sparse_threshold_from keeps the default for a stored dataset predating the member", {
+  # NEOIPC-PERMANENT(sparse-threshold-from-metadata): this test pins that
+  # older-shape read; see the marker at `sparse_threshold_from()` in
+  # reports/common/interval-flags.R.
+  expect_identical(sparse_threshold_from(NULL), 16L)
+  expect_identical(sparse_threshold_from(list()), 16L)
+  expect_identical(sparse_threshold_from(list(metadata = list())), 16L)
+})

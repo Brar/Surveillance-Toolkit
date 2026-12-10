@@ -28,8 +28,12 @@ tbl_data <- reference_data$secondary_bsi_rate_table
 sec_followup <- "followup_pooled" %in% names(tbl_data)
 
 tbl <- tbl_data |>
+  # The count of departments behind the quartiles is dropped, as the sibling
+  # rate tables drop it: beside the quartiles it would print a bare number
+  # that no text of the table explains.
   dplyr::select(-tidyselect::any_of(c(
-    "followup_n", "total_n", "followup_q1", "followup_q2", "followup_q3"))) |>
+    "followup_n", "total_n", "followup_q1", "followup_q2", "followup_q3",
+    "quartile_departments"))) |>
   dplyr::rename(
     !!sR$table_headers$count := "n",
     !!sR$table_headers$pooled := "pooled",

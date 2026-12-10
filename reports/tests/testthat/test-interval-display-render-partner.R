@@ -6,19 +6,20 @@
 # is a percentage over a denominator of units the note takes the share form
 # and names that denominator; a rate over patient-days or a ratio of two
 # counts keeps the rate form. Every fixture hands the table its `dataset_
-# names`, which is how the vascular-catheter and incidence tables learn a
-# reference dataset stands in the list; the others ask for a `pooled_ref`
-# column.
+# names` and the join's `sparse_threshold` member, the shape the engine's
+# join carries; the vascular-catheter and incidence tables learn a reference
+# dataset from the names, the others ask for a `pooled_ref` column.
 
 if (!requireNamespace("gt", quietly = TRUE)) {
   rlang::abort("gt is required to build the Partner tables these tests read")
 }
 
 # One benchmark list out of the joined table, in the shape the Partner
-# Report's data step returns it.
+# Report's data step returns it: the join's own threshold member beside the
+# dataset names, at the default the engine flags its synthetic fixtures at.
 join <- function(name, tbl) {
   c(stats::setNames(list(tbl), name),
-    list(dataset_names = c("own", "ref")))
+    list(dataset_names = c("own", "ref"), sparse_threshold = 16))
 }
 
 norm <- function(cells) gsub("[[:space:]]+|<br>", " ", cells)
@@ -108,6 +109,21 @@ test_that("the Partner risk-density table notes the reference's sparse row short
   text <- notes_text(tbl)
   expect_no_match(text, "confidence interval", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The threshold the notes name is the one the engine stored on the join it
+# built (API-DESIGN.md §13.1.2): `get_benchmark_data()` carries the one
+# threshold it flagged the merged figures against as the join's own
+# `sparse_threshold` member, and the report reads that member.
+test_that("the join's stored threshold names the Partner notes", {
+  t <- fixture_risk_own()
+  bm <- join("usage_density_rate_table", t)
+  bm$sparse_threshold <- 20L
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", bm,
+                     "tbl-risk-density-rates")
+  text <- notes_text(tbl)
+  expect_match(text, "fewer than 20 independent events", fixed = TRUE)
+  expect_no_match(text, "fewer than 16", fixed = TRUE)
 })
 
 # The incidence table: the department's own density merges and takes the
@@ -400,6 +416,102 @@ test_that("the Partner secondary-BSI table merges the joined intervals", {
     fixed = TRUE)
   expect_match(notes_text(tbl), "cannot be estimated", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The stored flag, not the raw count, calls the department's sparse note on
+# this table: the flagged row keeps its note though its own count stands at
+# twice the threshold, and the clean row below the threshold keeps none. The
+# join's reference block carries the departments' quartile count too, which
+# stays hidden with the other workings — the table drops it where it drops
+# the reference's follow-up helper columns.
+test_that("the Partner secondary-BSI table follows the stored flag over the raw count", {
+  n <- 3L
+  t <- tibble::tibble(
+    event_type_key = c("nec", "hap", "ssi"),
+    n_own = c(40L, 5L, 30L),
+    followup_n_own = c(50L, 10L, 40L),
+    total_n_own = c(60L, 90L, 70L),
+    followup_pooled_own = c(83.3, 11.1, 57.1),
+    pooled_own = c(80.0, 50.0, 75.0),
+    ci_lower_own = c(59.1, 24.5, 59.1),
+    ci_upper_own = c(86.1, 91.5, 86.1),
+    pooled_ref = c(60.0, 55.0, 58.0),
+    ci_lower_ref = c(53.0, 52.0, 51.0),
+    ci_upper_ref = c(67.0, 62.0, 61.0),
+    q1_ref = c(50.0, 48.0, 49.0),
+    q2_ref = c(60.0, 55.0, 58.0),
+    q3_ref = c(70.0, 68.0, 62.0),
+    q1_ci_lower_ref = c(42.0, 40.0, 41.0),
+    q1_ci_upper_ref = c(58.0, 52.0, 54.0),
+    q2_ci_lower_ref = c(52.0, 49.0, 50.0),
+    q2_ci_upper_ref = c(68.0, 62.0, 63.0),
+    q3_ci_lower_ref = c(60.0, 58.0, 55.0),
+    q3_ci_upper_ref = c(80.0, 78.0, 72.0)) |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, FALSE, FALSE),
+                         no_interval = rep(FALSE, n),
+                         df_low = rep(FALSE, n),
+                         few_patients = rep(FALSE, n)), n)) |>
+    cbind(flag_cols(list(sparse_data = rep(FALSE, n),
+                         no_interval = rep(FALSE, n),
+                         df_low = rep(FALSE, n),
+                         few_patients = rep(FALSE, n)), n, suffix = "_ref")) |>
+    cbind(tibble::tibble(
+      n_ref = c(500L, 400L, 450L),
+      quartile_departments_ref = rep(10L, n)))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("secondary_bsi_rate_table", t),
+                     "tbl-secondary-bsi-rates")
+  # Only the flagged row notes: row 1, whose 40 own counts stand above the
+  # threshold; row 2, with 5, stands clean because the flag says so.
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "1")
+  expect_match(
+    count_notes[[1]],
+    share_note("infections with follow-up for secondary BSI"), fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The same table as a dataset stored before the engine held flags: with no
+# flag column anywhere, the raw own count calls the note again — row 2 with
+# its 5 own counts, which the flagged rendering in "follows the stored flag
+# over the raw count" above kept clean.
+test_that("the Partner secondary-BSI table from before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  n <- 3L
+  t <- old_shape(tibble::tibble(
+    event_type_key = c("nec", "hap", "ssi"),
+    n_own = c(40L, 5L, 30L),
+    followup_n_own = c(50L, 10L, 40L),
+    total_n_own = c(60L, 90L, 70L),
+    followup_pooled_own = c(83.3, 11.1, 57.1),
+    pooled_own = c(80.0, 50.0, 75.0),
+    ci_lower_own = c(59.1, 24.5, 59.1),
+    ci_upper_own = c(86.1, 91.5, 86.1),
+    n_ref = c(500L, 400L, 450L),
+    pooled_ref = c(60.0, 55.0, 58.0),
+    ci_lower_ref = c(53.0, 52.0, 51.0),
+    ci_upper_ref = c(67.0, 62.0, 61.0),
+    q1_ref = c(50.0, 48.0, 49.0),
+    q2_ref = c(60.0, 55.0, 58.0),
+    q3_ref = c(70.0, 68.0, 62.0),
+    q1_ci_lower_ref = c(42.0, 40.0, 41.0),
+    q1_ci_upper_ref = c(58.0, 52.0, 54.0),
+    q2_ci_lower_ref = c(52.0, 49.0, 50.0),
+    q2_ci_upper_ref = c(68.0, 62.0, 63.0),
+    q3_ci_lower_ref = c(60.0, 58.0, 55.0),
+    q3_ci_upper_ref = c(80.0, 78.0, 72.0)) |>
+    cbind(flag_cols(list(sparse_data = c(TRUE, FALSE, FALSE),
+                         no_interval = rep(FALSE, n)), n)) |>
+    cbind(tibble::tibble(quartile_departments_ref = rep(10L, n))))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("secondary_bsi_rate_table", t),
+                     "tbl-secondary-bsi-rates")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "2")
+  expect_match(
+    count_notes[[1]],
+    share_note("infections with follow-up for secondary BSI"), fixed = TRUE)
 })
 
 # The resistance-category table: the engine's rate is per 1000 patient-days,

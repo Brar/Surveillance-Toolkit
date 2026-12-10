@@ -32,6 +32,41 @@ stored_flag <- function(data, column) {
   ifelse(is.na(flag), TRUE, as.logical(flag))
 }
 
+# The sparse-data threshold the data's rows were flagged against, which the
+# sparse footnotes name: `calculate_reference_data()` and
+# `calculate_department_data()` store it in the dataset's metadata, and
+# `get_benchmark_data()` stores the one threshold it flagged the merged
+# figures against as the join's own `sparse_threshold` member
+# (API-DESIGN.md §13.1.2), so the report prints the number the rows actually
+# met rather than one of its own. The engine refuses a join of datasets
+# calculated at different thresholds — only a dataset that contributes no
+# comparable row keeps its own, and that row's block stands under the
+# report's not-comparable notice, not among the merged figures — so the
+# report reads one exact member in either shape and never re-derives it.
+# Both shapes can reach the report as stored data: a reference dataset is
+# read from its file, and a partner data file can carry the whole join —
+# `Generate-PartnerData.R` writes `get_benchmark_data()`'s output and the
+# Partner Report's data step reads such a join back as it stands.
+# NEOIPC-PERMANENT(sparse-threshold-from-metadata): data serialized before
+# the member existed — a dataset, or a join in a partner data file written
+# before the join carried it — was flagged at this default of 16 and
+# outlives every release; the report must name the default for it, the rule
+# neoipcr's own `.dataset_threshold()` gives its benchmark join.
+sparse_threshold_from <- function(dataset) {
+  if ("dataset_names" %in% names(dataset)) {
+    threshold <- dataset[["sparse_threshold"]]
+    if (!is.null(threshold)) {
+      return(as.integer(threshold[[1L]]))
+    }
+    return(16L)
+  }
+  meta <- dataset$metadata
+  if (is.list(meta) && "sparse_threshold" %in% names(meta)) {
+    return(as.integer(meta[["sparse_threshold"]][[1L]]))
+  }
+  16L
+}
+
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
 # figure beside it: `decimals` places, the decimal mark, and the digit group
 # mark where the tables' own formatter puts it. gt's `format_num_to_str()`

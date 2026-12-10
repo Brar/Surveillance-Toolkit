@@ -159,6 +159,11 @@ render_case <- function(report, ci, data_name, data_value, label,
   install_render_setup(report, ci)
   if (length(extras) > 0L) params <<- modifyList(params, extras)
   assign(data_name, data_value, envir = globalenv())
+  # The report's own read of the threshold, the top-level _setup.qmd
+  # assignment evaluated as the render runs it once the data stands in the
+  # environment; `data_name` is the name that assignment reads, which every
+  # render case gives it.
+  setup_definition(report, "sparse_threshold")
   build_table_chunk(report, label)
 }
 

@@ -101,6 +101,20 @@ test_that("the stored flags choose the footnotes", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The threshold the footnotes name is the one the calculation stored in the
+# dataset (API-DESIGN.md §13.1.2): a dataset calculated at another threshold
+# prints that number, not one the report owns.
+test_that("the dataset's stored threshold names the footnotes", {
+  local_requireNamespace_neoipcr()
+  dataset <- reference_fixture()
+  dataset$metadata <- list(sparse_threshold = 20L)
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     dataset, "tbl-risk-density-rates")
+  notes_text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(notes_text, "fewer than 20 independent events", fixed = TRUE)
+  expect_no_match(notes_text, "fewer than 16", fixed = TRUE)
+})
+
 test_that("without intervals the notes still tell sparse and no-interval rows apart", {
   local_requireNamespace_neoipcr()
   # The third row as the engine stores a figure that merely has no estimable
@@ -403,6 +417,82 @@ test_that("the secondary-BSI table merges stored intervals and flags", {
                "16 independent infections of this type",
                fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# A two-row secondary-BSI table with its follow-up shares all above the
+# threshold: the rows' own sparse rendering is the only note left, so the
+# two tests that use it — "follows the stored flag over the raw count" and
+# "from before the engine notes the raw counts" — see one note column.
+sec_bsi_flag_fixture <- function(sparse) {
+  tibble::tibble(
+    event_type_key = c("ssi", "hap"),
+    n = c(700L, 12L),
+    pooled = c(2.5, 4.0),
+    ci_lower = c(1.2, 2.1),
+    ci_upper = c(3.4, 6.2),
+    effective_value = c(650, 8),
+    ci_df = c(13, 9),
+    no_interval = rep(FALSE, 2),
+    sparse_data = sparse,
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(1.0, 2.0),
+    q2 = c(2.0, 3.5),
+    q3 = c(3.0, 5.0),
+    q1_ci_lower = c(0.5, 1.0),
+    q1_ci_upper = c(1.5, 2.8),
+    q2_ci_lower = c(1.4, 2.6),
+    q2_ci_upper = c(2.6, 4.4),
+    q3_ci_lower = c(2.0, 4.0),
+    q3_ci_upper = c(4.1, 6.0),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = rep(FALSE, 2),
+    q1_zero_note = rep(FALSE, 2),
+    zero_departments = rep(0L, 2),
+    entering_departments = rep(14L, 2),
+    quartile_departments = rep(14L, 2),
+    followup_n = c(650L, 150L),
+    total_n = c(710L, 200L),
+    followup_pooled = c(91.5, 75.0),
+    followup_q1 = c(88, 75),
+    followup_q2 = c(92, 82),
+    followup_q3 = c(96, 90))
+}
+
+# The stored flag, not the raw count, calls the count cell's sparse note: the
+# row with its flag set notes though its 700 infections stand far above the
+# threshold, and the clean row with 12 keeps none.
+test_that("the secondary-BSI table follows the stored flag over the raw count", {
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    secondary_bsi_rate_table = sec_bsi_flag_fixture(c(TRUE, FALSE))),
+    label = "tbl-secondary-bsi-rates")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "1")
+  expect_match(count_notes[[1]],
+               "16 independent infections with follow-up for secondary BSI",
+               fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The same table without the flag columns: with no flag to read, the raw
+# count calls the note again — row 2 with its 12, which the flagged
+# rendering in "follows the stored flag over the raw count" above kept clean.
+test_that("the secondary-BSI table from before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    secondary_bsi_rate_table = old_shape(sec_bsi_flag_fixture(c(TRUE, FALSE)))),
+    label = "tbl-secondary-bsi-rates")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "2")
+  expect_match(count_notes[[1]],
+               "16 independent infections with follow-up for secondary BSI",
+               fixed = TRUE)
 })
 
 # The infectious-agent tree, engine rows, read straight from the stored

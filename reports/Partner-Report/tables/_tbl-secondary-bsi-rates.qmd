@@ -101,11 +101,13 @@ if (!is.null(sec_bsi) &&
   tbl <- tbl_data |>
     # The engine's follow-up helper columns: the reference's follow-up
     # quartiles stand beside the Followed up share and are no columns of
-    # their own.
+    # their own. The count of departments behind the reference's quartiles is
+    # dropped with them, as the sibling rate tables drop it.
     dplyr::select(-tidyselect::any_of(c(
       "n_ref", "followup_n_own", "followup_n_ref",
       "total_n_own", "total_n_ref",
-      paste0("followup_q", 1:3, "_ref")))) |>
+      paste0("followup_q", 1:3, "_ref"),
+      "quartile_departments_own", "quartile_departments_ref"))) |>
     dplyr::rename(
       !!sR$table_headers$count := "n_own",
       !!sR$table_headers$rate := "pooled_own",

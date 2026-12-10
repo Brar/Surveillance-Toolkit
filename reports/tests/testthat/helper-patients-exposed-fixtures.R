@@ -1,9 +1,14 @@
 # The exposed-patients table slots as neoipcr's own builders produce them,
 # for the render tests of both reports' `_tbl-patients-exposed.qmd`. The
 # literals carry the builders' values and column types, captured with
-# `dput()` and written in `tibble()` form. They come from neoipcr at
+# `dput()` and written in `tibble()` form — a transcription that names the
+# values at `dput`'s 15 digits and lets the engine's table classes stand
+# outside it, which no report code reads. They come from neoipcr at
 # 10ab2561b0d68300931de27f5853df641d122b8b, which takes in its `main` at
-# 4e752a4ba50dbf9699d6839963acd81979d1c8dd and carries the interval engine:
+# 4e752a4ba50dbf9699d6839963acd81979d1c8dd and carries the interval engine,
+# recaptured unchanged at 8194d94ef07b9d5b372a445b1664a363899f0fff, whose
+# pull request carries the sparse-data threshold the comparison join stores
+# under its own name:
 # each slot holds the effective value, the interval's degrees of freedom, the
 # flags and the open interval sides on its columns, and no interval on any
 # mean row — the engine stores none for the mean, so `no_interval` stands TRUE
@@ -36,12 +41,14 @@
 # Two different datasets stand on the two sides of the benchmark join on
 # purpose: one department's own figures differ from the pool's, so a join
 # that read the wrong side could not hide behind equal columns. To
-# regenerate, check out neoipcr at that commit and run those calls in its
-# `tests/testthat` directory — the builders are testthat helpers, so a test
-# file has to run with the helpers loaded, not a bare script — and replace
-# the literals with `dput()` of the four tables. Never shape a fixture by
-# hand: the table files read exactly what the engine joins, and a hand-built
-# shape hides a rename the tables would trip on.
+# regenerate, check out neoipcr at the commit named by `neoipcr-commit`
+# beside this directory and run those calls in its `tests/testthat`
+# directory — the builders are testthat helpers that read the package's own
+# fixtures, so a test file has to run inside the package, not a bare
+# script — and replace the literals with `dput()` of the four tables in the
+# tibble() form described above. Never shape a fixture by hand: the table
+# files read exactly what the engine joins, and a hand-built shape hides a
+# rename the tables would trip on.
 
 fixture_patients_exposed_reference_only <- function() {
   tibble::tibble(
