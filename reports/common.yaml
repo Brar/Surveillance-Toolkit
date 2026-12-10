@@ -159,9 +159,9 @@ patient_days: "Patient days"
 percent_value: "{value}%"
 si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
-# The names of the procedure groups of §13.9.2, keyed by
-# neoipcr's `.procedure_group_levels`; the engine returns the codes and no
-# prose, so these are their only display names. The surgery and SSI rate
+# The names of the procedure groups of §13.9.2, in neoipcr's
+# `.procedure_group_levels` order and keyed by it; the engine returns the
+# codes and no prose, so these are their only display names. The SSI rate
 # tables read them.
 # Two of these names — "Abdominal surgery" and "Neurosurgery" — match the
 # surgical-procedure table's category labels to the letter; the string-layer
@@ -170,13 +170,13 @@ surgical_procedures: "Surgical Procedures"
 # procedures the protocol defines; the group's membership is the protocol's,
 # not yours — translate the name only.
 procedure_groups:
+  neurosurgery: "Neurosurgery"
+  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
+  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
   abdominal_surgery: "Abdominal surgery"
   abdominal_wall_surgery: "Abdominal wall surgery"
-  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
-  head_neck_upper_airway_surgery: "Head, neck, and upper airway surgery"
   inguinal_umbilical_hernia_repair: "Inguinal and umbilical hernia repair"
-  neurosurgery: "Neurosurgery"
-  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
+  head_neck_upper_airway_surgery: "Head, neck, and upper airway surgery"
   skin_soft_tissue_urogenital_surgery: "Skin, soft tissue, perineal, and urogenital surgery"
 # The clause the nosocomial openings add after the severe infections.
 # Translators: the count {patient_count} is the patients, {infected_count}
