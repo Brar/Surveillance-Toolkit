@@ -3,7 +3,7 @@
 
 <#
 .SYNOPSIS
-    Pester tests that both report builders know the surgical-site infection rate table as an element.
+    Pester tests that both report builders know the surgical-site infection rate table as an element and read their switches by the bound value.
 
 .DESCRIPTION
     Reads the element surface of scripts/Build-PartnerReport.ps1 and scripts/Build-ReferenceReport.ps1
@@ -11,7 +11,7 @@
     and each script's own syntax tree supplies the $elementMapping from its body. The reference
     builder's behaviour with these names is covered in ReferenceReportBuilder.Tests.ps1; this file
     pins the same names and mapping on both builders, the partner builder included, which has no
-    builder harness.
+    builder harness. A second Describe reads each script's syntax tree for the switches' reading.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/BuildElementMapping.Tests.ps1
@@ -100,5 +100,29 @@ Describe 'The surgical-site infection rate table on the builders'' element surfa
         $command.Parameters.Keys | Should -Contain 'IncludeSsiRateGroupsAndStrata'
         $command.Parameters['IncludeSsiRateGroupsAndStrata'].ParameterType.Name |
             Should -Be ([switch].Name) -Because 'the caller asks for the groups and strata rows, and the parameter passes no value'
+    }
+}
+
+Describe 'The builders read their switches by the bound value' {
+    It '<Name> reads no switch through its .IsPresent' -ForEach @(
+        @{ Name = 'Build-PartnerReport.ps1' }
+        @{ Name = 'Build-ReferenceReport.ps1' }
+    ) {
+        # A switch's .IsPresent is its bound value, so code that reads it
+        # treats an explicit `-Name:$false` as an omission; both builders
+        # instead ask $PSBoundParameters whether a switch was named and
+        # forward the value it holds. This pin reads the syntax tree for any
+        # member access named IsPresent. The two switches of the Online
+        # parameter set reach here alone, as no test can drive them without a
+        # DHIS2 instance; the switches a DataFile-mode render reaches have
+        # behaviour cases for their forwarded values in
+        # PartnerReportBuilder.Tests.ps1.
+        $ast = (Get-Command (Join-Path $ScriptsDir $Name)).ScriptBlock.Ast
+        $presenceReads = @($ast.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.MemberExpressionAst] -and
+            $node.Member.Value -eq 'IsPresent'
+        }, $true))
+        $presenceReads | Should -BeNullOrEmpty -Because ('.IsPresent of a switch in {0} would read an explicit -Switch:$false as an omission' -f $Name)
     }
 }

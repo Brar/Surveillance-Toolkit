@@ -455,11 +455,15 @@ $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-Neo
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
 $debugRequested   = $PSBoundParameters.ContainsKey('Debug')
 $verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
-# Snapshot whether the switches below were named at all, for the forwarding in the
-# render scriptblock below: there $PSBoundParameters is the scriptblock's own empty
-# dictionary, so mere presence cannot be asked from inside it.
+# Snapshot whether the switches below were named at all, for the forwarding to the
+# children in the scriptblock below: there $PSBoundParameters is the scriptblock's
+# own empty dictionary, so mere presence cannot be asked from inside it.
 $hideIntroductionTextsRequested = $PSBoundParameters.ContainsKey('HideIntroductionTexts')
 $includeSsiRateGroupsAndStrataRequested = $PSBoundParameters.ContainsKey('IncludeSsiRateGroupsAndStrata')
+$hideMethodsTextsRequested = $PSBoundParameters.ContainsKey('HideMethodsTexts')
+$hideOutlierInterpretationRequested = $PSBoundParameters.ContainsKey('HideOutlierInterpretation')
+$includeNonCorePatientsRequested = $PSBoundParameters.ContainsKey('IncludeNonCorePatients')
+$includeTestDataRequested = $PSBoundParameters.ContainsKey('IncludeTestData')
 $logLevel =
     if ($Quiet) { 'quiet' }
     elseif ($debugRequested) { 'debug' }
@@ -607,8 +611,10 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 if ($BirthWeightTo -ne $null) { $rArgs += @('--birthWeightTo', $BirthWeightTo) }
                 if ($GestationWeeksFrom -ne $null) { $rArgs += @('--gestationWeeksFrom', $GestationWeeksFrom) }
                 if ($GestationWeeksTo -ne $null) { $rArgs += @('--gestationWeeksTo', $GestationWeeksTo) }
-                if ($IncludeNonCorePatients.IsPresent) { $rArgs += '--includeNonCorePatients' }
-                if ($IncludeTestData.IsPresent) { $rArgs += '--includeTestData' }
+                # The bound value travels as an explicit word, which Generate-PartnerData.R's
+                # as_bool reads; a named switch never rides on the flag's bare presence.
+                if ($includeNonCorePatientsRequested) { $rArgs += @('--includeNonCorePatients', $(if ($IncludeNonCorePatients) { 'true' } else { 'false' })) }
+                if ($includeTestDataRequested) { $rArgs += @('--includeTestData', $(if ($IncludeTestData) { 'true' } else { 'false' })) }
                 if ($resolvedValidationExceptionFilePath) {
                     $absVefFilePathForR = Join-Path $reportDirPath $resolvedValidationExceptionFilePath
                     $rArgs += @('--validationExceptionFile', $absVefFilePathForR)
@@ -683,8 +689,12 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     if ($BirthWeightTo -ne $null) { $qmdParams['birthWeightTo'] = $BirthWeightTo }
                     if ($GestationWeeksFrom -ne $null) { $qmdParams['gestationWeeksFrom'] = $GestationWeeksFrom }
                     if ($GestationWeeksTo -ne $null) { $qmdParams['gestationWeeksTo'] = $GestationWeeksTo }
-                    if ($IncludeNonCorePatients.IsPresent) { $qmdParams['includeNonCorePatients'] = 'true' }
-                    if ($IncludeTestData.IsPresent) { $qmdParams['includeTestData'] = 'true' }
+                    if ($includeNonCorePatientsRequested) {
+                        $qmdParams['includeNonCorePatients'] = if ($IncludeNonCorePatients) { 'true' } else { 'false' }
+                    }
+                    if ($includeTestDataRequested) {
+                        $qmdParams['includeTestData'] = if ($IncludeTestData) { 'true' } else { 'false' }
+                    }
                     if ($resolvedValidationExceptionFilePath) { $qmdParams['validationExceptionFile'] = $resolvedValidationExceptionFilePath }
                     if ($Dhis2Scheme) { $qmdParams['dhis2Scheme'] = $Dhis2Scheme }
                     if ($Dhis2Hostname) { $qmdParams['dhis2Hostname'] = $Dhis2Hostname }
@@ -702,7 +712,9 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased values it takes.
                 if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = ($ConfidenceIntervals | ForEach-Object { $_.ToLowerInvariant() }) -join ',' }
-                if ($HideMethodsTexts.IsPresent) { $qmdParams['includeMethodsTexts'] = 'false' }
+                if ($hideMethodsTextsRequested) {
+                    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { 'false' } else { 'true' }
+                }
                 if ($includeSsiRateGroupsAndStrataRequested) {
                     $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
                 }
@@ -710,7 +722,9 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased value it takes.
                 if ($InfectiousAgentRows) { $qmdParams['infectiousAgentRows'] = $InfectiousAgentRows.ToLowerInvariant() }
-                if ($HideOutlierInterpretation.IsPresent) { $qmdParams['includeOutlierInterpretation'] = 'false' }
+                if ($hideOutlierInterpretationRequested) {
+                    $qmdParams['includeOutlierInterpretation'] = if ($HideOutlierInterpretation) { 'false' } else { 'true' }
+                }
 
                 # Apply per-element overrides on top of QMD defaults.
                 # -EnableElements forces listed elements ON; -DisableElements forces them OFF.

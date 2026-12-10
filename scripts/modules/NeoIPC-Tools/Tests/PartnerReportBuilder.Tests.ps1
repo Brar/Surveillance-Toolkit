@@ -148,6 +148,76 @@ writeLines(jsonlite::serializeJSON(structure(
         }
     }
 
+    Context 'The methods-texts switch given hides them' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-methods-on'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out, '-HideMethodsTexts'
+            )
+        }
+
+        It 'hands the render the hiding value' {
+            $Result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeMethodsTexts:*' }) |
+                Should -BeExactly 'includeMethodsTexts:false'
+        }
+    }
+
+    Context 'The methods-texts switch given false keeps them' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-methods-off'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out, '-HideMethodsTexts:$false'
+            )
+        }
+
+        It 'hands the render the keeping value the explicit name asks for' {
+            $Result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeMethodsTexts:*' }) |
+                Should -BeExactly 'includeMethodsTexts:true'
+        }
+    }
+
+    Context 'The outlier-interpretation switch given hides it' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-outlier-on'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out, '-HideOutlierInterpretation'
+            )
+        }
+
+        It 'hands the render the hiding value' {
+            $Result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeOutlierInterpretation:*' }) |
+                Should -BeExactly 'includeOutlierInterpretation:false'
+        }
+    }
+
+    Context 'The outlier-interpretation switch given false shows it' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-outlier-off'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out, '-HideOutlierInterpretation:$false'
+            )
+        }
+
+        It 'hands the render the showing value the explicit name asks for' {
+            # The report default hides the interpretation, so this is the case
+            # where an ignored name asks for the opposite of what prints.
+            $Result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeOutlierInterpretation:*' }) |
+                Should -BeExactly 'includeOutlierInterpretation:true'
+        }
+    }
+
     Context 'The groups-and-strata switch given shows them' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
