@@ -66,3 +66,40 @@ test_that("the fixture-commit guard passes a clean checkout whose path has a spa
     require_fixture_commit(spaced, pointer, "reports/tests/fixtures"),
     head_commit)
 })
+
+# The CI reports-test step reads the pointer file through the guard's own
+# reader, so the rule below is the rule CI enforces; a file CI must refuse
+# would otherwise reach `git checkout` as folded comment or commit text.
+
+test_that("the pointer reader refuses a file naming no commit, with the file in the message", {
+  temp <- tempfile(pattern = "pin-")
+  dir.create(temp)
+  on.exit(unlink(temp, recursive = TRUE))
+  pin <- function(lines) {
+    file <- file.path(temp, "neoipcr-commit")
+    writeLines(lines, file)
+    file
+  }
+  expect_error(
+    .named_fixture_commit(pin(c("# comment", "")), "reports/tests/fixtures"),
+    "no commit named in reports/tests/fixtures/neoipcr-commit", fixed = TRUE)
+  expect_error(
+    .named_fixture_commit(pin("   "), "reports/tests/fixtures"),
+    "no commit named in reports/tests/fixtures/neoipcr-commit", fixed = TRUE)
+})
+
+test_that("the pointer reader counts an indented comment as a comment, not a commit", {
+  temp <- tempfile(pattern = "pin-")
+  dir.create(temp)
+  on.exit(unlink(temp, recursive = TRUE))
+  pin <- function(lines) {
+    file <- file.path(temp, "neoipcr-commit")
+    writeLines(lines, file)
+    file
+  }
+  expect_identical(
+    .named_fixture_commit(pin(c("# header", "  # indented note",
+                                "aaaaaaaaaaaaaaaa", "")),
+                          "reports/tests/fixtures"),
+    "aaaaaaaaaaaaaaaa")
+})

@@ -1017,7 +1017,12 @@ jobs:
               shell: bash
               run: |
                 set -euo pipefail
-                neoipcr_commit="$(grep -v '^#' reports/tests/fixtures/neoipcr-commit | tr -d '[:space:]')"
+                # The pointer file is read by the guard the fixture generators
+                # share, not by a second copy of the rule: a file not naming
+                # exactly one commit is refused before it is used, with a
+                # message naming the file, and CI cannot drift from the rule
+                # the generators enforce because CI runs that rule's code.
+                neoipcr_commit="$(Rscript -e 'source("reports/tests/tools/fixture-commit-check.R"); cat(.named_fixture_commit("reports/tests/fixtures/neoipcr-commit", "reports/tests/fixtures"))')"
                 git clone --filter=blob:none https://github.com/NeoIPC/neoipcr /tmp/neoipcr-src
                 git -C /tmp/neoipcr-src checkout -q "$neoipcr_commit"
                 lib="$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"

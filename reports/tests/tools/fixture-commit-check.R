@@ -5,9 +5,11 @@
 # reports-test step (which installs that same commit) build against one tree and
 # cannot drift from it. A checkout that merely carries the commit passes a fetch
 # check yet builds from a different one, older or newer. The generators source
-# this by path; it defines one function and runs nothing.
+# this by path; it defines two functions and runs nothing. The CI reports-test
+# step sources it too and reads the pointer file by `.named_fixture_commit()`,
+# so the step enforces this reader's own rule instead of a second copy of it.
 
-require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
+.named_fixture_commit <- function(pointer_file, fix_dir) {
   pointer_lines <- trimws(readLines(pointer_file))
   # Indexing [1] of an empty selection yields NA_character_, and nzchar(NA) is
   # TRUE, so the count is checked before the element is taken. A file naming
@@ -21,7 +23,11 @@ require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
     stop(length(named), " commits named in ", fix_dir,
          "/neoipcr-commit; the file names exactly one.")
   }
-  fixture_commit <- named[1]
+  named[1]
+}
+
+require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
+  fixture_commit <- .named_fixture_commit(pointer_file, fix_dir)
   git <- function(args) {
     # The return value carries stdout only. `stderr = ""` sends git's stderr to R's
     # error stream rather than into `out`, so a stray advisory (an unsafe-directory
