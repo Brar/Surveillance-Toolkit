@@ -1,13 +1,23 @@
 # The Partner Report's outlier-grouping registry must name exactly the rows the
-# engine writes for three tables that are keyed by a flat metric identity: the
-# resistance-test rate table, the agent-detection table by infection type, and
-# the secondary-BSI rate table. A metric the registry names but the engine
-# never writes is dead — its outlier text drops from the report without a word;
-# a row the engine writes but the registry omits goes untexted. Like
-# test-registry-resolves.R, this takes the registry from the report's own setup
-# source, never a copy kept here, and the engine's row sets from its own row
-# definitions; the report's test suite is hermetic and holds the engine's row
-# structure as fixtures rather than running it.
+# report groups and writes outlier texts for, three tables keyed by a flat metric
+# identity: the resistance-test rate table, the agent-detection table by
+# infection type, and the secondary-BSI rate table. A metric the registry names
+# but no rendered format writes is dead — group_outliers() keeps only metrics
+# present in the
+# state map, so its outlier text drops without a word; a row a format writes but
+# the registry omits leaves its outliers to the generic fallback. The report
+# renders a stored dataset no matter how far compatibility moves on, so a slot's
+# rows are the union over every format the report renders, taken from the suite's
+# own format fixtures — the per-infection-type slot from fixture_detection_own()
+# and fixture_detection_old(), the secondary-BSI slot from fixture_secbsi_own()
+# and fixture_secbsi_old() — not a hand-kept copy that a neoipcr change would
+# leave stale. The per-infection-type union adds NEC only through the pre-engine
+# stored format, and drops the pooled "all" row group_outliers() removes itself.
+# The resistance-test table has no format fixture, so its rows stay a labelled
+# copy of the seven of neoipcr's get_resistance_test_rate_table(), which the
+# report's own resistance-test table chunk lists. Like test-registry-resolves.R,
+# the registry is read from the report's own setup source, never a copy kept
+# here; the suite is hermetic and never loads neoipcr.
 
 setup_exprs <- as.list(parse(knitr::purl(
   normalizePath("../../Partner-Report/_setup.qmd"),
@@ -22,12 +32,11 @@ grab_rhs <- function(name) {
   hits[[1]][[3]]
 }
 
-# The registry, evaluated with the interpret functions stubbed; only the metric
-# vectors matter here.
+# The registry, evaluated with its free symbols stubbed (the interpret_*
+# functions); only the metric vectors matter here.
 og_expr <- grab_rhs("outlier_groupings")
 stub_env <- new.env()
-for (sym in unique(unlist(regmatches(
-    deparse(og_expr), gregexpr("interpret_[a-z0-9_]+", deparse(og_expr))))))
+for (sym in all.vars(og_expr))
   assign(sym, function(...) NULL, envir = stub_env)
 og <- eval(og_expr, stub_env)
 
@@ -38,51 +47,55 @@ slot_metrics <- function(slot) {
   unlist(lapply(og[[slot]], `[[`, "metrics"), use.names = FALSE)
 }
 
-# The engine's row identities for the three tables, from neoipcr's own row
-# definitions. The resistance-test table is keyed by the categories in
-# `resistance_test_rows` (the five, with an `if_3gcr` variant of `car` and an
-# `if_3gcr&car` variant of `cor`), which the report flattens to `abr:cond`; its
-# own table chunk lists the same seven rows. The agent-detection table by
-# infection type is keyed by `testing_infection_types` (bsi, hap, ssi — no NEC,
-# which records no primary infectious agent). The secondary-BSI table is keyed by
-# the infections a secondary BSI is followed up from, the set its getter
-# documents as "the share of the NECs, pneumonias, or SSIs followed up for a
-# secondary BSI" (nec, hap, ssi).
-engine_resistance_rows <- local({
+# The rows the report groups, read from the suite's format fixtures: the row
+# identifiers of the fixture tables over every format, unioned. A fixture's
+# identifier column is the column the report keys the table by.
+fixture_rows <- function(id_col, ...) {
+  unique(unlist(lapply(list(...), function(tbl) as.character(tbl[[id_col]]))))
+}
+# The "all" pooled row of the pre-engine per-infection-type format is removed by
+# group_outliers() itself (_setup.qmd), so it is not a registry metric.
+detection_rows <- setdiff(
+  fixture_rows("inf", fixture_detection_own(), fixture_detection_old()), "all")
+secbsi_rows <- fixture_rows(
+  "event_type_key", fixture_secbsi_own(), fixture_secbsi_old())
+
+# The resistance-test table has no format fixture in the suite, so its rows stay
+# a copy of the seven get_resistance_test_rate_table() writes: the five resistance
+# categories with an `if_3gcr` variant of `car` and an `if_3gcr&car` variant of
+# `cor`, the rows the report's own resistance-test table chunk lists.
+resistance_rows <- local({
   abr <- c("3gcr", "car", "car", "cor", "cor", "mrsa", "vre")
   cond <- c("routine", "routine", "if_3gcr", "routine", "if_3gcr&car",
             "routine", "routine")
   paste0(abr, ":", cond)
 })
-engine_inf_type_rows <- c("bsi", "hap", "ssi")
-engine_secondary_bsi_rows <- c("nec", "hap", "ssi")
 
 test_that("the resistance-test registry names exactly the rows the engine writes", {
-  named <- slot_metrics("resistance_test_rate_table")
-  # A metric no resistance-test row carries (a wrong category, or an `if_3gcr`
-  # on a category the engine gives no such variant for) drops its text silently;
-  # a row the engine writes but the registry omits leaves that row's outliers
-  # ungrouped. Both directions are checked.
-  expect_setequal(named, engine_resistance_rows)
+  # A metric no resistance-test row carries drops its text silently; a row the
+  # engine writes but the registry omits leaves that row's outliers ungrouped.
+  # Both directions are checked.
+  expect_setequal(slot_metrics("resistance_test_rate_table"), resistance_rows)
 })
 
-test_that("the agent-detection-by-infection-type registry names the testing types", {
-  named <- slot_metrics("infectious_agent_detection_rate_per_inf_type_table")
-  # NEC records no primary infectious agent, so the engine writes no NEC row
-  # here; a registry `nec` is dead and no real row is omitted without it.
-  expect_setequal(named, engine_inf_type_rows)
+test_that("the agent-detection-by-infection-type registry names every rendered format's rows", {
+  # The union of the engine format and the pre-engine stored format: NEC is a
+  # real row of a dataset stored before the engine arrived (the old fixture),
+  # and dropping it would leave an NEC outlier to the generic fallback.
+  # NEOIPC-PERMANENT(dataset-format): the registry must keep naming "nec".
+  expect_setequal(
+    slot_metrics("infectious_agent_detection_rate_per_inf_type_table"),
+    detection_rows)
 })
 
 test_that("the secondary-BSI registry names the rows the engine follows up", {
-  named <- slot_metrics("secondary_bsi_rate_table")
-  # NEC is a real secondary-BSI row (a secondary BSI followed up from an NEC),
-  # unlike in the agent-detection table, where it has no row to name.
-  expect_setequal(named, engine_secondary_bsi_rows)
+  expect_setequal(slot_metrics("secondary_bsi_rate_table"), secbsi_rows)
 })
 
 test_that("each table's registry has at least one named metric", {
   # Guards the extraction from degrading to nothing: a slot whose metrics all
-  # vanish would satisfy the setequal above only if the engine wrote no rows.
+  # vanish would satisfy the setequal above only if the format fixtures wrote no
+  # rows.
   expect_gt(length(slot_metrics("resistance_test_rate_table")), 0L)
   expect_gt(length(slot_metrics("infectious_agent_detection_rate_per_inf_type_table")), 0L)
   expect_gt(length(slot_metrics("secondary_bsi_rate_table")), 0L)
