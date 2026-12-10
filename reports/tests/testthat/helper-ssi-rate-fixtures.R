@@ -18,9 +18,7 @@
 # while `neoipcr-commit` beside this directory stands at 67's head — a pin
 # that names no commit these fixtures came from. The render tests read the
 # literals and call no engine function, so they pass at any pin; the getter
-# matters where the literals are captured, not where they are read. The pin
-# and the fixtures meet again when the pin moves to 67's head after that
-# takes in `main` with 81, and the fixtures are regenerated there. The two
+# matters where the literals are captured, not where they are read. The two
 # benchmark shapes below are not join output: `get_benchmark_data()` carries
 # no case for this table even in 81's head, so they apply the engine's
 # suffixing convention by hand — the keys `row_kind`, `level`, and

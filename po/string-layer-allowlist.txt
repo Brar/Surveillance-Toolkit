@@ -31,10 +31,11 @@ common:tbl-infectious-agent-detection-rate.sparse_units
 common:tbl-secondary-bsi-rates.followup_share_units
 
 # The §13.9.2 group names and the surgical-procedure table's category
-# labels: "Abdominal surgery" and "Neurosurgery" stand in both blocks with
-# the same text while the surgery tables still read their categories from
-# their own block; the surgery tables' rebuild retires those labels, and
-# until then either block's wording can change on its own.
+# labels: the surgical-procedure table's category labels match two
+# procedure-group names, "Abdominal surgery" and "Neurosurgery" standing in
+# both blocks with the same text. They stay separate keys so either block's
+# wording can change on its own; while both values read the same text, po4a
+# gives the two keys the one catalogue entry.
 common:procedure_groups.abdominal_surgery
 common:tbl-surgical-procedure-rates.abdominal_surgery
 common:procedure_groups.neurosurgery
