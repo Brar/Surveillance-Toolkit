@@ -15,11 +15,14 @@
 #
 # The literals were captured on a local build of neoipcr that merges the heads
 # of pull requests 67 and 81: `get_ssi_rate_table()` stands in 81's head,
-# while `neoipcr-commit` beside this directory stands at 67's head. The CI
-# installs the package at the pin, does not find the getter there, and these
-# render tests fail in CI — that failure says the pin predates this table.
-# The two benchmark shapes below are not join output: `get_benchmark_data()`
-# carries no case for this table even in 81's head, so they apply the engine's
+# while `neoipcr-commit` beside this directory stands at 67's head — a pin
+# that names no commit these fixtures came from. The render tests read the
+# literals and call no engine function, so they pass at any pin; the getter
+# matters where the literals are captured, not where they are read. The pin
+# and the fixtures meet again when the pin moves to 67's head after that
+# takes in `main` with 81, and the fixtures are regenerated there. The two
+# benchmark shapes below are not join output: `get_benchmark_data()` carries
+# no case for this table even in 81's head, so they apply the engine's
 # suffixing convention by hand — the keys `row_kind`, `level`, and
 # `parent_group` stay bare, every measure takes the dataset's suffix, and the
 # two tables join on the keys. To regenerate, check out neoipcr at a commit
@@ -28,9 +31,9 @@
 # builders are testthat helpers, so a test file has to run inside the package,
 # not a bare script — replace the literals with `dput()` of the tables, and
 # rewrite `neoipcr-commit` to that commit in the same commit, as the pin file
-# directs. Never shape a fixture by hand: the table files read exactly what
-# the engine builds, and a hand-built shape hides a rename the tables would
-# trip on.
+# directs. The rule against shaping a fixture by hand holds for what the
+# engine builds: the table files read exactly what the engine builds, and a
+# hand-built shape hides a rename the tables would trip on.
 
 fixture_ssi_rate_reference <- function() {
   structure(list(row_kind = c("overall", "depth", "depth", "depth",
