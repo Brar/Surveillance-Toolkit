@@ -253,26 +253,40 @@ if (has_data) {
         cells_row_groups()))
 
   # The intervals splice onto their cells; the operations print bare (no
-  # operation interval columns reach the table).
+  # operation interval columns reach the table). An interval splices only
+  # where both of its bounds stand: the engine leaves a bound it cannot take
+  # `NA` with its open flag set (the reference's zero-share rows carry a
+  # pooled figure of `0.0` with no interval at all), and a pattern merged over
+  # an open bound would print the substitution text inside the parentheses.
   if (include_rate_ci && "ci_lower_share" %in% colnames(tbl$`_data`))
     tbl <- tbl |> gt::cols_merge(
       columns = c(pooled, ci_lower_share, ci_upper_share),
-      pattern = ci_pattern, rows = !is.na(tbl_data$pooled))
+      pattern = ci_pattern,
+      rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower_share) &
+        !is.na(tbl_data$ci_upper_share))
   if (has_reference && include_pooled_ci &&
       "ci_lower_pooled_ref" %in% colnames(tbl$`_data`))
     tbl <- tbl |> gt::cols_merge(
       columns = c(pooled_ref, ci_lower_pooled_ref, ci_upper_pooled_ref),
-      pattern = ci_pattern, rows = !is.na(tbl_data$pooled_ref))
+      pattern = ci_pattern,
+      rows = !is.na(tbl_data$pooled_ref) &
+        !is.na(tbl_data$ci_lower_pooled_ref) &
+        !is.na(tbl_data$ci_upper_pooled_ref))
   if (has_reference && include_quartile_ci &&
       "q1_ci_lower_ref" %in% colnames(tbl$`_data`)) {
-    has_qi <- !is.na(tbl$`_data`[["q1_ci_lower_ref"]])
+    has_ci <- function(lower, upper) {
+      !is.na(tbl$`_data`[[lower]]) & !is.na(tbl$`_data`[[upper]])
+    }
     tbl <- tbl |>
       gt::cols_merge(columns = c(q1, q1_ci_lower_ref, q1_ci_upper_ref),
-                     pattern = ci_pattern, rows = has_qi) |>
+                     pattern = ci_pattern,
+                     rows = has_ci("q1_ci_lower_ref", "q1_ci_upper_ref")) |>
       gt::cols_merge(columns = c(q2, q2_ci_lower_ref, q2_ci_upper_ref),
-                     pattern = ci_pattern, rows = has_qi) |>
+                     pattern = ci_pattern,
+                     rows = has_ci("q2_ci_lower_ref", "q2_ci_upper_ref")) |>
       gt::cols_merge(columns = c(q3, q3_ci_lower_ref, q3_ci_upper_ref),
-                     pattern = ci_pattern, rows = has_qi)
+                     pattern = ci_pattern,
+                     rows = has_ci("q3_ci_lower_ref", "q3_ci_upper_ref"))
   }
 
   # Footnotes: the shared definition and counting footnotes, the two "No."
@@ -363,7 +377,10 @@ if (has_data) {
   # measure is projected onto those names and classified, once per measure.
   # A department-only join carries no reference columns at all; the renames take
   # only the columns the join actually carries, and the classification of a
-  # measure without reference quartiles answers empty.
+  # measure without reference quartiles answers empty. The overall row leaves
+  # the classification: the notes name procedure groups, and the overall row
+  # aggregates over them, so a departure of the whole stays a table observation
+  # rather than becoming a group the note misnames.
   share_rename <- c(
     pooled_own = "pooled_share_own",
     ci_lower_own = "ci_lower_share_own",
@@ -385,6 +402,7 @@ if (has_data) {
     q3_ref = "q3_operations_ref")
   surgery_share_map <- classify_metrics(
     surgery_data |>
+      dplyr::filter(.data$pro_cat != "overall") |>
       dplyr::rename(!!!share_rename[share_rename %in% names(surgery_data)]) |>
       dplyr::select("pro_cat", tidyselect::any_of(c(
         "pooled_own", "ci_lower_own", "ci_upper_own",
@@ -396,6 +414,7 @@ if (has_data) {
     identifier_col = "pro_cat")
   surgery_operations_map <- classify_metrics(
     surgery_data |>
+      dplyr::filter(.data$pro_cat != "overall") |>
       dplyr::rename(!!!operations_rename[operations_rename %in%
                                            names(surgery_data)]) |>
       dplyr::select("pro_cat", tidyselect::any_of(c(

@@ -25,7 +25,7 @@ test_that("the Reference setup reads the surgery counts from the dataset's count
     # A dataset stored with the two-measure surgery table: the slot carries
     # the table the report renders, and the count slots stand beside it.
     reference_data <<- modifyList(base, list(
-      surgery_rate_table = fixture_surgery_rate_table_ref()))
+      surgery_rate_table = surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table))
     setup_definition("Reference-Report", "ia_agent_table")
     setup_definition("Reference-Report", "ref_counts")
     expect_identical(ref_counts$n_surgical_procedures, 42L)

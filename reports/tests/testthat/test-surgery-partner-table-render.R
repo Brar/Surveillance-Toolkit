@@ -1,11 +1,15 @@
 # Pins the Partner surgery table as it renders from the joined two-measure
-# benchmark shape neoipcr's `get_benchmark_data()` returns
-# (`helper-surgery-fixtures.R`): the department's own count and pooled figure of
-# each measure under "Your data", the reference's pooled figure and quartiles
-# under "Reference data", both under the measure's spanner, the share carrying
-# its intervals while the operations print bare, the per-measure outlier notes
-# each naming their own departing groups, the department-only join without any
-# reference block, and the no-data note where the dataset carries no slot.
+# benchmark tables the generator stores in `reports/tests/fixtures/surgery-tables.rds`:
+# the department's own count and pooled figure of each measure under "Your
+# data", the reference's pooled figure and quartiles under "Reference data",
+# both under the measure's spanner, the share carrying its intervals while the
+# operations print bare, the sparse notes under each measure's own count, the
+# department-only join without any reference block, and the no-data note where
+# the dataset carries no slot. The outlier notes are pinned in their own tests
+# on the scenarios the generator designed for them: the share scenario carries
+# share outliers above and below the reference range, the operations scenario
+# reference operations quartiles with outliers above and below on both
+# measures, so a note joining two names and one joining three to four occur.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -43,17 +47,19 @@ render_partner_case <- function(ci, table) {
 }
 
 test_that("the Partner surgery table renders both measures with the reference
-           beside them and names each measure's outliers on its own", {
+           beside them and finds no outlier in a department within range", {
   case <- render_partner_case("all",
-                              fixture_surgery_rate_table_partner_benchmark())
+                              surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table)
   tbl <- case$tbl
 
-  # The six rows in the engine's fixed factor order, under the shared group
+  # The nine rows in the engine's fixed factor order, under the shared group
   # labels and the table block's overall label.
   expect_equal(as.character(tbl$`_data`$pro_cat),
                c("Overall", "Neurosurgery", "Cardiac and great-vessel surgery",
-                 "Abdominal surgery", "Inguinal and umbilical hernia repair",
-                 "Head, neck, and upper airway surgery"))
+                 "Non-cardiac thoracic surgery", "Abdominal surgery",
+                 "Abdominal wall surgery", "Inguinal and umbilical hernia repair",
+                 "Head, neck, and upper airway surgery",
+                 "Skin, soft tissue, perineal, and urogenital surgery"))
 
   # Per measure: the department's No. and Pooled under "Your data", the
   # reference's Pooled and quartiles under "Reference data".
@@ -96,29 +102,27 @@ test_that("the Partner surgery table renders both measures with the reference
                  "q2_ref_operations", "q3_ref_operations"))
 
   # Each measure's "No." is its own Counted: the patients operated on, then the
-  # procedures; the head-and-neck row over no patients still counts zero.
+  # procedures. The department has two patients operated and three procedures,
+  # both in neurosurgery and hernia repair — the procedures split two and one.
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 1L)),
-               c("60", "6", "5", "48", "61", "0"))
+               c("2", "2", "0", "0", "0", "0", "1", "0", "0"))
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
-               c("120", "6", "9", "100", "80", "0"))
+               c("3", "2", "0", "0", "0", "0", "1", "0", "0"))
 
   # The department's share carries its interval; the reference's pooled share
-  # and its quartiles carry theirs; the operations print bare throughout, own
-  # and reference alike. A row of each side is pinned per column so no column
-  # or row permutation passes.
+  # carries its own where it stands, and the operations print bare throughout,
+  # own and reference alike. A row of each side is pinned per column so no
+  # column or row permutation passes.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
-               "12.0 (10.4–13.8)")
+               "33.3 (4.3–77.7)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
-               "13.0 (12.0–14.0)")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),
-               "10.0 (9.0–12.0)")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[5]),
-               "35.0 (30.0–42.0)")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "2.0")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "2.2")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[1]), "1.5")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[5]), "1.4")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[5]), "1.3")
+               "31.0 (14.7–51.6)")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]), "16.7")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[7]), "16.7")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]), "50.0")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "1.5")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "1.0")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[1]), "—")
   bare <- unlist(list(
     body_cells(tbl, header_en$pooled, nth = 3L),
     body_cells(tbl, header_en$pooled, nth = 4L),
@@ -126,25 +130,32 @@ test_that("the Partner surgery table renders both measures with the reference
     body_cells(tbl, header_en$q3, nth = 2L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
 
-  # The department's share over no patients stands em-dashed beside the
-  # reference's real quartiles of the same row.
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[6]), "—")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[6]), "—")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[6]), "1.7")
+  # A zero share splices nothing the reference does not have: the department's
+  # zero row carries its own interval, while the reference's zero pooled figure
+  # prints bare because its confidence bounds are absent — merging a figure
+  # into an interval whose bounds are absent would print substituted dashes
+  # between the parentheses. The reference's own quartiles stand bare where the
+  # display test hid them.
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[3]),
+               "0.0 (0.0–45.9)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[3]), "0.0")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[7]),
+               "21.4 (4.8–50.4)")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[3]), "—")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[3]), "—")
 
   # The sparse note under each measure's own count where the engine's flag
-  # marks it, that measure's own variant: the share's row with the interval
-  # sentence (the design effect on the cardiac row pulls its effective
-  # denominator under the threshold), the operations' rows with the bare one
-  # (neurosurgery's and cardiac's own counts stand under it). The head-and-neck
-  # row is flagged too, but prints no figure of its own to mark.
+  # marks a non-missing figure: the share's note with the interval sentence
+  # stands on all nine rows, since the six-patient denominator flags every
+  # share the table prints, the operations' bare note on the three rows that
+  # print a figure of their own.
   share_sparse <- cell_footnotes(tbl, "count_share")
   ops_sparse <- cell_footnotes(tbl, "count_operations")
-  expect_setequal(names(share_sparse), "3")
+  expect_setequal(names(share_sparse), as.character(1:9))
   expect_true(all(share_sparse == paste0(
     "Fewer than 16 events; interpret rate and confidence interval ",
     "with caution.")))
-  expect_setequal(names(ops_sparse), c("2", "3"))
+  expect_setequal(names(ops_sparse), c("1", "2", "7"))
   expect_true(all(ops_sparse ==
     "Fewer than 16 events; interpret rate with caution."))
 
@@ -175,25 +186,17 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_match(notes, "Each procedure counts once, by all its codes",
                fixed = TRUE)
 
-  # One note per departing measure, each naming its own groups: the share above
-  # the reference range in the hernia repair, the operations below it in
-  # neurosurgery — each measure read against its own reference measure, so
-  # neither note names a group the other measure departs in.
+  # The department sits inside the reference's share range on both measures, so
+  # the interpretation runs — the reference is there to read — and no note
+  # stands.
   expect_identical(case$check, TRUE)
-  expect_length(case$outlier_texts, 2L)
-  expect_match(case$outlier_texts[1],
-               paste0("The share of patients operated on is above the ",
-                      "reference range in Inguinal and umbilical hernia ",
-                      "repair."), fixed = TRUE)
-  expect_match(case$outlier_texts[2],
-               paste0("Operations per patient operated on are below the ",
-                      "reference range in Neurosurgery."), fixed = TRUE)
+  expect_length(case$outlier_texts, 0L)
 })
 
 test_that("the Partner surgery table drops the intervals the configuration
            leaves out", {
   case <- render_partner_case("none",
-                              fixture_surgery_rate_table_partner_benchmark())
+                              surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table)
   tbl <- case$tbl
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled, header_en$pooled,
@@ -205,21 +208,20 @@ test_that("the Partner surgery table drops the intervals the configuration
     body_cells(tbl, header_en$pooled, nth = 2L),
     body_cells(tbl, header_en$q1, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "12.0")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[5]), "35.0")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "33.3")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[7]), "41.7")
   # The share's sparse note takes the no-interval variant once its interval
   # leaves the table.
   share_sparse <- cell_footnotes(tbl, "count_share")
-  expect_setequal(names(share_sparse), "3")
+  expect_setequal(names(share_sparse), as.character(1:9))
   expect_true(all(share_sparse ==
     "Fewer than 16 events; interpret rate with caution."))
 })
 
 test_that("the Partner surgery table renders the department-only join without
            any reference block or outlier note", {
-  own_only <- fixture_surgery_rate_table_partner_benchmark() |>
-    dplyr::select(-tidyselect::ends_with("_ref"))
-  case <- render_partner_case("all", own_only)
+  case <- render_partner_case("all",
+                              surgery_engine_fixtures$benchmark$without_reference$surgery_rate_table)
   tbl <- case$tbl
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled,
@@ -229,7 +231,8 @@ test_that("the Partner surgery table renders the department-only join without
                c("Patients operated on (%)", "Operations per patient operated on"))
   expect_equal(sm[["Patients operated on (%)"]], c("count_share", "pooled"))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
-               "12.0 (10.4–13.8)")
+               "33.3 (4.3–77.7)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]), "1.5")
   expect_length(case$outlier_texts, 0L)
   expect_identical(case$check, FALSE)
 })
@@ -325,28 +328,74 @@ test_that("join_group_names joins the names with the string layer's own
                    "Allogeneic transplant, Cardiac surgery sowie Neurosurgery")
 })
 
-test_that("one outlier note names its departing groups joined by the string
-           layer's conjunction", {
-  before <- ls(globalenv())
-  on.exit({
-    added <- setdiff(ls(globalenv()), before)
-    if (length(added) > 0L) rm(list = added, envir = globalenv())
-  })
-  install_render_setup("Partner-Report", "all")
-  fixture <- fixture_surgery_rate_table_partner_benchmark()
-  # Stand the abdominal row above the reference's share quartile beside the
-  # hernia-repair row, so the one share note names both groups. English
-  # reads "A and B" either way the pair is joined; what this test pins is
-  # that the chunk's join runs through `join_group_names`, whose two-name
-  # branch is the resource — the unit test above carries the translated
-  # layer that decides the conjunction.
-  abdominal <- fixture$pro_cat == "abdominal_surgery"
-  fixture$pooled_share_own[abdominal] <- 45.0
-  case <- render_partner_case("all", fixture)
+test_that("the share outlier notes join their groups with the string layer's
+           conjunction", {
+  # The share scenario's department departs from the reference on the share
+  # alone: above the range in abdominal wall surgery and hernia repair, a pair
+  # joined by the conjunction resource, and below it in three groups, a list
+  # the English layer's serial-comma pattern joins. No group shows the
+  # reference's operations quartiles in this scenario, so no operations note
+  # can stand.
+  case <- render_partner_case(
+    "all",
+    surgery_engine_fixtures$benchmark$with_share_outliers$surgery_rate_table)
+  expect_identical(case$check, TRUE)
   expect_length(case$outlier_texts, 2L)
-  expect_match(case$outlier_texts[1],
-               paste0(sR$procedure_groups$abdominal_surgery,
-                      sR$headerList$and,
-                      sR$procedure_groups$inguinal_umbilical_hernia_repair),
-               fixed = TRUE)
+  expect_match(case$outlier_texts[1], paste0(
+    "The share of patients operated on is above the reference range in ",
+    "Abdominal wall surgery and Inguinal and umbilical hernia repair. ",
+    "This may reflect a higher-acuity case mix or a surgical referral ",
+    "centre profile."), fixed = TRUE)
+  expect_match(case$outlier_texts[2], paste0(
+    "The share of patients operated on is below the reference range in ",
+    "Cardiac and great-vessel surgery, Head, neck, and upper airway ",
+    "surgery, and Skin, soft tissue, perineal, and urogenital surgery. ",
+    "This may reflect patients transferred elsewhere for surgery."),
+    fixed = TRUE)
+  expect_false(any(grepl("Operations per patient", case$outlier_texts,
+                         fixed = TRUE)))
+})
+
+test_that("the operations outlier notes carry their own departing groups and
+           the overall row never joins one", {
+  # The operations scenario's department departs on both measures: every one
+  # of its four procedure groups with patients sits below the reference's
+  # share range — a four-name list — while its operations stand above it in
+  # abdominal wall surgery and hernia repair and below it in cardiac and
+  # head-and-neck surgery. The department's overall share is below the
+  # reference range too, but the overall row is no procedure group, so the
+  # notes name four groups without it.
+  case <- render_partner_case(
+    "all",
+    surgery_engine_fixtures$benchmark$with_operations_outliers$surgery_rate_table)
+  expect_length(case$outlier_texts, 3L)
+  expect_match(case$outlier_texts[1], paste0(
+    "The share of patients operated on is below the reference range in ",
+    "Cardiac and great-vessel surgery, Abdominal wall surgery, Inguinal and ",
+    "umbilical hernia repair, and Head, neck, and upper airway surgery. ",
+    "This may reflect patients transferred elsewhere for surgery."),
+    fixed = TRUE)
+  expect_match(case$outlier_texts[2], paste0(
+    "Operations per patient operated on are above the reference range in ",
+    "Abdominal wall surgery and Inguinal and umbilical hernia repair. ",
+    "This may reflect complex cases or staged and repeated procedures."),
+    fixed = TRUE)
+  expect_match(case$outlier_texts[3], paste0(
+    "Operations per patient operated on are below the reference range in ",
+    "Cardiac and great-vessel surgery and Head, neck, and upper airway ",
+    "surgery. This may reflect fewer staged or repeated procedures."),
+    fixed = TRUE)
+  expect_false(any(grepl("Overall", case$outlier_texts, fixed = TRUE)))
+
+  # The reference's operations quartiles stand bare in the groups this
+  # scenario displays them in, uniform at three operations per patient
+  # operated on; the operations measure prints no intervals.
+  tbl <- case$tbl
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "3.0")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.0")
+  ops_quartiles <- unlist(list(
+    body_cells(tbl, header_en$q1, nth = 2L),
+    body_cells(tbl, header_en$q2, nth = 2L),
+    body_cells(tbl, header_en$q3, nth = 2L)))
+  expect_false(any(grepl("(", ops_quartiles, fixed = TRUE)))
 })

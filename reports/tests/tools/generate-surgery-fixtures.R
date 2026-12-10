@@ -34,6 +34,32 @@
 #      for the rows that show none.
 #   5. benchmark.without_reference — the department dataset benchmarked alone,
 #      its table carrying no reference side at all.
+#   6. benchmark.with_share_outliers — the reference dataset of six departments
+#      of twelve infants, every infant operated on and the procedures filling
+#      the five procedure groups the department also touches (hernia, abdominal
+#      wall, head-neck, cardiac and skin groups) with per-department shares
+#      their group rows' quartiles show, benchmarked against two departments of
+#      eight infants whose procedures fill the hernia and wall groups and, in
+#      one of them, one head-neck procedure. Its own share lies above the third quartile of
+#      the hernia and wall groups, stands below the first in the head-neck
+#      group, and is zero in the cardiac and skin groups: the share outlier
+#      notes each name two and
+#      three groups, so the two-name and three-name joins render from pipeline
+#      data. No group row reaches five departments operating on five infants in
+#      it, so no group shows operations quartiles and the operations notes stay
+#      empty.
+#   7. benchmark.with_operations_outliers — the reference dataset of six
+#      departments of eighteen infants, seventeen of them operated on and each
+#      group's fifteen procedures leaving five operated infants per group:
+#      every department pools three procedures per operated infant in each, so
+#      every group shows its operations quartiles, all of them 3.0. Its
+#      benchmark partner, the department dataset of two departments of eight
+#      infants, operates one infant per department on eight procedures of the
+#      hernia group — eight per patient operated on — and two on eight of the
+#      wall group — four — both above the third quartile, and one infant on one
+#      procedure of the head-neck and of the cardiac group each, one procedure
+#      per operated infant, below the first: both operations outlier notes
+#      render, each naming two groups.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -202,8 +228,84 @@ cat("Joining the benchmarks\n")
 bnch_with <- get_benchmark_data(own = own_ds, ref = ref_mixed_ds)
 bnch_without <- get_benchmark_data(own = own_ds)
 
+# The outlier scenarios, as imports only the fixture builders assemble. The procedure codes stand for the groups they classify into:
+# hernia PAM.MK.AA, abdominal wall PAL.MK.AA, head-neck KAA.AD.AA, cardiac
+# HBB.JD.AA and skin LAB.LL.AA (R/calc-procedure-categories.R of the pinned
+# engine). The first patient of a department carries the department's surplus
+# procedures (see make_surgery_import), so a department's procedure counts per
+# group follow from where the codes sit in its import: the outlier scenarios
+# put a patient's whole group block in the code vector first.
+cat("Calculating the share-outlier datasets\n")
+# The two department shapes alternate so every group's per-department share
+# differs across departments but the skin group's, which stands uniform at two
+# of twelve; a uniform group still shows its quartiles here, its pooled share
+# of 16.7 clearing the display test.
+dept_share_a <- c(rep("PAM.MK.AA", 3L), rep("PAL.MK.AA", 3L),
+                  rep("KAA.AD.AA", 2L), rep("HBB.JD.AA", 2L),
+                  rep("LAB.LL.AA", 2L))
+dept_share_b <- c(rep("PAM.MK.AA", 2L), rep("PAL.MK.AA", 2L),
+                  rep("KAA.AD.AA", 3L), rep("HBB.JD.AA", 3L),
+                  rep("LAB.LL.AA", 2L))
+ref_share_ds <- calculate_reference_data(
+  make_surgery_import(
+    dept_pats = rep(12L, 6L),
+    dept_operated = rep(12L, 6L),
+    dept_ops = rep(12L, 6L),
+    op_codes = unlist(rep(list(c(dept_share_a, dept_share_b)), 3L))),
+  use_cache = FALSE)
+own_share_ds <- calculate_department_data(
+  make_surgery_import(
+    dept_pats = c(8L, 8L),
+    dept_operated = c(8L, 8L),
+    dept_ops = c(8L, 8L),
+    # The first department also runs one head-neck procedure, so the own share
+    # of that group is a true sub-quartile figure (below_q1) rather than zero;
+    # the cardiac and skin groups stay at zero. The below note then names three
+    # groups spanning both sub-states the note covers.
+    op_codes = c(rep("PAM.MK.AA", 5L), rep("PAL.MK.AA", 2L), "KAA.AD.AA",
+                 rep("PAM.MK.AA", 5L), rep("PAL.MK.AA", 3L))),
+  use_cache = FALSE)
+cat("Calculating the operations-outlier datasets\n")
+ref_ops_ds <- calculate_reference_data(
+  make_surgery_import(
+    dept_pats = rep(18L, 6L),
+    dept_operated = rep(17L, 6L),
+    dept_ops = rep(60L, 6L),
+    op_codes = rep(
+      c(rep("PAM.MK.AA", 11L), rep("PAL.MK.AA", 11L),
+        rep("KAA.AD.AA", 11L), rep("HBB.JD.AA", 11L),
+        rep("PAM.MK.AA", 4L), rep("PAL.MK.AA", 4L),
+        rep("KAA.AD.AA", 4L), rep("HBB.JD.AA", 4L)), 6L)),
+  use_cache = FALSE)
+own_ops_ds <- calculate_department_data(
+  make_surgery_import(
+    dept_pats = c(8L, 8L),
+    dept_operated = c(4L, 4L),
+    dept_ops = c(18L, 18L),
+    op_codes = rep(c(rep("PAM.MK.AA", 8L), rep("PAL.MK.AA", 8L),
+                     "KAA.AD.AA", "HBB.JD.AA"), 2L)),
+  use_cache = FALSE)
+cat("Joining the outlier benchmarks\n")
+bnch_share <- get_benchmark_data(own = own_share_ds, ref = ref_share_ds)
+bnch_ops <- get_benchmark_data(own = own_ops_ds, ref = ref_ops_ds)
+
 q_columns <- function(tbl, suffix = "") {
   grep(paste0("^q[123]_.*", suffix, "$"), names(tbl), value = TRUE)
+}
+
+# The quartile points and their interval limits, without the `_open_` flags
+# and the zero note: what stands or is NA as a figure.
+point_ci_columns <- function(tbl, suffix = "") {
+  grep(paste0("^q[123](_ci_(lower|upper))?_(share|operations)", suffix, "$"),
+       names(tbl), value = TRUE)
+}
+
+# The flags naming an open side of a quartile interval: FALSE where the limit
+# stands, TRUE where that side is open — and, on a row that shows no
+# quartiles, TRUE for all of them, the open sides of an unknown quartile.
+open_flag_columns <- function(tbl, suffix = "") {
+  grep(paste0("^q[123]_ci_(lower|upper)_open_(share|operations)", suffix, "$"),
+       names(tbl), value = TRUE)
 }
 
 # The quartile points of both measures, per row, of the reference editions and
@@ -234,6 +336,26 @@ report_quartiles("reference.mixed_quartiles", ref_mixed_tbl)
 report_quartiles("reference.no_quartiles", ref_none_tbl)
 report_quartiles("benchmark.with_reference", bnch_with$surgery_rate_table, "_ref")
 report_quartiles("benchmark.without_reference", bnch_without$surgery_rate_table)
+report_quartiles("benchmark.with_share_outliers", bnch_share$surgery_rate_table, "_ref")
+report_quartiles("benchmark.with_operations_outliers", bnch_ops$surgery_rate_table, "_ref")
+
+# The outlier sets as the Partner Report classifies them, over the procedure-
+# group rows only: the overall row is the aggregate over the groups, not one
+# the outlier notes name. Above: the own figure beyond the row's third
+# quartile; below: beneath the first, or zero where the quartiles stand.
+outlier_sets <- function(tbl, share) {
+  fam <- if (share) "share" else "operations"
+  own <- tbl[[paste0("pooled_", fam, "_own")]]
+  q1 <- tbl[[paste0("q1_", fam, "_ref")]]
+  q3 <- tbl[[paste0("q3_", fam, "_ref")]]
+  group <- as.character(tbl$pro_cat) != "overall"
+  list(
+    above = sort(as.character(
+      tbl$pro_cat[group & !is.na(q1) & !is.na(own) & own != 0 & own > q3])),
+    below = sort(as.character(
+      tbl$pro_cat[group & !is.na(q1) & !is.na(q3) & !is.na(own) &
+                    (own == 0 | own < q1)])))
+}
 
 # Confirm the fixture carries the states the chunks must survive before
 # writing, so an engine change that moves them fails here rather than as a
@@ -243,7 +365,11 @@ neuro <- "neurosurgery"
 h <- ref_mixed_tbl$pro_cat == hernia
 n <- ref_mixed_tbl$pro_cat == neuro
 mixed_q_cols <- q_columns(ref_mixed_tbl)
-mixed_ci_cols <- mixed_q_cols[grepl("_ci_", mixed_q_cols)]
+# The interval limits only: which of them stand is what this reports, and a
+# row's `_open_` flags stand as well whatever their values, so they must not
+# be swept into a check of standing limits.
+mixed_ci_cols <- grep("^q[123]_ci_(lower|upper)_(share|operations)$",
+                      mixed_q_cols, value = TRUE)
 cat("hernia interval limits standing: ",
     paste(mixed_ci_cols[!is.na(unlist(ref_mixed_tbl[h, mixed_ci_cols]))],
           collapse = ", "),
@@ -269,13 +395,15 @@ stopifnot(
   all(!is.na(unlist(ref_mixed_tbl[shown_rows, inner_ci_cols]))),
   all(is.na(unlist(ref_mixed_tbl[shown_rows,
                                  setdiff(mixed_ci_cols, inner_ci_cols)]))),
-  all(is.na(unlist(ref_mixed_tbl[n, mixed_q_cols]))),
+  all(is.na(unlist(ref_mixed_tbl[n, point_ci_columns(ref_mixed_tbl)]))),
+  all(unlist(ref_mixed_tbl[n, open_flag_columns(ref_mixed_tbl)])),
   # Scenario 3: the quartile-less reference shows no quartile of either
-  # family on any row, the quartile columns of the reference edition
-  # standing empty.
+  # family on any row, the quartile figures of the reference edition
+  # standing empty and every open side of them flagged.
   nrow(ref_none_tbl) == 9L,
   length(q_columns(ref_none_tbl)) > 0L,
-  all(is.na(unlist(ref_none_tbl[q_columns(ref_none_tbl)]))),
+  all(is.na(unlist(ref_none_tbl[point_ci_columns(ref_none_tbl)]))),
+  all(unlist(ref_none_tbl[open_flag_columns(ref_none_tbl)])),
   # Scenarios 4 and 5: the join with a reference carries both sides by
   # suffix and keeps the mixed state, the reference's inner limits among
   # it; the join without one carries no reference side.
@@ -289,6 +417,42 @@ stopifnot(
   identical(bnch_without$dataset_names, "own"),
   !any(grepl("_ref$", names(bnch_without$surgery_rate_table))))
 
+wall <- "abdominal_wall_surgery"
+head_neck <- "head_neck_upper_airway_surgery"
+cardiac <- "cardiac_great_vessel_surgery"
+skin <- "skin_soft_tissue_urogenital_surgery"
+share_scenario_sets <- list(
+  share = outlier_sets(bnch_share$surgery_rate_table, share = TRUE),
+  operations = outlier_sets(bnch_share$surgery_rate_table, share = FALSE))
+ops_scenario_sets <- list(
+  share = outlier_sets(bnch_ops$surgery_rate_table, share = TRUE),
+  operations = outlier_sets(bnch_ops$surgery_rate_table, share = FALSE))
+stopifnot(
+  # Scenario 6: the share outlier notes each name two groups above the third
+  # quartile and three below the first — one of the three a true sub-quartile
+  # figure, the two others zero — and the operations notes stay empty, no
+  # group reaching five departments operating on five infants in it.
+  identical(share_scenario_sets$share$above, sort(c(hernia, wall))),
+  identical(share_scenario_sets$share$below, sort(c(head_neck, cardiac, skin))),
+  length(share_scenario_sets$operations$above) == 0L,
+  length(share_scenario_sets$operations$below) == 0L,
+  # The own head-neck share is a true below-quartile figure, not a zero:
+  # the note's three names span both sub-states the below note covers.
+  bnch_share$surgery_rate_table$pooled_share_own[
+    bnch_share$surgery_rate_table$pro_cat == head_neck] > 0,
+  # Scenario 7: the four groups the own department operates in stand at
+  # exactly three procedures per operated infant in every reference
+  # department, so their operations quartiles show at 3.0; the own operations
+  # name two groups above the third quartile and two below the first. The
+  # share note of this join names four groups, all below, and none above.
+  all(bnch_ops$surgery_rate_table$q1_operations_ref[
+        as.character(bnch_ops$surgery_rate_table$pro_cat) %in%
+          c(hernia, wall, head_neck, cardiac)] == 3),
+  identical(ops_scenario_sets$operations$above, sort(c(hernia, wall))),
+  identical(ops_scenario_sets$operations$below, sort(c(head_neck, cardiac))),
+  length(ops_scenario_sets$share$above) == 0L,
+  identical(ops_scenario_sets$share$below, sort(c(hernia, wall, head_neck, cardiac))))
+
 fixtures <- list(
   department = list(
     operations_in_some_groups = own_ds),
@@ -297,7 +461,9 @@ fixtures <- list(
     no_quartiles = ref_none_ds),
   benchmark = list(
     with_reference = bnch_with,
-    without_reference = bnch_without))
+    without_reference = bnch_without,
+    with_share_outliers = bnch_share,
+    with_operations_outliers = bnch_ops))
 
 out_path <- file.path(test_dir, "fixtures", "surgery-tables.rds")
 saveRDS(fixtures, out_path, version = 2L)

@@ -183,13 +183,19 @@ if (is.null(sr_data)) {
     )
 
   # The share's pooled and quartile intervals splice onto their cells; the
-  # operations carry no interval columns, so their figures print bare.
+  # operations carry no interval columns, so their figures print bare. An
+  # interval splices only where both of its bounds stand: the engine leaves
+  # a bound it cannot take `NA` with its open flag set, and a pattern merged
+  # over such a bound would print the substitution text inside the
+  # parentheses ("0.0 (—–—)"). A row whose figures are entirely absent prints
+  # the em dash of `sub_missing` alone.
   if (include_pooled_ci && "ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |>
       gt::cols_merge(
         columns = c(pooled, ci_lower_share, ci_upper_share),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled))
+        rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower_share) &
+          !is.na(tbl_data$ci_upper_share))
   } else if ("ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(
       columns = tidyselect::any_of(c("ci_lower_share", "ci_upper_share")))
@@ -197,14 +203,22 @@ if (is.null(sr_data)) {
 
   if ("q1_ci_lower" %in% colnames(gt_tbl$`_data`)) {
     if (include_quartile_ci) {
-      has_qi <- !is.na(gt_tbl$`_data`[["q1_ci_lower"]])
+      # Each quartile splices its own interval, under the same both-bounds
+      # rule as the pooled figure: the engine can leave one side of a single
+      # quartile's interval open while the others stand.
+      has_ci <- function(lower, upper) {
+        !is.na(gt_tbl$`_data`[[lower]]) & !is.na(gt_tbl$`_data`[[upper]])
+      }
       gt_tbl <- gt_tbl |>
         gt::cols_merge(columns = c(q1, q1_ci_lower, q1_ci_upper),
-                       pattern = ci_pattern, rows = has_qi) |>
+                       pattern = ci_pattern,
+                       rows = has_ci("q1_ci_lower", "q1_ci_upper")) |>
         gt::cols_merge(columns = c(q2, q2_ci_lower, q2_ci_upper),
-                       pattern = ci_pattern, rows = has_qi) |>
+                       pattern = ci_pattern,
+                       rows = has_ci("q2_ci_lower", "q2_ci_upper")) |>
         gt::cols_merge(columns = c(q3, q3_ci_lower, q3_ci_upper),
-                       pattern = ci_pattern, rows = has_qi)
+                       pattern = ci_pattern,
+                       rows = has_ci("q3_ci_lower", "q3_ci_upper"))
     } else {
       gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
         "q1_ci_lower", "q1_ci_upper",

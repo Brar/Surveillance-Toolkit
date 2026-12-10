@@ -1,9 +1,12 @@
-# Pins the Reference surgery table as it renders from the two-measure slot
-# shape neoipcr's reference builder returns (`helper-surgery-fixtures.R`):
-# each measure (the share of patients operated on, the operations per patient
-# operated on) over its own "No." count, pooled figure and quartiles, the share
-# carrying its intervals while the operations print bare, the row order the
-# engine gives, and the no-data note where a stored dataset carries no slot.
+# Pins the Reference surgery table as it renders from the engine-built
+# two-measure table (`helper-surgery-engine-fixtures.R`, scenario
+# mixed_quartiles): each measure (the share of patients operated on, the
+# operations per patient operated on) over its own "No." count, pooled figure
+# and quartiles, the share carrying its intervals while the operations print
+# bare, the row order the engine gives, and the no-data note where a stored
+# dataset carries no slot. In this scenario the share's quartiles stand in the
+# rows that show them, each interval with one side open, so every quartile
+# cell prints bare; the operations show no quartiles anywhere.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -14,14 +17,16 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 test_that("the Reference surgery table renders the two measures, each over its
            own count, pooled figure and quartiles", {
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
-    surgery_rate_table = fixture_surgery_rate_table_ref()),
+    surgery_rate_table = surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table),
     label = "tbl-surgical-procedure-rates")
 
-  # The overall row first, then the three groups the fixture stands, in the
-  # engine's fixed factor order: overall, neurosurgery, cardiac, abdominal.
+  # All nine groups of the engine's fixed factor order, overall first.
   expect_equal(as.character(tbl$`_data`$pro_cat),
                c("Overall", "Neurosurgery", "Cardiac and great-vessel surgery",
-                 "Abdominal surgery"))
+                 "Non-cardiac thoracic surgery", "Abdominal surgery",
+                 "Abdominal wall surgery", "Inguinal and umbilical hernia repair",
+                 "Head, neck, and upper airway surgery",
+                 "Skin, soft tissue, perineal, and urogenital surgery"))
 
   # Two measures, each headed No. / Pooled / Q1 / Q2 / Q3 in the boxhead order.
   expect_equal(shown_labels(tbl),
@@ -38,44 +43,45 @@ test_that("the Reference surgery table renders the two measures, each over its
                           "q1_operations", "q2_operations", "q3_operations"))
 
   # Each measure's count is its own Counted: the share counts the patients
-  # operated on, the operations count the procedures.
+  # operated on, the operations count the procedures. This scenario operated
+  # one procedure per patient, so the two columns stand equal: the spanner
+  # and header pins above hold each column to its block, but a swap of the
+  # two count columns alone would pass here.
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 1L)),
-               c("120", "8", "2", "70"))
+               c("13", "4", "0", "0", "0", "0", "9", "0", "0"))
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
-               c("240", "11", "3", "150"))
+               c("13", "4", "0", "0", "0", "0", "9", "0", "0"))
 
-  # The share's pooled figure and quartiles carry their intervals; the overall
-  # row pins each so a permuted rename could not pass.
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
-               "15.0 (12.6–17.7)")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),
-               "10.0 (9.0–12.0)")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[1]),
-               "15.5 (13.0–17.0)")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]),
-               "22.0 (19.0–26.0)")
+  # The share's pooled figure carries its interval wherever the engine stored
+  # one; the groups without patients carry no interval, and their zero pooled
+  # figure prints bare — not a pair of parentheses around substituted dashes.
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)),
+               c("31.0 (14.7–51.6)", "9.5 (1.7–27.1)", "0.0", "0.0", "0.0",
+                 "0.0", "21.4 (4.8–50.4)", "0.0", "0.0"))
 
-  # The neurosurgery row met no display test: its quartiles are absent, so the
-  # quartile cells print bare, em-dashed, over its figures.
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[2]), "—")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[2]),
-               "6.7 (2.9–13.5)")
+  # The share's quartiles stand in the overall and the hernia rows, each of
+  # their intervals with one side left open, so every quartile cell prints
+  # bare; a merged one-sided interval would print the substitution text
+  # inside the parentheses.
+  dashed <- rep("—", 5)
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)),
+               c("16.7", dashed, "0.0", "—", "—"))
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)),
+               c("16.7", dashed, "16.7", "—", "—"))
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)),
+               c("50.0", dashed, "41.7", "—", "—"))
 
-  # The abdominal row pins a non-overall row, so a mis-mapped row order or a
-  # column bound to the wrong row would not pass.
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[4]),
-               "23.3 (18.7–28.5)")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[4]),
-               "25.0 (22.0–28.0)")
-
-  # The operations block prints bare: no interval columns reach its cells. Every
-  # quartile of the overall row is pinned (all distinct), so no operations
-  # column swap survives.
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]), "2.0")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[1]), "1.5")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[1]), "2.3")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[1]), "2.6")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[4]), "2.1")
+  # The operations block prints bare: no interval columns reach its cells.
+  # This scenario shows no operations quartiles anywhere, so their cells
+  # stand em-dashed wherever the row itself is shown.
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)),
+               c("1.0", "1.0", rep("—", 4), "1.0", rep("—", 2)))
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)),
+               rep("—", 9L))
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)),
+               rep("—", 9L))
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)),
+               rep("—", 9L))
   ops_cells <- unlist(list(
     body_cells(tbl, header_en$pooled, nth = 2L),
     body_cells(tbl, header_en$q1, nth = 2L),
@@ -106,28 +112,27 @@ test_that("the Reference surgery table renders the two measures, each over its
                "surgical procedures of the row's group, each counted once",
                fixed = TRUE)
   # The source note gives the operations rule beside the share's entering
-  # count, which the engine stores the same in every row; the fixture's
-  # overall row holds the operations' differing count 9, so the full text
-  # pinned here fails if the note ever reads the operations' column.
+  # count, which the engine stores the same in every row; the scenario's
+  # operations quartile count is 0, so the full text pinned here fails if
+  # the note ever reads the operations' column.
   source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
   expect_match(source, paste0(
-    "Quartiles: for the share, the 12 departments that operated in the ",
+    "Quartiles: for the share, the 7 departments that operated in the ",
     "period with at least 5 patients; for the operations per patient ",
     "operated on, those with at least 5 patients operated on in the group, ",
     "at least 5 departments wherever quartiles show."), fixed = TRUE)
 
-  # The sparse-data notes under the flagged measures' pooled figures: the
-  # share's neurosurgery row, whose design effect pulls the effective
-  # denominator under the threshold, with the interval sentence; the
-  # operations' neurosurgery and cardiac rows, whose counts stand under it,
-  # with the bare one.
+  # The sparse-data notes under the flagged measures' pooled figures: every
+  # zero group's share figure and the hernia row's, seven of the nine rows,
+  # with the interval sentence in this configuration; the operations in the
+  # three rows that show an operations pooled figure at all, with the bare one.
   share_sparse <- cell_footnotes(tbl, "pooled")
-  expect_setequal(names(share_sparse), "2")
+  expect_setequal(names(share_sparse), as.character(3:9))
   expect_true(all(share_sparse == paste0(
     "Fewer than 16 events; interpret rate and confidence interval ",
     "with caution.")))
   ops_sparse <- cell_footnotes(tbl, "pooled_operations")
-  expect_setequal(names(ops_sparse), c("2", "3"))
+  expect_setequal(names(ops_sparse), c("1", "2", "7"))
   expect_true(all(ops_sparse ==
     "Fewer than 16 events; interpret rate with caution."))
 })
@@ -135,7 +140,7 @@ test_that("the Reference surgery table renders the two measures, each over its
 test_that("the Reference surgery table drops the interval columns the
            configuration leaves out, keeping the same visible layout", {
   none <- render_case("Reference-Report", "none", "reference_data", list(
-    surgery_rate_table = fixture_surgery_rate_table_ref()),
+    surgery_rate_table = surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table),
     label = "tbl-surgical-procedure-rates")
 
   expect_equal(shown_labels(none),
@@ -144,7 +149,8 @@ test_that("the Reference surgery table drops the interval columns the
                  header_en$count_no, header_en$pooled, header_en$q1,
                  header_en$q2, header_en$q3))
   # The share goes bare: the pooled interval leaves the cell.
-  expect_equal(unname(body_cells(none, header_en$pooled, nth = 1L)[1]), "15.0")
+  expect_equal(unname(body_cells(none, header_en$pooled, nth = 1L)),
+               c("31.0", "9.5", "0.0", "0.0", "0.0", "0.0", "21.4", "0.0", "0.0"))
   bare <- unlist(list(
     body_cells(none, header_en$pooled, nth = 1L),
     body_cells(none, header_en$q1, nth = 1L)))
@@ -153,35 +159,19 @@ test_that("the Reference surgery table drops the interval columns the
   # The share's sparse note takes the no-interval variant once its interval
   # leaves the table.
   share_sparse <- cell_footnotes(none, "pooled")
-  expect_setequal(names(share_sparse), "2")
+  expect_setequal(names(share_sparse), as.character(3:9))
   expect_true(all(share_sparse ==
     "Fewer than 16 events; interpret rate with caution."))
 })
 
 test_that("the Reference surgery table prints no contributors note when no
            row shows its quartiles", {
-  # The engine's hidden-row shape: em-dashed quartiles and intervals, all
-  # twelve interval-side flags of the two measures open, no zero note, no
-  # entering or zero counts — here standing in every row, so no row shows
-  # quartiles of either measure. The note explains shown quartiles, so the
-  # table prints without it; the department counts stay, as the engine
-  # stores them either way.
-  hidden <- fixture_surgery_rate_table_ref() |>
-    dplyr::mutate(
-      dplyr::across(
-        dplyr::matches("^q[123](_ci_(lower|upper))?_(share|operations)$"),
-        ~ NA_real_),
-      dplyr::across(
-        dplyr::matches("^q[123]_ci_(lower|upper)_open_(share|operations)$"),
-        ~ TRUE),
-      dplyr::across(
-        dplyr::matches("^q1_zero_note_(share|operations)$"), ~ FALSE),
-      entering_departments_share = rep(NA_integer_, 4L),
-      zero_departments_share = rep(NA_integer_, 4L),
-      entering_departments_operations = rep(NA_integer_, 4L),
-      zero_departments_operations = rep(NA_integer_, 4L))
+  # The engine's no_quartiles scenario: every row meets no display test, with
+  # em-dashed quartiles and intervals, no entering or zero counts, and the
+  # department counts the engine stores either way. The note explains shown
+  # quartiles, so the table prints without it.
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
-    surgery_rate_table = hidden),
+    surgery_rate_table = surgery_engine_fixtures$reference$no_quartiles$surgery_rate_table),
     label = "tbl-surgical-procedure-rates")
   expect_length(tbl$`_source_notes`, 0)
   q_cells <- unlist(list(
