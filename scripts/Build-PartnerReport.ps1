@@ -76,6 +76,10 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 .PARAMETER HideIntroductionTexts
     Leave the sections' introduction texts out of the rendered report.
 
+.PARAMETER IncludeSsiRateGroupsAndStrata
+    Show the surgical-site infection rate table's reporting-group and stratum rows beside the overall
+    rows it always renders; omitted, the table renders its overall rows only.
+
 .PARAMETER ConfidenceIntervals
     Which confidence intervals the report shows: all, none, or the families rate, pooled, and quartiles, one
     or more. Passed to the report as a comma-joined display mode; omitted, the report keeps its default of
@@ -236,6 +240,10 @@ param(
     $HideIntroductionTexts,
 
     [Parameter()]
+    [switch]
+    $IncludeSsiRateGroupsAndStrata,
+
+    [Parameter()]
     [ValidateSet('all', 'none', 'rate', 'pooled', 'quartiles')]
     [string[]]
     $ConfidenceIntervals,
@@ -314,6 +322,7 @@ param(
         'AntibioticUtilisationRates',
         'RiskDensityRates',
         'SurgicalProcedureRates',
+        'SurgicalSiteInfectionRates',
         'SecondaryBloodstreamInfectionRates'
     )]
     [string[]]$EnableElements = @(),
@@ -335,6 +344,7 @@ param(
         'AntibioticUtilisationRates',
         'RiskDensityRates',
         'SurgicalProcedureRates',
+        'SurgicalSiteInfectionRates',
         'SecondaryBloodstreamInfectionRates'
     )]
     [string[]]$DisableElements = @(),
@@ -373,6 +383,7 @@ $elementMapping = @{
     'AntibioticUtilisationRates' = 'includeAntibioticUtilisationTable'
     'RiskDensityRates' = 'includeRiskDensityRateTable'
     'SurgicalProcedureRates' = 'includeSurgicalProcedureRateTable'
+    'SurgicalSiteInfectionRates' = 'includeSsiRateTable'
     'SecondaryBloodstreamInfectionRates' = 'includeSecondaryBsiRateTable'
 }
 
@@ -682,6 +693,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # comparison is: forward the lower-cased values it takes.
                 if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = ($ConfidenceIntervals | ForEach-Object { $_.ToLowerInvariant() }) -join ',' }
                 if ($HideMethodsTexts.IsPresent) { $qmdParams['includeMethodsTexts'] = 'false' }
+                if ($IncludeSsiRateGroupsAndStrata.IsPresent) { $qmdParams['includeSsiRateGroupsAndStrata'] = 'true' }
                 if ($SparseDataThreshold) { $qmdParams['sparseDataThreshold'] = $SparseDataThreshold }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased value it takes.
