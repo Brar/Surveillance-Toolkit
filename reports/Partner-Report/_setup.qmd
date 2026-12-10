@@ -826,16 +826,17 @@ outlier_groupings <- list(
   ),
   resistance_test_rate_table = list(
     resistance_test = list(
-      metrics = c("3gcr:routine", "3gcr:if_3gcr",
-                   "car:routine", "car:if_3gcr", "car:if_3gcr&car",
-                   "cor:routine", "mrsa:routine", "vre:routine"),
+      metrics = c("3gcr:routine",
+                   "car:routine", "car:if_3gcr",
+                   "cor:routine", "cor:if_3gcr&car",
+                   "mrsa:routine", "vre:routine"),
       template_prefix = "resistance_test",
       interpret = interpret_resistance_test
     )
   ),
   infectious_agent_detection_rate_per_inf_type_table = list(
     agent_detection_per_inf_type = list(
-      metrics = c("bsi", "hap", "nec", "ssi"),
+      metrics = c("bsi", "hap", "ssi"),
       template_prefix = "agent_detection_per_inf_type",
       interpret = interpret_agent_detection_per_inf_type
     )
