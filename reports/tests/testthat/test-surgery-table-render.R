@@ -158,6 +158,42 @@ test_that("the Reference surgery table drops the interval columns the
     "Fewer than 16 events; interpret rate with caution."))
 })
 
+test_that("the Reference surgery table prints no contributors note when no
+           row shows its quartiles", {
+  # The engine's hidden-row shape: em-dashed quartiles and intervals, all
+  # twelve interval-side flags of the two measures open, no zero note, no
+  # entering or zero counts — here standing in every row, so no row shows
+  # quartiles of either measure. The note explains shown quartiles, so the
+  # table prints without it; the department counts stay, as the engine
+  # stores them either way.
+  hidden <- fixture_surgery_rate_table_ref() |>
+    dplyr::mutate(
+      dplyr::across(
+        dplyr::matches("^q[123](_ci_(lower|upper))?_(share|operations)$"),
+        ~ NA_real_),
+      dplyr::across(
+        dplyr::matches("^q[123]_ci_(lower|upper)_open_(share|operations)$"),
+        ~ TRUE),
+      dplyr::across(
+        dplyr::matches("^q1_zero_note_(share|operations)$"), ~ FALSE),
+      entering_departments_share = rep(NA_integer_, 4L),
+      zero_departments_share = rep(NA_integer_, 4L),
+      entering_departments_operations = rep(NA_integer_, 4L),
+      zero_departments_operations = rep(NA_integer_, 4L))
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    surgery_rate_table = hidden),
+    label = "tbl-surgical-procedure-rates")
+  expect_length(tbl$`_source_notes`, 0)
+  q_cells <- unlist(list(
+    body_cells(tbl, header_en$q1, nth = 1L),
+    body_cells(tbl, header_en$q2, nth = 1L),
+    body_cells(tbl, header_en$q3, nth = 1L),
+    body_cells(tbl, header_en$q1, nth = 2L),
+    body_cells(tbl, header_en$q2, nth = 2L),
+    body_cells(tbl, header_en$q3, nth = 2L)))
+  expect_true(all(q_cells == "—"))
+})
+
 test_that("the Reference surgery table prints its no-data note for a stored
            dataset it cannot read a table from", {
   # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.

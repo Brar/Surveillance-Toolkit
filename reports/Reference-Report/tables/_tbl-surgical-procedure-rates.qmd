@@ -256,10 +256,16 @@ if (is.null(sr_data)) {
       locations = NULL, placement = "right") |>
     gt::tab_footnote(
       footnote = sR$`tbl-surgical-procedure-rates`$procedure_counting_footnote,
-      locations = NULL, placement = "right") |>
-    gt::tab_source_note(source_note = interpolate_translation(
+      locations = NULL, placement = "right")
+
+  # The engine leaves a row that meets no display test with em-dashed
+  # quartiles; the source note explains shown quartiles, so it stands only
+  # where some row shows its quartiles of either measure.
+  if (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations))) {
+    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = interpolate_translation(
       sR$`tbl-surgical-procedure-rates`$contributors_footnote,
       departments = n_quartile_departments))
+  }
 
   # The sparse-data note under a flagged measure's pooled figure: the share with
   # the interval sentence when it prints its intervals, the operations bare.

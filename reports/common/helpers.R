@@ -1541,11 +1541,6 @@ format_dataset_resources <- function(metadata, counts, sR) {
       counts$n_surgical_procedures / counts$n_surgical_patients
     )
   }
-  if (!is.null(counts$n_surgical_site_infections)) {
-    result$numberOfSurgicalSiteInfections <- format_integer(
-      counts$n_surgical_site_infections
-    )
-  }
 
   result
 }

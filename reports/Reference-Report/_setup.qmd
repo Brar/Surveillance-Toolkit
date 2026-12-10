@@ -349,9 +349,7 @@ ref_counts <- list(
     },
   n_surgical_departments = reference_data$n_surgical_departments,
   n_surgical_patients = reference_data$n_surgical_patients |> dplyr::pull("total"),
-  n_surgical_procedures = reference_data$n_surgical_procedures |> dplyr::pull("total"),
-  n_surgical_site_infections = reference_data$n_infections |>
-    dplyr::filter(inf_type == "ssi") |> dplyr::pull("total")
+  n_surgical_procedures = reference_data$n_surgical_procedures |> dplyr::pull("total")
 )
 
 dR <- c(
