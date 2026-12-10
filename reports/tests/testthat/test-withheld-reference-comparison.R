@@ -6,7 +6,7 @@
 # `NA` whose coordinate stands in the index says "the reference withholds
 # this", where one whose coordinate is absent says "its counts are incomplete
 # or inconsistent" — the existing note. The cases follow the comparison's own
-# tests in `test-opening-count-rule.R`; the fixtures mark reference datasets
+# tests in `test-opening-count-rule.R`; the loader marks its base datasets
 # through the engine (`withheld_dataset_with_marks()` of
 # `helper-withheld-fixtures.R`).
 

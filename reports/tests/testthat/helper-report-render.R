@@ -59,12 +59,6 @@ install_render_setup <- function(report, ci) {
   # recomputing the assignment through `setup_definition()`.
   nosocomial_severe_withheld <<- withheld_is_withheld(
     list(), "incidence_density_rate_table", part = "n", keys = c(inf = "si"))
-  # The patients clause reads its own verdict beside the severe one; the
-  # installed context starts at nothing withheld, computed through the same
-  # two queries the report's own setup makes.
-  nosocomial_patients_withheld <<- withheld_is_withheld(
-    list(), "n_patients_with_severe_infection", part = "n") ||
-    withheld_is_withheld(list(), "n_patients", part = "total")
   infectious_agent_rows <<- "groups"
   setup_src <- knitr::purl("_setup.qmd", quiet = TRUE,
                            output = tempfile(fileext = ".R"))
@@ -294,3 +288,21 @@ declared_widths <- function(gt_tbl) {
   }
   stats::setNames(widths, labels)
 }
+
+# Whitespace collapsed to single spaces: the prose a render assembles across
+# chunk boundaries is read as one line, since the seam's line break is the
+# harness's, not the page's.
+collapse_ws <- function(x) {
+  gsub("[[:space:]]+", " ", paste(x, collapse = " "))
+}
+
+# A content file's prose, through the inline R over what the setup left in the
+# environment: knitting the file's own line reads the choice a render makes
+# from it, so the lead-in a static sentence shares with the sentence assembled
+# beside it is observed at the seam the render leaves.
+methods_text <- function(report, file) {
+  src <- paste0(readLines(report_path(report, "content", file), warn = FALSE),
+                collapse = "\n")
+  knitr::knit(text = src, quiet = TRUE)
+}
+

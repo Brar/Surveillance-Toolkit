@@ -2,7 +2,7 @@
 # Report's figure prints the department's own without the reference curve and
 # marks and says that the reference dataset withholds it. The verdict and its
 # note are setup assignments the figure files read, tested here as the render
-# computes them; the fixtures mark reference datasets through the engine
+# computes them; the loader marks its base datasets through the engine
 # (`withheld_dataset_with_marks()` of `helper-withheld-fixtures.R`), so the
 # index under test is the one `withhold_cells()` records. The engine can
 # mark a single piece of a figure, so each verdict answers every piece the
@@ -120,10 +120,11 @@ test_that("the withheld reference figure chunk prints the department's own witho
     # chunk reads it as data.
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     bw_figure_benchmark <- function(reference_withheld) {
-      # The stored benchmark is the engine's own `get_benchmark_data()`
+      # The benchmark is the engine's own `get_benchmark_data()`
       # output, figure parts joined with the `dataset` column included; the
-      # marked state carries the whole-figure mark the engine recorded, so
-      # the render reads the engine's verdict on the engine's own parts.
+      # marked state carries the whole-figure mark the engine records as the
+      # case runs, so the render reads the engine's verdict on the engine's
+      # own parts.
       base <- withheld_base()
       if (!reference_withheld) {
         return(base$benchmark)
@@ -197,7 +198,7 @@ test_that("the withheld reference gestational-age figure loses its reference
     }
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     ga_figure_benchmark <- function(reference_withheld) {
-      # The stored benchmark as the birth-weight case above reads it, under
+      # The benchmark as the birth-weight case above builds it, under
       # the whole-figure mark of the gestational-age figure.
       base <- withheld_base()
       if (!reference_withheld) {
@@ -550,5 +551,51 @@ test_that("a withheld reference scale prints the figure on the department's own 
                    info = case$slot)
       expect_false(ref_layer_present(A_plot), info = case$slot)
     }
+  })())
+})
+
+test_that("the loader self-check refuses a marked figure whose measures stand", {
+  # The loader's check is what keeps a dead mark from leaving the suite
+  # green. A figure slot of the joined benchmark is a list of per-piece
+  # tibbles the join stamps with a `dataset` column, so the check's
+  # `_ref`-suffix measure selection sees nothing there: hand it a marked
+  # figure whose reference measures were restored from the unmarked base
+  # and it must refuse it, whole-figure mark and piece mark alike.
+  local((function() {
+    base <- withheld_base()
+    marks <- list(list(table = "birth_weight_figure"))
+    bnch <- withheld_marked_benchmark("rates", marks)
+    unmarked_fig <- base$benchmark$birth_weight_figure
+    fig <- bnch$birth_weight_figure
+    for (piece_name in names(fig)) {
+      piece <- fig[[piece_name]]
+      unmarked <- unmarked_fig[[piece_name]]
+      ref_rows <- as.character(piece$dataset) == "ref"
+      measures <- setdiff(names(piece), "dataset")
+      piece[ref_rows, measures] <-
+        unmarked[as.character(unmarked$dataset) == "ref", measures,
+                 drop = FALSE]
+      fig[[piece_name]] <- piece
+    }
+    bnch$birth_weight_figure <- fig
+    expect_error(withheld_marked_benchmark_check(bnch, marks),
+                 "piece holding measures")
+    # The same tampering under a piece mark: the piece the mark names must
+    # not stand with values either.
+    piece_marks <- list(list(table = "birth_weight_figure",
+                             part = "density"))
+    bnch2 <- withheld_marked_benchmark("rates", piece_marks)
+    piece <- bnch2$birth_weight_figure$density
+    ref_rows <- as.character(piece$dataset) == "ref"
+    unmarked <- unmarked_fig$density
+    piece[ref_rows, "density"] <-
+      unmarked[as.character(unmarked$dataset) == "ref", "density",
+               drop = FALSE]
+    bnch2$birth_weight_figure$density <- piece
+    expect_error(withheld_marked_benchmark_check(bnch2, piece_marks),
+                 "piece holding measures")
+    # The engine-built marked figure passes its own check.
+    expect_no_error(withheld_marked_benchmark(
+      "rates", list(list(table = "birth_weight_figure"))))
   })())
 })

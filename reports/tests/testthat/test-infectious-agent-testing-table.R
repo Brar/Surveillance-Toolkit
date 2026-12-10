@@ -13,9 +13,9 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 }
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  # The withheld case below marks its fixture through the engine, as every
-  # withheld fixture does; the CI reports-test step installs the commit named
-  # in reports/tests/fixtures/neoipcr-commit.
+  # The withheld case below marks its base dataset through the engine, as
+  # every withheld case does; the CI reports-test step installs the commit
+  # named in reports/tests/fixtures/neoipcr-commit.
   stop("neoipcr is required to mark the withheld fixture this file's blood-culture case uses")
 }
 
@@ -284,7 +284,7 @@ test_that("the blood-culture note marks the reference's Tested cell on the
   # so the case reads the family whose reference holds primary sepsis.
   base <- withheld_base("bsi")
   # The engine's mark on the SSI row is what blanks the Tested cell for the
-  # withheld-cell note; the stored benchmark hands the joined table in the
+  # withheld-cell note; the marked benchmark hands the joined table in the
   # grid order the engine builds it.
   ref_slot <- withheld_reference_slot(base, slot)
   ds <- withheld_dataset_with_marks(

@@ -962,7 +962,9 @@ jobs:
               # their tables with the gt this step installs, and tidyr for the exposed-patients render
               # tests, which pivot the engine's tables with tidyr::pivot_wider in the chunks they
               # evaluate: without tidyr that call throws inside test_that and the suite goes red on
-              # the missing package, so it belongs in this list.
+              # the missing package, so it belongs in this list. The reports' tests need testthat
+              # 3.1.5 at the floor: expect_no_error() first stands there, and the withheld-figure
+              # guard test reads it.
               shell: bash
               run: |
                 # libssl-dev is the openssl package's build requirement and
@@ -998,26 +1000,27 @@ jobs:
                 EOF
                 Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "tidyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
-            - name: Install neoipcr for the withheld fixtures and oracle
-              # The withheld fixtures mark their datasets through
-              # neoipcr::withhold_cells(), and the engine oracle answers the
-              # shared rule table against the package's own matcher; both
-              # fail rather than skip without it (a skipped file is green).
-              # They need the withheld API, which the compatibility.yml pin
-              # does not carry in a release yet, so the step installs the
-              # exact commit the marks and the rule table are pinned to —
-              # the commit that pointer names, read there alone, so
-              # re-pinning moves CI with the fixtures. A test step that
-              # checks the reports against one engine commit claims nothing
-              # for a release; the tag-only step above still refuses a
-              # reports release that names an unreleased neoipcr. The
-              # checkout's own DESCRIPTION names its hard dependencies,
-              # which build from cloud.r-project.org into the user library,
-              # as gt above pulls its dependencies and not its Suggests;
-              # neoipcr itself then installs from the checkout with R CMD
-              # INSTALL, since install.packages reads a directory as a CRAN
-              # package name and finds none unless repos is NULL, and R CMD
-              # INSTALL needs the Imports already present.
+            - name: Install neoipcr for the withheld and render tests
+              # Two families of the reports' tests need neoipcr loaded and fail
+              # rather than skip without it (a skipped case is green): the withheld
+              # fixtures and the engine oracle, which mark and read the withheld
+              # surface through the package's own `withhold_cells()` and
+              # `get_benchmark_data()`, and the report render tests, whose table
+              # chunks call the package's own table builders. They read a shape no
+              # released neoipcr carries yet, which the
+              # compatibility.yml pin does not carry yet, so the step installs the
+              # exact commit the fixtures under reports/tests/fixtures/ were
+              # generated from — the commit that pointer names, read there alone, so
+              # a regeneration moves CI with the fixtures. A test step that checks
+              # the reports against the shape their fixtures read claims nothing for
+              # a release; the tag-only step above still refuses a reports release
+              # that names an unreleased neoipcr. The checkout's own DESCRIPTION
+              # names its hard dependencies, which build from cloud.r-project.org
+              # into the user library, as gt above pulls its dependencies and not its
+              # Suggests; neoipcr itself then installs from the checkout with R CMD
+              # INSTALL, since install.packages reads a directory as a CRAN package
+              # name and finds none unless repos is NULL, and R CMD INSTALL needs the
+              # Imports already present.
               shell: bash
               run: |
                 set -euo pipefail

@@ -30,8 +30,8 @@ test_that("the Partner incidence-density table footnotes the cell of a
   # The engine blanked exactly the marked measure of the marked row: a part
   # mark reaches only its own part, so the row's other reference figures
   # stand. The `si` row is marked here because its reference quartile stands
-  # in the stored fixture — as the `hap` row's does, while the remaining
-  # rows carry none (the probe of the base fixture's `q1_ref` column) — and
+  # in the stored base — as the `hap` row's does, while the remaining rows
+  # carry none (the probe of the base fixture's `q1_ref` column) — and
   # the unmarked-quartile assertions below only observe a figure that stands.
   expect_true(is.na(withheld_table$pooled_ref[1]))
   expect_false(is.na(withheld_table$ci_lower_ref[1]))
@@ -62,18 +62,18 @@ test_that("the Partner incidence-density table footnotes the cell of a
 # The same wiring for the tables that join the reference block the same way,
 # each read by the key columns the engine names for its slot
 # (`.withheld_key_columns`, R/calc-api.R:2716-2733, neoipcr commit dce4e0b),
-# the stored benchmark tables of `helper-withheld-fixtures.R`.
+# on benchmark tables the loader joins as the tests run.
 # The three tables that join the reference block as the incidence table does.
 # The risk table orders four row groups and anchors stub footnotes on its
 # AWaRe and kangaroo-care rows, so its case carries one row per group and
 # those anchors, with the withheld row the Access row whose data position
 # the group order moves apart from the display position.
 # The three tables that join the reference block as the incidence table
-# does, each marked at the coordinate its stored fixture carries. The marks
+# does, each marked at the coordinate its case names. The marks
 # name the engine's own grid rows — the device table's first quartile of the
 # ventilator-support row, the surgery table's share of the abdominal group,
 # the risk table's first quartile of the Access row — and `at` is that row's
-# position in the grid the stored benchmark hands the chunk.
+# position in the grid the marked benchmark hands the chunk.
 rate_cell_cases <- list(
   list(label = "tbl-device-associated-incidence-density-rates",
        slot = "dev_ass_incidence_density_rate_table", key = "dev",
@@ -165,11 +165,11 @@ test_that("the Partner secondary-BSI table footnotes the cell of a withheld
 # order, so nothing moves in a current dataset; a dataset stored before
 # the grid carries the conditional rows after the routine ones, and the
 # reports read stored datasets, which outlive every release. The case
-# below shapes that stored order into the joined table of the stored
-# benchmark, so the marked MRSA row stands fourth in the data and the
+# below shapes that stored order into the marked joined table, so the
+# marked MRSA row stands fourth in the data and the
 # arrangement moves it sixth: the note must follow the arrangement. The
-# merged shape comes from the stored benchmark of
-# `helper-withheld-fixtures.R`.
+# merged shape comes from the benchmark the engine builds as the test runs,
+# through `helper-withheld-fixtures.R`.
 
 test_that("the Partner resistance-test table footnotes the cell of a
            withheld reference measure on the row the arrangement moves", {
@@ -206,7 +206,8 @@ test_that("the Partner resistance-test table footnotes the cell of a
 })
 
 # The antibiotic-utilization table's own stub of ATC5 group and substance
-# rows comes from the stored benchmark of `helper-withheld-fixtures.R`.
+# rows comes from the benchmark the engine joins as the test runs, through
+# `helper-withheld-fixtures.R`.
 test_that("the Partner antibiotic-utilization table footnotes the cell of a
            withheld reference measure on one row", {
   slot <- "antibiotic_utilization_table"
@@ -237,8 +238,8 @@ test_that("the Partner antibiotic-utilization table footnotes the cell of a
 })
 
 # The shape the classification engine hands the three infectious-agent
-# tables stands in the stored benchmark tables of
-# `helper-withheld-fixtures.R`.
+# tables stands in the benchmark tables the engine joins as the tests run,
+# through `helper-withheld-fixtures.R`.
 test_that("the Partner infectious-agent-per-infection table footnotes the
            cell of a withheld reference measure on one row", {
   slot <- "infectious_agent_detection_rate_per_agent_table"

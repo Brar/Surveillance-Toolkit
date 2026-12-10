@@ -15,7 +15,7 @@ test_that("the matcher answers the shared rule's cases", {
   }
 })
 
-# The engine records every coordinate the dataset fixtures below carry, so
+# The engine records every coordinate the dataset cases below mark, so
 # it is required where they begin: without it a green file would vouch for
 # marking that never happened. The CI reports-test step installs the pinned
 # commit; a local run names a library carrying it on the library path. The

@@ -232,10 +232,9 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
 # slots are lists with a `total` element in a department dataset, and the
 # query reads `total` in either shape), and the departments count is a
 # single count. The coordinate table is the slot itself, whatever shape it
-# has (`withhold_cells()`, R/calc-api.R:1542-1623 at dce4e0b, takes all
-# three shapes); a single count's mark stands at part `""` or at `n`, and
-# the query at `n` answers both, since a mark naming no part answers every
-# part of its coordinate.
+# has (`withhold_cells()` takes all three shapes); a single count's mark
+# stands at part `""` or at `n`, and the query at `n` answers both, since a
+# mark naming no part answers every part of its coordinate.
 withheld_overview_slots <- list(
   n_patients = "total",
   n_enrollments = "total",

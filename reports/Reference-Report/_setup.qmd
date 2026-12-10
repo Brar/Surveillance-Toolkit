@@ -476,8 +476,7 @@ show_infectious_opening <- params$includeIntroductionTexts &&
 # The count the opening's severe sentence gives decides like every opening
 # count. The patients' counts belong to the clause the opening adds after
 # it, which ends at the infections wherever its own figures are absent or
-# unprintable — or names the withholding wherever the dataset withholds
-# them — they never take the severe figures down with them.
+# unprintable — they never take the severe figures down with them.
 nosocomial_opening_printable <-
   opening_count_printable(ref_counts$n_severe_infections)
 # The contract's test stands with the infectious opening: an agents count
@@ -499,27 +498,31 @@ infectious_opening_printable <-
 # mark of that row and the whole-table mark (`withheld_is_withheld()` and
 # the coverage rule in `reports/common/withheld.R`). A withheld sentence
 # stands in the figure's place ahead of the note for figures the dataset
-# could not print at all — the two states are told apart by the index, as
-# everywhere else in the two reports.
+# could not print at all: it gives the patients the report still counts and
+# names the severe figures it withholds, reading in the singular at one
+# patient as the printed severe sentence does, so where the patients' own
+# count stands and only the severe figures are gone the opening keeps its second
+# sentence. Where that count has gone too — the edition that withholds its
+# overview's counts withholds the severe row with them — the opening keeps
+# only its first sentence: the overview's note below the list names what the
+# report withholds, so the opening needs no sentence of its own in this
+# state. The two states are told apart by the index, as everywhere else in
+# the two reports.
 nosocomial_severe_withheld <- withheld_is_withheld(
   reference_data, "incidence_density_rate_table", part = "n",
   keys = c(inf = "si"))
-# The patients clause reads its own verdict: ONE query at the printed part
-# of each of the two slots the clause gives — the single count of patients
-# with at least one severe infection at part `n`, and the patients' total —
-# the two queries the Partner Report's landed comparison makes of its
-# reference dataset, here on the report's own index. A mark on either count
-# withholds the figures the clause prints.
-nosocomial_patients_withheld <- withheld_is_withheld(
-  reference_data, "n_patients_with_severe_infection", part = "n") ||
-  withheld_is_withheld(reference_data, "n_patients", part = "total")
 nosocomial_severe_infections_clause <- if (!show_nosocomial_opening) "" else
   if (nosocomial_opening_printable)
     severe_infections_clause(
       ref_counts$n_severe_infections, dR$numberOfSevereInfections, sR) else
-    if (nosocomial_severe_withheld)
-      sR$nosocomial_severe_infections_withheld else
-      opening_omitted(sR, opening_flags_records, "clause")
+    if (nosocomial_severe_withheld) {
+      if (opening_count_printable(ref_counts$n_patients))
+        interpolate_translation(
+          if (is_count_one(ref_counts$n_patients))
+            sR$nosocomial_severe_infections_withheld_clause_one
+          else sR$nosocomial_severe_infections_withheld_clause,
+          patient_count = dR$numberOfPatients) else ""
+    } else opening_omitted(sR, opening_flags_records, "clause")
 infectious_agents_recorded <- if (!show_infectious_opening) "" else
   if (infectious_opening_printable)
     infectious_agents_opening(
@@ -531,14 +534,12 @@ infectious_agents_recorded <- if (!show_infectious_opening) "" else
 # patients with at least one among all patients, where the opening prints
 # and both counts the clause itself gives are print-ready. A slot the
 # dataset lacks and a count that is not one number end the clause at the
-# infections in silence — unless the dataset's index marks either of the
-# counts withheld, in which case the withheld clause ends the sentence of
-# the severe infections by naming the withholding, the two states told
-# apart by the index as everywhere else in the two reports; the static
-# prose of the content file closes the sentence after the clause. The
-# printed figures are formatted from these same raw counts, so they stand
-# or fall with them, and the severe figures the opening gives stand
-# regardless.
+# infections in silence: the engine withholds the patients' counts only
+# where the severe count goes with them, and the severe verdict above then
+# holds the opening's second sentence, so no state reaches this clause with
+# its counts withheld while the severe figures print. The printed figures
+# are formatted from these same raw counts, so they stand or fall with them,
+# and the severe figures the opening gives stand regardless.
 # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
 # stored reference dataset outlives every release and gets no clause.
 # The clause agrees with the patients it counts: one patient reads
@@ -546,8 +547,6 @@ infectious_agents_recorded <- if (!show_infectious_opening) "" else
 nosocomial_patients_clause <- if (!show_nosocomial_opening ||
     !nosocomial_opening_printable) {
   ""
-} else if (nosocomial_patients_withheld) {
-  sR$nosocomial_patients_withheld_clause
 } else if (length(ref_counts$n_patients_with_severe_infection) == 0L ||
     length(ref_counts$n_patients) == 0L ||
     !opening_count_printable(ref_counts$n_patients_with_severe_infection) ||
@@ -566,6 +565,17 @@ nosocomial_patients_clause <- if (!show_nosocomial_opening ||
       patient_count = dR$numberOfPatients)
   }
 }
+
+# The sentence of the figures the section's opening gives: the wrapper
+# string closes the two clauses with the sentence's period, and the content
+# file stands the sentence after the static first one. Where the opening's
+# second sentence has fallen silent — its counts withheld together with the
+# overview's counts — the report keeps only its first sentence.
+nosocomial_overall_sentence <- if (!show_nosocomial_opening ||
+    identical(nosocomial_severe_infections_clause, "")) "" else
+  interpolate_translation(sR$nosocomial_opening_overall,
+                          clauses = paste0(nosocomial_severe_infections_clause,
+                                           nosocomial_patients_clause))
 
 # The per-infection-type figures and their clauses print where the section's
 # opening prints, and fall back with it: a render that keeps the opening out

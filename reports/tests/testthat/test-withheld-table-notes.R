@@ -15,7 +15,7 @@ if (!requireNamespace("neoipcr", quietly = TRUE)) {
 }
 
 # The render harness and the table readers, `cell_footnotes()` among them,
-# are `helper-report-render.R`; the engine-marked fixtures are
+# are `helper-report-render.R`; the engine-marked datasets are built by
 # `helper-withheld-fixtures.R`.
 
 test_that("the withheld-row reading marks exactly the rows withheld as whole
@@ -158,7 +158,7 @@ test_that("a table standing without the reference block goes unexplained when
 # its AWaRe and kangaroo-care rows, with the withheld row the Access row —
 # whose data position the group order moves apart from the display position,
 # pinning that the row mask follows the data. The marks name the engine's own
-# grid rows, and `at` is the withheld row's position in the grid the stored
+# grid rows, and `at` is the withheld row's position in the grid the marked
 # benchmark hands the chunk; the surgery slot names each measure with its
 # family token last (`pooled_share`, `q1_share`, `q1_ci_lower_share`,
 # R/calc-tables.R:1550-1558 and :1466-1475 at the engine's pinned commit),
@@ -237,7 +237,7 @@ test_that("the Partner rate tables printed without a reference block name the
 # arrangement moves is the cell note of `test-withheld-cell-notes.R`, on a
 # dataset shaped from before the engine's fixed grid. The marks name the
 # engine's own grid rows of each table, and the expected
-# positions are those rows' positions in the stored benchmark.
+# positions are those rows' positions in the marked benchmark.
 
 test_that("the Partner resistance-test table footnotes the withheld row,
            over the pooled column and the quartiles", {
@@ -368,7 +368,7 @@ test_that("the Partner detection table's blood-culture note stands on the
     tested_ci_upper_ref = c(NA_real_, 92, NA_real_),
     q1_ref = c(30, 40, 50), q2_ref = c(55, 65, 75), q3_ref = c(80, 90, 100),
     stringsAsFactors = FALSE)
-  # The grid home of this case is the rule table, not a stored fixture: a
+  # The grid home of this case is the rule table, not a marked dataset: a
   # mark can only name rows the joined table holds, and the grid of this
   # slot carries exactly the three rows of neoipcr's fixed
   # `testing_infection_types` vector (R/calc-rates.R:531 of the commit named
@@ -504,8 +504,8 @@ test_that("the Partner patients-exposed table notes a factor-keyed withheld
 })
 
 # The shape the classification engine hands the three infectious-agent
-# tables arrives from the stored benchmark tables of
-# `helper-withheld-fixtures.R`.
+# tables arrives from the benchmark tables the loader joins as the tests run,
+# through `helper-withheld-fixtures.R`.
 
 # A whole-row mark blanks every non-key column of its row
 # (`.withheld_blankable_columns`, R/calc-api.R:2781-2790 at dce4e0b); the

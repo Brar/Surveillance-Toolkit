@@ -4,8 +4,9 @@
 # regeneration and the CI reports-test step (which installs that same commit)
 # build against one tree and cannot drift from it. A checkout that merely
 # carries the commit passes a fetch check yet builds from a different one,
-# older or newer. The withheld fixtures under reports/tests/testthat/ are
-# marked through the installed engine rather than generated from a checkout:
+# older or newer. The withheld tests mark their base fixtures, under
+# reports/tests/fixtures/withheld/, through the installed engine rather than
+# from stored marked copies:
 # the CI reports-test step is the pointer's reader on every run of the
 # reports' tests, and this guard is what a regeneration from a neoipcr
 # checkout runs first, sourced by path. It defines one function and runs

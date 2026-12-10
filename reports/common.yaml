@@ -188,7 +188,10 @@ opening_counts_omitted: "no figures can be given, because the dataset's counts o
 infection_type_figures_omitted: "The figures by infection type cannot be given, because the dataset's counts of infectious agents are incomplete or inconsistent"
 # Translators: the opening's lead-in ("In your department," / "Overall,") may
 # stand before the first key, which then reads as the clause the sentence
-# goes on with; the static prose closes that one. The second key fills the
+# goes on with. The Reference Report closes it in the wrapper string
+# "Overall, {clauses}", whose period stands after the clause; the Partner
+# Report closes it in the file's own static prose, which stands after the
+# clause with the file's period. The second key fills the
 # Partner Report's comparison with the reference dataset, a whole sentence
 # that names the reference data as the one whose counts are incomplete or
 # inconsistent, since the department's own figures print beside it; the code

@@ -40,7 +40,15 @@ lines <- c(
 # entry() ends each block with the blank separator between list items; the
 # list closed on its last value line, so that closing blank stands only
 # before a withheld note, never at the end of an ordinary list.
-if (length(overview_withheld_terms) > 0L) {
+# The note names the four counts an edition that withholds its overview's
+# counts withholds together — the patient records, admissions, patient-days,
+# and the mean surveillance time each is derived from. It stands only where
+# all four have left the list, the state a report's decision engine writes for
+# the overview; a lone withheld count (a state the engine never produces)
+# leaves its entry out and prints no note.
+note_terms <- c("numberOfPatients", "numberOfAdmissions", "sumOfPatientDays",
+                "averageSurveillancePeriod")
+if (all(note_terms %in% overview_withheld_terms)) {
   lines <- c(lines, sR$overview_withheld_note)
 } else if (length(lines) > 0L && identical(lines[[length(lines)]], "")) {
   lines <- lines[-length(lines)]

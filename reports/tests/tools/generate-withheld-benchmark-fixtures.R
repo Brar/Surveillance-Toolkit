@@ -1,13 +1,14 @@
 #!/usr/bin/env Rscript
 # generate-withheld-benchmark-fixtures.R
 #
-# Regenerates the fixtures the withheld tests of the Partner Report's tables,
-# figures, and reference comparison read: a department's own calculated
-# dataset, that dataset's reference with the case's withheld coordinates set
-# by the engine itself, and the benchmark the engine joins from the pair —
-# the exact objects a Partner Report render consumes. Every fixture is thus a
-# real get_benchmark_data() output at the pinned commit, and the tests read it
-# without rebuilding slots, merging tables, or reconstructing indices by hand.
+# Regenerates the base calculated datasets the withheld tests of the Partner
+# Report's tables, figures, and reference comparison, and of the Reference
+# Report's overview, read: a department's own calculated dataset, its
+# reference, and the benchmark the engine joins from the pair — the exact
+# objects a Partner Report render consumes. The tests mark these bases as
+# they run, through the loader `reports/tests/testthat/helper-withheld-
+# fixtures.R`, which calls the engine's own `withhold_cells()` and
+# `get_benchmark_data()` at the pinned commit; no marked state is stored.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -15,12 +16,13 @@
 #
 # It needs a neoipcr checkout of the commit named in
 # reports/tests/fixtures/neoipcr-commit, with a clean tree, which the guard it
-# sources first requires; CI installs that same commit, so the fixtures and
-# the reports-test step build against one tree. It reads neoipcr only to run
-# its calculations, never to change it. The engine's own test-fixture builders
-# (its tests/testthat/helper-fixtures.R) appear here alone, as producers of
-# the imports the calculations consume; the reports' tests never read them.
-# The generation path runs on the engine's public API alone; the
+# sources first requires; CI installs that same commit, so the bases and the
+# reports-test step — which marks the bases with that installed engine — build
+# against one tree. It reads neoipcr only to run its calculations, never to
+# change it. The engine's own test-fixture builders (its
+# tests/testthat/helper-fixtures.R) appear here alone, as producers of the
+# imports the calculations consume; the reports' tests never read them. The
+# generation path runs on the engine's public API alone; the
 # NEOIPC_WITHHELD_PROBE diagnostic additionally reads the internal
 # `get_birthweight_figure_data()`, `get_gestational_age_figure_data()`, and
 # `get_infectious_agent_detections()` read-only, to report their shapes.
@@ -37,15 +39,12 @@
 # (the Tested share of the pneumonia row, the interval of the BSI row's, and
 # the Tested share of the SSI row).
 #
-# The imports stand once per family so a coordinate's row is the same row in
-# every fixture that names it; the marks are chosen per fixture as the engine
-# records them — a keyed part mark, a whole-row mark, a whole-table mark, a
-# keyless part mark over a whole column — and each is refused at generation if
-# it names no row of the engine's own slot, exactly as it would in a real
-# dataset. A shape self-check per fixture (the slot's rows, the index against
-# the requested marks, the blanked figures, the marker columns) fails the run
-# before any file is written, so the suite can never stand green over a dead
-# fixture.
+# The imports stand once per family, so a coordinate's row is the same row
+# every test that names it marks: the marks are chosen per case by the tests
+# and applied by the engine as each test runs. The engine refuses a mark that
+# names no row of its own slot exactly as it would in a real dataset, and the
+# loader checks a built benchmark — index against marks, and the marked
+# figures blank — before any test reads it.
 #
 # Author: NeoIPC
 
@@ -64,7 +63,6 @@ if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
 }
 
 source(file.path(tool_dir, "fixture-commit-check.R"))
-source(file.path(tool_dir, "withheld-fixture-names.R"))
 fixture_commit <- require_fixture_commit(
   neoipcr_src, file.path(test_dir, "fixtures", "neoipcr-commit"),
   "reports/tests/fixtures")
@@ -87,10 +85,10 @@ source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 # R/calc-rates.R:1352-1396, neoipcr commit dce4e0b) and the tables count a
 # detection once per infection, so the reference carries at least five
 # infections naming each species in every department and five stays with
-# device days on every end form. The own side holds the primary sepsis
-# forms the reference leaves out: where a reference dataset holds none of a
-# type, that row's reference figures are blank on their own, which is what
-# the report prints unnoted.
+# device days on every end form. The own side holds the primary sepsis forms
+# the reference leaves out: where a reference dataset holds none of a type,
+# that row's reference figures are blank on their own, which is what the
+# report prints unnoted.
 #
 # Every patient of both sides carries a birth weight and a gestational age:
 # the case-mix figures read the patients' own values, and five patients per
@@ -127,7 +125,7 @@ REF_GA <- matrix(c(
 
 # The import's forms and findings. `own` keeps the primary sepsis forms;
 # the reference leaves them out unless `keep_bsi` stands, and its rows
-# answer the same coordinates the registry marks: the table rows are the
+# answer the same coordinates the tests mark: the table rows are the
 # engine's fixed grids, which hold a row for a type the dataset never saw.
 make_forms <- function(own, keep_bsi = FALSE) {
   forms <- tibble::tibble(
@@ -379,307 +377,9 @@ family <- function(name) {
   get(name, envir = family_cache, inherits = FALSE)
 }
 
-# ---------------------------------------------------------------------------
-# The registry. One entry per fixture: a family, the slot its marks name, the
-# marks in the shape `withhold_cells()` takes, and a short alias naming the
-# coordinate for the manifest. `keys = character()` with an empty `part` is
-# the whole-table mark; a part without keys withholds the whole column; keys
-# without a part withhold the whole row. Where a test's earlier hand fixture
-# keyed a row the engine's grid does not hold, the mark names the row of the
-# same kind the grid does hold, and the tests' expectations against the old
-# label move with the regenerated fixtures.
-# ---------------------------------------------------------------------------
-
-KEY_COLS <- list(
-  n_infections = "inf_type", usage_density_rate_table = "factor",
-  surgery_rate_table = "pro_cat", incidence_density_rate_table = "inf",
-  infectious_agent_detection_rate_per_inf_type_table = "inf",
-  dev_ass_incidence_density_rate_table = "dev",
-  secondary_bsi_rate_table = "event_type_key",
-  antibiotic_utilization_table = c("row_id", "atc5_group"),
-  infectious_agent_detection_rate_per_agent_table = c("node_id", "group"),
-  infectious_agent_detection_rate_per_agent_ontology_table = c("node_id", "group"),
-  abr_infection_rate_table = c("abr", "node_id", "group"),
-  infectious_agent_resistance_rate_table = c("abr", "node_id", "group"),
-  patients_exposed_table = c("factor", "measure"),
-  resistance_test_rate_table = c("cond", "abr"))
-
-INC <- "incidence_density_rate_table"
-DEV <- "dev_ass_incidence_density_rate_table"
-SURG <- "surgery_rate_table"
-USE <- "usage_density_rate_table"
-SEC <- "secondary_bsi_rate_table"
-RET <- "resistance_test_rate_table"
-ANT <- "antibiotic_utilization_table"
+# The detection table's slot name, which the probe's blood-culture reading
+# of the `bsi` family needs.
 DET <- "infectious_agent_detection_rate_per_inf_type_table"
-AGT <- "infectious_agent_detection_rate_per_agent_table"
-ONT <- "infectious_agent_detection_rate_per_agent_ontology_table"
-ABR <- "abr_infection_rate_table"
-RES <- "infectious_agent_resistance_rate_table"
-EXP <- "patients_exposed_table"
-NP <- "n_patients"
-NPWS <- "n_patients_with_severe_infection"
-NE <- "n_enrollments"
-NPD <- "n_patient_days"
-ND <- "n_departments"
-
-mark <- function(table, part = "", keys = character()) {
-  list(table = table, part = part, keys = keys)
-}
-
-REGISTRY <- list(
-  # Base pair with no marks: the tests that render an own-only benchmark or
-  # an untouched pair read its slot tables as the stored engine tables.
-  list(alias = "base", family = "rates", marks = list()),
-
-  # Incidence: keyed part marks, a whole-row mark, keyless column marks, and
-  # the count part a reference-comparison sentence reads.
-  list(alias = "inc-pooled-nec", family = "rates",
-       marks = list(mark(INC, "pooled", c(inf = "nec")))),
-  list(alias = "inc-q1-nec", family = "rates",
-       marks = list(mark(INC, "q1", c(inf = "nec")))),
-  list(alias = "inc-ci-lower-nec", family = "rates",
-       marks = list(mark(INC, "ci_lower", c(inf = "nec")))),
-  list(alias = "inc-row-nec", family = "rates",
-       marks = list(mark(INC, keys = c(inf = "nec")))),
-  list(alias = "inc-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(INC, p))),
-  list(alias = "inc-pooled-si", family = "rates",
-       marks = list(mark(INC, "pooled", c(inf = "si")))),
-  list(alias = "inc-n-si", family = "rates",
-       marks = list(mark(INC, "n", c(inf = "si")))),
-  list(alias = "inc-row-si", family = "rates",
-       marks = list(mark(INC, keys = c(inf = "si")))),
-  list(alias = "inc-n-hap", family = "rates",
-       marks = list(mark(INC, "n", c(inf = "hap")))),
-
-  # Device-associated incidence.
-  list(alias = "devass-q1-vs", family = "rates",
-       marks = list(mark(DEV, "q1", c(dev = "vs")))),
-  list(alias = "devass-row-vs", family = "rates",
-       marks = list(mark(DEV, keys = c(dev = "vs")))),
-  list(alias = "devass-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(DEV, p))),
-
-  # Surgery: the engine's fixed procedure-group grid stands in for the hand
-  # fixture's two stub rows, so the keyed marks name real groups.
-  list(alias = "surg-q1-share-abdominal", family = "rates",
-       marks = list(mark(SURG, "q1_share", c(pro_cat = "abdominal_surgery")))),
-  list(alias = "surg-row-abdominal", family = "rates",
-       marks = list(mark(SURG, keys = c(pro_cat = "abdominal_surgery")))),
-  list(alias = "surg-pooled-share-ci", family = "rates",
-       marks = lapply(c("pooled_share", "ci_lower_share", "ci_upper_share"),
-                      function(p) mark(SURG, p))),
-  list(alias = "surg-ci-lower-share", family = "rates",
-       marks = list(mark(SURG, "ci_lower_share"))),
-
-  # Risk density.
-  list(alias = "usage-q1-a", family = "rates",
-       marks = list(mark(USE, "q1", c(factor = "a")))),
-  list(alias = "usage-row-a", family = "rates",
-       marks = list(mark(USE, keys = c(factor = "a")))),
-  list(alias = "usage-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(USE, p))),
-  list(alias = "usage-pooled", family = "rates",
-       marks = list(mark(USE, "pooled"))),
-
-  # Secondary BSI.
-  list(alias = "secbsi-row-hap", family = "rates",
-       marks = list(mark(SEC, keys = c(event_type_key = "hap")))),
-  list(alias = "secbsi-table", family = "rates",
-       marks = list(mark(SEC))),
-  list(alias = "secbsi-pooled-hap", family = "rates",
-       marks = list(mark(SEC, "pooled", c(event_type_key = "hap")))),
-  list(alias = "secbsi-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(SEC, p))),
-  list(alias = "secbsi-q1", family = "rates",
-       marks = list(mark(SEC, "q1"))),
-  list(alias = "secbsi-followup-pooled", family = "rates",
-       marks = list(mark(SEC, "followup_pooled"))),
-  list(alias = "secbsi-q3-hap", family = "rates",
-       marks = list(mark(SEC, "q3", c(event_type_key = "hap")))),
-  list(alias = "secbsi-pooled-keyless", family = "rates",
-       marks = list(mark(SEC, "pooled"))),
-
-  # Resistance test rates.
-  list(alias = "restest-pooled-mrsa", family = "rates",
-       marks = list(mark(RET, "pooled", c(cond = "routine", abr = "mrsa")))),
-  list(alias = "restest-row-routine-mrsa", family = "rates",
-       marks = list(mark(RET, keys = c(cond = "routine", abr = "mrsa")))),
-  list(alias = "restest-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(RET, p))),
-
-  # Antibiotic utilization: the engine's grouped substance row stands in
-  # for the hand fixture's J01DD row, and an ungrouped one for its J01XX99.
-  list(alias = "antib-q2-j01cf04", family = "rates",
-       marks = list(mark(ANT, "q2",
-                         c(row_id = "J01CF04", atc5_group = "J01CF")))),
-  list(alias = "antib-q1-j01ca04", family = "rates",
-       marks = list(mark(ANT, "q1",
-                         c(row_id = "J01CA04", atc5_group = NA_character_)))),
-  list(alias = "antib-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(ANT, p))),
-  list(alias = "antib-ci-lower", family = "rates",
-       marks = list(mark(ANT, "ci_lower"))),
-  list(alias = "antib-row-j01cf04", family = "rates",
-       marks = list(mark(ANT, keys = c(row_id = "J01CF04",
-                                       atc5_group = "J01CF")))),
-
-  # Detection per infection type.
-  list(alias = "detinf-row-hap", family = "rates",
-       marks = list(mark(DET, keys = c(inf = "hap")))),
-  list(alias = "detinf-row-bsi", family = "rates",
-       marks = list(mark(DET, keys = c(inf = "bsi")))),
-  list(alias = "detinf-tested-ci-lower-hap", family = "rates",
-       marks = list(mark(DET, "tested_ci_lower", c(inf = "hap")))),
-  list(alias = "detinf-tested-pooled-ci", family = "rates",
-       marks = lapply(c("tested_pooled", "tested_ci_lower", "tested_ci_upper"),
-                       function(p) mark(DET, p))),
-  list(alias = "detinf-tested-ci-lower-keyless", family = "rates",
-       marks = list(mark(DET, "tested_ci_lower"))),
-
-  # The `bsi` family, whose import stands described at the head of this
-  # file: its reference's BSI row holds a positive share with no share
-  # tested, the shape the blood-culture note stands on. The base pair and
-  # the three Tested marks here are what the blood-culture cases of the
-  # cell-notes and testing-table tests read; the blood-culture note's
-  # position on a reference that holds no sepsis at all needs no stored
-  # fixture and stands in the shared rule table.
-  list(alias = "bsi-base", family = "bsi", marks = list()),
-  list(alias = "bsi-det-tested-pooled-hap", family = "bsi",
-       marks = list(mark(DET, "tested_pooled", c(inf = "hap")))),
-  list(alias = "bsi-det-tested-ci-lower-bsi", family = "bsi",
-       marks = list(mark(DET, "tested_ci_lower", c(inf = "bsi")))),
-  list(alias = "bsi-det-tested-pooled-ssi", family = "bsi",
-       marks = list(mark(DET, "tested_pooled", c(inf = "ssi")))),
-
-  # Per-agent tables: the hand fixtures keyed species rows in the group
-  # table, whose rows the engine holds at report-rank groups; the engine's
-  # Enterobacterales group row stands in. The ontology table does hold the
-  # species row, in the engine's own key format.
-  list(alias = "agent-q2-enterobacterales", family = "rates",
-       marks = list(mark(AGT, "q2",
-                         c(node_id = "enterobacterales",
-                           group = "Enterobacterales")))),
-  list(alias = "agent-row-enterobacterales", family = "rates",
-       marks = list(mark(AGT,
-                         keys = c(node_id = "enterobacterales",
-                                  group = "Enterobacterales")))),
-  list(alias = "agent-row-enterobacterales-groups-name", family = "rates",
-       marks = list(mark(AGT,
-                         keys = c(node_id = "enterobacterales")))),
-  list(alias = "agent-pooled-ci-ssi", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper", "pooled_ssi",
-                        "ci_lower_ssi", "ci_upper_ssi"),
-                      function(p) mark(AGT, p))),
-  list(alias = "ontology-row-ecoli", family = "rates",
-       marks = list(mark(ONT,
-                         keys = c(node_id = "LPSN|species/escherichia-coli")))),
-
-  # ABR and resistance-rate tables over the Enterobacterales group row.
-  list(alias = "abr-q1-3gcr-enterobacterales", family = "rates",
-       marks = list(mark(ABR, "q1",
-                         c(abr = "3gcr",
-                           node_id = "enterobacterales",
-                           group = "Enterobacterales")))),
-  list(alias = "abr-row-3gcr-enterobacterales", family = "rates",
-       marks = list(mark(ABR,
-                         keys = c(abr = "3gcr",
-                                  node_id = "enterobacterales",
-                                  group = "Enterobacterales")))),
-  list(alias = "abr-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(ABR, p))),
-  list(alias = "resrate-q3-3gcr-enterobacterales", family = "rates",
-       marks = list(mark(RES, "q3",
-                         c(abr = "3gcr",
-                           node_id = "enterobacterales",
-                           group = "Enterobacterales")))),
-  list(alias = "resrate-row-3gcr-enterobacterales", family = "rates",
-       marks = list(mark(RES,
-                         keys = c(abr = "3gcr",
-                                  node_id = "enterobacterales",
-                                  group = "Enterobacterales")))),
-  list(alias = "resrate-tested-parts", family = "rates",
-       marks = lapply(c("tested_pooled", "tested_ci_lower", "tested_ci_upper",
-                        "tested_n", "tested_total"),
-                      function(p) mark(RES, p))),
-
-  # Patients exposed: the engine's own factor codes stand in for the hand
-  # fixture's stub factors.
-  list(alias = "exposed-cvc-pe-pvc-md", family = "rates",
-       marks = list(mark(EXP, keys = c(factor = "cvc",
-                                       measure = "patients_exposed")),
-                    mark(EXP, keys = c(factor = "pvc",
-                                       measure = "mean_days")))),
-  list(alias = "exposed-row-cvc", family = "rates",
-       marks = list(mark(EXP, keys = c(factor = "cvc")))),
-  list(alias = "exposed-pooled-ci", family = "rates",
-       marks = lapply(c("pooled", "ci_lower", "ci_upper"),
-                      function(p) mark(EXP, p))),
-  list(alias = "exposed-ci-lower-cvc-days", family = "rates",
-       marks = list(mark(EXP, "ci_lower",
-                         c(factor = "cvc", measure = "mean_days")))),
-  list(alias = "exposed-q2-cvc-pe", family = "rates",
-       marks = list(mark(EXP, "q2",
-                         c(factor = "cvc", measure = "patients_exposed")))),
-  list(alias = "exposed-pooled-cvc", family = "rates",
-       marks = list(mark(EXP, "pooled", c(factor = "cvc")))),
-  list(alias = "exposed-pooled-cvc-pe", family = "rates",
-       marks = list(mark(EXP, "pooled",
-                         c(factor = "cvc", measure = "patients_exposed")))),
-
-  # Count slots: the keyless part marks the reference-comparison sentence
-  # and the matcher's own-slot reading answer.
-  list(alias = "npatients-total", family = "rates",
-       marks = list(mark(NP, "total"))),
-  list(alias = "npws-n", family = "rates",
-       marks = list(mark(NPWS, "n"))),
-
-  # The overview-list counts: the whole-slot marks the reader's printed-part
-  # queries answer for the admissions and the patient-days, the quartile
-  # mark that withholds no printed overview count, the departments' single
-  # count at its part, and the pair the reader names in its slot order.
-  list(alias = "ovw-enrollments", family = "rates",
-       marks = list(mark(NE))),
-  list(alias = "ovw-npatients-q1", family = "rates",
-       marks = list(mark(NP, "q1"))),
-  list(alias = "ovw-departments-n", family = "rates",
-       marks = list(mark(ND, "n"))),
-  list(alias = "ovw-patientdays", family = "rates",
-       marks = list(mark(NPD))),
-  list(alias = "ovw-patients-enrollments", family = "rates",
-       marks = list(mark(NP, "total"), mark(NE))),
-
-  # Case-mix figures: the whole-figure mark the figure verdict and note
-  # cases read, and one fixture per drawn piece the verdict answers — the
-  # density curve, the location-parameter box, and the shared scale ends.
-  # The engine accepts and records a mark on a single piece of a figure
-  # (R/calc-api.R:1588-1593 at the pinned commit); these coordinates hold
-  # no row keys — the piece stands withheld as one unit.
-  list(alias = "fig-bw-whole", family = "rates",
-       marks = list(mark("birth_weight_figure"))),
-  list(alias = "fig-ga-whole", family = "rates",
-       marks = list(mark("gestational_age_figure"))),
-  list(alias = "fig-bw-density", family = "rates",
-       marks = list(mark("birth_weight_figure", "density"))),
-  list(alias = "fig-bw-location-parameters", family = "rates",
-       marks = list(mark("birth_weight_figure", "location_parameters"))),
-  list(alias = "fig-bw-scale", family = "rates",
-       marks = list(mark("birth_weight_figure", "scale"))),
-  list(alias = "fig-ga-density", family = "rates",
-       marks = list(mark("gestational_age_figure", "density"))),
-  list(alias = "fig-ga-location-parameters", family = "rates",
-       marks = list(mark("gestational_age_figure", "location_parameters"))),
-  list(alias = "fig-ga-scale", family = "rates",
-       marks = list(mark("gestational_age_figure", "scale")))
-)
 
 # ---------------------------------------------------------------------------
 # Probe mode: print what the base pair already gives the withheld tests —
@@ -758,7 +458,11 @@ if (nzchar(Sys.getenv("NEOIPC_WITHHELD_PROBE"))) {
 }
 
 # ---------------------------------------------------------------------------
-# Generation, self-check, and writing.
+# Generation and writing. Each family's base pair stands as one fixture: the
+# two calculated datasets and the benchmark joined from them, which the
+# slot extraction and the own-only cases read in their own shape. A marked
+# benchmark is no stored file — the loader marks the stored reference with
+# the test's own coordinates and joins it again as the test runs.
 # ---------------------------------------------------------------------------
 
 fixtures_dir <- Sys.getenv("NEOIPC_WITHHELD_FIXTURES_DIR")
@@ -766,34 +470,6 @@ if (!nzchar(fixtures_dir)) {
   fixtures_dir <- file.path(test_dir, "fixtures", "withheld")
 }
 dir.create(fixtures_dir, showWarnings = FALSE, recursive = TRUE)
-
-normalize_index <- function(index) {
-  if (is.null(index) || nrow(index) == 0L) return(list())
-  cells <- split(seq_len(nrow(index)), factor(index$cell,
-                                              levels = unique(index$cell)))
-  lapply(cells, function(rows) {
-    keys <- rows[!is.na(index$key_column[rows])]
-    list(table = index$table[rows[1]], part = index$part[rows[1]],
-         keys = stats::setNames(index$key_value[keys],
-                               index$key_column[keys]))
-  })
-}
-
-marks_match <- function(index, marks) {
-  recorded <- normalize_index(index)
-  wanted <- lapply(marks, function(m)
-    list(table = m$table, part = m$part,
-         keys = stats::setNames(if (length(m$keys))
-                                  as.character(m$keys) else character(),
-                                if (length(m$keys))
-                                  names(m$keys) else character())))
-  identical(length(recorded), length(wanted)) &&
-    all(vapply(seq_along(wanted), function(i) {
-      identical(recorded[[i]]$table, wanted[[i]]$table) &&
-        identical(recorded[[i]]$part, wanted[[i]]$part) &&
-        identical(recorded[[i]]$keys, wanted[[i]]$keys)
-    }, logical(1)))
-}
 
 write_json <- function(obj, name) {
   path <- file.path(fixtures_dir, name)
@@ -805,96 +481,16 @@ write_json <- function(obj, name) {
   path
 }
 
-manifest <- list()
 written <- character()
-for (entry in REGISTRY) {
-  fam <- family(entry$family)
-  ref <- fam$ref
-  for (m in entry$marks) {
-    ref <- withhold_cells(ref, m$table, part = m$part, keys = m$keys)
-  }
-  bnch <- get_benchmark_data(own = fam$own, ref = ref)
-
-  if (!marks_match(ref$withheld, entry$marks)) {
-    stop("the recorded index of ", entry$alias, " does not match its marks; ",
-         "withhold_cells() altered or dropped a coordinate.")
-  }
-  # Every keyed or whole-table mark must stand blank in the joined slot, and
-  # no marker column may survive the engine's own stripping.
-  for (m in entry$marks) {
-    slot <- bnch[[m$table]]
-    if (is.null(slot)) {
-      stop("fixture ", entry$alias, ": the benchmark carries no slot ",
-           m$table, ".")
-    }
-    if (any(grepl("neoipcr_", names(slot)))) {
-      stop("fixture ", entry$alias, ": slot ", m$table,
-           " still carries a marker column.")
-    }
-    key_cols <- KEY_COLS[[m$table]]
-    if (length(m$keys) > 0L) {
-      rows <- rep(TRUE, nrow(slot))
-      for (kc in names(m$keys))
-        rows <- rows &
-          (is.na(slot[[kc]]) & is.na(m$keys[[kc]]) |
-           !is.na(slot[[kc]]) & as.character(slot[[kc]]) == m$keys[[kc]])
-      if (!any(rows)) {
-        stop("fixture ", entry$alias, ": no row of ", m$table,
-             " carries keys ", paste(names(m$keys), m$keys, sep = "=",
-                                     collapse = ", "), ".")
-      }
-      if (nzchar(m$part)) {
-        column <- paste0(m$part, "_ref")
-        if (column %in% names(slot) && !all(is.na(slot[[column]][rows]))) {
-          stop("fixture ", entry$alias, ": ", column, " of ", m$table,
-               " is not blank on the marked row.")
-        }
-      } else {
-        measures <- names(slot)[endsWith(names(slot), "_ref")]
-        if (!all(vapply(measures,
-                        function(col) all(is.na(slot[[col]][rows])),
-                        logical(1)))) {
-          stop("fixture ", entry$alias, ": the whole-row mark of ", m$table,
-               " left a reference figure standing.")
-        }
-      }
-    } else if (nzchar(m$part)) {
-      column <- paste0(m$part, "_ref")
-      if (column %in% names(slot) && !all(is.na(slot[[column]]))) {
-        stop("fixture ", entry$alias, ": the keyless mark did not blank ",
-             column, " of ", m$table, ".")
-      }
-    } else {
-      measures <- names(slot)[endsWith(names(slot), "_ref")]
-      if (length(measures) &&
-          !all(vapply(measures,
-                      function(col) all(is.na(slot[[col]])), logical(1)))) {
-        stop("fixture ", entry$alias, ": the whole-table mark of ", m$table,
-             " left a reference figure standing.")
-      }
-    }
-  }
-
-  # A marked fixture stores the benchmark alone: its `withheld` list carries
-  # the engine's index of the reference under its dataset name, every joined
-  # slot the chunks read, and the dataset names — everything a marked render
-  # consumes. Only the unmarked base pair also stores the two datasets, which
-  # the slot extraction and the own-only cases read in their own shape.
-  name <- withheld_fixture_file(entry$family, entry$marks, entry$alias)
-  payload <- list(fixture_commit = fixture_commit,
-                  family = entry$family, alias = entry$alias,
-                  benchmark = bnch)
-  if (length(entry$marks) == 0L) {
-    payload$own <- fam$own
-    payload$ref <- fam$ref
-  }
-  path <- write_json(payload, name)
-  manifest[[name]] <- list(alias = entry$alias, family = entry$family,
-                           marks = entry$marks)
+for (name in names(FAMILIES)) {
+  fam <- family(name)
+  bnch <- get_benchmark_data(own = fam$own, ref = fam$ref)
+  path <- write_json(list(fixture_commit = fixture_commit, family = name,
+                          own = fam$own, ref = fam$ref, benchmark = bnch),
+                     paste0("withheld-base-", name, ".json"))
   written <- c(written, path)
-  cat("wrote", entry$alias, "->", basename(name), "\n")
+  cat("wrote base", name, "->", basename(path), "\n")
 }
 
-write_json(manifest, "withheld-manifest.json")
-cat("wrote", length(written), "withheld fixtures at commit",
+cat("wrote", length(written), "withheld base fixtures at commit",
     fixture_commit, "into", fixtures_dir, "\n")

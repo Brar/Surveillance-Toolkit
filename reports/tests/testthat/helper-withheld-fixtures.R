@@ -1,17 +1,20 @@
-# Withheld fixtures for the reports' tests. Every fixture is a real
-# `get_benchmark_data()` output of the engine at the pinned commit, marked by
-# `withhold_cells()` before the join: the generator
-# `reports/tests/tools/generate-withheld-benchmark-fixtures.R` computes the
-# own dataset, the marked reference, and the benchmark once per coordinate,
-# and this file only reads them back. No fixture builds a slot, merges a
-# benchmark table by hand, or reconstructs a withheld index: the tests supply
-# coordinates, and everything else about a withheld cell is what the engine
-# itself recorded and blanked at generation time.
-# reports/tests/fixtures/neoipcr-commit names the commit the fixtures stand
-# at; the loader refuses a fixture generated at another one. The naming rule
-# lives in `reports/tests/tools/withheld-fixture-names.R`, sourced below, and
-# the generator shares it verbatim — a requested coordinate resolves to
-# exactly the file that carries it.
+# Withheld fixtures for the reports' tests. The fixtures directory carries
+# the base calculated datasets alone: per family, the department's own
+# `calculate_department_data()` output, its reference
+# `calculate_reference_data()` output, and the benchmark `
+# get_benchmark_data()` joins from the pair — all real engine objects at the
+# pinned commit, written by the generator
+# `reports/tests/tools/generate-withheld-benchmark-fixtures.R`. A test's
+# marked state stands no stored file: the loader applies the test's marks to
+# the base reference with neoipcr's own `withhold_cells()` and joins with the
+# engine's own `get_benchmark_data()`, so a test reads what the engine
+# produces, produced as the test runs — against the pinned engine the CI
+# reports-test step installs and every reading file requires up front. No
+# fixture builds a slot, merges a benchmark table by hand, or reconstructs a
+# withheld index: the tests supply coordinates, and everything else about a
+# withheld cell is what the engine itself records and blanks at that moment.
+# reports/tests/fixtures/neoipcr-commit names the commit the bases stand at;
+# the loader refuses a base generated at another one.
 
 # The index-row builder of the shared rule table of
 # `helper-withheld-rule.R`, in the shape neoipcr's `withheld_mark()` records
@@ -24,8 +27,8 @@
 # `test-withheld-matcher.R`, the engine's own in
 # `test-withheld-engine-oracle.R`, which is what vouches them — not cells
 # withheld from a dataset, so they stand as recorded rows without a dataset.
-# The marks whose rows the engine's own grid holds stand on generated
-# fixtures; the rule table below is the home of the cases the grid holds no
+# The marks whose rows the engine's own grid holds stand on marked
+# datasets; the rule table below is the home of the cases the grid holds no
 # row for (an `NA` key among real ones), which no `withhold_cells()` call can
 # record.
 withheld_mark_cells <- function(index, table, part = "", keys = character()) {
@@ -50,17 +53,6 @@ withheld_mark_cells_empty_index <- function() {
              stringsAsFactors = FALSE)
 }
 
-# The naming rule, shared with the generator; sourced, never restated. The
-# source must land in this helper's own environment, where the readers below
-# find the naming functions; inside a local() wrapper the environment dies
-# with the wrapper and the functions are gone.
-names_file <- file.path(testthat::test_path(), "..", "tools",
-                        "withheld-fixture-names.R")
-if (!file.exists(names_file)) {
-  stop("the withheld fixture naming rule is missing at ", names_file)
-}
-source(names_file, local = TRUE)
-
 withheld_fixtures_dir <- function() {
   file.path(testthat::test_path(), "..", "fixtures", "withheld")
 }
@@ -76,50 +68,43 @@ withheld_fixture_commit <- local({
   named[1]
 })
 
-# The stored fixture for one coordinate: family plus the marks a test asks
-# for, resolved through the shared hash. A fixture carries its own record of
-# the commit it was generated at, read against the pointer file here, so a
-# stale regeneration cannot stand under a green suite.
-withheld_fixture_read <- function(family, marks) {
-  dir <- withheld_fixtures_dir()
-  hits <- list.files(dir, pattern = withheld_fixture_pattern(family, marks))
-  if (length(hits) != 1L) {
-    stop("no withheld fixture for coordinate ",
-         substr(withheld_fixture_body(family, marks), 1L, 200L),
-         if (length(hits) > 1L) " — the hash is not unique." else
-            paste0(" — expected a file matching ",
-                   withheld_fixture_pattern(family, marks),
-                   "; regenerate with reports/tests/tools/",
-                   "generate-withheld-benchmark-fixtures.R."))
-  }
-  path <- file.path(dir, hits[1])
-  fixture <- jsonlite::unserializeJSON(
-    rawToChar(readBin(path, raw(), file.size(path))))
-  if (!identical(fixture$fixture_commit, withheld_fixture_commit)) {
-    stop(basename(path), " was generated at commit ", fixture$fixture_commit,
-         ", not the pointer's ", withheld_fixture_commit,
-         "; regenerate the fixtures at the pointer's commit.")
-  }
-  fixture
-}
+# The base pair of a family, read once per suite run and held here: every
+# marked dataset the loader builds starts from these objects, and the
+# fixture's JSON would otherwise be parsed again for every mark. Marked
+# datasets themselves stand no cache — each request runs the engine anew.
+withheld_base_cache <- new.env()
 
-# The stored base pair of a family — no marks — whose slot tables and clean
-# datasets the unmarked render cases read: the same engine objects the
-# hand-merged fixtures imitated, in the shape the benchmark hands them.
 withheld_base <- function(family = "rates") {
-  fixture <- withheld_fixture_read(family, list())
-  structure(
-    list(family = family, own = fixture$own, ref = fixture$ref,
-         benchmark = fixture$benchmark),
-    class = c("withheld_base", "list"))
+  if (!exists(family, envir = withheld_base_cache, inherits = FALSE)) {
+    path <- file.path(withheld_fixtures_dir(),
+                      paste0("withheld-base-", family, ".json"))
+    if (!file.exists(path)) {
+      stop("no withheld base fixture at ", path, "; regenerate it with ",
+           "reports/tests/tools/",
+           "generate-withheld-benchmark-fixtures.R.")
+    }
+    fixture <- jsonlite::unserializeJSON(
+      rawToChar(readBin(path, raw(), file.size(path))))
+    if (!identical(fixture$fixture_commit, withheld_fixture_commit)) {
+      stop(basename(path), " was generated at commit ",
+           fixture$fixture_commit, ", not the pointer's ",
+           withheld_fixture_commit,
+           "; regenerate the bases at the pointer's commit.")
+    }
+    assign(family, structure(
+      list(family = fixture$family, own = fixture$own, ref = fixture$ref,
+           benchmark = fixture$benchmark),
+      class = c("withheld_base", "list")), envir = withheld_base_cache)
+  }
+  get(family, envir = withheld_base_cache, inherits = FALSE)
 }
 
 # The reference dataset's own slot table, as a mark's `slots` argument wants
 # it: the stored reference's slot, keys unsuffixed and measures unsuffixed,
 # with the family and the slot name carried on it so
-# `withheld_dataset_with_marks()` can resolve the coordinate's file. Every
-# row a mark may name is an engine grid row, since the slot is the engine's
-# own.
+# `withheld_dataset_with_marks()` knows which base the marks belong to.
+# Every row a mark may name is an engine grid row, since the slot is the
+# engine's own.
 withheld_reference_slot <- function(base, table) {
   if (!inherits(base, "withheld_base")) {
     stop("withheld_reference_slot() takes a base from withheld_base().")
@@ -133,14 +118,174 @@ withheld_reference_slot <- function(base, table) {
   slot
 }
 
-# The stored benchmark for a coordinate: the engine marked the reference with
+# One mark as the engine takes it: a mark list may leave out `part` and
+# `keys`, which stand for the whole slot and no row key as they do in the
+# rule table.
+withheld_mark_defaults <- function(m) {
+  list(table = m$table,
+       part = if (is.null(m$part)) "" else m$part,
+       keys = if (is.null(m$keys)) character() else m$keys)
+}
+
+# The base's stored reference dataset with `marks` applied through the
+# engine's own `withhold_cells()`, unjoined: the shape the Reference Report
+# loads as its `reference_data` (its `Importing data` chunk reads one stored
+# dataset, not a benchmark). A test that derives the report's counts over a
+# marked dataset binds this; a test that renders a joined comparison binds
+# `withheld_dataset_with_marks()`.
+withheld_marked_reference <- function(base, marks) {
+  if (!inherits(base, "withheld_base")) {
+    stop("withheld_marked_reference() takes a base from withheld_base().")
+  }
+  ref <- base$ref
+  for (m in marks) {
+    m <- withheld_mark_defaults(m)
+    ref <- neoipcr::withhold_cells(ref, m$table, part = m$part,
+                                   keys = m$keys)
+  }
+  ref
+}
+
+# The engine's index, read back as marks: one entry per cell, its table,
+# part, and keys — the shape the tests hand to the marking call.
+withheld_index_marks <- function(index) {
+  if (is.null(index) || nrow(index) == 0L) return(list())
+  cells <- split(seq_len(nrow(index)), factor(index$cell,
+                                              levels = unique(index$cell)))
+  lapply(cells, function(rows) {
+    keys <- rows[!is.na(index$key_column[rows])]
+    list(table = index$table[rows[1]], part = index$part[rows[1]],
+         keys = stats::setNames(index$key_value[keys],
+                                index$key_column[keys]))
+  })
+}
+
+# A suite must never stand green over a dead mark: the engine's index must
+# carry exactly the marks that were asked for, the marked reference figures
+# must stand blank in the joined tables, and no marker column may survive
+# the engine's own stripping. The marked state is built as the tests run,
+# so these checks run on every build.
+withheld_marked_benchmark_check <- function(bnch, marks) {
+  recorded <- withheld_index_marks(bnch$withheld$ref)
+  wanted <- lapply(marks, withheld_mark_defaults)
+  if (!identical(length(recorded), length(wanted)) ||
+      !all(vapply(seq_along(wanted), function(i) {
+        identical(recorded[[i]]$table, wanted[[i]]$table) &&
+          identical(recorded[[i]]$part, wanted[[i]]$part) &&
+        identical(recorded[[i]]$keys,
+                  stats::setNames(if (length(wanted[[i]]$keys))
+                                    as.character(wanted[[i]]$keys)
+                                  else character(),
+                                  if (length(wanted[[i]]$keys))
+                                    names(wanted[[i]]$keys)
+                                  else character()))
+      }, logical(1)))) {
+    stop("the recorded withheld index does not match the marks the test ",
+         "asked for; withhold_cells() altered or dropped a coordinate.")
+  }
+  for (m in wanted) {
+    slot <- bnch[[m$table]]
+    if (is.null(slot)) {
+      stop("the withheld benchmark holds no slot ", m$table, ".")
+    }
+    if (any(grepl("neoipcr_", names(slot)))) {
+      stop("slot ", m$table, " still carries a marker column.")
+    }
+    if (is.list(slot) && !is.data.frame(slot) && length(slot) > 0L &&
+        all(vapply(slot, is.data.frame, logical(1)))) {
+      # A figure slot holds a list of pieces, the shape the engine's
+      # blanking and the benchmark join leave each figure in for the
+      # reference comparison: `withhold_cells()` blanks the measures of
+      # every covered piece and keeps the x axis of the density and
+      # frequency pieces, and the join stamps a `dataset` column in front
+      # of each piece, named for the argument its side was passed under,
+      # the same home as `bnch$withheld$ref` above. The reference rows of a
+      # piece therefore stand with their measures missing rather than gone;
+      # the kept axis is the piece's first original column, at position 2
+      # once joined. A table's `_ref` selection would answer empty here and
+      # let a withheld figure stand.
+      pieces <- if (nzchar(m$part)) intersect(m$part, names(slot)) else
+        names(slot)
+      for (piece_name in pieces) {
+        piece <- slot[[piece_name]]
+        if (is.null(piece$dataset))
+          stop("the marked figure piece ", m$table, "$", piece_name,
+               " carries no dataset column for the check to read.")
+        rows <- !is.na(piece$dataset) & as.character(piece$dataset) == "ref"
+        for (kc in names(m$keys))
+          rows <- rows &
+            (is.na(piece[[kc]]) & is.na(m$keys[[kc]]) |
+             !is.na(piece[[kc]]) & as.character(piece[[kc]]) == m$keys[[kc]])
+        keep <- names(piece) == "dataset"
+        if (piece_name %in% c("density", "frequency") && ncol(piece) > 1L)
+          keep[[2]] <- TRUE
+        measures <- names(piece)[!keep]
+        if (!all(vapply(measures,
+                        function(col) all(is.na(piece[[col]][rows])),
+                        logical(1)))) {
+          stop("the withheld mark of ", m$table, " left its ", piece_name,
+               " piece holding measures on the reference rows.")
+        }
+      }
+      next
+    }
+    if (length(m$keys) > 0L) {
+      rows <- rep(TRUE, nrow(slot))
+      for (kc in names(m$keys))
+        rows <- rows &
+          (is.na(slot[[kc]]) & is.na(m$keys[[kc]]) |
+           !is.na(slot[[kc]]) & as.character(slot[[kc]]) == m$keys[[kc]])
+      if (nzchar(m$part)) {
+        column <- paste0(m$part, "_ref")
+        if (column %in% names(slot) && !all(is.na(slot[[column]][rows]))) {
+          stop(column, " of ", m$table, " is not blank on the marked row.")
+        }
+      } else {
+        measures <- names(slot)[endsWith(names(slot), "_ref")]
+        if (!all(vapply(measures,
+                        function(col) all(is.na(slot[[col]][rows])),
+                        logical(1)))) {
+          stop("the whole-row mark of ", m$table,
+               " left a reference figure standing.")
+        }
+      }
+    } else if (nzchar(m$part)) {
+      column <- paste0(m$part, "_ref")
+      if (column %in% names(slot) && !all(is.na(slot[[column]]))) {
+        stop("the keyless mark did not blank ", column, " of ", m$table, ".")
+      }
+    } else {
+      measures <- names(slot)[endsWith(names(slot), "_ref")]
+      if (length(measures) &&
+          !all(vapply(measures,
+                      function(col) all(is.na(slot[[col]])), logical(1)))) {
+        stop("the whole-table mark of ", m$table,
+             " left a reference figure standing.")
+      }
+    }
+  }
+}
+
+# The joined benchmark for one family's coordinates, fresh from the engine:
+# the base's stored reference marked by `withhold_cells()` at exactly the
+# marks the test names, joined with the base's own side by
+# `get_benchmark_data()` and checked above. `withheld` stands here as the
+# benchmark's dataset-name home, the shape the join stores the index in.
+withheld_marked_benchmark <- function(family, marks) {
+  base <- withheld_base(family)
+  ref <- withheld_marked_reference(base, marks)
+  bnch <- neoipcr::get_benchmark_data(own = base$own, ref = ref)
+  withheld_marked_benchmark_check(bnch, marks)
+  bnch
+}
+
+# The benchmark for a coordinate: the engine marked the reference with
 # exactly these marks before joining, so the returned object carries the
-# engine's index in `withheld` (keyed by dataset name, as the chunks read
-# it), the blanked figures in its joined slot tables, and the dataset names.
-# A test hands it to the render as its `benchmark_data` and reads
-# `ds$withheld` for the index. Empty `slots` and `marks` answer with nothing
-# withheld — an empty index, as a dataset stored before the withheld surface
-# reads.
+# engine's index in `withheld`, the blanked figures in its joined slot
+# tables, and the dataset names. A test hands it to the render as its
+# `benchmark_data` and reads `ds$withheld` for the index. Empty `slots` and
+# `marks` answer with nothing withheld — an empty index, as a dataset stored
+# before the withheld surface reads.
 withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
   if (length(marks) == 0L && length(slots) == 0L) {
     return(structure(list(withheld = withheld_mark_cells_empty_index()),
@@ -152,8 +297,7 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
     stop("withheld_dataset_with_marks() needs its slots from ",
          "withheld_reference_slot(); hand-built slots are no longer read.")
   }
-  fixture <- withheld_fixture_read(family, marks)
-  ds <- fixture$benchmark
+  ds <- withheld_marked_benchmark(family, marks)
   # `withheld` reads back as the reference's own index — the tibble
   # `withhold_cells()` recorded — as a marked dataset's slot does; the tests
   # name it into their benchmark list exactly as they named a dataset's.
@@ -163,8 +307,8 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
 }
 
 # The benchmark's joined table of one slot: the engine joined and suffixed it
-# at generation time, and the withheld figures stand blank in it exactly as
-# the mark left them. `ds` is the benchmark from
+# with the marks the test asked for, and the withheld figures stand blank in
+# it exactly as the mark left them. `ds` is the benchmark from
 # `withheld_dataset_with_marks()`; `base` stays in the call shape the
 # converted tests keep for readability and is not read.
 withheld_reference_join <- function(base, ds, table) {
@@ -182,8 +326,8 @@ withheld_reference_join <- function(base, ds, table) {
 # suffixed `_own` and no `_ref` column — not an unsuffixed dataset table,
 # which the join never emits. The fixed engine grids hold every table in a
 # complete reference, so no mark coordinate can produce this shape; the
-# lacking-table cases strip the reference columns from the stored joined slot
-# and hand the chunk exactly what the join would have emitted.
+# lacking-table cases strip the reference columns from the base's stored
+# joined slot and hand the chunk exactly what the join would have emitted.
 withheld_reference_lacking <- function(base, table) {
   joined <- withheld_reference_join(base, base$benchmark, table)
   joined[, !endsWith(names(joined), "_ref"), drop = FALSE]
