@@ -139,6 +139,11 @@ headerList:
   gestationalAgeFilter: "Gestational age filter"
   ignoresInclusionCriteria: "ignores the NeoIPC Surveillance inclusion criteria."
   includesTestDepartments: "includes test departments"
+  # Translators: three or more names joined into a sentence. `{rest}` is all
+  # the names before the last one, separated by commas; `{last}` is the last
+  # name. Write what your language puts between them: its conjunction, with
+  # the comma or other separator it uses there.
+  listJoin: "{rest}, and {last}"
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records

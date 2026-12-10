@@ -135,7 +135,7 @@ outlier:
   # reference on each independently; the callout prints one note per departing
   # measure, each naming that measure's departing procedure groups.
   # Translators: the placeholder {groups} lists the departing procedure groups
-  # joined in a sentence ("X and Y", "X, Y and Z"); keep the reading that
+  # joined in a sentence ("X and Y", "X, Y, and Z"); keep the reading that
   # follows.
   surgery_share_above: >-
     The share of patients operated on is above the reference range in {groups}.

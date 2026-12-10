@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-10 19:58+0100\n"
+"POT-Creation-Date: 2026-12-10 22:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -359,6 +359,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "includes test departments"
+msgstr ""
+
+#. type: Hash Value: headerList listJoin
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{rest}, and {last}"
 msgstr ""
 
 #. type: Hash Value: headerList numberOfAdmissions

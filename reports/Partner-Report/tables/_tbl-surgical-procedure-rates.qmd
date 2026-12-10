@@ -401,25 +401,39 @@ if (has_data) {
       dplyr::select("pro_cat", tidyselect::any_of(c(
         "pooled_own", "pooled_ref", "q1_ref", "q2_ref", "q3_ref"))),
     identifier_col = "pro_cat")
+  # One interpolation call per measure and direction, each naming its template
+  # as a literal path under `sR`: the interpolation hygiene check follows
+  # every template to its string statically, and a path computed through a
+  # loop variable is one it cannot read.
   surgery_outlier_texts <- character(0)
-  for (measure in list(
-    list(map = surgery_share_map, above = "surgery_share_above",
-         below = "surgery_share_below"),
-    list(map = surgery_operations_map, above = "surgery_operations_above",
-         below = "surgery_operations_below"))) {
-    above <- get_outliers_above(measure$map)
-    below <- get_outliers_below(measure$map)
-    if (length(above) > 0)
-      surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-        interpolate_translation(
-          interp(sR, measure$above), .open = "{", .close = "}",
-          groups = knitr::combine_words(localize_procedure_groups(above, sR)))))
-    if (length(below) > 0)
-      surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-        interpolate_translation(
-          interp(sR, measure$below), .open = "{", .close = "}",
-          groups = knitr::combine_words(localize_procedure_groups(below, sR)))))
-  }
+  share_above <- get_outliers_above(surgery_share_map)
+  share_below <- get_outliers_below(surgery_share_map)
+  operations_above <- get_outliers_above(surgery_operations_map)
+  operations_below <- get_outliers_below(surgery_operations_map)
+  if (length(share_above) > 0)
+    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+      interpolate_translation(
+        sR$outlier$surgery_share_above, .open = "{", .close = "}",
+        groups = join_group_names(
+          localize_procedure_groups(share_above, sR), sR))))
+  if (length(share_below) > 0)
+    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+      interpolate_translation(
+        sR$outlier$surgery_share_below, .open = "{", .close = "}",
+        groups = join_group_names(
+          localize_procedure_groups(share_below, sR), sR))))
+  if (length(operations_above) > 0)
+    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+      interpolate_translation(
+        sR$outlier$surgery_operations_above, .open = "{", .close = "}",
+        groups = join_group_names(
+          localize_procedure_groups(operations_above, sR), sR))))
+  if (length(operations_below) > 0)
+    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+      interpolate_translation(
+        sR$outlier$surgery_operations_below, .open = "{", .close = "}",
+        groups = join_group_names(
+          localize_procedure_groups(operations_below, sR), sR))))
 
   tbl
 } else {
