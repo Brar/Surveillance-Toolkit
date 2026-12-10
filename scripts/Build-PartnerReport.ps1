@@ -455,6 +455,11 @@ $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-Neo
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
 $debugRequested   = $PSBoundParameters.ContainsKey('Debug')
 $verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# Snapshot whether the switches below were named at all, for the forwarding in the
+# render scriptblock below: there $PSBoundParameters is the scriptblock's own empty
+# dictionary, so mere presence cannot be asked from inside it.
+$hideIntroductionTextsRequested = $PSBoundParameters.ContainsKey('HideIntroductionTexts')
+$includeSsiRateGroupsAndStrataRequested = $PSBoundParameters.ContainsKey('IncludeSsiRateGroupsAndStrata')
 $logLevel =
     if ($Quiet) { 'quiet' }
     elseif ($debugRequested) { 'debug' }
@@ -688,12 +693,19 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 }
 
                 if ($resolvedReferenceDataFilePath) { $qmdParams['referenceDataFile'] = $resolvedReferenceDataFilePath }
-                if ($HideIntroductionTexts.IsPresent) { $qmdParams['includeIntroductionTexts'] = 'false' }
+                # The switch's bound value, not mere presence: -HideIntroductionTexts:$false
+                # names the parameter explicitly and must forward the keeping value rather
+                # than be ignored, so the call wins in both directions.
+                if ($hideIntroductionTextsRequested) {
+                    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { 'false' } else { 'true' }
+                }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased values it takes.
                 if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = ($ConfidenceIntervals | ForEach-Object { $_.ToLowerInvariant() }) -join ',' }
                 if ($HideMethodsTexts.IsPresent) { $qmdParams['includeMethodsTexts'] = 'false' }
-                if ($IncludeSsiRateGroupsAndStrata.IsPresent) { $qmdParams['includeSsiRateGroupsAndStrata'] = 'true' }
+                if ($includeSsiRateGroupsAndStrataRequested) {
+                    $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
+                }
                 if ($SparseDataThreshold) { $qmdParams['sparseDataThreshold'] = $SparseDataThreshold }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased value it takes.
