@@ -29,3 +29,19 @@ Partner-Report:outlier.pairing_hap.fallback_paired_label_sc
 # read the same text, po4a gives the two keys the one catalogue entry.
 common:tbl-infectious-agent-detection-rate.sparse_units
 common:tbl-secondary-bsi-rates.followup_share_units
+
+# The §13.9.2 group names and the surgical-procedure table's category
+# labels: "Abdominal surgery" and "Neurosurgery" stand in both blocks with
+# the same text while the surgery tables still read their categories from
+# their own block; the surgery tables' rebuild retires those labels, and
+# until then either block's wording can change on its own.
+common:procedure_groups.abdominal_surgery
+common:tbl-surgical-procedure-rates.abdominal_surgery
+common:procedure_groups.neurosurgery
+common:tbl-surgical-procedure-rates.neurosurgery
+
+# The overall row's label of the SSI rate table and the surgical-procedure
+# table's: two tables' row labels with the same word, kept separate so
+# either table can change it on its own.
+common:tbl-ssi-rate-per-100-procedures.overall
+common:tbl-surgical-procedure-rates.overall

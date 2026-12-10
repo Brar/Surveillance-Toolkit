@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-09 21:44+0100\n"
+"POT-Creation-Date: 2026-12-10 15:04+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -799,6 +799,12 @@ msgstr ""
 msgid "{value}%"
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates abdominal_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abdominal surgery"
+msgstr ""
+
 #. type: Hash Value: procedure_groups abdominal_wall_surgery
 #: reports/common.yaml:1
 #, no-wrap
@@ -821,6 +827,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Inguinal and umbilical hernia repair"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates neurosurgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Neurosurgery"
 msgstr ""
 
 #. type: Hash Value: procedure_groups non_cardiac_thoracic_surgery
@@ -1987,6 +1999,12 @@ msgstr ""
 msgid "No surgical site infection data available for these report settings."
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates overall
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Overall"
+msgstr ""
+
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2071,12 +2089,6 @@ msgstr ""
 msgid "Surgical site infections per 100 surgical procedures"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates abdominal_surgery
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Abdominal surgery"
-msgstr ""
-
 #. type: Hash Value: tbl-surgical-procedure-rates cardiac_and_large_vessel_surgery
 #: reports/common.yaml:1
 #, no-wrap
@@ -2101,12 +2113,6 @@ msgstr ""
 msgid "{column}: The aggregated number of surgical procedures performed in all infants."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates neurosurgery
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Neurosurgery"
-msgstr ""
-
 #. type: Hash Value: tbl-surgical-procedure-rates no_data
 #: reports/common.yaml:1
 #, no-wrap
@@ -2123,12 +2129,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Oesophageal surgery"
-msgstr ""
-
-#. type: Hash Value: tbl-surgical-procedure-rates overall
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Overall"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates pooled_footnote

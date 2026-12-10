@@ -17,13 +17,6 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   ssi_s <- sR$`tbl-ssi-rate-per-100-procedures`
   ci_pattern_text <- ci_pattern_text_inline
   ssi_groups <- unlist(sR$procedure_groups)
-  # Two group labels — "Abdominal surgery" and "Neurosurgery" — stand with
-  # the identical surgical-procedure category labels in that table's block,
-  # where the string layer holds them; read them from there.
-  ssi_groups[["abdominal_surgery"]] <-
-    sR$`tbl-surgical-procedure-rates`$abdominal_surgery
-  ssi_groups[["neurosurgery"]] <-
-    sR$`tbl-surgical-procedure-rates`$neurosurgery
   ssi_depths <- unlist(ssi_s$depths)
   ssi_strata <- unlist(ssi_s$strata)
 
@@ -37,11 +30,13 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   }
   rows_data <- tbl_data[keep, , drop = FALSE]
 
+  # The five names the build creates are all new beside the stored columns,
+  # so mutate(.keep = "none") leaves exactly them, in the order written.
   tbl <- rows_data |>
-    dplyr::transmute(
+    dplyr::mutate(
+      .keep = "none",
       ssi_row = dplyr::case_when(
-        .data$row_kind == "overall" ~
-          sR$`tbl-surgical-procedure-rates`$overall,
+        .data$row_kind == "overall" ~ ssi_s$overall,
         .data$row_kind == "depth" ~
           as.character(ssi_depths[as.character(.data$level)]),
         .data$row_kind == "group" ~
@@ -258,7 +253,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
         placement = "right")
   }
 
-  # The transmute above leaves no engine workings in the table; this call
+  # The build above leaves no engine workings in the table; this call
   # keeps the hiding uniform with the other table chunks.
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref"))
 

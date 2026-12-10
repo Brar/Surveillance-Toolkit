@@ -161,21 +161,22 @@ si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
 # The names of the procedure groups of §13.9.2, keyed by
 # neoipcr's `.procedure_group_levels`; the engine returns the codes and no
-# prose, so these are their only display names. The SSI rate table reads
-# them.
-# Two group names — "Abdominal surgery" and "Neurosurgery" — stand under the
-# surgical-procedure table's own block, whose category labels they match to
-# the letter; the string layer holds each English string once, and the SSI
-# table reads those two from there.
+# prose, so these are their only display names. The surgery and SSI rate
+# tables read them.
+# Two of these names — "Abdominal surgery" and "Neurosurgery" — match the
+# surgical-procedure table's category labels to the letter; the string-layer
+# allowlist carries them as duplicates, each with its reason.
 # Translators: these are the fixed names of the groups of similar surgical
 # procedures the protocol defines; the group's membership is the protocol's,
 # not yours — translate the name only.
 procedure_groups:
-  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
-  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
+  abdominal_surgery: "Abdominal surgery"
   abdominal_wall_surgery: "Abdominal wall surgery"
-  inguinal_umbilical_hernia_repair: "Inguinal and umbilical hernia repair"
+  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
   head_neck_upper_airway_surgery: "Head, neck, and upper airway surgery"
+  inguinal_umbilical_hernia_repair: "Inguinal and umbilical hernia repair"
+  neurosurgery: "Neurosurgery"
+  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
   skin_soft_tissue_urogenital_surgery: "Skin, soft tissue, perineal, and urogenital surgery"
 # The clause the nosocomial openings add after the severe infections.
 # Translators: the count {patient_count} is the patients, {infected_count}
@@ -699,6 +700,10 @@ tbl-secondary-bsi-rates:
   rate_numerator: "Number of infections with secondary BSI"
   tbl-cap: "Secondary bloodstream infections"
 tbl-ssi-rate-per-100-procedures:
+  # The overall row's label. The surgical-procedure table's own "Overall"
+  # is a same-value duplicate on the allowlist: the two tables' rows can
+  # change their wording apart.
+  overall: "Overall"
   # The row labels of the three infection-type depths of the overall row.
   depths:
     superficial_incisional: "Superficial incisional"
@@ -713,8 +718,7 @@ tbl-ssi-rate-per-100-procedures:
     contaminated_dirty: "Contaminated or dirty"
   # The row label of a group's procedures that stand in none of its strata,
   # a class I procedure not closed primarily and without a code of the group
-  # opening a tract among them. The overall row's label is the surgical
-  # procedure table's own `overall`, shared as the string layer requires.
+  # opening a tract among them.
   remainder: "Remaining procedures"
   remainder_note: "Procedures in its group that stand in none of its strata."
   ssis: "SSIs"
