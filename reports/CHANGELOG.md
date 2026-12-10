@@ -92,19 +92,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Changed
 
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
-  The reference dataset stores no counts, so the Reference Report draws a density curve over its
-  marks instead of a histogram and counts its records from the marks; its marks stand at the
-  centres of the bins the engine rounds them to. A reference curve, which the engine stores only
-  between the points beyond which each tail still holds records of at least three departments,
-  now takes its height from the department's count per bin over the spacing of the curve's own
-  stored points, so it keeps the area of the department's bars whatever span it kept; a reference
-  dataset that admits no such span renders with no reference curve at all, and the alternative
-  text and the caption then name only what is drawn, while the box plots still show both
-  datasets. The gestational-age axis breaks stand at the
-  middles of the completed weeks, where the engine places the records. The Partner Report's
-  comparison of the median birth weight and of the median gestational age now weighs the
-  department's median against the bin the reference median stands in, since a reference median
-  may stand at its bin's centre rather than at the exact quantile.
+  The reference dataset stores no counts, so the Reference Report draws a density curve over
+  its marks instead of a histogram and counts its records from the marks; its marks stand at
+  the centres of the bins the engine rounds them to. A reference curve, which the engine
+  stores only between the points beyond which each tail still holds records of at least three
+  departments, now takes its height from the department's count per bin over the spacing of
+  the curve's own stored points, so it keeps the area of the department's bars whatever span
+  it kept; a reference dataset that admits no such span renders with no reference curve at
+  all, and the alternative text and the caption then name only what is drawn, while the box
+  plots still show both datasets. The gestational-age axis breaks stand at the middles of
+  the completed weeks, where the engine places the records. The Partner Report's comparison
+  of the median birth weight and of the median gestational age now weighs the department's
+  median against the bin the reference median stands in, since a reference median may stand
+  at its bin's centre rather than at the exact quantile.
 - The Validation Report's summary of rule 54 now names both rules that report a repeated
   substance's entries instead of that rule, one for each bound the entries' sum exceeds.
 - The Validation Report's problem detail on the missing birth weight now asks for the infant's

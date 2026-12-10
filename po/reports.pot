@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-09 08:24+0100\n"
+"POT-Creation-Date: 2026-12-09 10:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -298,7 +298,7 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a density curve of the reference data in {step} steps and B is a boxplot."
+msgid "A is a density curve of the reference data, computed from its records in {step} bins, and B is a boxplot."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve
