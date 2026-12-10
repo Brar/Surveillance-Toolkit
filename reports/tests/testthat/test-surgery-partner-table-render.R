@@ -1,0 +1,295 @@
+# Pins the Partner surgery table as it renders from the joined two-measure
+# benchmark shape neoipcr's `get_benchmark_data()` returns
+# (`helper-surgery-fixtures.R`): the department's own count and pooled figure of
+# each measure under "Your data", the reference's pooled figure and quartiles
+# under "Reference data", both under the measure's spanner, the share carrying
+# its intervals while the operations print bare, the per-measure outlier notes
+# each naming their own departing groups, the department-only join without any
+# reference block, and the no-data note where the dataset carries no slot.
+#
+#   Rscript reports/tests/run-report-tests.R
+
+if (!requireNamespace("gt", quietly = TRUE)) {
+  rlang::abort("gt is required to build the surgery tables these tests read")
+}
+
+# One Partner case like `render_case`, but also answering the outlier state the
+# table's chunk computes beside the gt object: the callout block is a separate
+# asis chunk the harness does not evaluate, so the chunk's outlier texts are
+# read out of the case's environment before it is cleaned. `interp` and
+# `localize_procedure_groups` are read out of the report's _setup.qmd like the
+# width helpers, as the chunk calls both.
+render_partner_case <- function(ci, table) {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", ci)
+  setup_definition("Partner-Report", "interp")
+  setup_definition("Partner-Report", "localize_procedure_groups")
+  # The surgery chunk classifies each measure with the outlier framework, which
+  # the render's _setup.qmd sources whole at its top. The harness pulls the
+  # width helpers from _setup.qmd by name but not this standalone file, so it is
+  # sourced whole here too — the same code the render loads.
+  source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
+  assign("benchmark_data", list(surgery_rate_table = table),
+         envir = globalenv())
+  tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates")
+  list(
+    tbl = tbl,
+    outlier_texts = get0("surgery_outlier_texts", envir = globalenv()),
+    check = get0("check_outlier_interpretation", envir = globalenv()))
+}
+
+test_that("the Partner surgery table renders both measures with the reference
+           beside them and names each measure's outliers on its own", {
+  case <- render_partner_case("all",
+                              fixture_surgery_rate_table_partner_benchmark())
+  tbl <- case$tbl
+
+  # The six rows in the engine's fixed factor order, under the shared group
+  # labels and the table block's overall label.
+  expect_equal(as.character(tbl$`_data`$pro_cat),
+               c("Overall", "Neurosurgery", "Cardiac and great-vessel surgery",
+                 "Abdominal surgery", "Inguinal and umbilical hernia repair",
+                 "Head, neck, and upper airway surgery"))
+
+  # Per measure: the department's No. and Pooled under "Your data", the
+  # reference's Pooled and quartiles under "Reference data".
+  expect_equal(shown_labels(tbl),
+               c(header_en$count_no, header_en$pooled, header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3,
+                 header_en$count_no, header_en$pooled, header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3))
+  sm <- spanner_members(tbl)
+  expect_equal(sm[["Patients operated on (%)"]],
+               c("count_share", "pooled", "pooled_ref", "q1", "q2", "q3"))
+  expect_equal(sm[["Operations per patient operated on"]],
+               c("count_operations", "pooled_operations",
+                 "pooled_ref_operations", "q1_ref_operations",
+                 "q2_ref_operations", "q3_ref_operations"))
+  expect_equal(sm[["Your data"]], c("count_share", "pooled"))
+  expect_equal(sm[["Reference data"]][1:4],
+               c("pooled_ref", "q1", "q2", "q3"))
+
+  # The operations measure's inner spanners carry the same side labels as the
+  # share's, which the label-keyed lookup above cannot tell apart; the built
+  # table's spanner frame pins the inner level's members and labels under the
+  # operations measure, so an exchange of own and reference figures there
+  # would leave these lines.
+  sp <- tbl$`_spanners`
+  inner <- which(vapply(seq_len(nrow(sp)), function(i)
+    sp$spanner_level[[i]] == 2L, logical(1)))
+  own_ops <- inner[vapply(inner, function(i)
+    "count_operations" %in% as.character(sp$vars[[i]]), logical(1))]
+  expect_length(own_ops, 1L)
+  expect_equal(sp$spanner_label[[own_ops]], "Your data")
+  expect_equal(as.character(sp$vars[[own_ops]]),
+               c("count_operations", "pooled_operations"))
+  ref_ops <- inner[vapply(inner, function(i)
+    "q3_ref_operations" %in% as.character(sp$vars[[i]]), logical(1))]
+  expect_length(ref_ops, 1L)
+  expect_equal(sp$spanner_label[[ref_ops]], "Reference data")
+  expect_equal(as.character(sp$vars[[ref_ops]]),
+               c("pooled_ref_operations", "q1_ref_operations",
+                 "q2_ref_operations", "q3_ref_operations"))
+
+  # Each measure's "No." is its own Counted: the patients operated on, then the
+  # procedures; the head-and-neck row over no patients still counts zero.
+  expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 1L)),
+               c("60", "6", "5", "48", "61", "0"))
+  expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
+               c("120", "6", "9", "100", "80", "0"))
+
+  # The department's share carries its interval; the reference's pooled share
+  # and its quartiles carry theirs; the operations print bare throughout, own
+  # and reference alike. A row of each side is pinned per column so no column
+  # or row permutation passes.
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
+               "12.0 (10.4–13.8)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
+               "13.0 (12.0–14.0)")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),
+               "10.0 (9.0–12.0)")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[5]),
+               "35.0 (30.0–42.0)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "2.0")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "2.2")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[1]), "1.5")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[5]), "1.4")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[5]), "1.3")
+  bare <- unlist(list(
+    body_cells(tbl, header_en$pooled, nth = 3L),
+    body_cells(tbl, header_en$pooled, nth = 4L),
+    body_cells(tbl, header_en$q1, nth = 2L),
+    body_cells(tbl, header_en$q3, nth = 2L)))
+  expect_false(any(grepl("(", bare, fixed = TRUE)))
+
+  # The department's share over no patients stands em-dashed beside the
+  # reference's real quartiles of the same row.
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[6]), "—")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[6]), "—")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[6]), "1.7")
+
+  # The sparse note under each measure's own count where the engine's flag
+  # marks it, that measure's own variant: the share's row with the interval
+  # sentence (the design effect on the cardiac row pulls its effective
+  # denominator under the threshold), the operations' rows with the bare one
+  # (neurosurgery's and cardiac's own counts stand under it). The head-and-neck
+  # row is flagged too, but prints no figure of its own to mark.
+  share_sparse <- cell_footnotes(tbl, "count_share")
+  ops_sparse <- cell_footnotes(tbl, "count_operations")
+  expect_setequal(names(share_sparse), "3")
+  expect_true(all(share_sparse == paste0(
+    "Fewer than 16 events; interpret rate and confidence interval ",
+    "with caution.")))
+  expect_setequal(names(ops_sparse), c("2", "3"))
+  expect_true(all(ops_sparse ==
+    "Fewer than 16 events; interpret rate with caution."))
+
+  # The footnotes, each pinned by enough of its text to tell it from its
+  # sibling: the two "No." definitions, the two department rate notes, the two
+  # reference pooled notes, the definition and the counting rule.
+  notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(notes,
+               "of the row's group, of any group in the overall row",
+               fixed = TRUE)
+  expect_match(notes, "surgical procedures of the row's group, each counted once",
+               fixed = TRUE)
+  expect_match(notes,
+               "share of your department's patients with at least 1 surgical",
+               fixed = TRUE)
+  expect_match(notes,
+               "operations per patient your department operated on in the",
+               fixed = TRUE)
+  expect_match(notes, paste0("The share of patients with at least 1 surgical ",
+                             "procedure of the row's group, calculated across ",
+                             "all departments in the reference data."),
+               fixed = TRUE)
+  expect_match(notes, paste0("The operations per patient operated on in the ",
+                             "row's group, calculated across all departments ",
+                             "in the reference data."), fixed = TRUE)
+  expect_match(notes, "A surgical procedure makes at least 1 incision",
+               fixed = TRUE)
+  expect_match(notes, "Each procedure counts once, by all its codes",
+               fixed = TRUE)
+
+  # One note per departing measure, each naming its own groups: the share above
+  # the reference range in the hernia repair, the operations below it in
+  # neurosurgery — each measure read against its own reference measure, so
+  # neither note names a group the other measure departs in.
+  expect_identical(case$check, TRUE)
+  expect_length(case$outlier_texts, 2L)
+  expect_match(case$outlier_texts[1],
+               paste0("The share of patients operated on is above the ",
+                      "reference range in Inguinal and umbilical hernia ",
+                      "repair."), fixed = TRUE)
+  expect_match(case$outlier_texts[2],
+               paste0("Operations per patient operated on are below the ",
+                      "reference range in Neurosurgery."), fixed = TRUE)
+})
+
+test_that("the Partner surgery table drops the intervals the configuration
+           leaves out", {
+  case <- render_partner_case("none",
+                              fixture_surgery_rate_table_partner_benchmark())
+  tbl <- case$tbl
+  expect_equal(shown_labels(tbl),
+               c(header_en$count_no, header_en$pooled, header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3,
+                 header_en$count_no, header_en$pooled, header_en$pooled,
+                 header_en$q1, header_en$q2, header_en$q3))
+  bare <- unlist(list(
+    body_cells(tbl, header_en$pooled, nth = 1L),
+    body_cells(tbl, header_en$pooled, nth = 2L),
+    body_cells(tbl, header_en$q1, nth = 1L)))
+  expect_false(any(grepl("(", bare, fixed = TRUE)))
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "12.0")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[5]), "35.0")
+  # The share's sparse note takes the no-interval variant once its interval
+  # leaves the table.
+  share_sparse <- cell_footnotes(tbl, "count_share")
+  expect_setequal(names(share_sparse), "3")
+  expect_true(all(share_sparse ==
+    "Fewer than 16 events; interpret rate with caution."))
+})
+
+test_that("the Partner surgery table renders the department-only join without
+           any reference block or outlier note", {
+  own_only <- fixture_surgery_rate_table_partner_benchmark() |>
+    dplyr::select(-tidyselect::ends_with("_ref"))
+  case <- render_partner_case("all", own_only)
+  tbl <- case$tbl
+  expect_equal(shown_labels(tbl),
+               c(header_en$count_no, header_en$pooled,
+                 header_en$count_no, header_en$pooled))
+  sm <- spanner_members(tbl)
+  expect_equal(names(sm),
+               c("Patients operated on (%)", "Operations per patient operated on"))
+  expect_equal(sm[["Patients operated on (%)"]], c("count_share", "pooled"))
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
+               "12.0 (10.4–13.8)")
+  expect_length(case$outlier_texts, 0L)
+  expect_identical(case$check, FALSE)
+})
+
+test_that("the Partner surgery table prints its no-data note for a stored
+           dataset it cannot read a table from", {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  assign("benchmark_data", list(), envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               "No surgical procedure data available for this report.",
+               fixed = TRUE)
+})
+
+test_that("the Partner surgery table prints its no-data note for a stored
+           dataset whose slot holds the single-rate table", {
+  # The engine that stored this shape filled the slot with the one measure of
+  # rate; the department's own share columns the reading needs are absent.
+  old_shape <- tibble::tibble(
+    pro_cat = c("overall", "neurosurgery"),
+    n_own = c(30L, 4L),
+    rate_own = c(12.5, 8.3),
+    pooled_own = c(11.2, 11.2),
+    q1_own = c(9.0, 9.0), q2_own = c(11.0, 11.0), q3_own = c(14.0, 14.0))
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  assign("benchmark_data", list(surgery_rate_table = old_shape),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               "No surgical procedure data available for this report.",
+               fixed = TRUE)
+})
+
+test_that("localize_procedure_groups names the groups the shared block holds
+           and leaves a code it has not caught up with standing", {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  setup_definition("Partner-Report", "localize_procedure_groups")
+  expect_equal(
+    unname(localize_procedure_groups(
+      c("abdominal_surgery", "retina_procedures"), sR)),
+    c(sR$procedure_groups$abdominal_surgery, "retina_procedures"))
+})

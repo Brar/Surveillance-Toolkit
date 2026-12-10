@@ -1,0 +1,8 @@
+# The neoipcr commit the table shapes taken by the render tests were generated
+# from. The render tests read the table as this commit builds it, which the
+# release that compatibility.yml pins does not, so the reports-test step of
+# .github/workflows/build.yml installs neoipcr from this pointer rather than
+# from a release: the tests exercise the same shape the fixtures hold and fail
+# rather than skip. Regenerating the fixtures against a newer commit and
+# updating CI's install move together here.
+d5e56c87ee246d24327b1d4fae2e9f063841fd82
