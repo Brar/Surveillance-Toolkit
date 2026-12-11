@@ -1,9 +1,16 @@
 # The per-row contributors' statement beneath a pooled table: each printed
 # row's own departments and patients from the table_contributors slot, in one
-# clause per row joined in the table's print order; a row whose patients stand
-# withheld carries its departments only; a row the slot carries no entry for,
-# an unlabelled row, and a row with no department count stand no clause; and a
-# slot holding only the whole-table entry prints nothing.
+# clause per row joined in the table's print order; a row whose patients the
+# dataset stores as withheld carries its departments only; a row the slot
+# carries no entry for stands no clause, while an unlabelled row or an entry
+# without a department count halts the render, so the list never reads as
+# complete with a row lost; and a slot with only the whole-table entry, and a
+# dataset with no contributors, print nothing. Where the table has an inclusion
+# rule, the same statement carries a Quartiles half per row, each row its own
+# entering departments and the row entering one dropping the demonstrative
+# "those"; a row no one entered names no Quartiles clause and one entered at
+# nought names its nought, while a rule of NULL leaves the statement its counts
+# half alone.
 # The builder is contributors_per_row_statement(); its call site, driven
 # through contributors_per_row_note(), reads the slot the dataset carries.
 # These cases drive the builder over the English strings directly, so they
@@ -11,6 +18,10 @@
 # helpers and get_string_resources() over a report directory. The helpers reach
 # the string resources by name, so the setup leaves them where a render would
 # leave them, in the global environment, and removes exactly what it added.
+
+# The refusal class for a printed row the statement was asked to list but
+# cannot state; the render halts rather than drop it.
+UNSTATED <- "neoipc_contributors_per_row_unstated"
 
 # Runs one case over the English resources: the helpers and the string
 # resources stand in the global environment the way install_render_setup's
@@ -40,8 +51,8 @@ test_that("the per-row statement names each printed row its own counts", {
       table = rep("usage_density_rate_table", 4L),
       abr = rep(NA_character_, 4L),
       row = c("bsi", "hap", "ssi", NA_character_),
-      n_departments = c(9L, 7L, 4L, NA_integer_),
-      n_patients = c(247L, 198L, 5L, 1200L),
+      n_departments = c(9L, 7L, 4L, 6L),
+      n_patients = c(247L, 198L, 5L, 210L),
       stringsAsFactors = FALSE)
     ids <- c("bsi", "hap", "ssi")
     labs <- c("Sepsis/BSI", "Pneumonia/HAP", "Surgical site infection")
@@ -76,11 +87,13 @@ test_that("the per-row statement names each printed row its own counts", {
                                     departments = "4", patients = "5")),
           collapse = cS$separatorClauses)))
 
-    # A withheld row prints its departments only; the rest keep both counts.
+    # A row whose patients the dataset stores as withheld reads as a blank
+    # count and prints its departments only; the rest keep both counts.
+    withheld_slot <- contrib
+    withheld_slot$n_patients[withheld_slot$row == "hap"] <- NA_integer_
     expect_identical(
-      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
-                                     row_ids = ids, row_labels = labs,
-                                     withheld = c(FALSE, TRUE, FALSE)),
+      contributors_per_row_statement(withheld_slot, "usage_density_rate_table",
+                                     sR, row_ids = ids, row_labels = labs),
       interpolate_translation(
         cS$perRow,
         rows = paste(
@@ -103,27 +116,6 @@ test_that("the per-row statement names each printed row its own counts", {
         rows = interpolate_translation(cS$clauseRow, row = "Pneumonia/HAP",
                                        departments = "7", patients = "198")))
 
-    # A row whose label the wiring left unresolved stands no clause, even
-    # though its entry is present; its labelled sibling still prints.
-    expect_identical(
-      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
-                                     row_ids = c("bsi", "hap"),
-                                     row_labels = c(NA_character_,
-                                                    "Pneumonia/HAP")),
-      interpolate_translation(
-        cS$perRow,
-        rows = interpolate_translation(cS$clauseRow, row = "Pneumonia/HAP",
-                                       departments = "7", patients = "198")))
-
-    # A row whose entry carries no department count to state stands no clause.
-    no_dep <- data.frame(
-      table = "usage_density_rate_table", abr = NA_character_, row = "bsi",
-      n_departments = NA_integer_, n_patients = 247L, stringsAsFactors = FALSE)
-    expect_identical(
-      contributors_per_row_statement(no_dep, "usage_density_rate_table", sR,
-                                     row_ids = "bsi", row_labels = "Sepsis/BSI"),
-      character(0))
-
     # A slot holding only the whole-table entry (its row is NA) answers nothing,
     # however the printed row is named: the whole-table entry prints nowhere.
     whole_only <- data.frame(
@@ -143,46 +135,135 @@ test_that("the per-row statement names each printed row its own counts", {
   })
 })
 
+test_that("a printed row the statement cannot state halts the render", {
+  with_english_resources({
+    contrib <- data.frame(
+      table = rep("usage_density_rate_table", 2L),
+      abr = rep(NA_character_, 2L),
+      row = c("bsi", "hap"),
+      n_departments = c(9L, 7L),
+      n_patients = c(247L, 198L),
+      stringsAsFactors = FALSE)
+
+    # Unequal-length row_ids and row_labels is a wiring error: a printed row
+    # cannot be named.
+    expect_error(
+      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
+                                     row_ids = c("bsi", "hap"),
+                                     row_labels = "Sepsis/BSI"),
+      "needs both", class = UNSTATED)
+
+    # A label the wiring left unresolved would drop its row from the list.
+    expect_error(
+      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
+                                     row_ids = c("bsi", "hap"),
+                                     row_labels = c(NA_character_, "Pneumonia/HAP")),
+      "no label", class = UNSTATED)
+
+    # An entry with no department count would drop its row; the statement keeps
+    # the departments printed for every row it lists, so none may be missing.
+    no_dep <- contrib
+    no_dep$n_departments[no_dep$row == "bsi"] <- NA_integer_
+    expect_error(
+      contributors_per_row_statement(no_dep, "usage_density_rate_table", sR,
+                                     row_ids = "bsi", row_labels = "Sepsis/BSI"),
+      "no number of departments", class = UNSTATED)
+
+    # An entering-departments count that is neither one shared number nor one
+    # per printed row is a wiring error; it aborts rather than drop the whole
+    # Quartiles half and leave the statement reading complete.
+    expect_error(
+      contributors_per_row_statement(
+        contrib, "usage_density_rate_table", sR,
+        row_ids = c("bsi", "hap"),
+        row_labels = c("Sepsis/BSI", "Pneumonia/HAP"),
+        inclusion = list(rule = "days", units = "device-days",
+                         departments = c(1L, 2L, 3L))),
+      "needs its own", class = UNSTATED)
+  })
+})
+
 test_that("the per-row clause takes the singular of a count that is one", {
   with_english_resources({
     cS <- sR$contributors
-    contrib <- data.frame(
-      table = rep("resistance_test_rate_table", 3L),
-      abr = c("3gcr", "3gcr", "car"),
-      row = c("Total", "node_a", "node_b"),
-      n_departments = c(1L, 1L, 5L),
-      n_patients = c(1L, 30L, 40L),
-      stringsAsFactors = FALSE)
 
-    # "Total" prints like any other row; here its counts are both one.
+    # One patient among several departments takes the patients-only singular
+    # of the both-count clause: a patient transferred between departments
+    # contributes to each but counts once.
+    one_patient <- data.frame(
+      table = rep("resistance_test_rate_table", 2L),
+      abr = c("3gcr", "3gcr"), row = c("node_a", "node_b"),
+      n_departments = c(5L, 6L), n_patients = c(1L, 2L),
+      stringsAsFactors = FALSE)
     expect_identical(
-      contributors_per_row_statement(contrib, "resistance_test_rate_table", sR,
-                                     row_ids = "Total", row_labels = "Total",
-                                     abr = "3gcr"),
+      contributors_per_row_statement(one_patient, "resistance_test_rate_table",
+                                     sR, row_ids = "node_a",
+                                     row_labels = "Node A", abr = "3gcr"),
       interpolate_translation(cS$perRow,
         rows = interpolate_translation(
-          cS$clauseRow_departments_one_patients_one, row = "Total",
-          departments = "1", patients = "1")))
-
-    # One department, many patients takes the departments-only singular of
-    # the both-count clause.
+          cS$clauseRow_patients_one, row = "Node A",
+          departments = "5", patients = "1")))
     expect_identical(
-      contributors_per_row_statement(contrib, "resistance_test_rate_table", sR,
-                                     row_ids = "node_a",
+      contributors_per_row_statement(one_patient, "resistance_test_rate_table",
+                                     sR, row_ids = "node_b",
+                                     row_labels = "Node B", abr = "3gcr"),
+      interpolate_translation(cS$perRow,
+        rows = interpolate_translation(
+          cS$clauseRow, row = "Node B", departments = "6", patients = "2")))
+
+    # One department, many patients takes the departments-only singular of the
+    # both-count clause.
+    one_department <- data.frame(
+      table = "resistance_test_rate_table", abr = "3gcr", row = "node_a",
+      n_departments = 1L, n_patients = 30L, stringsAsFactors = FALSE)
+    expect_identical(
+      contributors_per_row_statement(one_department, "resistance_test_rate_table",
+                                     sR, row_ids = "node_a",
                                      row_labels = "Node A", abr = "3gcr"),
       interpolate_translation(cS$perRow,
         rows = interpolate_translation(
           cS$clauseRow_departments_one, row = "Node A",
           departments = "1", patients = "30")))
 
-    # The same row id under two categories carries its own counts: the abr
-    # beside the row id selects the entry, so the two categories do not merge.
+    # Both counts one takes the doubly singular clause.
+    both_one <- data.frame(
+      table = "resistance_test_rate_table", abr = "3gcr", row = "Total",
+      n_departments = 1L, n_patients = 1L, stringsAsFactors = FALSE)
+    expect_identical(
+      contributors_per_row_statement(both_one, "resistance_test_rate_table",
+                                     sR, row_ids = "Total", row_labels = "Total",
+                                     abr = "3gcr"),
+      interpolate_translation(cS$perRow,
+        rows = interpolate_translation(
+          cS$clauseRow_departments_one_patients_one, row = "Total",
+          departments = "1", patients = "1")))
+
+    # A withheld row whose departments stand one takes the departments-only
+    # singular.
+    withheld_one_dep <- data.frame(
+      table = "incidence_density_rate_table", abr = NA_character_,
+      row = "bsi", n_departments = 1L, n_patients = NA_integer_,
+      stringsAsFactors = FALSE)
+    expect_identical(
+      contributors_per_row_statement(withheld_one_dep,
+                                     "incidence_density_rate_table", sR,
+                                     row_ids = "bsi", row_labels = "BSI"),
+      interpolate_translation(cS$perRow,
+        rows = interpolate_translation(
+          cS$clauseRowDepartments_departments_one, row = "BSI",
+          departments = "1")))
+  })
+})
+
+test_that("the abr beside a row id selects that category's own entry", {
+  with_english_resources({
+    cS <- sR$contributors
+    # The same row id under two categories carries its own counts; abr picks
+    # the entry, so the two categories do not merge.
     collide <- data.frame(
       table = rep("resistance_test_rate_table", 2L),
-      abr = c("3gcr", "car"),
-      row = c("node", "node"),
-      n_departments = c(3L, 5L),
-      n_patients = c(12L, 40L),
+      abr = c("3gcr", "car"), row = c("node", "node"),
+      n_departments = c(3L, 5L), n_patients = c(12L, 40L),
       stringsAsFactors = FALSE)
     expect_identical(
       contributors_per_row_statement(collide, "resistance_test_rate_table", sR,
@@ -195,23 +276,163 @@ test_that("the per-row clause takes the singular of a count that is one", {
       contributors_per_row_statement(collide, "resistance_test_rate_table", sR,
                                      row_ids = "node", row_labels = "Node",
                                      abr = "car"),
-      interpolate_translation(cS$perRow,
-        rows = interpolate_translation(cS$clauseRow, row = "Node",
-                                       departments = "5", patients = "40")))
+       interpolate_translation(cS$perRow,
+         rows = interpolate_translation(cS$clauseRow, row = "Node",
+                                        departments = "5", patients = "40")))
+  })
+})
 
-    # A withheld row whose departments stand one takes the departments-only
-    # singular.
-    one_dep <- data.frame(
-      table = "incidence_density_rate_table", abr = NA_character_,
-      row = "bsi", n_departments = 1L, n_patients = 50L,
+test_that("the one per-row statement carries its Quartiles half", {
+  with_english_resources({
+    cS <- sR$contributors
+    contrib <- data.frame(
+      table = rep("usage_density_rate_table", 4L),
+      abr = rep(NA_character_, 4L),
+      row = c("bsi", "hap", "ssi", NA_character_),
+      n_departments = c(9L, 7L, 4L, 6L),
+      n_patients = c(247L, 198L, 5L, 210L),
       stringsAsFactors = FALSE)
+    ids <- c("bsi", "hap", "ssi")
+    labs <- c("Sepsis/BSI", "Pneumonia/HAP", "Surgical site infection")
+    rule <- "at least 50 device-days"
+
+    # Literal pins for the Quartiles clause and its singular: the count
+    # entering one department drops the demonstrative "those".
     expect_identical(
-      contributors_per_row_statement(one_dep, "incidence_density_rate_table",
-                                     sR, row_ids = "bsi", row_labels = "BSI",
-                                     withheld = TRUE),
-      interpolate_translation(cS$perRow,
-        rows = interpolate_translation(
-          cS$clauseRowDepartments_departments_one, row = "BSI",
-          departments = "1")))
+      as.character(interpolate_translation(
+        cS$clauseRowQuartiles, row = "R", quartile_departments = "3",
+        inclusion_rule = rule)),
+      "R, 3 departments, those with at least 50 device-days")
+    expect_identical(
+      as.character(interpolate_translation(
+        cS$clauseRowQuartiles_quartile_departments_one, row = "R",
+        quartile_departments = "1", inclusion_rule = rule)),
+      "R, 1 department with at least 50 device-days")
+
+    # Each printed row its own entering departments, the row entering one
+    # taking the singular, in the one statement beside the counts half.
+    inclusion <- list(rule = "days", units = "device-days",
+                      departments = c(3L, 2L, 1L))
+    expect_identical(
+      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     inclusion = inclusion),
+      interpolate_translation(
+        cS$perRowQuartiles,
+        rows = paste(
+          c(interpolate_translation(cS$clauseRow, row = labs[1],
+                                    departments = "9", patients = "247"),
+            interpolate_translation(cS$clauseRow, row = labs[2],
+                                    departments = "7", patients = "198"),
+            interpolate_translation(cS$clauseRow, row = labs[3],
+                                    departments = "4", patients = "5")),
+          collapse = cS$separatorClauses),
+        quartile_rows = paste(
+          c(interpolate_translation(cS$clauseRowQuartiles, row = labs[1],
+                                    quartile_departments = "3",
+                                    inclusion_rule = rule),
+            interpolate_translation(cS$clauseRowQuartiles, row = labs[2],
+                                    quartile_departments = "2",
+                                    inclusion_rule = rule),
+            interpolate_translation(cS$clauseRowQuartiles_quartile_departments_one,
+                                    row = labs[3], quartile_departments = "1",
+                                    inclusion_rule = rule)),
+          collapse = cS$separatorClauses)))
+
+    # A rule of NULL gives the statement its counts half alone, the form a table
+    # without quartiles takes.
+    expect_identical(
+      contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     inclusion = list(rule = NULL)),
+      interpolate_translation(
+        cS$perRow,
+        rows = paste(
+          c(interpolate_translation(cS$clauseRow, row = labs[1],
+                                    departments = "9", patients = "247"),
+            interpolate_translation(cS$clauseRow, row = labs[2],
+                                    departments = "7", patients = "198"),
+            interpolate_translation(cS$clauseRow, row = labs[3],
+                                    departments = "4", patients = "5")),
+          collapse = cS$separatorClauses)))
+  })
+})
+
+test_that("the per-row quartiles follow the table's own rule for its rows", {
+  with_english_resources({
+    cS <- sR$contributors
+    contrib <- data.frame(
+      table = "usage_density_rate_table", abr = NA_character_,
+      row = c("bsi", "hap"), n_departments = c(9L, 7L),
+      n_patients = c(247L, 198L), stringsAsFactors = FALSE)
+    ids <- c("bsi", "hap")
+    labs <- c("Sepsis/BSI", "Pneumonia/HAP")
+    counts_txt <- paste(
+      c(interpolate_translation(cS$clauseRow, row = labs[1],
+                               departments = "9", patients = "247"),
+        interpolate_translation(cS$clauseRow, row = labs[2],
+                               departments = "7", patients = "198")),
+      collapse = cS$separatorClauses)
+
+    # A row no one entered (a blank quartile count) is counted but names no
+    # Quartiles clause; a row entered at nought names its nought, so its blank
+    # quartiles print their reason. The counts half lists both rows.
+    expect_identical(
+      contributors_per_row_statement(
+        contrib, "usage_density_rate_table", sR, row_ids = ids,
+        row_labels = labs,
+        inclusion = list(rule = "count", units = "patient-days",
+                         departments = c(NA_integer_, 0L))),
+      interpolate_translation(
+        cS$perRowQuartiles, rows = counts_txt,
+        quartile_rows = interpolate_translation(
+          cS$clauseRowQuartiles, row = labs[2], quartile_departments = "0",
+          inclusion_rule = "at least 5 patient-days")))
+
+    # Where every printed row shares one entered count, the wiring's single
+    # number reaches each row that shows quartiles.
+    expect_identical(
+      contributors_per_row_statement(
+        contrib, "usage_density_rate_table", sR, row_ids = ids,
+        row_labels = labs,
+        inclusion = list(rule = "days", units = "device-days",
+                         departments = 4L)),
+      interpolate_translation(
+        cS$perRowQuartiles, rows = counts_txt,
+        quartile_rows = paste(
+          c(interpolate_translation(cS$clauseRowQuartiles, row = labs[1],
+                                    quartile_departments = "4",
+                                    inclusion_rule = "at least 50 device-days"),
+            interpolate_translation(cS$clauseRowQuartiles, row = labs[2],
+                                    quartile_departments = "4",
+                                    inclusion_rule = "at least 50 device-days")),
+          collapse = cS$separatorClauses)))
+  })
+})
+
+test_that("both halves of the one statement name the same rows", {
+  with_english_resources({
+    cS <- sR$contributors
+    contrib <- data.frame(
+      table = "usage_density_rate_table", abr = NA_character_,
+      row = "bsi", n_departments = 9L, n_patients = 247L,
+      stringsAsFactors = FALSE)
+    # The slot carries an entry for "bsi" only; "hap" prints and would enter a
+    # quartile count, but with no entry it stands no clause in EITHER half, so
+    # the counts and Quartiles halves of the one statement name the same rows.
+    expect_identical(
+      contributors_per_row_statement(
+        contrib, "usage_density_rate_table", sR,
+        row_ids = c("bsi", "hap"),
+        row_labels = c("Sepsis/BSI", "Pneumonia/HAP"),
+        inclusion = list(rule = "days", units = "device-days",
+                         departments = c(3L, 7L))),
+      interpolate_translation(
+        cS$perRowQuartiles,
+        rows = interpolate_translation(cS$clauseRow, row = "Sepsis/BSI",
+                                       departments = "9", patients = "247"),
+        quartile_rows = interpolate_translation(
+          cS$clauseRowQuartiles, row = "Sepsis/BSI", quartile_departments = "3",
+          inclusion_rule = "at least 50 device-days")))
   })
 })

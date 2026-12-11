@@ -201,15 +201,27 @@ contributors:
     share, {quartile_departments} departments, those with
     {inclusion_rule}.
   # Translators:
-  # A second statement beneath a pooled table whose rows pool different
-  # departments or patients, one clause per row giving that row its own
-  # counts, in the order the table prints its rows. `{rows}` is that list,
-  # its clauses joined by a semicolon (see `separatorClauses`), each clause
-  # from `clauseRow` or `clauseRowDepartments`. A dataset that carries the
+  # The one statement beneath a pooled table, its counts half, where the table
+  # has no quartiles: one clause per row giving that row its own counts, in the
+  # order the table prints its rows. `{rows}` is that list, its clauses joined
+  # by a semicolon (see `separatorClauses`), each clause from `clauseRow` or
+  # `clauseRowDepartments`. Where the table has quartiles, this list carries the
+  # Quartiles half too, in `perRowQuartiles`. A dataset that carries the
   # whole-table entry but no per-row entries prints no such statement.
   perRow: >-
     Pooled, per row:
     {rows}.
+  # Translators:
+  # The one statement beneath a pooled table whose rows have quartiles: the
+  # per-row counts and, in the same statement, the per-row quartiles. `{rows}`
+  # is the counts list as in `perRow`; `{quartile_rows}` is each row's
+  # Quartiles clause from `clauseRowQuartiles`, joined by the same semicolon.
+  # English reads "Pooled, per row: Sepsis/BSI, 9 departments, 247 patients;
+  # …. Quartiles, per row: Sepsis/BSI, 3 departments, those with at least 100
+  # device-days; ….". Keep both halves in this one string.
+  perRowQuartiles: >-
+    Pooled, per row:
+    {rows}. Quartiles, per row: {quartile_rows}.
   # Translators:
   # One row's clause in `perRow`: `{row}` is the row's label as the table
   # prints it, `{departments}` and `{patients}` whole numbers. The label
@@ -242,6 +254,23 @@ contributors:
   clauseRowDepartments_departments_one: >-
     {row},
     {departments} department
+  # Translators:
+  # One row's Quartiles clause in `perRowQuartiles`: `{row}` is the row's label
+  # as the table prints it, `{quartile_departments}` the departments entering at
+  # least the row's inclusion rule, and `{inclusion_rule}` that rule in words
+  # (`inclusionDays` or `inclusionCount`). The clause holds commas of its own,
+  # which is why the list separates its clauses with semicolons. The fold before
+  # `{row}` is only for po4a: keep the text one clause.
+  clauseRowQuartiles: >-
+    {row},
+    {quartile_departments} departments, those with {inclusion_rule}
+  # Translators:
+  # The singular of the clause above: English drops the demonstrative "those"
+  # when the departments count is one, as in "1 department with at least 50
+  # patient-days."
+  clauseRowQuartiles_quartile_departments_one: >-
+    {row},
+    {quartile_departments} department with {inclusion_rule}
   # Translators:
   # The singular forms of the statements: English takes the singular of a
   # noun standing right after a number when that number is one, and the

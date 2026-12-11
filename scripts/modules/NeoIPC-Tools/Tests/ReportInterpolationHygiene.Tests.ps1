@@ -433,6 +433,11 @@ declared <- list(
                        c("", "_departments_one"))),
   "common/helpers.R in contributors_per_row_statement(): sR$contributors$perRow" = list(
     templates = "contributors$perRow"),
+  "common/helpers.R in contributors_per_row_statement(): sR$contributors$perRowQuartiles" = list(
+    templates = "contributors$perRowQuartiles"),
+  "common/helpers.R in contributors_per_row_quartiles_rows(): contributors_clause_row_quartiles_key(sR, departments[i])" = list(
+    templates = paste0("contributors$clauseRowQuartiles",
+                       c("", "_quartile_departments_one"))),
   "common/helpers.R in labels_for(): template" = list(
     unchecked = "labels_for() hands its template and values on unchanged, and its calls are checked"),
   "Validation-Report/_problem_text.qmd in problem_text(): interpolate_translation passed as a value" = list(
