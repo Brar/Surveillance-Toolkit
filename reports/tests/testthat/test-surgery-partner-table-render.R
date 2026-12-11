@@ -110,9 +110,10 @@ test_that("the Partner surgery table renders both measures with the reference
                c("3", "2", "0", "0", "0", "0", "1", "0", "0"))
 
   # The department's share carries its interval; the reference's pooled share
-  # carries its own where it stands, and the operations print bare throughout,
-  # own and reference alike. A row of each side is pinned per column so no
-  # column or row permutation passes.
+  # carries its own where it stands. The share quartiles are pinned per
+  # column; the operations print bare throughout, own and reference alike,
+  # and their quartiles stand em-dashed on every row, since this scenario
+  # shows no operations quartiles anywhere.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
                "33.3 (4.3–77.7)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
@@ -121,8 +122,12 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[7]), "16.7")
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]), "50.0")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "1.5")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "1.0")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[1]), "—")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "1.1")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[2]), "1.0")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[7]), "1.1")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)), rep("—", 9L))
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)), rep("—", 9L))
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)), rep("—", 9L))
   bare <- unlist(list(
     body_cells(tbl, header_en$pooled, nth = 3L),
     body_cells(tbl, header_en$pooled, nth = 4L),
@@ -387,12 +392,19 @@ test_that("the operations outlier notes carry their own departing groups and
     fixed = TRUE)
   expect_false(any(grepl("Overall", case$outlier_texts, fixed = TRUE)))
 
-  # The reference's operations quartiles stand bare in the groups this
-  # scenario displays them in, uniform at three operations per patient
-  # operated on; the operations measure prints no intervals.
+  # The reference's operations quartiles stand bare where this scenario shows
+  # them; the operations measure prints no intervals. The cardiac row pins
+  # three distinct quartile points — an exchange of the quartile columns
+  # breaks one of the three — and the abdominal wall row, uniform across the
+  # reference departments, stands 3.0 on all three.
   tbl <- case$tbl
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "3.0")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.0")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "2.5")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[3]), "3.0")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[3]), "3.5")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.5")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[6]), "3.0")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[6]), "3.0")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[6]), "3.0")
   ops_quartiles <- unlist(list(
     body_cells(tbl, header_en$q1, nth = 2L),
     body_cells(tbl, header_en$q2, nth = 2L),

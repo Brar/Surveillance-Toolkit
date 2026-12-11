@@ -43,14 +43,14 @@ test_that("the Reference surgery table renders the two measures, each over its
                           "q1_operations", "q2_operations", "q3_operations"))
 
   # Each measure's count is its own Counted: the share counts the patients
-  # operated on, the operations count the procedures. This scenario operated
-  # one procedure per patient, so the two columns stand equal: the spanner
-  # and header pins above hold each column to its block, but a swap of the
-  # two count columns alone would pass here.
+  # operated on, the operations count the procedures. One patient operated on
+  # in department 1 stands under two hernia procedures, so the two columns
+  # differ on the overall and the hernia row; the neurosurgery row, four
+  # procedures for four patients operated on, stands equal.
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 1L)),
                c("13", "4", "0", "0", "0", "0", "9", "0", "0"))
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
-               c("13", "4", "0", "0", "0", "0", "9", "0", "0"))
+               c("14", "4", "0", "0", "0", "0", "10", "0", "0"))
 
   # The share's pooled figure carries its interval wherever the engine stored
   # one; the groups without patients carry no interval, and their zero pooled
@@ -75,7 +75,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   # This scenario shows no operations quartiles anywhere, so their cells
   # stand em-dashed wherever the row itself is shown.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)),
-               c("1.0", "1.0", rep("—", 4), "1.0", rep("—", 2)))
+               c("1.1", "1.0", rep("—", 4), "1.1", rep("—", 2)))
   expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)),
                rep("—", 9L))
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)),

@@ -21,8 +21,10 @@
 #      inguinal_umbilical_hernia_repair hold procedures, every other
 #      procedure-group row holds none.
 #   2. reference.mixed_quartiles — seven departments of six infants, hernia
-#      repairs in four of them and neurosurgery in four: the overall and the
-#      hernia row show their share quartiles, each with only the two
+#      repairs in four of them and neurosurgery in four, one department's
+#      first operated patient carrying a second hernia procedure so the two
+#      measures' counts differ on the overall and the hernia row: the overall
+#      and the hernia row show their share quartiles, each with only the two
 #      centre-facing interval limits standing — the first quartile's upper and
 #      the third quartile's lower, the other ten open — while every other row,
 #      the neurosurgery row among them, shows no quartiles; no row carries
@@ -50,16 +52,16 @@
 #      empty.
 #   7. benchmark.with_operations_outliers — the reference dataset of six
 #      departments of eighteen infants, seventeen of them operated on and each
-#      group's fifteen procedures leaving five operated infants per group:
-#      every department pools three procedures per operated infant in each, so
-#      every group shows its operations quartiles, all of them 3.0. Its
-#      benchmark partner, the department dataset of two departments of eight
-#      infants, operates one infant per department on eight procedures of the
-#      hernia group — eight per patient operated on — and two on eight of the
-#      wall group — four — both above the third quartile, and one infant on one
-#      procedure of the head-neck and of the cardiac group each, one procedure
-#      per operated infant, below the first: both operations outlier notes
-#      render, each naming two groups.
+#      group's procedures leaving five operated infants per group: every group
+#      shows its operations quartiles, the hernia and cardiac rows three
+#      distinct points — 2.5, 3.0 and 3.5 — and the wall and head-neck rows
+#      uniform 3.0. Its benchmark partner, the department dataset of two
+#      departments of eight infants, operates one infant per department on
+#      eight procedures of the hernia group — eight per patient operated on —
+#      and two on eight of the wall group — four — both above the third
+#      quartile, and one infant on one procedure of the head-neck and of the
+#      cardiac group each, one procedure per operated infant, below the first:
+#      both operations outlier notes render, each naming two groups.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -213,8 +215,12 @@ ref_mixed_ds <- calculate_reference_data(
   make_surgery_import(
     dept_pats = rep(6L, 7L),
     dept_operated = c(3L, 3L, 1L, 1L, 1L, 1L, 3L),
-    dept_ops = c(3L, 3L, 1L, 1L, 1L, 1L, 3L),
-    op_codes = c(rep("PAM.MK.AA", 7L), rep("MAA.FA.AA", 3L),
+    # Department 1's first operated patient carries a second procedure, so
+    # the two measures' counts differ on the overall and the hernia row; the
+    # neurosurgery row holds four procedures for four patients operated on
+    # and stands equal.
+    dept_ops = c(4L, 3L, 1L, 1L, 1L, 1L, 3L),
+    op_codes = c(rep("PAM.MK.AA", 8L), rep("MAA.FA.AA", 3L),
                  "PAM.MK.AA", "PAM.MK.AA", "MAA.FA.AA")),
   use_cache = FALSE)
 cat("Calculating the quartile-less reference dataset\n")
@@ -266,16 +272,26 @@ own_share_ds <- calculate_department_data(
                  rep("PAM.MK.AA", 5L), rep("PAL.MK.AA", 3L))),
   use_cache = FALSE)
 cat("Calculating the operations-outlier datasets\n")
+# The first patient of each department carries 44 procedures and the sixteen
+# singleton patients one each; spreading those 44 unevenly between the hernia
+# and cardiac groups across departments — 18 - 2 d hernia and 4 + 2 d cardiac
+# for department d, the wall and head-neck blocks standing at 11 — leaves five
+# operated infants per group in every department and spreads the two groups'
+# per-department operations rates over {2.0, 2.4, ..., 4.0}, so the hernia and
+# cardiac rows show three distinct operations quartiles, 2.5, 3.0 and 3.5,
+# while the wall and head-neck groups stay uniform at 3.0.
+p1_hernia <- 18L - 2L * seq_len(6L)
+ref_ops_blocks <- vapply(seq_len(6L), function(d) c(
+  rep("PAM.MK.AA", p1_hernia[d]), rep("PAL.MK.AA", 11L),
+  rep("KAA.AD.AA", 11L), rep("HBB.JD.AA", 22L - p1_hernia[d]),
+  rep("PAM.MK.AA", 4L), rep("PAL.MK.AA", 4L),
+  rep("KAA.AD.AA", 4L), rep("HBB.JD.AA", 4L)), character(60L))
 ref_ops_ds <- calculate_reference_data(
   make_surgery_import(
     dept_pats = rep(18L, 6L),
     dept_operated = rep(17L, 6L),
     dept_ops = rep(60L, 6L),
-    op_codes = rep(
-      c(rep("PAM.MK.AA", 11L), rep("PAL.MK.AA", 11L),
-        rep("KAA.AD.AA", 11L), rep("HBB.JD.AA", 11L),
-        rep("PAM.MK.AA", 4L), rep("PAL.MK.AA", 4L),
-        rep("KAA.AD.AA", 4L), rep("HBB.JD.AA", 4L)), 6L)),
+    op_codes = as.vector(ref_ops_blocks)),
   use_cache = FALSE)
 own_ops_ds <- calculate_department_data(
   make_surgery_import(
@@ -421,6 +437,7 @@ wall <- "abdominal_wall_surgery"
 head_neck <- "head_neck_upper_airway_surgery"
 cardiac <- "cardiac_great_vessel_surgery"
 skin <- "skin_soft_tissue_urogenital_surgery"
+ops_tbl <- bnch_ops$surgery_rate_table
 share_scenario_sets <- list(
   share = outlier_sets(bnch_share$surgery_rate_table, share = TRUE),
   operations = outlier_sets(bnch_share$surgery_rate_table, share = FALSE))
@@ -440,14 +457,21 @@ stopifnot(
   # the note's three names span both sub-states the below note covers.
   bnch_share$surgery_rate_table$pooled_share_own[
     bnch_share$surgery_rate_table$pro_cat == head_neck] > 0,
-  # Scenario 7: the four groups the own department operates in stand at
-  # exactly three procedures per operated infant in every reference
-  # department, so their operations quartiles show at 3.0; the own operations
-  # name two groups above the third quartile and two below the first. The
-  # share note of this join names four groups, all below, and none above.
-  all(bnch_ops$surgery_rate_table$q1_operations_ref[
-        as.character(bnch_ops$surgery_rate_table$pro_cat) %in%
-          c(hernia, wall, head_neck, cardiac)] == 3),
+  # Scenario 7: the hernia and cardiac rows show the spread operations
+  # quartiles 2.5, 3.0 and 3.5 — three distinct points, so the quartile
+  # columns cannot exchange unnoticed — and the wall and head-neck rows the
+  # uniform 3.0; the own operations name two groups above the third quartile
+  # and two below the first. The share note of this join names four groups,
+  # all below, and none above.
+  all(abs(ops_tbl$q1_operations_ref[as.character(ops_tbl$pro_cat) %in%
+        c(hernia, cardiac)] - 2.5) < 1e-9),
+  all(abs(ops_tbl$q2_operations_ref[as.character(ops_tbl$pro_cat) %in%
+        c(hernia, cardiac)] - 3) < 1e-9),
+  all(abs(ops_tbl$q3_operations_ref[as.character(ops_tbl$pro_cat) %in%
+        c(hernia, cardiac)] - 3.5) < 1e-9),
+  all(unlist(ops_tbl[as.character(ops_tbl$pro_cat) %in% c(wall, head_neck),
+                    c("q1_operations_ref", "q2_operations_ref",
+                      "q3_operations_ref")]) == 3),
   identical(ops_scenario_sets$operations$above, sort(c(hernia, wall))),
   identical(ops_scenario_sets$operations$below, sort(c(head_neck, cardiac))),
   length(ops_scenario_sets$share$above) == 0L,
