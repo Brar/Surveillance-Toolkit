@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-11 12:20+0100\n"
+"POT-Creation-Date: 2026-12-11 17:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -196,13 +196,13 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-only
@@ -214,43 +214,43 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-bw bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw reference-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga bars-and-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga bars-and-bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga bars-only
@@ -262,31 +262,31 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-ga bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga reference-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-cap fig-bw
@@ -304,13 +304,13 @@ msgstr ""
 #. type: Hash Value: fig-cap markers bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
+msgid "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
 msgstr ""
 
 #. type: Hash Value: fig-cap markers no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
+msgid "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bars-and-bnch
