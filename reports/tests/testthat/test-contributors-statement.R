@@ -4,9 +4,10 @@
 # patients out of the sentence, and an absent slot — a dataset saved before
 # the contributors arrived, or a Partner Report benchmarked without a
 # reference dataset beside it — leaves the statement out entirely. The
-# patients_withheld argument opens the departments-only sentence; the table
-# files' call, contributors_note(), answers it unwithheld, as no dataset
-# representation marks contributors' patients withheld today.
+# patients_withheld argument opens the departments-only sentence; a per-class
+# dataset instead stores a withheld number of patients as a blank cell, so the
+# table files' call, contributors_note(), reads the patients through and lets
+# that blank reach the departments-only sentence on its own.
 
 # The render cases drive the Reference table chunks over stored datasets, and
 # the chunks call neoipcr's getters directly (get_incidence_density_rate_table()

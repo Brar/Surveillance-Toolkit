@@ -2134,11 +2134,12 @@ contributors_entry <- function(dataset) {
 #'
 #' The table files' one call. It reads the statement only where the dataset
 #' carries the contributors at all, and words the entry through
-#' `contributors_statement()`. The patients of an entry stand unwithheld here:
-#' the statement answers the withheld form, but no dataset representation
-#' marks contributors' patients withheld, so this note passes the patients
-#' through. A rule of NULL, or a table that answers no entering count, gives
-#' the statement without its Quartiles sentence.
+#' `contributors_statement()`. A per-class dataset stores a withheld number of
+#' patients as a blank cell, so this note reads the patients through with none
+#' marked withheld: the blank patient count itself reaches the departments-only
+#' clause, and no separate withheld signal is passed. A rule of NULL, or a
+#' table that answers no entering count, gives the statement without its
+#' Quartiles sentence.
 #' @param dataset The dataset the table reads: the reference dataset of a
 #'   Reference Report, the benchmark dataset of a Partner Report.
 #' @param table The slot of the table the statement stands beneath.
