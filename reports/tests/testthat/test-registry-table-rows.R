@@ -13,11 +13,11 @@
 # neoipcr change to these tables' rows leaves fixture, registry and test all
 # unchanged. The per-infection-type slot reads fixture_detection_old() for the
 # format before neoipcr e7108e7 (2026-11-11), whose row set carries NEC, and
-# fixture_detection_own() for the engine's own types; the format between them
-# (e7108e7 to the engine, with tested shares) drops NEC but adds no row the
-# engine's types lack, so it needs no fixture here. The union adds NEC only
-# through the pre-e7108e7 format, and drops the pooled "all" row group_outliers()
-# removes itself. The secondary-BSI slot reads fixture_secbsi_own() and
+# fixture_detection_own() for the engine's own types. The format between them
+# (e7108e7 to the engine, with tested shares) drops NEC and adds no row beyond
+# the engine's types but the pooled "all" row, which group_outliers() removes;
+# it therefore needs no fixture here, and NEC enters the union only through the
+# pre-e7108e7 format. The secondary-BSI slot reads fixture_secbsi_own() and
 # fixture_secbsi_old(). The resistance-test table has no format fixture, so its
 # rows stay a labelled copy of the seven of neoipcr's
 # get_resistance_test_rate_table(), which the report's own resistance-test table
