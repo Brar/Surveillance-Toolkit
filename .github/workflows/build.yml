@@ -1008,12 +1008,13 @@ jobs:
               # the reports against the shape their fixtures read claims nothing for
               # a release; the tag-only step above still refuses a reports release
               # that names an unreleased neoipcr. The checkout's own DESCRIPTION
-              # names its hard dependencies with the floors it tests at, and only
-              # those missing or below their floor build from cloud.r-project.org
-              # into the user library: the apt step above carries several of them,
-              # and installing a dependency from CRAN regardless puts a newer CRAN
-              # build in front of the apt one the job was provisioned with, which the
-              # version line then hides until the step reprints the loaded versions.
+              # names its hard dependencies with the version constraints it tests
+              # at, and only those missing or failing one of their constraints
+              # build from cloud.r-project.org into the user library: the apt step
+              # above carries several of them, and installing a dependency from
+              # CRAN regardless puts a newer CRAN build in front of the apt one
+              # the job was provisioned with, which the version line then hides
+              # until the step reprints the loaded versions.
               # options(warn = 2) is the gt step's rule, since install.packages
               # reports a failed build as a warning and the step would otherwise pass
               # on the apt copy of the package whose build failed. neoipcr itself then
@@ -1035,21 +1036,44 @@ jobs:
                 options(warn = 2)
                 lib <- path.expand(Sys.getenv("R_LIBS_USER"))
                 dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION")
+                # Split on the commas between package specs only: a comma inside
+                # a parenthesized version group separates that package's second
+                # constraint, not a new package.
                 specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)),
-                                       function(f) strsplit(dcf[1, f], ",")[[1]]))
+                                       function(f) strsplit(dcf[1, f], ",(?![^(]*\\))",
+                                                            perl = TRUE)[[1]]))
                 specs <- trimws(specs)
                 specs <- specs[nzchar(specs) & !grepl("^R([ (]|$)", specs)]
                 pkg_names <- regmatches(specs, regexpr("^[A-Za-z][A-Za-z0-9.]*", specs))
                 deps <- unique(pkg_names)
                 need <- character(0)
                 for (pkg in deps) {
-                  bound <- unlist(regmatches(specs[pkg_names == pkg],
-                                             regexpr("\\(([<>]=?|=) *[0-9][0-9.\\-]*\\)", specs[pkg_names == pkg])))
+                  # Every constraint on the dependency, each read and evaluated
+                  # on its own — the comma-separated parts of one parenthesized
+                  # group included; a constraint this script cannot read sends
+                  # the package to CRAN rather than trusting a requirement it
+                  # left unevaluated.
+                  cons_all <- unlist(regmatches(specs[pkg_names == pkg],
+                                                gregexpr("\\([^)]*\\)", specs[pkg_names == pkg])))
+                  cons <- trimws(unlist(strsplit(
+                    sub("^\\(", "", sub("\\)$", "", cons_all)), ",")))
                   have <- tryCatch(packageVersion(pkg), error = function(e) NULL)
-                  ok <- !is.null(have) && all(vapply(bound, function(b) {
-                    op <- sub("\\(([<>]=?|=) *([0-9][0-9.\\-]*)\\)", "\\1", b)
-                    ver <- numeric_version(sub("\\(([<>]=?|=) *([0-9][0-9.\\-]*)\\)", "\\2", b))
-                    (op == ">" && have > ver) || (op != ">" && have >= ver)
+                  ok <- !is.null(have) && all(vapply(cons, function(c0) {
+                    # "(*)", the field's spelling of any version, asks nothing of
+                    # the installed copy; an installed package satisfies it.
+                    if (identical(c0, "*")) return(TRUE)
+                    m <- regmatches(c0, regexec("^[[:space:]]*(<=|>=|==|!=|<|>|=)[[:space:]]*([0-9][0-9.\\-]*)[[:space:]]*$", c0))[[1]]
+                    if (length(m) != 3L) return(FALSE)
+                    ver <- numeric_version(m[3])
+                    switch(m[2],
+                           "<"  = have < ver,
+                           "<=" = have <= ver,
+                           ">"  = have > ver,
+                           ">=" = have >= ver,
+                           "==" = have == ver,
+                           "="  = have == ver,
+                           "!=" = have != ver,
+                           FALSE)
                   }, logical(1)))
                   if (!ok) need <- c(need, pkg)
                 }
