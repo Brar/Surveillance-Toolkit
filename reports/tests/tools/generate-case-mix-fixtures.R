@@ -58,7 +58,7 @@ require_fixture_commit(neoipcr_src,
 # resolves the package's paths against it.
 cat("Loading neoipcr from", neoipcr_src, "\n")
 setwd(neoipcr_src)
-suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
+suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE, helpers = FALSE))
 source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 
 # One synthetic import: patient i carries birth weight bw[i] and completed

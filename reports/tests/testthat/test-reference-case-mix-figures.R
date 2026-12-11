@@ -1,8 +1,9 @@
 # The Reference Report's case-mix figures against the reference figure pieces
 # as the engine's builders store them: no frequency piece to draw bars from, a
 # curve stored only between its trim points (so possibly no rows at all), marks
-# at their bins, and a gestational-age axis whose bars stand at the middle of
-# the completed week.
+# at their bins carrying the record count, the count of an older stored figure
+# falling back to its frequency table, and a gestational-age axis whose bars
+# stand at the middle of the completed week.
 
 test_that("the birth-weight figure draws the trimmed curve at count per bin, without bars", {
   install_render_setup("Reference-Report", "none")
@@ -10,7 +11,7 @@ test_that("the birth-weight figure draws the trimmed curve at count per bin, wit
   figure <- fixtures$reference$trimmed$birth_weight_figure
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                          "reference_data", fixtures$reference$trimmed,
-                         setup_names = c("NeoIPC_pallette", "pal", "breaks_bw",
+                         setup_names = c("figure_record_count", "breaks_bw",
                                          "labels_bw"))
   expect_false("GeomCol" %in% layer_geoms(res$A))
   expect_identical(layer_geoms(res$A), "GeomLine")
@@ -45,9 +46,9 @@ test_that("the gestational-age figure draws its trimmed curve at count per bin",
   fixtures <- case_mix_fixtures()
   figure <- fixtures$reference$trimmed$gestational_age_figure
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                         "reference_data", fixtures$reference$trimmed,
-                         setup_names = c("NeoIPC_pallette", "pal", "breaks_wk",
-                                         "labels_wk"))
+                          "reference_data", fixtures$reference$trimmed,
+                          setup_names = c("figure_record_count", "breaks_wk",
+                                          "labels_wk"))
   expect_false("GeomCol" %in% layer_geoms(res$A))
   built <- res$built$A
   curve <- built_curve(built)
@@ -97,9 +98,9 @@ test_that("a reference figure with an empty curve draws its marks and no curve",
   fixtures <- case_mix_fixtures()
   figure <- fixtures$reference$empty_curve$birth_weight_figure
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                         "reference_data", fixtures$reference$empty_curve,
-                         setup_names = c("NeoIPC_pallette", "pal", "breaks_bw",
-                                         "labels_bw"))
+                          "reference_data", fixtures$reference$empty_curve,
+                          setup_names = c("figure_record_count", "breaks_bw",
+                                          "labels_bw"))
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
@@ -123,9 +124,9 @@ test_that("a gestational-age figure with an empty curve draws its marks and no c
   install_render_setup("Reference-Report", "none")
   fixtures <- case_mix_fixtures()
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                         "reference_data", fixtures$reference$empty_curve,
-                         setup_names = c("NeoIPC_pallette", "pal", "breaks_wk",
-                                         "labels_wk"))
+                          "reference_data", fixtures$reference$empty_curve,
+                          setup_names = c("figure_record_count", "breaks_wk",
+                                          "labels_wk"))
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
@@ -139,4 +140,76 @@ test_that("a gestational-age figure with an empty curve draws its marks and no c
                             quantile_25 = format_percent_value("25", sR),
                             quantile_50 = format_percent_value("50", sR),
                             quantile_75 = format_percent_value("75", sR))))
+})
+
+test_that("a figure stored before the count moved into the marks counts from its frequency", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  figure <- fixtures$reference$trimmed$birth_weight_figure
+  marks <- figure$location_parameters
+  marks$n <- NULL
+  # The stored shape this stands for: no n in the marks, the reference's
+  # counts per bin in the frequency table alone — the same 31 records.
+  bins <- seq(from = marks$q2 - 475, to = marks$q2 + 475, by = 50)
+  figure$location_parameters <- marks
+  figure$frequency <- tibble::tibble(
+    birth_weight_cat = bins,
+    n = c(rep(2L, 11), rep(1L, 9)))
+  dataset <- utils::modifyList(fixtures$reference$trimmed,
+                               list(birth_weight_figure = figure))
+  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
+                         "reference_data", dataset,
+                         setup_names = c("figure_record_count", "breaks_bw",
+                                         "labels_bw"))
+  expect_match(res$cap, "(N = 31", fixed = TRUE)
+  curve <- built_curve(res$built$A)
+  stored_x <- figure$density$birth_weight
+  spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
+  expect_equal(curve$y, figure$density$density * 31 * 50 / spacing,
+               tolerance = 1e-8)
+})
+
+test_that("a birth-weight figure of nine records prints the note, the tenth draws", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  nine <- fixtures$reference$empty_curve
+  marks <- nine$birth_weight_figure$location_parameters
+  marks$n <- 9L
+  nine$birth_weight_figure$location_parameters <- marks
+  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
+                         "reference_data", nine,
+                         setup_names = c("figure_record_count", "breaks_bw",
+                                         "labels_bw"))
+  expect_null(res$A)
+  expect_null(res$B)
+  expect_match(res$text, "{#fig-bw}", fixed = TRUE)
+  expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
+  ten <- fixtures$reference$empty_curve
+  marks <- ten$birth_weight_figure$location_parameters
+  marks$n <- 10L
+  ten$birth_weight_figure$location_parameters <- marks
+  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
+                         "reference_data", ten,
+                         setup_names = c("figure_record_count", "breaks_bw",
+                                         "labels_bw"))
+  expect_length(res$A$layers, 0L)
+  expect_gte(nrow(res$built$B$data[[1]]), 1L)
+  expect_match(res$cap, "(N = 10", fixed = TRUE)
+})
+
+test_that("a gestational-age figure of nine records prints the note", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  dataset <- fixtures$reference$empty_curve
+  marks <- dataset$gestational_age_figure$location_parameters
+  marks$n <- 9L
+  dataset$gestational_age_figure$location_parameters <- marks
+  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
+                         "reference_data", dataset,
+                         setup_names = c("figure_record_count", "breaks_wk",
+                                         "labels_wk"))
+  expect_null(res$A)
+  expect_null(res$B)
+  expect_match(res$text, "{#fig-ga}", fixed = TRUE)
+  expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
 })

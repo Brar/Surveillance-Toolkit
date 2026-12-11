@@ -559,10 +559,25 @@ mixed_wb_classes <- detect_mixed_wb_classes(
 
 ```
 
-```{r Set up NeoIPC layout}
+```{r Case-mix figure records}
 #| include: false
 
-NeoIPC_pallette <- c("#FF9015","#0083C1","#0D4F6C","#E6FAFC","#E0D3DE","#1F271B")
-pal <- c(NeoIPC_pallette[5],NeoIPC_pallette[2],NeoIPC_pallette[6])
+# The number of patient records a case-mix figure holds.
+#
+# NEOIPC-PERMANENT(dataset-format): never remove this — see the Partner
+# Report's copy of this helper for the reasoning. This copy reads one
+# dataset's figure; the Partner's copy further picks one dataset's rows out
+# of a figure joined from two.
+figure_record_count <- function(figure) {
+  marks <- figure$location_parameters
+  if (!is.null(marks) && "n" %in% names(marks)) {
+    return(sum(marks$n, na.rm = TRUE))
+  }
+  counts <- figure$frequency
+  if (is.null(counts)) {
+    return(0)
+  }
+  sum(counts$n, na.rm = TRUE)
+}
 
 ```

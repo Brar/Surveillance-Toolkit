@@ -95,8 +95,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   The reference dataset stores no counts, so the Reference Report draws a density curve over
   its marks instead of a histogram and counts its records from the marks; its marks stand at
   the centres of the bins the engine rounds them to. A reference curve, which the engine
-  stores only between the points beyond which each tail still holds records of at least three
-  departments, now takes its height from the department's count per bin over the spacing of
+  stores only across a span where each tail still holds records of at least
+  three departments, none of them holding more than half and those besides the two
+  largest together at least a tenth of the largest one's part, now takes its
+  height from the department's count per bin over the spacing of
   the curve's own stored points, so it keeps the area of the department's bars whatever span
   it kept; a reference dataset that admits no such span renders with no reference curve at
   all, and the alternative text and the caption then name only what is drawn, while the box
@@ -104,7 +106,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the completed weeks, where the engine places the records. The Partner Report's comparison
   of the median birth weight and of the median gestational age now weighs the department's
   median against the bin the reference median stands in, since a reference median may stand
-  at its bin's centre rather than at the exact quantile.
+  at its bin's centre rather than at the exact quantile. A dataset's marks and density curve
+  print only where its figure counts at least ten patient records with the measurement, and
+  the department's bars print wherever the figure prints; the caption and the alternative
+  text name the panels that stand, a Partner figure without a single department record and a
+  Reference figure below ten records print a note in place of the figure, and both reports
+  read the record count from the marks, falling back to an older stored figure's frequency
+  table wherever the marks carry no count — including in a figure that joins an older
+  dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
+  now says what each report draws: the distribution as a density curve, with the Partner
+  Report's department counts per bin as bars beneath it.
 - The Validation Report's summary of rule 54 now names both rules that report a repeated
   substance's entries instead of that rule, one for each bound the entries' sum exceeds.
 - The Validation Report's problem detail on the missing birth weight now asks for the infant's
@@ -222,6 +233,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's note standing in a case-mix figure without records no longer asks for
+  "at least two birthweight measurements": it states the condition that holds, that the filter
+  settings include at least one patient record with the measurement, since one record already
+  lets the department's bars print. The Partner Report's case-mix figures now take this note,
+  like everything else they say, from the string resource, so it reaches the translations.
 - The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
   default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph

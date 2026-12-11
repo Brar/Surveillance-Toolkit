@@ -2129,3 +2129,79 @@ NeoIPC_pallette <- c("#FF9015","#0083C1","#0D4F6C","#E6FAFC","#E0D3DE","#1F271B"
 pal <- c(NeoIPC_pallette[5],NeoIPC_pallette[2],NeoIPC_pallette[6])
 
 ```
+
+```{r Case-mix figure records}
+#| include: false
+
+# The number of patient records a case-mix figure's dataset holds. A figure
+# joined for the Partner Report carries one dataset per row, named in the
+# dataset column, which both tables of the figure share; a figure of a single
+# dataset has that column nowhere and is read as a whole.
+#
+# NEOIPC-PERMANENT(dataset-format): a figure stored before the engine moved
+# the record count into the location parameters carries its counts per bin in
+# the frequency table alone; records serialized in that format outlive every
+# deployment, so reading them never goes away. Without the fallback such a
+# figure has no record count to print or to scale a density curve by.
+#
+# A figure joined from a dataset of each format carries one marks table, and
+# the older dataset's rows hold no n: the count is taken from a piece that
+# holds values, so those rows fall through to the frequency table.
+figure_record_count <- function(figure, dataset = NULL) {
+  marks <- figure$location_parameters
+  if (!is.null(dataset) && !is.null(marks) && "dataset" %in% names(marks)) {
+    marks <- marks[marks$dataset == dataset, , drop = FALSE]
+  }
+  if (!is.null(marks) && "n" %in% names(marks) && any(!is.na(marks$n))) {
+    return(sum(marks$n, na.rm = TRUE))
+  }
+  counts <- figure$frequency
+  if (is.null(counts)) {
+    return(0)
+  }
+  if (!is.null(dataset) && "dataset" %in% names(counts)) {
+    counts <- counts[counts$dataset == dataset, , drop = FALSE]
+  }
+  sum(counts$n, na.rm = TRUE)
+}
+
+# What a case-mix figure may draw of each dataset: a dataset's marks and
+# density curve print only where its figure counts at least ten patient
+# records with the measurement, and the department's bars print wherever the
+# figure prints at all, which needs at least one of its records.
+case_mix_figure_marks <- function(figure, dataset_names) {
+  own_n <- figure_record_count(figure, "own")
+  list(
+    own = own_n >= 10L,
+    ref = !is.null(dataset_names) && "ref" %in% dataset_names &&
+      figure_record_count(figure, "ref") >= 10L,
+    bars = own_n > 0)
+}
+
+# The keys naming what a case-mix figure shows: the panel key of the drawn
+# content and the markers key of the box plots that print, the markers key
+# NULL when no box plot prints. A reference that stands on the marks but
+# stores no curve shows the department's bars and the reference box plot
+# without any curve, and carries its own panel key naming that.
+case_mix_figure_panels <- function(figure, dataset_names) {
+  marks <- case_mix_figure_marks(figure, dataset_names)
+  ref_curve <- marks$ref && !is.null(figure$density) &&
+    NROW(dplyr::filter(figure$density, .data$dataset == "ref")) > 1L
+  panel <- if (marks$own && marks$ref) {
+    if (ref_curve) "bnch" else "bnch-no-curve"
+  } else if (marks$own) {
+    "no-bnch"
+  } else if (marks$ref) {
+    if (ref_curve) "bars-and-bnch" else "bars-and-bnch-no-curve"
+  } else {
+    "bars-only"
+  }
+  markers <- if (marks$own && marks$ref) {
+    "bnch"
+  } else if (marks$own || marks$ref) {
+    "no-bnch"
+  }
+  list(panel = panel, markers = markers)
+}
+
+```

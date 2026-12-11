@@ -80,8 +80,14 @@ run_figure_case <- function(report, file, label, data_name, data_value,
       eval_from <- sep[region - 1L] + 1L
   }
   body <- lines[eval_from:(ends[region] - 1L)]
-  suppressWarnings(suppressMessages(
-    eval(parse(text = paste(body, collapse = "\n")), envir = globalenv())))
+  # The text the body prints — the note that stands in a figure too small to
+  # draw — is captured as the body runs; a figure that draws prints nothing.
+  # The body's last value, the plot, is hidden from the sink: printing it
+  # into the capture would render it on the default device and leave a
+  # Rplots.pdf in the test directory.
+  text <- paste(capture.output(suppressWarnings(suppressMessages(
+    invisible(eval(parse(text = paste(body, collapse = "\n")),
+                   envir = globalenv()))))), collapse = "\n")
   region_lines <- lines[(sep[region] + 1L):(ends[region] - 1L)]
   # The built panels are read here, while the names the aesthetics
   # captured (the density factors the chunks compute) still stand: a build
@@ -97,6 +103,7 @@ run_figure_case <- function(report, file, label, data_name, data_value,
     A = get0("A_plot", envir = globalenv()),
     B = get0("B_plot", envir = globalenv()),
     built = built,
+    text = text,
     legend_position = get0("legend_position", envir = globalenv()),
     check = get0("check_figure_interpretation", envir = globalenv()),
     alt = figure_option(region_lines, "fig-alt"),
