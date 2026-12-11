@@ -167,18 +167,7 @@ if (!is.null(referenceDataFile)) {
     readChar(referenceDataFile, file.info(referenceDataFile)$size))
 }
 
-# The department dataset rides the reference's threshold, as the Partner
-# Report's data step does: get_benchmark_data() flags the merged figures of
-# all datasets at one threshold and refuses the pair at differing ones, so
-# a department kept at the default could never be benchmarked against a
-# reference stored at another.
-unit_data <- if (is.null(reference_data)) {
-  neoipcr::calculate_department_data(imported_data)
-} else {
-  neoipcr::calculate_department_data(
-    imported_data,
-    sparse_threshold = sparse_threshold_from(reference_data))
-}
+unit_data <- calculate_partner_department_data(imported_data, reference_data)
 
 # If reference data is provided, produce a neoipcr_bnch_ds (benchmark).
 # Otherwise, output the neoipcr_rep_ds (department data) directly.

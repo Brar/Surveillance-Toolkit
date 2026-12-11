@@ -67,6 +67,25 @@ sparse_threshold_from <- function(dataset) {
   16L
 }
 
+# The rule that gives the Partner Report its department dataset, held once
+# so the report's data step and `Generate-PartnerData.R` calculate the same
+# thing: the dataset rides the threshold of the reference it is benchmarked
+# against. `get_benchmark_data()` flags every merged figure against the one
+# threshold of the datasets that took part and refuses the pair at differing
+# ones, so a department kept at the engine default could never be
+# benchmarked against a reference stored at another; where no reference
+# stands, the calculation's own default stands.
+calculate_partner_department_data <- function(imported_data,
+                                              reference_data = NULL) {
+  if (is.null(reference_data)) {
+    neoipcr::calculate_department_data(imported_data)
+  } else {
+    neoipcr::calculate_department_data(
+      imported_data,
+      sparse_threshold = sparse_threshold_from(reference_data))
+  }
+}
+
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
 # figure beside it: `decimals` places, the decimal mark, and the digit group
 # mark where the tables' own formatter puts it. gt's `format_num_to_str()`

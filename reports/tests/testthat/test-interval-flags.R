@@ -191,3 +191,22 @@ test_that("sparse_threshold_from keeps the default for a stored dataset predatin
   expect_identical(sparse_threshold_from(list()), 16L)
   expect_identical(sparse_threshold_from(list(metadata = list())), 16L)
 })
+
+# One rule, one helper: the Partner Report's data step and
+# `Generate-PartnerData.R` both build the department dataset through
+# `calculate_partner_department_data()` — with a reference its threshold
+# rides, and without one the engine's default stands; the comment on the
+# helper in reports/common/interval-flags.R holds the reason. The fixture
+# is the raw import shape; the join below stands as the report joins it,
+# at the one threshold both datasets then carry.
+test_that("calculate_partner_department_data takes the reference's threshold, and the default without one", {
+  raw <- fixture_import_exposure_patients()
+  plain <- calculate_partner_department_data(raw)
+  expect_s3_class(plain, "neoipcr_rep_ds")
+  expect_identical(plain$metadata$sparse_threshold, 16L)
+  reference <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  paired <- calculate_partner_department_data(raw, reference)
+  expect_identical(paired$metadata$sparse_threshold, 20L)
+  joined <- neoipcr::get_benchmark_data(own = paired, ref = reference)
+  expect_identical(joined$sparse_threshold, 20)
+})
