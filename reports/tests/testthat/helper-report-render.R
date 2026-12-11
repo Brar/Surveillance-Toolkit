@@ -167,6 +167,44 @@ build_figure_chunk <- function(report, label) {
                 paste0("_fig-", sub("^fig-", "", label), ".qmd")), label)
 }
 
+# The region of a figure file's purled form that cats the sentence under the
+# figure: the plain chunk whose condition tests the reference-side note,
+# evaluated as the render evaluates it after the figure chunk, with the
+# chunk's own gate for the figure having printed standing in for the data
+# reading above it. The printed sentence comes back.
+run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
+  purled <- knitr::purl(report_path("Partner-Report", "figures", file),
+                        quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(purled, warn = FALSE)
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) any(grepl(
+    paste0("nzchar(", note_name, ")"),
+    lines[(sep[i] + 1L):(ends[i] - 1L)], fixed = TRUE)), logical(1)))
+  expect_length(region, 1L)
+  assign(gate_name, figure_printed, envir = globalenv())
+  paste(capture.output(suppressWarnings(suppressMessages(
+    eval(parse(text = paste(lines[(sep[region] + 1L):(ends[region] - 1L)],
+                            collapse = "\n")), envir = globalenv())))),
+    collapse = "\n")
+}
+
+# The evaluated `!expr` of one figure chunk option, as knitr evaluates it:
+# the option line of the purled form holds the code as a quoted string,
+# which knitr parses and evaluates for the option's value.
+figure_option <- function(file, option) {
+  purled <- knitr::purl(report_path("Partner-Report", "figures", file),
+                        quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(purled, warn = FALSE)
+  line <- grep(paste0("^#\\|[[:space:]]*", option, ":[[:space:]]*!expr"),
+               lines, value = TRUE)
+  expect_length(line, 1L)
+  code <- eval(parse(text = sub(
+    paste0("^#\\|[[:space:]]*", option, ":[[:space:]]*!expr[[:space:]]*"),
+    "", line[[1]])))
+  eval(parse(text = code))
+}
+
 # Runs one case: the setup and the data in the global environment, the chunk
 # through it, the built table back, and every name the case added removed
 # again, so one case leaves nothing the next could read by mistake.
@@ -185,17 +223,11 @@ render_case <- function(report, ci, data_name, data_value, label,
   assign(data_name, data_value, envir = globalenv())
   # `_setup.qmd` reads the refused joins out of the joined data into
   # `not_comparable_tables` before the table chunks run; the harness reads
-  # them the same way over the case's data, so a case refusing a join
-  # renders the table as the render renders it. The copy of those statements
-  # stands here because a `setup_definition()` read could only take the
-  # setup's single top-level assignment, its initialisation to no refusals;
-  # the refusals come from the following statement, which no single-name read
-  # reaches.
+  # the setup's own statement over the case's data, so a case refusing a
+  # join renders the table as the render renders it and no second derivation
+  # can drift from the first.
   if (identical(data_name, "benchmark_data")) {
-    nc <- data_value$not_comparable
-    not_comparable_tables <<- if (!is.null(nc) && is.data.frame(nc) &&
-                                 nrow(nc) > 0) unique(nc$table) else
-                                 character(0)
+    setup_definition(report, "not_comparable_tables")
   }
   build_table_chunk(report, label)
 }

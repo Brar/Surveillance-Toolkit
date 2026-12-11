@@ -81,12 +81,10 @@ test_that("the overview list leaves withheld counts out and says so", {
     dR <<- list(numberOfDepartments = "3", numberOfPatients = "10",
                 numberOfAdmissions = "12", sumOfPatientDays = "230",
                 averageSurveillancePeriod = "23.0")
-    # A single withheld count leaves the list together with its label; the
-    # counts beside it print. The note names the four counts an edition
-    # withholds together, so it stands only where all four have left the
-    # list (API-DESIGN §13.11.2); a lone withheld count leaves no note, its
-    # missing entry showing in the list as the decision engine never writes
-    # a partial state.
+    # A single withheld count leaves the list together with its label, and
+    # the note says why: a count that leaves the list owes the reader the
+    # reason, and `withhold_cells()` records a lone overview mark as it
+    # records any cell. The counts beside it print.
     reference_data <<- withheld_dataset_with_marks(
       list(n_enrollments = slot("n_enrollments")),
       list(list(table = "n_enrollments", part = "")))
@@ -98,24 +96,25 @@ test_that("the overview list leaves withheld counts out and says so", {
     expect_false(grepl(sR$headerList$numberOfAdmissions, out, fixed = TRUE))
     expect_true(grepl(sR$headerList$numberOfPatients, out, fixed = TRUE))
     expect_true(grepl(sR$headerList$sumOfPatientDays, out, fixed = TRUE))
-    expect_false(grepl(sR$overview_withheld_note, out, fixed = TRUE))
-    # The note's own wording is the sentence the principal investigator gave,
-    # naming the four counts the edition withholds together. It is unchanged
-    # by when the note stands; the joint render below shows it printed.
+    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    # The note names the four counts it covers, each as the list prints it:
+    # the surveillance period by the list's own figure name, the average
+    # surveillance period per patient. The joint render below shows it
+    # printed.
     expect_identical(
       sR$overview_withheld_note,
       paste0("This report withholds its numbers of patient records and ",
-             "admissions, its patient-days, and its mean surveillance time ",
-             "per admission, so that no department's figures can be worked ",
-             "out from them."))
+             "admissions, its patient-days, and its average surveillance ",
+             "period per patient, so that no department's figures can be ",
+             "worked out from them."))
     expect_match(sR$overview_withheld_note, "withholds", fixed = TRUE)
     # The note states the protection itself: it stands on its own, without
     # sending the reader to a methods text.
     expect_no_match(sR$overview_withheld_note, "methods", fixed = TRUE)
 
     # The mean surveillance period is a ratio of the patient-days and the
-    # patients: withheld on either side, it leaves with them, and with only
-    # that side withheld the note still stands nowhere.
+    # patients: withheld on either side, it leaves with them, and the note
+    # stands wherever either count leaves the list.
     reference_data <<- withheld_dataset_with_marks(
       list(n_patient_days = slot("n_patient_days")),
       list(list(table = "n_patient_days", part = "")))
@@ -125,7 +124,7 @@ test_that("the overview list leaves withheld counts out and says so", {
     out <- paste(capture.output(build_labelled_chunk(
       report_path("Reference-Report", "content", "_introduction-list.qmd"),
       "overview-list"), type = "output"), collapse = "\n")
-    expect_false(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
 
     # With the patients withheld, the admissions footnote compares nothing:
     # the admissions count prints, bare of the note that needs both counts.
@@ -142,7 +141,8 @@ test_that("the overview list leaves withheld counts out and says so", {
     expect_true(grepl(sR$headerList$numberOfAdmissions, out, fixed = TRUE))
     expect_false(grepl(sR$headerList$admissionsExceedRecordsNote, out,
                        fixed = TRUE))
-    expect_false(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    # The withheld patients still take the note, with the admissions bare.
+    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
 
     # Pin: a dataset with no index renders the list as it stood before the
     # index was read at all, with no note and the period's value line as its

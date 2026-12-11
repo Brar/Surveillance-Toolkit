@@ -62,10 +62,10 @@ test_that("a malformed query key is refused, as the engine refuses it", {
   # R/calc-api.R:2661-2679 at dce4e0b).
   expect_error(withheld_is_withheld(index, "n_patients", part = "total",
                                     keys = c("si")),
-               "named")
+               class = "neoipc_withheld_unnamed_keys")
   expect_error(withheld_is_withheld(index, "n_patients", part = "total",
                                     keys = c(inf = "si", inf = "bsi")),
-               "named")
+               class = "neoipc_withheld_unnamed_keys")
   # A well-formed query is answered by the rule, not refused: the index's
   # keyless mark over `n_patients` constrains no key of the table, so it
   # covers a fuller key inside that table as the coverage rule gives it.

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-10 21:38+0100\n"
+"POT-Creation-Date: 2026-12-11 14:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -2221,6 +2221,24 @@ msgstr ""
 msgid "Your department shows a wider distribution (larger interquartile range), indicating more heterogeneous patient characteristics compared to the reference population.\n"
 msgstr ""
 
+#. type: Hash Value: figure_reference_absent_birth_weight
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset holds no distribution of birth weights"
+msgstr ""
+
+#. type: Hash Value: figure_reference_absent_gestational_age
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset holds no distribution of gestational ages"
+msgstr ""
+
+#. type: Hash Value: figure_reference_not_comparable
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference data for this figure were calculated under other rate definitions than the department's data, so the two cannot be compared here. The figure shows the department's distribution only"
+msgstr ""
+
 #. type: Hash Value: figure_reference_withheld_birth_weight
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4261,7 +4279,7 @@ msgstr ""
 #. type: Hash Value: overview_withheld_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This report withholds its numbers of patient records and admissions, its patient-days, and its mean surveillance time per admission, so that no department's figures can be worked out from them."
+msgid "This report withholds its numbers of patient records and admissions, its patient-days, and its average surveillance period per patient, so that no department's figures can be worked out from them."
 msgstr ""
 
 #. type: Hash Value: rates_denominators

@@ -17,9 +17,9 @@ include_localised("_fig-intro-gestational-age.Rmd")
 
 ```{r}
 #| label: fig-ga
-#| fig-alt: !expr 'if(("ref" %in% benchmark_data$dataset_names) && !gestational_age_figure_ref_withheld) sR$`fig-alt`$`fig-ga`$bnch else sR$`fig-alt`$`fig-ga`$`no-bnch`'
+#| fig-alt: !expr 'if(gestational_age_figure_ref_state == "shown") sR$`fig-alt`$`fig-ga`$bnch else sR$`fig-alt`$`fig-ga`$`no-bnch`'
 #| results: asis
-#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$gestational_age_figure)) 0L else sum(dplyr::filter(benchmark_data$gestational_age_figure$frequency, dataset == "own")$n))), interpolate_translation(if(("ref" %in% benchmark_data$dataset_names) && !gestational_age_figure_ref_withheld) sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`no-bnch`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)), interpolate_translation(if(("ref" %in% benchmark_data$dataset_names) && !gestational_age_figure_ref_withheld) sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
+#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(if (is.null(benchmark_data$gestational_age_figure)) 0L else sum(dplyr::filter(benchmark_data$gestational_age_figure$frequency, dataset == "own")$n))), interpolate_translation(if(gestational_age_figure_ref_state == "shown") sR$`fig-cap`$panels$bnch else sR$`fig-cap`$panels$`no-bnch`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)), interpolate_translation(if(gestational_age_figure_ref_state == "shown") sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 
 has_ga <- FALSE
 if (!is.null(benchmark_data) && !is.null(benchmark_data$gestational_age_figure)) {
@@ -30,8 +30,7 @@ if (!is.null(benchmark_data) && !is.null(benchmark_data$gestational_age_figure))
 }
 
 check_figure_interpretation <- has_ga &&
-  ("ref" %in% benchmark_data$dataset_names) &&
-  !gestational_age_figure_ref_withheld
+  gestational_age_figure_ref_state == "shown"
 
 if (has_ga) {
   week_breaks <- function(x) {
@@ -77,8 +76,7 @@ if (has_ga) {
         colour = "own"),
       fill = "white")
 
-  if (("ref" %in% benchmark_data$dataset_names) &&
-      !gestational_age_figure_ref_withheld) {
+  if (gestational_age_figure_ref_state == "shown") {
     legend_position <- 'bottom'
 
     density_data_ref <- benchmark_data$gestational_age_figure$density |>
@@ -166,9 +164,10 @@ if (has_ga) {
 ```{r}
 #| output: asis
 # The sentence under the figure, only where the figure printed at all: the
-# withheld verdict says what the figure left out, not the missing own data.
-if (has_ga && nzchar(ga_reference_withheld_note)) {
-  cat("\n", ga_reference_withheld_note, "\n", sep = "")
+# reading of the reference side says what the figure left out, not the
+# missing own data.
+if (has_ga && nzchar(ga_reference_note)) {
+  cat("\n", ga_reference_note, "\n", sep = "")
 }
 ```
 

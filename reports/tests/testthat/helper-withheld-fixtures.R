@@ -295,7 +295,7 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
   family <- attr(first, "withheld_family")
   if (is.null(family)) {
     stop("withheld_dataset_with_marks() needs its slots from ",
-         "withheld_reference_slot(); hand-built slots are no longer read.")
+         "withheld_reference_slot(), which stamps the family the marks build on.")
   }
   ds <- withheld_marked_benchmark(family, marks)
   # `withheld` reads back as the reference's own index — the tibble
@@ -309,9 +309,8 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
 # The benchmark's joined table of one slot: the engine joined and suffixed it
 # with the marks the test asked for, and the withheld figures stand blank in
 # it exactly as the mark left them. `ds` is the benchmark from
-# `withheld_dataset_with_marks()`; `base` stays in the call shape the
-# converted tests keep for readability and is not read.
-withheld_reference_join <- function(base, ds, table) {
+# `withheld_dataset_with_marks()`.
+withheld_reference_join <- function(ds, table) {
   joined <- ds[[table]]
   if (is.null(joined)) {
     stop("the withheld benchmark holds no slot ", table, ".")
@@ -329,6 +328,6 @@ withheld_reference_join <- function(base, ds, table) {
 # lacking-table cases strip the reference columns from the base's stored
 # joined slot and hand the chunk exactly what the join would have emitted.
 withheld_reference_lacking <- function(base, table) {
-  joined <- withheld_reference_join(base, base$benchmark, table)
+  joined <- withheld_reference_join(base$benchmark, table)
   joined[, !endsWith(names(joined), "_ref"), drop = FALSE]
 }

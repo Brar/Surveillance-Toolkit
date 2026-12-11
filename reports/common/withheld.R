@@ -61,7 +61,9 @@ withheld_is_withheld <- function(dataset, table, part = "",
   if (length(keys) > 0L &&
       (is.null(names(keys)) || anyNA(names(keys)) ||
        any(names(keys) == "") || anyDuplicated(names(keys)) > 0L)) {
-    stop("withheld_is_withheld() needs every query key named with its column")
+    rlang::abort(
+      "withheld_is_withheld() needs every query key named with its column",
+      class = "neoipc_withheld_unnamed_keys")
   }
   wanted <- withheld_key_signature(names(keys), unname(keys))
   rows <- !is.na(index$table) & index$table == table
@@ -104,7 +106,9 @@ withheld_reference_rows <- function(dataset, table, key_values,
   # leave later key columns unread.
   column_lengths <- vapply(key_values, length, integer(1))
   if (any(column_lengths != column_lengths[[1]])) {
-    stop("withheld_reference_rows() needs every key column as long as the others")
+    rlang::abort(
+      "withheld_reference_rows() needs every key column as long as the others",
+      class = "neoipc_withheld_ragged_keys")
   }
   if (column_lengths[[1]] == 0L) {
     return(logical())
@@ -140,7 +144,10 @@ withheld_reference_measure <- function(dataset, table, part, key_values,
   # `withheld_reference_rows()`.
   column_lengths <- vapply(key_values, length, integer(1))
   if (any(column_lengths != column_lengths[[1]])) {
-    stop("withheld_reference_measure() needs every key column as long as the others")
+    rlang::abort(
+      paste0("withheld_reference_measure() needs every key column as long ",
+             "as the others"),
+      class = "neoipc_withheld_ragged_keys")
   }
   if (column_lengths[[1]] == 0L) {
     return(logical())

@@ -79,7 +79,14 @@ test_that("the withheld-row reading marks exactly the rows withheld as whole
     table_mark, "secondary_bsi_rate_table",
     list(event_type_key = c("nec", "hap"),
          measure = "count")),
-    "as long as the others")
+    class = "neoipc_withheld_ragged_keys")
+  # The measure reading tells the caller's ragged key columns apart the same
+  # way, so a reverted refusal there too turns this red.
+  expect_error(withheld_reference_measure(
+    table_mark, "secondary_bsi_rate_table", "count",
+    list(event_type_key = c("nec", "hap"),
+         measure = "count")),
+    class = "neoipc_withheld_ragged_keys")
 })
 
 test_that("the Partner secondary-BSI table footnotes the reference cells of a
@@ -96,7 +103,7 @@ test_that("the Partner secondary-BSI table footnotes the reference cells of a
     list(list(table = "secondary_bsi_rate_table",
               keys = c(event_type_key = "hap"))))
   withheld_table <- withheld_reference_join(
-    base, ds, "secondary_bsi_rate_table")
+    ds, "secondary_bsi_rate_table")
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     secondary_bsi_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -185,7 +192,7 @@ test_that("the Partner rate tables footnote the reference cells of a withheld
         list(withheld_reference_slot(merged, case$slot)), case$slot),
       list(list(table = case$slot,
                 keys = stats::setNames(case$mark, case$key))))
-    withheld_row <- withheld_reference_join(merged, ds, case$slot)
+    withheld_row <- withheld_reference_join(ds, case$slot)
     benchmark <- c(
       stats::setNames(list(withheld_row), case$slot),
       list(
@@ -252,7 +259,7 @@ test_that("the Partner resistance-test table footnotes the withheld row,
     list(list(table = "resistance_test_rate_table",
               keys = c(cond = "routine", abr = "mrsa"))))
   withheld_table <- withheld_reference_join(
-    base, ds, "resistance_test_rate_table")
+    ds, "resistance_test_rate_table")
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     resistance_test_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -280,7 +287,7 @@ test_that("the Partner antibiotic-utilization table footnotes the withheld
     list(list(table = "antibiotic_utilization_table",
               keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
   withheld_table <- withheld_reference_join(
-    base, ds, "antibiotic_utilization_table")
+    ds, "antibiotic_utilization_table")
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     antibiotic_utilization_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -312,7 +319,7 @@ test_that("the Partner detection table footnotes the withheld row over the
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot_name)), slot_name),
     list(list(table = slot_name, keys = c(inf = "hap"))))
-  withheld_table <- withheld_reference_join(base, ds, slot_name)
+  withheld_table <- withheld_reference_join(ds, slot_name)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_detection_rate_per_inf_type_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -424,7 +431,7 @@ test_that("the Partner patients-exposed table footnotes each measure's
       list(table = "patients_exposed_table",
            keys = c(factor = "pvc", measure = "mean_days"))))
   withheld_table <- withheld_reference_join(
-    base, ds, "patients_exposed_table")
+    ds, "patients_exposed_table")
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     patients_exposed_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -475,7 +482,7 @@ test_that("the Partner patients-exposed table notes a factor-keyed withheld
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, keys = c(factor = "cvc"))))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   # The engine blanked both measure rows of the marked factor and left the
   # other factor's rows.
   expect_true(is.na(withheld_table$pooled_ref[1]))
@@ -525,7 +532,7 @@ test_that("the Partner infectious-agent-per-infection table footnotes the
                        group = "Enterobacterales"))))
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_detection_rate_per_agent_table =
-      withheld_reference_join(base, ds, slot_name),
+      withheld_reference_join(ds, slot_name),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-agent-per-infection-rate")
@@ -553,7 +560,7 @@ test_that("the Partner resistance-category infection table footnotes the
                        group = "Enterobacterales"))))
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     abr_infection_rate_table = withheld_reference_join(
-      base, ds, "abr_infection_rate_table"),
+      ds, "abr_infection_rate_table"),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-abr-infection-rate")
@@ -581,7 +588,7 @@ test_that("the Partner infectious-agent resistance table footnotes the
                        group = "Enterobacterales"))))
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_resistance_rate_table = withheld_reference_join(
-      base, ds, "infectious_agent_resistance_rate_table"),
+      ds, "infectious_agent_resistance_rate_table"),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-organism-resistance-rate")
@@ -722,7 +729,7 @@ test_that("the Partner agent-per-infection table keeps the reference measures
     lapply(c("pooled", "ci_lower", "ci_upper", "pooled_ssi",
              "ci_lower_ssi", "ci_upper_ssi"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_detection_rate_per_agent_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -794,7 +801,7 @@ test_that("a refused benchmark join keeps the agent-per-infection table
     dataset_names = c("own", "ref"),
     not_comparable = data.frame(
       table = "infectious_agent_detection_rate_per_agent_table",
-      stringsAsFactors = FALSE)),
+      dataset = "ref", stringsAsFactors = FALSE)),
     label = "tbl-agent-per-infection-rate")
   # The department's rows stand alone: no reference block.
   expect_false(header_en$pooled %in% shown_labels(tbl))
@@ -820,7 +827,7 @@ test_that("the Partner resistance table keeps its reference block when the
            function(part) list(table = slot, part = part)))
   # The join writes the marked slot back: what the marks withhold, the
   # joined table now holds blank.
-  rows <- withheld_reference_join(base, ds, slot)
+  rows <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_resistance_rate_table = rows,
     dataset_names = c("own", "ref"),
@@ -842,7 +849,7 @@ test_that("the Partner resistance-test table notes a whole withheld
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     lapply(c("pooled", "ci_lower", "ci_upper"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     resistance_test_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -868,7 +875,7 @@ test_that("the Partner detection table notes its Tested column when the
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     lapply(c("tested_pooled", "tested_ci_lower", "tested_ci_upper"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_detection_rate_per_inf_type_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -893,7 +900,7 @@ test_that("the Partner patients-exposed table notes both Pooled columns when
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     lapply(c("pooled", "ci_lower", "ci_upper"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     patients_exposed_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -917,7 +924,7 @@ test_that("the Partner antibiotic-utilization table notes its Pooled column
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     lapply(c("pooled", "ci_lower", "ci_upper"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     antibiotic_utilization_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -942,7 +949,7 @@ test_that("the Partner rate tables note a wholly withheld reference column
         if (is.null(case$keyless_parts)) c("pooled", "ci_lower", "ci_upper")
         else case$keyless_parts,
         function(part) list(table = case$slot, part = part)))
-    withheld_table <- withheld_reference_join(base, ds, case$slot)
+    withheld_table <- withheld_reference_join(ds, case$slot)
     benchmark <- c(
       stats::setNames(list(withheld_table), case$slot),
       list(dataset_names = c("own", "ref"),
@@ -967,7 +974,7 @@ test_that("the Partner resistance-category infection table notes its Pooled
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     lapply(c("pooled", "ci_lower", "ci_upper"),
            function(part) list(table = slot, part = part)))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     abr_infection_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -988,7 +995,7 @@ test_that("the Partner secondary-BSI table notes the follow-up column, and a
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, part = "followup_pooled")))
-  with_followup <- withheld_reference_join(base, ds, slot)
+  with_followup <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     secondary_bsi_rate_table = with_followup,
     dataset_names = c("own", "ref"),
@@ -1029,7 +1036,7 @@ test_that("the Partner secondary-BSI table notes a wholly withheld Pooled
     ds <- withheld_dataset_with_marks(
       stats::setNames(list(ref_slot), slot), marks)
     tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
-      secondary_bsi_rate_table = withheld_reference_join(base, ds, slot),
+      secondary_bsi_rate_table = withheld_reference_join(ds, slot),
       dataset_names = c("own", "ref"),
       withheld = list(ref = ds$withheld)),
       label = "tbl-secondary-bsi-rates")
@@ -1085,12 +1092,14 @@ test_that("the Partner infectious-agent tables read the withheld index of
   install_render_setup("Partner-Report", "none")
   params <<- modifyList(params, list(infectiousAgentRows = "ontology"))
   setup_definition("Partner-Report", "infectious_agent_rows")
-  not_comparable_tables <<- character(0)
   benchmark_data <<- list(
     infectious_agent_detection_rate_per_agent_ontology_table =
-      withheld_reference_join(base, ds, ontology_slot),
+      withheld_reference_join(ds, ontology_slot),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld))
+  # The refusals come through the setup's own statement, as in the render;
+  # this benchmark names none, so the derivation stands empty.
+  setup_definition("Partner-Report", "not_comparable_tables")
   tbl <- build_table_chunk("Partner-Report", "tbl-agent-per-infection-rate")
   for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                    header_en$q3)) {
@@ -1104,7 +1113,7 @@ test_that("the Partner infectious-agent tables read the withheld index of
   ds <- mark_ds(groups_slot, c(node_id = "enterobacterales"))
   benchmark_data <<- list(
     infectious_agent_detection_rate_per_agent_ontology_table =
-      withheld_reference_join(base, ds, groups_slot),
+      withheld_reference_join(ds, groups_slot),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld))
   tbl <- build_table_chunk("Partner-Report", "tbl-agent-per-infection-rate")
@@ -1126,7 +1135,7 @@ test_that("the Partner detection table leaves a keyless mark of the Tested
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, part = "tested_ci_lower")))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     infectious_agent_detection_rate_per_inf_type_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -1147,7 +1156,7 @@ test_that("the Partner antibiotic-utilization table leaves a keyless mark of
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, part = "ci_lower")))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     antibiotic_utilization_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -1168,7 +1177,7 @@ test_that("the Partner surgical-procedure table notes its Pooled column for a
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, part = "ci_lower_share")))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "pooled", "benchmark_data", list(
     surgery_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
@@ -1189,12 +1198,12 @@ test_that("the Partner surgical-procedure table recodes the engine's pro_cat
            factor and keeps the grid's row order", {
   slot <- "surgery_rate_table"
   base <- withheld_base()
-  stored <- withheld_reference_join(base, base$benchmark, slot)
+  stored <- withheld_reference_join(base$benchmark, slot)
   expect_true(is.factor(stored$pro_cat))
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(withheld_reference_slot(base, slot)), slot),
     list(list(table = slot, keys = c(pro_cat = "abdominal_surgery"))))
-  withheld_table <- withheld_reference_join(base, ds, slot)
+  withheld_table <- withheld_reference_join(ds, slot)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     surgery_rate_table = withheld_table,
     dataset_names = c("own", "ref"),

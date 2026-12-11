@@ -252,14 +252,22 @@ if (all(pe_own_columns %in% names(pe_data))) {
   }
   if (has_reference && include_quartile_ci &&
       "q1_ci_lower_exp" %in% colnames(tbl$`_data`)) {
-    has_boot <- !is.na(tbl$`_data`[["q1_ci_lower_exp"]])
+    # An interval stands on its own quartile: the merge rows carry the
+    # printed quartile with its lower bound, so a blanked quartile keeps
+    # the bounds the engine left in its row hidden.
+    has_q1_boot <- !is.na(tbl$`_data`[["q1_exp"]]) &
+      !is.na(tbl$`_data`[["q1_ci_lower_exp"]])
+    has_q2_boot <- !is.na(tbl$`_data`[["q2_exp"]]) &
+      !is.na(tbl$`_data`[["q2_ci_lower_exp"]])
+    has_q3_boot <- !is.na(tbl$`_data`[["q3_exp"]]) &
+      !is.na(tbl$`_data`[["q3_ci_lower_exp"]])
     tbl <- tbl |>
       gt::cols_merge(columns = c(q1_exp, q1_ci_lower_exp, q1_ci_upper_exp),
-                     pattern = ci_pattern, rows = has_boot) |>
+                     pattern = ci_pattern, rows = has_q1_boot) |>
       gt::cols_merge(columns = c(q2_exp, q2_ci_lower_exp, q2_ci_upper_exp),
-                     pattern = ci_pattern, rows = has_boot) |>
+                     pattern = ci_pattern, rows = has_q2_boot) |>
       gt::cols_merge(columns = c(q3_exp, q3_ci_lower_exp, q3_ci_upper_exp),
-                     pattern = ci_pattern, rows = has_boot)
+                     pattern = ci_pattern, rows = has_q3_boot)
   }
 
   tbl <- tbl |>

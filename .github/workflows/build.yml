@@ -1028,7 +1028,11 @@ jobs:
                 git clone --filter=blob:none https://github.com/NeoIPC/neoipcr /tmp/neoipcr-src
                 git -C /tmp/neoipcr-src checkout -q "$neoipcr_commit"
                 lib="$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
-                Rscript -e 'dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION"); specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)), function(f) strsplit(dcf[1, f], ",")[[1]])); deps <- unique(regmatches(specs, regexpr("[A-Za-z][A-Za-z0-9.]*", specs))); install.packages(setdiff(deps, "R"), repos = "https://cloud.r-project.org", lib = commandArgs(TRUE)[1], Ncpus = 4)' "$lib"
+                # ggplot2 rides along: the withheld case-mix figure tests
+                # render the birth-weight and gestational-age figures after
+                # loading it, and the run step below fails on a package
+                # they miss rather than skip them.
+                Rscript -e 'dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION"); specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)), function(f) strsplit(dcf[1, f], ",")[[1]])); deps <- unique(regmatches(specs, regexpr("[A-Za-z][A-Za-z0-9.]*", specs))); install.packages(c(setdiff(deps, "R"), "ggplot2"), repos = "https://cloud.r-project.org", lib = commandArgs(TRUE)[1], Ncpus = 4)' "$lib"
                 R CMD INSTALL -l "$lib" /tmp/neoipcr-src
                 Rscript -e 'stopifnot(requireNamespace("neoipcr", quietly = TRUE))'
 
@@ -1044,8 +1048,13 @@ jobs:
               # installs; all fail rather than skip where their package is absent: a
               # skipped file is green, and these tests exist to turn red when neoipcr
               # renames a column or rewrites the rule behind the withheld index the
-              # reports read behind guards.
+              # reports read behind guards. NOT_CRAN makes testthat report a
+              # missing package — the ggplot2 the case-mix figure tests load —
+              # as a failure, since outside CRAN's sandbox nothing excuses a
+              # silent skip.
               shell: bash
+              env:
+                NOT_CRAN: 'true'
               run: Rscript reports/tests/run-report-tests.R
 
             - name: Provision and test NeoIPC-Tools

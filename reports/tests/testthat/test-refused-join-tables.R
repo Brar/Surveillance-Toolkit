@@ -53,8 +53,11 @@ render_refusal_case <- function(slot, data, label, table_file) {
   benchmark_data <<- c(
     stats::setNames(list(data), slot),
     list(dataset_names = c("own", "ref"),
-         not_comparable = data.frame(table = slot)))
-  not_comparable_tables <<- unique(benchmark_data$not_comparable$table)
+         not_comparable = data.frame(table = slot, dataset = "ref")))
+  # The refusals come out of the benchmark through the setup's own
+  # statement, so the render's single derivation is what the case reads; a
+  # change to that statement reaches these tests.
+  setup_definition("Partner-Report", "not_comparable_tables")
   tbl <- build_table_chunk("Partner-Report", label)
   callout <- paste(capture.output(
     build_refusal_callout("Partner-Report", table_file)), collapse = "\n")

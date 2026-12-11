@@ -290,7 +290,7 @@ test_that("the blood-culture note marks the reference's Tested cell on the
   ds <- withheld_dataset_with_marks(
     stats::setNames(list(ref_slot), slot),
     list(list(table = slot, part = "tested_pooled", keys = c(inf = "ssi"))))
-  merged <- withheld_reference_join(base, ds, slot)
+  merged <- withheld_reference_join(ds, slot)
 
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
     infectious_agent_detection_rate_per_inf_type_table = merged,

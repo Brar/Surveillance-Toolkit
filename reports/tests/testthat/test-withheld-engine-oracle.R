@@ -3,11 +3,11 @@
 # it restates. neoipcr is required, not skipped: without it no run answers the
 # table against the engine, the restatement goes unvouched, and a skipped file
 # reads green — exactly while the drift this file exists to catch would stand
-# unchecked. The CI reports-test step installs neoipcr at the commit
-# reports/tests/fixtures/neoipcr-commit names, and a local run puts a library
-# carrying that install on the path (R_LIBS, or .libPaths() in the runner
-# script), so the guard below holds the whole file and stands answered
-# wherever the suite runs.
+# unchecked. The suite needs neoipcr at the commit
+# reports/tests/fixtures/neoipcr-commit names: the CI reports-test step
+# installs that commit, and a local run installs it into any library R sees,
+# pointing R_LIBS at one of its own if need be, so the guard below holds the
+# whole file and stands answered wherever the suite runs.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
   stop("neoipcr is required to answer the withheld rule table; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")

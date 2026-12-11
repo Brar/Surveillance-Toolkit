@@ -229,20 +229,30 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # Quartile bootstrap CI merge
   if ("q1_ci_lower_ref" %in% colnames(gt_tbl$`_data`)) {
     if (include_quartile_ci) {
-      has_boot <- !is.na(gt_tbl$`_data`[["q1_ci_lower_ref"]])
+      # An interval stands on its own quartile: the merge rows carry the
+      # printed quartile with its lower bound, so a blanked quartile keeps
+      # the bounds the engine left in its row hidden.
+      # The figure column stands under its header text by the merge, the
+      # block above having renamed it.
+      has_q1_boot <- !is.na(gt_tbl$`_data`[[sR$table_headers$q1]]) &
+        !is.na(gt_tbl$`_data`[["q1_ci_lower_ref"]])
+      has_q2_boot <- !is.na(gt_tbl$`_data`[[sR$table_headers$q2]]) &
+        !is.na(gt_tbl$`_data`[["q2_ci_lower_ref"]])
+      has_q3_boot <- !is.na(gt_tbl$`_data`[[sR$table_headers$q3]]) &
+        !is.na(gt_tbl$`_data`[["q3_ci_lower_ref"]])
       gt_tbl <- gt_tbl |>
         gt::cols_merge(
           columns = c(sR$table_headers$q1, "q1_ci_lower_ref", "q1_ci_upper_ref"),
           pattern = ci_pattern,
-          rows = has_boot) |>
+          rows = has_q1_boot) |>
         gt::cols_merge(
           columns = c(sR$table_headers$q2, "q2_ci_lower_ref", "q2_ci_upper_ref"),
           pattern = ci_pattern,
-          rows = has_boot) |>
+          rows = has_q2_boot) |>
         gt::cols_merge(
           columns = c(sR$table_headers$q3, "q3_ci_lower_ref", "q3_ci_upper_ref"),
           pattern = ci_pattern,
-          rows = has_boot)
+          rows = has_q3_boot)
     } else {
       gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
         "q1_ci_lower_ref", "q1_ci_upper_ref",
