@@ -134,9 +134,10 @@ outlier:
   # The surgery table gives two measures, so a department can depart from the
   # reference on each independently; the callout prints one note per departing
   # measure, each naming that measure's departing procedure groups.
-  # Translators: the placeholder {groups} lists the departing procedure groups
-  # joined in a sentence ("X and Y", "X, Y, and Z"); keep the reading that
-  # follows.
+  # Translators: the placeholder {groups} lists the departing procedure
+  # groups joined into a sentence by the listJoin, listSeparator, and
+  # conjunction strings of the headerList section, so the joining follows
+  # the report's own language; keep the reading that follows.
   surgery_share_above: >-
     The share of patients operated on is above the reference range in {groups}.
     This may reflect a higher-acuity case mix or a surgical referral centre

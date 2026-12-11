@@ -331,6 +331,15 @@ test_that("join_group_names joins the names with the string layer's own
                    "Allogeneic transplant und Cardiac surgery")
   expect_identical(join_group_names(names_three, sR_de),
                    "Allogeneic transplant, Cardiac surgery sowie Neurosurgery")
+
+  # The separator among the names before the last is a string of its own: a
+  # layer that lists with the ideographic comma prints it between them and
+  # no English comma.
+  sR_zh <- modifyList(sR, list(headerList = modifyList(
+    sR$headerList,
+    list(listJoin = "{rest}及{last}", listSeparator = "、"))))
+  expect_identical(join_group_names(names_three, sR_zh),
+                   "Allogeneic transplant、Cardiac surgery及Neurosurgery")
 })
 
 test_that("the share outlier notes join their groups with the string layer's

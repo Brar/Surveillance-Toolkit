@@ -1043,18 +1043,19 @@ localize_procedure_groups <- function(codes, sR) {
     if (code %in% names(labels)) labels[[code]] else code, character(1))
 }
 
-# Join localized group names into one sentence. The conjunction and the
-# pattern a list of three or more names follows are string resources, so a
-# translated report joins them in its own language: `headerList$and` between
-# two names, `headerList$listJoin` ({rest}, {last}) for three or more, whose
-# {rest} the names before the last carry separated by commas.
+# Join localized group names into one sentence. The conjunction, the
+# separator of the names before the last, and the pattern a list of three or
+# more names follows are string resources, so a translated report joins them
+# in its own language: `headerList$and` between two names,
+# `headerList$listJoin` ({rest}, {last}) for three or more, whose {rest} the
+# names before the last carry separated by `headerList$listSeparator`.
 join_group_names <- function(names, sR) {
   n <- length(names)
   if (n <= 1L) return(names)
   if (n == 2L) return(paste0(names[[1L]], sR$headerList$and, names[[2L]]))
   as.character(interpolate_translation(
     sR$headerList$listJoin, .open = "{", .close = "}",
-    rest = paste(names[-n], collapse = ", "),
+    rest = paste(names[-n], collapse = sR$headerList$listSeparator),
     last = names[[n]]))
 }
 

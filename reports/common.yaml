@@ -140,10 +140,15 @@ headerList:
   ignoresInclusionCriteria: "ignores the NeoIPC Surveillance inclusion criteria."
   includesTestDepartments: "includes test departments"
   # Translators: three or more names joined into a sentence. `{rest}` is all
-  # the names before the last one, separated by commas; `{last}` is the last
-  # name. Write what your language puts between them: its conjunction, with
-  # the comma or other separator it uses there.
+  # the names before the last one, separated by the `listSeparator` string
+  # below; `{last}` is the last name. Write what your language puts before
+  # the last name: its conjunction, with the separator it uses there.
   listJoin: "{rest}, and {last}"
+  # Translators: the string between the names before the last one in a list,
+  # the `{rest}` of `listJoin` above. Chinese and Japanese separate a list
+  # with "、" and Arabic with "، "; English puts a space after the comma.
+  # Include the spacing your language puts after its separator.
+  listSeparator: ", "
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records
