@@ -11,8 +11,9 @@
 # own format fixtures — the per-infection-type slot from fixture_detection_own()
 # and fixture_detection_old(), the secondary-BSI slot from fixture_secbsi_own()
 # and fixture_secbsi_old() — not a hand-kept copy that a neoipcr change would
-# leave stale. The per-infection-type union adds NEC only through the pre-engine
-# stored format, and drops the pooled "all" row group_outliers() removes itself.
+# leave stale. The per-infection-type union adds NEC only through the older
+# stored format (a dataset stored before neoipcr e7108e7, 2026-11-11, carries
+# it), and drops the pooled "all" row group_outliers() removes itself.
 # The resistance-test table has no format fixture, so its rows stay a labelled
 # copy of the seven of neoipcr's get_resistance_test_rate_table(), which the
 # report's own resistance-test table chunk lists. Like test-registry-resolves.R,
@@ -53,7 +54,7 @@ slot_metrics <- function(slot) {
 fixture_rows <- function(id_col, ...) {
   unique(unlist(lapply(list(...), function(tbl) as.character(tbl[[id_col]]))))
 }
-# The "all" pooled row of the pre-engine per-infection-type format is removed by
+# The "all" pooled row of the older per-infection-type format is removed by
 # group_outliers() itself (_setup.qmd), so it is not a registry metric.
 detection_rows <- setdiff(
   fixture_rows("inf", fixture_detection_own(), fixture_detection_old()), "all")
@@ -79,9 +80,9 @@ test_that("the resistance-test registry names exactly the rows the engine writes
 })
 
 test_that("the agent-detection-by-infection-type registry names every rendered format's rows", {
-  # The union of the engine format and the pre-engine stored format: NEC is a
-  # real row of a dataset stored before the engine arrived (the old fixture),
-  # and dropping it would leave an NEC outlier to the generic fallback.
+  # The union of the two stored formats: NEC is a real row only of a dataset
+  # stored before neoipcr e7108e7 (2026-11-11), the old fixture, and dropping
+  # it would leave an NEC outlier to the generic fallback.
   # NEOIPC-PERMANENT(dataset-format): the registry must keep naming "nec".
   expect_setequal(
     slot_metrics("infectious_agent_detection_rate_per_inf_type_table"),
