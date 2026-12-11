@@ -838,8 +838,10 @@ outlier_groupings <- list(
     agent_detection_per_inf_type = list(
       # A dataset stored before neoipcr e7108e7 (2026-11-11) carries an NEC row
       # in the per-infection-type table, and group_outliers() drops that
-      # format's pooled "all" row but not its NEC, so the registry must name NEC
-      # or an NEC outlier falls to the generic fallback under its internal name.
+      # format's pooled "all" row but not its NEC, so the registry must name NEC.
+      # Unnamed, the generic fallback still labels an NEC outlier "NEC" through
+      # the glossary, but draws the extra generic sentence for it; naming NEC
+      # keeps the row on its registered outlier text.
       # NEOIPC-PERMANENT(dataset-format): never drop "nec" from these metrics. A
       # stored dataset outlives every release; the "all" drop in group_outliers()
       # reasons the same format.
