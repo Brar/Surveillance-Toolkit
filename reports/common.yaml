@@ -201,6 +201,48 @@ contributors:
     share, {quartile_departments} departments, those with
     {inclusion_rule}.
   # Translators:
+  # A second statement beneath a pooled table whose rows pool different
+  # departments or patients, one clause per row giving that row its own
+  # counts, in the order the table prints its rows. `{rows}` is that list,
+  # its clauses joined by a semicolon (see `separatorClauses`), each clause
+  # from `clauseRow` or `clauseRowDepartments`. A dataset that carries the
+  # whole-table entry but no per-row entries prints no such statement.
+  perRow: >-
+    Pooled, per row:
+    {rows}.
+  # Translators:
+  # One row's clause in `perRow`: `{row}` is the row's label as the table
+  # prints it, `{departments}` and `{patients}` whole numbers. The label
+  # carries no number; do not change it. The clause holds commas of its
+  # own, which is why the list separates its clauses with semicolons. The
+  # fold before `{row}` is only for po4a: keep the text one clause.
+  clauseRow: >-
+    {row},
+    {departments} departments, {patients} patients
+  # Translators:
+  # One row's clause in `perRow` where a report withholds that row's patients:
+  # the departments only, no patient count.
+  clauseRowDepartments: >-
+    {row},
+    {departments} departments
+  # Translators:
+  # The singular forms of the two clauses above: English takes the singular
+  # of a noun standing right after a number when that number is one. R reads
+  # each row's counts and picks the key whose names mark the counts that are
+  # one, in the order the counts stand in the clause.
+  clauseRow_departments_one: >-
+    {row},
+    {departments} department, {patients} patients
+  clauseRow_patients_one: >-
+    {row},
+    {departments} departments, {patients} patient
+  clauseRow_departments_one_patients_one: >-
+    {row},
+    {departments} department, {patients} patient
+  clauseRowDepartments_departments_one: >-
+    {row},
+    {departments} department
+  # Translators:
   # The singular forms of the statements: English takes the singular of a
   # noun standing right after a number when that number is one, and the
   # Quartiles half of one entering department reads "1 department with at

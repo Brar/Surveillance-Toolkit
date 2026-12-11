@@ -2171,6 +2171,142 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
     sR, abr = abr, row = row, inclusion = inclusion, measures = measures)
 }
 
+# The whole-sentence key for one printed row's clause, named for the counts
+# standing singular in it in the order they appear, as the pooled keys above
+# are. Each is reached by its literal name so the localization extraction and
+# a grep find it; the two forms are the departments-only clause and the
+# departments-and-patients clause.
+contributors_clause_row_departments_key <- function(sR, entry) {
+  if (is_count_one(entry$n_departments)) {
+    sR$contributors$clauseRowDepartments_departments_one
+  } else {
+    sR$contributors$clauseRowDepartments
+  }
+}
+
+contributors_clause_row_key <- function(sR, entry) {
+  if (is_count_one(entry$n_departments)) {
+    if (is_count_one(entry$n_patients)) {
+      sR$contributors$clauseRow_departments_one_patients_one
+    } else {
+      sR$contributors$clauseRow_departments_one
+    }
+  } else if (is_count_one(entry$n_patients)) {
+    sR$contributors$clauseRow_patients_one
+  } else {
+    sR$contributors$clauseRow
+  }
+}
+
+#' The per-row contributors' statement beneath a pooled table
+#'
+#' A pooled table whose rows pool different departments or patients names
+#' each row its own counts, in one clause per row joined beneath the table in
+#' the order the table prints its rows. Each row is looked up in the slot by
+#' the identity the table prints beside it — its `row_id`, and its `abr`
+#' where that names the row — under the whole-table key `table`. A row whose
+#' patients stand withheld carries a departments-only clause; the rest carry
+#' their departments and patients. A row the slot carries no entry for, or an
+#' entry with no department count to state, stands no clause; a slot without
+#' any per-row entry answers nothing, and the whole-table entry the slot
+#' keeps beside them prints nowhere. The whole-table entry's patients count
+#' each patient once across the rows, which no list of per-row counts gives;
+#' the reports print the per-row counts and leave that entry stored.
+#' @param contrib The frame of entries `contributors_entry()` read from the
+#'   dataset, or NULL where the dataset carries no contributors.
+#' @param table The slot of the table the statement stands beneath.
+#' @param sR The string resources, which carry the lead, the two clause
+#'   forms, their singulars, and the separator between clauses.
+#' @param row_ids The printed rows' identities in the order the table prints
+#'   them, each matched to a stored entry's `row`. Required: a pooled table's
+#'   rows must be named to be listed, so the builder has no nameless default.
+#' @param row_labels The same rows' labels as the table's stub prints them,
+#'   aligned to `row_ids`. A row whose label the wiring left unresolved stands
+#'   no clause, as no reader could tell which row a bare count names.
+#' @param abr The printed rows' categories where a table names its rows by a
+#'   category and a row together (the density, resistance-rate, and
+#'   completeness tables); NULL where each row's `row_id` alone names it.
+#' @param withheld A logical aligned to `row_ids`, TRUE where a report withholds
+#'   that row's patients (a class's or range's report); NULL where none does. A
+#'   withheld row, or one whose patients are missing,
+#'   carries a departments-only clause.
+#' @return The statement, or `character(0)` where no row carries an entry.
+contributors_per_row_statement <- function(contrib, table, sR, row_ids,
+                                           row_labels, abr = NULL,
+                                           withheld = NULL) {
+  if (is.null(contrib) || length(row_ids) == 0L ||
+      length(row_labels) != length(row_ids)) {
+    return(character(0))
+  }
+  if (length(withheld) == 0L) {
+    withheld <- rep(FALSE, length(row_ids))
+  }
+  clauses <- character(0)
+  for (i in seq_along(row_ids)) {
+    hit <- contrib$table == table &
+      !is.na(contrib$row) & contrib$row == row_ids[i]
+    hit <- hit & if (is.null(abr)) is.na(contrib$abr) else
+      !is.na(contrib$abr) & contrib$abr == abr[i]
+    if (!any(hit)) {
+      next
+    }
+    entry <- contrib[hit, ][1, ]
+    # A row the wiring could not name, or one with no department count to
+    # state, enters no clause; the length-safe guard is the whole-entry read
+    # contributors_statement() reasons the same way.
+    if (is.na(row_labels[i]) || length(entry$n_departments) != 1L ||
+        is.na(entry$n_departments)) {
+      next
+    }
+    departments <- format_integer(entry$n_departments)
+    patients_missing <- isTRUE(withheld[i]) ||
+      length(entry$n_patients) != 1L || is.na(entry$n_patients)
+    if (patients_missing) {
+      clauses <- c(clauses, interpolate_translation(
+        contributors_clause_row_departments_key(sR, entry),
+        row = row_labels[i], departments = departments))
+    } else {
+      clauses <- c(clauses, interpolate_translation(
+        contributors_clause_row_key(sR, entry),
+        row = row_labels[i], departments = departments,
+        patients = format_integer(entry$n_patients)))
+    }
+  }
+  if (length(clauses) == 0L) {
+    return(character(0))
+  }
+  interpolate_translation(
+    sR$contributors$perRow,
+    rows = paste(clauses, collapse = sR$contributors$separatorClauses))
+}
+
+#' The per-row contributors' statement for a table, read from the dataset
+#'
+#' The table files' call for the per-row statement, beside the pooled
+#' [contributors_note()]. It reads the slot only where the dataset carries
+#' the contributors at all, and words the table's printed rows through
+#' [contributors_per_row_statement()]. Where a class's or range's report
+#' withholds a row's patients, `withheld` names them and the row prints its
+#' departments only; no dataset representation marks contributors' patients
+#' withheld on its own, so the wiring passes it.
+#' @param dataset The dataset the table reads.
+#' @param table The slot of the table the statement stands beneath.
+#' @param sR The string resources.
+#' @param row_ids,row_labels,abr,withheld As
+#'   [contributors_per_row_statement()] takes them.
+#' @return The statement, or `character(0)` where the dataset has no
+#'   contributors or no printed row carries an entry.
+contributors_per_row_note <- function(dataset, table, sR, row_ids, row_labels,
+                                      abr = NULL, withheld = NULL) {
+  contrib <- contributors_entry(dataset)
+  if (is.null(contrib)) {
+    return(character(0))
+  }
+  contributors_per_row_statement(contrib, table, sR,
+                                 row_ids = row_ids, row_labels = row_labels,
+                                 abr = abr, withheld = withheld)
+}
+
 #' Whether a standing opening count can fill a printed figure
 #'
 #' One rule governs every count the openings print: a count the dataset does
