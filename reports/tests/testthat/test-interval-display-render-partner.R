@@ -126,6 +126,65 @@ test_that("the join's stored threshold names the Partner notes", {
   expect_no_match(text, "fewer than 16", fixed = TRUE)
 })
 
+# The department dataset is calculated at the threshold of the reference it
+# is benchmarked against, never at a default of its own: `get_benchmark_data()`
+# refuses datasets calculated at different thresholds, so a department kept
+# at the engine default could not be benchmarked against a reference stored
+# at another, and the report would have no data to render. This test drives
+# the report's own data step over a stored reference: `referenceDataFile`
+# reaches it through `_setup.qmd`'s real read of the file, and the only
+# stand-in is `import_dhis2` at the import boundary, returning the raw
+# dataset the engine's import would have returned — the calculations and the
+# join are the engine's own, and the fixture stands in the engine's shape
+# (helper-import-dataset-fixtures.R). The join carries the reference's
+# threshold, and the rendered footnotes name it.
+test_that("the Partner Report calculates its department data at the reference's threshold", {
+  before <- ls(globalenv())
+  on.exit({
+    if (exists("reference_file")) unlink(reference_file)
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  suppressPackageStartupMessages(library(neoipcr))
+  raw <- fixture_import_exposure_patients()
+  assign("import_dhis2", function(...) raw, envir = globalenv())
+  stored <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  reference_file <- tempfile(fileext = ".json")
+  writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
+  params <<- modifyList(params, list(referenceDataFile = reference_file))
+  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
+  setup_definition("Partner-Report", "typedParams")
+  setup_definition("Partner-Report", "reference_overridden")
+  src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
+                     quiet = TRUE, output = tempfile(fileext = ".R"))
+  # One top-level `if` of the purled setup, selected by its condition.
+  run_branch <- function(condition) {
+    e <- Filter(function(x) {
+      is.call(x) && identical(as.character(x[[1]]), "if") &&
+        grepl(condition, deparse(x[[2]]), fixed = TRUE)
+    }, as.list(parse(src)))
+    if (length(e) != 1L) {
+      rlang::abort(paste0(
+        "the Partner Report's setup holds no single top-level `if` on ",
+        condition))
+    }
+    eval(e[[1L]], envir = globalenv())
+  }
+  run_branch("params$referenceDataFile")
+  run_branch("params$partnerDataFile")
+  bm <- get("benchmark_data", envir = globalenv())
+  expect_s3_class(bm, "neoipcr_bnch_ds")
+  expect_equal(bm$sparse_threshold, 20)
+  expect_equal(bm$metadata$own$sparse_threshold, 20)
+  setup_definition("Partner-Report", "sparse_threshold")
+  tbl <- build_table_chunk("Partner-Report", "tbl-patients-exposed")
+  text <- notes_text(tbl)
+  expect_match(text, "fewer than 20", fixed = TRUE)
+  expect_no_match(text, "fewer than 16", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
 # The incidence table: the department's own density merges and takes the
 # rate-form note on its count; the reference's third quartile opens.
 test_that("the Partner incidence table merges the joined intervals", {
