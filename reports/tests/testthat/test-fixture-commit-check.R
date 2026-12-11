@@ -53,7 +53,7 @@ test_that("the fixture-commit guard passes a clean checkout whose path has a spa
   on.exit(unlink(temp, recursive = TRUE))
   skip_if_not(identical(attr(setup, "status"), NULL) ||
                 identical(attr(setup, "status"), 0L),
-              "git cannot initialise a test repository here")
+              "git cannot initialize a test repository here")
   seed <- git(c("-c", "user.name=NeoIPCTests",
                 "-c", "user.email=tests@example.invalid",
                 "commit", "--allow-empty", "-q", "-m", "seed"))

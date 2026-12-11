@@ -1,4 +1,4 @@
-# The antibiotic tables changed shape at neoipcr's December release, and a
+# The antibiotic tables changed shape at neoipcr's merge at `d3a3bde`, and a
 # stored dataset keeps the earlier one forever. The reports read both and
 # detect which by the columns the getter returns, never by a version string.
 # These tests pin the helper that drives the scale and the AWaRe badge for the
@@ -10,7 +10,7 @@ test_that("the stored antibiotic table is read as the earlier shape at per 100",
   expect_equal(abx_rate_scale(tbl), 100L)
 })
 
-test_that("the December antibiotic table is read as the newer shape at per 1000", {
+test_that("the days-of-therapy antibiotic table is read as the newer shape at per 1000", {
   tbl <- fixture_antibiotic_new()
   expect_true(abx_new_shape(tbl))
   expect_equal(abx_rate_scale(tbl), 1000L)
@@ -72,8 +72,8 @@ test_that("the badge map carries no names that would leak into the display colum
                                     not_classified = "Not classified")))
 })
 
-test_that("the December fixture's unclassified substance is the only badge-less row", {
-  # The badge column the report builds from the December table shows A/W/R for
+test_that("the days-of-therapy fixture's unclassified substance is the only badge-less row", {
+  # The badge column the report builds from the days-of-therapy table shows A/W/R for
   # the categories and the translated Not-classified label for the "nc"
   # substance, the case the reports must render as plain text rather than a badge.
   tbl <- fixture_antibiotic_new()
@@ -83,7 +83,7 @@ test_that("the December fixture's unclassified substance is the only badge-less 
 
 test_that("a benchmark holding the share's own side alone still reads as the newer shape", {
   # A department table not yet joined with a reference carries no `_ref` share
-  # column; the own share column alone marks the December shape.
+  # column; the own share column alone marks the days-of-therapy shape.
   tbl <- fixture_antibiotic_new() |>
     dplyr::select(-tidyselect::contains("_ref"))
   expect_true(abx_new_shape(tbl))
@@ -155,4 +155,41 @@ test_that("the callout names an outlier ATC5 group and the no-ATC-group row on t
   expect_match(share_text, "No ATC group", fixed = TRUE)
   expect_false(grepl("(^|[^A-Za-z])NA([^A-Za-z]|$)", rate_text))
   expect_false(grepl("(^|[^A-Za-z])NA([^A-Za-z]|$)", share_text))
+})
+
+test_that("a metric standing at zero is named below the first quartile only where that quartile stands above 0", {
+  # A group used by fewer than three quarters of the departments stands at a
+  # first quartile of 0. classify_metrics() names a zero own value `zero` before
+  # comparing it with the quartiles, and such a row equals a first quartile of 0
+  # rather than falling below it: a `zero` row joins the below section only where
+  # the quartile stands above 0, on the rate and the share alike. The zero row
+  # with a first quartile of 10 is named below and the one with a first quartile
+  # of 0 is not; a below-quartile non-zero row keeps its place through
+  # `below_q1`.
+  tbl <- tibble::tribble(
+    ~row_id, ~atc5_group, ~row_type, ~display_name,
+    ~pooled_own, ~q1_ref, ~q2_ref, ~q3_ref,
+    ~pooled_share_own, ~q1_share_ref, ~q2_share_ref, ~q3_share_ref,
+    "J01DH", "J01DH", "atc5", "Carbapenems",
+    0, 0, 40, 80, 0, 0, 40, 80,
+    "J01EG", "J01EG", "atc5", "Beta-lactamase inhibitor combinations",
+    0, 10, 40, 80, 0, 25, 40, 80,
+    "J01EA", "J01EA", "atc5", "Beta-lactamase susceptible penicillins",
+    5, 20, 40, 60, 5, 20, 40, 60,
+  )
+  group_rows <- tbl[tbl$row_type == "atc5", ]
+  rate <- antibiotic_outlier_sections(
+    classify_metrics(tbl, identifier_col = "row_id"), group_rows,
+    "ABOVE", "BELOW")
+  share <- antibiotic_outlier_sections(
+    classify_antibiotic_share(tbl), group_rows, "ABOVE", "BELOW",
+    q1_column = "q1_share_ref")
+  rate_text <- paste(rate, collapse = "\n")
+  share_text <- paste(share, collapse = "\n")
+  expect_no_match(rate_text, "Carbapenems", fixed = TRUE)
+  expect_no_match(share_text, "Carbapenems", fixed = TRUE)
+  expect_match(rate_text, "Beta-lactamase inhibitor combinations", fixed = TRUE)
+  expect_match(share_text, "Beta-lactamase inhibitor combinations", fixed = TRUE)
+  expect_match(rate_text, "Beta-lactamase susceptible penicillins", fixed = TRUE)
+  expect_match(share_text, "Beta-lactamase susceptible penicillins", fixed = TRUE)
 })

@@ -50,7 +50,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
 
   tbl_data <- benchmark_data$antibiotic_utilization_table
 
-  # Map the AWaRe code to its badge (HTML) or bare letter (PDF), the December
+  # Map the AWaRe code to its badge (HTML) or bare letter (PDF), the days-of-therapy
   # "nc" to the plain "Not classified" text, and NA / an unmapped code to "".
   # The shared helper holds the letters, the badge colours, and the circle
   # markup. The WHO AWaRe classification gives some substances no category; the
@@ -63,7 +63,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
 
   cw <- compute_col_widths(tbl_data, stub_min = 33, has_reference = has_reference, n_w = 10)
   ci_pattern <- ci_pattern_default
-  # The December table carries, beside the use rate, the share of the patients
+  # The days-of-therapy table carries, beside the use rate, the share of the patients
   # given any antibiotic who received each substance or group. It renders as a
   # second, complete column set under its own measure spanner, using the same
   # column headers as the rate's; each set keeps its own "No.", the rate's
@@ -101,8 +101,8 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # set's value column carries, beside its measure spanner, so it takes an
   # internal name distinct from the rate set's and is given that label with
   # cols_label below; the data frame needs unique names while the two metrics
-  # share the report's common column words. The December shape
-  # always carries `n_receiving_own` beside its share columns, so a December table
+  # share the report's common column words. The days-of-therapy shape
+  # always carries `n_receiving_own` beside its share columns, so a days-of-therapy table
   # without it is malformed: this rename stays strict (no `any_of`) so the render
   # fails on the defect rather than printing a share with no denominator.
   if (new_shape) {
@@ -214,7 +214,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
     # The share set's leaf headers are the report's common column words,
     # identical to the rate set's; the measure spanner above each set is what
     # reads a "Q₁" apart.
-    # The department's own share columns always stand in the December shape, so
+    # The department's own share columns always stand in the days-of-therapy shape, so
     # they are named directly; the reference's are named with `any_of` on a
     # formula LHS — the tidyselect form `cols_label` accepts, matching the
     # `cols_width` guard below — because a department with no network reference
@@ -251,24 +251,33 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
 
   # Own rate CI merge
   if (include_rate_ci && "ci_lower_own" %in% colnames(gt_tbl$`_data`)) {
+    # The department's own figure stands without an interval for the same
+    # reasons the reference's does; the gate is the same one the pooled merge
+    # below applies to its bounds.
     gt_tbl <- gt_tbl |>
       cols_merge(
         columns = c(sR$table_headers$rate, "ci_lower_own", "ci_upper_own"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data[[if ("pooled_own" %in% names(tbl_data)) "pooled_own" else "rate"]]))
+        rows = !is.na(tbl_data[[if ("pooled_own" %in% names(tbl_data)) "pooled_own" else "rate"]]) &
+          !is.na(tbl_data$ci_lower_own) & !is.na(tbl_data$ci_upper_own))
   } else if ("ci_lower_own" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(columns = c("ci_lower_own", "ci_upper_own"))
   }
 
-  # Own share CI merge, on the December shape. Same display setting as the
+  # Own share CI merge, on the days-of-therapy shape. Same display setting as the
   # rate's own CI: the share set's own "Your data" side, the rate-CI toggle.
   if (new_shape && "ci_lower_share_own" %in% colnames(gt_tbl$`_data`)) {
     if (include_rate_ci) {
+      # The share's own bound gate, as the rate's own: the merge takes only
+      # rows whose both bounds stand, and a row with a missing bound prints its
+      # share alone rather than merged onto the dashes `sub_missing()` puts in.
       gt_tbl <- gt_tbl |>
         cols_merge(
           columns = c("share_rate", "ci_lower_share_own", "ci_upper_share_own"),
           pattern = ci_pattern,
-          rows = !is.na(tbl_data$pooled_share_own))
+          rows = !is.na(tbl_data$pooled_share_own) &
+            !is.na(tbl_data$ci_lower_share_own) &
+            !is.na(tbl_data$ci_upper_share_own))
     } else {
       gt_tbl <- gt_tbl |> gt::cols_hide(
         columns = c("ci_lower_share_own", "ci_upper_share_own"))
@@ -279,10 +288,15 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   if (has_reference && include_pooled_ci &&
       "ci_lower_ref" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |>
+      # A reference figure stands without an interval where the design effect
+      # cannot be estimated, or where a rate reaches its scale's top; its bounds
+      # are missing there. Merge only rows whose bounds stand, so such a figure
+      # prints alone rather than merged onto the dashes `sub_missing()` puts in.
       cols_merge(
         columns = c(sR$table_headers$pooled, "ci_lower_ref", "ci_upper_ref"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_ref))
+        rows = !is.na(tbl_data$pooled_ref) & !is.na(tbl_data$ci_lower_ref) &
+          !is.na(tbl_data$ci_upper_ref))
   } else if ("ci_lower_ref" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(
       columns = tidyselect::any_of(c("ci_lower_ref", "ci_upper_ref")))
@@ -317,10 +331,13 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   if (new_shape && has_reference && include_pooled_ci &&
       "ci_lower_share_ref" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |>
+      # The share's bound gate, as the rate's: a share of 0 or 100 has no
+      # interval at the reference, and its cell must print the share alone.
       cols_merge(
         columns = c("share_pooled", "ci_lower_share_ref", "ci_upper_share_ref"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_share_ref))
+        rows = !is.na(tbl_data$pooled_share_ref) &
+          !is.na(tbl_data$ci_lower_share_ref) & !is.na(tbl_data$ci_upper_share_ref))
   } else if ("ci_lower_share_ref" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(
       columns = tidyselect::any_of(c("ci_lower_share_ref", "ci_upper_share_ref")))
@@ -349,20 +366,28 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
 
   # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape
   # forever, so its rate spanner keeps the earlier name "Antibiotic Exposure
-  # Density Rate" and its per-100-patient-days formula, while the December shape
+  # Density Rate" and its per-100-patient-days formula, while the days-of-therapy shape
   # states days of therapy per 1000 patient-days. The label follows the table.
   ed_tbl <- sR$`tbl-antibiotic-utilization`
-  # The December scale strings name the scale through {scale}, filled from the
+  # The days-of-therapy scale strings name the scale through {scale}, filled from the
   # one function that knows it; the earlier strings carry their wording fixed
   # and the formula below takes the number from the same call.
   ed_scale <- format(abx_rate_scale(tbl_data))
+  # The two strings naming the table of risk and protective factors — the spanner
+  # footnote and the combination-therapy note — print in their no-reference
+  # variants where the report leaves that table out, so a reference never names a
+  # table the reader does not get.
+  risk_table_in_report <- isTRUE(params$includeRiskDensityRateTable)
   ed_spanner_label <- if (new_shape) {
     interpolate_translation(ed_tbl$exposure_density_rate, scale = ed_scale)
   } else {
     ed_tbl$exposure_density_rate_stored
   }
   ed_spanner_footnote <- if (new_shape) {
-    interpolate_translation(ed_tbl$days_of_therapy_footnote, scale = ed_scale)
+    interpolate_translation(
+      if (risk_table_in_report) ed_tbl$days_of_therapy_footnote
+      else ed_tbl$days_of_therapy_footnote_no_risk_factors_table,
+      scale = ed_scale)
   } else {
     md(paste0(
       "$$\\text{", ed_tbl$exposure_density_rate_stored,
@@ -370,9 +395,9 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       "}}{\\text{", sR$patient_days,
       "}} \\times ", ed_scale, "$$"))
   }
-  # Each shape's call passes the placeholders its own template names: the December
+  # Each shape's call passes the placeholders its own template names: the days-of-therapy
   # footnotes add {scale} to the {column} both shapes carry, so scale stands on the
-  # December call alone and the stored call passes column. A single call over the
+  # days-of-therapy call alone and the stored call passes column. A single call over the
   # if/else passes scale to the stored template, which names only {column}.
   ed_pooled_footnote <- if (new_shape)
     interpolate_translation(ed_tbl$pooled_footnote,
@@ -491,8 +516,10 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       placement = "right") |>
     tab_source_note(source_note = sR$`tbl-antibiotic-utilization`$abbreviations) |>
     tab_source_note(source_note =
-      if (new_shape) ed_tbl$combination_therapy_note
-      else ed_tbl$combination_therapy_note_stored)
+      if (new_shape && risk_table_in_report) ed_tbl$combination_therapy_note
+      else if (new_shape) ed_tbl$combination_therapy_note_no_risk_factors_table
+      else if (risk_table_in_report) ed_tbl$combination_therapy_note_stored
+      else ed_tbl$combination_therapy_note_stored_no_risk_factors_table)
 
   if (has_reference) {
     gt_tbl <- gt_tbl |>
@@ -553,12 +580,13 @@ if (not_comparable_here("antibiotic_utilization_table", not_comparable_tables)) 
 
 ```{r}
 #| output: asis
-# Outlier interpretation for the antibiotic table's two metrics, the
-# substance-days rate and the share of the patients given any antibiotic who
-# received each ATC group. Both name only their ATC 4th-level group rows: a
-# substance's rows are too fine to read against the reference, which
-# classifies groups. The two metrics measure different things — the rate the
-# amount of use, the share the choice among the patients treated — so each is
+# Outlier interpretation for the antibiotic table's two metrics: 1, the ATC
+# group's use rate in days, at the scale the table's shape gives it, and 2, the
+# share of the patients given any antibiotic who received each ATC group. Both
+# name only their ATC 4th-level group rows: a substance's rows are too fine to
+# read against the reference, which classifies groups. The two metrics measure
+# different things — 1 the amount of use, 2 the choice among the patients
+# treated — so each is
 # classified and named under its own framing, and a group can stand outside the
 # reference on one and within it on the other. A dataset that carries no share
 # columns yields no share entry, hence no share section.
@@ -572,7 +600,8 @@ if (exists("has_reference") && has_reference &&
       sR$outlier$framing_above_q3, sR$outlier$framing_below_q1),
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_share, atc5_rows,
-      sR$outlier$share_framing_above_q3, sR$outlier$share_framing_below_q1))
+      sR$outlier$share_framing_above_q3, sR$outlier$share_framing_below_q1,
+      q1_column = "q1_share_ref"))
 
   if (length(sections) > 0) {
     cat("\n\n::: {.callout-tip}\n")

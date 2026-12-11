@@ -291,7 +291,8 @@ outlier:
     reference population:
   # ── Antibiotic share framing ────────────────────────────────────────
   # The share of the patients given any antibiotic who received each group is its
-  # own metric beside the days-of-therapy rate (the December shape's use rate, the
+  # own metric beside the days-of-therapy rate (the days-of-therapy shape's use
+  # rate, the
   # only shape that carries a share), so its outlier texts name the measure rather
   # than saying "the following metrics".
   share_framing_above_q3: >-

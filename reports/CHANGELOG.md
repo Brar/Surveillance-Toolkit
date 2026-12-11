@@ -123,7 +123,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   4th level, which the WHO classification describes as a chemical,
   pharmacological, or therapeutic subgroup.
 - The antibiotic-utilization and risk-density tables of both reports render
-  the December shape of the calculated datasets: the substance use rate stands
+  the days-of-therapy shape of the calculated datasets: the substance use rate
+  stands
   as days of therapy per 1000 patient-days, a second common-header column set
   gives the share of the patients given any antibiotic who received each
   substance or group (its own "N" counting patients, and, in the Partner Report

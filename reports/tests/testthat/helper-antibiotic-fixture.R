@@ -2,7 +2,7 @@
 # fixtures were produced by reports/tests/tools/generate-antibiotic-shape-fixtures.R
 # from neoipcr's merged get_benchmark_data output — the exact object a report
 # reads after unserializeJSON + rename_legacy_antibiotic_table — so the render
-# tests drive the reports against neoipcr's real December shape, not a hand-
+# tests drive the reports against neoipcr's real days-of-therapy shape, not a hand-
 # written sketch of it. Regenerate with the generator before a report-side
 # change lands; its self-check refuses to write if the classifier states drift.
 
@@ -35,13 +35,13 @@ antibiotic_shape_reference <- function() antibiotic_fixture("antibiotic-shape-re
 # The stored earlier-shape reference, the classed neoipcr_ref_ds the release tag
 # v0.0.0.9008 wrote (see
 # reports/tests/tools/generate-antibiotic-shape-reference-stored.R). A Reference
-# render reads it with the December getter and so renders the earlier shape, as a
+# render reads it with the days-of-therapy getter and so renders the earlier shape, as a
 # stored dataset reaches the reports. NEOIPC-PERMANENT(dataset-format): a stored
 # dataset holds the earlier shape forever.
 antibiotic_shape_reference_stored <- function() antibiotic_fixture("antibiotic-shape-reference-stored.json")
 
 # The not-comparable benchmark: an earlier-shape department benchmarked against the
-# December reference, which get_benchmark_data() refuses to join (no stamps), so
+# days-of-therapy reference, which get_benchmark_data() refuses to join (no stamps), so
 # its antibiotic table holds the department's own earlier figures and empty
 # reference columns, with the table recorded in not_comparable. See
 # reports/tests/tools/generate-antibiotic-shape-earlier-benchmark.R. The render test

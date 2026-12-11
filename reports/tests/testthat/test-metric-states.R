@@ -139,12 +139,12 @@ test_that("the labels of an identity win over the glossary, and the category
                    "3GCR: Agents (total)")
 })
 
-# The December risk-density shape adds an `nc` factor code (substances with no
+# The days-of-therapy risk-density shape adds an `nc` factor code (substances with no
 # AWaRe category); the outlier callout resolves its identifier through
 # localize_metric_name, where `access_share` already reads its block label but
 # `nc` fell through to the raw code. NEOIPC-PERMANENT(dataset-format): a stored
-# December dataset carries the `nc` code.
-test_that("localize_metric_name resolves the December risk-density `nc` code to its Not-classified label", {
+# days-of-therapy dataset carries the `nc` code.
+test_that("localize_metric_name resolves the days-of-therapy risk-density `nc` code to its Not-classified label", {
   sR <- list(not_classified = "Not classified")
   expect_identical(
     localize_metric_name("nc", sR, table_name = "usage_density_rate_table"),

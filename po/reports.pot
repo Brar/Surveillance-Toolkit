@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-09 22:35+0100\n"
+"POT-Creation-Date: 2026-12-11 13:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -538,13 +538,19 @@ msgstr ""
 #. type: Hash Value: methods antibiotic_utilization
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. Days of therapy are counted per {scale} patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
+msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. Days of therapy are counted per {scale} patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally."
 msgstr ""
 
 #. type: Hash Value: methods antibiotic_utilization_stored
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. The exposure density rate measures substance-days per 100 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate shown in the risk and protective factors table."
+msgstr ""
+
+#. type: Hash Value: methods antibiotic_utilization_stored_no_risk_factors_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. The exposure density rate measures substance-days per 100 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate."
 msgstr ""
 
 #. type: Hash Value: methods ci_quartile_auto_note
@@ -1057,16 +1063,34 @@ msgstr ""
 msgid "A patient given two substances on one day contributes a day of therapy to each, so the substances' and groups' days of therapy can add up to more than the days with any antibiotic, which the table of risk and protective factors gives."
 msgstr ""
 
+#. type: Hash Value: tbl-antibiotic-utilization combination_therapy_note_no_risk_factors_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A patient given two substances on one day contributes a day of therapy to each, so the substances' and groups' days of therapy can add up to more than the days with any antibiotic."
+msgstr ""
+
 #. type: Hash Value: tbl-antibiotic-utilization combination_therapy_note_stored
 #: reports/common.yaml:1
 #, no-wrap
 msgid "A patient given two substances on one day contributes a day to each substance's tally, so the substances' and groups' substance-days can add up to more than the days with any antibiotic, which the table of risk and protective factors gives."
 msgstr ""
 
+#. type: Hash Value: tbl-antibiotic-utilization combination_therapy_note_stored_no_risk_factors_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A patient given two substances on one day contributes a day to each substance's tally, so the substances' and groups' substance-days can add up to more than the days with any antibiotic."
+msgstr ""
+
 #. type: Hash Value: tbl-antibiotic-utilization days_of_therapy_footnote
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Days of therapy per {scale} patient-days, the scale of the NeoIPC Core Protocol's use rates of substances and groups; the table of risk and protective factors gives the days of therapy of each AWaRe category per 100 patient-days."
+msgstr ""
+
+#. type: Hash Value: tbl-antibiotic-utilization days_of_therapy_footnote_no_risk_factors_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Days of therapy per {scale} patient-days, the scale of the NeoIPC Core Protocol's use rates of substances and groups."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization exposure_density_rate
@@ -1811,6 +1835,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{rows}: days of therapy per 100 patient-days, each substance counted on each day from its first to its last dose; a patient given two antibiotics on one day contributes two days of therapy, so these rows can add up to more than the \"Any antibiotic\" row. Not classified: substances without an AWaRe category. The table of antibiotic use gives the days of therapy per substance and ATC 4th-level group per {scale} patient-days. See {link}."
+msgstr ""
+
+#. type: Hash Value: tbl-risk-density-rates days_of_therapy_footnote_no_utilization_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{rows}: days of therapy per 100 patient-days, each substance counted on each day from its first to its last dose; a patient given two antibiotics on one day contributes two days of therapy, so these rows can add up to more than the \"Any antibiotic\" row. Not classified: substances without an AWaRe category. See {link}."
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates days_with_risk_factor

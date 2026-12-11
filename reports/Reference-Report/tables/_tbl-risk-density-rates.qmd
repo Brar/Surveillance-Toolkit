@@ -30,10 +30,6 @@ tbl <- tbl_data |>
     !!sR$table_headers$q1 := "q1",
     !!sR$table_headers$q2 := "q2",
     !!sR$table_headers$q3 := "q3") |>
-  # The reference carries the number of departments behind each quartile beside the
-  # printed quartiles; the table shows the quartiles alone, so this internal column
-  # is dropped, as the antibiotic tables drop their quartile-department counts.
-  dplyr::select(-tidyselect::any_of("quartile_departments")) |>
   dplyr::mutate(
     factor = dplyr::recode_values(
       as.character(.data$factor),
@@ -52,9 +48,24 @@ tbl <- tbl_data |>
       risk_density_not_classified ~ sR$not_classified,
       risk_density_access_share ~ sR$`tbl-risk-density-rates`$access_share))
 
-# The December shape carries the raw `access_share` factor code, which the earlier
+# Keep exactly the columns laid out below. Dropping internals by name would sweep
+# every other column into the visible table, so a column the wired interval engine
+# leaves beside its figures — the effective count, degrees of freedom, and flags,
+# the quartiles' open sides and notes, and the department counts behind them —
+# prints under its internal name. Selecting only the laid-out columns keeps such a
+# column out of the reader's view.
+rd_display_order <- c(
+  "factor",
+  sR$table_headers$count,
+  sR$table_headers$pooled, "ci_lower", "ci_upper",
+  sR$table_headers$q1, "q1_ci_lower", "q1_ci_upper",
+  sR$table_headers$q2, "q2_ci_lower", "q2_ci_upper",
+  sR$table_headers$q3, "q3_ci_lower", "q3_ci_upper")
+tbl <- tbl |> dplyr::select(tidyselect::all_of(intersect(rd_display_order, names(tbl))))
+
+# The days-of-therapy shape carries the raw `access_share` factor code, which the earlier
 # shape never has; its presence is the table's own shape. A stored earlier-shape
-# dataset keeps the grouping it rendered before the December shape.
+# dataset keeps the grouping it rendered before the days-of-therapy shape.
 # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape.
 rd_new_shape <- risk_density_access_share %in% as.character(tbl_data$factor)
 
@@ -85,10 +96,14 @@ gt_tbl <- tbl |>
 # Pooled rate CI merge
 if (include_pooled_ci && "ci_lower" %in% colnames(gt_tbl$`_data`)) {
   gt_tbl <- gt_tbl |>
+    # Merge only rows whose bounds stand: a reference figure without an interval
+    # has its bounds missing, and must print alone rather than merged onto the
+    # dashes `sub_missing()` puts in.
     cols_merge(
       columns = c(sR$table_headers$pooled, "ci_lower", "ci_upper"),
       pattern = ci_pattern,
-      rows = !is.na(tbl_data$pooled))
+      rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower) &
+        !is.na(tbl_data$ci_upper))
 } else if ("ci_lower" %in% colnames(gt_tbl$`_data`)) {
   gt_tbl <- gt_tbl |> gt::cols_hide(columns = c("ci_lower", "ci_upper"))
 }
@@ -151,7 +166,7 @@ gt_tbl <- gt_tbl |>
 
 # A stored earlier-shape dataset has no `access_share` code and no `nc` category:
 # its Access, Watch, and Reserve rows stay in the single "Antibiotics" group as
-# they rendered before the December shape. The December shape splits the AWaRe
+# they rendered before the days-of-therapy shape. The days-of-therapy shape splits the AWaRe
 # rows under "Days of therapy" and adds the Not-classified and Access-share rows.
 if (rd_new_shape) {
   gt_tbl <- gt_tbl |>
@@ -227,14 +242,20 @@ gt_tbl <- gt_tbl |>
     placement = "right")
 
 # The aware footnote names the AWaRe grouping on the Access, Watch, and Reserve
-# rows; the December shape replaces it with the days-of-therapy footnote over the
+# rows; the days-of-therapy shape replaces it with the days-of-therapy footnote over the
 # four category rows and gives the Access share its own footnote.
 if (rd_new_shape) {
+  # The footnote's scale sentence names the table of antibiotic use; the variant
+  # without it prints when the report leaves that table out, which the report's
+  # front-matter parameter default does and only the full preset overrides.
+  dot_footnote <- if (isTRUE(params$includeAntibioticUtilisationTable))
+    sR$`tbl-risk-density-rates`$days_of_therapy_footnote else
+    sR$`tbl-risk-density-rates`$days_of_therapy_footnote_no_utilization_table
   gt_tbl <- gt_tbl |>
     tab_footnote(
       footnote = md(
         interpolate_translation(
-          sR$`tbl-risk-density-rates`$days_of_therapy_footnote,
+          dot_footnote,
           rows = paste(sR$access, sR$watch, sR$reserve, sR$not_classified, sep = ", "),
           scale = format(abx_rate_scale(reference_data$antibiotic_utilization_table)),
           link = "[aware.essentialmeds.org](https://aware.essentialmeds.org/)")),
@@ -269,8 +290,14 @@ if (rd_new_shape) {
 gt_tbl <- gt_tbl |>
   tab_source_note(source_note = sR$aware_combination_therapy_footnote)
 
-# Sparse-data footnote for N < sparse_threshold
-if (any(!is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold, na.rm = TRUE)) {
+# Sparse-data footnote for N < sparse_threshold. The rule tests each row's own
+# count, and a share on its denominator; the Access share row's own count is the
+# share's numerator, and its denominator — all days of therapy — stands on no row
+# of this table, so the rule does not reach this row.
+sparse_rows <- !is.na(tbl_data$pooled) &
+  tbl_data$n < sparse_threshold &
+  !(tbl_data$factor %in% risk_density_access_share)
+if (any(sparse_rows, na.rm = TRUE)) {
   fn_text <- if (include_pooled_ci) sR$sparse_data_footnote else sR$sparse_data_footnote_no_ci
   fn_text <- interpolate_translation(fn_text, threshold = sparse_threshold)
   gt_tbl <- gt_tbl |>
@@ -278,7 +305,7 @@ if (any(!is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold, na.rm = TRUE)) 
       footnote = fn_text,
       locations = cells_body(
         columns = sR$table_headers$count,
-        rows = !is.na(tbl_data$pooled) & tbl_data$n < sparse_threshold),
+        rows = sparse_rows),
       placement = "right")
 }
 

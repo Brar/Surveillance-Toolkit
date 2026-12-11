@@ -25,7 +25,7 @@ tbl_data <- reference_data |>
 
 if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
 
-  # Map the AWaRe code to its badge (HTML) or bare letter (PDF), the December
+  # Map the AWaRe code to its badge (HTML) or bare letter (PDF), the days-of-therapy
   # "nc" to the plain "Not classified" text, and NA / an unmapped code to "".
   # The shared helper holds the letters, the badge colours, and the circle
   # markup. The WHO AWaRe classification gives some substances no category; the
@@ -38,7 +38,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
 
   cw <- compute_col_widths(tbl_data, stub_min = 30)
   ci_pattern <- ci_pattern_inline
-  # The December reference table carries, beside the use rate, the share of the
+  # The days-of-therapy reference table carries, beside the use rate, the share of the
   # patients given any antibiotic who received each substance, rendered as a
   # second column set under its own measure spanner, using the same column
   # headers as the rate's, with its own "No.". The getter names its share
@@ -55,7 +55,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       !!sR$table_headers$q3 := tidyselect::any_of("q3"))
   if (new_shape) {
     # The reference's share set. Its own receiving count `n_receiving` always
-    # stands beside the December shares (no neoipcr writes a December table
+    # stands beside the days-of-therapy shares (no neoipcr writes a days-of-therapy table
     # without it), so this rename stays strict (no `any_of`): a table without it
     # is malformed, and the render fails on the defect rather than printing a
     # share with no denominator. The reference value and quartiles are named
@@ -166,10 +166,15 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # Pooled rate CI merge
   if (include_pooled_ci && "ci_lower" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |>
+      # A reference figure stands without an interval where the design effect
+      # cannot be estimated, or where a rate reaches its scale's top; its bounds
+      # are missing there. Merge only rows whose bounds stand, so such a figure
+      # prints alone rather than merged onto the dashes `sub_missing()` puts in.
       cols_merge(
         columns = c(sR$table_headers$pooled, "ci_lower", "ci_upper"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled))
+        rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower) &
+          !is.na(tbl_data$ci_upper))
   } else if ("ci_lower" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(columns = c("ci_lower", "ci_upper"))
   }
@@ -202,10 +207,13 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # Share set's intervals, mirroring the rate's on the share set's columns.
   if (new_shape && include_pooled_ci && "ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |>
+      # The share's bound gate, as the rate's: a share of 0 or 100 has no
+      # interval at the reference, and its cell must print the share alone.
       cols_merge(
         columns = c("share_pooled", "ci_lower_share", "ci_upper_share"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_share))
+        rows = !is.na(tbl_data$pooled_share) &
+          !is.na(tbl_data$ci_lower_share) & !is.na(tbl_data$ci_upper_share))
   } else if ("ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
     gt_tbl <- gt_tbl |> gt::cols_hide(
       columns = tidyselect::any_of(c("ci_lower_share", "ci_upper_share")))
@@ -234,20 +242,28 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
 
   # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape
   # forever, so its rate spanner keeps the earlier name "Antibiotic Exposure
-  # Density Rate" and its per-100-patient-days formula, while the December shape
+  # Density Rate" and its per-100-patient-days formula, while the days-of-therapy shape
   # states days of therapy per 1000 patient-days. The label follows the table.
   ed_tbl <- sR$`tbl-antibiotic-utilization`
-  # The December scale strings name the scale through {scale}, filled from the
+  # The days-of-therapy scale strings name the scale through {scale}, filled from the
   # one function that knows it; the earlier strings carry their wording fixed
   # and the formula below takes the number from the same call.
   ed_scale <- format(abx_rate_scale(tbl_data))
+  # The two strings naming the table of risk and protective factors — the spanner
+  # footnote and the combination-therapy note — print in their no-reference
+  # variants where the report leaves that table out, so a reference never names a
+  # table the reader does not get.
+  risk_table_in_report <- isTRUE(params$includeRiskDensityRateTable)
   ed_spanner_label <- if (new_shape) {
     interpolate_translation(ed_tbl$exposure_density_rate, scale = ed_scale)
   } else {
     ed_tbl$exposure_density_rate_stored
   }
   ed_spanner_footnote <- if (new_shape) {
-    interpolate_translation(ed_tbl$days_of_therapy_footnote, scale = ed_scale)
+    interpolate_translation(
+      if (risk_table_in_report) ed_tbl$days_of_therapy_footnote
+      else ed_tbl$days_of_therapy_footnote_no_risk_factors_table,
+      scale = ed_scale)
   } else {
     md(paste0(
       "$$\\text{", ed_tbl$exposure_density_rate_stored,
@@ -312,8 +328,10 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       placement = "right") |>
     tab_source_note(source_note = sR$`tbl-antibiotic-utilization`$abbreviations) |>
     tab_source_note(source_note =
-      if (new_shape) ed_tbl$combination_therapy_note
-      else ed_tbl$combination_therapy_note_stored)
+      if (new_shape && risk_table_in_report) ed_tbl$combination_therapy_note
+      else if (new_shape) ed_tbl$combination_therapy_note_no_risk_factors_table
+      else if (risk_table_in_report) ed_tbl$combination_therapy_note_stored
+      else ed_tbl$combination_therapy_note_stored_no_risk_factors_table)
 
   if (new_shape) {
     gt_tbl <- gt_tbl |>

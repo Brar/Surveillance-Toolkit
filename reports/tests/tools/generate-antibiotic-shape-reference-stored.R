@@ -3,13 +3,14 @@
 #
 # Regenerates the earlier-shape stored reference fixture the Reference Report's
 # antibiotic-utilization render test drives: the Reference×earlier case, where the
-# report computes its table with the December getter over a stored earlier-shape
+# report computes its table with the days-of-therapy getter over a stored
+# earlier-shape
 # dataset. The fixture carries the earlier shape — the use rate with no per-cent
 # share column, no receiving count, and no share quartiles — so the test asserts
 # the note the earlier shape prints against real neoipcr output rather than a
 # hand-drawn row.
 #
-# Unlike generate-antibiotic-shape-fixtures.R, which reads the merged December
+# Unlike generate-antibiotic-shape-fixtures.R, which reads the days-of-therapy
 # shape, this reads the neoipcr release that writes the earlier shape: tag
 # v0.0.0.9008 (the `tested` pin in reports/compatibility.yml). It uses the
 # release's own route — the tag's test helper make_calc_test_ds() builds a
@@ -24,11 +25,11 @@
 #   NEOIPC_SRC=<neoipcr checkout at tag v0.0.0.9008> Rscript --vanilla \
 #     reports/tests/tools/generate-antibiotic-shape-reference-stored.R
 #
-# It needs a checkout of neoipcr at v0.0.0.9008 (not the December merge, which
-# removed make_calc_test_ds's earlier shape and the share-free table) through
-# NEOIPC_SRC; there is no default, because the workspace's own pin is neither that
-# tag nor the December shape. It reads neoipcr only to run its calculations, never
-# to change it.
+# It needs a checkout of neoipcr at v0.0.0.9008 (not the merge at `d3a3bde`,
+# which removed make_calc_test_ds's earlier shape and the share-free table)
+# through NEOIPC_SRC; there is no default, because the workspace's own pin is
+# neither that tag nor the days-of-therapy shape. It reads neoipcr only to run
+# its calculations, never to change it.
 #
 # Author: NeoIPC
 
@@ -43,7 +44,7 @@ neoipcr_src <- Sys.getenv("NEOIPC_SRC")
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
   stop("set NEOIPC_SRC to a neoipcr checkout at tag v0.0.0.9008 (with an R/ directory);",
        " this generator has no default because the tag is neither the workspace pin nor",
-       " the December shape the other antibiotic fixtures read.")
+       " the days-of-therapy shape the other antibiotic fixtures read.")
 }
 
 # The release's own test helpers build the dataset its own tests feed the
@@ -58,22 +59,23 @@ ref_ds <- calculate_reference_data(make_calc_test_ds(), use_cache = FALSE)
 stopifnot(inherits(ref_ds, "neoipcr_ref_ds"))
 
 # The stored earlier-shape reference, confirmed before writing so a neoipcr change
-# that moves the shape fails here rather than as a green test over a December
-# fixture. The earlier shape's antibiotic table has rows and carries none of the
-# December columns the share classifier and the new "No." denominator rely on.
-december_cols <- c("pooled_share", "n_receiving", "n_any_antibiotic",
+# that moves the shape fails here rather than as a green test over a
+# days-of-therapy fixture. The earlier shape's antibiotic table has rows and
+# carries none of the days-of-therapy columns the share classifier and the new
+# "No." denominator rely on.
+days_of_therapy_cols <- c("pooled_share", "n_receiving", "n_any_antibiotic",
                    "pooled_share_own", "pooled_share_ref",
                    "n_receiving_own", "n_receiving_ref", "n_any_antibiotic_own",
                    "q1_share_ref", "q2_share_ref", "q3_share_ref",
                    "ci_lower_share_own", "ci_upper_share_own")
 tbl <- ref_ds$antibiotic_utilization_table
-present_december <- intersect(december_cols, names(tbl))
+present_days_of_therapy <- intersect(days_of_therapy_cols, names(tbl))
 if (nrow(tbl) == 0L) {
   stop("the reference's antibiotic table has no rows; the earlier-shape fixture would render nothing.")
 }
-if (length(present_december) > 0L) {
-  stop("the reference's antibiotic table carries December columns: ",
-       paste(present_december, collapse = ", "),
+if (length(present_days_of_therapy) > 0L) {
+  stop("the reference's antibiotic table carries days-of-therapy columns: ",
+       paste(present_days_of_therapy, collapse = ", "),
        "; expected the earlier shape (no pooled_share, no n_receiving, no share quartiles).",
        " Is NEOIPC_SRC at tag v0.0.0.9008?")
 }

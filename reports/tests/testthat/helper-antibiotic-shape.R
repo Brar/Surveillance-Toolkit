@@ -46,7 +46,7 @@ fixture_antibiotic_old_render <- function() {
     dplyr::select(-tidyselect::any_of("rate_ref"))
 }
 
-# The December antibiotic benchmark table: the use rate baked per 1000
+# The days-of-therapy antibiotic benchmark table: the use rate baked per 1000
 # patient-days (`pooled_own`), a substance the AWaRe metadata gives no category
 # carrying the literal "nc", and the share of patients receiving each group
 # standing beside the rate, own and reference alike. The reference quartiles of
@@ -71,14 +71,14 @@ fixture_antibiotic_new <- function() {
   )
 }
 
-# The December antibiotic benchmark table for a department that has NO network
+# The days-of-therapy antibiotic benchmark table for a department that has NO network
 # reference beside it: the benchmark's own columns (`_own`) alone, every
 # reference column (`_ref`) removed. `get_benchmark_data()` suffixes the
 # department's columns `_own` and adds a `_ref` column only where a network
 # aggregate stands beside it, so a department outside the benchmark yields this
 # shape. `abx_new_shape()` is true on it (it holds `pooled_share_own`) and
-# `has_reference` is false (it holds no `pooled_ref`): the own-only December
-# table. Dropping `_ref` from the real December benchmark keeps the own columns
+# `has_reference` is false (it holds no `pooled_ref`): the own-only
+# days-of-therapy table. Dropping `_ref` from the real days-of-therapy benchmark keeps the own columns
 # exactly as neoipcr returns them, rather than hand-drawing a shape no getter
 # emits.
 fixture_antibiotic_new_own_render <- function() {
@@ -86,12 +86,14 @@ fixture_antibiotic_new_own_render <- function() {
     dplyr::select(-tidyselect::ends_with("_ref"))
 }
 
-# The December antibiotic benchmark table without the department's own receiving
+# The days-of-therapy antibiotic benchmark table without the department's own receiving
 # count: the real benchmark's `n_receiving_own` column dropped and its share
-# columns left in, so the shape still reports December (`pooled_share_own`
+# columns left in, so the shape still reports the days-of-therapy shape
+# (`pooled_share_own`
 # stands) yet has no denominator for the share. `get_benchmark_data()` always
-# carries `n_receiving_own` beside a December department's share columns, so this
-# is a malformed December table, and the report's strict `share_count =
+# carries `n_receiving_own` beside a days-of-therapy department's share columns,
+# so this
+# is a malformed days-of-therapy table, and the report's strict `share_count =
 # "n_receiving_own"` rename must fail on it. Like the own-only fixture above, it
 # drops one column from the benchmark as a caller would, rather than hand-drawing
 # a shape no getter emits.
@@ -101,7 +103,8 @@ fixture_antibiotic_new_without_own_receiving <- function() {
 }
 
 # The stored earlier-shape risk-density (usage density rate) table the reports
-# render: the factor carries only the pre-December codes, with no `nc` and no
+# render: the factor carries only the substance-days shape's codes, with no `nc`
+# and no
 # `access_share`, so the Access, Watch, and Reserve rows have no days-of-therapy
 # split to fall into and stay under the single "Antibiotics" row group with the
 # aware footnote. Own side only, no reference. NEOIPC-PERMANENT(dataset-format):
@@ -117,4 +120,62 @@ fixture_risk_density_old_render <- function() {
     "w",           18, 0.7,
     "r",            6, 0.2,
   )
+}
+
+# The names the interval engine leaves beside its figures: the effective count
+# the flags test, the degrees of freedom behind the interval, and the flags
+# themselves on every figure (R/ci.R's wired engine, on the department's own
+# side of the benchmark), and the quartiles' open-side flags and notes on the
+# reference side, which the benchmark suffixes `_ref` as it does `q1` and
+# `quartile_departments`. The names stand as the engine's source names them.
+risk_density_internal_columns <- function() {
+  list(
+    own = c("effective_value", "ci_df", "no_interval", "sparse_data",
+            "df_low", "few_patients", "n_contributing_patients"),
+    ref = paste0(c("q1_ci_lower_open", "q1_ci_upper_open",
+                   "q2_ci_lower_open", "q2_ci_upper_open",
+                   "q3_ci_lower_open", "q3_ci_upper_open",
+                   "q1_zero_note", "zero_departments",
+                   "entering_departments"), "_ref"))
+}
+
+# The days-of-therapy risk-density benchmark table carrying those internals: the real
+# benchmark's columns plus the engine's own-side figures and flags bare and its
+# quartile open-side flags and notes `_ref`-suffixed, as the wired interval
+# engine leaves them on the table a benchmark joins. The committed fixtures at
+# the pointer hold none of these; this variant stands in for the table the
+# engine's interval wiring builds, and the report's selection of the laid-out
+# columns is what keeps such a column from the reader. Like the own-only fixture
+# above, it varies the benchmark the way a caller reads one, not a hand-drawn
+# shape.
+fixture_risk_density_engine_internals <- function() {
+  antibiotic_shape_benchmark()$usage_density_rate_table |>
+    dplyr::mutate(
+      effective_value = NA_real_, ci_df = NA_real_,
+      no_interval = TRUE, sparse_data = FALSE, df_low = FALSE,
+      few_patients = FALSE, n_contributing_patients = NA_integer_,
+      q1_ci_lower_open_ref = FALSE, q1_ci_upper_open_ref = FALSE,
+      q2_ci_lower_open_ref = FALSE, q2_ci_upper_open_ref = FALSE,
+      q3_ci_lower_open_ref = FALSE, q3_ci_upper_open_ref = FALSE,
+      q1_zero_note_ref = FALSE,
+      zero_departments_ref = NA_integer_,
+      entering_departments_ref = NA_integer_)
+}
+
+# The network reference table carrying the same internals under their bare
+# names: this table joins no partner and carries no `_ref` suffix at all, as
+# `q1` stands where the benchmark suffixes it, so its laid-out selection has to
+# hold the internals back on this side too.
+fixture_risk_density_reference_internals <- function() {
+  antibiotic_shape_reference()$usage_density_rate_table |>
+    dplyr::mutate(
+      effective_value = NA_real_, ci_df = NA_real_,
+      no_interval = TRUE, sparse_data = FALSE, df_low = FALSE,
+      few_patients = FALSE, n_contributing_patients = NA_integer_,
+      q1_ci_lower_open = FALSE, q1_ci_upper_open = FALSE,
+      q2_ci_lower_open = FALSE, q2_ci_upper_open = FALSE,
+      q3_ci_lower_open = FALSE, q3_ci_upper_open = FALSE,
+      q1_zero_note = FALSE,
+      zero_departments = NA_integer_,
+      entering_departments = NA_integer_)
 }
