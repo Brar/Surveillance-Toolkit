@@ -1,16 +1,16 @@
 # The per-row contributors' statement beneath a pooled table: each printed
 # row's own departments and patients from the table_contributors slot, in one
 # clause per row joined in the table's print order; a row whose patients the
-# dataset stores as withheld carries its departments only; a row the slot
-# carries no entry for stands no clause, while an unlabelled row or an entry
-# without a department count halts the render, so the list never reads as
-# complete with a row lost; and a slot with only the whole-table entry, and a
-# dataset with no contributors, print nothing. Where the table has an inclusion
-# rule, the same statement carries a Quartiles half per row, each row its own
-# entering departments and the row entering one dropping the demonstrative
-# "those"; a row no one entered names no Quartiles clause and one entered at
-# nought names its nought, while a rule of NULL leaves the statement its counts
-# half alone.
+# dataset stores as withheld carries its departments only; an unlabelled row,
+# an entry without a department count, and a printed row the slot carries no
+# entry for (in a slot that holds per-row entries) all halt the render, so the
+# list never reads as complete with a row lost; while a slot with only the
+# whole-table entry, and a dataset with no contributors, print nothing. Where
+# the table has an inclusion rule, the same statement carries a Quartiles half
+# per row, each row its own entering departments and the row entering one
+# dropping the demonstrative "those"; a row no one entered names no Quartiles
+# clause and one entered at nought names its nought, while a rule of NULL
+# leaves the statement its counts half alone.
 # The builder is contributors_per_row_statement(); its call site, driven
 # through contributors_per_row_note(), reads the slot the dataset carries.
 # These cases drive the builder over the English strings directly, so they
@@ -105,16 +105,14 @@ test_that("the per-row statement names each printed row its own counts", {
                                     departments = "4", patients = "5")),
           collapse = cS$separatorClauses)))
 
-    # A row the slot carries no entry for (no "neonatal" row here) stands no
-    # clause; the rows with entries still print, in their order.
-    expect_identical(
+    # A row the slot carries no entry for (no "neonatal" row here), in a slot
+    # that does hold per-row entries, halts the render: neoipcr 78 gives every
+    # data row its own entry, so a printed row without one is a defect.
+    expect_error(
       contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
                                      row_ids = c("neonatal", "hap"),
                                      row_labels = c("NEC", "Pneumonia/HAP")),
-      interpolate_translation(
-        cS$perRow,
-        rows = interpolate_translation(cS$clauseRow, row = "Pneumonia/HAP",
-                                       departments = "7", patients = "198")))
+      "no entry", class = UNSTATED)
 
     # A slot holding only the whole-table entry (its row is NA) answers nothing,
     # however the printed row is named: the whole-table entry prints nowhere.
@@ -124,6 +122,20 @@ test_that("the per-row statement names each printed row its own counts", {
       stringsAsFactors = FALSE)
     expect_identical(
       contributors_per_row_statement(whole_only, "usage_density_rate_table", sR,
+                                     row_ids = "Total", row_labels = "Total"),
+      character(0))
+
+    # The silence is table-qualified: another table's per-row entries do not
+    # defeat this table's whole-table-only silence (dropping the table test
+    # from the gate would let it list rows it has no entry for).
+    mixed <- data.frame(
+      table = c("incidence_density_rate_table", "usage_density_rate_table"),
+      abr = c(NA_character_, NA_character_),
+      row = c("bsi", NA_character_),
+      n_departments = c(9L, 6L), n_patients = c(247L, 210L),
+      stringsAsFactors = FALSE)
+    expect_identical(
+      contributors_per_row_statement(mixed, "usage_density_rate_table", sR,
                                      row_ids = "Total", row_labels = "Total"),
       character(0))
 
@@ -410,29 +422,23 @@ test_that("the per-row quartiles follow the table's own rule for its rows", {
   })
 })
 
-test_that("both halves of the one statement name the same rows", {
+test_that("a printed row without an entry halts the render", {
   with_english_resources({
-    cS <- sR$contributors
     contrib <- data.frame(
       table = "usage_density_rate_table", abr = NA_character_,
       row = "bsi", n_departments = 9L, n_patients = 247L,
       stringsAsFactors = FALSE)
     # The slot carries an entry for "bsi" only; "hap" prints and would enter a
-    # quartile count, but with no entry it stands no clause in EITHER half, so
-    # the counts and Quartiles halves of the one statement name the same rows.
-    expect_identical(
+    # quartile count. Under neoipcr 78 every data row carries its own entry, so
+    # a printed row without one is a defect and the render halts, rather than
+    # the two halves silently naming different rows.
+    expect_error(
       contributors_per_row_statement(
         contrib, "usage_density_rate_table", sR,
         row_ids = c("bsi", "hap"),
         row_labels = c("Sepsis/BSI", "Pneumonia/HAP"),
         inclusion = list(rule = "days", units = "device-days",
                          departments = c(3L, 7L))),
-      interpolate_translation(
-        cS$perRowQuartiles,
-        rows = interpolate_translation(cS$clauseRow, row = "Sepsis/BSI",
-                                       departments = "9", patients = "247"),
-        quartile_rows = interpolate_translation(
-          cS$clauseRowQuartiles, row = "Sepsis/BSI", quartile_departments = "3",
-          inclusion_rule = "at least 50 device-days")))
+      "no entry", class = UNSTATED)
   })
 })
