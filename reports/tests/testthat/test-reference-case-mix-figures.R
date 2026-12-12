@@ -2,8 +2,19 @@
 # as the engine's builders store them: no frequency piece to draw bars from, a
 # curve stored only between its trim points (so possibly no rows at all), marks
 # at their bins carrying the record count, the count of an older stored figure
-# falling back to its frequency table, and a gestational-age axis whose bars
-# stand at the middle of the completed week.
+# falling back to its frequency table, and a gestational-age axis whose breaks
+# stand at the middle of the completed week for every dataset, the figure
+# drawing no bars in any stored format.
+
+if (!requireNamespace("ggplot2", quietly = TRUE) ||
+    !requireNamespace("patchwork", quietly = TRUE)) {
+  # testthat turns a failed `library()` into a skip, and a skipped file
+  # is green: the figures these tests build would silently go unprotected
+  # wherever either package is absent, so its absence fails the suite
+  # instead.
+  rlang::abort(paste0("ggplot2 and patchwork are required to build the ",
+                     "case-mix figures these tests read"))
+}
 
 test_that("the birth-weight figure draws the trimmed curve at count per bin, without bars", {
   install_render_setup("Reference-Report", "none")
@@ -93,6 +104,31 @@ test_that("the gestational-age breaks stand at the weeks' middles", {
   }
 })
 
+test_that("the current reference figure keeps its week labels at the weeks' middles", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  # The reference figure draws no bars: its curve comes from the scale's
+  # bounds and its marks stand on the records' days, in every stored format,
+  # so nothing on it sits half a week off the completed weeks' middles and
+  # the labels stay there whatever dataset the figure shows.
+  dataset <- fixtures$reference$trimmed
+  fig <- dataset$gestational_age_figure
+  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
+                         "reference_data", dataset,
+                         setup_names = c("figure_record_count", "breaks_wk",
+                                         "labels_wk"))
+  ga_limits <- c(min(fig$scale$min), max(fig$scale$max))
+  x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
+  expect_gt(length(x_breaks), 0L)
+  expect_true(all(x_breaks %% 7 == 3.5),
+              label = paste("A-panel breaks at week middles, got",
+                            paste(x_breaks, collapse = " ")))
+  x_breaks_b <- res$B$scales$get_scales("x")$breaks(ga_limits)
+  expect_true(all(x_breaks_b %% 7 == 3.5),
+              label = paste("B-panel breaks at week middles, got",
+                            paste(x_breaks_b, collapse = " ")))
+})
+
 test_that("a reference figure with an empty curve draws its marks and no curve", {
   install_render_setup("Reference-Report", "none")
   fixtures <- case_mix_fixtures()
@@ -116,8 +152,8 @@ test_that("a reference figure with an empty curve draws its marks and no curve",
                             quantile_75 = format_percent_value("75", sR))))
   # The marks stand where neoipcr stored them, at their bins' centres.
   box_data <- built_b$data[[1]]
-  expect_equal(unname(box_data$lower), figure$location_parameters$q1)
-  expect_equal(unname(box_data$middle), figure$location_parameters$q2)
+  expect_equal(unname(box_data$xlower), figure$location_parameters$q1)
+  expect_equal(unname(box_data$xmiddle), figure$location_parameters$q2)
 })
 
 test_that("a gestational-age figure with an empty curve draws its marks and no curve", {
@@ -142,6 +178,10 @@ test_that("a gestational-age figure with an empty curve draws its marks and no c
                             quantile_75 = format_percent_value("75", sR))))
 })
 
+# NEOIPC-PERMANENT(dataset-format): a figure serialized before the record
+# count moved into the marks exists in stored data and must keep counting
+# from its frequency table — see the marker on figure_record_count() in
+# reports/Reference-Report/_setup.qmd.
 test_that("a figure stored before the count moved into the marks counts from its frequency", {
   install_render_setup("Reference-Report", "none")
   fixtures <- case_mix_fixtures()

@@ -93,8 +93,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
   The reference dataset stores no counts, so the Reference Report draws a density curve over
-  its marks instead of a histogram and counts its records from the marks; its marks stand at
-  the centres of the bins the engine rounds them to. A reference curve, which the engine
+  its marks instead of a histogram and counts its records from the marks; its marks may stand
+  at the centres of the bins the engine rounds them to. A reference curve, which the engine
   stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
   largest together at least a tenth of the largest one's part, now takes its
@@ -102,12 +102,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the curve's own stored points, so it keeps the area of the department's bars whatever span
   it kept; a reference dataset that admits no such span renders with no reference curve at
   all, and the alternative text and the caption then name only what is drawn, while the box
-  plots still show both datasets. The gestational-age axis breaks stand at the middles of
-  the completed weeks, where the engine places the records. The Partner Report's comparison
-  of the median birth weight and of the median gestational age now weighs the department's
+  plots still show both datasets. The Partner Report's gestational-age axis breaks follow
+  the department's bars: the middles of the completed weeks in a dataset the engine stores
+  now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth
+  weight and of the median gestational age now weighs the department's
   median against the bin the reference median stands in, since a reference median may stand
-  at its bin's centre rather than at the exact quantile. A dataset's marks and density curve
-  print only where its figure counts at least ten patient records with the measurement, and
+  at its bin's centre rather than at the exact quantile. The sentence comparing the spread of
+  the two distributions now speaks only where the interquartile ranges differ by more than
+  one bin and by more than a fifth of the reference's, the most that rounding can move the
+  reference's stored range, and two stored zero ranges no longer stop the render. A dataset's
+  marks and density curve print only where its figure counts at least ten patient records
+  with the measurement, and
   the department's bars print wherever the figure prints; the caption and the alternative
   text name the panels that stand, a Partner figure without a single department record and a
   Reference figure below ten records print a note in place of the figure, and both reports

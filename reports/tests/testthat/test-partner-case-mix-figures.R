@@ -11,6 +11,16 @@
 # own, and a figure joined from both dataset formats counts each dataset
 # from the piece its own format carries.
 
+if (!requireNamespace("ggplot2", quietly = TRUE) ||
+    !requireNamespace("patchwork", quietly = TRUE)) {
+  # testthat turns a failed `library()` into a skip, and a skipped file
+  # is green: the figures these tests build would silently go unprotected
+  # wherever either package is absent, so its absence fails the suite
+  # instead.
+  rlang::abort(paste0("ggplot2 and patchwork are required to build the ",
+                     "case-mix figures these tests read"))
+}
+
 # The report's own definitions the figure chunks read beyond the packages
 # the runner attaches and what install_render_setup gives.
 figure_setup_names <- c("NeoIPC_pallette", "pal", "figure_record_count",
@@ -71,6 +81,10 @@ without_reference <- function(dataset, metric) {
   dataset
 }
 
+# NEOIPC-PERMANENT(dataset-format): a figure serialized before the record
+# count moved into the marks exists in stored data and must keep counting
+# from its frequency table — see the marker on figure_record_count() in
+# reports/Partner-Report/_setup.qmd.
 test_that("a figure joined from both dataset formats counts each from its own piece", {
   install_render_setup("Partner-Report", "none")
   setup_definition("Partner-Report", "figure_record_count")
@@ -141,10 +155,10 @@ test_that("the reference curve's weeks stand at their middles, bars and box plot
     max(fixtures$benchmark$ref_trimmed$gestational_age_figure$scale$max))
   built_a <- res$built$A
   x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
-  y_breaks <- res$B$scales$get_scales("y")$breaks(ga_limits)
+  x_breaks_b <- res$B$scales$get_scales("x")$breaks(ga_limits)
   expect_gt(length(x_breaks), 0L)
   expect_true(all(x_breaks %% 7 == 3.5))
-  expect_true(all(y_breaks %% 7 == 3.5))
+  expect_true(all(x_breaks_b %% 7 == 3.5))
   density_ref <- dplyr::filter(
     fixtures$benchmark$ref_trimmed$gestational_age_figure$density,
     dataset == "ref")
@@ -156,6 +170,33 @@ test_that("the reference curve's weeks stand at their middles, bars and box plot
   expect_equal(built_a$data[[2]]$y,
                density_ref$density * own_n * 7 / spacing_ref,
                tolerance = 1e-8)
+})
+
+# NEOIPC-PERMANENT(dataset-format): a figure serialized before neoipcr
+# 0349e55 has its gestational-age bars on whole weeks and must keep its
+# labels there — see the marker on the bars' grid read in
+# reports/Partner-Report/figures/_fig-ga.qmd.
+test_that("a figure whose bars stand on whole weeks puts its week labels there too", {
+  install_render_setup("Partner-Report", "none")
+  fixtures <- case_mix_fixtures()
+  # The earlier dataset format: neoipcr's ga7 once returned 7 times the
+  # nearest week, so a figure stored before 0349e55 has its bars on whole
+  # weeks, not the middles. The week labels must follow the bars, or each
+  # stands half a week off its bar.
+  dataset <- fixtures$benchmark$ref_trimmed
+  fig <- dataset$gestational_age_figure
+  fig$frequency$gestational_age_cat <-
+    fig$frequency$gestational_age_cat - 3.5
+  dataset$gestational_age_figure <- fig
+  res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
+                         "benchmark_data", dataset,
+                         setup_names = figure_setup_names)
+  ga_limits <- c(min(fig$scale$min), max(fig$scale$max))
+  x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
+  expect_gt(length(x_breaks), 0L)
+  expect_true(all(x_breaks %% 7 == 0))
+  x_breaks_b <- res$B$scales$get_scales("x")$breaks(ga_limits)
+  expect_true(all(x_breaks_b %% 7 == 0))
 })
 
 test_that("an empty reference curve draws no line, and only what is drawn is named", {

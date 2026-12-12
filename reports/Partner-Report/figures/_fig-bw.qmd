@@ -66,9 +66,8 @@ if (!marks$bars) {
     NULL
   }
 
-  # A dataset's curve and marks print only from ten of its records: drawing
-  # them below that would publish what the small-cell rule of the edition
-  # withholds. The department's bars print wherever the figure prints and
+  # A dataset's curve and marks print only from ten of its records with the
+  # measurement. The department's bars print wherever the figure prints and
   # stand below ten records too. A reference curve can stay away whatever
   # its record count: the engine trims it wherever a tail of its span is not
   # spread over enough departments to publish, and stores nothing where no
@@ -146,18 +145,19 @@ if (!marks$bars) {
             as.character(.data$dataset),
             "own" ~ sR$own_unit,
             "ref" ~ sR$reference_data)),
-      aes(dataset, colour = dataset)) +
+      aes(y = dataset, colour = dataset)) +
       geom_boxplot(
-        aes(ymin = q1, lower = q1, middle = q2, upper = q3, ymax = q3),
+        aes(xmin = q1, xlower = q1, xmiddle = q2, xupper = q3, xmax = q3),
         stat = "identity",
         outlier.shape = NA,
+        orientation = "y",
       ) +
-      geom_point(aes(y = mean), shape = 23, size = 3, fill = "white") +
-      scale_y_continuous(breaks = breaks_bw, labels = label_bw) +
+      geom_point(aes(x = mean), shape = 23, size = 3, fill = "white") +
+      scale_x_continuous(breaks = breaks_bw, labels = label_bw) +
       scale_colour_manual(
-        values = setNames(c(pal[3], pal[2]),
-                          c(sR$own_unit, sR$reference_data))) +
-      coord_flip(ylim = c(bw_scale_min, bw_scale_max)) +
+        values = stats::setNames(c(pal[3], pal[2]),
+                                c(sR$own_unit, sR$reference_data))) +
+      coord_cartesian(xlim = c(bw_scale_min, bw_scale_max)) +
       theme(
         legend.title = element_blank(),
         legend.position = legend_position,

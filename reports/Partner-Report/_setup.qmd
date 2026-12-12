@@ -1214,13 +1214,19 @@ interpret_distribution <- function(figure_data, metric_type, sR) {
     text_parts <- c(text_parts, sR$figure_interpretation[[template_key]])
   }
 
-  # Compare distribution spread (IQR)
+  # Compare distribution spread (interquartile ranges). A reference quartile
+  # mark may stand at its bin's centre rather than the exact quantile and so
+  # moves by at most half a bin; over both marks, rounding moves the
+  # reference's range by at most one bin, so the verdict speaks only beyond
+  # that and beyond a fifth of the reference's range. The 20 % test keeps
+  # the division out of it: five times the difference against the range, so
+  # equal ranges give no sentence and nothing stops the render.
   own_iqr <- own_data$q3 - own_data$q1
   ref_iqr <- ref_data$q3 - ref_data$q1
-  iqr_diff_pct <- ((own_iqr - ref_iqr) / ref_iqr) * 100
+  bin_width <- if (metric_type == "gestational_age") 7 else 50
+  iqr_difference <- abs(own_iqr - ref_iqr)
 
-  # Note distribution width difference if substantial (>20% difference)
-  if (abs(iqr_diff_pct) > 20) {
+  if (iqr_difference > bin_width && 5 * iqr_difference > ref_iqr) {
     if (own_iqr < ref_iqr) {
       if (!is.null(sR$figure_interpretation$narrower_distribution)) {
         text_parts <- c(text_parts, sR$figure_interpretation$narrower_distribution)

@@ -59,16 +59,17 @@ if (!draw_marks) {
 
   B_plot <- ggplot(
     reference_data$birth_weight_figure$location_parameters |>
-      dplyr::bind_cols(x = 1),
-    aes(x)) +
+      dplyr::bind_cols(box_group = 1),
+    aes(y = box_group)) +
     geom_boxplot(
-      aes(ymin = q1, lower = q1, middle = q2, upper = q3, ymax = q3),
+      aes(xmin = q1, xlower = q1, xmiddle = q2, xupper = q3, xmax = q3),
       stat = "identity",
-      outlier.shape = NA
+      outlier.shape = NA,
+      orientation = "y"
       ) +
-    geom_point(aes(y = mean), shape = 23, size = 3, fill = "white") +
-    scale_y_continuous(breaks = breaks_bw, labels = labels_bw) +
-    coord_flip(ylim = c(bw_scale_min, bw_scale_max)) +
+    geom_point(aes(x = mean), shape = 23, size = 3, fill = "white") +
+    scale_x_continuous(breaks = breaks_bw, labels = labels_bw) +
+    coord_cartesian(xlim = c(bw_scale_min, bw_scale_max)) +
     theme(
       legend.title = element_blank(),
       legend.position = "none",

@@ -57,6 +57,18 @@ test_that("a birth-weight median inside the reference mark's bin reads similar",
   expect_match(text, similar_template("birth_weight"), fixed = TRUE)
 })
 
+test_that("a birth-weight median on the upper edge of the reference mark's bin reads higher", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # The bin the reference median 2500 marks runs 2475 through 2524 g; 2525
+  # stands on the edge line, outside the bin, so the verdict says higher.
+  text <- interpret(list(q1 = 2450, q2 = 2525, q3 = 2600, mean = 2525, n = 30L),
+                    list(q1 = 2400, q2 = 2500, q3 = 2600, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_match(text, higher_template("birth_weight"), fixed = TRUE)
+  expect_false(grepl(similar_template("birth_weight"), text, fixed = TRUE))
+})
+
 test_that("a gestational-age median above the reference mark's week reads higher", {
   install_render_setup("Partner-Report", "none")
   setup_definition("Partner-Report", "interpret_distribution")
@@ -94,6 +106,98 @@ test_that("the spread comparison reads narrower and wider than the reference's",
                     "birth_weight")
   expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
                fixed = TRUE)
+})
+
+test_that("a spread difference of at most one bin gives no spread sentence", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # One bin (7 days here) is the most rounding moves the reference's range:
+  # a mark moves by at most half a bin when neoipcr rounds it, and the two
+  # marks bound the range. So a 3-day difference is within the reach of
+  # rounding and carries no verdict — neither on the exact reference range
+  # of 13 days nor on the same range as rounded, 7 days.
+  narrower <- trimws(sR$figure_interpretation$narrower_distribution)
+  wider <- trimws(sR$figure_interpretation$wider_distribution)
+  text <- interpret(list(q1 = 177, q2 = 182, q3 = 187, mean = 182, n = 30L),
+                    list(q1 = 175, q2 = 181, q3 = 188, mean = 181, n = 500L),
+                    "gestational_age")
+  expect_false(grepl(narrower, text, fixed = TRUE))
+  expect_false(grepl(wider, text, fixed = TRUE))
+  text <- interpret(list(q1 = 177, q2 = 182, q3 = 187, mean = 182, n = 30L),
+                    list(q1 = 178.5, q2 = 181.5, q3 = 185.5, mean = 181, n = 500L),
+                    "gestational_age")
+  expect_false(grepl(narrower, text, fixed = TRUE))
+  expect_false(grepl(wider, text, fixed = TRUE))
+})
+
+test_that("a spread difference beyond one bin on a zero range of one side still reads", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # A reference range of zero means both its marks fell into one bin, so
+  # its exact range is under one bin and a department range of 10 days is
+  # wider by more than the rounding can move. A department's own quartiles
+  # are never rounded, so its zero range is exact against a reference
+  # range of 200 g.
+  text <- interpret(list(q1 = 177, q2 = 182, q3 = 187, mean = 182, n = 30L),
+                    list(q1 = 178.5, q2 = 178.5, q3 = 178.5, mean = 181, n = 500L),
+                    "gestational_age")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+  text <- interpret(list(q1 = 2500, q2 = 2500, q3 = 2500, mean = 2500, n = 30L),
+                    list(q1 = 2400, q2 = 2500, q3 = 2600, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_match(text, trimws(sR$figure_interpretation$narrower_distribution),
+               fixed = TRUE)
+})
+
+test_that("two zero ranges give no spread sentence and the render goes on", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # Two ranges of zero differ by zero, below both thresholds: where both
+  # sides' marks stand at a single value, the verdict must stay silent and
+  # the interpretation keep going.
+  text <- interpret(list(q1 = 2500, q2 = 2500, q3 = 2500, mean = 2500, n = 30L),
+                    list(q1 = 2500, q2 = 2500, q3 = 2500, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
+})
+
+test_that("a spread difference beyond one bin and a fifth of the reference's reads each way", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # 24 days against 7 differ by 17, more than the week and more than a
+  # fifth of the reference's 7; 13 against 30 differ by the same 17, again
+  # beyond both the week and the fifth of the reference's 30.
+  text <- interpret(list(q1 = 170, q2 = 182, q3 = 194, mean = 182, n = 30L),
+                    list(q1 = 178.5, q2 = 181.5, q3 = 185.5, mean = 181, n = 500L),
+                    "gestational_age")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+  text <- interpret(list(q1 = 177, q2 = 182, q3 = 190, mean = 183, n = 30L),
+                    list(q1 = 166, q2 = 181, q3 = 196, mean = 181, n = 500L),
+                    "gestational_age")
+  expect_match(text, trimws(sR$figure_interpretation$narrower_distribution),
+               fixed = TRUE)
+})
+
+test_that("a spread difference beyond one bin but within a fifth of the reference's gives no spread sentence", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # Ranges 900 and 1000 differ by 100, beyond the bin of 50 — but five
+  # times the difference is 500, not beyond the reference's 1000, so the
+  # reference's share holds the verdict back and it stays silent. This is
+  # the case that turns on the second threshold alone: a rule comparing
+  # only against the bin would read narrower here.
+  text <- interpret(list(q1 = 2000, q2 = 2500, q3 = 2900, mean = 2500, n = 30L),
+                    list(q1 = 2000, q2 = 2500, q3 = 3000, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
 })
 
 test_that("the trimmed fixture's medians read outside the reference marks' bins", {

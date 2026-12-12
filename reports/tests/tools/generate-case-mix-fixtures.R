@@ -13,10 +13,9 @@
 # the benchmark's dataset_names slot among them; nothing mirrors the join by
 # hand. What is saved is the pipeline's return untouched, the render's whole
 # input with its classes, and the timestamp in its metadata's calculated field
-# moves the stored bytes at every regeneration. The reference figures carry the
-# same record values as an earlier generation did, with birth weight and
-# gestational age now sharing one reference dataset, which is how the pipeline
-# stores them.
+# moves the stored bytes at every regeneration. One reference dataset carries
+# both the birth-weight and the gestational-age figures, which is how the
+# pipeline stores them.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -39,9 +38,16 @@ test_dir <- dirname(tool_dir)
 reports_dir <- dirname(test_dir)
 
 neoipcr_src <- Sys.getenv("NEOIPC_SRC")
+if (nzchar(neoipcr_src)) {
+  # One canonical path: the guard below and the setwd() beside the load
+  # would otherwise resolve a relative NEOIPC_SRC twice, once from the
+  # starting directory and once from inside the checkout.
+  neoipcr_src <- normalizePath(neoipcr_src, mustWork = FALSE)
+}
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
-  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, checked out at the",
-       " commit named in reports/tests/fixtures/neoipcr-commit.")
+  rlang::abort(paste0("set NEOIPC_SRC to a neoipcr checkout with an R/ ",
+                     "directory, checked out at the commit named in ",
+                     "reports/tests/fixtures/neoipcr-commit."))
 }
 
 # The pointer file is the one name of the commit the fixtures stand at: a
@@ -52,14 +58,16 @@ require_fixture_commit(neoipcr_src,
                        file.path(test_dir, "fixtures", "neoipcr-commit"),
                        "reports/tests/fixtures")
 
-# pkgload::load_all(helpers = TRUE) has segfaulted under some R builds, so load
-# the package silently and source the fixture builders by hand. The working
-# directory stays inside the checkout until the process ends, as pkgload
-# resolves the package's paths against it.
+# The working directory stays inside the checkout until the process ends, as
+# pkgload resolves the package's paths against it. The load carries the
+# package's test helpers, which is where the fixture builders used below
+# live; load_all carries them by default. Hand-sourcing them beside
+# helpers = FALSE worked around a segfault of the carried helpers under some
+# older R builds; the segfault does not reproduce here, as regeneration
+# under R 4.6.2 with pkgload 1.5.3 shows.
 cat("Loading neoipcr from", neoipcr_src, "\n")
 setwd(neoipcr_src)
-suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE, helpers = FALSE))
-source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
+suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
 
 # One synthetic import: patient i carries birth weight bw[i] and completed
 # gestational days ga[i], enrols once in department dept[i], and shares the
@@ -194,36 +202,74 @@ report_figure("benchmark.ref_trimmed.gestational_age", bnch_trimmed$gestational_
 
 # Confirm the fixtures carry the states the tests render before writing, so an
 # engine change that moves them fails here rather than as a green test over
-# dead fixtures.
-stopifnot(
-  !is.null(own_ds$birth_weight_figure$frequency),
-  nrow(own_ds$birth_weight_figure$density) > 1L,
-  !is.null(own_ds$gestational_age_figure$frequency),
-  nrow(own_ds$gestational_age_figure$density) > 1L,
-  is.null(ref_bw$frequency),
-  nrow(ref_bw$density) > 1L,
-  min(ref_bw$density$birth_weight) > min(ref_bw$scale$min),
-  max(ref_bw$density$birth_weight) < max(ref_bw$scale$max),
-  is.null(ref_ga$frequency),
-  nrow(ref_ga$density) > 1L,
-  min(ref_ga$density$gestational_age) > min(ref_ga$scale$min),
-  max(ref_ga$density$gestational_age) < max(ref_ga$scale$max),
-  nrow(empty_bw$density) == 0L,
-  all(c("birth_weight", "density") %in% names(empty_bw$density)),
-  nrow(empty_ga$density) == 0L,
-  all(c("gestational_age", "density") %in% names(empty_ga$density)))
+# dead fixtures. The row counts use NROW: nrow() of a piece the engine stopped
+# storing is NULL, the comparison over it is length zero, and c() drops such a
+# named element silently, which would take the check away exactly when it is
+# needed.
+carried_states <- c(
+  "the department's birth-weight figure keeps its frequency table" =
+    !is.null(own_ds$birth_weight_figure$frequency),
+  "the department's birth-weight figure keeps a density curve" =
+    NROW(own_ds$birth_weight_figure$density) > 1L,
+  "the department's gestational-age figure keeps its frequency table" =
+    !is.null(own_ds$gestational_age_figure$frequency),
+  "the department's gestational-age figure keeps a density curve" =
+    NROW(own_ds$gestational_age_figure$density) > 1L,
+  "the trimmed reference's birth-weight figure stores no counts" =
+    is.null(ref_bw$frequency),
+  "the trimmed reference's birth-weight figure keeps a density curve" =
+    NROW(ref_bw$density) > 1L,
+  "the trimmed reference's birth-weight curve keeps its columns" =
+    all(c("birth_weight", "density") %in% names(ref_bw$density)),
+  "the trimmed birth-weight curve's lowest point stands above its scale's start" =
+    min(ref_bw$density$birth_weight) > min(ref_bw$scale$min),
+  "the trimmed birth-weight curve's highest point stands below its scale's end" =
+    max(ref_bw$density$birth_weight) < max(ref_bw$scale$max),
+  "the trimmed reference's gestational-age figure stores no counts" =
+    is.null(ref_ga$frequency),
+  "the trimmed reference's gestational-age figure keeps a density curve" =
+    NROW(ref_ga$density) > 1L,
+  "the trimmed reference's gestational-age curve keeps its columns" =
+    all(c("gestational_age", "density") %in% names(ref_ga$density)),
+  "the trimmed gestational-age curve's lowest point stands above its scale's start" =
+    min(ref_ga$density$gestational_age) > min(ref_ga$scale$min),
+  "the trimmed gestational-age curve's highest point stands below its scale's end" =
+    max(ref_ga$density$gestational_age) < max(ref_ga$scale$max),
+  "the curve-less reference's birth-weight figure stores no curve" =
+    NROW(empty_bw$density) == 0L,
+  "the curve-less reference's birth-weight density piece keeps its columns" =
+    all(c("birth_weight", "density") %in% names(empty_bw$density)),
+  "the curve-less reference's gestational-age figure stores no curve" =
+    NROW(empty_ga$density) == 0L,
+  "the curve-less reference's gestational-age density piece keeps its columns" =
+    all(c("gestational_age", "density") %in% names(empty_ga$density)))
+lost_states <- names(carried_states)[!carried_states]
+if (length(lost_states) > 0L) {
+  rlang::abort(c("the calculated fixtures lost a state the tests render:",
+                 lost_states))
+}
 # The join's own shape, which the figure tests read by name: both datasets
 # named, each piece carrying the dataset column, the reference contributing no
 # counts-per-bin rows because it stores none, and the department's marks first.
 for (bnch in list(bnch_trimmed, bnch_empty)) {
-  stopifnot(
-    identical(bnch$dataset_names, c("own", "ref")),
-    identical(as.character(bnch$birth_weight_figure$density$dataset[1]), "own"),
-    identical(as.character(bnch$birth_weight_figure$location_parameters$dataset),
-              c("own", "ref")),
-    identical(as.character(unique(bnch$birth_weight_figure$frequency$dataset)),
-              "own"),
-    "dataset" %in% names(bnch$gestational_age_figure$scale))
+  join_shapes <- c(
+    "both datasets are named" =
+      identical(bnch$dataset_names, c("own", "ref")),
+    "the birth-weight density names its dataset on its first row" =
+      identical(as.character(bnch$birth_weight_figure$density$dataset[1]), "own"),
+    "the birth-weight marks carry the department's row, then the reference's" =
+      identical(as.character(bnch$birth_weight_figure$location_parameters$dataset),
+                c("own", "ref")),
+    "the birth-weight frequency holds the department's rows alone" =
+      identical(as.character(unique(bnch$birth_weight_figure$frequency$dataset)),
+                "own"),
+    "the gestational-age scale carries the dataset column" =
+      "dataset" %in% names(bnch$gestational_age_figure$scale))
+  lost_shapes <- names(join_shapes)[!join_shapes]
+  if (length(lost_shapes) > 0L) {
+    rlang::abort(c("the benchmark join lost a shape the figure tests read:",
+                   lost_shapes))
+  }
 }
 
 fixtures <- list(
