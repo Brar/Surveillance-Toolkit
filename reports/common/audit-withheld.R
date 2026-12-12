@@ -23,14 +23,15 @@
 # in a twin that holds the coordinate is refused, since no subtraction of
 # printed figures reproduces a quotient exactly. An identity that matched no
 # withheld coordinate of the run is warned, so a silent inert identity is
-# indistinguishable from none. Separately, the scan lists a withheld figure
+# never mistaken for none. Separately, the scan lists a withheld figure
 # equal to another edition's figure at the same coordinate under its own
 # status, since that coincidence is what a rest of zero silently turns into an
 # exact recovery; the scan matches piece by piece and bin by bin, so a figure
 # of another piece never answers for the withheld one.
 #
 # The index, the coverage rule and the blankable columns follow neoipcr's
-# withholding: the index columns `cell`, `table`, `part`, `key_column` and
+# withholding at commit dce4e0b — this file says "the pin" for that commit
+# throughout: the index columns `cell`, `table`, `part`, `key_column` and
 # `key_value`, one row per key column of a keyed cell; an index that lost a
 # coordinate is refused wherever the engine's own reader refuses it, at the
 # sites that enumerate the cells or run the audit, while coverage keeps the
@@ -297,12 +298,19 @@ audit_column_measures <- function(column) {
 }
 
 # The values a case-mix figure slot `slot` holds at (`part`, `keys`), bin by
-# bin: a data frame with columns `piece`, `measure`, `row`, `value`,
-# `is_number` and `numeric_value`, one row per held bin row and blankable
-# column; the `row` is the kept axis column's value of an axis piece and empty
-# otherwise. The attribute `figure_unmatched` is `TRUE` when no part the
+# bin: a data frame with columns `piece`, `measure`, `row`, `key_row`,
+# `value`, `is_number` and `numeric_value`, one row per held bin row and
+# blankable column; the `row` is the kept axis column's value of an axis
+# piece and empty otherwise, and the `key_row` states that bin as a key
+# coordinate text (`birth_weight_cat=1000`) or, where the row is placed by no
+# key, is empty. The attribute `figure_unmatched` is `TRUE` when no part the
 # coordinate names is held with a matching bin row — the mark's coordinate is
-# not in this dataset.
+# not in this dataset. One exception is the frequency piece: the engine's own
+# piece counts the infants per bin (`group_by(birth_weight_cat) |>
+# summarise(n = n())`, R/calc-tables.R:35-40 and :89-94 at the pin), so a bin
+# without infants leaves no row at all, and a reader of the figure takes the
+# absent bar as 0 — a coordinate keyed to a bin no frequency row holds reads
+# as a count of 0 rather than as nothing.
 audit_figure_cell_values <- function(slot, part, keys, layout_columns,
                                      figure_axis_pieces) {
   pieces <- if (part == "") names(slot) else part
@@ -315,19 +323,50 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
                                        layout_columns = layout_columns,
                                        piece = piece_name,
                                        figure_axis_pieces = figure_axis_pieces)
+    # The terms run in this order on purpose: a piece of no columns has no
+    # first name to compare, and only a frequency piece with its count column
+    # can hold a bin whose row is merely absent.
+    if (!any(rows) && length(keys) == 1L && piece_name == "frequency" &&
+        "n" %in% names(piece) && identical(names(keys), names(piece)[[1]])) {
+      # The engine's frequency piece counts the infants per bin
+      # (`group_by(birth_weight_cat) |> summarise(n = n())`,
+      # R/calc-tables.R:35-40 and :89-94 at the pin), so a bin without
+      # infants leaves no row; the reader of the figure takes the absent bar
+      # as 0, and the audit reads this coordinate as exactly that.
+      parts[[length(parts) + 1L]] <- data.frame(
+        piece = piece_name, measure = "n",
+        row = unname(keys)[[1]], key_row = audit_keys_text(keys),
+        value = "0", is_number = TRUE, numeric_value = 0,
+        stringsAsFactors = FALSE)
+      unmatched <- FALSE
+      next
+    }
     if (!any(rows) || length(columns) == 0L) {
       next
     }
     unmatched <- FALSE
     selected <- piece[rows, , drop = FALSE]
     axis <- piece_name %in% figure_axis_pieces && ncol(piece) > 0L
-    row_text <- if (axis) as.character(selected[[1]]) else rep("", nrow(selected))
+    row_text <- if (axis) {
+      # The same `<NA>`/`NA` distinction the key text draws, so an unrecorded
+      # bin label and the label stored as that text cannot answer for each
+      # other in the credit or the printed-equal comparison.
+      ifelse(is.na(selected[[1]]), "<NA>", as.character(selected[[1]]))
+    } else {
+      rep("", nrow(selected))
+    }
+    key_row <- if (axis) {
+      paste0(names(piece)[[1]], "=", row_text)
+    } else {
+      rep("", nrow(selected))
+    }
     for (column in columns) {
       measures <- audit_column_measures(selected[[column]])
       parts[[length(parts) + 1L]] <- data.frame(
         piece = piece_name,
         measure = column,
         row = row_text,
+        key_row = key_row,
         value = as.character(selected[[column]]),
         is_number = measures$is_number,
         numeric_value = measures$numeric_value,
@@ -336,7 +375,8 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
   }
   values <- if (length(parts) == 0L) {
     data.frame(piece = character(), measure = character(),
-               row = character(), value = character(),
+               row = character(), key_row = character(),
+               value = character(),
                is_number = logical(), numeric_value = numeric(),
                stringsAsFactors = FALSE)
   } else {
@@ -350,12 +390,13 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
 
 # The values the coordinate (`table`, `part`, `keys`) holds in `ds`, with
 # their measures and, for a keyed row, the row's own key text: a data frame of
-# columns `piece`, `measure`, `row`, `value`, `is_number` and `numeric_value`
-# for a table slot (the rows the keys name, the blankable columns of the
-# part; `piece` empty), the same shape per held bin for a case-mix figure
-# (see `audit_figure_cell_values()`), a named-list slot giving one value per
-# named part, and a scalar giving its one value. `NULL` when the slot, row or
-# column is absent.
+# columns `piece`, `measure`, `row`, `key_row`, `value`, `is_number` and
+# `numeric_value` for a table slot (the rows the keys name, the blankable
+# columns of the part; `piece` empty, `key_row` the row's key coordinate text
+# or empty where the slot places its rows by no key), the same shape per held
+# bin for a case-mix figure (see `audit_figure_cell_values()`), a named-list
+# slot giving one value per named part, and a scalar giving its one value.
+# `NULL` when the slot, row or column is absent.
 audit_cell_values <- function(ds, table, part, keys,
                               slot_keys, layout_columns,
                               figure_axis_pieces) {
@@ -369,6 +410,12 @@ audit_cell_values <- function(ds, table, part, keys,
   }
   if (is.data.frame(slot)) {
     if (length(keys) > 0L && !all(names(keys) %in% names(slot))) {
+      return(NULL)
+    }
+    if (!all(audit_slot_key(table, slot_keys) %in% names(slot))) {
+      # A slot stored without the column the declarations name as its key
+      # holds no row that could be located by key; the audit reads such a
+      # coordinate as it reads one on a slot the twin does not hold.
       return(NULL)
     }
     rows <- audit_row_match(slot, keys)
@@ -388,6 +435,7 @@ audit_cell_values <- function(ds, table, part, keys,
         piece = NA_character_,
         measure = column,
         row = row_keys,
+        key_row = row_keys,
         value = as.character(selected[[column]]),
         is_number = measures$is_number,
         numeric_value = measures$numeric_value,
@@ -408,7 +456,7 @@ audit_cell_values <- function(ds, table, part, keys,
       return(NULL)
     }
     data.frame(piece = rep(NA_character_, length(parts)), measure = parts,
-               row = "",
+               row = "", key_row = "",
                value = vapply(values, as.character, character(1)),
                is_number = TRUE,
                numeric_value = vapply(values, as.numeric, numeric(1)),
@@ -418,6 +466,7 @@ audit_cell_values <- function(ds, table, part, keys,
       return(NULL)
     }
     data.frame(piece = NA_character_, measure = table, row = "",
+               key_row = "",
                value = as.character(slot),
                is_number = TRUE, numeric_value = as.numeric(slot),
                stringsAsFactors = FALSE)
@@ -443,8 +492,15 @@ audit_keys_text <- function(keys) {
   if (length(keys) == 0L) {
     return("")
   }
+  # A coordinate's keys are read as a set, as the engine's own matcher does,
+  # so the text must not depend on the order a reader or the declarations
+  # enumerate them in — both sides of every comparison come through here.
+  keys <- keys[order(names(keys))]
+  # `<NA>` names an unrecorded key and `NA` the key stored as that text:
+  # stored data can hold both, and the credit comparison reads rows by this
+  # text, so the two must not render alike.
   paste0(names(keys), "=",
-         vapply(unname(keys), function(k) if (is.na(k)) "NA" else
+         vapply(unname(keys), function(k) if (is.na(k)) "<NA>" else
                 as.character(k), character(1)),
          collapse = ",")
 }
@@ -553,7 +609,8 @@ audit_abort_twin_mismatch <- function(edition, mismatches) {
 # indistinguishable from a satisfied one.
 audit_check_identity_editions <- function(editions, identities) {
   needed <- unique(unlist(lapply(identities, function(identity) {
-    c(identity$total$edition,
+    c(identity$target$edition,
+      identity$total$edition,
       vapply(identity$components, function(component) component$edition,
              character(1)))
   })))
@@ -663,9 +720,12 @@ audit_coordinate_spec_problem <- function(spec) {
 }
 
 # Refuse an identity that cannot name a figure: a name to report it by, a
-# table for each coordinate, a part and character keys that locate one, and an
-# edition for everything but the target. The identities are the reader's
-# arithmetic as written down; one that cannot name its figure checks nothing.
+# table for each coordinate, a part and character keys that locate one, and
+# an edition for every coordinate — the target's own edition above all, since
+# a subtraction over printed figures belongs to one edition and must never be
+# weighed against another edition's withheld cell. The identities are the
+# reader's arithmetic as written down; one that cannot name its figure
+# checks nothing.
 audit_validate_identities <- function(identities) {
   refuse <- function(identity, why) {
     name <- if (is.character(identity$name) &&
@@ -705,7 +765,8 @@ audit_validate_identities <- function(identities) {
                                  problem))
       }
     }
-    for (spec in c(list(identity$total), identity$components)) {
+    for (spec in c(list(identity$target), list(identity$total),
+                   identity$components)) {
       if (!is.character(spec$edition) || length(spec$edition) != 1L ||
           is.na(spec$edition) || !nzchar(spec$edition)) {
         refuse(identity, "a read names no edition")
@@ -720,60 +781,58 @@ audit_validate_identities <- function(identities) {
 
 # Refuse an identity whose target is no figure the audit can compare: one
 # that holds a non-integer (no subtraction of printed figures reproduces a
-# quotient exactly), or that names no row or several rows in a twin that
-# holds the coordinate. The target is read from every edition's twin that
-# holds the coordinate, not only the first: an identity is one equation, and
-# a figure that is an integer in one edition and a quotient in another is a
-# quotient.
+# quotient exactly), or that names no row or several rows in the twin of the
+# edition it names. The twin checked is that edition's own: an identity is
+# one equation about one edition, and the target row its sum recovers is the
+# withheld cell of the edition named — another edition's twin has no say over
+# whether the equation is well formed.
 audit_check_identity_targets <- function(editions, identities, slot_keys,
                                          layout_columns,
                                          figure_axis_pieces) {
   for (identity in identities) {
-    for (edition in editions) {
-      if (is.null(edition$twin) || is.null(edition$twin[[identity$target$table]])) {
-        next
-      }
-      values <- audit_cell_values(
-        edition$twin, identity$target$table, identity$target$part,
-        identity$target$keys, slot_keys, layout_columns,
-        figure_axis_pieces)
-      coordinate <- audit_coordinate_text(identity$target$table,
-                                          identity$target$part,
-                                          identity$target$keys)
-      if (is.null(values) || nrow(values) == 0L ||
-          isTRUE(attr(values, "figure_unmatched"))) {
-        rlang::abort(
-          sprintf(paste0("identity '%s' targets %s, which no row of %s's ",
-                         "twin holds"),
-                  identity$name, coordinate, edition$name),
-          class = c("audit_identity_target_no_row", "audit_identity_target"))
-      }
-      if (nrow(values) > 1L) {
-        rlang::abort(
-          sprintf(paste0("identity '%s' targets %s, which names %d figures ",
-                         "of %s's twin; a target names the one figure the ",
-                         "sum recovers"),
-                  identity$name, coordinate, nrow(values), edition$name),
-          class = c("audit_identity_target_multiple",
-                    "audit_identity_target"))
-      }
-      if (!isTRUE(values$is_number[[1]])) {
-        rlang::abort(
-          sprintf(paste0("identity '%s' targets a non-integer figure at %s; ",
-                         "the audit recovers integer counts only"),
-                  identity$name, coordinate),
-          class = "audit_identity_target_not_integer")
-      }
-      if (is.na(values$numeric_value[[1]])) {
-        next
-      }
-      if (values$numeric_value[[1]] %% 1 != 0) {
-        rlang::abort(
-          sprintf(paste0("identity '%s' targets a non-integer figure at %s; ",
-                         "the audit recovers integer counts only"),
-                  identity$name, coordinate),
-          class = "audit_identity_target_not_integer")
-      }
+    edition <- editions[[identity$target$edition]]
+    if (is.null(edition) || is.null(edition$twin) ||
+        is.null(edition$twin[[identity$target$table]])) {
+      next
+    }
+    values <- audit_cell_values(
+      edition$twin, identity$target$table, identity$target$part,
+      identity$target$keys, slot_keys, layout_columns,
+      figure_axis_pieces)
+    coordinate <- audit_coordinate_text(identity$target$table,
+                                        identity$target$part,
+                                        identity$target$keys)
+    if (is.null(values) || nrow(values) == 0L ||
+        isTRUE(attr(values, "figure_unmatched"))) {
+      rlang::abort(
+        sprintf(paste0("identity '%s' targets %s, which no row of %s's ",
+                       "twin holds"),
+                identity$name, coordinate, edition$name),
+        class = c("audit_identity_target_no_row", "audit_identity_target"))
+    }
+    if (nrow(values) > 1L) {
+      rlang::abort(
+        sprintf(paste0("identity '%s' targets %s, which names %d figures ",
+                       "of %s's twin; a target names the one figure the ",
+                       "sum recovers"),
+                identity$name, coordinate, nrow(values), edition$name),
+        class = c("audit_identity_target_multiple",
+                  "audit_identity_target"))
+    }
+    if (!isTRUE(values$is_number[[1]])) {
+      rlang::abort(
+        sprintf(paste0("identity '%s' targets a non-integer figure at %s; ",
+                       "the audit recovers integer counts only"),
+                identity$name, coordinate),
+        class = "audit_identity_target_not_integer")
+    }
+    if (!is.na(values$numeric_value[[1]]) &&
+        values$numeric_value[[1]] %% 1 != 0) {
+      rlang::abort(
+        sprintf(paste0("identity '%s' targets a non-integer figure at %s; ",
+                       "the audit recovers integer counts only"),
+                identity$name, coordinate),
+        class = "audit_identity_target_not_integer")
     }
   }
   invisible(NULL)
@@ -840,8 +899,7 @@ audit_identity_value <- function(identity, editions,
 
 # A short text naming the printed figures an identity ran on, for the
 # findings' `given_by` column.
-audit_identity_text <- function(identity, editions,
-                                slot_keys, layout_columns) {
+audit_identity_text <- function(identity) {
   parts <- c(
     sprintf("%s: %s", identity$total$edition,
             audit_coordinate_text(identity$total$table,
@@ -854,29 +912,29 @@ audit_identity_text <- function(identity, editions,
   paste(parts, collapse = " - ")
 }
 
-# The findings of one rehearsal run.
-#
-# @param editions A named list, one element per edition, each with fields
-#   `name`, `published` (the dataset with withholding applied), `twin` (the
-#   unwithheld dataset, which may be `NULL`), and `index` (the published
-#   dataset's withheld index).
-# @param identities The declared sum identities (see the entry's header).
-# @param slot_keys The key columns per slot; `audit_engine_declarations()`
-#   resolves them from the installed neoipcr.
-# @param layout_columns The columns a withheld row keeps.
-# @param figure_axis_pieces The figure pieces whose first column is the kept
-#   axis, as the engine declares them.
-# @param printed_equal Whether the printed-equal scan runs.
-# @returns A data frame with one row per withheld measure: `edition`, `cell`
-#   (the withheld index's own identifier), `table`, `part`, `coordinate`,
-#   `measure`, `piece`, `row`, `true_value`, `status` (`recovered`,
-#   `printed-equal`, `not-given-back`, `no-unwithheld-twin` or
-#   `figure-not-in-twin`), `identity`, `candidate` and `given_by`. An edition
-#   whose index lost a coordinate, or whose twin does not match its published
-#   dataset, aborts (with the class `audit_malformed_index` or
-#   `audit_twin_mismatch`) before any edition's figures are read. An identity
-#   that matched no withheld coordinate of the run is warned with the class
-#   `audit_identity_unused`.
+#' The findings of one rehearsal run.
+#'
+#' @param editions A named list, one element per edition, each with fields
+#'   `name`, `published` (the dataset with withholding applied), `twin` (the
+#'   unwithheld dataset, which may be `NULL`), and `index` (the published
+#'   dataset's withheld index).
+#' @param identities The declared sum identities (see the entry's header).
+#' @param slot_keys The key columns per slot; `audit_engine_declarations()`
+#'   resolves them from the installed neoipcr.
+#' @param layout_columns The columns a withheld row keeps.
+#' @param figure_axis_pieces The figure pieces whose first column is the kept
+#'   axis, as the engine declares them.
+#' @param printed_equal Whether the printed-equal scan runs.
+#' @return A data frame with one row per withheld measure: `edition`, `cell`
+#'   (the withheld index's own identifier), `table`, `part`, `coordinate`,
+#'   `measure`, `piece`, `row`, `true_value`, `status` (`recovered`,
+#'   `printed-equal`, `not-given-back`, `no-unwithheld-twin` or
+#'   `figure-not-in-twin`), `identity`, `candidate` and `given_by`. An edition
+#'   whose index lost a coordinate, or whose twin does not match its published
+#'   dataset, aborts (with the class `audit_malformed_index` or
+#'   `audit_twin_mismatch`) before any edition's figures are read. An identity
+#'   that matched no withheld coordinate of the run is warned with the class
+#'   `audit_identity_unused`.
 audit_recoveries <- function(editions, identities, slot_keys,
                              layout_columns, figure_axis_pieces,
                              printed_equal = TRUE) {
@@ -934,18 +992,45 @@ audit_recoveries <- function(editions, identities, slot_keys,
         identity_name <- NA_character_
         candidate <- NA_real_
         given_by <- NA_character_
-        # An identity reaches this measure when the mark covers the identity's
-        # target coordinate and the identity stands for this measure: either
-        # its target names no part (so every measure under the target), or it
-        # names exactly the measure this row holds, or — for a figure bin — the
-        # piece this row's bin stands in.
+        # An identity reaches this measure when it stands for this edition —
+        # the edition its target names, so another edition's withheld cell is
+        # never credited to it — when its target names this very row by key
+        # (a keyless mark covers its slot's every row, but an identity still
+        # stands for the one row its target reads), when the mark covers the
+        # identity's target coordinate, and when the identity stands for this
+        # measure: either its target names no part (so every measure under
+        # the target), or it names exactly the measure this row holds, or —
+        # for a figure bin — the piece this row's bin stands in. A scalar
+        # slot's two part spellings, `""` and `"n"`, name the one figure the
+        # engine's `withhold_cells()` accepts for it (R/calc-api.R:1608-1618
+        # at the pin), so the coverage question asks both where the slot is a
+        # scalar; the engine's own matcher, mirrored by `audit_index_covers`,
+        # keeps telling them apart. An identity may name either spelling for
+        # a scalar's cell — and no other part: a third name stands for no
+        # figure of the slot, and such an identity stays unused.
+        scalar_slot <- is.numeric(edition$twin[[cell$table]]) &&
+          length(edition$twin[[cell$table]]) == 1L
         matched_here <- identities[vapply(identities, function(identity) {
-          audit_index_covers(
-            audit_mark_index(cell), identity$target$table,
-            identity$target$part, identity$target$keys) &&
+          identical(identity$target$edition, edition$name) &&
+            truths$key_row[[row_number]] ==
+              audit_keys_text(identity$target$keys) &&
+            (if (scalar_slot) {
+               identity$target$part %in% c("", "n") &&
+                 (audit_index_covers(
+                    audit_mark_index(cell), identity$target$table, "",
+                    identity$target$keys) ||
+                    audit_index_covers(
+                      audit_mark_index(cell), identity$target$table, "n",
+                      identity$target$keys))
+             } else {
+               audit_index_covers(
+                 audit_mark_index(cell), identity$target$table,
+                 identity$target$part, identity$target$keys)
+             }) &&
             audit_identity_for_measure(
               identity, truths$measure[[row_number]],
-              truths$piece[[row_number]])
+              truths$piece[[row_number]],
+              part = if (scalar_slot) "" else identity$target$part)
         }, logical(1))]
         matched <- c(matched, vapply(matched_here, function(identity) {
           identity$name
@@ -965,8 +1050,7 @@ audit_recoveries <- function(editions, identities, slot_keys,
             status <- "recovered"
             identity_name <- identity$name
             candidate <- value
-            given_by <- audit_identity_text(identity, editions,
-                                            slot_keys, layout_columns)
+            given_by <- audit_identity_text(identity)
             break
           }
         }
@@ -1024,10 +1108,14 @@ audit_mark_index <- function(cell) {
 # Whether an identity stands for the figure piece's bin measure: its target
 # names no part (then every measure and piece under the target), exactly this
 # measure, or — for a case-mix bin — exactly the piece this row stands in.
+# `part` overrides the target's own spelling where the caller has settled it
+# — a scalar slot's part, for which the engine writes either `""` or `"n"`
+# for the one figure.
 audit_identity_for_measure <- function(identity, measure,
-                                       piece = NA_character_) {
-  identity$target$part == "" || identity$target$part == measure ||
-    (!is.na(piece) && identity$target$part == piece)
+                                       piece = NA_character_,
+                                       part = identity$target$part) {
+  part == "" || part == measure ||
+    (!is.na(piece) && part == piece)
 }
 
 audit_finding_row <- function(edition, cell, piece, measure, row,
@@ -1090,39 +1178,54 @@ audit_printed_equal_against <- function(editions, edition, cell, piece,
             printed$numeric_value == true_value)) {
       given_part <- if (cell$part != "") cell$part else
         (if (!is.na(piece)) piece else "")
-      return(sprintf("%s: %s", other$name,
-                     audit_coordinate_text(cell$table, given_part,
-                                           cell$keys)))
+      coordinate <- audit_coordinate_text(cell$table, given_part, cell$keys)
+      # A keyless mark spans its slot's rows, and the engine records a
+      # figure mark keyless; the citation then names the matched row by its
+      # key, so it still points at the one printed figure.
+      matched <- which(here & !is.na(printed$numeric_value) &
+                       printed$numeric_value == true_value)[[1]]
+      row_key <- printed$key_row[[matched]]
+      if (length(cell$keys) == 0L && !is.na(row_key) && row_key != "") {
+        coordinate <- paste0(coordinate, "[", row_key, "]")
+      }
+      return(sprintf("%s: %s", other$name, coordinate))
     }
   }
   NA_character_
 }
 
-# Counts of each status per edition, the numbers the rehearsal record cites.
-audit_summary <- function(findings) {
-  if (nrow(findings) == 0L) {
-    return(data.frame(edition = character(), status = character(),
-                      count = integer(), stringsAsFactors = FALSE))
-  }
-  grouped <- aggregate(list(count = findings$cell),
-                       list(edition = findings$edition,
-                            status = findings$status),
-                       FUN = length)
-  rownames(grouped) <- NULL
-  grouped
-}
-
-# The findings as a CSV written LF, UTF-8 without a byte-order mark.
+# The findings as a CSV written LF, UTF-8 without a byte-order mark. Each
+# column is formatted on its own: a numeric column goes out at 17 significant
+# digits, the fewest that reproduce an R double exactly, so a value the
+# rehearsal reads back equals what the audit computed. Row-wise formatting
+# would first coerce the row to one common text with the shared
+# 7-significant-digit default, which silently rounds the computed figures.
 audit_write_csv <- function(findings, path) {
   escape <- function(value) {
     value <- ifelse(is.na(value), "", as.character(value))
     ifelse(grepl("[,\"\n]", value),
            paste0("\"", gsub("\"", "\"\"", value), "\""), value)
   }
+  format_column <- function(column) {
+    if (is.numeric(column)) {
+      # 17 significant digits are the fewest that always reproduce an R
+      # double; the shortest text would round a value like 0.1 + 0.2 to
+      # "0.3", which parses back as a different double.
+      vapply(column, function(value) {
+        if (is.na(value)) "" else sprintf("%.17g", value)
+      }, character(1))
+    } else {
+      escape(column)
+    }
+  }
+  columns <- lapply(findings, format_column)
   header <- paste(colnames(findings), collapse = ",")
-  rows <- apply(findings, 1, function(r) paste(vapply(
-    r, escape, character(1)), collapse = ","))
-  audit_write_lines_lf(c(header, as.character(rows)), path)
+  rows <- vapply(seq_len(nrow(findings)), function(row_number) {
+    paste(vapply(columns, function(column) column[[row_number]],
+                 character(1)),
+          collapse = ",")
+  }, character(1))
+  audit_write_lines_lf(c(header, unname(rows)), path)
 }
 
 audit_write_lines_lf <- function(lines, path) {

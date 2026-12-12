@@ -5,13 +5,16 @@
 # not skipped: without it no run answers these pins against the engine, the
 # restatements go unvouched, and a skipped file reads green — exactly while the
 # drift these pins exist to catch would stand unchecked. The CI reports-test
-# step installs neoipcr at the pinned commit, and a local run puts a library
-# carrying that install on the path (R_LIBS, or .libPaths() in the runner
-# script), so the guard below holds the whole file and stands answered wherever
-# the suite runs.
+# step installs the neoipcr the fixtures' pointer names, and a local run puts
+# a library carrying that install on the path (R_LIBS, or .libPaths() in the
+# runner script), so the guard below holds the whole file and stands answered
+# wherever the suite runs.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to answer the audit's withheld-machinery pins; the CI reports-test step installs the pinned engine")
+  rlang::abort(paste0("neoipcr is required to answer the audit's ",
+                      "withheld-machinery pins; the CI reports-test step ",
+                      "installs the pinned engine"),
+               class = "audit_pin_engine_missing")
 }
 
 audit_common <- "../../common"
@@ -26,10 +29,12 @@ source(file.path(audit_common, "audit-withheld.R"), local = TRUE)
 # from its own rule, not the one these pins restate, and vouches nothing; the
 # run must fail rather than read green on a skip.
 audit_require_pinned_version <- function() {
-  if (!identical(packageVersion("neoipcr"), package_version("0.0.0.9008"))) {
-    stop(paste0("the audit's pins restate the withheld machinery at neoipcr ",
-                "0.0.0.9008; the installed engine is ",
-                packageVersion("neoipcr")))
+  if (!identical(utils::packageVersion("neoipcr"),
+                 package_version("0.0.0.9008"))) {
+    rlang::abort(paste0("the audit's pins restate the withheld machinery at ",
+                        "neoipcr 0.0.0.9008; the installed engine is ",
+                        utils::packageVersion("neoipcr")),
+                 class = "audit_pin_engine_version")
   }
 }
 
@@ -134,7 +139,7 @@ test_that("the engine carries the declarations the audit's pins restate", {
 
 test_that("the audit's coverage answers the shared case table as the engine does", {
   audit_require_pinned_version()
-  matcher <- getFromNamespace("withheld_is_withheld", "neoipcr")
+  matcher <- utils::getFromNamespace("withheld_is_withheld", "neoipcr")
   for (case in audit_pin_coverage_cases()) {
     expect_equal(
       audit_index_covers(case$index, case$table, case$part, case$keys),
@@ -145,7 +150,7 @@ test_that("the audit's coverage answers the shared case table as the engine does
 
 test_that("the audit's row matcher names the rows the engine's names", {
   audit_require_pinned_version()
-  engine_match <- getFromNamespace(".withheld_row_matches", "neoipcr")
+  engine_match <- utils::getFromNamespace(".withheld_row_matches", "neoipcr")
   slot <- data.frame(
     inf_type = c("bsi", "si", NA_character_),
     q1 = c(17L, 3L, 5L),
@@ -166,7 +171,7 @@ test_that("the audit's row matcher names the rows the engine's names", {
 
 test_that("the audit's signature encodes each pair as the engine's does", {
   audit_require_pinned_version()
-  engine_signature <- getFromNamespace(".withheld_signature", "neoipcr")
+  engine_signature <- utils::getFromNamespace(".withheld_signature", "neoipcr")
   pairs <- list(
     list(columns = character(), values = character()),
     list(columns = "inf_type", values = "bsi"),
@@ -187,7 +192,8 @@ test_that("the audit's signature encodes each pair as the engine's does", {
 
 test_that("the audit's blankable rule blanks what the engine's blanks", {
   audit_require_pinned_version()
-  engine_blankable <- getFromNamespace(".withheld_blankable_columns", "neoipcr")
+  engine_blankable <- utils::getFromNamespace(".withheld_blankable_columns", "neoipcr")
+  engine_slot_keys <- utils::getFromNamespace(".withheld_key_columns", "neoipcr")
   slot <- data.frame(
     inf_type = "bsi", display_name = "Bloodstream infection",
     total = 17L, pooled_mean = 5L, flag = TRUE, note = "x",
@@ -199,20 +205,20 @@ test_that("the audit's blankable rule blanks what the engine's blanks", {
   cases <- list(
     list(what = "whole row", slot = slot, part = "", piece = NA_character_,
          table = "n_infections",
-         audit = audit_blankable_columns(
-           slot, "", audit_fx_engine_slot_keys$n_infections,
-           audit_engine_declarations()$layout_columns),
-         engine = engine_blankable(slot, "", "", "n_infections")),
+          audit = audit_blankable_columns(
+            slot, "", engine_slot_keys$n_infections,
+            audit_engine_declarations()$layout_columns),
+          engine = engine_blankable(slot, "", "", "n_infections")),
     list(what = "part", slot = slot, part = "total", piece = NA_character_,
          table = "n_infections",
-         audit = audit_blankable_columns(
-           slot, "total", audit_fx_engine_slot_keys$n_infections,
+          audit = audit_blankable_columns(
+            slot, "total", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
          engine = engine_blankable(slot, "total", "", "n_infections")),
     list(what = "part naming a key column", slot = slot, part = "inf_type",
          piece = NA_character_, table = "n_infections",
-         audit = audit_blankable_columns(
-           slot, "inf_type", audit_fx_engine_slot_keys$n_infections,
+          audit = audit_blankable_columns(
+            slot, "inf_type", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
          engine = engine_blankable(slot, "inf_type", "", "n_infections")),
     list(what = "axis piece", slot = piece, part = "", piece = "density",
@@ -240,7 +246,7 @@ test_that("the audit's blankable rule blanks what the engine's blanks", {
 
 test_that("the audit refuses the indexes the engine refuses, and only those", {
   audit_require_pinned_version()
-  engine_cells <- getFromNamespace(".withheld_index_cells", "neoipcr")
+  engine_cells <- utils::getFromNamespace(".withheld_index_cells", "neoipcr")
   valid <- audit_fx_index(
     audit_fx_mark("n_infections", "total", c(inf_type = "bsi")))
   wrong_names <- valid
@@ -269,7 +275,7 @@ test_that("the audit refuses the indexes the engine refuses, and only those", {
   # arrives as the `NA` of the character index column, a factor as its
   # labels, and a nameless or otherwise non-character key is refused. The
   # audit's gates mirror the same readings and refusals.
-  engine_keys <- getFromNamespace(".withheld_keys", "neoipcr")
+  engine_keys <- utils::getFromNamespace(".withheld_keys", "neoipcr")
   expect_identical(engine_keys(c(inf_type = NA)), c(inf_type = NA_character_))
   expect_identical(engine_keys(c(inf_type = factor("bsi"))),
                    c(inf_type = "bsi"))

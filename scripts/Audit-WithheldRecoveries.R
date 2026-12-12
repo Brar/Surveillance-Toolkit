@@ -11,10 +11,13 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 # give back exactly: first through the declared sum identities, whose every
 # component must stand printed, and then — under its own status — through the
 # coincidence of standing equal to another edition's figure at the same
-# coordinate. Case-mix figures are compared bin by bin. A twin that does not
-# match its published dataset aborts its edition rather than have its figures
-# read as the edition's true values. Recoveries are the principal
-# investigator's decision; the audit only reports them.
+# coordinate. Case-mix figures are compared bin by bin. An edition whose
+# files cannot be read, whose published file holds a malformed withheld
+# index, or whose twin does not match its published dataset, is reported
+# unusable — by name and file, with what the reading refused — and dropped, rather than have its figures read
+# as true values or the refusal end the run: the other editions keep their
+# findings, and a run with an unusable edition ends non-zero. Recoveries are
+# the principal investigator's decision; the audit only reports them.
 
 print_usage <- function() {
   cat(
@@ -31,9 +34,13 @@ print_usage <- function() {
     "      first comma after the name separates the published path from\n",
     "      the twin path, so a published path carries no comma; a twin\n",
     "      path keeps any it holds. An edition without a twin is\n",
-    "      reported as no-unwithheld-twin wherever it withholds. A twin\n",
-    "      that does not match its published dataset aborts the audit of\n",
-    "      that edition, naming the mismatches.\n",
+    "      reported as no-unwithheld-twin wherever it withholds. A\n",
+    "      published file or twin that cannot be read, a twin that does\n",
+    "      not match its published dataset, or a published file whose\n",
+    "      withheld index is malformed, reports that edition as\n",
+    "      unusable, naming the edition, the file and what was refused;\n",
+    "      the other editions are audited as before and the run ends\n",
+    "      with a non-zero status.\n",
     "  --identities <file.R>\n",
     "      An R file assigning `audit_identities`, the declared sum\n",
     "      identities (see the repository's example identity file). An\n",
@@ -91,20 +98,36 @@ declarations <- audit_engine_declarations()
 # The datasets answer before the identities do: each edition's index is
 # read and validated, and the twin pairing guard answers its pair, before
 # any identity is weighed — a twin from another calculation must not be
-# blamed on the identity file by a later check.
+# blamed on the identity file by a later check. A refusal here names the
+# edition and its published file and ends that edition's audit alone: it
+# joins the findings as one `unusable-edition` row and the run ends
+# non-zero, while the editions that read stay in every later step.
 editions <- list()
+unusable <- list()
 for (spec in specs) {
-  published <- load_dataset_json(spec$published)
-  index <- audit_validate_index(published$withheld)
-  twin <- if (!is.null(spec$twin)) load_dataset_json(spec$twin) else NULL
-  if (!is.null(twin)) {
-    mismatches <- audit_twin_mismatches(published, twin)
-    if (length(mismatches) > 0L) {
-      audit_abort_twin_mismatch(list(name = spec$name), mismatches)
+  edition <- NULL
+  reason <- NULL
+  tryCatch({
+    published <- load_dataset_json(spec$published)
+    index <- audit_validate_index(published$withheld)
+    twin <- if (!is.null(spec$twin)) load_dataset_json(spec$twin) else NULL
+    if (!is.null(twin)) {
+      mismatches <- audit_twin_mismatches(published, twin)
+      if (length(mismatches) > 0L) {
+        audit_abort_twin_mismatch(list(name = spec$name), mismatches)
+      }
     }
+    edition <- list(name = spec$name, published = published, twin = twin,
+                    index = index)
+  }, error = function(cnd) {
+    reason <<- sprintf("edition '%s' (published file '%s'): %s",
+                       spec$name, spec$published, conditionMessage(cnd))
+  })
+  if (is.null(edition)) {
+    unusable[[spec$name]] <- reason
+  } else {
+    editions[[spec$name]] <- edition
   }
-  editions[[spec$name]] <- list(
-    name = spec$name, published = published, twin = twin, index = index)
 }
 
 # The identities run through the same reading `audit_recoveries()` applies,
@@ -129,10 +152,27 @@ findings <- audit_recoveries(
   figure_axis_pieces = declarations$figure_axis_pieces,
   printed_equal = !isTRUE(args$noPrintedEqual))
 
+# An unusable edition is absent from the audit, so it reports itself as one
+# row naming what refused it — the findings file then holds every edition
+# the run was given, usable or not.
+for (edition_name in names(unusable)) {
+  findings <- rbind(findings, data.frame(
+    edition = edition_name, cell = NA_integer_,
+    table = NA_character_, part = NA_character_,
+    coordinate = NA_character_, measure = NA_character_,
+    piece = NA_character_, row = NA_character_,
+    true_value = NA_real_, status = "unusable-edition",
+    identity = NA_character_, candidate = NA_real_,
+    given_by = unusable[[edition_name]], stringsAsFactors = FALSE))
+}
+
 if (nrow(findings) == 0L) {
   cat("No withheld coordinates were found in the given datasets.\n")
 } else {
   cat("Withheld-figure audit:\n")
+  for (edition_name in names(unusable)) {
+    cat(sprintf("  %s\n", unusable[[edition_name]]))
+  }
   for (edition_name in names(editions)) {
     rows <- findings[findings$edition == edition_name, ]
     if (nrow(rows) == 0L) {
@@ -180,5 +220,7 @@ if (!is.null(output_file)) {
 }
 
 # The audit only reports; whether a recovery may be made is the principal
-# investigator's decision, so the exit code carries no verdict.
-quit(status = 0L)
+# investigator's decision, so the exit code carries no verdict. It does
+# carry the run's own integrity: an edition that could not be audited ends
+# the run non-zero, so a partial audit never reads as a clean one.
+quit(status = if (length(unusable) > 0L) 1L else 0L)
