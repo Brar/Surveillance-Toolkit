@@ -183,6 +183,86 @@ test_that("a spread difference beyond one bin and a fifth of the reference's rea
                fixed = TRUE)
 })
 
+test_that("a spread difference of exactly one bin gives no spread sentence", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # Ranges 37 and 30 differ by the week exactly: rounding can have moved
+  # the reference's range by that whole bin, so the verdict stands at the
+  # threshold and stays silent. The fifth is cleared (35 days against 30),
+  # so only the bin's own comparison holds the verdict back; five days on
+  # the department side speaks.
+  text <- interpret(list(q1 = 170, q2 = 182, q3 = 207, mean = 182, n = 30L),
+                    list(q1 = 178, q2 = 181, q3 = 208, mean = 193, n = 500L),
+                    "gestational_age")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
+  # The boundary is sharp: a range of 42 days, twelve over the reference's
+  # 30, clears both thresholds and reads wider.
+  text <- interpret(list(q1 = 170, q2 = 182, q3 = 212, mean = 182, n = 30L),
+                    list(q1 = 178, q2 = 181, q3 = 208, mean = 193, n = 500L),
+                    "gestational_age")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+  # The birth-weight twin: 80 against 30 differ by the 50 g bin exactly,
+  # and the fifth is again cleared (250 against 30).
+  text <- interpret(list(q1 = 2460, q2 = 2500, q3 = 2540, mean = 2500, n = 30L),
+                    list(q1 = 2485, q2 = 2500, q3 = 2515, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
+  # The boundary is sharp: 90 against 30, a difference of 60 g, clears both
+  # thresholds and reads wider.
+  text <- interpret(list(q1 = 2460, q2 = 2500, q3 = 2550, mean = 2500, n = 30L),
+                    list(q1 = 2485, q2 = 2500, q3 = 2515, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+})
+
+test_that("a spread difference of exactly a fifth of the reference's range gives no spread sentence", {
+  install_render_setup("Partner-Report", "none")
+  setup_definition("Partner-Report", "interpret_distribution")
+  # 60 against 50 differ by 10 days, beyond the week, but five times the
+  # difference is exactly the reference's 50: the verdict stands at the
+  # fifth's threshold and stays silent. Ten days more on the department
+  # side, against a reference range that clears both thresholds, speaks.
+  text <- interpret(list(q1 = 170, q2 = 182, q3 = 230, mean = 195, n = 30L),
+                    list(q1 = 178, q2 = 181, q3 = 228, mean = 193, n = 500L),
+                    "gestational_age")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
+  # The boundary is sharp: a range of 70 days, twenty over the reference's
+  # 50, has five times its difference at 100 against that 50 and reads
+  # wider.
+  text <- interpret(list(q1 = 170, q2 = 182, q3 = 240, mean = 195, n = 30L),
+                    list(q1 = 178, q2 = 181, q3 = 228, mean = 193, n = 500L),
+                    "gestational_age")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+  # The birth-weight twin: 360 against 300 differ by 60 g, beyond the bin,
+  # and five times 60 is exactly the reference's 300.
+  text <- interpret(list(q1 = 2320, q2 = 2500, q3 = 2680, mean = 2500, n = 30L),
+                    list(q1 = 2350, q2 = 2500, q3 = 2650, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_false(grepl(trimws(sR$figure_interpretation$narrower_distribution),
+                     text, fixed = TRUE))
+  expect_false(grepl(trimws(sR$figure_interpretation$wider_distribution),
+                     text, fixed = TRUE))
+  # And sharp here too: 370 against 300, a difference of 70 g, stands five
+  # times 70 against the reference's 300 and reads wider.
+  text <- interpret(list(q1 = 2320, q2 = 2500, q3 = 2690, mean = 2500, n = 30L),
+                    list(q1 = 2350, q2 = 2500, q3 = 2650, mean = 2500, n = 500L),
+                    "birth_weight")
+  expect_match(text, trimws(sR$figure_interpretation$wider_distribution),
+               fixed = TRUE)
+})
+
 test_that("a spread difference beyond one bin but within a fifth of the reference's gives no spread sentence", {
   install_render_setup("Partner-Report", "none")
   setup_definition("Partner-Report", "interpret_distribution")

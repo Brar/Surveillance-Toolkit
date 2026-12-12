@@ -61,10 +61,7 @@ require_fixture_commit(neoipcr_src,
 # The working directory stays inside the checkout until the process ends, as
 # pkgload resolves the package's paths against it. The load carries the
 # package's test helpers, which is where the fixture builders used below
-# live; load_all carries them by default. Hand-sourcing them beside
-# helpers = FALSE worked around a segfault of the carried helpers under some
-# older R builds; the segfault does not reproduce here, as regeneration
-# under R 4.6.2 with pkgload 1.5.3 shows.
+# live.
 cat("Loading neoipcr from", neoipcr_src, "\n")
 setwd(neoipcr_src)
 suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))

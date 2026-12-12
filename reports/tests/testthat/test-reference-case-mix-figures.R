@@ -4,7 +4,9 @@
 # at their bins carrying the record count, the count of an older stored figure
 # falling back to its frequency table, and a gestational-age axis whose breaks
 # stand at the middle of the completed week for every dataset, the figure
-# drawing no bars in any stored format.
+# drawing no bars in any stored format. A figure below the ten records that
+# marks and curve need prints a two-block note, whose caption carries the
+# condition and its reason.
 
 if (!requireNamespace("ggplot2", quietly = TRUE) ||
     !requireNamespace("patchwork", quietly = TRUE)) {
@@ -224,6 +226,11 @@ test_that("a birth-weight figure of nine records prints the note, the tenth draw
   expect_null(res$B)
   expect_match(res$text, "{#fig-bw}", fixed = TRUE)
   expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
+  # The finding and its reason stand as two blocks: Quarto reads the
+  # figure's caption from a div of more than one paragraph, so a one-block
+  # note would leave the numbered figure without one.
+  expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
+               fixed = TRUE)
   ten <- fixtures$reference$empty_curve
   marks <- ten$birth_weight_figure$location_parameters
   marks$n <- 10L
@@ -252,4 +259,7 @@ test_that("a gestational-age figure of nine records prints the note", {
   expect_null(res$B)
   expect_match(res$text, "{#fig-ga}", fixed = TRUE)
   expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
+  # Two blocks, so the note keeps the caption the base's note had.
+  expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
+               fixed = TRUE)
 })

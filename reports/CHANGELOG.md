@@ -239,9 +239,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Fixed
 
 - The Partner Report's note standing in a case-mix figure without records no longer asks for
-  "at least two birthweight measurements": it states the condition that holds, that the filter
-  settings include at least one patient record with the measurement, since one record already
-  lets the department's bars print. The Partner Report's case-mix figures now take this note,
+  "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
+  age measurements" in the gestational-age one: it states the condition that holds, that the
+  filter settings include at least one patient with the measurement, since one record already
+  lets the department's bars print. The note leads with its finding and carries the condition as
+  the figure's caption, as it did before. The reports' case-mix figures now take this note,
   like everything else they say, from the string resource, so it reaches the translations.
 - The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the

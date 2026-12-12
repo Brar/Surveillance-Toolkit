@@ -16,8 +16,11 @@ case_mix_fixtures <- function() {
 }
 
 # One `!expr` chunk option of a region, evaluated as the render evaluates
-# it: purl carries it as `#| key: !expr '<code>'`, the quoted string first
-# and the code it holds after.
+# it: purl carries it as `#| key: !expr '<code>'`, one YAML-tagged option
+# per line. The line is located by its key; the option value is read by the
+# YAML parser, which returns the `!expr` tag's scalar as the code string
+# without evaluating it, and that code is then evaluated as the render
+# evaluates the option.
 figure_option <- function(lines, key) {
   hit <- grep(paste0("^#\\|[[:space:]]*", key,
                      ":[[:space:]]*!expr[[:space:]]"), lines, value = TRUE)
@@ -27,7 +30,7 @@ figure_option <- function(lines, key) {
   }
   src <- sub(paste0("^#\\|[[:space:]]*", key, ":[[:space:]]*!expr[[:space:]]*"),
              "", hit)
-  code <- eval(parse(text = src))
+  code <- yaml::yaml.load(src, eval.expr = FALSE)
   eval(parse(text = code), envir = globalenv())
 }
 
@@ -104,10 +107,20 @@ run_figure_case <- function(report, file, label, data_name, data_value,
     B = get0("B_plot", envir = globalenv()),
     built = built,
     text = text,
-    legend_position = get0("legend_position", envir = globalenv()),
     check = get0("check_figure_interpretation", envir = globalenv()),
     alt = figure_option(region_lines, "fig-alt"),
     cap = figure_option(region_lines, "fig-cap"))
+}
+
+# Whether a built panel draws a legend: the table keeps all five guide-box
+# slots whether or not a legend is drawn, so the test is the slot having
+# grown to a positive height.
+built_has_legend <- function(built_plot) {
+  gt <- ggplot2::ggplot_gtable(built_plot)
+  rows <- unique(gt$layout$t[grepl("guide-box", gt$layout$name)])
+  any(vapply(rows, function(row)
+    grid::convertUnit(gt$heights[[row]], "cm", valueOnly = TRUE) > 0,
+    logical(1)))
 }
 
 # The classes of a ggplot's layers' geoms, in layer order.

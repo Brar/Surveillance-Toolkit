@@ -29,6 +29,8 @@ if (!marks$bars) {
   cat(
     "",
     "::: {#fig-bw}",
+    sR$fig_not_enough_data,
+    "",
     sR$fig_no_records,
     "",
     ":::",
@@ -78,6 +80,9 @@ if (!marks$bars) {
   box_datasets <- c(if (marks$own) "own", if (marks$ref) "ref")
   legend_position <- if (length(box_datasets) > 1L) "bottom" else "none"
 
+  # The bars take their bin's width: derived from the gap between the bars
+  # present, the width would draw a single or sparse bar wide over the
+  # empty bins beside it.
   A_plot <- ggplot() +
     geom_col(
       data = histogram_data,
@@ -85,7 +90,8 @@ if (!marks$bars) {
         x = birth_weight_cat,
         y = n,
         colour = "own"),
-      fill = "white")
+      fill = "white",
+      width = 50)
 
   # A reference curve is stored only between its trim points, so it takes
   # its height from the department's count per 50 g bin over the spacing of

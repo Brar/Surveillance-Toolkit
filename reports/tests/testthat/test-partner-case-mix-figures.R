@@ -8,8 +8,10 @@
 # figure prints, a figure without a single department record prints a note,
 # and the caption and the screen-reader name say which panels stand. A
 # reference whose box plot prints without a curve names its panels of its
-# own, and a figure joined from both dataset formats counts each dataset
-# from the piece its own format carries.
+# own, a figure joined from both dataset formats counts each dataset from
+# the piece its own format carries, the bars stand at their bin's width
+# however far the stored bins lie, and the note that stands in for a figure
+# keeps a two-block shape whose caption carries the condition.
 
 if (!requireNamespace("ggplot2", quietly = TRUE) ||
     !requireNamespace("patchwork", quietly = TRUE)) {
@@ -149,13 +151,12 @@ test_that("the reference curve's weeks stand at their middles, bars and box plot
   res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
                          "benchmark_data", fixtures$benchmark$ref_trimmed,
                          setup_names = figure_setup_names)
-  # The panels' shared value limits, the ones the figure hands its scales.
-  ga_limits <- c(
-    min(fixtures$benchmark$ref_trimmed$gestational_age_figure$scale$min),
-    max(fixtures$benchmark$ref_trimmed$gestational_age_figure$scale$max))
   built_a <- res$built$A
-  x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
-  x_breaks_b <- res$B$scales$get_scales("x")$breaks(ga_limits)
+  # The breaks as the built panels drew them: the harness builds the plots
+  # before it clears the names the chunk created, so the test reads the
+  # figure rather than re-running its breaks function.
+  x_breaks <- na.omit(res$built$A$layout$panel_params[[1]]$x$get_breaks())
+  x_breaks_b <- na.omit(res$built$B$layout$panel_params[[1]]$x$get_breaks())
   expect_gt(length(x_breaks), 0L)
   expect_true(all(x_breaks %% 7 == 3.5))
   expect_true(all(x_breaks_b %% 7 == 3.5))
@@ -191,12 +192,35 @@ test_that("a figure whose bars stand on whole weeks puts its week labels there t
   res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
                          "benchmark_data", dataset,
                          setup_names = figure_setup_names)
-  ga_limits <- c(min(fig$scale$min), max(fig$scale$max))
-  x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
+  x_breaks <- na.omit(res$built$A$layout$panel_params[[1]]$x$get_breaks())
   expect_gt(length(x_breaks), 0L)
   expect_true(all(x_breaks %% 7 == 0))
-  x_breaks_b <- res$B$scales$get_scales("x")$breaks(ga_limits)
+  x_breaks_b <- na.omit(res$built$B$layout$panel_params[[1]]$x$get_breaks())
   expect_true(all(x_breaks_b %% 7 == 0))
+})
+
+test_that("the bars take their bin's width however far the stored bins stand apart", {
+  install_render_setup("Partner-Report", "none")
+  fixtures <- case_mix_fixtures()
+  # Only the two outermost bins of the department carry a record: where a
+  # bar takes its width from the gap between the bars present, these two
+  # draw wide and cover every empty bin between them.
+  dataset <- fixtures$benchmark$ref_trimmed
+  fig <- dataset$gestational_age_figure
+  own_fr <- dplyr::filter(fig$frequency, dataset == "own")
+  two <- own_fr[c(1L, nrow(own_fr)), ]
+  two$n <- 1L
+  fig$frequency <- rbind(two, dplyr::filter(fig$frequency, dataset != "own"))
+  lp <- fig$location_parameters
+  lp$n[lp$dataset == "own"] <- 2L
+  fig$location_parameters <- lp
+  dataset$gestational_age_figure <- fig
+  res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
+                         "benchmark_data", dataset,
+                         setup_names = figure_setup_names)
+  col <- res$built$A$data[[1]]
+  expect_equal(unique(col$xmax - col$xmin), 7)
+  expect_equal(nrow(col), 2L)
 })
 
 test_that("an empty reference curve draws no line, and only what is drawn is named", {
@@ -210,7 +234,8 @@ test_that("an empty reference curve draws no line, and only what is drawn is nam
   expect_equal(sum(layer_geoms(res$A) == "GeomLine"), 1L)
   expect_true("GeomCol" %in% layer_geoms(res$A))
   # Both datasets still stand in the box plots, so the legend keeps them.
-  expect_identical(res$legend_position, "bottom")
+  expect_true(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "bottom")
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`bnch-no-curve`)
   expect_match(res$cap, "(N = 26", fixed = TRUE)
   expect_equal(res$cap, paste(
@@ -293,6 +318,10 @@ test_that("a single department record prints its bars with no note beside them",
   expect_identical(layer_geoms(res$A), "GeomCol")
   expect_identical(as.character(unique(res$built$A$data[[1]]$colour)),
                    pal[3])
+  # The one bar takes the 50 g bin's width: width derived from the bars
+  # present draws this bar 0.9 g wide.
+  expect_equal(unique(res$built$A$data[[1]]$xmax -
+                        res$built$A$data[[1]]$xmin), 50)
   expect_null(res$B)
   expect_false(res$check)
   expect_false(grepl(sR$fig_no_records, res$text, fixed = TRUE))
@@ -316,7 +345,8 @@ test_that("the department's tenth record draws its curve and marks", {
                          setup_names = figure_setup_names)
   expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
   expect_false(is.null(res$B))
-  expect_identical(res$legend_position, "none")
+  expect_false(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "none")
   expect_false(res$check)
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`no-bnch`)
   expect_equal(res$cap, paste(
@@ -352,7 +382,8 @@ test_that("nine department records print the bars together with the reference pa
   # colour, not the first of the palette pair.
   expect_identical(as.character(unique(res$built$B$data[[1]]$colour)),
                    pal[2])
-  expect_identical(res$legend_position, "none")
+  expect_false(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "none")
   expect_false(res$check)
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`bars-and-bnch`)
   expect_equal(res$cap, paste(
@@ -385,7 +416,8 @@ test_that("nine department records and a reference with no curve name the bars a
   expect_equal(nrow(res$built$B$data[[1]]), 1L)
   expect_identical(as.character(unique(res$built$B$data[[1]]$colour)),
                    pal[2])
-  expect_identical(res$legend_position, "none")
+  expect_false(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "none")
   expect_false(res$check)
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`bars-and-bnch-no-curve`)
   expect_equal(res$cap, paste(
@@ -409,7 +441,8 @@ test_that("the reference's tenth record draws its panel, the ninth does not", {
                          "benchmark_data", ten,
                          setup_names = figure_setup_names)
   expect_gte(nrow(res$built$B$data[[1]]), 2L)
-  expect_identical(res$legend_position, "bottom")
+  expect_true(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "bottom")
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$bnch)
   expect_true(res$check)
   nine <- with_reference_records(fixtures$benchmark$ref_trimmed,
@@ -421,7 +454,8 @@ test_that("the reference's tenth record draws its panel, the ninth does not", {
   expect_false("ref" %in% as.character(
     res$built$A$plot$scales$get_scales("colour")$get_breaks()))
   expect_equal(nrow(res$built$B$data[[1]]), 1L)
-  expect_identical(res$legend_position, "none")
+  expect_false(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "none")
   expect_false(res$check)
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`no-bnch`)
   expect_equal(res$cap, paste(
@@ -448,6 +482,11 @@ test_that("a birth-weight figure without a single department record prints the l
   expect_null(res$B)
   expect_match(res$text, "{#fig-bw}", fixed = TRUE)
   expect_match(res$text, sR$fig_no_records, fixed = TRUE)
+  # The finding and its reason stand as two blocks: Quarto reads the
+  # figure's caption from a div of more than one paragraph, so a one-block
+  # note would leave the numbered figure without one.
+  expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
+               fixed = TRUE)
 })
 
 test_that("the gestational-age figure gates its marks the same way", {
@@ -486,4 +525,7 @@ test_that("a gestational-age figure without a single department record prints th
   expect_null(res$B)
   expect_match(res$text, "{#fig-ga}", fixed = TRUE)
   expect_match(res$text, sR$fig_no_records, fixed = TRUE)
+  # Two blocks, so the note keeps the caption the base's note had.
+  expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
+               fixed = TRUE)
 })
