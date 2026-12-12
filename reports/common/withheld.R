@@ -237,16 +237,15 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
 # from: in the reference dataset the patients, admissions, and patient-days
 # are one-row tables whose overview figure is the `total` column (the same
 # slots are lists with a `total` element in a department dataset, and the
-# query reads `total` in either shape), and the departments count is a
-# single count. The coordinate table is the slot itself, whatever shape it
-# has (`withhold_cells()` takes all three shapes); a single count's mark
-# stands at part `""` or at `n`, and the query at `n` answers both, since a
-# mark naming no part answers every part of its coordinate.
+# query reads `total` in either shape). The coordinate table is the slot
+# itself, whatever shape it has (`withhold_cells()` takes all three shapes).
+# The departments count stands in no overview reading: the report always
+# prints it, so a Reference Report whose index marks it is refused by name
+# in that report's own setup.
 withheld_overview_slots <- list(
   n_patients = "total",
   n_enrollments = "total",
-  n_patient_days = "total",
-  n_departments = "n")
+  n_patient_days = "total")
 
 # The names of the overview slots `dataset` withholds, in the order of
 # `withheld_overview_slots`: a slot is withheld when the index holds the

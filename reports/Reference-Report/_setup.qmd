@@ -281,10 +281,32 @@ agent_per_infection_engine <- ia_engine_table(
     "infectious_agent_detection_rate_per_agent_table"))
 ```
 
+```{r Department count refusal}
+#| include: false
+# The number of departments is not among the overview counts an edition
+# withholds to protect the departments behind them — those are the patient
+# records, the admissions, the patient-days, and the surveillance period
+# they yield — and no dataset the engine writes marks the count. A render
+# handed such a mark has a malformed index, so it refuses the count by name
+# here, before the minimum check could fail on the blanked value without
+# ever naming the coordinate it was given.
+reference_departments_refusal <- local({
+  if (withheld_is_withheld(reference_data, "n_departments", part = "n")) {
+    rlang::abort(
+      paste0("The reference dataset withholds its number of departments, ",
+             "which the report always prints"),
+      class = "neoipc_withheld_departments")
+  }
+  TRUE
+})
+```
+
 ```{r Department minimum check}
 #| include: false
 # Warn when fewer than 5 departments contribute — reference data from very
-# small groups may expose which departments had specific rare events.
+# small groups may expose which departments had specific rare events. A
+# dataset with fewer departments than this prints its count, so the warning
+# reads the value itself; a blanked count never reaches it, refused above.
 if (reference_data$n_departments < 5L) {
   rlang::warn(sprintf(
     paste0("Reference data contains only %d department(s). ",
@@ -375,7 +397,6 @@ dR <- c(
 overview_withheld_terms <- local({
   marks <- withheld_overview_counts(reference_data)
   hit <- character()
-  if ("n_departments" %in% marks) hit <- c(hit, "numberOfDepartments")
   if ("n_patients" %in% marks) hit <- c(hit, "numberOfPatients")
   if ("n_enrollments" %in% marks) hit <- c(hit, "numberOfAdmissions")
   if ("n_patient_days" %in% marks) hit <- c(hit, "sumOfPatientDays")

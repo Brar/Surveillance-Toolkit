@@ -318,6 +318,31 @@ withheld_reference_join <- function(ds, table) {
   joined
 }
 
+# Standing reference quartiles for the joined table a test hands the chunk,
+# on the slots whose stored fixtures hold no reference quartiles at all:
+# the test's own copy gains figures with bounds on every row, as the slots
+# that store their quartiles hold them, so the withheld quartile's hidden
+# interval has standing intervals beside it to stand apart from. `skip_part`
+# names the marked quartile (`"q1"`, `"q2"` or `"q3"`) and `skip_row` the
+# marked row's position in the frame: that one cell keeps its blanked figure
+# while its row's bounds stand, the state the per-quartile gate reads. Only
+# the reference side is filled, by `suffix` (`"_ref"`, or `"_share_ref"`
+# where the slot's measures name their family); a slot whose fixture stores
+# its own quartiles does not come through here.
+withheld_stand_quartiles <- function(joined, suffix, skip_part = NULL,
+                                     skip_row = NULL) {
+  for (part in c("q1", "q2", "q3")) {
+    values <- rep(4.0, nrow(joined))
+    if (identical(part, skip_part) && !is.null(skip_row)) {
+      values[[skip_row]] <- NA_real_
+    }
+    joined[[paste0(part, suffix)]] <- values
+    joined[[paste0(part, "_ci_lower", suffix)]] <- rep(1.5, nrow(joined))
+    joined[[paste0(part, "_ci_upper", suffix)]] <- rep(8.5, nrow(joined))
+  }
+  joined
+}
+
 # The benchmark's table of one slot as it stands when the reference dataset
 # lacks that table: the engine's join skips a dataset whose join stamp of the
 # slot is NA (R/calc-api.R:696-739 of the commit named in

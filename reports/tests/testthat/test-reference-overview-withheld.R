@@ -18,13 +18,12 @@ if (!requireNamespace("neoipcr", quietly = TRUE)) {
 }
 
 test_that("the reader names the withheld overview counts by their slots", {
-  # The coordinate of an overview count is its slot: a one-row table
-  # (patients, admissions, patient-days) is queried at the measure it
-  # prints, its `total`; a single count (departments) is queried at part
-  # `n`, where the whole-slot mark answers as it answers every part of its
-  # coordinate; a mark on any other part of a one-row table withholds no
-  # overview count. An empty index withholds none, in a dataset stored
-  # without the withheld surface as in one whose index is empty.
+  # The coordinate of an overview count is its slot: every count is queried
+  # at the measure it prints, its `total`, where the whole-slot mark
+  # answers as it answers every part of its coordinate; a mark on any other
+  # part of a one-row table withholds no overview count. An empty index
+  # withholds none, in a dataset stored without the withheld surface as in
+  # one whose index is empty.
   base <- withheld_base()
   slot <- function(name) withheld_reference_slot(base, name)
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
@@ -42,10 +41,13 @@ test_that("the reader names the withheld overview counts by their slots", {
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_patients = slot("n_patients")),
     list(list(table = "n_patients", part = "q1")))), character())
-  # The single departments count is marked at its part `n`.
+  # The departments count stands in no overview reading: the report always
+  # prints it, so the reader asks nothing of it and a mark of the count is
+  # refused by name in the Reference Report's own setup, not read away
+  # here.
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_departments = slot("n_departments")),
-    list(list(table = "n_departments", part = "n")))), "n_departments")
+    list(list(table = "n_departments", part = "n")))), character())
   # The whole-slot mark of a one-row table withholds its printed total too.
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_patient_days = slot("n_patient_days")),
@@ -68,6 +70,83 @@ test_that("the reader names the withheld overview counts by their slots", {
   # A dataset with no index at all withholds nothing.
   expect_identical(withheld_overview_counts(list(n_patients = 10L)),
                    character())
+})
+
+test_that("the Reference Report refuses a reference dataset that withholds
+           its number of departments", {
+  local((function() {
+    leaked <- c("reference_data", "reference_departments_refusal")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    base <- withheld_base()
+    # A dataset that withholds an overview count the report does withhold
+    # stands the guard: the refusal answers, and marks nothing away.
+    reference_data <<- withheld_dataset_with_marks(
+      list(n_patient_days = withheld_reference_slot(base, "n_patient_days")),
+      list(list(table = "n_patient_days", part = "")))
+    expect_true(setup_definition("Reference-Report",
+                                 "reference_departments_refusal"))
+    # A mark of the departments count belongs to no dataset the engine
+    # writes; the render refuses it by name, in front of the
+    # minimum-departments check, which could else only fail on the blanked
+    # value without ever saying which coordinate it was given.
+    reference_data <<- withheld_dataset_with_marks(
+      list(n_departments = withheld_reference_slot(base, "n_departments")),
+      list(list(table = "n_departments", part = "n")))
+    expect_error(
+      setup_definition("Reference-Report", "reference_departments_refusal"),
+      "withholds its number of departments",
+      class = "neoipc_withheld_departments")
+  }))()
+})
+
+# One chunk of the Reference Report's _setup.qmd, evaluated the way the
+# render runs it: the chunk before it first, then its own body, both in the
+# global environment. The harness's region reader keys on `#|` label chips,
+# which _setup.qmd's fence-labelled chunks do not carry; the purl'd
+# separator the fence label becomes keys this read.
+run_setup_region <- function(label) {
+  src <- knitr::purl(report_path("Reference-Report", "_setup.qmd"),
+                     quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(src, warn = FALSE)
+  sep <- grep("^## -{4}", lines)
+  hit <- which(grepl(paste0("^## -{4}", label, "[- ]*$"), lines))
+  if (length(hit) != 1L) {
+    rlang::abort(paste0("`_setup.qmd` holds no chunk labelled `", label, "`"))
+  }
+  to <- if (any(sep > hit)) min(sep[sep > hit]) - 1L else length(lines)
+  from <- if (any(sep < hit)) max(sep[sep < hit]) + 1L else hit + 1L
+  eval(parse(text = paste(lines[from:to], collapse = "\n")), envir = globalenv())
+}
+
+test_that("the setup refuses the withheld count before the minimum check", {
+  local((function() {
+    leaked <- c("reference_data", "reference_departments_refusal")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    base <- withheld_base()
+    # The refusal runs before the minimum check in the render's own order:
+    # the abort names the withheld coordinate, where the check alone could
+    # only fail on the blanked count anonymously.
+    reference_data <<- withheld_dataset_with_marks(
+      list(n_departments = withheld_reference_slot(base, "n_departments")),
+      list(list(table = "n_departments", part = "n")))
+    expect_error(run_setup_region("Department minimum check"),
+                 class = "neoipc_withheld_departments")
+  }))()
+})
+
+test_that("a reference dataset of fewer than five departments warns", {
+  local((function() {
+    leaked <- c("reference_data", "reference_departments_refusal")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    # The refusal answers this dataset and passes it on: a small count that
+    # prints still reaches the minimum check and its warning.
+    reference_data <<- list(n_departments = 3L)
+    expect_warning(run_setup_region("Department minimum check"),
+                   "contains only 3 department")
+  }))()
 })
 
 test_that("the overview list leaves withheld counts out and says so", {

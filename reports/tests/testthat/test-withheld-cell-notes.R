@@ -104,15 +104,16 @@ test_that("the Partner incidence-density table prints no interval for a
 rate_cell_cases <- list(
   list(label = "tbl-device-associated-incidence-density-rates",
        slot = "dev_ass_incidence_density_rate_table", key = "dev",
-       mark = "vs", at = "3"),
+       mark = "vs", at = "3", bounds = "_ref"),
   list(label = "tbl-surgical-procedure-rates", slot = "surgery_rate_table",
        key = "pro_cat", mark = "abdominal_surgery", at = "5",
        # The surgery slot's measure names carry their family token, so this
        # table's mark stands apart from the plain rate shape.
        mark_part = "q1_share",
-       marked_column = "q1_share_ref", plain_column = "pooled_share_ref"),
+       marked_column = "q1_share_ref", plain_column = "pooled_share_ref",
+        bounds = "_share_ref"),
   list(label = "tbl-risk-density-rates", slot = "usage_density_rate_table",
-       key = "factor", mark = "a", at = "7", interval = TRUE))
+        key = "factor", mark = "a", at = "7"))
 
 test_that("the Partner rate tables footnote the cell of a withheld reference
            measure on one row", {
@@ -129,12 +130,19 @@ test_that("the Partner rate tables footnote the cell of a withheld reference
                 part = if (is.null(case$mark_part)) "q1" else case$mark_part,
                 keys = stats::setNames(case$mark, case$key))))
     withheld_row <- withheld_reference_join(ds, case$slot)
-
-    # The engine blanked exactly the marked measure of the marked row.
+    # The engine blanked exactly the marked measure of the marked row,
+    # before the test's own standing quartiles overwrite those columns.
     expect_true(is.na(withheld_row[[marked_column]][as.integer(case$at)]),
                 info = case$slot)
     expect_false(is.na(withheld_row[[plain_column]][as.integer(case$at)]),
                  info = case$slot)
+    if (!is.null(case$bounds)) {
+      withheld_row <- withheld_stand_quartiles(
+        withheld_row, case$bounds,
+        skip_part = sub("_.*$", "", if (is.null(case$mark_part)) "q1" else
+          case$mark_part),
+        skip_row = as.integer(case$at))
+    }
 
     tbl <- render_case("Partner-Report", "quartiles", "benchmark_data",
       c(stats::setNames(list(withheld_row), case$slot),
@@ -157,21 +165,24 @@ test_that("the Partner rate tables footnote the cell of a withheld reference
     }
 
     # The interval stands on the printed quartile, not on the surviving
-    # bounds: where the marked coordinate's fixture carries the bounds the
-    # withheld cell must print no interval while the column's standing rows
-    # do; where the fixture carries none, no quartile cell of the table
-    # shows an interval under either code.
+    # bounds: the withheld cell prints no interval while the column's
+    # standing rows do. Where the stored fixture carries no reference
+    # quartiles, the test's own copy does, through
+    # `withheld_stand_quartiles()`.
     q_cells <- body_cells(tbl, header_en$q1)
-    if (isTRUE(case$interval)) {
-      expect_false(grepl("(", q_cells[[as.integer(case$at)]], fixed = TRUE),
-                   info = case$slot)
-      expect_true(any(grepl("(", q_cells, fixed = TRUE)), info = case$slot)
-    } else {
-      expect_equal(sum(grepl("(", q_cells, fixed = TRUE)), 0L,
-                   info = case$slot)
-      expect_equal(
-        sum(grepl("(", body_cells(tbl, header_en$q2), fixed = TRUE)), 0L,
-        info = case$slot)
+    expect_false(grepl("(", q_cells[[as.integer(case$at)]], fixed = TRUE),
+                 info = case$slot)
+    expect_true(any(grepl("(", q_cells, fixed = TRUE)), info = case$slot)
+    if (!is.null(case$bounds)) {
+      # The quartiles standing beside the marked one keep their intervals
+      # on the same row: the gate answers for each quartile on its own,
+      # not for the table's bootstrap as a whole.
+      expect_true(
+        grepl("(", body_cells(tbl, header_en$q2)[[as.integer(case$at)]],
+              fixed = TRUE), info = case$slot)
+      expect_true(
+        grepl("(", body_cells(tbl, header_en$q3)[[as.integer(case$at)]],
+              fixed = TRUE), info = case$slot)
     }
   }
 })
@@ -187,20 +198,23 @@ test_that("the Partner secondary-BSI table footnotes the cell of a withheld
   withheld_table <- withheld_reference_join(ds, slot)
   expect_true(is.na(withheld_table$q3_ref[2]))
   expect_false(is.na(withheld_table$pooled_ref[2]))
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref",
+                                            skip_part = "q3", skip_row = 2L)
   tbl <- render_case("Partner-Report", "quartiles", "benchmark_data", list(
     secondary_bsi_rate_table = withheld_table,
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-secondary-bsi-rates")
 
-  # The fixture's reference quartiles of this table stand with no bounds,
-  # so no cell of the quartile columns may show an interval here; the note
-  # above pins the blanked cell.
-  for (column in c(header_en$q1, header_en$q2, header_en$q3)) {
-    expect_equal(
-      sum(grepl("(", body_cells(tbl, column), fixed = TRUE)), 0L,
-      info = column)
-  }
+  # The blanked third quartile prints no interval on its row while the
+  # row's standing quartiles print theirs, bounds and all: the stored
+  # fixture carries no reference quartiles at all, so the test's own copy
+  # carries standing quartiles and bounds for every quartile.
+  q3_cells <- body_cells(tbl, header_en$q3)
+  expect_false(grepl("(", q3_cells[[2]], fixed = TRUE))
+  expect_true(grepl("(", body_cells(tbl, header_en$q1)[[2]], fixed = TRUE))
+  expect_true(grepl("(", body_cells(tbl, header_en$q2)[[2]], fixed = TRUE))
+  expect_true(any(grepl("(", q3_cells, fixed = TRUE)))
 
   note <- "The reference dataset withholds this figure."
   fn <- cell_footnotes(tbl, header_en$q3)
@@ -320,6 +334,36 @@ test_that("the Partner antibiotic-utilization table footnotes the cell of a
       length(grep("withholds", cell_footnotes(tbl, column), fixed = TRUE)),
       0L, info = column)
   }
+})
+
+# The same coordinate under the configuration that prints the intervals:
+# the stored fixture carries no reference quartiles, so the test's copy
+# carries standing quartiles and bounds, and the blanked quartile may
+# print none of them.
+test_that("the Partner antibiotic-utilization table prints no interval for a
+           withheld reference quartile", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "q2",
+              keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$q2_ref[2]))
+  expect_false(is.na(withheld_table$pooled_ref[2]))
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref",
+                                            skip_part = "q2", skip_row = 2L)
+  tbl <- render_case("Partner-Report", "quartiles", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-antibiotic-utilization")
+
+  q2_cells <- body_cells(tbl, header_en$q2)
+  expect_false(grepl("(", q2_cells[[2]], fixed = TRUE))
+  expect_true(grepl("(", body_cells(tbl, header_en$q1)[[2]], fixed = TRUE))
+  expect_true(grepl("(", body_cells(tbl, header_en$q3)[[2]], fixed = TRUE))
+  expect_true(any(grepl("(", q2_cells, fixed = TRUE)))
 })
 
 # The shape the classification engine hands the three infectious-agent
