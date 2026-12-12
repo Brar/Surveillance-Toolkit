@@ -218,10 +218,12 @@ contributors:
   # Quartiles clause from `clauseRowQuartiles`, joined by the same semicolon.
   # English reads "Pooled, per row: Sepsis/BSI, 9 departments, 247 patients;
   # …. Quartiles, per row: Sepsis/BSI, 3 departments, those with at least 100
-  # device-days; ….". Keep both halves in this one string.
+  # device-days; ….". Keep both halves in this one string. The fold before
+  # `{quartile_rows}` is only for po4a: keep the text one statement.
   perRowQuartiles: >-
     Pooled, per row:
-    {rows}. Quartiles, per row: {quartile_rows}.
+    {rows}. Quartiles, per row:
+    {quartile_rows}.
   # Translators:
   # The one statement beneath a pooled table whose rows are counted per row but
   # whose quartiles pool two measures: the per-row counts and, in the same
