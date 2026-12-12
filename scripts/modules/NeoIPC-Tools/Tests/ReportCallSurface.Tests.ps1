@@ -6,17 +6,25 @@
     Proves the neoipcr call-surface checker on synthetic reports and NAMESPACE files.
 
 .DESCRIPTION
-    Builds a reports directory whose R code calls neoipcr in the ways the checker must
-    tell apart, runs scripts/Test-ReportNeoipcrCallSurface.ps1 over it as a caller
-    would, and asserts on its findings and exit code. Nothing is read from a remote,
-    and no live report is needed.
+    Builds a reports directory whose R code calls neoipcr in the ways the checker must tell
+    apart and checks it two ways. The checker's module function, Get-ReportNeoipcrCallSurface,
+    is called in process on each fixture: its returned findings (file, line, the called name,
+    the reason) and the counts it writes to the host are asserted directly, which is how a
+    caller uses it. A small set runs the command-line script scripts/Test-ReportNeoipcrCallSurface.ps1
+    as a child process, because only a child process carries the exit code, and it pins that a
+    `-File` run's log shows each finding's file and line. Nothing is read from a remote, and no
+    live report is needed. The fixtures live under Pester's test drive, so a run writes nothing
+    into the shared system temp folder.
 #>
 Describe 'The neoipcr call surface of the reports' {
     BeforeAll {
+        $moduleRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+        Import-Module $moduleRoot -Force
         $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
-        $script:driver = Join-Path $repoRoot 'scripts' 'Test-ReportNeoipcrCallSurface.ps1'
-        $fixture = Join-Path ([System.IO.Path]::GetTempPath()) 'neoipc-call-surface-fixtures'
-        if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+        $script:driver = Join-Path $repoRoot 'scripts/Test-ReportNeoipcrCallSurface.ps1'
+
+        # Under Pester's test drive: the run leaves nothing in the system temp folder behind.
+        $fixture = Join-Path $TestDrive 'call-surface-fixtures'
         $exports = Join-Path $fixture 'exported'
         $unexported = Join-Path $fixture 'unexported'
         $patterned = Join-Path $fixture 'patterned'
@@ -87,7 +95,7 @@ Describe 'The neoipcr call surface of the reports' {
         $script:posixDirectory = $posix
 
         # The reports never attach neoipcr, so a bare call of an exported name halts at render
-        # time; the check flags it as CI's early warning. A name the project assigns itself and
+        # time; the check flags it when run by hand. A name the project assigns itself and
         # a name of no export are the two calls that are not the package's.
         $bareExport = Join-Path $fixture 'bare-export'
         New-Item -ItemType Directory -Path $bareExport -Force | Out-Null
@@ -203,14 +211,14 @@ Describe 'The neoipcr call surface of the reports' {
         # unexported call that turns into the finding — a report's own tests/ skipped the way the top level
         # is skipped would report neither the extra call nor the finding.
         $reportOwnTests = Join-Path $fixture 'report-own-tests'
-        New-Item -ItemType Directory -Path (Join-Path $reportOwnTests 'MyReport\tests') -Force | Out-Null
-        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport\_content.qmd'), (@(
+        New-Item -ItemType Directory -Path (Join-Path $reportOwnTests 'MyReport/tests') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport/_content.qmd'), (@(
             '```{r Report}'
             'tbl <- neoipcr::exported_fun(x = 1)'
             '```'
             ''
         ) -join "`n"))
-        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport\tests\helper.R'), (@(
+        [System.IO.File]::WriteAllText((Join-Path $reportOwnTests 'MyReport/tests/helper.R'), (@(
             'local_call <- function() neoipcr::exported_fun(1)'
             'local_miss <- function() neoipcr::gone_fun(1)'
             ''
@@ -218,132 +226,201 @@ Describe 'The neoipcr call surface of the reports' {
         $script:reportOwnTestsDirectory = $reportOwnTests
 
         $script:fixture = $fixture
+        $script:namespaceFile = Join-Path $fixture 'NAMESPACE'
+        $script:namespacePattern = Join-Path $fixture 'NAMESPACE-Pattern'
+        $script:namespacePosix = Join-Path $fixture 'NAMESPACE-Pattern-Posix'
         $script:exportsDirectory = $exports
         $script:unexportedDirectory = $unexported
         $script:patternedDirectory = $patterned
-    }
 
-    AfterAll {
-        if (Test-Path -LiteralPath $script:fixture) {
-            Remove-Item -LiteralPath $script:fixture -Recurse -Force
+        # A call of the checker in process, the way a caller uses it: the findings it returns and
+        # the counts it writes to the host. Every finding is a NeoIPC.ReportCallSurfaceFinding with
+        # File, Line, Called, and Reason. The counts are on the information stream, so they are
+        # captured on -InformationVariable rather than from the returned objects.
+        function Invoke-SurfaceChecker {
+            param([string]$Namespace, [string]$Reports, [string]$Label = 'the fixture')
+            $info = $null
+            $findings = @(Get-ReportNeoipcrCallSurface -NamespacePath $Namespace -ReportsPath $Reports `
+                -Label $Label -InformationVariable info -InformationAction SilentlyContinue)
+            @{ Findings = $findings; Info = ($info | ForEach-Object { $_.MessageData } | Out-String) }
         }
     }
 
     It 'accepts a call to an exported name and counts no call from prose or a string' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $exportsDirectory -Label 'the fixture'
-        $LASTEXITCODE | Should -Be 0
-        ($out -join "`n") | Should -Match '2 calls into neoipcr'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:exportsDirectory
+        $r.Info | Should -Match '2 calls into neoipcr'
+        $r.Findings | Should -BeNullOrEmpty
     }
 
-    It 'names the file and the line of a call the NAMESPACE does not export' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $unexportedDirectory -Label 'the fixture'
-        $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '_content\.qmd:7\s+neoipcr::gone_fun'
-        ($out -join "`n") | Should -Match '_content\.qmd:14\s+neoipcr:::kept_fun\s+reaches into'
+    It 'names the file, line, name, and reason of a call the NAMESPACE does not export' {
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:unexportedDirectory
+        $gone = @($r.Findings | Where-Object { $_.Called -eq 'neoipcr::gone_fun' })
+        $gone.Count | Should -Be 1
+        $gone[0].File | Should -Match '_content\.qmd$'
+        $gone[0].Line | Should -Be 7
+        $gone[0].Reason | Should -Match 'is not exported by the fixture'
+        $reach = @($r.Findings | Where-Object { $_.Called -eq 'neoipcr:::kept_fun' })
+        $reach.Count | Should -Be 1
+        $reach[0].File | Should -Match '_content\.qmd$'
+        $reach[0].Line | Should -Be 14
+        $reach[0].Reason | Should -Match 'reaches into the package with `:::`'
     }
 
-    It 'fails on a triple-colon call to a name the NAMESPACE does export' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $unexportedDirectory -Label 'the fixture'
-        ($out -join "`n") | Should -Match 'neoipcr:::kept_fun'
+    It 'flags a triple-colon call to a name the NAMESPACE does export' {
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:unexportedDirectory
+        @($r.Findings | Where-Object { $_.Called -eq 'neoipcr:::kept_fun' }).Count | Should -Be 1 -Because 'a `:::` reach is a finding whatever the export list holds'
     }
 
     It 'flags a bare call of an exported name that does not name the package' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $bareExportDirectory -Label 'the fixture'
-        $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '_setup\.qmd:4\s+exported_fun\s+is a call of an exported name'
-        ($out -join "`n") | Should -Match 'write neoipcr::exported_fun'
-        ($out -join "`n") | Should -Not -Match 'kept_fun\s+is a call'
-        ($out -join "`n") | Should -Not -Match 'tidyverse_call'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:bareExportDirectory
+        $bare = @($r.Findings | Where-Object { $_.Called -eq 'exported_fun' })
+        $bare.Count | Should -Be 1
+        $bare[0].File | Should -Match '_setup\.qmd$'
+        $bare[0].Line | Should -Be 4
+        $bare[0].Reason | Should -Match 'is a call of an exported name that does not name the package'
+        $bare[0].Reason | Should -Match 'write neoipcr::exported_fun'
+        $r.Findings.Called | Should -Not -Contain 'kept_fun' -Because 'a name the report assigns for itself is its own'
+        $r.Findings.Called | Should -Not -Contain 'tidyverse_call' -Because 'a name of no export is not the package'
     }
 
     It 'accepts a name an export pattern covers' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern') `
-            -ReportsPath $patternedDirectory -Label 'the pattern fixture'
-        $LASTEXITCODE | Should -Be 0
-        # The count proves the calls were read and accepted by the pattern; without it
-        # an extraction that found nothing would pass.
-        ($out -join "`n") | Should -Match '2 calls into neoipcr'
-        ($out -join "`n") | Should -Match 'export patterns are declared'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespacePattern -Reports $script:patternedDirectory -Label 'the pattern fixture'
+        $r.Info | Should -Match '2 calls into neoipcr' -Because 'without the count an extraction that found nothing would pass'
+        $r.Info | Should -Match 'export patterns are declared'
+        $r.Findings | Should -BeNullOrEmpty
     }
 
     It 'accepts a name written with quotes or backticks and a package written with backticks' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $quotedDirectory -Label 'the fixture'
-        $LASTEXITCODE | Should -Be 0
-        ($out -join "`n") | Should -Match '3 calls into neoipcr'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:quotedDirectory
+        $r.Info | Should -Match '3 calls into neoipcr'
+        $r.Findings | Should -BeNullOrEmpty
     }
 
     It 'reads a qualified call written as inline R in a line of prose' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $inlineDirectory -Label 'the inline fixture'
-        $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '2 calls into neoipcr'
-        ($out -join "`n") | Should -Match '_content\.qmd:1\s+neoipcr::gone_fun'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:inlineDirectory -Label 'the inline fixture'
+        $r.Info | Should -Match '2 calls into neoipcr'
+        $gone = @($r.Findings | Where-Object { $_.Called -eq 'neoipcr::gone_fun' })
+        $gone.Count | Should -Be 1
+        $gone[0].File | Should -Match '_content\.qmd$'
+        $gone[0].Line | Should -Be 1
     }
 
     It 'reads a qualified call written in a chunk option, in either form' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $optionsDirectory -Label 'the option fixture'
-        $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '3 calls into neoipcr'
-        ($out -join "`n") | Should -Match '_content\.qmd:1\s+neoipcr::quarto_span'
-        ($out -join "`n") | Should -Match '_content\.qmd:3\s+neoipcr::header_option'
-        ($out -join "`n") | Should -Match '_content\.qmd:4\s+neoipcr::block_option'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:optionsDirectory -Label 'the option fixture'
+        $r.Info | Should -Match '3 calls into neoipcr'
+        foreach ($called in 'neoipcr::quarto_span', 'neoipcr::header_option', 'neoipcr::block_option') {
+            @($r.Findings | Where-Object { $_.Called -eq $called }).Count | Should -Be 1 -Because "$called is a qualified call the render runs"
+        }
+        ($r.Findings | Where-Object { $_.Called -eq 'neoipcr::quarto_span' }).Line | Should -Be 1
+        ($r.Findings | Where-Object { $_.Called -eq 'neoipcr::header_option' }).Line | Should -Be 3
+        ($r.Findings | Where-Object { $_.Called -eq 'neoipcr::block_option' }).Line | Should -Be 4
     }
 
     It 'leaves a fake package under reports/tests out of the report call surface' {
-        # The tests/ fixture's unexported call is no report call. A clean top-level report
-        # carries one exported call, so the scan demonstrably ran and skipped the tests/: with the
-        # skip removed, gone_fun would make the run report a finding and exit 1.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $script:testsExcludedDirectory -Label 'the tests fixture'
-        $LASTEXITCODE | Should -Be 0 -Because 'the unexported call under tests/ is skipped, so the report tree has no finding'
-        ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
-        ($out -join "`n") | Should -Not -Match 'gone_fun' -Because 'a call under reports/tests/ is not a report call'
+        # The tests/ fixture's unexported call is no report call. A clean top-level report carries
+        # one exported call, so the scan demonstrably ran and skipped the tests/: with the skip
+        # removed, gone_fun would turn up among the findings.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:testsExcludedDirectory -Label 'the tests fixture'
+        $r.Findings | Should -BeNullOrEmpty -Because 'the unexported call under tests/ is skipped, so the report tree has no finding'
+        $r.Info | Should -Match '1 calls into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
     }
 
     It 'reads a report tree that stands under a directory named tests' {
         # The tests/ exclusion is relative to the reports root, so a checkout merely nested under a
         # directory named `tests` is read in full; a raw `tests/` path match would drop every source.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $script:reportsUnderTestsDirectory -Label 'the nested-under-tests fixture'
-        $LASTEXITCODE | Should -Be 0 -Because 'the single exported call is a real report call, not a test'
-        ($out -join "`n") | Should -Match '1 calls into neoipcr' -Because 'the collector reads the tree under a parent named tests'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:reportsUnderTestsDirectory -Label 'the nested-under-tests fixture'
+        $r.Findings | Should -BeNullOrEmpty -Because 'the single exported call is a real report call, not a test'
+        $r.Info | Should -Match '1 calls into neoipcr' -Because 'the collector reads the tree under a parent named tests'
     }
 
     It 'reads a report''s own tests/ folder, which is not the top-level reports/tests/' {
         # The exclusion covers only <root>/tests/, so a report's own tests/ folder is report code the
-        # collector reads. Its exported call is counted and its unexported call is flagged; a report's own
-        # tests/ skipped the way the top level is skipped would give a clean 1-call run with no finding.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $script:reportOwnTestsDirectory -Label 'the report-own-tests fixture'
-        $LASTEXITCODE | Should -Be 1 -Because "a report's own tests/ is read, so its unexported call is a finding"
-        ($out -join "`n") | Should -Match 'MyReport.tests.helper\.R:2\s+neoipcr::gone_fun' -Because "a call under a report's own tests/ is a report call, not a skipped test"
-        ($out -join "`n") | Should -Match '3 calls into neoipcr' -Because 'all three qualified calls are counted: the body call, the report-own-tests exported call, and its unexported call'
+        # collector reads: its exported call is counted and its unexported call is a finding. A
+        # report's own tests/ skipped the way the top level is skipped would give a clean 1-call run.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:reportOwnTestsDirectory -Label 'the report-own-tests fixture'
+        $r.Info | Should -Match '3 calls into neoipcr' -Because 'all three qualified calls are counted: the body call, the report-own-tests exported call, and its unexported call'
+        $gone = @($r.Findings | Where-Object { $_.Called -eq 'neoipcr::gone_fun' })
+        $gone.Count | Should -Be 1 -Because "a call under a report's own tests/ is a report call, not a skipped test"
+        $gone[0].File | Should -Match 'MyReport.*helper\.R$'
+        $gone[0].Line | Should -Be 2
     }
 
     It 'reads a qualified call spread over lines as one call' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $exportsDirectory -Label 'the fixture'
-        ($out -join "`n") | Should -Match '2 calls into neoipcr'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:exportsDirectory
+        $r.Info | Should -Match '2 calls into neoipcr'
+        $r.Findings | Should -BeNullOrEmpty
     }
 
     It 'accepts a name an export pattern admits by a class of R, not of the checker' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern-Posix') `
-            -ReportsPath $posixDirectory -Label 'the POSIX pattern fixture'
+        $r = Invoke-SurfaceChecker -Namespace $script:namespacePosix -Reports $script:posixDirectory -Label 'the POSIX pattern fixture'
+        $r.Info | Should -Match '2 calls into neoipcr'
+        $r.Findings | Should -BeNullOrEmpty
+    }
+
+    It 'throws when the check cannot run because an input is missing' {
+        # A check that could not run surfaces as an exception, not a quiet empty result, so a broken
+        # guard never reads as a clean surface.
+        { Get-ReportNeoipcrCallSurface -NamespacePath (Join-Path $script:fixture 'NAMESPACE-Absent') `
+            -ReportsPath $script:exportsDirectory } |
+            Should -Throw -ExpectedMessage '*NAMESPACE-Absent*'
+    }
+
+    It 'flags no bare call under a NAMESPACE that exports only by pattern' {
+        # A bare call is flagged only for a name the NAMESPACE exports BY NAME. This NAMESPACE
+        # declares its exports with exportPattern and names none, so the bare `exported_fun` matches
+        # no named export and there is no finding. The control reads the same fixture under a NAMESPACE
+        # that names `exported_fun`, where the bare call IS a finding — so the scan read the call, and
+        # the silence above is the absent named export rather than a scan that read nothing.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespacePattern -Reports $script:bareExportDirectory -Label 'the pattern fixture'
+        $r.Findings | Should -BeNullOrEmpty -Because 'a NAMESPACE that exports only by pattern names no export for the bare-call check to match'
+        $control = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:bareExportDirectory -Label 'the plain-NAMESPACE control'
+        @($control.Findings | Where-Object { $_.Called -eq 'exported_fun' }).Count |
+            Should -Be 1 -Because 'under a NAMESPACE that names exported_fun the same bare call is a finding, so the scan read it'
+    }
+
+    It 'reports a name an export pattern rejects, so an always-admit cannot pass' {
+        $r = Invoke-SurfaceChecker -Namespace $script:namespacePosix -Reports $script:rejectedDirectory -Label 'the POSIX pattern fixture'
+        $hidden = @($r.Findings | Where-Object { $_.Called -eq 'neoipcr::.hidden' })
+        $hidden.Count | Should -Be 1
+        $hidden[0].Reason | Should -Match 'is not exported by'
+    }
+
+    It 'stays silent on a name the project binds with the arrow or a for loop' {
+        # The check promises silence on a name the project binds itself, whichever operator binds it;
+        # the arrow and the for loop are the two a `<-` scan misses. The control reads a fixture that
+        # calls the same exported name bare but never binds it, where the call IS a finding, so the
+        # silence here is the binding scan and not a scan that read nothing.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:boundDirectory
+        $r.Findings | Should -BeNullOrEmpty
+        $control = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:bareExportDirectory -Label 'the unbound control'
+        @($control.Findings | Where-Object { $_.Called -eq 'exported_fun' }).Count |
+            Should -Be 1 -Because 'the same bare exported call is a finding when unbound, so a scan that read nothing fails here'
+    }
+
+    # The exit code and the script's log exist only when the checker runs as a process of its own,
+    # so a small set drives scripts/Test-ReportNeoipcrCallSurface.ps1 as a child. One of them pins the
+    # one thing the in-process call cannot see: that the script writes each finding's file and line to
+    # the host, so a `pwsh -File` run's log carries it — suppress that write and the test goes red.
+
+    It 'exits 0 and reports its counts for a clean surface when run as a script' {
+        $out = & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
+            -ReportsPath $script:exportsDirectory -Label 'the fixture'
         $LASTEXITCODE | Should -Be 0
         ($out -join "`n") | Should -Match '2 calls into neoipcr'
     }
 
+    It 'shows each finding with its file and line and exits 1 when run as a script' {
+        $out = & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
+            -ReportsPath $script:unexportedDirectory -Label 'the fixture'
+        $LASTEXITCODE | Should -Be 1
+        ($out -join "`n") | Should -Match '_content\.qmd:7\s+neoipcr::gone_fun' -Because 'the script must write each finding to the host, so a -File run''s log carries its file and line'
+        ($out -join "`n") | Should -Match '_content\.qmd:14\s+neoipcr:::kept_fun\s+reaches into'
+    }
+
     It 'gives the code for a check that could not run when an input is missing' {
-        # Under ErrorActionPreference Stop, a written error would throw and the code
-        # would never be reached, leaving the findings code in its place.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Absent') `
-            -ReportsPath $exportsDirectory 2>&1
+        # The function throws, and the script carries that out as code 2 rather than the findings code.
+        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $script:fixture 'NAMESPACE-Absent') `
+            -ReportsPath $script:exportsDirectory 2>&1
         $LASTEXITCODE | Should -Be 2
         ($out -join "`n") | Should -Match 'NAMESPACE-Absent'
     }
@@ -366,8 +443,8 @@ Describe 'The neoipcr call surface of the reports' {
             $env:TMP = $parent
             $env:TEMP = $parent
             $env:TMPDIR = $parent
-            & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-                -ReportsPath $exportsDirectory | Out-Null
+            & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
+                -ReportsPath $script:exportsDirectory | Out-Null
             $LASTEXITCODE | Should -Be 0 -Because 'the run read its fixtures through a directory of its own'
             $leftover = @(Get-ChildItem -LiteralPath $parent -Directory -Filter 'neoipc-call-surface-*' |
                 Where-Object FullName -ne $decoy)
@@ -381,32 +458,5 @@ Describe 'The neoipcr call surface of the reports' {
             else { Remove-Item -LiteralPath 'Env:\TMPDIR' -ErrorAction SilentlyContinue }
             Remove-Item -LiteralPath $parent -Recurse -Force -ErrorAction SilentlyContinue
         }
-    }
-
-    It 'leaves a bare call of a name an export pattern admits unqualified' {
-        # The reports never attach neoipcr, so a bare call of an exported name is a finding —
-        # but a name an export pattern admits is left alone, because such a pattern admits base names.
-        # Under this NAMESPACE the bare `exported_fun` is admitted by the pattern, so the
-        # run must find nothing at all.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern') `
-            -ReportsPath $bareExportDirectory -Label 'the pattern fixture'
-        ($out -join "`n") | Should -Not -Match 'does not name the package'
-        $LASTEXITCODE | Should -Be 0
-    }
-
-    It 'reports a name an export pattern rejects, so an always-admit cannot pass' {
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE-Pattern-Posix') `
-            -ReportsPath $rejectedDirectory -Label 'the POSIX pattern fixture'
-        $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '\.hidden\s+is not exported by'
-    }
-
-    It 'stays silent on a name the project binds with the arrow or a for loop' {
-        # The check promises silence on a name the project binds itself, whichever operator
-        # binds it; the arrow and the for loop are the two a `<-` scan misses.
-        $out = & pwsh -NoProfile -File $driver -NamespacePath (Join-Path $fixture 'NAMESPACE') `
-            -ReportsPath $boundDirectory -Label 'the fixture'
-        ($out -join "`n") | Should -Not -Match 'does not name the package'
-        $LASTEXITCODE | Should -Be 0
     }
 }

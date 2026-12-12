@@ -16,18 +16,23 @@
 # one way past the guard is code that puts knitr's default `error` output hook back. The static gate
 # (scripts/Get-ReportChunkErrorSets.R) flags the forms it can read that do so: a `knit_hooks$set`
 # taking an `error` or a whole hook table that carries one back (`knitr::hooks_markdown()`), a
-# `knit_hooks$restore()` (resets every hook, this one among them), and a knitr render (a
-# `knitr::render_*`, or one of knitr's `render_*` exports called by name), which reinstalls that output
-# format's hook set with knitr's default `error`. It follows these bare, through an alias, qualified,
+# `knit_hooks$restore()` (resets every hook, this one among them), a `knit_hooks$append` naming an `error`
+# or handed a whole hook table (merging into the slot turns the function hook into a list that can no
+# longer be applied), and a knitr render (a `knitr::render_*`, or one of knitr's `render_*` exports called
+# by name), which reinstalls that output format's hook set with knitr's default `error`. It follows these
+# bare, through an alias (a chained binding `a <- b <- knitr::knit_hooks` binds both names), qualified,
+# reached by the `[[` index R reads as `$`, a call head wrapped in parentheses, or `with(knit_hooks, ...)`,
 # and handed to `do.call` or `rlang::exec`, in a shared helper `.R` as in a chunk, this file excepted as
 # the installer. It also flags a `knit_hooks$delete("error")`, which is no way past the guard — with the
 # hook gone the next error still halts the render, on "attempt to apply non-function" — so a reader
-# sees the removal. What the gate cannot read splits two ways. A route that only sets the `error`
+# sees the removal. What the gate cannot read splits two ways. Way 1, a route that only sets the `error`
 # OPTION (an `eval(parse(...))`, an alias of an alias) still reaches this hook, so the guard halts it
-# — it stops any error knitr reaches for typesetting, however the option got there. A route that
-# instead hands a hook table to `set` by a form the gate misses takes this hook away, and the guard
-# with it, so nothing halts that error. That second way is why the gate flags every hook write it can
-# read.
+# — it stops any error knitr reaches for typesetting, however the option got there. Way 2, a route that
+# instead hands the hook back by a form the gate misses takes this hook away, and the guard with it, so
+# nothing halts that error: a method reached through a bound name handed to `do.call` or `rlang::exec`, a
+# method or table reached through another alias or a later plain `a <- kh`, or a hook table bound as a
+# function's default argument and used in its body. Way 2 is why the gate flags every hook
+# write it can read.
 
 # Registers the guard, from the first chunk every rendered document runs, so the hook stands in
 # place before any later chunk can reach the option store by another way.

@@ -7,15 +7,16 @@
     fails the render.
 
 .DESCRIPTION
-    A rendered Reference Report once typeset an R error into its body before a
-    table, lost that table's sparse-data footnote and every later one, and the
-    render still reported success. Two settings made that combination possible:
-    the footnote fires only on a row whose count falls below the threshold, so
-    nothing but a row that needs it shows whether it computed, and
-    `execute: error: true` discards the halt where an error happens, which let a
-    shown chunk's failure be typeset into the body and the chunks after it go on
-    without what that chunk should have bound. A chunk hidden with `include: false`
-    halts whatever `execute: error` says, so setup code is not what travels this way.
+    Each report must halt its render on a failing chunk rather than typeset the
+    error into its body and let the chunks after it run on without what that chunk
+    bound. A swallowed chunk error is a defect rather than a warning because a
+    chunk's output can carry a fact that surfaces only where it is needed: a table's
+    sparse-data footnote fires only on a row below the threshold, so a swallowed error
+    drops that footnote and every later one while the render still reports success. A
+    chunk hidden with `include: false` halts whatever `execute: error` says, so setup
+    code is not what travels this way. The paragraphs below say how the gate keeps the
+    halt on: the report's own `execute: error: false`, the layers Quarto merges over it,
+    and a chunk's own `error: true` or `opts_chunk$set(error = …)`.
 
     So each of the two reports must set `execute: error: false` in its
     `_quarto.yml`, and no layer Quarto reads over it may re-set it: a
@@ -120,8 +121,10 @@ BeforeAll {
     }
 
     # Whether a chunk-option `error` value discards the halt. Two readings, because the
-    # renderer has two: a logical value is a truth value, so only `false`, `no`, `off`, `F`
-    # keep the halt; a number, read through its text, is evaluate's stop_on_error, whose measured
+    # renderer has two: a logical value is a truth value, so only R's own false — the constant `FALSE`
+    # and the name `F`, each read by its own case so a name like `f` is a name and not false — and the
+    # block-option YAML false-words `false`, `no`, `off` keep the halt; a number, read through its text,
+    # is evaluate's stop_on_error, whose measured
     # scale is 0 continue over the error and 1 stop without signalling, so a number keeps the halt
     # only at 2. An empty value is no value at all and keeps it; a name, an expression, or anything
     # else is read as discarding it, because a false alarm here costs one look at a line while
@@ -133,11 +136,20 @@ BeforeAll {
         # A number is read as its text: powershell-yaml hands `0`/`1`/`2` as integers, and the
         # text below is what every number, however typed, becomes — so a raw [int] needs no branch
         # of its own; the reader is fed a real integer directly in a dedicated test below.
-        $text = "$Value".Trim().ToLowerInvariant()
+        $text = "$Value".Trim()
         if (-not $text) { return $false }
-        if ($text -in @('false', 'no', 'off', 'f')) { return $false }
+        # R's logical false keeps the halt, read the way the render's reader reads it: the constant
+        # `FALSE` and the name `F`, each by its own case, so a name such as `f` (which base R never
+        # binds) is not mistaken for false — a chunk can write `f <- TRUE` and set `error = f`, and
+        # mistaking that name for false would hide the opt-out, the safe direction the render takes. The
+        # block-option form `#| error:` reaches here as text, and its YAML booleans spell the false-words
+        # in either case, so those words are matched case-insensitively.
+        if ($text -cin @('FALSE', 'F')) { return $false }
+        if ($text.ToLowerInvariant() -in @('false', 'no', 'off')) { return $false }
+        # A bare number, with or without R's integer suffix, is evaluate's stop_on_error. Only the suffix
+        # is read case-insensitively, so `2L` and `2l` both give the number 2, the only number that halts.
         $number = [double]0
-        if ($text -match '^(?<n>[0-9]+)l?$' -and [double]::TryParse($Matches.n, [ref]$number)) {
+        if ($text -match '^(?<n>[0-9]+)[lL]?$' -and [double]::TryParse($Matches.n, [ref]$number)) {
             return ($number -ne 2)
         }
         $true
@@ -304,7 +316,8 @@ Describe 'Each report is its own Quarto project' {
 
 Describe 'The detectors find what they forbid' {
     BeforeAll {
-        $scratch = Join-Path ([System.IO.Path]::GetTempPath()) 'neoipc-execution-settings-fixtures'
+        # Under Pester's test drive, so the run leaves nothing in the shared system temp folder.
+        $scratch = Join-Path $TestDrive 'execution-settings-fixtures'
         New-Item -ItemType Directory -Force -Path $scratch | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $scratch 'top-level.yml'), "execute:`n  error: true`n")
         [System.IO.File]::WriteAllText((Join-Path $scratch 'bare-error.yml'), "error: true`n")
@@ -1625,6 +1638,169 @@ Describe 'The detectors find what they forbid' {
         $chunkRows | Should -Be @('Doc.qmd:63', 'Doc.qmd:220', 'Doc.qmd:224', 'Doc.qmd:233') -Because 'the chunk-option `error` set directly, through `base::do.call` or `base:::do.call`, or through a name bound to opts_chunk$set is read as a chunk-option setting, not a hook removal'
     }
 
+    It 'flags the hook write reached by [[, a parenthesized head, with(), or a chained binding' {
+        # Further routes write the error hook without a plain `knit_hooks$set`: the `[[` index R reads
+        # as `$` (`knit_hooks[["set"]]`), whether called at once or bound to a name and called from it
+        # (`s <- knitr::knit_hooks[["set"]]; s(error = ...)`), a call head wrapped in parentheses
+        # (`(knit_hooks$set)(...)`, R parses `(x)` as a call to `(`), `with()` over the hook table
+        # (which binds the table as the enclosing environment, so a bare `set` in its body is the
+        # table's method), and a chained binding `a <- b <- knit_hooks` (R parses it as
+        # `a <- (b <- knit_hooks)`, an assignment whose value is the table, so both names bind to it).
+        # Each is a way past the guard and must be flagged; the same route writing another hook
+        # (`c$set(chunk = ...)`, `with(knit_hooks, set(chunk = ...))`) leaves the guard and is not
+        # flagged, and neither is a method bound through a computed index (`m <- kh[[idx]]`) whose
+        # name the reader cannot resolve. A hook table bound as a function default, and a later
+        # `a <- b` copying an alias, are routes the reader header names as uncaught and so are absent here.
+        $dir = Join-Path $TestDrive 'hook-reader-extra-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Index-set}'
+            'knitr::knit_hooks[["set"]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Index-restore}'
+            'knitr::knit_hooks[["restore"]]()'
+            '```'
+            ''
+            '```{r Paren-head}'
+            '(knitr::knit_hooks$set)(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r With-set}'
+            'with(knitr::knit_hooks, set(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r With-delete}'
+            'with(knitr::knit_hooks, delete("error"))'
+            '```'
+            ''
+            '```{r Chained-binding}'
+            'a <- b <- knitr::knit_hooks'
+            'a$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-chained-chunk}'
+            'c <- d <- knitr::knit_hooks'
+            'c$set(chunk = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-with-chunk}'
+            'with(knitr::knit_hooks, set(chunk = function(x, options) x))'
+            '```'
+            ''
+            '```{r Index-bound-set-method}'
+            's <- knitr::knit_hooks[["set"]]'
+            's(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-computed}'
+            'kh <- knitr::knit_hooks'
+            'idx <- "set"'
+            'm <- kh[[idx]]'
+            'm(error = function(x, options) x)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'extra-forms.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $hookRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $hookRows | Should -Be @(
+            'Doc.qmd:2',   # knit_hooks[["set"]](error = ...) the [[ index read as $
+            'Doc.qmd:6',   # knit_hooks[["restore"]]() the [[ index on restore, which resets every hook
+            'Doc.qmd:10',  # (knit_hooks$set)(error = ...) a call head wrapped in parentheses
+            'Doc.qmd:14',  # with(knit_hooks, set(error = ...)) a method reached through with's data argument
+            'Doc.qmd:18',  # with(knit_hooks, delete("error")) a delete naming error, reached through with
+            'Doc.qmd:23',  # a$set(error = ...) where a and b are both bound by a <- b <- knit_hooks
+            'Doc.qmd:37'   # s(error = ...) where s is bound to knitr::knit_hooks[["set"]] through the [[ index
+        ) -Because 'each [[ / parenthesized / with / chained-binding route that reinstalls or removes the error hook is flagged, including a method bound to a name through a literal-string [[ index; the same route writing another hook (c$set(chunk = ...), with(knit_hooks, set(chunk = ...))) or a method bound through a computed index the reader cannot resolve (m <- kh[[idx]]) leaves the guard and is not flagged'
+    }
+
+    It 'reads a delete whose keys vector is reached through a qualified head, without crashing' {
+        # `knit_hooks$delete(base::c("error"))` reaches the same removal the bare `c(...)` does. The
+        # reader read the head with `as.character`, which on a `base::c` call gives a length-3 character
+        # vector, and `&&` over it crashed the reader with "length = 3 in coercion to logical(1)", naming
+        # no file or line. The reader must run over it and flag the removal where it stands, while a
+        # base-qualified vector naming only other hooks is not a finding.
+        $dir = Join-Path $TestDrive 'qualified-delete'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Qualified-delete}'
+            'knitr::knit_hooks$delete(base::c("plot", "error"))'
+            '```'
+            ''
+            '```{r Neg-qualified-delete-other}'
+            'knitr::knit_hooks$delete(base::c("plot", "source"))'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'qualified-delete.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'a base-qualified c(...) keys vector must not crash the reader'
+        $hookRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $hookRows | Should -Be @('Doc.qmd:2') -Because 'a delete whose base-qualified c names error is the removal; the same base-qualified vector naming only other hooks is not'
+    }
+
+    It 'reads opts_chunk$restore as a chunk-option setting that discards the halt' {
+        # knitr 1.52's opts_chunk exposes restore beside set; opts_chunk$restore() resets the stored
+        # options to knitr's defaults, which puts error back to TRUE — the same halt-discarding
+        # outcome as opts_chunk$set(error = TRUE), so it must be flagged as a chunk-option opt-out
+        # reached bare, through a table alias, through a name bound to the restore method, and through
+        # do.call and rlang::exec. merge() changes no stored option and lock() only refuses later
+        # change, so neither is a finding; a chunk that sets error to FALSE keeps the halt and is not a
+        # discard either. delete("error") and append(error = ...) break the render rather than opting
+        # out, and are left to the render failure, not a row.
+        $dir = Join-Path $TestDrive 'opts-restore-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Bare-restore}'
+            'knitr::opts_chunk$restore()'
+            '```'
+            ''
+            '```{r Alias-table-restore}'
+            't <- knitr::opts_chunk'
+            't$restore()'
+            '```'
+            ''
+            '```{r Bound-restore-method}'
+            'r <- knitr::opts_chunk$restore'
+            'r()'
+            '```'
+            ''
+            '```{r Do-call-restore}'
+            'do.call(knitr::opts_chunk$restore, list())'
+            '```'
+            ''
+            '```{r Exec-restore}'
+            'rlang::exec(knitr::opts_chunk$restore)'
+            '```'
+            ''
+            '```{r Neg-merge}'
+            'knitr::opts_chunk$merge(list(error = TRUE))'
+            '```'
+            ''
+            '```{r Neg-keep-halt}'
+            'knitr::opts_chunk$set(error = FALSE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'opts-restore.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $discarded = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'chunk-option' -and $_.keeps_halt -ne 'TRUE' } |
+            ForEach-Object { "$($_.file):$($_.line)" })
+        $discarded | Should -Be @(
+            'Doc.qmd:2',   # knitr::opts_chunk$restore() reached qualified
+            'Doc.qmd:7',   # t$restore() through a name bound to the table
+            'Doc.qmd:12',  # r() where r is bound to opts_chunk$restore
+            'Doc.qmd:16',  # do.call(opts_chunk$restore, list()) a restore handed to do.call
+            'Doc.qmd:20'   # rlang::exec(opts_chunk$restore) a restore handed to exec
+        ) -Because 'opts_chunk$restore resets error to TRUE, the same discard as set(error = TRUE), on every route set is reached; merge changes no stored option and a chunk that sets error to FALSE keeps the halt, so neither is a discard'
+    }
+
     It 'flags a hook removal in a shared helper .R file, not only in a chunk' {
         # A setup chunk source()s a shared helper .R, whose code runs in the render exactly as chunk
         # code does, so a hook replaced there defeats the guard as surely as in a chunk. The gate reads
@@ -1648,6 +1824,43 @@ Describe 'The detectors find what they forbid' {
         @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" }) |
             Should -Be @('common/_helper.R:1') -Because 'the shared helper .R file the gate reads directly carries the hook write'
+    }
+
+    It 'flags a chunk-error setting in a shared common/ helper that reaches every report' {
+        # A shared helper sourced at run time carries an opts_chunk$set that reaches each report's
+        # later chunks, exactly as one written in a chunk does. The gate reads every .R in the tree
+        # directly, so it catches the helper's setting by reading that file itself; it does not follow
+        # the source() call. A scan rooted at one report directory — the scope the per-report gate
+        # uses — leaves this sibling out, so the whole-tree root is what reaches it.
+        $dir = Join-Path $TestDrive 'opts-in-helper'
+        New-Item -ItemType Directory -Path (Join-Path $dir 'common') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $dir 'subreport') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'subreport' 'Body.qmd'), (@(
+            '```{r Keep}'
+            'knitr::opts_chunk$set(error = FALSE)'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $dir 'common' '_opts.R'), (@(
+            'knitr::opts_chunk$set(error = TRUE)'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'opts-in-helper.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the shared helper'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'chunk-option' -and $_.keeps_halt -ne 'TRUE' } |
+            ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('common/_opts.R:1') -Because 'the shared helper .R file the gate reads directly carries the chunk-option setting that discards the halt'
+        # The same helper stands outside a scan rooted at the report directory: the sibling common/ is
+        # not under it. The clean report is read (its error = FALSE keeps the halt and is no finding),
+        # so this empty result is the scan's scope, not a reader that did not run.
+        $reportOnly = Join-Path $TestDrive 'opts-in-helper-report-only.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') (Join-Path $dir 'subreport') $reportOnly
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the report directory'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $reportOnly |
+            Where-Object { $_.kind -eq 'chunk-option' -and $_.keeps_halt -ne 'TRUE' }) |
+            Should -BeNullOrEmpty -Because 'a scan rooted at one report directory never reaches the sibling common/ helper, so the gate must run over the whole reports tree'
     }
 
     It 'does not flag the guard file that installs the error hook' {
@@ -1686,40 +1899,45 @@ Describe 'The detectors find what they forbid' {
             Should -BeNullOrEmpty -Because 'the file that installs the guard is exempt, so its own write is no finding'
     }
 
-    It 'runs the hook detection over the real reports tree, exempting the guard and skipping the tests' {
+    It 'runs the reader over the real reports tree for both kinds, exempting the guard and skipping the tests' {
         # The gate must be pointed at the whole reports/ tree, not one report's directory, so a hook
-        # write in a shared helper or any of the five reports is caught, and reports/tests/ — which
-        # holds testthat fixtures that touch knitr's hook store (a guard's restore, a hook set) — must
-        # be excluded. Two sentinels pin both directions: one the scan must find (the tree was read at
-        # its real path, so the negatives below cannot pass on an empty scan), and one under
-        # reports/tests/ it must not (removing the directory skip would fail here, not pass unnoticed).
-        # The guard file reports/common/error-halt-guard.R is exempt by path, and no report code
-        # carries a hook write.
-        $reportsRoot = Join-Path $repoRoot 'reports'
+        # write or a chunk-option setting in a shared helper or any of the five reports is caught, and
+        # reports/tests/ — which holds testthat fixtures that touch knitr's hook store (a guard's
+        # restore, a hook set) — must be excluded. Sentinels pin both directions for both kinds: one
+        # the scan must find (the tree was read in full, so the negatives cannot pass on an empty
+        # scan), and one under tests/ it must not (removing the directory skip would fail here, not
+        # pass unnoticed). The guard file common/error-halt-guard.R is exempt by path, and no report
+        # code carries a hook write or a chunk-option that discards the halt. The reader runs over a
+        # copy of the tree under the test drive, so the sentinels are written into the copy and the
+        # reports the gate checks are never changed by the test that checks them.
+        $reportsRoot = Join-Path $TestDrive 'real-reports-copy'
+        Copy-Item -LiteralPath (Join-Path $repoRoot 'reports') -Destination $reportsRoot -Recurse -Force
         $hookWrite = 'knitr::knit_hooks$set(error = function(x, options) x)'
         $sentinel = Join-Path $reportsRoot 'common' '_gate-scan-sentinel.R'
         $testsSentinel = Join-Path $reportsRoot 'tests' '_gate-scan-excluded.R'
-        if ((Test-Path -LiteralPath $sentinel) -or (Test-Path -LiteralPath $testsSentinel)) {
-            throw 'a gate-scan sentinel is already in the reports tree; a previous run left it behind'
-        }
         [System.IO.File]::WriteAllText($sentinel, ($hookWrite + "`n"))
         [System.IO.File]::WriteAllText($testsSentinel, ($hookWrite + "`n"))
+        # A chunk-option sentinel in the shared common/ directory: the hook sentinel alone would not
+        # prove the chunk-option scan reaches common/, which is a separate finding the gate reports.
+        $optsSentinel = Join-Path $reportsRoot 'common' '_gate-scan-opts-sentinel.R'
+        [System.IO.File]::WriteAllText($optsSentinel, ('knitr::opts_chunk$set(error = TRUE)' + "`n"))
         $setsFile = Join-Path $TestDrive 'real-reports-sets.tsv'
-        try {
-            & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $reportsRoot $setsFile
-            $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the real reports tree'
-            $all = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
-            @($all | Where-Object { $_.file -eq 'common/_gate-scan-sentinel.R' -and $_.kind -eq 'knit-hooks' }) |
-                Should -Not -BeNullOrEmpty -Because 'a hook write in the real tree is found, so the scan read the tree at its real path'
-            @($all | Where-Object { $_.file -eq 'tests/_gate-scan-excluded.R' }) |
-                Should -BeNullOrEmpty -Because 'a hook write under reports/tests/ is excluded, so dropping the directory skip fails here rather than passing unnoticed'
-        } finally {
-            Remove-Item -LiteralPath $sentinel, $testsSentinel -Force -ErrorAction SilentlyContinue
-        }
-        $rows = @($all | Where-Object { $_.kind -eq 'knit-hooks' } | Where-Object { $_.file -ne 'common/_gate-scan-sentinel.R' })
-        @($rows | Where-Object { $_.file -eq 'common/error-halt-guard.R' }) |
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $reportsRoot $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the copied reports tree'
+        $all = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        @($all | Where-Object { $_.file -eq 'common/_gate-scan-sentinel.R' -and $_.kind -eq 'knit-hooks' }) |
+            Should -Not -BeNullOrEmpty -Because 'a hook write in the copied tree is found, so the scan read the whole tree'
+        @($all | Where-Object { $_.file -eq 'common/_gate-scan-opts-sentinel.R' -and $_.kind -eq 'chunk-option' -and $_.keeps_halt -ne 'TRUE' }) |
+            Should -Not -BeNullOrEmpty -Because 'a chunk-option setting in the shared common/ directory is found, so the chunk-option scan reaches common/'
+        @($all | Where-Object { $_.file -eq 'tests/_gate-scan-excluded.R' }) |
+            Should -BeNullOrEmpty -Because 'a hook write under reports/tests/ is excluded, so dropping the directory skip fails here rather than passing unnoticed'
+        $hookRows = @($all | Where-Object { $_.kind -eq 'knit-hooks' } | Where-Object { $_.file -ne 'common/_gate-scan-sentinel.R' })
+        @($hookRows | Where-Object { $_.file -eq 'common/error-halt-guard.R' }) |
             Should -BeNullOrEmpty -Because 'the real guard file is exempt by path, so its install of the hook is no finding'
-        $rows | Should -BeNullOrEmpty -Because 'no rendered report removes or reinstalls the error hook'
+        $hookRows | Should -BeNullOrEmpty -Because 'no rendered report removes or reinstalls the error hook'
+        @($all | Where-Object { $_.kind -eq 'chunk-option' -and $_.keeps_halt -ne 'TRUE' } |
+            Where-Object { $_.file -ne 'common/_gate-scan-opts-sentinel.R' }) |
+            Should -BeNullOrEmpty -Because 'no rendered report or shared helper sets a chunk error that is not false'
     }
 
     It 'reads a reports tree that stands under a directory named tests' {
@@ -1799,7 +2017,7 @@ Describe 'The detectors find what they forbid' {
         # installed knitr exports is in the list: a knitr that adds a render the list lacks would leave that
         # export unread by the gate, so this test fails there. A name the list carries that an older knitr
         # does not export is harmless — no code can call a render that package does not have — so the check
-        # needs no skip whatever knitr CI's runner carries, and the version is never pinned.
+        # needs no skip whatever knitr the machine it runs on carries, and the version is never pinned.
         $gateLines = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R')
         $start = ($gateLines | Select-String -Pattern 'knitr_render_names <- c\(' | Select-Object -First 1).LineNumber
         $block = ''
@@ -1995,6 +2213,32 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         Test-ChunkErrorValue ([int]2) | Should -BeFalse -Because 'the number 2 keeps the halt'
         Test-ChunkErrorValue ([int]0) | Should -BeTrue -Because 'the number 0 discards the halt'
         Test-ChunkErrorValue ([int]1) | Should -BeTrue -Because 'the number 1 discards the halt'
+    }
+
+    It 'flags a chunk header whose error is a name, reading the name as the render does' {
+        # `{r, error = f}` hands the render the name f (bound to TRUE above it), not the constant FALSE,
+        # so it discards the halt — the render's reader takes a name as a name. The check of the header
+        # text must match: lower-casing it collapses the name `f` onto base R's `F` and hides the
+        # opt-out. Only the exact constant FALSE and the name F keep the halt, plus the block-option
+        # YAML false-words, which the same check reaches as text. The check fails if it lower-cases the
+        # header, where `f` would read as R's false; it holds when it reads a name as a name.
+        $dir = Join-Path $TestDrive 'header-name-error'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Name-true, error = f}'
+            '1 + 1'
+            '```'
+            '```{r Keep-constant, error = F}'
+            '1 + 1'
+            '```'
+            '```{r Keep-block-yaml}'
+            '#| error: false'
+            '1 + 1'
+            '```'
+            ''
+        ) -join "`n"))
+        @(Find-ChunkErrorOptOut (Join-Path $dir 'Doc.qmd')) |
+            Should -Be 1 -Because 'the header error = f discards the halt, while error = F and #| error: false keep it'
     }
 
     It 'keeps a code chunk open past a shorter fence, by its run length' {

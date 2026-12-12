@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Default view for a NeoIPC.ReportCallSurfaceFinding, the object Get-ReportNeoipcrCallSurface
+    returns: each finding shows as `file:line  called` with its full Reason on the line below.
+
+    This is a CustomControl, not a TableControl, on purpose. Each finding reads on two lines —
+    `file:line  called`, then its full Reason indented below — a layout a table control cannot
+    express: a table lays each property out in a column of its own, so a Reason long enough to be
+    a whole sentence on a bare call is confined to one column rather than given its own line across
+    the width. The custom control prints the Reason in full on its own line, dropping no column and
+    hiding nothing; the command-line script writes the same text to the host directly.
+-->
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>NeoIPC.ReportCallSurfaceFinding</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.ReportCallSurfaceFinding</TypeName>
+      </ViewSelectedBy>
+      <CustomControl>
+        <CustomEntries>
+          <CustomEntry>
+            <CustomItem>
+              <ExpressionBinding>
+                <PropertyName>File</PropertyName>
+              </ExpressionBinding>
+              <Text>:</Text>
+              <ExpressionBinding>
+                <PropertyName>Line</PropertyName>
+              </ExpressionBinding>
+              <Text>  </Text>
+              <ExpressionBinding>
+                <PropertyName>Called</PropertyName>
+              </ExpressionBinding>
+              <NewLine />
+              <Text>    </Text>
+              <ExpressionBinding>
+                <PropertyName>Reason</PropertyName>
+              </ExpressionBinding>
+            </CustomItem>
+          </CustomEntry>
+        </CustomEntries>
+      </CustomControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>

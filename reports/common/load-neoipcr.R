@@ -8,7 +8,7 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
   # call that omits `neoipcr::` finds no function on the search path at render time — not even
   # one R would reach by skipping a non-function binding of the same name — so it halts the
   # render instead of silently running the package. This is the render's own guard; the static
-  # checker is CI's early warning.
+  # checker runs by hand.
   if (is_dev) {
     resolved <- normalizePath(effective_path, mustWork = FALSE)
     cat(sprintf("Loading neoipcr from source: %s\n", resolved), file = stderr())
@@ -19,8 +19,15 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
     }
     # pkgload::load_all is where `attach` is defined (devtools wraps this and forwards it).
     # attach = FALSE loads the namespace and registers it for `neoipcr::` without putting
-    # neoipcr on the search path, exactly as loadNamespace does below.
-    pkgload::load_all(resolved, attach = FALSE)
+    # neoipcr on the search path. attach_testthat = FALSE is needed too: pkgload 1.5.3's load_all
+    # attaches testthat whenever the package uses the testthat harness (its attach_testthat defaults
+    # to uses_testthat(), TRUE for neoipcr), which loadNamespace below never does, and a testthat on
+    # the search path is the bare name the render relies on staying clear of. What still differs from
+    # loadNamespace below: load_all builds the namespace from the source tree, where loadNamespace loads
+    # the installed one, and load_all still puts the pkgload compatibility shims (`devtools_shims`) on
+    # the search path even with both flags set, where loadNamespace attaches nothing. Neither leaves
+    # neoipcr itself on the search path.
+    pkgload::load_all(resolved, attach = FALSE, attach_testthat = FALSE)
   } else {
     if (!is.null(effective_path)) {
       checked <- normalizePath(

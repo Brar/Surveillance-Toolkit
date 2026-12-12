@@ -105,3 +105,48 @@ test_that("load_neoipcr() loads the installed package without attaching it or pr
   expect_true(is.function(neoipcr::neoipcr_exported))
   expect_false("package:neoipcr" %in% search())
 })
+
+# The source branch must also leave testthat off the search path. pkgload 1.5.3's load_all attaches
+# testthat whenever the package uses the testthat harness (attach_testthat defaults to uses_testthat(),
+# which is TRUE for a package that has a tests/testthat/ directory, as neoipcr has), and a testthat on the
+# search path is the bare name the render relies on not finding — the loader's whole point. The assertion
+# runs in a fresh Rscript session because testthat is already on the search path inside this testthat run,
+# so only a clean child shows what the load itself adds. The fake package holds a tests/testthat/ directory,
+# which with testthat installed is the shape uses_testthat() tests (pkgload 1.5.3: a tests/testthat or
+# inst/tests directory, with testthat installed), the same shape neoipcr has. The assertion is false unless
+# the loader passes attach_testthat = FALSE, without which load_all attaches testthat; and false where the
+# load takes the installed branch rather than the source one, which loads no synthetic package.
+test_that("load_neoipcr() leaves testthat off the search path in a fresh session", {
+  src <- tempfile("loaderfake")
+  dir.create(file.path(src, "R"), recursive = TRUE)
+  dir.create(file.path(src, "tests", "testthat"), recursive = TRUE)
+  write_lf(c("Package: loaderfake", "Version: 0.0.0", "Encoding: UTF-8"),
+           file.path(src, "DESCRIPTION"))
+  write_lf("export(loaderfake_exported)", file.path(src, "NAMESPACE"))
+  write_lf("loaderfake_exported <- function() 42", file.path(src, "R", "fun.R"))
+  write_lf(c("library(testthat)", 'test_check("loaderfake")'),
+           file.path(src, "tests", "testthat.R"))
+
+  on.exit(unlink(src, recursive = TRUE), add = TRUE)
+
+  # Forward slashes keep the Windows paths valid inside the child's R string literals.
+  src_fwd <- normalizePath(src, winslash = "/", mustWork = TRUE)
+  loader_fwd <- normalizePath(report_path("common", "load-neoipcr.R"),
+                              winslash = "/", mustWork = TRUE)
+  child <- paste(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', src_fwd),
+    sprintf('source("%s")', loader_fwd),
+    "suppressWarnings(suppressMessages(load_neoipcr()))",
+    # Require that the source branch ran: it loads the synthetic `loaderfake`. An installed `neoipcr`
+    # on the ambient library would load without attaching testthat and pass for the wrong reason.
+    'if (!isNamespaceLoaded("loaderfake")) quit(status = 2)',
+    'if ("package:testthat" %in% search()) quit(status = 1)',
+    "quit(status = 0)"
+  ), collapse = "; ")
+  r_bin <- file.path(R.home("bin"),
+    if (identical(.Platform$OS.type, "windows")) "Rscript.exe" else "Rscript")
+  # A clean --vanilla session: the load's own search-path effect, with the harness's testthat absent.
+  status <- suppressWarnings(system2(r_bin, c("--vanilla", "-e", shQuote(child)),
+    stdout = FALSE, stderr = FALSE))
+  expect_identical(as.integer(status), 0L)
+})
