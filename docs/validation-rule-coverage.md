@@ -528,7 +528,9 @@ settles whether requirement 2 applies when no infectious agent was identified (s
 the protocol authority below), and on production carrying the canonical metadata.
 The package's infectious-agent tables come from one release of the canonical list,
 `infectious-agents-v0.2.0-alpha`, pinned by commit and by each file's SHA-256 in neoipcr's
-`data-raw/sysdata.R`, so the codes the canonical option set defines and the codes the package resolves are that list's,
+`data-raw/sysdata.R` (the pin, and the `neoipcr_unknown_infectious_agent_code` warning named below, are neoipcr's since
+its commit `5d48216`, pull request 54 of 2026-11-22, on `main` but unreleased at this document's scope of
+v0.0.0.9008), so the codes the canonical option set defines and the codes the package resolves are that list's,
 and a comparison through the package's tables no longer reports a mismatch between an infectious agent
 and itself. What the rule still waits on is production carrying the canonical metadata: records
 collected against options that hold the legacy codes give the rule codes the pinned release does not
@@ -679,11 +681,13 @@ shows it read-only on a completed event and the client removes it once it proces
 form, so dropping it is a reconciliation that needs no timestamp and applies the client's own rule to records the client
 never re-processed. The reconciliation is not included, and nothing in the package holds it back:
 neoipcr's applicability comes from the released infectious-agent list and not from the flat CSV, its
-`data-raw/sysdata.R` pinning `infectious-agents-v0.2.0-alpha` by commit and SHA-256, and that
+`data-raw/sysdata.R` pinning `infectious-agents-v0.2.0-alpha` by commit and SHA-256 (neoipcr's since its commit
+`5d48216`, unreleased at this document's scope of v0.0.0.9008), and that
 applicability, with the list's flag inheritance resolved, is what the reconciliation reads. What still
 has to be squared is the printed List of Infectious Agents, whose "Recorded Resistances" column comes
 from the flat CSV. Read through `Get-NeoIPCInfectiousAgentCodeSet` in the `NeoIPC-Tools` module, which
-resolves that inheritance, the two catalogues disagree at `infectious-agents-v0.2.0-alpha`: over the
+resolves that inheritance — these counts compare the toolkit's flat CSV against the released list through that module
+alone, and take no part of neoipcr — the two catalogues disagree at `infectious-agents-v0.2.0-alpha`: over the
 2,427 concepts the CSV lists, they give different answers on 62 readings of its five resistance fields
 and on 24 readings of the `is_cc` field behind the "Assumed Pathogenicity" column, together 51 concepts,
 and the disagreement runs both ways. Under 3GCR and the carbapenem category the released list applies
