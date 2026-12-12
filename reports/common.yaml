@@ -223,6 +223,25 @@ contributors:
     Pooled, per row:
     {rows}. Quartiles, per row: {quartile_rows}.
   # Translators:
+  # The one statement beneath a pooled table whose rows are counted per row but
+  # whose quartiles pool two measures: the per-row counts and, in the same
+  # statement, the two measures' Quartiles clauses. `{rows}` is the counts list
+  # as in `perRow`; `{clauses}` is the measures' Quartiles clauses, the same the
+  # whole-table statement of such a table gives (from `clauseShared`/
+  # `clausePerRow` and `measureShared`/`measurePerRow`), joined by the same
+  # semicolon. The counts half is measure-agnostic: the stored entry gives each
+  # row its departments and patients once, while the two measures each carry
+  # their own entering departments in the Quartiles half. English reads "Pooled,
+  # per row: Amoxicillin, 9 departments, 247 patients; …. Quartiles: 3
+  # departments, those with at least 50 patient-days; for the patients receiving
+  # a substance, 2 departments, those with at least 5 patients given an
+  # antibiotic.". Keep both halves in this one string. The fold before
+  # `{clauses}` is only for po4a: keep the text one statement.
+  perRowMeasures: >-
+    Pooled, per row:
+    {rows}. Quartiles:
+    {clauses}.
+  # Translators:
   # One row's clause in `perRow`: `{row}` is the row's label as the table
   # prints it, `{departments}` and `{patients}` whole numbers. The label
   # carries no number; do not change it. The clause holds commas of its

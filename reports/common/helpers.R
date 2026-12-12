@@ -2275,10 +2275,12 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #' Where the table has an inclusion rule, the same statement carries a
 #' Quartiles half per row, "Quartiles, per row: …, those with …", naming each
 #' row its own entering departments; it is the one statement beneath the table,
-#' not a second. At the wiring a table whose dataset carries per-row entries
-#' prints this statement in place of [contributors_note()]’s whole-table one; a
-#' dataset without per-row entries keeps the whole-table statement, so no
-#' table is left standing without one.
+#' not a second. A table pooling two measures carries the Quartiles half once per
+#' measure instead, worded as [contributors_note()] words it for such a table, so
+#' neither measure's entering departments drop from the report. At the wiring a
+#' table whose dataset carries per-row entries prints this statement in place of
+#' [contributors_note()]’s whole-table one; a dataset without per-row entries
+#' keeps the whole-table statement, so no table is left standing without one.
 #'
 #' A row the wiring printed without a label, one whose entry carries no number
 #' of departments, and one the slot lists no entry for (in a slot that lists
@@ -2306,12 +2308,21 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #'   count when every printed row that shows quartiles enters alike. A count
 #'   that is neither one shared number nor one number per row aborts the render.
 #'   NULL, or a rule of NULL, gives the statement its counts half alone, which is
-#'   also the form a table without quartiles takes.
+#'   also the form a table without quartiles takes. Ignored where `measures`
+#'   carries a table pooling two, which then words the Quartiles half.
+#' @param measures NULL, or a list of per-measure inclusions for a table pooling
+#'   two measures, each as `inclusion` carries it but with a `measure` naming it
+#'   in words and the measure's own `labels` and `counts`, exactly as
+#'   [contributors_statement()] takes them. Where it is non-empty the statement
+#'   gives one Quartiles clause per measure — worded as the whole-table statement
+#'   of such a table words it, through [contributors_measure_clauses()] — beside
+#'   the per-row counts; the counts half stays measure-agnostic, since the slot
+#'   carries one entry per row. `inclusion` stands aside for this case.
 #' @return The statement, or `character(0)` where the slot carries no per-row
 #'   entries for the table.
 contributors_per_row_statement <- function(contrib, table, sR, row_ids,
                                            row_labels, abr = NULL,
-                                           inclusion = NULL) {
+                                           inclusion = NULL, measures = NULL) {
   if (is.null(contrib)) {
     return(character(0))
   }
@@ -2388,6 +2399,21 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
   # Every printed row listed a clause or aborted, so the list is never empty
   # here.
   rows <- paste(clauses, collapse = sR$contributors$separatorClauses)
+  # A table pooling two measures words its Quartiles half once per measure,
+  # exactly as the whole-table statement of such a table words it; the counts
+  # half above already carries each row its own departments and patients. Where
+  # it pools none, a single `inclusion` rule gives the per-row Quartiles half,
+  # and no rule at all leaves the statement its counts half alone.
+  if (!is.null(measures) && length(measures) > 0L) {
+    measure_clauses <- contributors_measure_clauses(measures, sR)
+    if (length(measure_clauses) == 0L) {
+      return(interpolate_translation(sR$contributors$perRow, rows = rows))
+    }
+    return(interpolate_translation(
+      sR$contributors$perRowMeasures, rows = rows,
+      clauses = paste(measure_clauses,
+                      collapse = sR$contributors$separatorClauses)))
+  }
   quartile_rows <- if (is.null(inclusion) || is.null(inclusion$rule)) {
     character(0)
   } else {
@@ -2412,21 +2438,25 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table the statement stands beneath.
 #' @param sR The string resources.
-#' @param row_ids,row_labels,abr,inclusion As
+#' @param row_ids,row_labels,abr,inclusion,measures As
 #'   [contributors_per_row_statement()] takes them. The wiring builds
 #'   `inclusion` from the table's own `quartile_departments` column, aligned to
-#'   the printed `row_ids`, and gives NULL where the table prints no quartiles.
+#'   the printed `row_ids`, and gives NULL where the table prints no quartiles;
+#'   a table pooling two measures passes them as `measures`, as
+#'   [contributors_note()] does today.
 #' @return The statement, or `character(0)` where the dataset has no
 #'   contributors or the slot carries no per-row entries for the table.
 contributors_per_row_note <- function(dataset, table, sR, row_ids, row_labels,
-                                      abr = NULL, inclusion = NULL) {
+                                      abr = NULL, inclusion = NULL,
+                                      measures = NULL) {
   contrib <- contributors_entry(dataset)
   if (is.null(contrib)) {
     return(character(0))
   }
   contributors_per_row_statement(contrib, table, sR,
                                  row_ids = row_ids, row_labels = row_labels,
-                                 abr = abr, inclusion = inclusion)
+                                 abr = abr, inclusion = inclusion,
+                                 measures = measures)
 }
 
 #' Whether a standing opening count can fill a printed figure

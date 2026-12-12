@@ -106,8 +106,9 @@ test_that("the per-row statement names each printed row its own counts", {
           collapse = cS$separatorClauses)))
 
     # A row the slot carries no entry for (no "neonatal" row here), in a slot
-    # that does hold per-row entries, halts the render: neoipcr 78 gives every
-    # data row its own entry, so a printed row without one is a defect.
+    # that does hold per-row entries, halts the render: a slot listing per-row
+    # entries lists one for every data row, so a printed row without one is a
+    # defect.
     expect_error(
       contributors_per_row_statement(contrib, "usage_density_rate_table", sR,
                                      row_ids = c("neonatal", "hap"),
@@ -422,6 +423,103 @@ test_that("the per-row quartiles follow the table's own rule for its rows", {
   })
 })
 
+test_that("a table pooling two measures carries both in its per-row statement", {
+  with_english_resources({
+    cS <- sR$contributors
+    # A table whose printed rows are pooled under two measures (the antibiotic
+    # table: the days of therapy and the patients receiving each substance)
+    # names each row its own counts half, then one Quartiles clause per
+    # measure, worded as the whole-table statement words it. The counts half is
+    # measure-agnostic: the slot carries one entry per row, while the two
+    # measures ride the Quartiles half. Leading one measure and dropping the
+    # other would lose its entering departments from the report.
+    contrib <- data.frame(
+      table = rep("antibiotic_utilization_table", 4L),
+      abr = rep(NA_character_, 4L),
+      row = c("atc_a", "atc_b", "atc_c", NA_character_),
+      n_departments = c(9L, 7L, 4L, 6L),
+      n_patients = c(247L, 198L, 5L, 210L),
+      stringsAsFactors = FALSE)
+    ids <- c("atc_a", "atc_b", "atc_c")
+    labs <- c("Amoxicillin", "Meropenem", "Vancomycin")
+    rows_txt <- paste(
+      c(interpolate_translation(cS$clauseRow, row = labs[1],
+                                departments = "9", patients = "247"),
+        interpolate_translation(cS$clauseRow, row = labs[2],
+                                departments = "7", patients = "198"),
+        interpolate_translation(cS$clauseRow, row = labs[3],
+                                departments = "4", patients = "5")),
+      collapse = cS$separatorClauses)
+    measures <- list(
+      list(rule = "days", units = cS$unitsPatientDays, labels = labs,
+           counts = c(3L, 3L, 3L)),
+      list(measure = cS$measureReceiving, rule = "count",
+           units = cS$unitsPatientsGivenAntibiotic, labels = labs,
+           counts = c(2L, 2L, 2L)))
+    # The two measures' clauses composed independently, through the shared-count
+    # keys their singleton entered counts select. Building the expectation from
+    # these literals, not from the builder's own measure helper, is what lets
+    # the assembled statement below fail if the measures' clauses were keyed or
+    # ordered wrong; composing them through that helper would move both sides
+    # together and prove nothing about the assembly.
+    days_clause <- as.character(interpolate_translation(
+      cS$clauseShared, quartile_departments = "3",
+      inclusion_rule = interpolate_translation(cS$inclusionDays,
+        units = cS$unitsPatientDays)))
+    receiving_clause <- as.character(interpolate_translation(
+      cS$measureShared, measure = cS$measureReceiving,
+      quartile_departments = "2",
+      inclusion_rule = interpolate_translation(cS$inclusionCount,
+        units = cS$unitsPatientsGivenAntibiotic)))
+
+    # Literal pin for the new lead, so wording drift in the template cannot
+    # pass on both sides of a recomposed expectation.
+    expect_identical(
+      as.character(interpolate_translation(cS$perRowMeasures,
+                                          rows = "X", clauses = "C")),
+      "Pooled, per row: X. Quartiles: C.")
+
+    # A shared count stands in a measure-less clause, whose singular drops the
+    # demonstrative "those".
+    expect_identical(
+      days_clause,
+      "3 departments, those with at least 50 patient-days in the period")
+
+    # The named measure's clause names the measure inside the sentence.
+    expect_identical(
+      receiving_clause,
+      "for the patients receiving a substance, 2 departments, those with at least 5 patients given an antibiotic")
+
+    # The two-measure statement: per-row counts, then the two measures' clauses
+    # in order, composed here from the independently built clause literals.
+    expect_identical(
+      contributors_per_row_statement(contrib, "antibiotic_utilization_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     measures = measures),
+      interpolate_translation(
+        cS$perRowMeasures, rows = rows_txt,
+        clauses = paste(c(days_clause, receiving_clause),
+                        collapse = cS$separatorClauses)))
+
+    # An empty `measures` is the no-measures form, so the statement is the counts
+    # half alone in the `perRow` lead. Both empty shapes a caller might pass stand
+    # for "no measures pooled here"; pinning each holds that contract, since a
+    # zero-length argument that reached the builder would otherwise reach the
+    # measure-clause loop with nothing to enter and could silently take a
+    # different key than a non-empty pool.
+    expect_identical(
+      contributors_per_row_statement(contrib, "antibiotic_utilization_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     measures = character(0)),
+      interpolate_translation(cS$perRow, rows = rows_txt))
+    expect_identical(
+      contributors_per_row_statement(contrib, "antibiotic_utilization_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     measures = list()),
+      interpolate_translation(cS$perRow, rows = rows_txt))
+  })
+})
+
 test_that("a printed row without an entry halts the render", {
   with_english_resources({
     contrib <- data.frame(
@@ -429,9 +527,9 @@ test_that("a printed row without an entry halts the render", {
       row = "bsi", n_departments = 9L, n_patients = 247L,
       stringsAsFactors = FALSE)
     # The slot carries an entry for "bsi" only; "hap" prints and would enter a
-    # quartile count. Under neoipcr 78 every data row carries its own entry, so
-    # a printed row without one is a defect and the render halts, rather than
-    # the two halves silently naming different rows.
+    # quartile count. A slot listing per-row entries lists one for every data
+    # row, so a printed row without one is a defect and the render halts, rather
+    # than the two halves silently naming different rows.
     expect_error(
       contributors_per_row_statement(
         contrib, "usage_density_rate_table", sR,

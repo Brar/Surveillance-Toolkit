@@ -433,6 +433,8 @@ declared <- list(
                        c("", "_departments_one"))),
   "common/helpers.R in contributors_per_row_statement(): sR$contributors$perRow" = list(
     templates = "contributors$perRow"),
+  "common/helpers.R in contributors_per_row_statement(): sR$contributors$perRowMeasures" = list(
+    templates = "contributors$perRowMeasures"),
   "common/helpers.R in contributors_per_row_statement(): sR$contributors$perRowQuartiles" = list(
     templates = "contributors$perRowQuartiles"),
   "common/helpers.R in contributors_per_row_quartiles_rows(): contributors_clause_row_quartiles_key(sR, departments[i])" = list(
