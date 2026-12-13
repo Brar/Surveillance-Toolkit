@@ -135,6 +135,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   texts that introduce the table say the substances are grouped by their ATC
   4th level, which the WHO classification describes as a chemical,
   pharmacological, or therapeutic subgroup.
+- The antibiotic-utilization and risk-density tables of both reports render
+  the days-of-therapy shape of the calculated datasets: the substance use rate
+  stands
+  as days of therapy per 1000 patient-days, a second common-header column set
+  gives the share of the patients given any antibiotic who received each
+  substance or group (its own "N" counting patients, and, in the Partner Report
+  alone, an outlier callout), the AWaRe column prints "Not classified" on a
+  substance its metadata give no category, and the table of risk and protective
+  factors adds the days-of-therapy rows for those substances and the Access
+  share among all days of therapy under a footnote that cites the WHO and UN
+  General Assembly targets. A stored dataset of the earlier shape renders the
+  earlier table, with its per-100 rate, its substance-days wording, and its
+  rows.
 - The nosocomial infections section of both reports opens with the counts the
   methods define, the severe infections recorded and the infants among all
   infants with at least one among them; each count's sentence agrees with it,
@@ -221,6 +234,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report now groups a resistance-test outlier for every category its rate
+  table shows. Through `reports-v0.3.0-alpha` it left a colistin outlier of the
+  `cor:if_3gcr&car` category ungrouped, so that row drew the generic outlier sentence
+  beside its own: the report's outlier registry named two resistance rows neoipcr's
+  table never writes and omitted that category's row.
 - The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
   default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
