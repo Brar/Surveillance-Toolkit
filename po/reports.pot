@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-11 13:00+0100\n"
+"POT-Creation-Date: 2026-12-13 19:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -289,6 +289,12 @@ msgstr ""
 msgid "All eligible gestational ages"
 msgstr ""
 
+#. type: Hash Value: headerList allSurveillanceEnds
+#: reports/common.yaml:1
+#, no-wrap
+msgid "All surveillance end dates"
+msgstr ""
+
 #. type: Hash Value: headerList and
 #: reports/common.yaml:1
 #, no-wrap
@@ -343,6 +349,12 @@ msgstr ""
 msgid "Effective analysis period"
 msgstr ""
 
+#. type: Hash Value: headerList effectiveAnalysisPeriodFootnoteEdition
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The effective analysis period is the time span between the surveillance end date of the earliest patient and the surveillance end date of the latest patient in the whole dataset. This report presents one class or range of the patients in that dataset."
+msgstr ""
+
 #. type: Hash Value: headerList gestationalAgeFilter
 #: reports/common.yaml:1
 #, no-wrap
@@ -379,6 +391,12 @@ msgstr ""
 msgid "Number of patient records"
 msgstr ""
 
+#. type: Hash Value: headerList selectedSurveillanceEnds
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Selected surveillance end dates"
+msgstr ""
+
 #. type: Hash Value: headerList specialAnalysisHint
 #: reports/common.yaml:1
 #, no-wrap
@@ -389,6 +407,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Sum of patient days"
+msgstr ""
+
+#. type: Hash Value: headerList surveillanceEndFrom
+#: reports/common.yaml:1
+#, no-wrap
+msgid "from {date}"
+msgstr ""
+
+#. type: Hash Value: headerList surveillanceEndUpTo
+#: reports/common.yaml:1
+#, no-wrap
+msgid "up to {date}"
 msgstr ""
 
 #. type: Hash Value: headings antibiotic_utilization

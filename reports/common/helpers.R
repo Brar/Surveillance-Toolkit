@@ -982,6 +982,54 @@ format_range_filter <- function(from, to, unit, all_label) {
   }
 }
 
+#' Format the surveillance-end dates the build passed, for the title table
+#'
+#' Both bounds are inclusive: neoipcr keeps records with a surveillance-end
+#' date on or after `from` and on or before `to`. An open side takes a plain
+#' phrase rather than a comparison, which reads oddly before a date; a closed
+#' range takes the form of the effective analysis period's row beside it, and
+#' a selection with neither bound stands as the "all" label.
+#' @param from Earliest selected surveillance-end date (NULL if open)
+#' @param to Latest selected surveillance-end date (NULL if open)
+#' @param sR String resources
+#' @return Formatted selection string
+format_selected_surveillance_ends <- function(from, to, sR) {
+  if (is.null(from) && is.null(to)) {
+    sR$headerList$allSurveillanceEnds
+  } else if (is.null(from)) {
+    as.character(interpolate_translation(sR$headerList$surveillanceEndUpTo,
+                                         date = format(to, format = "%x")))
+  } else if (is.null(to)) {
+    as.character(interpolate_translation(sR$headerList$surveillanceEndFrom,
+                                         date = format(from, format = "%x")))
+  } else {
+    paste(format(from, format = "%x"), format(to, format = "%x"), sep = " - ")
+  }
+}
+
+#' The effective analysis period's footnote for a set of report datasets
+#'
+#' neoipcr states a class or range edition's effective analysis period as the
+#' whole range's span, so a dataset carrying a birth-weight or gestational-age
+#' bound needs the edition form, which says the period spans the whole dataset
+#' of which the report presents one class or range. The plain form stands for
+#' a set whose datasets are all reported in full.
+#' @param sR String resources
+#' @param dataset_options List of the report datasets' `dataset_options`
+#' @return Footnote text for the set
+effective_period_footnote <- function(sR, dataset_options) {
+  edition <- any(vapply(dataset_options, function(options) {
+    !is.null(options$birth_weight_from) || !is.null(options$birth_weight_to) ||
+      !is.null(options$gestational_age_from) ||
+      !is.null(options$gestational_age_to)
+  }, logical(1)))
+  if (edition) {
+    sR$headerList$effectiveAnalysisPeriodFootnoteEdition
+  } else {
+    sR$headerList$effectiveAnalysisPeriodFootnote
+  }
+}
+
 #' Whether a dataset's validation summary holds anything to show: absent on a
 #' dataset written before neoipcr recorded one, and empty (0×0) on one built
 #' with the validation pass switched off.
@@ -1442,6 +1490,14 @@ format_dataset_resources <- function(metadata, counts, sR) {
     } else {
       sR$not_available
     },
+    selectedSurveillanceEnds = format_selected_surveillance_ends(
+      metadata$dataset_options$surveillance_end_from,
+      metadata$dataset_options$surveillance_end_to,
+      sR
+    ),
+    effectiveAnalysisPeriodFootnote = effective_period_footnote(
+      sR, list(metadata$dataset_options)
+    ),
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {
