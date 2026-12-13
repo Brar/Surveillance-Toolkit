@@ -314,6 +314,14 @@ test_that("the Partner antibiotic-utilization table footnotes the withheld
   own_notes <- cell_footnotes(tbl, header_en$count)
   expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
                0L)
+  # The share set prints beside the rate's, so the row note stands on its
+  # columns too, read by those columns' internal names.
+  for (share_column in c("share_pooled", "share_q1", "share_q2",
+                         "share_q3")) {
+    share_fn <- cell_footnotes(tbl, share_column)
+    expect_equal(names(share_fn), "2", info = share_column)
+    expect_equal(unname(share_fn[[1]]), note, info = share_column)
+  }
   # The badge stands directly after the stub: its column is the first
   # printed column of the table.
   bh <- tbl$`_boxhead`
@@ -1267,4 +1275,111 @@ test_that("the Partner surgical-procedure table recodes the engine's pro_cat
   expect_equal(stub[1], "Overall")
   expect_equal(stub[2], "Neurosurgery")
   expect_equal(stub[5], "Abdominal surgery")
+})
+
+# The share measures print beside the rate's under the same leaf headers, so
+# the column note of their keyless mark reads the columns by their internal
+# names — the other half of the column reading the rate parts above already
+# pin. One keyless mark per printed share measure, read alone: the note of
+# the marked measure stands and no other share column carries a note. The
+# pooled share's bounds print only under the configuration that keeps the
+# pooled interval, so their cases render under it, as the rate's Pooled
+# header does above.
+share_column_cases <- list(
+  list(part = "pooled_share", column = "share_pooled", display = "none"),
+  list(part = "q1_share", column = "share_q1", display = "none"),
+  list(part = "q2_share", column = "share_q2", display = "none"),
+  list(part = "q3_share", column = "share_q3", display = "none"),
+  list(part = "ci_lower_share", column = "share_pooled", display = "pooled"),
+  list(part = "ci_upper_share", column = "share_pooled", display = "pooled"))
+
+test_that("the Partner antibiotic-utilization table notes each printed share
+           column for a keyless mark of that measure", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  for (case in share_column_cases) {
+    ds <- withheld_dataset_with_marks(
+      stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+      list(list(table = slot, part = case$part)))
+    withheld_table <- withheld_reference_join(ds, slot)
+    tbl <- render_case("Partner-Report", case$display, "benchmark_data", list(
+      antibiotic_utilization_table = withheld_table,
+      dataset_names = c("own", "ref"),
+      withheld = list(ref = ds$withheld)),
+      label = "tbl-antibiotic-utilization")
+    fn <- column_footnotes(tbl)
+    expect_true(column_note %in% fn[names(fn) == case$column],
+                info = case$part)
+    other <- if (case$column == "share_pooled") "share_q1" else "share_pooled"
+    expect_equal(length(grep("withholds", fn[names(fn) == other],
+                             fixed = TRUE)), 0L, info = case$part)
+  }
+})
+
+# Under the display that drops the confidence intervals, a keyless mark of
+# one of the pooled share's bounds withholds a bound no cell shows: no share
+# column stands noted, as the rate's Pooled column under the same mark does.
+test_that("the Partner antibiotic-utilization table leaves a keyless mark of
+           a dropped pooled share interval unnoted", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  for (part in c("ci_lower_share", "ci_upper_share")) {
+    ds <- withheld_dataset_with_marks(
+      stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+      list(list(table = slot, part = part)))
+    withheld_table <- withheld_reference_join(ds, slot)
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+      antibiotic_utilization_table = withheld_table,
+      dataset_names = c("own", "ref"),
+      withheld = list(ref = ds$withheld)),
+      label = "tbl-antibiotic-utilization")
+    expect_equal(length(grep("withholds", column_footnotes(tbl),
+                             fixed = TRUE)), 0L, info = part)
+  }
+})
+
+# The engine names the antibiotic slot's share quartile interval columns
+# `q1_share_ci_lower_ref` up to `q3_share_ci_upper_ref` while the layout's
+# display list names them `q1_ci_lower_share_ref` up to
+# `q3_ci_upper_share_ref`, so the intersect select of the display order
+# takes none of them out of the joined table: the layout carries no column
+# for them, they never print, and they leak into the table under no internal
+# name. A mark of one therefore withholds a figure no cell shows and stands
+# unnoted, as any part the table does not print does — while the rate
+# quartile beside it prints its interval.
+test_that("the Partner antibiotic-utilization table keeps the share
+           quartiles' interval columns out of view and their mark unnoted", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "q1_share_ci_lower")))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$q1_share_ci_lower_ref[2]))
+  # The rate quartiles stand with bounds, through the shared helper; the
+  # share's stand as figures alone, not through it: the helper names a
+  # standing interval `q1_ci_lower_share_ref`, the surgery slot's spelling,
+  # which is exactly the name the layout's list carries, and standing share
+  # bounds under it would print an interval the join's own columns never
+  # reach.
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref")
+  for (part in c("q1", "q2", "q3"))
+    withheld_table[[paste0(part, "_share_ref")]] <- 4.0
+  tbl <- render_case("Partner-Report", "quartiles", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-antibiotic-utilization")
+  bh <- tbl$`_boxhead`
+  printed <- as.character(bh$var[
+    !bh$type %in% c("hidden", "row_group", "stub")])
+  expect_equal(length(grep("share_ci", printed)), 0L)
+  # The first column under the quartile header is the rate's, the second the
+  # share's: the rate's interval merges, no interval reaches the share's.
+  expect_true(any(grepl("(", body_cells(tbl, header_en$q1, 1L),
+                        fixed = TRUE)))
+  expect_false(any(grepl("(", body_cells(tbl, header_en$q1, 2L),
+                        fixed = TRUE)))
+  expect_equal(length(grep("withholds", unlist(tbl$`_footnotes`$footnotes),
+                           fixed = TRUE)), 0L)
 })

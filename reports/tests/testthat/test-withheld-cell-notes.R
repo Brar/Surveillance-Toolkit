@@ -117,9 +117,9 @@ rate_cell_cases <- list(
        # table's mark stands apart from the plain rate shape.
        mark_part = "q1_share",
        marked_column = "q1_share_ref", plain_column = "pooled_share_ref",
-        bounds = "_share_ref"),
+       bounds = "_share_ref"),
   list(label = "tbl-risk-density-rates", slot = "usage_density_rate_table",
-        key = "factor", mark = "a", at = "7"))
+       key = "factor", mark = "a", at = "7"))
 
 test_that("the Partner rate tables footnote the cell of a withheld reference
            measure on one row", {
@@ -1089,4 +1089,137 @@ test_that("the Partner detection table drops the interval of a withheld
                  label = column)
     expect_match(body_cells(tbl, column)[[3]], "\\(", label = column)
   }
+})
+
+# The share set prints beside the rate's under the same leaf headers, so its
+# columns carry their internal names into the notes; the mark names one
+# share, and the rate columns of the same row must stand unnoted.
+test_that("the Partner antibiotic-utilization table footnotes the share of a
+           withheld reference figure on one row", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "pooled_share",
+              keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$pooled_share_ref[2]))
+  expect_false(is.na(withheld_table$pooled_ref[2]))
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-antibiotic-utilization")
+
+  note <- "The reference dataset withholds this figure."
+  fn <- cell_footnotes(tbl, "share_pooled")
+  expect_equal(names(fn), "2")
+  expect_equal(unname(fn[[1]]), note)
+  # The mark names only the share: the rate set's columns print unnoted.
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    expect_equal(
+      length(grep("withholds", cell_footnotes(tbl, column), fixed = TRUE)),
+      0L, info = column)
+  }
+})
+
+# The same wiring for the share set's remaining measures: a keyed mark of
+# each quartile share, and of either bound of the pooled share under the
+# display that prints those bounds — the interval parts of a measure the
+# table prints, unlike its quartile counterpart.
+share_cell_cases <- list(
+  list(part = "q1_share", column = "share_q1", display = "none"),
+  list(part = "q2_share", column = "share_q2", display = "none"),
+  list(part = "q3_share", column = "share_q3", display = "none"),
+  list(part = "ci_lower_share", column = "share_pooled", display = "pooled"),
+  list(part = "ci_upper_share", column = "share_pooled", display = "pooled"))
+
+test_that("the Partner antibiotic-utilization table footnotes each share
+           measure of a withheld reference figure on one row", {
+  note <- "The reference dataset withholds this figure."
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  for (case in share_cell_cases) {
+    ds <- withheld_dataset_with_marks(
+      stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+      list(list(table = slot, part = case$part,
+                keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+    withheld_table <- withheld_reference_join(ds, slot)
+    expect_true(is.na(withheld_table[[paste0(case$part, "_ref")]][2]),
+                info = case$part)
+    expect_false(is.na(withheld_table$pooled_ref[2]))
+    tbl <- render_case("Partner-Report", case$display, "benchmark_data", list(
+      antibiotic_utilization_table = withheld_table,
+      dataset_names = c("own", "ref"),
+      withheld = list(ref = ds$withheld)),
+      label = "tbl-antibiotic-utilization")
+    fn <- cell_footnotes(tbl, case$column)
+    expect_equal(names(fn), "2", info = case$part)
+    expect_equal(unname(fn[[1]]), note, info = case$part)
+    # The mark names only the share: the rate set's columns print unnoted.
+    for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                     header_en$q3)) {
+      expect_equal(
+        length(grep("withholds", cell_footnotes(tbl, column), fixed = TRUE)),
+        0L, info = paste(case$part, column))
+    }
+  }
+})
+
+# Under the display that drops the intervals, a keyed mark of one of the
+# pooled share's bounds names a bound no cell shows: the cell of the
+# standing share prints unnoted, as the rate cells do under the same mark.
+test_that("the Partner antibiotic-utilization table leaves a keyed mark of a
+           dropped pooled share interval unnoted", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  for (part in c("ci_lower_share", "ci_upper_share")) {
+    ds <- withheld_dataset_with_marks(
+      stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+      list(list(table = slot, part = part,
+                keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+    withheld_table <- withheld_reference_join(ds, slot)
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+      antibiotic_utilization_table = withheld_table,
+      dataset_names = c("own", "ref"),
+      withheld = list(ref = ds$withheld)),
+      label = "tbl-antibiotic-utilization")
+    expect_equal(
+      length(grep("withholds", cell_footnotes(tbl, "share_pooled"),
+                  fixed = TRUE)), 0L, info = part)
+  }
+})
+
+# The merged share interval is what the bound's mark removes on its row.
+# The stored fixture leaves the share bounds blank in every row and the
+# helper stands quartile bounds only, so the unmarked rows take standing
+# bounds by direct write while the marked row keeps the blank its mark
+# leaves. The marked cell prints the share alone, noted; the standing cells
+# print the merged interval unnoted.
+test_that("the Partner antibiotic-utilization table withholds the share
+           interval on the marked row and prints it on the standing ones", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "ci_lower_share",
+              keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  for (row in seq_len(nrow(withheld_table)))
+    if (row != 2L) {
+      withheld_table$ci_lower_share_ref[row] <- 96.0
+      withheld_table$ci_upper_share_ref[row] <- 99.0
+    }
+  tbl <- render_case("Partner-Report", "pooled", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-antibiotic-utilization")
+  cells <- body_cells(tbl, header_en$pooled, 2L)
+  expect_true(all(grepl("(", cells[-2], fixed = TRUE)),
+              info = paste(cells[-2], collapse = " | "))
+  expect_false(grepl("(", cells[[2]], fixed = TRUE))
+  fn <- cell_footnotes(tbl, "share_pooled")
+  expect_equal(names(fn), "2")
 })
