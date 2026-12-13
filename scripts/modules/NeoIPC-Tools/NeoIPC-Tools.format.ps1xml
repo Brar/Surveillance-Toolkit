@@ -9,9 +9,9 @@
       </ViewSelectedBy>
       <TableControl>
         <TableHeaders>
-          <TableColumnHeader><Label>Action</Label><Width>11</Width></TableColumnHeader>
-          <TableColumnHeader><Label>Target</Label><Width>30</Width></TableColumnHeader>
-          <TableColumnHeader><Label>Detail</Label><Width>66</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Action</Label><Width>25</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Target</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Detail</Label><Width>56</Width></TableColumnHeader>
           <TableColumnHeader><Label>Done</Label><Width>5</Width></TableColumnHeader>
         </TableHeaders>
         <TableRowEntries>
