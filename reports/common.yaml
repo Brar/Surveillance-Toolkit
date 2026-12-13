@@ -140,8 +140,12 @@ headerList:
   created: Created
   dataUpTo: "Data up to"
   effectiveAnalysisPeriod: "Effective analysis period"
-  # The effective period a class or range edition carries: neoipcr states it
-  # as the whole dataset's span, so the footnote says whose span it is.
+  # Translators: the footnote to the entry "Effective analysis period" that
+  # stands in for the plain one whenever the report presents a dataset
+  # narrowed to one class or range of its patients, a birth-weight class or a
+  # gestational-age range, its own dataset or a reference it compares
+  # against: neoipcr then states the period as the whole dataset's span, so
+  # the footnote says whose span it is.
   effectiveAnalysisPeriodFootnoteEdition: >-
     The effective analysis period is the time span between the surveillance
     end date of the earliest patient and the surveillance end date of the
