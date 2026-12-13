@@ -37,9 +37,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `NEOIPC_INFECTIOUS_AGENT_CURATORS` the former `NEOIPC_PATHOGEN_LIST_ADMINS`; each keeps its UID. `NEOIPC_SPAIN`,
   `NEOIPC_TESTERS`, and `NEOIPC_USER_MANAGERS` leave the package.
 - Every object gives the public metadata read and no more, but for the groups `NEOIPC_ADMIN` and
-  `NEOIPC_INFECTIOUS_AGENT_CURATORS` and the placeholder validation rule, which only superusers read: the sharing profiles are `PUBLIC_READ`, `PROGRAM_DATA`, and
-  `SUPERUSERS_ONLY`, the generated option sets and groups included. The org-unit group `TEST_UNITS` becomes readable by
-  every user, so that a report rendered by any account leaves the test departments out.
+  `NEOIPC_INFECTIOUS_AGENT_CURATORS` and the placeholder validation rule, which only superusers read: the sharing
+  profiles are `PUBLIC_READ`, `PROGRAM_DATA`, and `SUPERUSERS_ONLY`, the generated option sets and groups included.
+  The org-unit group `TEST_UNITS` becomes readable by every user, so that a report rendered by any account leaves the
+  test departments out.
+- The registration form's warning about an implausible gestational age groups its range explicitly, as
+  `days != 0 && (days < 161 || days >= 310)`; it warns exactly as before, and its description says "at least 310".
 
 ### Removed
 

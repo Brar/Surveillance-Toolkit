@@ -274,6 +274,15 @@ Describe 'User roles, groups, and sharing (metadata/common)' {
     }
 }
 
+Describe 'Expressions (metadata/common)' {
+    # Deploy-NeoIPCMetadata warns about these findings on every deployment, where nobody acts on them; here a new one
+    # fails the suite instead.
+    It 'gives the expression lint no warning on the package' {
+        $package = (New-NeoIPCMetadataPackage -MetadataDirectory (Resolve-Path (Join-Path $PSScriptRoot '../../../../metadata')).Path -PassThru -WarningAction SilentlyContinue).Package
+        @(Test-NeoIPCMetadataExpression -Package $package -MinimumSeverity Warning | ForEach-Object { "$($_.Rule): $($_.ObjectType) $($_.ObjectName)" }) | Should -BeNullOrEmpty
+    }
+}
+
 InModuleScope 'NeoIPC-Tools' {
     Describe 'Infectious-agent list (metadata/common/infectious-agents)' {
         # The checks of Private/InfectiousAgentValidation.ps1, applied to the committed list. The release check reads

@@ -1723,6 +1723,17 @@ InModuleScope 'NeoIPC-Tools' {
         It 'does NOT flag a non-equality comparison against -1 (>= -1 is a legitimate range check)' {
             @(Get-NeoIPCMetadataExpressionFinding -Expression '#{x} >= -1' -ObjectType 'programRules' -ObjectId 'a' -Field 'condition' | Where-Object Rule -eq 'NegativeSentinelComparison').Count | Should -Be 0
         }
+        It 'leaves out a comparison against -1 of an item whose option set has the code -1, and counts the others' {
+            $codes = [System.Collections.Generic.HashSet[string]]::new([string[]]@('Not tested var', 'deNotTest01'), [System.StringComparer]::Ordinal)
+            $find = { param($e) @(Get-NeoIPCMetadataExpressionFinding -Expression $e -ObjectType 'programRules' -ObjectId 'a' -Field 'condition' -NegativeOneCode $codes | Where-Object Rule -eq 'NegativeSentinelComparison') }
+            (& $find '#{Not tested var} == -1').Count | Should -Be 0
+            (& $find 'A{Not tested var}  != -1').Count | Should -Be 0
+            (& $find '#{stageAAAA01.deNotTest01} == -1').Count | Should -Be 0
+            (& $find '#{Yes no var} == -1').Count | Should -Be 1
+            $mixed = & $find '#{Not tested var} == -1 && #{Yes no var} != -1'
+            $mixed.Count | Should -Be 1
+            $mixed[0].Message | Should -BeLike '*(1 occurrence(s))*'
+        }
         It 'flags LegacyD2FunctionArgForm (Info) and clears once canonicalized' {
             @(Get-NeoIPCMetadataExpressionFinding -Expression 'd2:hasValue(#{x})' -ObjectType 'programRules' -ObjectId 'a' -Field 'condition' | Where-Object Rule -eq 'LegacyD2FunctionArgForm').Count | Should -Be 1
             @(Get-NeoIPCMetadataExpressionFinding -Expression "d2:hasValue('x')" -ObjectType 'programRules' -ObjectId 'a' -Field 'condition' | Where-Object Rule -eq 'LegacyD2FunctionArgForm').Count | Should -Be 0
@@ -1751,6 +1762,28 @@ InModuleScope 'NeoIPC-Tools' {
                 $f.Count | Should -Be 3
                 ($f | ForEach-Object Rule | Sort-Object -Unique) | Should -Be @('MixedBooleanPrecedence', 'NegativeSentinelComparison')
                 ($f | Where-Object Rule -eq 'NegativeSentinelComparison').Count | Should -Be 2
+            }
+            It 'leaves out comparisons against -1 of items whose option set has the code -1, by variable and by data element' {
+                $pkg = [ordered]@{
+                    options              = @(
+                        [ordered]@{ id = 'opYes000001'; code = '1' }, [ordered]@{ id = 'opNotTest01'; code = '-1' }
+                        [ordered]@{ id = 'opYesOnly01'; code = '1' })
+                    optionSets           = @(
+                        [ordered]@{ id = 'osNotTest01'; options = @([ordered]@{ id = 'opYes000001' }, [ordered]@{ id = 'opNotTest01' }) }
+                        [ordered]@{ id = 'osYesOnly01'; options = @([ordered]@{ id = 'opYesOnly01' }) })
+                    dataElements         = @(
+                        [ordered]@{ id = 'deNotTest01'; optionSet = [ordered]@{ id = 'osNotTest01' } }
+                        [ordered]@{ id = 'deYesOnly01'; optionSet = [ordered]@{ id = 'osYesOnly01' } })
+                    programRuleVariables = @(
+                        [ordered]@{ id = 'prvNotTest1'; name = 'Not tested'; dataElement = [ordered]@{ id = 'deNotTest01' } }
+                        [ordered]@{ id = 'prvYesOnly1'; name = 'Yes only'; dataElement = [ordered]@{ id = 'deYesOnly01' } })
+                    programRules         = @(
+                        [ordered]@{ id = 'prNotTest01'; name = 'Not tested'; condition = '#{Not tested} == -1' }
+                        [ordered]@{ id = 'prYesOnly01'; name = 'Yes only'; condition = '#{Yes only} == -1' })
+                    validationRules      = @([ordered]@{ id = 'vrNotTest01'; name = 'VR'; operator = 'not_equal_to'
+                            leftSide = [ordered]@{ expression = '#{stageAAAA01.deNotTest01} != -1' }; rightSide = [ordered]@{ expression = 'V{zero}' } })
+                }
+                @(Test-NeoIPCMetadataExpression -Package $pkg | ForEach-Object ObjectId) | Should -Be @('prYesOnly01')
             }
             It 'includes the Info style findings at -MinimumSeverity Info' {
                 $f = @(Test-NeoIPCMetadataExpression -Package $script:lintPkg -MinimumSeverity Info)
