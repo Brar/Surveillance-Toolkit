@@ -163,10 +163,13 @@ under-counting antibiotic exposure at every level. Finish with the anti-join of 
    role, since DHIS2 keeps that role from being deleted and self-registration is off, and deletes the retired roles no
    user holds any more and the retired groups. A retired role that a disabled account still holds stays until that
    account is deleted. Its listing is the record of who now holds which role.
-4. **Retire the contact attributes and the legacy apps.**
-   1. Count the org units holding a value for `OPERATIONAL_CONTACT` or `REPRESENTATIVE`; keep any value with the
-      site's onboarding records outside DHIS2, then remove the values and delete the two attributes, which the package
-      no longer carries.
+4. **Retire the contact and NeoDeco attributes and the legacy apps.**
+   1. Count the org units holding a value for one of the six attributes the package no longer carries: the contact
+      details `OPERATIONAL_CONTACT` and `REPRESENTATIVE`, and the concluded NeoDeco trial's dates
+      `NEODECO_BASELINE_START`, `NEODECO_INTERVENTION_START`, `NEODECO_INTERVENTION_END`, and
+      `NEODECO_RR_SURVEILLANCE_END`. Keep every value outside DHIS2, the contact details with the site's onboarding
+      records and the dates with the trial's, then remove the values and delete the six attributes. The NeoDeco dates
+      go only once no analysis of the trial reads them from DHIS2 any more.
    2. Uninstall the NeoIPC Unit Report, the NeoIPC Reference Report, and the NeoIPC NeoDeco Export, and any app
       installed under the key `neoipc-app`, the key of NeoIPC-App before its rename; check that the current NeoIPC-App
       release is installed under the key `NeoIPC`, since the package's roles grant `M_NeoIPC` alone.

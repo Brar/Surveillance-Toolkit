@@ -1533,6 +1533,16 @@ InModuleScope 'NeoIPC-Tools' {
             @($s['userRoles'] | ForEach-Object { [string]$_['id'] }) | Should -Be @('roleNeo0001')
             @($s['userGroups'] | ForEach-Object { [string]$_['id'] }) | Should -Be @('ugNeo000001')
         }
+        It 'keeps every attribute in the scoped config but those the package has retired' {
+            $pkg = New-ClosureFixture
+            $pkg['attributes'] = @(
+                [ordered]@{ id = 'vVnySvWz1jc'; code = 'IsTestunit'; name = 'IsTestunit'; valueType = 'TRUE_ONLY' }
+                [ordered]@{ id = 'attrLocal01'; code = 'LOCAL_ATTRIBUTE'; name = 'Local attribute'; valueType = 'TEXT' }
+                [ordered]@{ id = 'QMtyyuercQf'; code = 'OPERATIONAL_CONTACT'; name = 'Operational Contact'; valueType = 'TEXT' }
+                [ordered]@{ id = 'LnfELKM5njh'; code = 'NEODECO_INTERVENTION_START'; name = 'NeoDECO Intervention Start'; valueType = 'DATE' })
+            $s = Get-NeoIPCMetadataScopedConfig -Package $pkg -WarningAction SilentlyContinue
+            @($s['attributes'] | ForEach-Object { [string]$_['id'] }) | Should -Be @('vVnySvWz1jc', 'attrLocal01')
+        }
         It 'is deterministic: the pruned package serializes identically across runs' {
             # -WarningAction SilentlyContinue: the fixture deliberately carries a dangling templateUid and an
             # expression-only data element, so the cmdlet's (expected) diagnostic warnings are suppressed here.

@@ -137,6 +137,15 @@ $script:NeoIPCRetiredUserRoles = [ordered]@{
     qttHu2VI51O = 'UserReader'
 }
 $script:NeoIPCRetiredUserGroups = [ordered]@{ zMDKk4Hg20T = 'NEOIPC_SPAIN'; sYUratKexos = 'NEOIPC_TESTERS'; bKee8TbEslM = 'NEOIPC_USER_MANAGERS' }
+# NEOIPC-COMPAT(retired-org-unit-attributes): remove once no deployment holds any of these (api/attributes by these UIDs
+# empty on every instance). The org-unit attributes earlier packages defined and the current one does not: the contact
+# details, which onboarding keeps outside DHIS2, and the dates of the concluded NeoDeco trial. The scoped
+# configuration leaves them out of the NeoIPC scope, which otherwise keeps every attribute an instance holds.
+$script:NeoIPCRetiredAttributes = [ordered]@{
+    QMtyyuercQf = 'OPERATIONAL_CONTACT'; ZqC7qKHn4Qo = 'REPRESENTATIVE'
+    QdWREB9i6r3 = 'NEODECO_BASELINE_START'; gZKXXSO2Oqo = 'NEODECO_INTERVENTION_END'
+    LnfELKM5njh = 'NEODECO_INTERVENTION_START'; sUIaJabCLli = 'NEODECO_RR_SURVEILLANCE_END'
+}
 
 # Per-type conversion maps. Each entry:
 #   NaturalKey  - property name (or @('a','b') composite) used as the deterministic-mint SEED for

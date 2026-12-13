@@ -45,6 +45,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 - The org-unit attributes `OPERATIONAL_CONTACT` and `REPRESENTATIVE`: DHIS2 returns an org unit's attribute values to
   every user whatever the attribute's sharing, and NeoIPC's tools keep contact details outside DHIS2.
+- The org-unit attributes of the NeoDeco trial's dates, `NEODECO_BASELINE_START`, `NEODECO_INTERVENTION_START`,
+  `NEODECO_INTERVENTION_END`, and `NEODECO_RR_SURVEILLANCE_END`: the trial has concluded. The trial-site group
+  `NEOIPC_NEODECO_TRIAL_SITES` stays, since the registration form's rules for birth weight and gestational age
+  read it.
 
 ## [0.3.0-alpha] - 2026-12-03
 
