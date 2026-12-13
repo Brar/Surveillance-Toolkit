@@ -67,11 +67,14 @@
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
 #     reports/tests/tools/generate-surgery-fixtures.R
 #
-# It needs a checkout of neoipcr main sitting exactly at the commit named in
-# reports/tests/fixtures/neoipcr-commit, with a clean tree, which the generator
-# requires. Regeneration reproduces the stored two-measure surgery-table shape
-# only where the named commit's surgery table holds the two measures of the
-# operated infants; against a pointer predating them it builds a different
+# It needs a checkout of neoipcr sitting exactly at the commit named below,
+# with a clean tree, which the generator requires. No commit of neoipcr's main
+# builds the stored two-measure surgery-table shape: the two measures with
+# their intervals and sparse-data flags stand only on neoipcr pull request
+# 67's branch, which
+#   git fetch <the NeoIPC neoipcr remote> pull/67/head
+# reaches; the commit named below stands on that branch. Against a checkout at
+# a commit predating the two measures the generator would build a different
 # shape, which the render tests fail rather than pass silently.
 # There is no default for NEOIPC_SRC: it would name a path
 # that does not exist outside one machine. The fixture is pure data: a test
@@ -87,16 +90,17 @@ test_dir <- dirname(tool_dir)
 neoipcr_src <- Sys.getenv("NEOIPC_SRC")
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
   stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, checked out at the",
-       " commit named in reports/tests/fixtures/neoipcr-commit.")
+       " commit named below.")
 }
 
-# The pointer file is the one name of the commit the fixtures stand at: a
-# regeneration that moves it moves the checkout this generator must read along
-# with the fixtures it writes.
+# The commit this fixture's two-measure surgery table stands at, named here
+# alone: reports/tests/fixtures/neoipcr-commit names the commit CI installs and
+# the antibiotic fixtures were built at, whose surgery table has no two
+# measures, so this generator cannot require that pointer; a regeneration moves
+# this constant along with the fixture it writes.
+surgery_engine_commit <- "8194d94ef07b9d5b372a445b1664a363899f0fff"
 source(file.path(tool_dir, "fixture-commit-check.R"))
-require_fixture_commit(neoipcr_src,
-                       file.path(test_dir, "fixtures", "neoipcr-commit"),
-                       "reports/tests/fixtures")
+require_fixture_commit(neoipcr_src, commit = surgery_engine_commit)
 
 # pkgload::load_all(helpers = TRUE) has segfaulted under some R builds, so load
 # the package silently and source the fixture builders by hand. The working
@@ -239,11 +243,11 @@ bnch_without <- get_benchmark_data(own = own_ds)
 
 # The outlier scenarios, as imports only the fixture builders assemble. The procedure codes stand for the groups they classify into:
 # hernia PAM.MK.AA, abdominal wall PAL.MK.AA, head-neck KAA.AD.AA, cardiac
-# HBB.JD.AA and skin LAB.LL.AA (R/calc-procedure-categories.R of the pinned
-# engine). The first patient of a department carries the department's surplus
-# procedures (see make_surgery_import), so a department's procedure counts per
-# group follow from where the codes sit in its import: the outlier scenarios
-# put a patient's whole group block in the code vector first.
+# HBB.JD.AA and skin LAB.LL.AA (R/calc-procedure-categories.R of the required
+# engine commit). The first patient of a department carries the department's
+# surplus procedures (see make_surgery_import), so a department's procedure
+# counts per group follow from where the codes sit in its import: the outlier
+# scenarios put a patient's whole group block in the code vector first.
 cat("Calculating the share-outlier datasets\n")
 # The two department shapes alternate so every group's per-department share
 # differs across departments but the skin group's, which stands uniform at two
