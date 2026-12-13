@@ -596,10 +596,15 @@ function New-NeoIPCMetadataPackage {
     $config = Read-NeoIPCMetadataDirectoryPackage -Path $commonDir
     foreach ($t in $script:NeoIPCMetadataExcludedTypes) { if ($config.Contains($t)) { $config.Remove($t) } }
 
-    # userRole NAME -> real UID, from the directory config (for the authored user role assignments).
-    $roleUid = @{}
+    # userRole CODE -> real UID, from the directory config (for the authored user role assignments), plus DHIS2's own
+    # first-start Superuser role, which the package does not define and which an authored user names by its code.
+    $roleUid = @{ 'Superuser' = $script:NeoIPCDhis2SuperuserRoleUid }
     foreach ($r in @($config['userRoles'])) {
-        if ($r -is [System.Collections.IDictionary] -and $r['name']) { $roleUid[[string]$r['name']] = [string]$r['id'] }
+        if ($r -isnot [System.Collections.IDictionary]) { continue }
+        if ([string]$r['id'] -eq $script:NeoIPCDhis2SuperuserRoleUid -or [string]$r['code'] -eq 'Superuser') {
+            throw "The directory defines DHIS2's first-start Superuser role ('$($r['id'])'); the package leaves that role to DHIS2."
+        }
+        if ($r['code']) { $roleUid[[string]$r['code']] = [string]$r['id'] }
     }
 
     # Splice in the still-generated OPTION-DOMAIN (pathogen options from the YAML + UID sidecar; antibiotic option
