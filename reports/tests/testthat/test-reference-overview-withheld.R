@@ -14,7 +14,11 @@
 # so the index under test is the one `withhold_cells()` records.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to mark the withheld fixtures; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 test_that("the reader names the withheld overview counts by their slots", {
@@ -41,13 +45,14 @@ test_that("the reader names the withheld overview counts by their slots", {
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_patients = slot("n_patients")),
     list(list(table = "n_patients", part = "q1")))), character())
-  # The departments count stands in no overview reading: the report always
-  # prints it, so the reader asks nothing of it and a mark of the count is
-  # refused by name in the Reference Report's own setup, not read away
-  # here.
+  # The departments count is an overview count the report can withhold:
+  # its mark stands at part `""` or at `n`, the query at `n` answers both,
+  # and the reader names it as it names the other counts, so the list
+  # leaves it out with the note rather than printing a value that is not
+  # there.
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_departments = slot("n_departments")),
-    list(list(table = "n_departments", part = "n")))), character())
+    list(list(table = "n_departments", part = "n")))), "n_departments")
   # The whole-slot mark of a one-row table withholds its printed total too.
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
     list(n_patient_days = slot("n_patient_days")),
@@ -72,31 +77,31 @@ test_that("the reader names the withheld overview counts by their slots", {
                    character())
 })
 
-test_that("the Reference Report refuses a reference dataset that withholds
-           its number of departments", {
+test_that("a withheld departments count reaches the overview terms", {
   local((function() {
-    leaked <- c("reference_data", "reference_departments_refusal")
+    leaked <- c("reference_data", "overview_withheld_terms")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     base <- withheld_base()
-    # A dataset that withholds an overview count the report does withhold
-    # stands the guard: the refusal answers, and marks nothing away.
-    reference_data <<- withheld_dataset_with_marks(
-      list(n_patient_days = withheld_reference_slot(base, "n_patient_days")),
-      list(list(table = "n_patient_days", part = "")))
-    expect_true(setup_definition("Reference-Report",
-                                 "reference_departments_refusal"))
-    # A mark of the departments count belongs to no dataset the engine
-    # writes; the render refuses it by name, in front of the
-    # minimum-departments check, which could else only fail on the blanked
-    # value without ever saying which coordinate it was given.
+    # The departments count is withheld like any other overview count: the
+    # mark of the count carries its term into the overview's terms, the
+    # count's own name, so the list leaves it out and the note names it.
+    # A withheld value never stops the render; there is no refusal here.
     reference_data <<- withheld_dataset_with_marks(
       list(n_departments = withheld_reference_slot(base, "n_departments")),
       list(list(table = "n_departments", part = "n")))
-    expect_error(
-      setup_definition("Reference-Report", "reference_departments_refusal"),
-      "withholds its number of departments",
-      class = "neoipc_withheld_departments")
+    expect_identical(setup_definition("Reference-Report",
+                                      "overview_withheld_terms"),
+                     "numberOfDepartments")
+    # A dataset that withholds another overview count carries no departments
+    # term: the term follows its own coordinate alone.
+    reference_data <<- withheld_dataset_with_marks(
+      list(n_patient_days = withheld_reference_slot(base, "n_patient_days")),
+      list(list(table = "n_patient_days", part = "")))
+    expect_identical("numberOfDepartments" %in%
+                       setup_definition("Reference-Report",
+                                        "overview_withheld_terms"),
+                     FALSE)
   }))()
 })
 
@@ -119,30 +124,30 @@ run_setup_region <- function(label) {
   eval(parse(text = paste(lines[from:to], collapse = "\n")), envir = globalenv())
 }
 
-test_that("the setup refuses the withheld count before the minimum check", {
+test_that("the minimum check names the withheld count in place of the check", {
   local((function() {
-    leaked <- c("reference_data", "reference_departments_refusal")
+    leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     base <- withheld_base()
-    # The refusal runs before the minimum check in the render's own order:
-    # the abort names the withheld coordinate, where the check alone could
-    # only fail on the blanked count anonymously.
+    # A withheld value never stops a render: the minimum-departments check
+    # only warns, and where the count it would check is withheld it says
+    # the reference dataset withholds that count, standing in for the
+    # sentence about the value it cannot read.
     reference_data <<- withheld_dataset_with_marks(
       list(n_departments = withheld_reference_slot(base, "n_departments")),
       list(list(table = "n_departments", part = "n")))
-    expect_error(run_setup_region("Department minimum check"),
-                 class = "neoipc_withheld_departments")
+    expect_warning(run_setup_region("Department minimum check"),
+                   "withholds its number of departments")
   }))()
 })
 
 test_that("a reference dataset of fewer than five departments warns", {
   local((function() {
-    leaked <- c("reference_data", "reference_departments_refusal")
+    leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
-    # The refusal answers this dataset and passes it on: a small count that
-    # prints still reaches the minimum check and its warning.
+    # A small count that prints reaches the check's own warning.
     reference_data <<- list(n_departments = 3L)
     expect_warning(run_setup_region("Department minimum check"),
                    "contains only 3 department")
@@ -175,21 +180,18 @@ test_that("the overview list leaves withheld counts out and says so", {
     expect_false(grepl(sR$headerList$numberOfAdmissions, out, fixed = TRUE))
     expect_true(grepl(sR$headerList$numberOfPatients, out, fixed = TRUE))
     expect_true(grepl(sR$headerList$sumOfPatientDays, out, fixed = TRUE))
-    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
-    # The note names the four counts it covers, each as the list prints it:
-    # the surveillance period by the list's own figure name, the average
-    # surveillance period per patient. The joint render below shows it
-    # printed.
-    expect_identical(
-      sR$overview_withheld_note,
-      paste0("This report withholds its numbers of patient records and ",
-             "admissions, its patient-days, and its average surveillance ",
-             "period per patient, so that no department's figures can be ",
-             "worked out from them."))
-    expect_match(sR$overview_withheld_note, "withholds", fixed = TRUE)
-    # The note states the protection itself: it stands on its own, without
-    # sending the reader to a methods text.
-    expect_no_match(sR$overview_withheld_note, "methods", fixed = TRUE)
+    # The note names only the count that left the list: one withheld count,
+    # one name, and the counts that print beside it stay unnamed. The note
+    # states the protection itself, without sending the reader to a methods
+    # text.
+    expect_true(grepl(
+      paste0("This report withholds the number of patient admissions, so ",
+             "that no department's figures can be worked out from them."),
+      out, fixed = TRUE))
+    # The note no longer carries its four names as one fixed sentence: a
+    # note for one withheld count says none of the other counts.
+    expect_false(grepl("numbers of patient records and admissions", out,
+                       fixed = TRUE))
 
     # The mean surveillance period is a ratio of the patient-days and the
     # patients: withheld on either side, it leaves with them, and the note
@@ -203,7 +205,13 @@ test_that("the overview list leaves withheld counts out and says so", {
     out <- paste(capture.output(build_labelled_chunk(
       report_path("Reference-Report", "content", "_introduction-list.qmd"),
       "overview-list"), type = "output"), collapse = "\n")
-    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    # Two counts leave together, and the note names both: the list's own
+    # figure names, joined without a comma at two.
+    expect_true(grepl(
+      paste0("This report withholds the sum of patient days and the ",
+             "average surveillance period per patient, so that no ",
+             "department's figures can be worked out from them."),
+      out, fixed = TRUE))
 
     # With the patients withheld, the admissions footnote compares nothing:
     # the admissions count prints, bare of the note that needs both counts.
@@ -221,7 +229,31 @@ test_that("the overview list leaves withheld counts out and says so", {
     expect_false(grepl(sR$headerList$admissionsExceedRecordsNote, out,
                        fixed = TRUE))
     # The withheld patients still take the note, with the admissions bare.
-    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    # The mean surveillance period is a ratio of the patient-days and the
+    # patients, so it leaves with them and the note names both.
+    expect_true(grepl(
+      paste0("This report withholds the number of patient records and the ",
+             "average surveillance period per patient, so that no ",
+             "department's figures can be worked out from them."),
+      out, fixed = TRUE))
+
+    # The departments count is an overview count like the others: withheld,
+    # it leaves the list with its label, the note names it alone, and the
+    # remaining counts print beside the list as before.
+    reference_data <<- withheld_dataset_with_marks(
+      list(n_departments = slot("n_departments")),
+      list(list(table = "n_departments", part = "n")))
+    setup_definition("Reference-Report", "overview_withheld_terms")
+    expect_identical(overview_withheld_terms, "numberOfDepartments")
+    out <- paste(capture.output(build_labelled_chunk(
+      report_path("Reference-Report", "content", "_introduction-list.qmd"),
+      "overview-list"), type = "output"), collapse = "\n")
+    expect_false(grepl(sR$headerList$numberOfDepartments, out, fixed = TRUE))
+    expect_true(grepl(sR$headerList$numberOfPatients, out, fixed = TRUE))
+    expect_true(grepl(
+      paste0("This report withholds the number of departments, so that no ",
+             "department's figures can be worked out from them."),
+      out, fixed = TRUE))
 
     # Pin: a dataset with no index renders the list as it stood before the
     # index was read at all, with no note and the period's value line as its
@@ -300,11 +332,6 @@ test_that("the opening gives its patients and names the withheld severe row", {
       as.character(nosocomial_overall_sentence),
       paste0("Overall, 10 patients were included, but this report ",
              "withholds its severe-infection figures."))
-    # The bare withholding sentence named no figure the report still prints;
-    # the opening's sentence stands in its place. Read by `[[`, since `$` on
-    # the resources partial-matches and answers the absent name with the
-    # standing sentence.
-    expect_null(sR[["nosocomial_severe_infections_withheld"]])
     # The whole-row mark of the severe row answers the same query: the
     # engine may record either, and both blank the count the opening gives.
     reference_data <<- withheld_dataset_with_marks(
@@ -565,8 +592,9 @@ test_that("an edition that withholds its overview's counts keeps the first sente
     expect_identical(overview_withheld_terms,
                      c("numberOfPatients", "numberOfAdmissions",
                        "sumOfPatientDays", "averageSurveillancePeriod"))
-    # With the four gone together the note stands below the list, the one
-    # place it is true; the departments' count prints above it, unnamed.
+    # With the four gone together the note names all four, in the order the
+    # list gives them, the last one closed by the serial comma's "and"; the
+    # departments' count prints above it, unnamed.
     dR$numberOfDepartments <<- "3"
     dR$numberOfAdmissions <<- format_integer(NA_integer_)
     dR$sumOfPatientDays <<- format_integer(NA_integer_)
@@ -578,7 +606,12 @@ test_that("an edition that withholds its overview's counts keeps the first sente
     expect_false(grepl(sR$headerList$numberOfPatients, out, fixed = TRUE))
     expect_false(grepl(sR$headerList$numberOfAdmissions, out, fixed = TRUE))
     expect_false(grepl(sR$headerList$sumOfPatientDays, out, fixed = TRUE))
-    expect_true(grepl(sR$overview_withheld_note, out, fixed = TRUE))
+    expect_true(grepl(
+      paste0("This report withholds the number of patient records, the ",
+             "number of patient admissions, the sum of patient days, and ",
+             "the average surveillance period per patient, so that no ",
+             "department's figures can be worked out from them."),
+      out, fixed = TRUE))
     expect_null(sR[["nosocomial_severe_infections_withheld"]])
     expect_null(sR[["nosocomial_patients_withheld_clause"]])
   })())

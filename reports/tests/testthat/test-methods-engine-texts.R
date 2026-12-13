@@ -574,7 +574,8 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
     leaked <- c("benchmark_data", "dR", "nosocomial_opening_printable",
                 "nosocomial_overall_sentence", "nosocomial_patients_clause",
                 "nosocomial_reference_comparison",
-                "nosocomial_severe_infections_clause", "opening_flags_records",
+                "nosocomial_severe_infections_clause", "not_comparable_tables",
+                "opening_flags_records",
                 "opening_flags_records_own", "own_counts", "params",
                 "reference_comparison_printable", "reference_data",
                 "ref_counts", "sR", "show_nosocomial_opening",
@@ -719,6 +720,7 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
     expect_false(reference_comparison_printable)
     setup_definition("Partner-Report", "nosocomial_severe_infections_clause")
     setup_definition("Partner-Report", "nosocomial_patients_clause")
+    setup_definition("Partner-Report", "not_comparable_tables")
     setup_definition("Partner-Report", "nosocomial_reference_comparison")
     out <- collapse_ws(methods_text("Partner-Report",
                                     "_nosocomial_infections.Rmd"))

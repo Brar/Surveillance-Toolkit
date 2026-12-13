@@ -17,7 +17,9 @@
 # shared chunk reader, in one case that leaves nothing behind for the next.
 
 if (!requireNamespace("gt", quietly = TRUE)) {
-  stop("gt is required to build the Partner rate tables these tests read")
+  rlang::abort(
+    "gt is required to build the Partner rate tables these tests read",
+    class = "neoipc_test_package_missing")
 }
 
 # The region of a table's file that cats the not-comparable callout: the chunk
@@ -168,10 +170,11 @@ test_that("each Partner table with a refused join prints its department's rows
     expect_false(any(grepl("_ref", vars, fixed = TRUE)), info = case$slot)
     expect_false(any(case$absent_vars %in% vars), info = case$slot)
 
-    # The refusal is not a lacking table: that note stands nowhere.
+    # The refusal is not a lacking table: neither the edition's reason nor
+    # the plain absence stands anywhere.
     notes <- paste(unlist(res$tbl$`_source_notes`), collapse = "\n")
-    expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)),
-                 0L, info = case$slot)
+    expect_equal(length(grep("carries only the tables|does not carry this table",
+                             notes)), 0L, info = case$slot)
 
     # The callout the setup promises stands under the table, naming the
     # refusal in words.

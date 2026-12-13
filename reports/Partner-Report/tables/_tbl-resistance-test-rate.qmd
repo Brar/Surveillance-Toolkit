@@ -109,7 +109,11 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   ci_pattern <- ci_pattern_default
 
   tbl <- tbl_data |>
-    dplyr::select(-tidyselect::any_of("n_ref")) |>
+    # The engine's test totals and the department count behind the reference
+    # quartiles: the table prints the tested share and its quartiles, and
+    # these counts are no columns of their own.
+    dplyr::select(-tidyselect::any_of(
+      c("n_ref", "total_own", "total_ref", "quartile_departments_ref"))) |>
     dplyr::rowwise() |>
     dplyr::mutate(
       i = dplyr::if_else(.data$cond == "routine", 0, 2),
@@ -206,34 +210,50 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     )
 
   if (include_rate_ci && "ci_lower_own" %in% colnames(tbl$`_data`)) {
+    # The merge rows are read from the table itself, whose order `arrange`
+    # above has set; a position vector from `tbl_data` would address the
+    # pre-arrange rows and merge intervals onto the wrong department rows.
     tbl <- tbl |>
       gt::cols_merge(
         columns = c(sR$table_headers$rate, "ci_lower_own", "ci_upper_own"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_own)
+        rows = !is.na(tbl$`_data`[[sR$table_headers$rate]])
       )
   }
   if (include_pooled_ci && "ci_lower_ref" %in% colnames(tbl$`_data`)) {
+    # As for the quartiles below: a blanked bound takes the whole interval
+    # out, never its half, so the merge rows also carry both bounds. The
+    # rows are read from the table itself, whose order `arrange` above has
+    # set; a position vector from `tbl_data` would address the pre-arrange
+    # rows and blank the intervals of the wrong ones.
     tbl <- tbl |>
       gt::cols_merge(
         columns = c(sR$table_headers$pooled, "ci_lower_ref", "ci_upper_ref"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_ref)
+        rows = !is.na(tbl$`_data`[[sR$table_headers$pooled]]) &
+          !is.na(tbl$`_data`$ci_lower_ref) &
+          !is.na(tbl$`_data`$ci_upper_ref)
       )
   }
   if ("q1_ci_lower_ref" %in% colnames(tbl$`_data`)) {
     if (include_quartile_ci) {
-      # An interval stands on its own quartile: the merge rows carry the
-      # printed quartile with its lower bound, so a blanked quartile keeps
-      # the bounds the engine left in its row hidden.
+      # An interval stands on its quartile and both its bounds: the merge
+      # rows carry the printed quartile with its lower and upper bound, so
+      # a blanked quartile keeps the bounds the engine left in its row
+      # hidden and a blanked bound takes the whole interval out — a
+      # standing bound beside the figure could let a reader narrow the
+      # withheld one.
       # The figure column stands under its header text by the merge, the
       # block above having renamed it.
       has_q1_boot <- !is.na(tbl$`_data`[[sR$table_headers$q1]]) &
-        !is.na(tbl$`_data`[["q1_ci_lower_ref"]])
+        !is.na(tbl$`_data`[["q1_ci_lower_ref"]]) &
+        !is.na(tbl$`_data`[["q1_ci_upper_ref"]])
       has_q2_boot <- !is.na(tbl$`_data`[[sR$table_headers$q2]]) &
-        !is.na(tbl$`_data`[["q2_ci_lower_ref"]])
+        !is.na(tbl$`_data`[["q2_ci_lower_ref"]]) &
+        !is.na(tbl$`_data`[["q2_ci_upper_ref"]])
       has_q3_boot <- !is.na(tbl$`_data`[[sR$table_headers$q3]]) &
-        !is.na(tbl$`_data`[["q3_ci_lower_ref"]])
+        !is.na(tbl$`_data`[["q3_ci_lower_ref"]]) &
+        !is.na(tbl$`_data`[["q3_ci_upper_ref"]])
       tbl <- tbl |>
         gt::cols_merge(
           columns = c(sR$table_headers$q1, "q1_ci_lower_ref", "q1_ci_upper_ref"),
@@ -294,12 +314,17 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
         sR$table_headers$rate ~ pct(cw$rate)
       )
     # The reference dataset took part in the render but does not hold this
-    # table: it carries only the tables the report it was stored from printed.
-    # The refused join keeps its reference columns and speaks in its own
-    # callout below, so it stands unnoted here.
+    # table: the note below gives the edition's reason where the dataset
+    # records a birth-weight or gestational-age range in its stored options
+    # and names the absence alone otherwise. The refused join keeps its
+    # reference columns and speaks in its own callout below, so it stands
+    # unnoted here.
     if (!ref_joined && "ref" %in% benchmark_data$dataset_names)
       tbl <- tbl |>
-        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
+        gt::tab_source_note(source_note =
+          if (reference_records_range_bound(benchmark_data, "ref"))
+            sR$reference_lacking_table_note else
+            sR$reference_lacking_dataset_note)
   }
 
   # Add footnotes
@@ -345,14 +370,19 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
         placement = "right")
   }
 
-  if (any(!is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold, na.rm = TRUE)) {
+  # The sparse rows are read from the arranged table, as the merged
+  # intervals above are: the note must stand on the row whose count it
+  # counts, and `tbl_data` addresses the pre-arrange rows.
+  sparse_rows <- !is.na(tbl$`_data`[[sR$table_headers$rate]]) &
+    tbl$`_data`[[sR$table_headers$count]] < sparse_threshold
+  if (any(sparse_rows, na.rm = TRUE)) {
     sparse_note <- interpolate_translation(if (include_rate_ci) sR$sparse_data_footnote else sR$sparse_data_footnote_no_ci, threshold = sparse_threshold)
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sparse_note,
         locations = cells_body(
           columns = sR$table_headers$count,
-          rows = !is.na(tbl_data$pooled_own) & tbl_data$n_own < sparse_threshold),
+          rows = sparse_rows),
         placement = "right")
   }
 

@@ -967,12 +967,12 @@ jobs:
               # guard test reads it.
               shell: bash
               run: |
-                # libssl-dev is the openssl package's build requirement and
-                # libsodium-dev the sodium package's, the crypto library the
-                # jose stack builds on; askpass itself is pure R and names no
-                # system requirement. libicu-dev is stringi's, which readr
-                # builds on, and r-base-dev carries no ICU headers. The CRAN
-                # closure of neoipcr builds these for the step below.
+                # libssl-dev is the build requirement of openssl, which httr2
+                # and ids import; the CRAN closure of neoipcr builds it in the
+                # step below. libsodium-dev and libicu-dev serve no package
+                # that closure builds: sodium and jose are only suggested, and
+                # stringi, the one package naming ICU, comes prebuilt from apt
+                # with r-cran-stringr.
                 sudo apt-get update -qq
                 sudo apt-get install -qq --no-install-recommends r-base-core r-base-dev libxml2-dev \
                   libuv1-dev libcurl4-openssl-dev libssl-dev libsodium-dev libicu-dev \
@@ -1005,10 +1005,11 @@ jobs:
               # rather than skip without it (a skipped case is green): the withheld
               # fixtures and the engine oracle, which mark and read the withheld
               # surface through the package's own `withhold_cells()` and
-              # `get_benchmark_data()`, and the report render tests, whose table
-              # chunks call the package's own table builders. They read a shape no
-              # released neoipcr carries yet, which the
-              # compatibility.yml pin does not carry yet, so the step installs the
+              # `get_benchmark_data()`, and the report render tests, whose
+              # fixtures are likewise marked through `withhold_cells()`; the
+              # render tests' table chunks never load the package, they render
+              # the stored join. They read a shape no released neoipcr carries
+              # yet, so the step installs the
               # exact commit the fixtures under reports/tests/fixtures/ were
               # generated from — the commit that pointer names, read there alone, so
               # a regeneration moves CI with the fixtures. A test step that checks
@@ -1028,11 +1029,13 @@ jobs:
                 git clone --filter=blob:none https://github.com/NeoIPC/neoipcr /tmp/neoipcr-src
                 git -C /tmp/neoipcr-src checkout -q "$neoipcr_commit"
                 lib="$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
-                # ggplot2 rides along: the withheld case-mix figure tests
-                # render the birth-weight and gestational-age figures after
-                # loading it, and the run step below fails on a package
-                # they miss rather than skip them.
-                Rscript -e 'dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION"); specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)), function(f) strsplit(dcf[1, f], ",")[[1]])); deps <- unique(regmatches(specs, regexpr("[A-Za-z][A-Za-z0-9.]*", specs))); install.packages(c(setdiff(deps, "R"), "ggplot2"), repos = "https://cloud.r-project.org", lib = commandArgs(TRUE)[1], Ncpus = 4)' "$lib"
+                # ggplot2 and patchwork ride along: the withheld case-mix
+                # figure tests render the birth-weight and gestational-age
+                # figures after loading them — the tests' render harness loads
+                # patchwork as the Partner Report's setup does, so the
+                # figures' composition runs — and the run step below fails on
+                # a package they miss rather than skip them.
+                Rscript -e 'dcf <- read.dcf("/tmp/neoipcr-src/DESCRIPTION"); specs <- unlist(lapply(intersect(c("Depends", "Imports"), colnames(dcf)), function(f) strsplit(dcf[1, f], ",")[[1]])); deps <- unique(regmatches(specs, regexpr("[A-Za-z][A-Za-z0-9.]*", specs))); install.packages(c(setdiff(deps, "R"), "ggplot2", "patchwork"), repos = "https://cloud.r-project.org", lib = commandArgs(TRUE)[1], Ncpus = 4)' "$lib"
                 R CMD INSTALL -l "$lib" /tmp/neoipcr-src
                 Rscript -e 'stopifnot(requireNamespace("neoipcr", quietly = TRUE))'
 
@@ -1049,7 +1052,8 @@ jobs:
               # skipped file is green, and these tests exist to turn red when neoipcr
               # renames a column or rewrites the rule behind the withheld index the
               # reports read behind guards. NOT_CRAN makes testthat report a
-              # missing package — the ggplot2 the case-mix figure tests load —
+              # missing package — the ggplot2 and patchwork the case-mix
+              # figure tests load —
               # as a failure, since outside CRAN's sandbox nothing excuses a
               # silent skip.
               shell: bash

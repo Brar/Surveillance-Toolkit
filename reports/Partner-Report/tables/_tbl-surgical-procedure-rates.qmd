@@ -249,27 +249,37 @@ if (has_data) {
       )
   }
   if (include_pooled_ci && "ci_lower_share_ref" %in% colnames(tbl$`_data`)) {
+    # As for the quartiles below: a blanked bound takes the whole interval
+    # out, never its half, so the merge rows also carry both bounds.
     tbl <- tbl |>
       gt::cols_merge(
         columns = c(sR$table_headers$pooled, "ci_lower_share_ref",
                     "ci_upper_share_ref"),
         pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_share_ref)
+        rows = !is.na(tbl_data$pooled_share_ref) &
+          !is.na(tbl_data$ci_lower_share_ref) &
+          !is.na(tbl_data$ci_upper_share_ref)
       )
   }
   if ("q1_ci_lower_share_ref" %in% colnames(tbl$`_data`)) {
     if (include_quartile_ci) {
-      # An interval stands on its own quartile: the merge rows carry the
-      # printed quartile with its lower bound, so a blanked quartile keeps
-      # the bounds the engine left in its row hidden.
+      # An interval stands on its quartile and both its bounds: the merge
+      # rows carry the printed quartile with its lower and upper bound, so
+      # a blanked quartile keeps the bounds the engine left in its row
+      # hidden and a blanked bound takes the whole interval out — a
+      # standing bound beside the figure could let a reader narrow the
+      # withheld one.
       # The figure column stands under its header text by the merge, the
       # block above having renamed it.
       has_q1_boot <- !is.na(tbl$`_data`[[sR$table_headers$q1]]) &
-        !is.na(tbl$`_data`[["q1_ci_lower_share_ref"]])
+        !is.na(tbl$`_data`[["q1_ci_lower_share_ref"]]) &
+        !is.na(tbl$`_data`[["q1_ci_upper_share_ref"]])
       has_q2_boot <- !is.na(tbl$`_data`[[sR$table_headers$q2]]) &
-        !is.na(tbl$`_data`[["q2_ci_lower_share_ref"]])
+        !is.na(tbl$`_data`[["q2_ci_lower_share_ref"]]) &
+        !is.na(tbl$`_data`[["q2_ci_upper_share_ref"]])
       has_q3_boot <- !is.na(tbl$`_data`[[sR$table_headers$q3]]) &
-        !is.na(tbl$`_data`[["q3_ci_lower_share_ref"]])
+        !is.na(tbl$`_data`[["q3_ci_lower_share_ref"]]) &
+        !is.na(tbl$`_data`[["q3_ci_upper_share_ref"]])
       tbl <- tbl |>
         gt::cols_merge(
           columns = c(sR$table_headers$q1, "q1_ci_lower_share_ref",
@@ -336,12 +346,17 @@ if (has_data) {
         sR$table_headers$rate ~ pct(cw$rate)
       )
     # The reference dataset took part in the render but does not hold this
-    # table: it carries only the tables the report it was stored from printed.
-    # The refused join keeps its reference columns and speaks in its own
-    # callout below, so it stands unnoted here.
+    # table: the note below gives the edition's reason where the dataset
+    # records a birth-weight or gestational-age range in its stored options
+    # and names the absence alone otherwise. The refused join keeps its
+    # reference columns and speaks in its own callout below, so it stands
+    # unnoted here.
     if (!ref_joined && "ref" %in% benchmark_data$dataset_names)
       tbl <- tbl |>
-        gt::tab_source_note(source_note = sR$reference_lacking_table_note)
+        gt::tab_source_note(source_note =
+          if (reference_records_range_bound(benchmark_data, "ref"))
+            sR$reference_lacking_table_note else
+            sR$reference_lacking_dataset_note)
   }
 
   if (any(!is.na(tbl_data$pooled_share_own) &

@@ -446,12 +446,12 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
             # their own guards: a stored reference dataset without the slot
             # still has the figure, and only the clause leaves.
             $text | Should -Match 'reference_comparison_printable <-\s*\r?\n\s*opening_count_printable\(ref_counts\$n_severe_infections\)' -Because 'the reference sentence prints its infection count alone, and that count alone decides whether the comparison stands'
-            # The 400 characters bound the distance another note could
-            # otherwise reach from the guard — the withheld verdict of the
-            # reference's own index stands between them — and nothing more:
-            # the rule is the note's own text, the bare opening_omitted
-            # sentence, which the match names.
-            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,400}?paste0\(" ", opening_omitted\(sR, FALSE, "sentence"\)\)' -Because 'the comparison note stands bare: a partner can build a Validation Report over their own departments only, so no validation finding ever rides the hint onto the comparison'
+            # Between the guard and the bare sentence stand the two verdicts
+            # this match names, the refusal of the table and the withheld
+            # verdict of the reference's own index, each reached within a
+            # short window — and nothing more: the rule is the note's own
+            # text, the bare opening_omitted sentence, which the match names.
+            $text | Should -Match 'if \(!reference_comparison_printable\)[\s\S]{0,260}?nosocomial_reference_not_comparable[\s\S]{0,420}?nosocomial_reference_infections_withheld[\s\S]{0,90}?paste0\(" ", opening_omitted\(sR, FALSE, "sentence"\)\)' -Because 'the comparison note stands bare: a partner can build a Validation Report over their own departments only, so no validation finding ever rides the hint onto the comparison'
             $text | Should -Match 'show_nosocomial_opening &&\s*\r?\n\s*!is\.null\(ref_counts\)' -Because 'the sentence is written only where the nosocomial opening block prints'
             $text | Should -Match 'length\(ref_counts\$n_severe_infections\) > 0L' -Because 'the reference sentence guards only the infection count'
             $text | Should -Match 'length\(ref_counts\$n_patients_with_severe_infection\) == 0L' -Because 'the patients clause alone leaves where the reference dataset lacks the slot'
@@ -868,7 +868,7 @@ Describe 'The sepsis and NEC kinds are rows of the incidence-density table' {
             }
             $dropPatterns = @{
                 'Reference-Report/tables/_tbl-incidence-density-rates.qmd' = 'any_of\("n_agent_unclassified"\)'
-                'Partner-Report/tables/_tbl-incidence-density-rates.qmd' = 'any_of\(\s*c\("n_ref", "n_agent_unclassified_own", "n_agent_unclassified_ref"\)\)'
+                'Partner-Report/tables/_tbl-incidence-density-rates.qmd' = 'any_of\(\s*c\("n_ref", "n_agent_unclassified_own", "n_agent_unclassified_ref",\s*"quartile_departments_ref"\)'
             }
             foreach ($file in $countColumns.Keys | Sort-Object) {
                 $text = Get-ReportSource $file

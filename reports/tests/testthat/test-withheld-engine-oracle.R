@@ -10,7 +10,11 @@
 # whole file and stands answered wherever the suite runs.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to answer the withheld rule table; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to answer the withheld rule table; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 test_that("the engine answers the shared rule's cases as the table gives them", {
@@ -22,9 +26,11 @@ test_that("the engine answers the shared rule's cases as the table gives them", 
   # restates, and vouches nothing; the run must fail rather than read green
   # on a skip.
   if (!identical(packageVersion("neoipcr"), package_version("0.0.0.9008"))) {
-    stop(paste0("the case table restates the matcher at neoipcr 0.0.0.9008 ",
-                "(the commit reports/tests/fixtures/neoipcr-commit names); ",
-                "the installed engine is ", packageVersion("neoipcr")))
+    rlang::abort(
+      paste0("the case table restates the matcher at neoipcr 0.0.0.9008 ",
+             "(the commit reports/tests/fixtures/neoipcr-commit names); ",
+             "the installed engine is ", packageVersion("neoipcr")),
+      class = "neoipc_withheld_oracle")
   }
   matcher <- getFromNamespace("withheld_is_withheld", "neoipcr")
   for (case in withheld_rule_cases()) {

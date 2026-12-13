@@ -48,7 +48,10 @@
 #
 # Author: NeoIPC
 
-stopifnot(requireNamespace("jsonlite", quietly = TRUE))
+if (!requireNamespace("jsonlite", quietly = TRUE)) {
+  rlang::abort("jsonlite is required to serialize the withheld fixtures.",
+               class = "neoipc_withheld_fixture_generator")
+}
 
 this_file <- normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1]))
 tool_dir <- dirname(this_file)
@@ -58,8 +61,11 @@ repo_dir <- dirname(reports_dir)
 
 neoipcr_src <- Sys.getenv("NEOIPC_SRC")
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
-  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, checked out at the",
-       " commit named in reports/tests/fixtures/neoipcr-commit.")
+  rlang::abort(
+    paste0("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, ",
+           "checked out at the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit."),
+    class = "neoipc_withheld_fixture_generator")
 }
 
 source(file.path(tool_dir, "fixture-commit-check.R"))

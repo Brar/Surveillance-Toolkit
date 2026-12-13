@@ -34,18 +34,11 @@ join_state_benchmark <- function(base, slot, state) {
 }
 
 # The chunk ends composing its panels with `/`, whose method patchwork
-# registers; the composition failure alone is tolerated, as in
-# test-withheld-figures.R, since every name the assertions read is assigned
-# before it.
+# registers; the harness loads patchwork as the report's setup does, so the
+# composition runs here as the render runs it and a failure of it fails the
+# test.
 run_case_mix_figure <- function(label) {
-  tryCatch(build_figure_chunk("Partner-Report", label),
-           error = function(e) {
-             if (!grepl("Can't find method for generic",
-                        conditionMessage(e), fixed = TRUE)) {
-               stop(e)
-             }
-             invisible(NULL)
-           })
+  build_figure_chunk("Partner-Report", label)
 }
 
 ref_layer_present <- function(plot) {
@@ -98,7 +91,8 @@ test_that("an absent or refused reference case-mix figure prints its department'
         expect_false(get(case$verdict), info = paste(case$figure, state))
         expect_equal(get(case$state), state,
                      info = paste(case$figure, state))
-        run_case_mix_figure(case$label)
+        expect_true(inherits(run_case_mix_figure(case$label), "patchwork"),
+                    info = paste(case$figure, state))
         expect_equal(legend_position, "none",
                      info = paste(case$figure, state))
         expect_false(any(B_plot$data$dataset == sR$reference_data),
@@ -134,7 +128,8 @@ test_that("an absent or refused reference case-mix figure prints its department'
       setup_definition("Partner-Report", case$note)
       expect_equal(get(case$state), "shown",
                    info = paste(case$figure, "shown"))
-      run_case_mix_figure(case$label)
+      expect_true(inherits(run_case_mix_figure(case$label), "patchwork"),
+                  info = paste(case$figure, "shown"))
       expect_equal(legend_position, "bottom",
                    info = paste(case$figure, "shown"))
       expect_true(check_figure_interpretation,

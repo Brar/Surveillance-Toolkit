@@ -22,7 +22,11 @@ test_that("the matcher answers the shared rule's cases", {
 # rule cases above answer the reports' matcher alone and stand without it.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to mark the withheld fixtures; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 test_that("the matcher reads a dataset's own slot and a benchmark's named entry", {

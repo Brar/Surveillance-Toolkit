@@ -161,6 +161,64 @@ withheld_reference_measure <- function(dataset, table, part, key_values,
   }, logical(1))
 }
 
+# The engine's key columns of each table slot, named for the slot at
+# `.withheld_key_columns` (R/calc-api.R:2716-2733, neoipcr commit dce4e0b):
+# the columns whose values locate a mark's rows. A slot absent here has no
+# row key, and only marks over no row can cover its figures.
+withheld_slot_key_columns <- list(
+  n_infections = "inf_type",
+  usage_density_rate_table = "factor",
+  surgery_rate_table = "pro_cat",
+  incidence_density_rate_table = "inf",
+  infectious_agent_detection_rate_per_inf_type_table = "inf",
+  dev_ass_incidence_density_rate_table = "dev",
+  secondary_bsi_rate_table = "event_type_key",
+  antibiotic_utilization_table = c("row_id", "atc5_group"),
+  infectious_agent_detection_rate_per_agent_table = c("node_id", "group"),
+  infectious_agent_detection_rate_per_agent_ontology_table =
+    c("node_id", "group"),
+  abr_infection_rate_table = c("abr", "node_id", "group"),
+  abr_infection_rate_ontology_table = c("abr", "node_id", "group"),
+  infectious_agent_resistance_rate_table = c("abr", "node_id", "group"),
+  infectious_agent_resistance_rate_ontology_table = c("abr", "node_id", "group"),
+  patients_exposed_table = c("factor", "measure"),
+  resistance_test_rate_table = c("cond", "abr")
+)
+
+# Which printed rows of one table the index withholds the reference quartiles
+# of: the answer is TRUE where it covers the row's `q1` or its `q3` — either
+# one blanked leaves no interquartile range to classify against — read through
+# `withheld_reference_measure()` at exactly those parts, so a keyed part mark,
+# a whole-row mark, a keyless part mark, and a whole-table mark each answer
+# the rows they cover. `table_data` is the joined slot table; the query names
+# the engine's key columns for the slot as far as the printed table carries
+# them, because a mark naming a column the table lacks cannot single out a
+# printed row, and a slot the engine keys by none answers by its keyless
+# marks alone, the same reading the printed rows of such a table take.
+withheld_reference_quartile_rows <- function(dataset, table, table_data,
+                                             dataset_name = NULL) {
+  n <- nrow(table_data)
+  if (is.null(n) || n == 0L) {
+    return(logical())
+  }
+  key_cols <- intersect(withheld_slot_key_columns[[table]] %||% character(),
+                        names(table_data))
+  if (length(key_cols) == 0L) {
+    covered <- withheld_is_withheld(dataset, table, part = "q1",
+                                    dataset_name = dataset_name) ||
+      withheld_is_withheld(dataset, table, part = "q3",
+                           dataset_name = dataset_name)
+    return(rep(covered, n))
+  }
+  key_values <- stats::setNames(
+    lapply(key_cols, function(col) as.character(table_data[[col]])),
+    key_cols)
+  withheld_reference_measure(dataset, table, "q1", key_values,
+                             dataset_name = dataset_name) |
+    withheld_reference_measure(dataset, table, "q3", key_values,
+                               dataset_name = dataset_name)
+}
+
 # Which printed reference measures a dataset withholds in whole columns.
 # `parts` names the measures, by the column names of the dataset's own slot
 # table; the answer is a named logical over them, TRUE where the index holds
@@ -237,15 +295,16 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
 # from: in the reference dataset the patients, admissions, and patient-days
 # are one-row tables whose overview figure is the `total` column (the same
 # slots are lists with a `total` element in a department dataset, and the
-# query reads `total` in either shape). The coordinate table is the slot
-# itself, whatever shape it has (`withhold_cells()` takes all three shapes).
-# The departments count stands in no overview reading: the report always
-# prints it, so a Reference Report whose index marks it is refused by name
-# in that report's own setup.
+# query reads `total` in either shape), and the departments count is a
+# single count. The coordinate table is the slot itself, whatever shape it
+# has (`withhold_cells()` takes all three shapes); a single count's mark
+# stands at part `""` or at `n`, and the query at `n` answers both, since a
+# mark naming no part answers every part of its coordinate.
 withheld_overview_slots <- list(
   n_patients = "total",
   n_enrollments = "total",
-  n_patient_days = "total")
+  n_patient_days = "total",
+  n_departments = "n")
 
 # The names of the overview slots `dataset` withholds, in the order of
 # `withheld_overview_slots`: a slot is withheld when the index holds the
@@ -259,4 +318,26 @@ withheld_overview_counts <- function(dataset, dataset_name = NULL) {
                          dataset_name = dataset_name)
   }, logical(1))
   names(hit)[hit]
+}
+
+# Whether a dataset in a joined benchmark records a birth-weight or
+# gestational-age range of its own: the class or range edition's import stores
+# its range bounds in `metadata$dataset_options` (the options
+# `calculate_reference_data()` serializes, R/calc-api.R:137-139 and :179 at the
+# pinned commit), which `get_benchmark_data()` copies under the dataset's name
+# (R/calc-api.R:700-702). A whole-range import leaves the bounds empty and a
+# dataset stored without metadata or dataset options carries none at all; both
+# record no range. Any of the four bounds, set to a value that is neither
+# missing nor empty, is a recorded range. The Partner Report's table chunks
+# give a reference that records one the lacking table the edition's reason and
+# name the absence alone otherwise.
+reference_records_range_bound <- function(dataset, dataset_name) {
+  options <- dataset$metadata[[dataset_name]]$dataset_options
+  if (is.null(options)) return(FALSE)
+  bounds <- c("birth_weight_from", "birth_weight_to",
+              "gestational_age_from", "gestational_age_to")
+  any(vapply(bounds, function(bound) {
+    value <- options[[bound]]
+    !is.null(value) && !is.na(value) && length(value) > 0L
+  }, logical(1)))
 }

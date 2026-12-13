@@ -93,14 +93,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on
   printing; a withheld reference row, column or table is said where it would have stood, and a
   lacking table says that the reference dataset holds no such table. Where the reference data were
-  calculated under other rate definitions, a callout above the table says the two cannot be
+  calculated under other rate definitions, a callout under the table says the two cannot be
   compared there. The case-mix figures of birth weight and gestational age print the department's
   own alone when the reference withholds them, holds no such figure, or is refused for them, and a
   sentence under the figure names which of the three it is; caption, alt text, legend and the
   interpretation callout speak of the figure that prints. The Partner Report's opening says the same
   of its nosocomial comparison when the reference withholds the patient or the severe-infection
   figures. The Reference Report's opening and the
-  note above its overview list name the counts its dataset withholds.
+  note under its overview list name the counts its dataset withholds.
 
 ### Changed
 

@@ -31,6 +31,10 @@ report_path <- function(...) {
 # `opts_knit$rmarkdown.pandoc.to` to "latex" itself before installing.
 install_render_setup <- function(report, ci) {
   suppressMessages(library(gt))
+  # The Partner Report's setup loads patchwork for the `/` composition that
+  # ends its case-mix figure chunks; the harness loads it the same way, so
+  # a figure chunk composes here as the render composes it.
+  suppressMessages(library(patchwork, warn.conflicts = FALSE, quietly = TRUE))
   old <- setwd(report_path(report))
   on.exit(setwd(old))
   logDebug <<- function(...) invisible(NULL)

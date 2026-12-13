@@ -7,11 +7,17 @@
 #   Rscript reports/tests/run-report-tests.R
 
 if (!requireNamespace("gt", quietly = TRUE)) {
-  stop("gt is required to build the Partner rate tables these tests read")
+  rlang::abort(
+    "gt is required to build the Partner rate tables these tests read",
+    class = "neoipc_test_package_missing")
 }
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to mark the withheld fixtures; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 # The render harness and the table readers, `cell_footnotes()` among them,
@@ -134,15 +140,17 @@ test_that("the Partner secondary-BSI table prints without a reference block
                                          "secondary_bsi_rate_table")
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
     secondary_bsi_rate_table = own_only,
-    dataset_names = c("own", "ref")),
+    dataset_names = c("own", "ref"),
+    metadata = withheld_base()$benchmark$metadata),
     label = "tbl-secondary-bsi-rates")
 
   notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_match(notes, "carries only the tables its report printed",
-               fixed = TRUE)
+  # The stored base's reference records no range, so the note names the
+  # absence alone; the edition's reason would be a claim of its own.
+  expect_match(notes, "does not carry this table", fixed = TRUE)
+  expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)), 0L)
   # The note renders, not only stands stored.
-  expect_match(gt::as_raw_html(tbl),
-               "carries only the tables its report printed", fixed = TRUE)
+  expect_match(gt::as_raw_html(tbl), "does not carry this table", fixed = TRUE)
 })
 
 test_that("a table standing without the reference block goes unexplained when
@@ -222,12 +230,15 @@ test_that("the Partner rate tables printed without a reference block name the
     own_only <- withheld_reference_lacking(withheld_base(), case$slot)
     benchmark <- c(
       stats::setNames(list(own_only), case$slot),
-      list(dataset_names = c("own", "ref")))
+      list(dataset_names = c("own", "ref"),
+           metadata = withheld_base()$benchmark$metadata))
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
                        label = case$label)
     notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-    expect_match(notes, "carries only the tables its report printed",
-                 fixed = TRUE, info = case$slot)
+    expect_match(notes, "does not carry this table", fixed = TRUE,
+                 info = case$slot)
+    expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)),
+                 0L, info = case$slot)
 
     benchmark$dataset_names <- "own"
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
@@ -604,7 +615,8 @@ test_that("the Partner infectious-agent resistance table footnotes the
                0L)
 })
 
-lacking_note <- "carries only the tables its report printed"
+absent_note <- "does not carry this table"
+edition_note <- "carries only the tables its report printed"
 lacking_cases <- list(
   list(label = "tbl-resistance-test-rate",
        slot = "resistance_test_rate_table"),
@@ -622,19 +634,57 @@ test_that("the four tables printed without a reference block name the
     own_only <- withheld_reference_lacking(withheld_base(), case$slot)
     benchmark <- c(
       stats::setNames(list(own_only), case$slot),
-      list(dataset_names = c("own", "ref")))
+      list(dataset_names = c("own", "ref"),
+           metadata = withheld_base()$benchmark$metadata))
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
                        label = case$label)
     notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-    expect_match(notes, lacking_note, fixed = TRUE, info = case$slot)
+    expect_match(notes, absent_note, fixed = TRUE, info = case$slot)
 
     benchmark$dataset_names <- "own"
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
                        label = case$label)
     notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-    expect_equal(length(grep(lacking_note, notes, fixed = TRUE)), 0L,
+    expect_equal(length(grep(absent_note, notes, fixed = TRUE)), 0L,
                  info = case$slot)
   }
+})
+
+test_that("a reference that records a class or range gives the edition's
+           reason; one with no recorded range, and one without dataset
+           options at all, name the absence alone", {
+  slot <- "patients_exposed_table"
+  own_only <- withheld_reference_lacking(withheld_base(), slot)
+  base_notes <- function(metadata) {
+    benchmark <- c(
+      stats::setNames(list(own_only), slot),
+      list(dataset_names = c("own", "ref"), metadata = metadata))
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
+                       label = "tbl-patients-exposed")
+    paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  }
+  # A class bound on the reference's dataset options: the edition's reason.
+  edition_metadata <- withheld_base()$benchmark$metadata
+  edition_metadata$ref$dataset_options$birth_weight_from <- 500L
+  edition_metadata$ref$dataset_options$birth_weight_to <- 999L
+  notes <- base_notes(edition_metadata)
+  expect_match(notes, edition_note, fixed = TRUE)
+  expect_equal(length(grep(absent_note, notes, fixed = TRUE)), 0L)
+  # A range bound alone, on the gestational side, does the same.
+  ga_metadata <- withheld_base()$benchmark$metadata
+  ga_metadata$ref$dataset_options$gestational_age_from <- 28L
+  notes <- base_notes(ga_metadata)
+  expect_match(notes, edition_note, fixed = TRUE)
+  # A whole-range reference, no bound set, names the absence alone.
+  notes <- base_notes(withheld_base()$benchmark$metadata)
+  expect_match(notes, absent_note, fixed = TRUE)
+  expect_equal(length(grep(edition_note, notes, fixed = TRUE)), 0L)
+  # A reference without dataset options is told the same way.
+  no_opts <- withheld_base()$benchmark$metadata
+  no_opts$ref$dataset_options <- NULL
+  notes <- base_notes(no_opts)
+  expect_match(notes, absent_note, fixed = TRUE)
+  expect_equal(length(grep(edition_note, notes, fixed = TRUE)), 0L)
 })
 
 # A keyless part mark — no row keys — withholds one measure of the slot in
@@ -758,8 +808,8 @@ test_that("the Partner agent-per-infection table keeps the reference measures
                  0L, info = column)
   # Nothing claims the reference lacks this table: it holds it, withheld.
   notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)),
-               0L)
+  expect_equal(length(grep("carries only the tables|does not carry this table",
+                           notes)), 0L)
 })
 
 test_that("the three infectious-agent tables name the reference dataset as
@@ -775,17 +825,18 @@ test_that("the three infectious-agent tables name the reference dataset as
     own_only <- withheld_reference_lacking(withheld_base(), case$slot)
     benchmark <- c(
       stats::setNames(list(own_only), case$slot),
-      list(dataset_names = c("own", "ref")))
+      list(dataset_names = c("own", "ref"),
+           metadata = withheld_base()$benchmark$metadata))
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
                        label = case$label)
     notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-    expect_match(notes, lacking_note, fixed = TRUE, info = case$slot)
+    expect_match(notes, absent_note, fixed = TRUE, info = case$slot)
 
     benchmark$dataset_names <- "own"
     tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark,
                        label = case$label)
     notes <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-    expect_equal(length(grep(lacking_note, notes, fixed = TRUE)), 0L,
+    expect_equal(length(grep(absent_note, notes, fixed = TRUE)), 0L,
                  info = case$slot)
   }
 })

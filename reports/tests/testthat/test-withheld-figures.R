@@ -13,7 +13,11 @@
 # withheld piece by piece both stand noted.
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to mark the withheld fixtures; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 test_that("a withheld reference birth-weight figure gets its verdict and note", {
@@ -109,20 +113,10 @@ test_that("the withheld reference figure chunk prints the department's own witho
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
     # The chunk ends by composing its two panels with `/`, whose method
-    # patchwork registers; where patchwork is not installed the composition
-    # fails after every name the chunk assigns has been assigned. That one
-    # environment gap is tolerated — every other error stands, and the
-    # assertions below read the assignments, which is what the fix moves.
-    run_fig_bw <- function() {
-      tryCatch(build_figure_chunk("Partner-Report", "fig-bw"),
-               error = function(e) {
-                 if (!grepl("Can't find method for generic",
-                            conditionMessage(e), fixed = TRUE)) {
-                   stop(e)
-                 }
-                 invisible(NULL)
-               })
-    }
+    # patchwork registers. The harness loads patchwork as the report's
+    # setup does, so the composition runs here as the render runs it and a
+    # failure of it fails this test.
+    run_fig_bw <- function() build_figure_chunk("Partner-Report", "fig-bw")
     # The render defines the palette in its own later setup chunk; the figure
     # chunk reads it as data.
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
@@ -146,7 +140,7 @@ test_that("the withheld reference figure chunk prints the department's own witho
     benchmark_data <<- bw_figure_benchmark(TRUE)
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
     setup_definition("Partner-Report", "birth_weight_figure_ref_state")
-    run_fig_bw()
+    expect_s3_class(run_fig_bw(), "patchwork")
     expect_true(birth_weight_figure_ref_withheld)
     # The marks of panel B are the department's own: the withheld reference
     # leaves even though its blanked row still stands in the join.
@@ -195,16 +189,9 @@ test_that("the withheld reference gestational-age figure loses its reference
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
-    run_fig_ga <- function() {
-      tryCatch(build_figure_chunk("Partner-Report", "fig-ga"),
-               error = function(e) {
-                 if (!grepl("Can't find method for generic",
-                            conditionMessage(e), fixed = TRUE)) {
-                   stop(e)
-                 }
-                 invisible(NULL)
-               })
-    }
+    # The composition of the panels runs as the render runs it, patchwork
+    # loaded by the harness as the report's setup loads it.
+    run_fig_ga <- function() build_figure_chunk("Partner-Report", "fig-ga")
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     ga_figure_benchmark <- function(reference_withheld) {
       # The benchmark as the birth-weight case above builds it, under
@@ -230,7 +217,7 @@ test_that("the withheld reference gestational-age figure loses its reference
     benchmark_data <<- ga_figure_benchmark(TRUE)
     setup_definition("Partner-Report", "gestational_age_figure_ref_withheld")
     setup_definition("Partner-Report", "gestational_age_figure_ref_state")
-    run_fig_ga()
+    expect_s3_class(run_fig_ga(), "patchwork")
     expect_true(gestational_age_figure_ref_withheld)
     expect_false(any(B_plot$data$dataset == sR$reference_data))
     expect_true(any(B_plot$data$dataset == sR$own_unit))
@@ -482,16 +469,9 @@ test_that("a withheld reference scale prints the figure on the department's own 
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
-    run_fig <- function(name) {
-      tryCatch(build_figure_chunk("Partner-Report", name),
-               error = function(e) {
-                 if (!grepl("Can't find method for generic",
-                            conditionMessage(e), fixed = TRUE)) {
-                   stop(e)
-                 }
-                 invisible(NULL)
-               })
-    }
+    # The composition of the panels runs as the render runs it, patchwork
+    # loaded by the harness as the report's setup loads it.
+    run_fig <- function(name) build_figure_chunk("Partner-Report", name)
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     ref_layer_present <- function(plot) {
       any(vapply(plot$layers, function(layer) {
@@ -535,7 +515,8 @@ test_that("a withheld reference scale prints the figure on the department's own 
       expect_identical(get(case$note),
                        paste0(sR[[case$note_string]], "."),
                        info = case$slot)
-      run_fig(case$name)
+      expect_true(inherits(run_fig(case$name), "patchwork"),
+                  info = case$name)
       expect_true(get(paste0("has_", if (case$name == "fig-bw") "bw" else "ga")),
                   info = paste(case$slot, "figure still prints"))
       # The bounds stand at the department's own ends — the range the

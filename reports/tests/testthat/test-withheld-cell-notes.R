@@ -9,11 +9,17 @@
 #   Rscript reports/tests/run-report-tests.R
 
 if (!requireNamespace("gt", quietly = TRUE)) {
-  stop("gt is required to build the Partner rate tables these tests read")
+  rlang::abort(
+    "gt is required to build the Partner rate tables these tests read",
+    class = "neoipc_test_package_missing")
 }
 
 if (!requireNamespace("neoipcr", quietly = TRUE)) {
-  stop("neoipcr is required to mark the withheld fixtures; the CI reports-test step installs the commit named in reports/tests/fixtures/neoipcr-commit")
+  rlang::abort(
+    paste0("neoipcr is required to mark the withheld fixtures; the CI ",
+           "reports-test step installs the commit named in ",
+           "reports/tests/fixtures/neoipcr-commit"),
+    class = "neoipc_test_package_missing")
 }
 
 test_that("the Partner incidence-density table footnotes the cell of a
@@ -302,6 +308,73 @@ test_that("the Partner resistance-test table prints no interval for a
   q_cells <- body_cells(tbl, header_en$q1)
   expect_false(grepl("(", q_cells[[6]], fixed = TRUE))
   expect_true(any(grepl("(", q_cells, fixed = TRUE)))
+})
+
+# The chunk's own-side readings are position vectors into the table the
+# arrangement has already moved: the sparse-data footnote on the count
+# column and the merged interval of the department's own rate. A stored
+# department dataset carries a sparse row — a small count is ordinary
+# collected data — and leaves the rate of a row without tested infections
+# blank; both readings must follow the arrangement to the row they speak
+# for, the way the reference note above does.
+
+test_that("the Partner resistance-test table notes the sparse count on the
+           arranged row", {
+  slot <- "resistance_test_rate_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot), list())
+  joined <- withheld_reference_join(ds, slot)
+  joined <- joined[c(1L, 2L, 4L, 6L, 7L, 3L, 5L), ]
+  # The stored sparse row: the MRSA row stands fourth in this stored order
+  # and the arrangement moves it sixth. The fixture's own counts all stand
+  # under the report's default threshold of 16, so the shape a department
+  # with one small-count row carries is provisioned here outright: counts
+  # above the threshold, this row's below it.
+  joined$n_own <- 20L
+  joined$n_own[4L] <- 12L
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    resistance_test_rate_table = joined,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-resistance-test-rate")
+
+  fn <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(fn), "6")
+  expect_match(unname(fn[[1]]), "Fewer than 16 events", fixed = TRUE)
+})
+
+test_that("the Partner resistance-test table merges the department's rate
+           interval on the arranged rows", {
+  slot <- "resistance_test_rate_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot), list())
+  joined <- withheld_reference_join(ds, slot)
+  # The grid's two rows without tested infections already print a blank
+  # rate (positions 5 and 7 in the fixed grid), which the arrangement
+  # returns to fifth and seventh in display order. The stored order below
+  # carries them first, so the pre-arrange position vector no longer lines
+  # up with the arranged rows: the merge must follow the arrangement.
+  expect_equal(which(is.na(joined$pooled_own)), c(5L, 7L))
+  joined <- joined[c(5L, 7L, 1L, 2L, 3L, 4L, 6L), ]
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data", list(
+    resistance_test_rate_table = joined,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-resistance-test-rate")
+
+  rate_cells <- body_cells(tbl, header_en$rate)
+  # The blank rows stand fifth and seventh in display order: a bare dash,
+  # never an interval around the dash. A position vector from `tbl_data`
+  # would merge the interval onto these two instead of onto the two first
+  # rows, which stand in the pre-arrange positions those blanks held.
+  expect_false(grepl("(", rate_cells[[5]], fixed = TRUE))
+  expect_false(grepl("(", rate_cells[[7]], fixed = TRUE))
+  # And the two standing rows that the blanks vacated in the stored order
+  # keep their intervals.
+  expect_match(rate_cells[[1]], "\\(", label = "the standing first row")
+  expect_match(rate_cells[[2]], "\\(", label = "the standing second row")
 })
 
 # The antibiotic-utilization table's own stub of ATC5 group and substance
@@ -802,4 +875,218 @@ test_that("the Partner incidence-density table notes the cell of a withheld
   note <- "The reference dataset withholds this figure."
   fn <- cell_footnotes(tbl, header_en$pooled)
   expect_equal(unname(fn[["7"]]), note)
+})
+
+# A withheld bound takes the whole interval out, never its half: a standing
+# bound beside the figure could let a reader narrow the withheld one, which
+# depends on the interval method. The marks below blank one bound of one
+# interval each and pin that the cell shows the figure alone, noted, while
+# the other intervals of the row print. Quartile bounds are marked per
+# quartile — first, second and third each — so no quartile's gate can drop
+# its bound unnoticed.
+test_that("the Partner incidence-density table drops the interval of a
+           withheld bound, per quartile and pooled", {
+  slot <- "incidence_density_rate_table"
+  merged <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(merged, slot)), slot),
+    lapply(c("ci_upper", "q1_ci_lower", "q2_ci_upper", "q3_ci_upper"),
+           function(part) {
+             list(table = slot, part = part, keys = c(inf = "si"))
+           }))
+  withheld_table <- withheld_reference_join(ds, slot)
+  # The engine blanked each marked bound where its interval's other parts
+  # stand: the state the merge gate reads.
+  expect_true(is.na(withheld_table$ci_upper_ref[1]))
+  expect_false(is.na(withheld_table$ci_lower_ref[1]))
+  expect_true(is.na(withheld_table$q1_ci_lower_ref[1]))
+  expect_true(is.na(withheld_table$q2_ci_upper_ref[1]))
+  expect_true(is.na(withheld_table$q3_ci_upper_ref[1]))
+  expect_false(is.na(withheld_table$q3_ci_lower_ref[1]))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    incidence_density_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-incidence-density-rates")
+
+  note <- "The reference dataset withholds this figure."
+  for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                   header_en$q3)) {
+    # The marked row shows its figure alone, with the note; the standing
+    # `hap` row shows its full interval in every column.
+    expect_equal(unname(cell_footnotes(tbl, column)[["1"]]), note,
+                 info = column)
+    expect_false(grepl("(", body_cells(tbl, column)[[1]], fixed = TRUE),
+                 label = column)
+    expect_true(grepl("(", body_cells(tbl, column)[[6]], fixed = TRUE),
+                label = column)
+  }
+})
+
+# The device-associated table stores no reference quartiles, so the marks
+# of its second quartile's upper bound reach the chunk through the tests'
+# own copy, standing quartiles and bounds filled in as the helper fills
+# them and the marked bound left blank as the engine leaves it. The pooled
+# mark blanks the stored bound through the engine itself.
+test_that("the Partner device-associated table drops the second quartile's
+           interval of a withheld bound", {
+  slot <- "dev_ass_incidence_density_rate_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "ci_upper", keys = c(dev = "vs")),
+         list(table = slot, part = "q2_ci_upper", keys = c(dev = "vs"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$ci_upper_ref[3]))
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref")
+  # The marked bound stands blank as the engine's blanking leaves it while
+  # its quartile's figure and lower bound print.
+  withheld_table$q2_ci_upper_ref[3] <- NA_real_
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    dev_ass_incidence_density_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-device-associated-incidence-density-rates")
+
+  note <- "The reference dataset withholds this figure."
+  for (column in c(header_en$pooled, header_en$q2)) {
+    expect_equal(unname(cell_footnotes(tbl, column)[["3"]]), note,
+                 info = column)
+    expect_false(grepl("(", body_cells(tbl, column)[[3]], fixed = TRUE),
+                 label = column)
+  }
+  for (column in c(header_en$q1, header_en$q3)) {
+    expect_true(grepl("(", body_cells(tbl, column)[[3]], fixed = TRUE),
+                info = column)
+  }
+})
+
+# The device table read through the same coordinate as its second
+# quartile's bound, but marking the quartile figure itself: the interval
+# stands on the figure too, and the bounds the engine left standing stay
+# hidden with it.
+test_that("the Partner device-associated table prints no interval for a
+           withheld second quartile", {
+  slot <- "dev_ass_incidence_density_rate_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "q2", keys = c(dev = "vs"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref",
+                                            skip_part = "q2", skip_row = 3L)
+  expect_true(is.na(withheld_table$q2_ref[3]))
+  expect_false(is.na(withheld_table$q2_ci_lower_ref[3]))
+  tbl <- render_case("Partner-Report", "quartiles", "benchmark_data", list(
+    dev_ass_incidence_density_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-device-associated-incidence-density-rates")
+
+  note <- "The reference dataset withholds this figure."
+  expect_equal(unname(cell_footnotes(tbl, header_en$q2)[["3"]]), note)
+  expect_false(grepl("(", body_cells(tbl, header_en$q2)[[3]], fixed = TRUE))
+  for (column in c(header_en$q1, header_en$q3)) {
+    expect_true(grepl("(", body_cells(tbl, column)[[3]], fixed = TRUE),
+                info = column)
+  }
+})
+
+# The antibiotic table's standing quartiles come from the helper as in the
+# quartile test above; both bounds of the second quartile stand blank on
+# the marked substance row, whose quartile figure prints.
+test_that("the Partner antibiotic-utilization table drops the interval of
+           withheld quartile bounds", {
+  slot <- "antibiotic_utilization_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    list(list(table = slot, part = "q2_ci_upper",
+              keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
+  withheld_table <- withheld_reference_join(ds, slot)
+  withheld_table <- withheld_stand_quartiles(withheld_table, "_ref")
+  # The marked upper bound stands blank as the engine's blanking leaves it
+  # while the figure and the lower bound print: the state a bound-blind
+  # gate would print as a half interval.
+  withheld_table$q2_ci_upper_ref[2] <- NA_real_
+  expect_false(is.na(withheld_table$q2_ref[2]))
+  tbl <- render_case("Partner-Report", "quartiles", "benchmark_data", list(
+    antibiotic_utilization_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-antibiotic-utilization")
+
+  note <- "The reference dataset withholds this figure."
+  expect_equal(unname(cell_footnotes(tbl, header_en$q2)[["2"]]), note)
+  expect_false(grepl("(", body_cells(tbl, header_en$q2)[[2]], fixed = TRUE))
+  for (column in c(header_en$q1, header_en$q3)) {
+    expect_true(grepl("(", body_cells(tbl, column)[[2]], fixed = TRUE),
+                info = column)
+  }
+})
+
+# The resistance-test and detection tables store their quartiles and
+# bounds, so their marks reach the chunk through the engine. The
+# resistance-test row arrives in the stored order the quartile test above
+# arranges, and the marks stand on the interval parts beside the standing
+# figures.
+test_that("the Partner resistance-test table drops the interval of a
+           withheld bound", {
+  slot <- "resistance_test_rate_table"
+  base <- withheld_base()
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    lapply(c("ci_upper", "q1_ci_upper"), function(part) {
+      list(table = slot, part = part, keys = c(cond = "routine",
+                                               abr = "mrsa"))
+    }))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$ci_upper_ref[6]))
+  expect_true(is.na(withheld_table$q1_ci_upper_ref[6]))
+  expect_false(is.na(withheld_table$q1_ci_lower_ref[6]))
+  withheld_table <- withheld_table[c(1L, 2L, 4L, 6L, 7L, 3L, 5L), ]
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    resistance_test_rate_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-resistance-test-rate")
+
+  note <- "The reference dataset withholds this figure."
+  for (column in c(header_en$pooled, header_en$q1)) {
+    expect_equal(unname(cell_footnotes(tbl, column)[["6"]]), note,
+                 info = column)
+    expect_false(grepl("(", body_cells(tbl, column)[[6]], fixed = TRUE),
+                 label = column)
+    expect_true(any(grepl("(", body_cells(tbl, column), fixed = TRUE)),
+                info = column)
+  }
+})
+
+test_that("the Partner detection table drops the interval of a withheld
+           bound", {
+  slot <- "infectious_agent_detection_rate_per_inf_type_table"
+  base <- withheld_base("bsi")
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(withheld_reference_slot(base, slot)), slot),
+    lapply(c("ci_upper", "q1_ci_upper"), function(part) {
+      list(table = slot, part = part, keys = c(inf = "hap"))
+    }))
+  withheld_table <- withheld_reference_join(ds, slot)
+  expect_true(is.na(withheld_table$ci_upper_ref[2]))
+  expect_true(is.na(withheld_table$q1_ci_upper_ref[2]))
+  expect_false(is.na(withheld_table$q1_ci_lower_ref[2]))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    infectious_agent_detection_rate_per_inf_type_table = withheld_table,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
+    label = "tbl-infectious-agent-detection-rate")
+
+  note <- "The reference dataset withholds this figure."
+  for (column in c(header_en$pooled, header_en$q1)) {
+    expect_equal(unname(cell_footnotes(tbl, column)[["2"]]), note,
+                 info = column)
+    expect_false(grepl("(", body_cells(tbl, column)[[2]], fixed = TRUE),
+                 label = column)
+    expect_match(body_cells(tbl, column)[[3]], "\\(", label = column)
+  }
 })

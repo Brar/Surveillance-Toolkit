@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-11 14:39+0100\n"
+"POT-Creation-Date: 2026-12-13 16:18+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -289,8 +289,8 @@ msgstr ""
 msgid "All eligible gestational ages"
 msgstr ""
 
-#. type: Hash Value: headerList and
-#: reports/common.yaml:1
+#. type: Hash Value: overview_withheld_pair_join
+#: reports/common.yaml:1 reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid " and "
 msgstr ""
@@ -2341,6 +2341,12 @@ msgstr ""
 msgid "No figures can be given for the reference data, because the reference dataset withholds its severe-infection figures"
 msgstr ""
 
+#. type: Hash Value: nosocomial_reference_not_comparable
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset's severe-infection figures were calculated under other rate definitions than the department's data, so they cannot be compared here"
+msgstr ""
+
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -2567,6 +2573,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid ". Reference quartiles for {paired_label}{paired_ref} are not yet available"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_reference_refused
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". The reference quartiles for {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_reference_withheld
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". Reference quartiles for {paired_label}{paired_ref} are withheld by the reference dataset"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_within_iqr
@@ -3323,6 +3341,12 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Reference data"
+msgstr ""
+
+#. type: Hash Value: reference_lacking_dataset_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset does not carry this table."
 msgstr ""
 
 #. type: Hash Value: reference_lacking_table_note
@@ -4276,10 +4300,52 @@ msgstr ""
 msgid "{patient_count} patient was included, but this report withholds its severe-infection figures"
 msgstr ""
 
-#. type: Hash Value: overview_withheld_note
+#. type: Hash Value: overview_withheld_join
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This report withholds its numbers of patient records and admissions, its patient-days, and its average surveillance period per patient, so that no department's figures can be worked out from them."
+msgid ", "
+msgstr ""
+
+#. type: Hash Value: overview_withheld_last_join
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ", and "
+msgstr ""
+
+#. type: Hash Value: overview_withheld_lead
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds {names}, so that no department's figures can be worked out from them."
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names averageSurveillancePeriod
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the average surveillance period per patient"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfAdmissions
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of patient admissions"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfDepartments
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of departments"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfPatients
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of patient records"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names sumOfPatientDays
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the sum of patient days"
 msgstr ""
 
 #. type: Hash Value: rates_denominators

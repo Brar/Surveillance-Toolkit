@@ -63,7 +63,8 @@ withheld_fixture_commit <- local({
   lines <- trimws(readLines(pointer))
   named <- lines[nzchar(lines) & !grepl("^#", lines)]
   if (length(named) == 0L) {
-    stop("no commit named in ", pointer, ".")
+    rlang::abort(paste0("no commit named in ", pointer, "."),
+                 class = "neoipc_withheld_fixture")
   }
   named[1]
 })
@@ -79,17 +80,21 @@ withheld_base <- function(family = "rates") {
     path <- file.path(withheld_fixtures_dir(),
                       paste0("withheld-base-", family, ".json"))
     if (!file.exists(path)) {
-      stop("no withheld base fixture at ", path, "; regenerate it with ",
-           "reports/tests/tools/",
-           "generate-withheld-benchmark-fixtures.R.")
+      rlang::abort(
+        paste0("no withheld base fixture at ", path, "; regenerate it with ",
+               "reports/tests/tools/",
+               "generate-withheld-benchmark-fixtures.R."),
+        class = "neoipc_withheld_fixture")
     }
     fixture <- jsonlite::unserializeJSON(
       rawToChar(readBin(path, raw(), file.size(path))))
     if (!identical(fixture$fixture_commit, withheld_fixture_commit)) {
-      stop(basename(path), " was generated at commit ",
-           fixture$fixture_commit, ", not the pointer's ",
-           withheld_fixture_commit,
-           "; regenerate the bases at the pointer's commit.")
+      rlang::abort(
+        paste0(basename(path), " was generated at commit ",
+               fixture$fixture_commit, ", not the pointer's ",
+               withheld_fixture_commit,
+               "; regenerate the bases at the pointer's commit."),
+        class = "neoipc_withheld_fixture")
     }
     assign(family, structure(
       list(family = fixture$family, own = fixture$own, ref = fixture$ref,
@@ -107,11 +112,15 @@ withheld_base <- function(family = "rates") {
 # engine's own.
 withheld_reference_slot <- function(base, table) {
   if (!inherits(base, "withheld_base")) {
-    stop("withheld_reference_slot() takes a base from withheld_base().")
+    rlang::abort(
+      "withheld_reference_slot() takes a base from withheld_base().",
+      class = "neoipc_withheld_fixture")
   }
   slot <- base$ref[[table]]
   if (is.null(slot)) {
-    stop("the stored reference dataset holds no slot ", table, ".")
+    rlang::abort(
+      paste0("the stored reference dataset holds no slot ", table, "."),
+      class = "neoipc_withheld_fixture")
   }
   attr(slot, "withheld_family") <- base$family
   attr(slot, "withheld_table") <- table
@@ -135,7 +144,9 @@ withheld_mark_defaults <- function(m) {
 # `withheld_dataset_with_marks()`.
 withheld_marked_reference <- function(base, marks) {
   if (!inherits(base, "withheld_base")) {
-    stop("withheld_marked_reference() takes a base from withheld_base().")
+    rlang::abort(
+      "withheld_marked_reference() takes a base from withheld_base().",
+      class = "neoipc_withheld_fixture")
   }
   ref <- base$ref
   for (m in marks) {
@@ -180,16 +191,22 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
                                     names(wanted[[i]]$keys)
                                   else character()))
       }, logical(1)))) {
-    stop("the recorded withheld index does not match the marks the test ",
-         "asked for; withhold_cells() altered or dropped a coordinate.")
+    rlang::abort(
+      paste0("the recorded withheld index does not match the marks the test ",
+             "asked for; withhold_cells() altered or dropped a coordinate."),
+      class = "neoipc_withheld_fixture")
   }
   for (m in wanted) {
     slot <- bnch[[m$table]]
     if (is.null(slot)) {
-      stop("the withheld benchmark holds no slot ", m$table, ".")
+      rlang::abort(
+        paste0("the withheld benchmark holds no slot ", m$table, "."),
+        class = "neoipc_withheld_fixture")
     }
     if (any(grepl("neoipcr_", names(slot)))) {
-      stop("slot ", m$table, " still carries a marker column.")
+      rlang::abort(
+        paste0("slot ", m$table, " still carries a marker column."),
+        class = "neoipc_withheld_fixture")
     }
     if (is.list(slot) && !is.data.frame(slot) && length(slot) > 0L &&
         all(vapply(slot, is.data.frame, logical(1)))) {
@@ -209,8 +226,10 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
       for (piece_name in pieces) {
         piece <- slot[[piece_name]]
         if (is.null(piece$dataset))
-          stop("the marked figure piece ", m$table, "$", piece_name,
-               " carries no dataset column for the check to read.")
+          rlang::abort(
+            paste0("the marked figure piece ", m$table, "$", piece_name,
+                   " carries no dataset column for the check to read."),
+            class = "neoipc_withheld_fixture")
         rows <- !is.na(piece$dataset) & as.character(piece$dataset) == "ref"
         for (kc in names(m$keys))
           rows <- rows &
@@ -223,8 +242,10 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
         if (!all(vapply(measures,
                         function(col) all(is.na(piece[[col]][rows])),
                         logical(1)))) {
-          stop("the withheld mark of ", m$table, " left its ", piece_name,
-               " piece holding measures on the reference rows.")
+          rlang::abort(
+            paste0("the withheld mark of ", m$table, " left its ",
+                   piece_name, " piece holding measures on the reference rows."),
+            class = "neoipc_withheld_fixture")
         }
       }
       next
@@ -238,29 +259,39 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
       if (nzchar(m$part)) {
         column <- paste0(m$part, "_ref")
         if (column %in% names(slot) && !all(is.na(slot[[column]][rows]))) {
-          stop(column, " of ", m$table, " is not blank on the marked row.")
+          rlang::abort(
+            paste0(column, " of ", m$table,
+                   " is not blank on the marked row."),
+            class = "neoipc_withheld_fixture")
         }
       } else {
         measures <- names(slot)[endsWith(names(slot), "_ref")]
         if (!all(vapply(measures,
                         function(col) all(is.na(slot[[col]][rows])),
                         logical(1)))) {
-          stop("the whole-row mark of ", m$table,
-               " left a reference figure standing.")
+          rlang::abort(
+            paste0("the whole-row mark of ", m$table,
+                   " left a reference figure standing."),
+            class = "neoipc_withheld_fixture")
         }
       }
     } else if (nzchar(m$part)) {
       column <- paste0(m$part, "_ref")
       if (column %in% names(slot) && !all(is.na(slot[[column]]))) {
-        stop("the keyless mark did not blank ", column, " of ", m$table, ".")
+        rlang::abort(
+          paste0("the keyless mark did not blank ", column, " of ",
+                 m$table, "."),
+          class = "neoipc_withheld_fixture")
       }
     } else {
       measures <- names(slot)[endsWith(names(slot), "_ref")]
       if (length(measures) &&
           !all(vapply(measures,
                       function(col) all(is.na(slot[[col]])), logical(1)))) {
-        stop("the whole-table mark of ", m$table,
-             " left a reference figure standing.")
+        rlang::abort(
+          paste0("the whole-table mark of ", m$table,
+                 " left a reference figure standing."),
+          class = "neoipc_withheld_fixture")
       }
     }
   }
@@ -294,8 +325,11 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
   first <- slots[[1]]
   family <- attr(first, "withheld_family")
   if (is.null(family)) {
-    stop("withheld_dataset_with_marks() needs its slots from ",
-         "withheld_reference_slot(), which stamps the family the marks build on.")
+    rlang::abort(
+      paste0("withheld_dataset_with_marks() needs its slots from ",
+             "withheld_reference_slot(), which stamps the family the marks ",
+             "build on."),
+      class = "neoipc_withheld_fixture")
   }
   ds <- withheld_marked_benchmark(family, marks)
   # `withheld` reads back as the reference's own index — the tibble
@@ -313,7 +347,9 @@ withheld_dataset_with_marks <- function(slots = list(), marks = list()) {
 withheld_reference_join <- function(ds, table) {
   joined <- ds[[table]]
   if (is.null(joined)) {
-    stop("the withheld benchmark holds no slot ", table, ".")
+    rlang::abort(
+      paste0("the withheld benchmark holds no slot ", table, "."),
+      class = "neoipc_withheld_fixture")
   }
   joined
 }
@@ -344,15 +380,36 @@ withheld_stand_quartiles <- function(joined, suffix, skip_part = NULL,
 }
 
 # The benchmark's table of one slot as it stands when the reference dataset
-# lacks that table: the engine's join skips a dataset whose join stamp of the
-# slot is NA (R/calc-api.R:696-739 of the commit named in
-# reports/tests/fixtures/neoipcr-commit), so what remains is the own side it
-# suffixed `_own` and no `_ref` column — not an unsuffixed dataset table,
-# which the join never emits. The fixed engine grids hold every table in a
-# complete reference, so no mark coordinate can produce this shape; the
-# lacking-table cases strip the reference columns from the base's stored
-# joined slot and hand the chunk exactly what the join would have emitted.
+# lacks that table, derived from the engine itself with the slot taken out of
+# the reference: `get_benchmark_data()` joins a side it finds without the
+# slot's stamp by emitting the own side suffixed `_own` alone
+# (R/calc-api.R:696-739 of the commit named in
+# reports/tests/fixtures/neoipcr-commit) — never an unsuffixed dataset table.
+# The fixed engine grids hold every table in a complete reference, so no mark
+# coordinate can produce this shape; the derived join is the state a chunk
+# really meets where the table lacks a reference. On the fixtures at the
+# pinned commit the derivation answers identical, slot for slot, to stripping
+# the `_ref` columns from the stored joined slot; it stays the source so the
+# state matches what the join emits for slots no test covers either.
 withheld_reference_lacking <- function(base, table) {
-  joined <- withheld_reference_join(base$benchmark, table)
-  joined[, !endsWith(names(joined), "_ref"), drop = FALSE]
+  if (!inherits(base, "withheld_base")) {
+    rlang::abort(
+      "withheld_reference_lacking() takes a base from withheld_base().",
+      class = "neoipc_withheld_fixture")
+  }
+  if (is.null(base$ref[[table]])) {
+    rlang::abort(
+      paste0("the stored reference dataset holds no slot ", table, "."),
+      class = "neoipc_withheld_fixture")
+  }
+  ref <- base$ref
+  ref[[table]] <- NULL
+  lacking <- neoipcr::get_benchmark_data(own = base$own, ref = ref)[[table]]
+  if (is.null(lacking)) {
+    rlang::abort(
+      paste0("the engine's join left no slot ", table,
+             " for a benchmark whose reference lacks it."),
+      class = "neoipc_withheld_fixture")
+  }
+  lacking
 }
