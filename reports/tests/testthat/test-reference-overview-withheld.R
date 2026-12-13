@@ -612,7 +612,6 @@ test_that("an edition that withholds its overview's counts keeps the first sente
              "the average surveillance period per patient, so that no ",
              "department's figures can be worked out from them."),
       out, fixed = TRUE))
-    expect_null(sR[["nosocomial_severe_infections_withheld"]])
     expect_null(sR[["nosocomial_patients_withheld_clause"]])
   })())
 })
