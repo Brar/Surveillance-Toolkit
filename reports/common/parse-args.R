@@ -1,8 +1,8 @@
 #' Shared CLI argument parsing utilities
 #'
 #' Provides a lightweight argument parser and type coercion helpers
-#' for R scripts. No external dependencies (replaces argparse which
-#' requires Python).
+#' for R scripts (replaces argparse which requires Python). Refusals
+#' raise with `rlang::abort()`, as everywhere in the report layer.
 
 #' Parse command-line arguments into a named list
 #'
@@ -112,12 +112,26 @@ as_bool <- function(x, default = NULL) {
 
 #' Coerce a value to Date or NULL
 #'
-#' @param x A value to coerce (character date string)
+#' A present value that converts to NA aborts, naming the argument
+#' and the value: a missing value passes `as_null` unchanged and is
+#' such a value. These bounds reach the report title tables, where
+#' an NA would print.
+#'
+#' @param x A value to coerce: a character date string, or a missing
+#'   value to refuse
+#' @param param Name of the argument this value came from, for the
+#'   error message
 #' @return Date or NULL
-as_date_or_null <- function(x) {
+as_date_or_null <- function(x, param) {
   x <- as_null(x)
   if (is.null(x)) return(NULL)
-  as.Date(x)
+  date <- as.Date(x)
+  if (length(date) == 1L && is.na(date)) {
+    rlang::abort(paste0("Argument \"", param,
+                        "\" must be a date or empty, not \"",
+                        format(x), "\"."))
+  }
+  date
 }
 
 #' Coerce a value to numeric or NULL

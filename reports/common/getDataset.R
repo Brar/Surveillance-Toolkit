@@ -74,8 +74,8 @@ conn_opt <- get_connection_options(
   port = args$port, path = args$path)
 
 # Dataset options
-surveillance_end_from <- as_date_or_null(args$dateFrom)
-surveillance_end_to <- as_date_or_null(args$dateTo)
+surveillance_end_from <- as_date_or_null(args$dateFrom, "dateFrom")
+surveillance_end_to <- as_date_or_null(args$dateTo, "dateTo")
 birth_weight_from <- as_number_or_null(args$birthWeightFrom)
 birth_weight_to <- as_number_or_null(args$birthWeightTo)
 gestational_age_from <- as_number_or_null(args$gestationalAgeFrom)
