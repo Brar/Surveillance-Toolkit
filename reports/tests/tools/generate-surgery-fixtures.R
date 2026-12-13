@@ -69,8 +69,11 @@
 #
 # It needs a checkout of neoipcr main sitting exactly at the commit named in
 # reports/tests/fixtures/neoipcr-commit, with a clean tree, which the generator
-# requires; that commit is the one whose surgery table holds the two measures of
-# operated infants. There is no default for NEOIPC_SRC: it would name a path
+# requires. Regeneration reproduces the stored two-measure surgery-table shape
+# only where the named commit's surgery table holds the two measures of the
+# operated infants; against a pointer predating them it builds a different
+# shape, which the render tests fail rather than pass silently.
+# There is no default for NEOIPC_SRC: it would name a path
 # that does not exist outside one machine. The fixture is pure data: a test
 # reading it installs no neoipcr. This generator reads neoipcr only to run its
 # calculations, never to change it.

@@ -1,28 +1,44 @@
 # Source-side helper of the fixture generators in this directory. Reads the one
-# pointer file reports/tests/fixtures/neoipcr-commit and refuses a source checkout
-# that is not exactly at the commit it names with a clean tree, so a regeneration
-# and the CI reports-test step (which installs that same commit) build against one
-# tree and cannot drift from it. A checkout that merely carries the commit passes a
-# fetch check yet builds from a different one, older or newer. The generators source
-# this by path; it defines one function and runs nothing.
+# pointer file reports/tests/fixtures/neoipcr-commit, refuses a file that does
+# not name exactly one commit, and refuses a source checkout that is not exactly
+# at the commit it names with a clean tree, so a regeneration and the CI
+# reports-test step (which installs that same commit) build against one tree and
+# cannot drift from it. A checkout that merely carries the commit passes a fetch
+# check yet builds from a different one, older or newer. The generators source
+# this by path; it defines two functions and runs nothing. The CI reports-test
+# step sources it too and reads the pointer file by `.named_fixture_commit()`,
+# so the step enforces this reader's own rule instead of a second copy of it.
 
-require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
+.named_fixture_commit <- function(pointer_file, fix_dir) {
   pointer_lines <- trimws(readLines(pointer_file))
   # Indexing [1] of an empty selection yields NA_character_, and nzchar(NA) is
-  # TRUE, so the count is checked before the element is taken: a pointer file
-  # naming no commit is exactly what this guard is for.
+  # TRUE, so the count is checked before the element is taken. A file naming
+  # several commits is refused whole: taking one would verify one tree while a
+  # reader of the same file took another.
   named <- pointer_lines[nzchar(pointer_lines) & !grepl("^#", pointer_lines)]
   if (length(named) == 0L) {
     stop("no commit named in ", fix_dir, "/neoipcr-commit.")
   }
-  fixture_commit <- named[1]
+  if (length(named) > 1L) {
+    stop(length(named), " commits named in ", fix_dir,
+         "/neoipcr-commit; the file names exactly one.")
+  }
+  named[1]
+}
+
+require_fixture_commit <- function(neoipcr_src, pointer_file, fix_dir) {
+  fixture_commit <- .named_fixture_commit(pointer_file, fix_dir)
   git <- function(args) {
     # The return value carries stdout only. `stderr = ""` sends git's stderr to R's
     # error stream rather than into `out`, so a stray advisory (an unsafe-directory
     # notice, a config warning) cannot read there as a dirty tree or break the HEAD
     # comparison, yet still reaches the run's log. A real git failure is caught by
     # the exit status.
-    res <- suppressWarnings(system2("git", c("-C", neoipcr_src, args),
+    # R pastes the arguments of system2 into one command line and quotes none
+    # of them, so a checkout path with a space must be quoted here or git
+    # changes into the path's first word and every command fails outside the
+    # tree, refusing a checkout that stands at its commit.
+    res <- suppressWarnings(system2("git", c("-C", shQuote(neoipcr_src), args),
                                     stdout = TRUE, stderr = ""))
     list(status = attr(res, "status"), out = trimws(res))
   }
