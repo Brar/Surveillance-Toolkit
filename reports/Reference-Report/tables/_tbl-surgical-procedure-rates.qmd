@@ -24,8 +24,10 @@ include_localised("_methods-surgical-procedures.Rmd")
 # two-measure shape of the shared engine; the report release that reads it pins
 # the neoipcr release that computes it. A dataset without the slot, or holding
 # the single-rate table an older engine stored under it, offers nothing this
-# reading can print — the getter hands a stored reference dataset's own table
-# back unchanged — and the table prints its no-data note then.
+# reading can print, and the table prints its no-data note then. The slot is
+# read directly: the engine's getter hands a stored reference dataset's own
+# table back unchanged, and the only shape this reading prints is the one the
+# slot itself holds.
 # NEOIPC-PERMANENT(dataset-format): never let this read fail on such a dataset.
 # A stored reference dataset outlives every release, and this report renders
 # one saved before the two-measure table existed no matter how far
@@ -47,10 +49,6 @@ include_localised("_methods-surgical-procedures.Rmd")
     "quartile_departments_share") %in% names(x))
 }
 sr_data <- reference_data$surgery_rate_table
-if (!.surgery_two_measure(sr_data)) {
-  sr_data <- tryCatch(neoipcr::get_ref_surgery_rate_table(reference_data),
-                      error = function(e) NULL)
-}
 if (!.surgery_two_measure(sr_data)) sr_data <- NULL
 
 if (is.null(sr_data)) {

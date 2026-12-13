@@ -92,7 +92,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   # The footnotes: each measure's formula pinned by its full text, so an operand
   # interpolated into the wrong formula would not pass; the definition and the
   # counting rule; and the contributors' statement filled with the overall row's
-  # share-quartile departments (12, distinct from the operations' 9).
+  # share-quartile departments (7, its count pinned in full below).
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   expect_match(notes,
                "Patients operated on (%) = patients with at least one surgical procedure of the group / all patients × 100",
@@ -248,6 +248,29 @@ test_that("the Reference surgery table prints its no-data note for a slot
   printed <- capture.output(
     tbl <- render_case("Reference-Report", "all", "reference_data",
                        list(surgery_rate_table = department_edition),
+                       label = "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               "No surgical procedure data available for this report.",
+               fixed = TRUE)
+})
+
+test_that("the Reference surgery table prints its no-data note for a slot
+           holding a two-measure reference edition without the sparse-data
+           flags", {
+  # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.
+  # The first two-measure release stored the table without the sparse-data
+  # flag columns; the shape check names them, so this shape prints the note.
+  stored <-
+    surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table
+  expect_true(all(c("sparse_data_share", "sparse_data_operations") %in%
+                    names(stored)))
+  no_flags <- dplyr::select(
+    stored, -dplyr::any_of(c("sparse_data_share", "sparse_data_operations")))
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- render_case("Reference-Report", "all", "reference_data",
+                       list(surgery_rate_table = no_flags),
                        label = "tbl-surgical-procedure-rates"))
   expect_null(tbl)
   expect_match(paste(printed, collapse = "\n"),

@@ -775,6 +775,13 @@ tbl-surgical-procedure-rates:
     calculated across all departments in the reference data.
   overall: "Overall"
   no_data: "No surgical procedure data available for this report."
+  # Translators: "an earlier release" is an older version of the NeoIPC
+  # tools; the sentence says the surgical procedure data in the database were
+  # saved in an older edition of the table than the one this report reads, in
+  # a form this report cannot show as a table.
+  older_release: >-
+    The surgical procedure data were saved by an earlier release in a form
+    this report cannot show.
   tbl-cap: "Surgical Procedures by Procedure Group"
   # The two measures' formulae, each printed under its spanner; the share is a
   # percentage, the operations a per-patient ratio without × 100.

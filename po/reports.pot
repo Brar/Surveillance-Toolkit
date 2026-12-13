@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-13 19:42+0100\n"
+"POT-Creation-Date: 2026-12-13 19:52+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -2039,6 +2039,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The number of patients with at least 1 surgical procedure of the row's group, of any group in the overall row."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates older_release
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The surgical procedure data were saved by an earlier release in a form this report cannot show."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates operations_formula

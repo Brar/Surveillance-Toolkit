@@ -8,8 +8,8 @@
 # the dataset carries no slot. The outlier notes are pinned in their own tests
 # on the scenarios the generator designed for them: the share scenario carries
 # share outliers above and below the reference range, the operations scenario
-# reference operations quartiles with outliers above and below on both
-# measures, so a note joining two names and one joining three to four occur.
+# operations outliers above and below it and share outliers below it, so a
+# note joining two names and one joining three to four occur.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -260,15 +260,20 @@ test_that("the Partner surgery table prints its no-data note for a stored
                fixed = TRUE)
 })
 
-test_that("the Partner surgery table prints its no-data note for a stored
+test_that("the Partner surgery table names the older release for a stored
            dataset whose slot holds the single-rate table", {
-  # The engine that stored this shape filled the slot with the one measure of
-  # rate; the department's own share columns the reading needs are absent.
+  # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.
+  # The engine that stored this shape filled the slot with its one measure
+  # of rate over procedures, the columns neoipcr's table held before the two
+  # measures, down to the last commit of that era; the department's own share
+  # columns the reading needs are absent. The department did have operations,
+  # so the reading says which form the data stand in instead of claiming
+  # there are none.
   old_shape <- tibble::tibble(
     pro_cat = c("overall", "neurosurgery"),
     n_own = c(30L, 4L),
     rate_own = c(12.5, 8.3),
-    pooled_own = c(11.2, 11.2),
+    ci_lower_own = c(8.0, 1.1), ci_upper_own = c(14.7, 25.5),
     q1_own = c(9.0, 9.0), q2_own = c(11.0, 11.0), q3_own = c(14.0, 14.0))
   before <- ls(globalenv())
   on.exit({
@@ -283,7 +288,136 @@ test_that("the Partner surgery table prints its no-data note for a stored
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
   expect_null(tbl)
   expect_match(paste(printed, collapse = "\n"),
+               paste0("The surgical procedure data were saved by an earlier ",
+                      "release in a form this report cannot show."),
+               fixed = TRUE)
+})
+
+test_that("the Partner surgery table prints its no-data note for a dataset
+           whose two-measure slot records no operations", {
+  # The two-measure shape, so the sentence naming an older release is wrong
+  # here: the department simply has no surgical procedures.
+  stored <-
+    surgery_engine_fixtures$benchmark$without_reference$surgery_rate_table
+  expect_true(all(c("n_patients_operated_own", "n_operations_own") %in%
+                    names(stored)))
+  no_operations <- dplyr::mutate(
+    stored, n_patients_operated_own = 0L, n_operations_own = 0L)
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  assign("benchmark_data", list(surgery_rate_table = no_operations),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
                "No surgical procedure data available for this report.",
+               fixed = TRUE)
+})
+
+test_that("the Partner surgery table names the older release for a stored
+           dataset whose slot holds the two-measure table without the
+           sparse-data flags", {
+  # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.
+  # The Reference Report's shape check names the sparse-data flags among the
+  # columns of the current two-measure table; a stored side that lacks them
+  # is an older form, and reading it as a current table loses the sparse
+  # footnotes silently.
+  stored <-
+    surgery_engine_fixtures$benchmark$without_reference$surgery_rate_table
+  expect_true(all(c("sparse_data_share_own", "sparse_data_operations_own") %in%
+                    names(stored)))
+  no_flags <- dplyr::select(
+    stored, -dplyr::any_of(c("sparse_data_share_own",
+                             "sparse_data_operations_own")))
+  expect_false("sparse_data_share_own" %in% names(no_flags))
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  # The chunk's table path classifies through the outlier framework, which the
+  # render's _setup.qmd sources whole; loaded here so an older shape wrongly
+  # read as current fails on the rendering, not on a missing helper.
+  source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
+  assign("benchmark_data", list(surgery_rate_table = no_flags),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               paste0("The surgical procedure data were saved by an earlier ",
+                      "release in a form this report cannot show."),
+               fixed = TRUE)
+})
+
+test_that("the Partner surgery table names the older release for a stored
+           dataset whose two-measure own side lacks the operations pooled
+           figure", {
+  # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.
+  # A side missing one column the table path reads would otherwise render
+  # with that measure's sparse marks silently dropped; the shape check
+  # names it, as the Reference Report's check names every column it reads.
+  stored <-
+    surgery_engine_fixtures$benchmark$without_reference$surgery_rate_table
+  expect_true("pooled_operations_own" %in% names(stored))
+  no_pooled_ops <- dplyr::select(
+    stored, -dplyr::any_of("pooled_operations_own"))
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
+  assign("benchmark_data", list(surgery_rate_table = no_pooled_ops),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               paste0("The surgical procedure data were saved by an earlier ",
+                      "release in a form this report cannot show."),
+               fixed = TRUE)
+})
+
+test_that("the Partner surgery table names the older release for a stored
+           dataset whose own side holds the operations measure without the
+           share measure", {
+  # NEOIPC-PERMANENT(dataset-format): see the reading in the table chunk.
+  # Such a side records operations, so the no-data sentence would claim the
+  # department had none; the reading names the older release instead.
+  stored <-
+    surgery_engine_fixtures$benchmark$without_reference$surgery_rate_table
+  expect_true(all(c("pooled_share_own", "pooled_operations_own") %in%
+                    names(stored)))
+  operations_only <- dplyr::select(
+    stored, -dplyr::any_of(c("pooled_share_own", "ci_lower_share_own",
+                             "ci_upper_share_own", "sparse_data_share_own")))
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
+  assign("benchmark_data", list(surgery_rate_table = operations_only),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               paste0("The surgical procedure data were saved by an earlier ",
+                      "release in a form this report cannot show."),
                fixed = TRUE)
 })
 
