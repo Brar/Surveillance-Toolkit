@@ -13,7 +13,16 @@
 # `part` names that figure's measure, never the empty part that would stand
 # for every measure the coordinate holds. Counts live in the `total` column
 # of their one-row or keyed summary table (the infections table keyed by
-# `inf_type`), so a count's coordinate names the part `total`.
+# `inf_type`), so a count's coordinate names the part `total`. A bin of a
+# case-mix figure's frequency piece is named by the part `frequency` and a
+# key on the piece's axis column, whose value is the bin's stored value —
+# the centre the engine's binning rounds to, not the edge its label shows:
+# the nearest multiple of seven days for gestational age, so the stored 168
+# covers days 165 to 171, and the multiple of fifty grams in the middle for
+# birth weight, so the stored 1000 covers 975 to 1024 g and prints the
+# label "975 g - 1024 g" (R/scales.R at the engine pin). The piece holds no
+# row for a bin with no infants, and a reader of the figure — and the
+# audit — reads the absent bar as zero.
 #
 # The five published editions are the overall report and the reports of the
 # birth-weight classes 500 to 999 g and 1000 to 1499 g and of the
@@ -21,27 +30,45 @@
 # covers the overall edition's infants exactly once, but the class or range
 # the reports do not publish, the rest, prints no figures of its own: what
 # the withholding protects is that a reader cannot work the rest's figures
-# out from the published editions. The only sum identities a reader of the
-# five published editions can therefore run are the two rest-empty ones
-# below, each with the check that the overall count less both published
-# classes' counts is nought: the withheld class count follows as the overall
-# count less the other class's, the equation closes exactly when the rest
-# stands empty, and a disagreement refutes the identity it disagrees with.
-# The target names the division's smaller class, where a small cell is the
-# likelier to be withheld; the check itself is symmetric, and a run whose
-# withheld count sits in the other class declares the mirrored identity.
+# out from the published editions. Three kinds of identity close on these
+# editions; the example below carries two identities of kind 1, one of
+# kind 2 and one of kind 3.
 #
-# No other combination of the five editions closes, and that is itself the
-# audit's finding. The gestational-age division admits no further identity
-# for the same reason the birth-weight division does: the ranges below 24
-# completed weeks and above 31 print nowhere. A case-mix figure divides
-# along the other variable than its edition narrows by, so no printed bins
-# of one edition sum to a figure of another. The two divisions combined are
-# printed in no edition either, since each edition narrows its dataset by
-# one variable alone. No engine test pins the class sums against the
-# overall edition; this audit, not the engine, is what checks that the two
-# published classes and the unpublished rest partition the overall
-# edition's infants.
+# Kind 1, the rest-empty sum, gives the withheld class count as the overall
+# count less the other class's, with the check that the overall count less
+# both published classes' counts is zero: the equation closes exactly when
+# the rest stands empty, and a disagreement refutes the identity it
+# disagrees with. The target names the division's smaller class, where a
+# small cell is the likelier to be withheld; the check itself is symmetric,
+# and a run whose withheld count sits in the other class declares the
+# mirrored identity.
+#
+# Kind 2, the bin across the division: a class edition narrows its dataset
+# by one variable yet prints BOTH case-mix figures, so its figure of the
+# other variable divides only its own class by that variable: the overall
+# edition's bin less the other class's bin of the same bin gives the
+# withheld class's bin wherever no infant of the rest falls in that bin, and
+# a withheld bin outside that condition leaves the identity refuted, not
+# wrong.
+#
+# Kind 3, the class's count from the overall edition's bars: the overall
+# edition's figure of one variable sums every infant by that variable, so
+# the overall count less the edition's own bars outside a class's range
+# gives the class's count. The engine bins gestational age to the nearest
+# multiple of seven days while the class cuts the days at whole weeks, so
+# the bars on either edge of the range hold infants on both sides of the
+# edge: the equation closes only where no infant's age crosses an edge —
+# for weeks 24 to 27, where the edition holds no infant of 165 to 167 days
+# (inside the kept bar at 168, outside the class) and none of 193 to 195
+# days (outside the kept bars, inside the class), which holds in particular
+# when every day count is a multiple of seven — and where every bar outside
+# the kept range that the overall piece prints stands among the components:
+# bars with no row read as zero, but a bar neither named nor printed would
+# leave the sum too small.
+#
+# No engine test pins the class sums against the overall edition; this
+# audit, not the engine, is what checks that the two published classes and
+# the unpublished rest partition the overall edition's infants.
 
 audit_identities <- list(
   list(
@@ -61,4 +88,43 @@ audit_identities <- list(
                  keys = character()),
     components = list(
       list(edition = "ga28-31", table = "n_patients", part = "total",
-           keys = character()))))
+           keys = character()))),
+  # Kind 2, across the birth-weight division at one gestational-age bar:
+  # the 500 to 999 g edition's withheld bar of its own gestational-age
+  # figure, one seven-day bin at a time. The equation closes wherever no
+  # infant of the rest falls in the bar — the same rest-empty check, bin by
+  # bin.
+  list(
+    name = "bw500-999-ga-figure-bin-175",
+    target = list(edition = "bw500-999", table = "gestational_age_figure",
+                  part = "frequency", keys = c(gestational_age_cat = "175")),
+    total = list(edition = "overall", table = "gestational_age_figure",
+                 part = "frequency", keys = c(gestational_age_cat = "175")),
+    components = list(
+      list(edition = "bw1000-1499", table = "gestational_age_figure",
+           part = "frequency", keys = c(gestational_age_cat = "175")))),
+  # Kind 3: the 24 to 27 weeks edition's count from the overall edition's
+  # own bars — the ladder bars at or below 161 and at or above 196 days,
+  # named from 98 to 287 days. The header's kind 3 gives the condition the
+  # equation closes on, the edge bars among them: it also needs the overall
+  # piece to hold no bar outside weeks 24 to 27 beyond this list, so a
+  # piece with a bar below 98 or above 287 days does not close on it. A
+  # bar the piece holds no row for reads as the zero the engine leaves it.
+  local({
+    ga_outside_bar <- function(bin) {
+      list(edition = "overall", table = "gestational_age_figure",
+           part = "frequency",
+           keys = c(gestational_age_cat = as.character(bin)))
+    }
+    list(
+      name = "ga24-27-n-patients-from-bars",
+      target = list(edition = "ga24-27", table = "n_patients",
+                    part = "total", keys = character()),
+      total = list(edition = "overall", table = "n_patients",
+                   part = "total", keys = character()),
+      components = lapply(
+        c(98, 105, 112, 119, 126, 133, 140, 147, 154, 161,
+          196, 203, 210, 217, 224, 231, 238, 245, 252, 259, 266, 273,
+          280, 287),
+        ga_outside_bar))
+  }))

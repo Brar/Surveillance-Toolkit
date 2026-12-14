@@ -63,6 +63,20 @@ load_dataset_json <- function(path) {
   jsonlite::unserializeJSON(readChar(path, file.info(path)$size))
 }
 
+# One dataset read, each failure named by its own path: jsonlite's parse
+# errors name no file, so the reading names it — the published and the twin
+# file apart, that a broken twin is never blamed on the published file.
+load_dataset_json_named <- function(path, what) {
+  tryCatch(
+    load_dataset_json(path),
+    error = function(cnd) {
+      rlang::abort(
+        sprintf("its %s file '%s' was refused: %s",
+                what, path, conditionMessage(cnd)),
+        class = "audit_named_file_refusal")
+    })
+}
+
 long_map <- list("identities" = "identities", "output" = "output",
                  "no-printed-equal" = "noPrintedEqual")
 short_map <- list(h = "help")
@@ -98,19 +112,25 @@ declarations <- audit_engine_declarations()
 # The datasets answer before the identities do: each edition's index is
 # read and validated, and the twin pairing guard answers its pair, before
 # any identity is weighed — a twin from another calculation must not be
-# blamed on the identity file by a later check. A refusal here names the
-# edition and its published file and ends that edition's audit alone: it
-# joins the findings as one `unusable-edition` row and the run ends
-# non-zero, while the editions that read stay in every later step.
+# blamed on the identity file by a later check. The published and the twin
+# file are read apart, each refusal naming its own file; any other refusal
+# here names the edition and its published file. Either way it ends that
+# edition's audit alone: it joins the findings as one `unusable-edition` row
+# and the run ends non-zero, while the editions that read stay in every
+# later step.
 editions <- list()
 unusable <- list()
 for (spec in specs) {
   edition <- NULL
   reason <- NULL
   tryCatch({
-    published <- load_dataset_json(spec$published)
+    published <- load_dataset_json_named(spec$published, "published")
     index <- audit_validate_index(published$withheld)
-    twin <- if (!is.null(spec$twin)) load_dataset_json(spec$twin) else NULL
+    twin <- if (!is.null(spec$twin)) {
+      load_dataset_json_named(spec$twin, "twin")
+    } else {
+      NULL
+    }
     if (!is.null(twin)) {
       mismatches <- audit_twin_mismatches(published, twin)
       if (length(mismatches) > 0L) {
@@ -119,6 +139,8 @@ for (spec in specs) {
     }
     edition <- list(name = spec$name, published = published, twin = twin,
                     index = index)
+  }, audit_named_file_refusal = function(cnd) {
+    reason <<- sprintf("edition '%s': %s", spec$name, conditionMessage(cnd))
   }, error = function(cnd) {
     reason <<- sprintf("edition '%s' (published file '%s'): %s",
                        spec$name, spec$published, conditionMessage(cnd))
