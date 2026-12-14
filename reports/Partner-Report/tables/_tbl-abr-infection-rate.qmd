@@ -354,7 +354,7 @@ if (!is.null(tbl_data) &&
       tbl_data, sR, sparse_threshold,
       include_pooled_ci = include_pooled_ci,
       has_reference = has_reference) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)

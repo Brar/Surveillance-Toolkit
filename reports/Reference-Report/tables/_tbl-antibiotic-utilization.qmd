@@ -37,7 +37,6 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       not_classified = sR$not_classified))
 
   cw <- compute_col_widths(tbl_data, stub_min = 30)
-  ci_pattern <- ci_pattern_inline
   ci_pattern_text <- ci_pattern_text_inline
   # The days-of-therapy reference table carries, beside the use rate, the share of the
   # patients given any antibiotic who received each substance, rendered as a
@@ -96,8 +95,12 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # 0, and an open upper limit as open. A limit a row lacks without an open
   # flag — the older shape — leaves no text, and that cell stands with the
   # bare figure.
+  # The marks come from gt's own formatter: `fmt_number()` puts the locale's
+  # marks on the figures these texts stand beside and follows the locale
+  # behind any explicit sep_mark, so the resource's group mark would not be
+  # the mark the reader sees between the limits.
   fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
+    x, big_mark = table_digit_group_mark(locale_gt),
     decimal_mark = table_decimal_mark(locale_gt))
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
@@ -119,12 +122,24 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       stored_flag(tbl_data, "q3_ci_upper_open"),
       0, sR$interval_open, fmt_ci)
   }
-  # The utilization share columns the engine stores beside the rate — the two
-  # numerators, the share figures with their intervals, quartiles and flags —
-  # are workings of the utilization analysis; this table prints the rate and
-  # the count, and carries none of them to the page.
-  tbl <- tbl |>
-    dplyr::select(-tidyselect::matches("_share|^n_receiving|^n_any_antibiotic"))
+  if (new_shape && "ci_lower_share" %in% names(tbl_data)) {
+    # The share set's interval texts, same rule as the rate's: the design-effect
+    # interval never opens a side, the order-statistic quartiles print an open
+    # limit as the minimum of the share, 0, or open.
+    tbl$pooled_share_ci_text <- interval_display(
+      tbl_data$ci_lower_share, tbl_data$ci_upper_share, FALSE, FALSE,
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    if ("q1_ci_lower_share" %in% names(tbl_data)) {
+      for (q in 1:3) {
+        tbl[[paste0("q", q, "_share_ci_text")]] <- interval_display(
+          tbl_data[[paste0("q", q, "_ci_lower_share")]],
+          tbl_data[[paste0("q", q, "_ci_upper_share")]],
+          stored_flag(tbl_data, paste0("q", q, "_ci_lower_open_share")),
+          stored_flag(tbl_data, paste0("q", q, "_ci_upper_open_share")),
+          0, sR$interval_open, fmt_ci)
+      }
+    }
+  }
 
   gt_tbl <- tbl |>
     gt(rowname_col = "display_name") |>
@@ -142,7 +157,10 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
     fmt_number(
       columns = !c(sR$table_headers$count, tidyselect::any_of("share_count"), "aware",
                    tidyselect::any_of(c("pooled_ci_text", "q1_ci_text",
-                                        "q2_ci_text", "q3_ci_text"))),
+                                        "q2_ci_text", "q3_ci_text",
+                                        "pooled_share_ci_text",
+                                        "q1_share_ci_text", "q2_share_ci_text",
+                                        "q3_share_ci_text"))),
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
@@ -243,40 +261,43 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       "pooled_ci_text", "q1_ci_text", "q2_ci_text", "q3_ci_text")))
   }
 
-  # Share set's intervals, mirroring the rate's on the share set's columns.
-  if (new_shape && include_pooled_ci && "ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
-    gt_tbl <- gt_tbl |>
-      # The share's bound gate, as the rate's: a share of 0 or 100 has no
-      # interval at the reference, and its cell must print the share alone.
-      cols_merge(
-        columns = c("share_pooled", "ci_lower_share", "ci_upper_share"),
-        pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled_share) &
-          !is.na(tbl_data$ci_lower_share) & !is.na(tbl_data$ci_upper_share))
-  } else if ("ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
-    gt_tbl <- gt_tbl |> gt::cols_hide(
-      columns = tidyselect::any_of(c("ci_lower_share", "ci_upper_share")))
+  # The share set's intervals, mirroring the rate's on the share set's columns:
+  # the interval texts carry an open limit as the minimum or as open, and a row
+  # whose figure carries no usable interval — a share of 0 or 100 has no
+  # interval at the reference, and a missing bound leaves no interval text —
+  # prints the figure alone.
+  if (new_shape && "ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
+    if (include_pooled_ci) {
+      gt_tbl <- gt_tbl |>
+        cols_merge(
+          columns = tidyselect::all_of(c("share_pooled", "pooled_share_ci_text")),
+          pattern = ci_pattern_text,
+          rows = !is.na(tbl_data$pooled_share) &
+            !is.na(tbl$pooled_share_ci_text))
+    }
+    gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
+      "ci_lower_share", "ci_upper_share", "pooled_share_ci_text")))
   }
-
   if (new_shape && "q1_ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
     if (include_quartile_ci) {
-      has_boot_share <- !is.na(gt_tbl$`_data`[["q1_ci_lower_share"]])
       gt_tbl <- gt_tbl |>
         gt::cols_merge(
-          columns = c("share_q1", "q1_ci_lower_share", "q1_ci_upper_share"),
-          pattern = ci_pattern, rows = has_boot_share) |>
+          columns = tidyselect::all_of(c("share_q1", "q1_share_ci_text")),
+          pattern = ci_pattern_text,
+          rows = !is.na(tbl_data$q1_share) & !is.na(tbl$q1_share_ci_text)) |>
         gt::cols_merge(
-          columns = c("share_q2", "q2_ci_lower_share", "q2_ci_upper_share"),
-          pattern = ci_pattern, rows = has_boot_share) |>
+          columns = tidyselect::all_of(c("share_q2", "q2_share_ci_text")),
+          pattern = ci_pattern_text,
+          rows = !is.na(tbl_data$q2_share) & !is.na(tbl$q2_share_ci_text)) |>
         gt::cols_merge(
-          columns = c("share_q3", "q3_ci_lower_share", "q3_ci_upper_share"),
-          pattern = ci_pattern, rows = has_boot_share)
-    } else {
-      gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
-        "q1_ci_lower_share", "q1_ci_upper_share",
-        "q2_ci_lower_share", "q2_ci_upper_share",
-        "q3_ci_lower_share", "q3_ci_upper_share")))
+          columns = tidyselect::all_of(c("share_q3", "q3_share_ci_text")),
+          pattern = ci_pattern_text,
+          rows = !is.na(tbl_data$q3_share) & !is.na(tbl$q3_share_ci_text))
     }
+    gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
+      paste0("q", rep(1:3, each = 2), "_ci_", rep(c("lower", "upper"), 3),
+             "_share"),
+      paste0("q", 1:3, "_share_ci_text"))))
   }
 
   # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape
@@ -457,28 +478,25 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   }
 
   # The zero note explains why this Q1 interval can only start at zero; its
-  # counts are the row's own, so each row carries its own note.
-  if (include_quartile_ci &&
-      isTRUE(any(stored_flag(tbl_data, "q1_zero_note")))) {
-    zero_rows <- which(stored_flag(tbl_data, "q1_zero_note") &
-                         !is.na(tbl_data$q1))
-    for (i in zero_rows) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(
-            sR$q1_zero_note,
-            zeros = format(tbl_data$zero_departments[i]),
-            departments = format(tbl_data$entering_departments[i])),
-          locations = cells_body(
-            columns = sR$table_headers$q1,
-            rows = i),
-          placement = "right")
-    }
+  # counts are the row's own, so each row carries its own note. The share set
+  # carries its own note under its own Q1, from the share's counts.
+  gt_tbl <- gt_tbl |>
+    q1_zero_notes(
+      tbl_data, sR,
+      include_quartile_ci = include_quartile_ci,
+      suffix = "")
+  if (new_shape) {
+    gt_tbl <- gt_tbl |>
+      q1_zero_notes(
+        tbl_data, sR,
+        include_quartile_ci = include_quartile_ci,
+        suffix = "_share",
+        column = "share_q1")
   }
 
   # The engine's workings — effective values, degrees of freedom, and flags —
   # stand beside the figures it stores and are never printed.
-  gt_tbl <- hide_engine_columns(gt_tbl)
+  gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("", "_share"))
 
   gt_tbl
 } else {

@@ -611,7 +611,8 @@ test_that("the sparse-count footnote reaches an ordinary sparse row but not the 
   access_row <- as.character(which(factors == "Access share"))
   cvc_row <- as.character(which(factors == "CVC"))
   expect_true(cvc_row %in% names(count_notes))
-  expect_match(count_notes[[cvc_row]], "Fewer than", fixed = TRUE)
+  expect_match(count_notes[[cvc_row]], "fewer than 16 independent events",
+               fixed = TRUE)
   expect_false(access_row %in% names(count_notes))
 })
 
@@ -907,4 +908,137 @@ test_that("the antibiotic-utilization table names the risk-factor table only whe
     expect_no_match(stored_shape(FALSE)$all, "risk and protective factors",
                     fixed = TRUE)
   }
+})
+
+# A share whose first quartile is zero carries the engine's zero note — what
+# the reference's Q₁ can only start at zero comes from departments that
+# recorded none — under the share's own Q₁ column, exactly as the rate's Q₁
+# carries it. The note reads the share's own department counts, and the rate's
+# Q₁ carries no share note beside its own.
+test_that("the Partner antibiotic-utilization table carries the zero note under the share's Q₁", {
+  payload <- antibiotic_shape_benchmark()
+  t <- payload$antibiotic_utilization_table
+  row_i <- which(!is.na(t$q1_share_ref))[[1]]
+  zero_flag <- rep(FALSE, nrow(t))
+  zero_flag[[row_i]] <- TRUE
+  payload$antibiotic_utilization_table <- t |>
+    dplyr::mutate(
+      q1_zero_note_share_ref = zero_flag,
+      zero_departments_share_ref = ifelse(seq_len(nrow(t)) == row_i, 4L, 0L),
+      entering_departments_share_ref = rep(18L, nrow(t)))
+  tbP <- render_case("Partner-Report", "all", "benchmark_data", payload,
+                     label = "tbl-antibiotic-utilization")
+  expect_match(paste(cell_footnotes(tbP, "share_q1"), collapse = "\n"),
+               "None recorded in 4 of 18 departments", fixed = TRUE)
+  expect_false(any(grepl("None recorded in 4 of 18",
+                         cell_footnotes(tbP, header_en$q1), fixed = TRUE)))
+  expect_equal(engine_workings_shown(tbP), character(0))
+})
+
+test_that("the Reference antibiotic-utilization table carries the zero note under the share's Q₁", {
+  payload <- antibiotic_shape_reference()
+  t <- payload$antibiotic_utilization_table
+  row_i <- which(!is.na(t$q1_share))[[1]]
+  zero_flag <- rep(FALSE, nrow(t))
+  zero_flag[[row_i]] <- TRUE
+  payload$antibiotic_utilization_table <- t |>
+    dplyr::mutate(
+      q1_zero_note_share = zero_flag,
+      zero_departments_share = ifelse(seq_len(nrow(t)) == row_i, 4L, 0L),
+      entering_departments_share = rep(18L, nrow(t)),
+      q1_zero_note = rep(FALSE, nrow(t)))
+  tbR <- render_case("Reference-Report", "all", "reference_data", payload,
+                     label = "tbl-antibiotic-utilization")
+  expect_match(paste(cell_footnotes(tbR, "share_q1"), collapse = "\n"),
+               "None recorded in 4 of 18 departments", fixed = TRUE)
+  expect_false(any(grepl("None recorded", cell_footnotes(tbR, header_en$q1),
+                         fixed = TRUE)))
+  expect_equal(engine_workings_shown(tbR), character(0))
+})
+
+# The share's Q₁ interval reads the engine's stored open sides like every
+# other interval: an open upper limit words "open", a lower limit the engine
+# flags open prints the measure's minimum. The raw bounds must not reach the
+# cell — where the stored side opens, the bound column holds NA, and a merge
+# over the raw columns leaves the figure bare or prints a dash. The share's
+# two Q₁ columns are read apart by position: the share set's follows the
+# rate's under its own spanner.
+test_that("the Partner antibiotic-utilization table words the share's open quartile limits", {
+  payload <- antibiotic_shape_benchmark()
+  t <- payload$antibiotic_utilization_table
+  row_i <- which(!is.na(t$q1_share_ref))[[1]]
+  bounds <- rep(FALSE, nrow(t))
+  bounds[[row_i]] <- TRUE
+  row_j <- setdiff(which(!is.na(t$q1_share_ref)), row_i)[[1]]
+  below <- rep(FALSE, nrow(t))
+  below[[row_j]] <- TRUE
+  # The committed fixture was generated at the earlier naming, before the
+  # engine stored the share's quartile intervals under the current names, so
+  # the stand-in supplies the whole set the engine writes — bounds, open-side
+  # flags, all three quartiles — with NA bounds and closed sides on every row
+  # but the two whose intervals word open below (the measure's minimum, 0)
+  # and open above.
+  payload$antibiotic_utilization_table <- t |>
+    dplyr::mutate(
+      q1_share_ref = ifelse(bounds | below, 62.5, q1_share_ref),
+      q1_ci_lower_share_ref = ifelse(bounds, 55.0, NA_real_),
+      q1_ci_upper_share_ref = ifelse(below, 70.0, NA_real_),
+      q1_ci_lower_open_share_ref = below,
+      q1_ci_upper_open_share_ref = bounds,
+      q2_ci_lower_share_ref = NA_real_,
+      q2_ci_upper_share_ref = NA_real_,
+      q2_ci_lower_open_share_ref = rep(FALSE, nrow(t)),
+      q2_ci_upper_open_share_ref = rep(FALSE, nrow(t)),
+      q3_ci_lower_share_ref = NA_real_,
+      q3_ci_upper_share_ref = NA_real_,
+      q3_ci_lower_open_share_ref = rep(FALSE, nrow(t)),
+      q3_ci_upper_open_share_ref = rep(FALSE, nrow(t)))
+  tbP <- render_case("Partner-Report", "all", "benchmark_data", payload,
+                     label = "tbl-antibiotic-utilization")
+  # The "all" display wraps merged intervals onto a second line, like the
+  # interval-display tests' reader.
+  norm <- function(cells) gsub("[[:space:]]+|<br>", " ", cells)
+  q1_cells <- norm(body_cells(tbP, header_en$q1, nth = 2L))
+  expect_equal(q1_cells[[row_i]], "62.5 (55.0–open)")
+  expect_equal(q1_cells[[row_j]], "62.5 (0.0–70.0)")
+})
+
+test_that("the Reference antibiotic-utilization table words the share's open quartile limits", {
+  payload <- antibiotic_shape_reference()
+  t <- payload$antibiotic_utilization_table
+  row_i <- which(!is.na(t$q1_share))[[1]]
+  bounds <- rep(FALSE, nrow(t))
+  bounds[[row_i]] <- TRUE
+  row_j <- setdiff(which(!is.na(t$q1_share)), row_i)[[1]]
+  below <- rep(FALSE, nrow(t))
+  below[[row_j]] <- TRUE
+  # The committed fixture was generated at the earlier naming, before the
+  # engine stored the share's quartile intervals under the current names, so
+  # the stand-in supplies the whole set the engine writes — bounds, open-side
+  # flags, all three quartiles — with NA bounds and closed sides on every row
+  # but the two whose intervals word open below (the measure's minimum, 0)
+  # and open above.
+  payload$antibiotic_utilization_table <- t |>
+    dplyr::mutate(
+      q1_share = ifelse(bounds | below, 62.5, q1_share),
+      q1_ci_lower_share = ifelse(bounds, 55.0, NA_real_),
+      q1_ci_upper_share = ifelse(below, 70.0, NA_real_),
+      q1_ci_lower_open_share = below,
+      q1_ci_upper_open_share = bounds,
+      q2_ci_lower_share = NA_real_,
+      q2_ci_upper_share = NA_real_,
+      q2_ci_lower_open_share = rep(FALSE, nrow(t)),
+      q2_ci_upper_open_share = rep(FALSE, nrow(t)),
+      q3_ci_lower_share = NA_real_,
+      q3_ci_upper_share = NA_real_,
+      q3_ci_lower_open_share = rep(FALSE, nrow(t)),
+      q3_ci_upper_open_share = rep(FALSE, nrow(t)))
+  tbR <- render_case("Reference-Report", "all", "reference_data", payload,
+                     label = "tbl-antibiotic-utilization")
+  # The "all" display wraps merged intervals onto a second line, like the
+  # interval-display tests' reader.
+  norm <- function(cells) gsub("[[:space:]]+|<br>", " ", cells)
+  q1_cells <- norm(body_cells(tbR, header_en$q1, nth = 2L))
+  expect_equal(q1_cells[[row_i]], "62.5 (55.0–open)")
+  expect_equal(q1_cells[[row_j]], "62.5 (0.0–70.0)")
 })

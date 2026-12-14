@@ -419,7 +419,7 @@ if (!is.null(tbl_data) &&
         else sR$sparse_data_share_footnote_no_ci,
         units = sR$`tbl-organism-resistance-rate`$sparse_units_engine,
         threshold = sparse_threshold)) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)

@@ -350,7 +350,7 @@ if (!is.null(sec_bsi) &&
         else sR$sparse_data_share_footnote_no_ci,
         units = sR$`tbl-secondary-bsi-rates`$sparse_units,
         threshold = sparse_threshold)) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)

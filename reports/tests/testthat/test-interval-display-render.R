@@ -823,7 +823,10 @@ ab_utilization_fixture <- function() {
     entering_departments = rep(15L, 3),
     quartile_departments = rep(15L, 3),
     # The utilization share columns `.utilization_share_columns` stores beside
-    # the rate, quartiles included; the table prints none of them.
+    # the rate, quartiles and their limits and open flags included. The engine
+    # writes all of them for every row of the new shape, read from the neoipcr
+    # source at the commit the shape fixtures' pointer names, and the table's
+    # share interval texts read them under the `new_shape` gate.
     n_receiving = c(120L, 115L, 2L),
     n_any_antibiotic = c(300L, 290L, 4L),
     pooled_share = c(40.0, 39.5, 50.0),
@@ -841,8 +844,19 @@ ab_utilization_fixture <- function() {
     q3_share = c(52.0, 51.0, 60.0),
     q1_ci_lower_share = c(25.0, 24.1, 35.0),
     q1_ci_upper_share = c(35.5, 34.8, 45.5),
+    q2_ci_lower_share = c(38.0, 37.2, 45.0),
+    q2_ci_upper_share = c(42.0, 41.5, 55.5),
+    q3_ci_lower_share = c(48.0, 47.0, 55.0),
+    q3_ci_upper_share = c(56.0, 55.2, 65.5),
     q1_ci_lower_open_share = rep(FALSE, 3),
     q1_ci_upper_open_share = rep(FALSE, 3),
+    q2_ci_lower_open_share = rep(FALSE, 3),
+    q2_ci_upper_open_share = rep(FALSE, 3),
+    q3_ci_lower_open_share = rep(FALSE, 3),
+    q3_ci_upper_open_share = rep(FALSE, 3),
+    q1_zero_note_share = rep(FALSE, 3),
+    zero_departments_share = rep(0L, 3),
+    entering_departments_share = rep(6L, 3),
     quartile_departments_share = rep(6L, 3))
 }
 

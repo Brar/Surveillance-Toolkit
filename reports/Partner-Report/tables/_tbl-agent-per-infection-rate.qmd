@@ -558,7 +558,7 @@ if (!is.null(tbl_data) &&
       units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
       threshold = sparse_threshold),
     sparse_total_rows = if (ia_engine) tbl_data$level == 0 else NULL) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)

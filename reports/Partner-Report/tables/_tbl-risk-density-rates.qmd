@@ -72,40 +72,9 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
 
   ci_pattern_text <- ci_pattern_text_inline
 
-  # The interval texts the merged cells print, named like the figures they
-  # belong to: the department's own interval never opens a side, the
-  # reference's quartiles print an open lower limit as the minimum of this
-  # measure, 0, and an open upper as open. A limit a row lacks without an
-  # open flag — the older shape — leaves no text, and that cell stands with
-  # the bare figure.
   fmt_ci <- function(x) format_ci_number(
     x, big_mark = sR$digit_group_separator,
     decimal_mark = table_decimal_mark(locale_gt))
-  if ("ci_lower_own" %in% names(tbl_data))
-    tbl_data$rate_own_ci_text <- interval_display(
-      tbl_data$ci_lower_own, tbl_data$ci_upper_own, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
-  if ("ci_lower_ref" %in% names(tbl_data))
-    tbl_data$pooled_ref_ci_text <- interval_display(
-      tbl_data$ci_lower_ref, tbl_data$ci_upper_ref, FALSE, FALSE,
-      0, sR$interval_open, fmt_ci)
-  if ("q1_ci_lower_ref" %in% names(tbl_data)) {
-    tbl_data$q1_ci_text_ref <- interval_display(
-      tbl_data$q1_ci_lower_ref, tbl_data$q1_ci_upper_ref,
-      stored_flag(tbl_data, "q1_ci_lower_open_ref"),
-      stored_flag(tbl_data, "q1_ci_upper_open_ref"),
-      0, sR$interval_open, fmt_ci)
-    tbl_data$q2_ci_text_ref <- interval_display(
-      tbl_data$q2_ci_lower_ref, tbl_data$q2_ci_upper_ref,
-      stored_flag(tbl_data, "q2_ci_lower_open_ref"),
-      stored_flag(tbl_data, "q2_ci_upper_open_ref"),
-      0, sR$interval_open, fmt_ci)
-    tbl_data$q3_ci_text_ref <- interval_display(
-      tbl_data$q3_ci_lower_ref, tbl_data$q3_ci_upper_ref,
-      stored_flag(tbl_data, "q3_ci_lower_open_ref"),
-      stored_flag(tbl_data, "q3_ci_upper_open_ref"),
-      0, sR$interval_open, fmt_ci)
-  }
 
   tbl <- tbl_data |>
     dplyr::rename(
@@ -144,6 +113,39 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
       "q3_ci_lower_ref", "q3_ci_upper_ref")
   if (length(ci_cols_to_drop) > 0)
     tbl <- tbl |> dplyr::select(-tidyselect::any_of(ci_cols_to_drop))
+
+  # The interval texts the merged cells print, named like the figures they
+  # belong to: the department's own interval never opens a side, the
+  # reference's quartiles print an open lower limit as the minimum of this
+  # measure, 0, and an open upper as open. A limit a row lacks without an
+  # open flag — the older shape — leaves no text, and that cell stands with
+  # the bare figure. They are added behind the layout selection: workings
+  # `cols_merge()` consumes, never shown columns.
+  if ("ci_lower_own" %in% names(tbl_data))
+    tbl$rate_own_ci_text <- interval_display(
+      tbl_data$ci_lower_own, tbl_data$ci_upper_own, FALSE, FALSE,
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+  if ("ci_lower_ref" %in% names(tbl_data))
+    tbl$pooled_ref_ci_text <- interval_display(
+      tbl_data$ci_lower_ref, tbl_data$ci_upper_ref, FALSE, FALSE,
+      0, sR$interval_open, fmt_ci)
+  if ("q1_ci_lower_ref" %in% names(tbl_data)) {
+    tbl$q1_ci_text_ref <- interval_display(
+      tbl_data$q1_ci_lower_ref, tbl_data$q1_ci_upper_ref,
+      stored_flag(tbl_data, "q1_ci_lower_open_ref"),
+      stored_flag(tbl_data, "q1_ci_upper_open_ref"),
+      0, sR$interval_open, fmt_ci)
+    tbl$q2_ci_text_ref <- interval_display(
+      tbl_data$q2_ci_lower_ref, tbl_data$q2_ci_upper_ref,
+      stored_flag(tbl_data, "q2_ci_lower_open_ref"),
+      stored_flag(tbl_data, "q2_ci_upper_open_ref"),
+      0, sR$interval_open, fmt_ci)
+    tbl$q3_ci_text_ref <- interval_display(
+      tbl_data$q3_ci_lower_ref, tbl_data$q3_ci_upper_ref,
+      stored_flag(tbl_data, "q3_ci_lower_open_ref"),
+      stored_flag(tbl_data, "q3_ci_upper_open_ref"),
+      0, sR$interval_open, fmt_ci)
+  }
 
   tbl <- tbl |>
     dplyr::mutate(

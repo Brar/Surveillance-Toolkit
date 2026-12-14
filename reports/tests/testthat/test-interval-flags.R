@@ -52,17 +52,19 @@ test_that("interval_display leaves no text for a limit the row does not flag ope
 })
 
 test_that("format_ci_number formats like the merged column's formatter", {
-  # gt's `fmt_number(decimals = 1, min_sep_threshold = 2)` on the same value,
-  # so a pre-formatted interval text reads as the figure beside it: gt's
-  # `format_num_to_str()` marks magnitudes from 10^(min_sep_threshold + 2) —
-  # 10,000 at the call sites' threshold — whatever the decimals, read from its
-  # source at gt 1.4.0.
+  # gt's `fmt_number(decimals = 1, min_sep_threshold = 2, locale = ...)` on
+  # the same value, so a pre-formatted interval text reads as the figure
+  # beside it: the call sites all pass a locale, and on that path gt groups
+  # the rounded magnitude from 10^(min_sep_threshold + 1) — 1,000 at their
+  # threshold — so 999.96 groups after rounding and 999.5 does not. Measured
+  # on gt 1.4.0's output for these very values.
   expect_identical(format_ci_number(12.34), "12.3")
   expect_identical(format_ci_number(99.9), "99.9")
-  expect_identical(format_ci_number(1234.5, big_mark = ","), "1234.5")
+  expect_identical(format_ci_number(1234.5, big_mark = ","), "1,234.5")
   expect_identical(format_ci_number(999.5, big_mark = ","), "999.5")
-  expect_identical(format_ci_number(1000, big_mark = ","), "1000.0")
-  expect_identical(format_ci_number(9999.5, big_mark = ","), "9999.5")
+  expect_identical(format_ci_number(999.96, big_mark = ","), "1,000.0")
+  expect_identical(format_ci_number(1000, big_mark = ","), "1,000.0")
+  expect_identical(format_ci_number(9999.5, big_mark = ","), "9,999.5")
   expect_identical(format_ci_number(10000, big_mark = ","), "10,000.0")
   expect_identical(format_ci_number(12345.6, big_mark = ","), "12,345.6")
   expect_identical(format_ci_number(2.5, decimal_mark = ","), "2,5")
@@ -71,8 +73,34 @@ test_that("format_ci_number formats like the merged column's formatter", {
   # grouping path must not append a mark to a fraction that is not there.
   expect_identical(format_ci_number(12.6, decimals = 0L, big_mark = ","), "13")
   expect_identical(format_ci_number(1234.6, decimals = 0L, big_mark = ","),
-               "1235")
+               "1,235")
   expect_identical(format_ci_number(NA_real_), NA_character_)
+})
+
+test_that("format_ci_number stays what gt prints for the same figure", {
+  # The formatter whose output this must equal is gt itself: assert against
+  # its output for a whole line of limits, not only against values measured
+  # once. The locale path groups at 10^(min_sep_threshold + 1) of the rounded
+  # value, and gt 1.4.0 follows the locale behind the explicit sep_mark the
+  # call sites hand it — which is why the interval texts read both marks
+  # from gt.
+  limits <- c(999.5, 999.96, 1234.5, 9999.5)
+  expect_identical(
+    format_ci_number(limits, big_mark = table_digit_group_mark("en")),
+    as.character(gt::vec_fmt_number(
+      limits, decimals = 1, min_sep_threshold = 2, locale = "en")))
+  expect_identical(
+    format_ci_number(1234.6, decimals = 0L,
+                     big_mark = table_digit_group_mark("en")),
+    as.character(gt::vec_fmt_number(
+      1234.6, decimals = 0L, min_sep_threshold = 2, locale = "en")))
+  # The read the interval texts take, pinned for the suite's locale: gt's
+  # comma for the en grouping, its dot for the decimal, and no mark at all
+  # for a locale it does not know — a silent stand-in there would poison
+  # every interval text of that language's report.
+  expect_identical(table_digit_group_mark("en"), ",")
+  expect_identical(table_decimal_mark("en"), ".")
+  expect_error(table_digit_group_mark("xx_ZZ"), "gt")
 })
 
 test_that("interval_display is vectorised row by row", {

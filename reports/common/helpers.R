@@ -245,6 +245,65 @@ table_decimal_mark <- function(gt_locale) {
   mark
 }
 
+#' The digit group mark gt prints for a locale
+#'
+#' The twin of table_decimal_mark() for the thousands mark: gt's
+#' `fmt_number()` takes the marks of the locale it is given and puts its
+#' explicit `sep_mark` behind them (measured on gt 1.4.0: the locale "en"
+#' prints a comma even when `sep_mark` is a thin space), so a merged interval
+#' text — built as the formatted string the table's own `gt::fmt_number()`
+#' would print beside it — must carry the locale's mark too, which the
+#' locale's own string resource cannot state for every language gt knows.
+#' Read from gt's formatter the same way, on the integer 12345 at these very
+#' arguments, which gt 1.4.0 groups for every locale it knows. Where gt is
+#' not installed, does not know the locale, or does not print 12345 as one
+#' group of two digits, one mark, and one group of three, the read stops with
+#' an error: no list of languages stands in for the formatter whose output
+#' this must equal.
+#' @param gt_locale The locale string the setups hand to options(gt.locale).
+#' @return The digit group mark gt's formatter prints.
+table_digit_group_mark <- function(gt_locale) {
+  if (!requireNamespace("gt", quietly = TRUE)) {
+    rlang::abort(paste0("gt is not installed, and the report's digit group ",
+                        "mark is the one gt prints for the report locale."))
+  }
+  failure <- NULL
+  warned <- NULL
+  formatted <- withCallingHandlers(
+    tryCatch(
+      gt::vec_fmt_number(12345, decimals = 0, locale = gt_locale),
+      error = function(e) {
+        failure <<- sprintf("gt cannot format a number for the locale %s: %s",
+                            gt_locale, conditionMessage(e))
+        NULL
+      }
+    ),
+    warning = function(w) {
+      warned <<- sprintf("gt does not know the locale %s: %s",
+                         gt_locale, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  # gt 1.4.0 raises an error on an unknown locale, the failure branch above.
+  # The warning branch stands guard as in table_decimal_mark(): a mark taken
+  # from output gt only warned about would be gt's guess, not the locale's.
+  if (!is.null(warned)) {
+    rlang::abort(warned)
+  }
+  if (!is.null(failure)) {
+    rlang::abort(failure)
+  }
+  mark <- gsub("\\p{N}", "", formatted, perl = TRUE)
+  if (nchar(mark) != 1L || !identical(formatted, paste0("12", mark, "345"))) {
+    rlang::abort(sprintf(paste0("gt did not print 12345 for the locale %s as ",
+                                "one group of two digits, one mark, and one ",
+                                "group of three (%s); the interval text ",
+                                "carries one group mark only."),
+                         gt_locale, encodeString(formatted, quote = "\"")))
+  }
+  mark
+}
+
 # Interpolate {name} placeholders into a TRANSLATED string.
 #
 # Use this for every string that came out of a catalogue; never glue::glue().
