@@ -653,7 +653,8 @@ form's two types are Partial: a form reconciliation 6 reports keeps the negative
 infectious agents, and no rule flags it. The mirrors of the laboratory-confirmed BSI with a common
 commensal and of pneumonia wait, with G12's proposal 3 and G16, for production carrying the canonical
 metadata: collected against options that hold the legacy codes, a mirror would report forms Tracker
-Capture accepts, because the release the package reads names none of them. The import of the
+Capture accepts, because the released infectious-agent list names none of them — the list neoipcr
+reads on its `main`, unreleased at this document's scope of v0.0.0.9008. The import of the
 pneumonia I/T ratio goes with them.
 
 ### G16 — Resistance categories that do not apply to the organism
@@ -669,12 +670,13 @@ column of the printed List of Infectious Agents. At capture a triple of
 program rules per pathogen slot derives the applicability from an organism-id list embedded in the
 expression, makes the applicable category mandatory and hides the others. Post hoc no rule reads a
 resistance value against the infectious agent. The Partner Report's table on the completeness of
-antimicrobial susceptibility testing does: its denominator is every detection of an infectious agent to
-which the released list applies the category, a blank counting as undocumented, so a value recorded for
-a category that cannot apply to its infectious agent never counts in it (neoipcr's `API-DESIGN.md`
-§13.8.7). That value does count, wherever its infection is counted, in the density of infections with
+antimicrobial susceptibility testing does, on neoipcr's `main`: its denominator is every detection of an
+infectious agent to which the released list applies the category, a blank counting as undocumented, so a
+value recorded for a category that cannot apply to its infectious agent never counts in it — that reading
+is `API-DESIGN.md` §13.8.7 on `main`, and neither it nor §13.8.6 below stands at the tag this document is
+scoped to. That value does count, wherever its infection is counted, in the density of infections with
 resistant infectious agents and in the rate, though not the Tested share, of the resistance rates per
-infectious agent (§13.8.6), and that is what an import that recorded a category the infectious agent
+infectious agent (§13.8.6 on `main` too), and that is what an import that recorded a category the infectious agent
 cannot carry, or a value that stayed in the hidden field when the infectious agent was changed after the
 category was entered, leaves behind. Such a value can never be right; the form
 shows it read-only on a completed event and the client removes it once it processes the reopened
@@ -943,11 +945,13 @@ row's enforcement column depends on them.
 ## Not included: resistance-category applicability
 
 The reconciliation that would drop a resistance value recorded for an infectious agent the category
-does not apply to is not included. The applicability neoipcr resolves for its infectious agents already
-comes from the released infectious-agent list, but the printed List of Infectious Agents still takes its
+does not apply to is not included. The applicability neoipcr resolves for its infectious agents on its
+`main` already comes from the released infectious-agent list, unreleased at this scope, but the printed
+List of Infectious Agents still takes its
 "Recorded Resistances" column from the flat CSV and the two disagree; G16 names where and states what the
-reconciliation needs. The table on the completeness of antimicrobial susceptibility testing already reads
-the released list, so such a value counts there in no denominator; what it still reaches is the density of
+reconciliation needs. The table on the completeness of antimicrobial susceptibility testing reads the
+released list on `main` too, so there such a value counts in no denominator; what it still reaches is the
+density of
 infections with resistant infectious agents and the rate of the resistance rates per infectious agent, and
 those the reconciliation cleans.
 

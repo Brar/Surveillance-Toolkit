@@ -11,9 +11,9 @@
     Imports the NeoIPC-Tools module and runs its Get-ReportNeoipcrCallSurface over a
     directory of reports against a NAMESPACE read as the namespace loader reads it.
     That function does the checking and returns each finding as a
-    NeoIPC.ReportCallSurfaceFinding object; this script writes every finding as file,
-    line, the called name, and why it is a finding, so the reader can open the call, and
-    carries the result out through the exit code.
+    NeoIPC.ReportCallSurfaceFinding object; this script returns those objects as its own
+    output, writes a one-line summary to the host, and carries the result out through the
+    exit code.
 
     A bare call is checked too: the reports never attach neoipcr — their `_setup.qmd`
     sources the loader, which loads it without attaching — so a call of a named export
@@ -25,12 +25,10 @@
     among them. A qualified call that reaches a name by matching an export pattern is
     accepted on the qualified side, not here.
 
-    The findings are written to the host here rather than left to render as the script's
-    output objects, so the run's log always carries each finding's file, line, called name,
-    and reason as one line. Writing them here, rather than returning them to render as the
-    script's own output, keeps every finding in the run's log on one line whatever the format
-    file's two-line view would make of them. A caller who runs `Get-ReportNeoipcrCallSurface` and lets
-    its findings render sees the two-line view the module's format file registers for them.
+    The findings are the script's output objects: a caller can pipe them, filter them, or
+    write them on. The module's format file registers a wrapped table view over them — one row
+    per finding, its Reason wrapped inside its column — so a `pwsh -File` run's log shows every
+    finding's file, line, called name, and reason without the script writing lines itself.
 
     The exit code is 1 for any finding and 2 when the check itself could not run; the count
     of findings is printed, not carried in the code. A NAMESPACE that exports by pattern
@@ -78,11 +76,9 @@ try {
     exit 2
 }
 
-foreach ($finding in $findings) {
-    Write-Host ("{0}:{1}  {2}  {3}" -f $finding.File, $finding.Line, $finding.Called, $finding.Reason)
-}
 if ($findings.Count) {
     Write-Host "$($findings.Count) calls of the reports are not satisfied by $Label."
+    $findings
     exit 1
 }
 exit 0

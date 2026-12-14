@@ -11,9 +11,12 @@
 # The `knit-hooks` kind is a write to that guard's own `error` hook. The gate flags each form it can
 # read as it reads opts_chunk — bare, as `knitr::knit_hooks`, through a name bound to the table
 # or handed to do.call (bare, or qualified as `base::do.call` / `base:::do.call`) or rlang::exec, in a
-# shared helper `.R` as surely as in a chunk. The hook method is read reached by `$` or the `[[` index R reads as `$`
-# (`knit_hooks[["set"]]`), a call head wrapped in parentheses unwrapped (`(knit_hooks$set)(error = f)`),
-# or a bare method name under `with(knit_hooks, ...)`; a chained binding `a <- b <- knitr::knit_hooks`
+# shared helper `.R` as surely as in a chunk. The hook method is read reached by `$` or the `[[` index R
+# reads as `$` (`knit_hooks[["set"]]`, further arguments beside the index included), a grouping
+# parenthesis around the access, its receiver, a method alias's source, or a `do.call` `what` unwrapped
+# (`(knit_hooks$set)(error = f)`), or a bare method name under `with`, whose two arguments are matched
+# by their names (`with(expr = set(error = f), data = knit_hooks)`) as by position; a chained binding
+# `a <- b <- knitr::knit_hooks`
 # binds both names, as `knitr_aliases` reads a binding whose right side is itself an assignment. The
 # forms that get past the guard are: `$set` taking an
 # `error` or a whole hook table that carries one back (`$set(knitr::hooks_markdown())`); `$restore`
@@ -31,14 +34,18 @@
 # traced — is undone by the guard, which still halts that error. A route that removes the guard's own
 # hook, however, is caught nowhere: the render guard goes with it and nothing halts the error. The gate
 # reads a hook write reached on the table itself, on a name bound directly to it or to a method, or
-# through the `[[` index, a parenthesized head, `with`, or a chained binding; four routes slip past
+# through the `[[` index by its string, a parenthesized head, `with` read by its argument names, or a
+# chained binding; five routes slip past
 # that reading and stay uncaught: (1) a name bound to `knit_hooks$set` handed to `do.call` or `rlang::exec`
 # (`s <- knitr::knit_hooks$set; do.call(s, list(error = f))`), (2) a method reached through another bound name
 # (`kh <- knitr::knit_hooks; s <- kh$set; s(error = f)`), (3) a table alias copied by a later plain binding
 # (`kh <- knitr::knit_hooks; a <- kh; a$set(error = f)`, whose right side is a name, not a nested
-# assignment), and (4) a hook table bound as a function's default argument and used in its body
+# assignment), (4) a hook table bound as a function's default argument and used in its body
 # (`f <- function(tbl = knitr::knit_hooks) tbl$set(error = f)`); reading route 4 would take a
-# function's formals as bindings in its body and flag a defaulted table set to some other hook. That is
+# function's formals as bindings in its body and flag a defaulted table set to some other hook; and
+# (5) a numeric index into the table (`knitr::knit_hooks[[2]](error = f)`), which names its method by
+# the order the environment happens to carry its names in — an order no reading of the document can pin.
+# That is
 # why the gate flags every hook write it can read: each unread route that replaces the guard's hook is a
 # render that halts nowhere.
 #
@@ -99,16 +106,38 @@ chunk_error_keeps_halt <- function(value) {
   FALSE
 }
 
+# The expression inside a grouping parenthesis: R parses `(x)` as a call to `(` holding `x`, and
+# evaluation strips that parenthesis, so a receiver, an alias's source, or a `do.call` `what` held
+# in one reaches exactly what the unwrapped expression reaches. The reader takes what a parenthesis
+# holds before it reads the shape around it.
+unwrap_parens <- function(expr) {
+  while (is.call(expr) && length(expr) == 2L && is.symbol(expr[[1]]) &&
+    identical(as.character(expr[[1]]), "(")) {
+    expr <- expr[[2]]
+  }
+  expr
+}
+
 # Whether an expression is one of knitr's option or hook tables — opts_chunk or knit_hooks: the
-# bare symbol, or `knitr::name` / `knitr:::name`.
+# bare symbol, or `knitr::name` / `knitr:::name`, a grouping parenthesis around either included.
 knitr_table <- function(expr, which = c("opts_chunk", "knit_hooks")) {
   which <- match.arg(which)
+  expr <- unwrap_parens(expr)
   identical(as.character(expr), which) ||
     (is.call(expr) && length(expr) == 3L && is.symbol(expr[[1]]) &&
       as.character(expr[[1]]) %in% c("::", ":::") &&
       identical(as.character(expr[[3]]), which))
 }
 opts_chunk_table <- function(expr) knitr_table(expr, "opts_chunk")
+
+# Whether an expression stands as one of the tables — the table itself, a parenthesis around it, or
+# a name bound to it — which is what the receiver of a hook or option write must be for the write to
+# reach the render.
+receiver_is <- function(expr, aliases, which) {
+  expr <- unwrap_parens(expr)
+  knitr_table(expr, which) ||
+    (is.symbol(expr) && as.character(expr) %in% aliases)
+}
 
 # The names a chunk's code binds to one of knitr's tables with `<-`, `<<-`, or `=`, so that a set
 # made through one is read as surely as one written on the table itself: `opts_chunk` and
@@ -172,6 +201,66 @@ do_call_head <- function(callee) {
       as.character(callee[[1]]) %in% c("::", ":::") &&
       identical(as.character(callee[[2]]), "base") &&
       identical(as.character(callee[[3]]), "do.call"))
+}
+
+# Whether a call's head is `with`: bare, or qualified as `base::with` or `base:::with`.
+with_head_is <- function(callee) {
+  (is.symbol(callee) && identical(as.character(callee), "with")) ||
+    (is.call(callee) && length(callee) == 3L && is.symbol(callee[[1]]) &&
+      as.character(callee[[1]]) %in% c("::", ":::") &&
+      identical(as.character(callee[[2]]), "base") &&
+      identical(as.character(callee[[3]]), "with"))
+}
+
+# The slots of a `with` call that hold its `data` and `expr` arguments. R fills a call's formals
+# with the unnamed arguments in order and matches the named ones by name, uniquely abbreviated
+# names included, so `with(expr = set(error = f), data = knitr::knit_hooks)` passes the table in
+# the third slot and the body in the second, and `with(knitr::knit_hooks, e = set(...))` fills
+# `data` from the first positional. Each label is resolved to a slot number or NA when the call
+# leaves it out; slot 1, the head itself, never counts as an argument.
+with_arg_slots <- function(call, labels = c("data", "expr")) {
+  nm <- names(call)
+  if (is.null(nm)) {
+    nm <- rep(NA_character_, length(call))
+  }
+  named <- which(!is.na(nm) & nzchar(nm))
+  out <- rep(NA_integer_, length(labels))
+  claimed <- integer()
+  # An exact name claims its label before any abbreviation, so one name cannot answer to two
+  # labels through the partial pass.
+  for (i in seq_along(labels)) {
+    exact <- setdiff(named[!is.na(match(nm[named], labels[[i]]))], claimed)
+    if (length(exact)) {
+      out[[i]] <- exact[[1L]]
+      claimed <- c(claimed, out[[i]])
+    }
+  }
+  for (i in seq_along(labels)) {
+    if (!is.na(out[[i]])) {
+      next
+    }
+    cand <- setdiff(named, claimed)
+    pref <- cand[vapply(cand, function(n) {
+      # R matches an abbreviated name only when it prefixes exactly one formal; one prefixing
+      # several is refused at run time, so the reader leaves it unresolved too.
+      identical(substr(labels[[i]], 1L, nchar(n)), n) &&
+        sum(startsWith(labels, n)) == 1L
+    }, logical(1))]
+    if (length(pref)) {
+      out[[i]] <- pref[[1L]]
+      claimed <- c(claimed, out[[i]])
+    }
+  }
+  unnamed <- setdiff(which(is.na(nm) | !nzchar(nm)), 1L)
+  next_unnamed <- 1L
+  for (i in seq_along(labels)) {
+    if (is.na(out[[i]]) && next_unnamed <= length(unnamed)) {
+      out[[i]] <- unnamed[[next_unnamed]]
+      next_unnamed <- next_unnamed + 1L
+    }
+  }
+  names(out) <- labels
+  as.list(out)
 }
 
 # knitr's `render_*` namespace exports, the set on the knitr release this pins (1.52, whose exports the
@@ -241,19 +330,17 @@ knitr_method_aliases <- function(expressions) {
     found[[key]] <<- unique(c(current, name))
   }
   method_access <- function(e, store) {
-    if (!is.call(e)) {
-      return(FALSE)
+    # The method name the right side reaches on the given table — `$set`, `[["set"]]` with further
+    # arguments beside the index, a grouping parenthesis around the access — or NA when it reaches no
+    # method on that table. A computed index names no method, and neither does a numeric one, the
+    # unread route of the header. The receiver is read on the unwrapped node, as the parenthesis
+    # stands outside the access.
+    e <- unwrap_parens(e)
+    reached <- hook_method_of(e)
+    if (is.na(reached)) {
+      return(NA_character_)
     }
-    op <- as.character(e[[1]])
-    # A method reached by `$` (`knitr::knit_hooks$set`), or the same reached by the `[[` index with a
-    # literal name (`knitr::knit_hooks[["set"]]`), which R reads as `$`; a computed index is not one.
-    if (identical(op, "$") && length(e) == 3L) {
-      return(knitr_table(e[[2]], store))
-    }
-    if (identical(op, "[[") && length(e) == 3L && is.character(e[[3]]) && length(e[[3]]) == 1L) {
-      return(knitr_table(e[[2]], store))
-    }
-    FALSE
+    if (receiver_is(e[[2L]], character(), store)) reached else NA_character_
   }
   scan <- function(e) {
     force(e)
@@ -264,8 +351,9 @@ knitr_method_aliases <- function(expressions) {
       rhs <- assigned_value(e[[3]])
       if (is.symbol(lhs)) {
         for (store in c("opts_chunk", "knit_hooks")) {
-          if (method_access(rhs, store)) {
-            mark(as.character(lhs), store, as.character(rhs[[3]]))
+          reached <- method_access(rhs, store)
+          if (!is.na(reached)) {
+            mark(as.character(lhs), store, reached)
           }
         }
       }
@@ -286,17 +374,18 @@ method_alias_call <- function(method_aliases, symbol_name, store, method) {
   !is.null(method_aliases[[key]]) && symbol_name %in% method_aliases[[key]]
 }
 
-# Whether an expression is one of knitr's tables reached by `$method`, on the table itself or
-# through a name bound to it, so it can be read whether called directly or handed to do.call or
-# rlang::exec. `method` is the slot name the gate reads: `$set` and `$restore` on opts_chunk, `$set`,
-# `$restore`, `$append`, and `$delete` on knit_hooks. In knitr 1.52 both tables expose the same methods
-# (get, set, delete, append, merge, restore, lock), so opts_chunk is not limited to `$set`; `opts_chunk_restore_of`
-# reads the opts_chunk `$restore` route, and the knit_hooks `$append` is read in `knit_hooks_bypass_of`.
+# Whether an expression is one of knitr's tables reached by the `$method` or `[["method"]]` access, on
+# the table itself or a name bound to it, a grouping parenthesis around the access or the receiver
+# included, so it can be read whether called directly or handed to do.call or rlang::exec. `method` is
+# the slot name the gate reads: `$set` and `$restore` on opts_chunk, `$set`, `$restore`, `$append`, and
+# `$delete` on knit_hooks. In knitr 1.52 both tables expose the same methods (get, set, delete, append,
+# merge, restore, lock), so opts_chunk is not limited to `$set`; `opts_chunk_restore_of` reads the
+# opts_chunk `$restore` route, and the knit_hooks `$append` is read in `knit_hooks_bypass_of`.
 knitr_receiver <- function(node, aliases, method, which = c("opts_chunk", "knit_hooks")) {
-  is.call(node) && identical(as.character(node[[1]]), "$") && length(node) == 3L &&
-    identical(as.character(node[[3]]), method) &&
-    (knitr_table(node[[2]], which) ||
-      (is.symbol(node[[2]]) && as.character(node[[2]]) %in% aliases))
+  node <- unwrap_parens(node)
+  reached <- hook_method_of(node)
+  !is.na(reached) && identical(reached, method) &&
+    receiver_is(node[[2L]], aliases, which)
 }
 opts_chunk_set_receiver <- function(node, aliases) knitr_receiver(node, aliases, "set", "opts_chunk")
 
@@ -336,6 +425,30 @@ error_values_of <- function(expr, aliases = character(), opts_m = list()) {
       list(arg)
     }
   }
+  # The values a `with` body hands to the store's own `set`: a call on the bare method name —
+  # `set(error = TRUE)`, grouped as `(set)(error = TRUE)` — whose `error` reads exactly as on the
+  # direct call. A qualified or aliased `set` in the body is the ordinary walk's to find.
+  body_set_values <- function(body) {
+    inner <- list()
+    scan <- function(b) {
+      if (!is.call(b)) {
+        return()
+      }
+      hd <- unwrap_parens(b[[1L]])
+      if (is.symbol(hd) && identical(as.character(hd), "set")) {
+        inner <<- c(inner, named_error(b), single_unnamed(b))
+      }
+      kids <- as.list(b)
+      for (slot in seq_along(kids)) {
+        if (identical(kids[[slot]], quote(expr =))) {
+          next
+        }
+        scan(kids[[slot]])
+      }
+    }
+    scan(body)
+    inner
+  }
   walk <- function(e) {
     force(e)
     if (!is.call(e)) {
@@ -354,13 +467,22 @@ error_values_of <- function(expr, aliases = character(), opts_m = list()) {
     }
     is_unnamed <- function(nm) is.na(nm) || !nzchar(nm)
     out <- list()
-    callee <- e[[1]]
-    # A direct call: the receiver is the head, `<receiver>$set`.
-    if (is.call(callee) && identical(as.character(callee[[1]]), "$") &&
-        length(callee) == 3L && identical(as.character(callee[[3]]), "set")) {
-      table <- callee[[2]]
-      if (opts_chunk_table(table) || (is.symbol(table) && as.character(table) %in% aliases)) {
-        out <- c(out, named_error(e), single_unnamed(e))
+    callee <- unwrap_parens(e[[1]])
+    # A direct call: the receiver stands in the head at a `set`, reached by `$set`, the string
+    # index `[["set"]]`, and possibly grouped in parentheses.
+    reached_method <- hook_method_of(callee)
+    if (!is.na(reached_method) && identical(reached_method, "set") &&
+        receiver_is(callee[[2L]], aliases, "opts_chunk")) {
+      out <- c(out, named_error(e), single_unnamed(e))
+    }
+    # `with(knitr::opts_chunk, <body>)` binds the store as the enclosing environment, so a bare
+    # `set(...)` in the body calls the store's own method, the same write the direct call is; the
+    # two arguments may also arrive under their names, in either order.
+    if (with_head_is(callee)) {
+      slots <- with_arg_slots(e)
+      if (!is.na(slots$data) && !is.na(slots$expr) &&
+          receiver_is(e[[slots$data]], aliases, "opts_chunk")) {
+        out <- c(out, body_set_values(e[[slots$expr]]))
       }
     }
     # A name bound to the opts_chunk `$set` method, called directly: `oc <- knitr::opts_chunk$set`
@@ -450,7 +572,9 @@ error_values_of <- function(expr, aliases = character(), opts_m = list()) {
 # reached bare, `knitr::`/`knitr:::`-qualified, through a name bound to the table, through a name bound to
 # the `restore` method, and handed to `do.call` or `rlang::exec`, as the `set` route is read above. Of
 # opts_chunk's other methods, `merge` returns a merged list without reassigning the store the render reads
-# and `lock` only refuses later changes, so neither discards the halt and neither is read here; `delete` and
+# and `lock` changes no value of its own; on knitr 1.52 it does not refuse later changes either — a locked
+# store warns and applies them — so neither does it discard the halt nor hide a later write, and neither is
+# read here; `delete` and
 # `append` do not opt out either — they break the render (`delete("error")` leaves `options$error` NULL, and
 # `append(error = TRUE)` makes a length-2 vector that the `&&` refuses), so a render with them never passes
 # and no row is needed. Observed on knitr 1.52.
@@ -561,13 +685,15 @@ hooks_args_reach_error <- function(node) {
 # or NA when the head is neither. `as.character` on a qualified call like `base::c` gives three strings,
 # and an `&&` over that crashes R with "length = 3 in coercion to logical(1)"; reducing the head to one
 # name first keeps the read single-valued. Only a `::` or `:::` whose operand is a plain name yields a
-# name; anything else is no container the reader can read.
+# name; anything else is no container the reader can read. A computed head like `fns[[1]](x, y)("error")`
+# is itself a call whose head is a call, and a symbol check there keeps the read on NA instead of
+# handing `&&` the three strings `as.character` gives such a head.
 delete_container_name <- function(node) {
   head <- node[[1L]]
   if (is.symbol(head)) {
     return(as.character(head))
   }
-  if (is.call(head) && length(head) == 3L &&
+  if (is.call(head) && length(head) == 3L && is.symbol(head[[1L]]) &&
     as.character(head[[1L]]) %in% c("::", ":::") && is.symbol(head[[3L]])) {
     return(as.character(head[[3L]]))
   }
@@ -651,37 +777,70 @@ wholesale_hook_arg <- function(arg) {
 
 # The method name a knitr hook-table access node denotes, whether the method is reached by `$method` or
 # by the `[[`/`[["method"]]` form, or NA when the node is neither. R reads `hooks[["set"]]` as `hooks$set`
-# at run time, so the index route is a hook write exactly as the `$` route. `[[` is read only when its
-# index is a string literal, since `hooks[[set]]` would pass a variable's value, not the method name, so
-# there is no method to read from it. The receiver stands in slot 2 of the three-element access in both
-# forms.
+# at run time, so the index route is a hook write exactly as the `$` route, and a grouping parenthesis
+# around the access changes nothing it reaches. `[[` is read by its first positional argument, so further
+# arguments such as `exact = TRUE` stand beside the index without changing it; the index is read only
+# when it is a string literal, since `hooks[[set]]` would pass a variable's value, not the method name,
+# and the numeric index `hooks[[2]]` selects by the order of names the environment happens to carry —
+# the file header lists that route as unread. The receiver stands in slot 2 of the access in both forms.
 hook_method_of <- function(node) {
-  if (!is.call(node) || length(node) != 3L) {
+  node <- unwrap_parens(node)
+  if (!is.call(node) || !is.symbol(node[[1L]])) {
     return(NA_character_)
   }
-  head <- as.character(node[[1]])
+  head <- as.character(node[[1L]])
   if (identical(head, "$")) {
-    return(as.character(node[[3]]))
+    if (length(node) != 3L) {
+      return(NA_character_)
+    }
+    return(as.character(node[[3L]]))
   }
-  if (identical(head, "[[") && is.character(node[[3]])) {
-    return(node[[3]])
+  if (identical(head, "[[") && length(node) >= 3L &&
+      !identical(node[[3L]], quote(expr =)) && is.character(node[[3L]])) {
+    return(node[[3L]])
   }
   NA_character_
 }
 
 # Whether a `with(knit_hooks, <body>)` body writes the error hook. `with` binds the hook table as the
 # enclosing environment, so a bare `set`, `restore`, `append`, or `delete` in the body calls the table's
-# own method — there is no `knit_hooks$` to read, the name alone names it. The body decides exactly as
-# the direct call does: `set` naming `error` or handed a whole hook table, a bare `restore()` that resets
-# every hook, an `append` naming `error` or handed a table, or a `delete` naming `error`. A body that
-# writes another hook, or none, is no finding.
+# own method — there is no `knit_hooks$` to read, the name alone names it, and a grouping parenthesis
+# around the name changes nothing. The body decides exactly as the direct call does: `set` naming
+# `error` or handed a whole hook table, a bare `restore()` that resets every hook, an `append` naming
+# `error` or handed a table, or a `delete` naming `error`; a `do.call` in the body reaches the same
+# methods, its bare `what` name resolved through the enclosing table. A body that writes another hook,
+# or none, is no finding.
 hooks_body_write_defeats <- function(body) {
   found <- FALSE
   scan <- function(b) {
     if (found || !is.call(b)) {
       return()
     }
-    hd <- b[[1]]
+    hd <- unwrap_parens(b[[1L]])
+    if (do_call_head(hd)) {
+      # `with(knit_hooks, do.call(set, list(error = f)))`: in the body a bare name in `what` is the
+      # table's own method and the list in `args` carries the write, the same pair the direct
+      # `do.call(knit_hooks$set, list(error = f))` is read on.
+      slots <- with_arg_slots(b, labels = c("what", "args"))
+      if (!is.na(slots$what) && !is.na(slots$args)) {
+        wm <- unwrap_parens(b[[slots$what]])
+        if (is.symbol(wm)) {
+          method <- as.character(wm)
+          args <- b[[slots$args]]
+          if (identical(method, "restore")) {
+            found <<- TRUE
+          } else if (identical(method, "set") &&
+            (hooks_args_reach_error(args) || wholesale_hook_arg(args))) {
+            found <<- TRUE
+          } else if (identical(method, "append") &&
+            (hooks_args_reach_error(args) || wholesale_hook_arg(args))) {
+            found <<- TRUE
+          } else if (identical(method, "delete") && hooks_delete_vector_names_error(args)) {
+            found <<- TRUE
+          }
+        }
+      }
+    }
     if (is.symbol(hd)) {
       m <- as.character(hd)
       if (identical(m, "set") && (hooks_args_reach_error(b) || hooks_args_reinstate(b))) {
@@ -789,9 +948,7 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
     if (!is.na(hook_head)) {
       method <- hook_head
       receiver_ok <- function(m) {
-        rec <- callee[[2]]
-        knitr_table(rec, "knit_hooks") ||
-          (is.symbol(rec) && as.character(rec) %in% aliases)
+        receiver_is(callee[[2L]], aliases, "knit_hooks")
       }
       if (receiver_ok(method) && identical(method, "set") && hooks_args_reach_error(e)) {
         return(TRUE)
@@ -814,20 +971,16 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
         return(TRUE)
       }
     }
-    # `with(knit_hooks, <body>)` reaches a hook method through `with`'s first argument, which binds the
+    # `with(knit_hooks, <body>)` reaches a hook method through its `data` argument, which binds the
     # table as the enclosing environment so a bare `set`/`restore`/`append`/`delete` in the body is the
-    # table's own method. Only a `with` whose first argument is the hook table, or a name bound to it, is
-    # read this way; a `set` on any other data frame is ordinary report code and never a finding here.
-    with_head <- (is.symbol(callee) && identical(as.character(callee), "with")) ||
-      (is.call(callee) && length(callee) == 3L && is.symbol(callee[[1]]) &&
-        as.character(callee[[1]]) %in% c("::", ":::") &&
-        identical(as.character(callee[[2]]), "base") &&
-        identical(as.character(callee[[3]]), "with"))
-    if (with_head && length(e) >= 3L) {
-      with_data <- e[[2]]
-      if (knitr_table(with_data, "knit_hooks") ||
-        (is.symbol(with_data) && as.character(with_data) %in% aliases)) {
-        if (hooks_body_write_defeats(e[[3]])) {
+    # table's own method; the two arguments may also arrive under their names, in either order. Only a
+    # `with` whose `data` is the hook table, or a name bound to it, is read this way; a `set` on any
+    # other data frame is ordinary report code and never a finding here.
+    if (with_head_is(callee)) {
+      slots <- with_arg_slots(e)
+      if (!is.na(slots$data) && !is.na(slots$expr) &&
+        receiver_is(e[[slots$data]], aliases, "knit_hooks")) {
+        if (hooks_body_write_defeats(e[[slots$expr]])) {
           return(TRUE)
         }
       }
@@ -860,7 +1013,7 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
       s <- do_call_slot(e)
       what_slot <- s$slot_of("what")
       if (!is.na(what_slot)) {
-        what <- e[[what_slot]]
+        what <- unwrap_parens(e[[what_slot]])
         # A render handed to do.call reinstalls its format's hook set: `what` is a qualified call, a
         # bare or aliased name, or the function's name written as a string.
         if (knitr_render_call(what, render_aliases) ||
@@ -870,9 +1023,7 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
         what_head <- hook_method_of(what)
         if (!is.na(what_head)) {
           method <- what_head
-          rec <- what[[2]]
-          ok <- knitr_table(rec, "knit_hooks") ||
-            (is.symbol(rec) && as.character(rec) %in% aliases)
+          ok <- receiver_is(what[[2L]], aliases, "knit_hooks")
           if (ok && identical(method, "set")) {
             args_slot <- s$slot_of("args")
             if (!is.na(args_slot) && !identical(e[[args_slot]], quote(expr =)) &&
@@ -908,13 +1059,11 @@ knit_hooks_bypass_of <- function(expr, aliases = character(), render_aliases = c
         identical(as.character(callee[[2]]), "rlang") &&
         identical(as.character(callee[[3]]), "exec"))
     if (exec_head && length(e) >= 2L) {
-      fn <- e[[2]]
+      fn <- unwrap_parens(e[[2]])
       fn_head <- hook_method_of(fn)
       if (!is.na(fn_head)) {
         method <- fn_head
-        rec <- fn[[2]]
-        ok <- knitr_table(rec, "knit_hooks") ||
-          (is.symbol(rec) && as.character(rec) %in% aliases)
+        ok <- receiver_is(fn[[2L]], aliases, "knit_hooks")
         if (ok && identical(method, "set") &&
             (hooks_args_reach_error(e) ||
               any(vapply(exec_positional_args(e), hooks_args_reach_error, logical(1))) ||

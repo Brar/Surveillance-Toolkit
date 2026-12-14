@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Default view for a NeoIPC.ReportCallSurfaceFinding, the object Get-ReportNeoipcrCallSurface
-    returns: each finding shows as `file:line  called` with its full Reason on the line below.
-
-    This is a CustomControl, not a TableControl, on purpose. Each finding reads on two lines —
-    `file:line  called`, then its full Reason indented below — a layout a table control cannot
-    express: a table lays each property out in a column of its own, so a Reason long enough to be
-    a whole sentence on a bare call is confined to one column rather than given its own line across
-    the width. The custom control prints the Reason in full on its own line, dropping no column and
-    hiding nothing; the command-line script writes the same text to the host directly.
+    returns. Findings are listed many at a time, so a table is their view: one row per finding
+    with File, Line, Called, and Reason in columns of their own, the row wrapped so a Reason long
+    enough to be a whole sentence — the bare-call finding's — reads in full inside its column
+    instead of being truncated.
 -->
 <Configuration>
   <ViewDefinitions>
@@ -17,30 +13,45 @@
       <ViewSelectedBy>
         <TypeName>NeoIPC.ReportCallSurfaceFinding</TypeName>
       </ViewSelectedBy>
-      <CustomControl>
-        <CustomEntries>
-          <CustomEntry>
-            <CustomItem>
-              <ExpressionBinding>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader>
+            <Label>File</Label>
+            <Width>40</Width>
+          </TableColumnHeader>
+          <TableColumnHeader>
+            <Label>Line</Label>
+            <Width>6</Width>
+          </TableColumnHeader>
+          <TableColumnHeader>
+            <Label>Called</Label>
+            <Width>34</Width>
+          </TableColumnHeader>
+          <TableColumnHeader>
+            <Label>Reason</Label>
+            <Width>70</Width>
+          </TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem>
                 <PropertyName>File</PropertyName>
-              </ExpressionBinding>
-              <Text>:</Text>
-              <ExpressionBinding>
+              </TableColumnItem>
+              <TableColumnItem>
                 <PropertyName>Line</PropertyName>
-              </ExpressionBinding>
-              <Text>  </Text>
-              <ExpressionBinding>
+              </TableColumnItem>
+              <TableColumnItem>
                 <PropertyName>Called</PropertyName>
-              </ExpressionBinding>
-              <NewLine />
-              <Text>    </Text>
-              <ExpressionBinding>
+              </TableColumnItem>
+              <TableColumnItem>
                 <PropertyName>Reason</PropertyName>
-              </ExpressionBinding>
-            </CustomItem>
-          </CustomEntry>
-        </CustomEntries>
-      </CustomControl>
+              </TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
     </View>
   </ViewDefinitions>
 </Configuration>

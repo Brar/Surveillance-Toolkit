@@ -100,9 +100,8 @@ test_that("a render whose error option was raised by an option hook after the gu
 # scripts/report-r-code.R that the render and the halt gate use, so this test, the collector, and
 # the gate cannot drift apart on what a document's chunk order is.
 #
-# Which documents a render runs is what Quarto itself decides, so this derives the set the
-# way Quarto does rather than from a proxy over which `.qmd` splices `_content.qmd` and a
-# hard-coded count. Each report is its own Quarto project and none sets `project: render:`,
+# Which documents a render runs is what Quarto itself decides, so this derives the set from
+# Quarto's own walk. Each report is its own Quarto project and none sets `project: render:`,
 # so Quarto (quarto-cli 1.11.9 src/project/project-context.ts:1016-1136; its ignore globs at
 # :953-961) walks the project directory and renders every file an engine handles, skipping any
 # path with a `_`- or `.`-prefixed segment, a `README.Rmd`, `README.rmd`, `README.qmd`, or
@@ -116,7 +115,11 @@ test_that("a render whose error option was raised by an option hook after the gu
 # `list.files` never sees them either way. An engine here handles the
 # executable documents whose chunks a render runs: the markdown engine takes `.qmd`, `.md`, and
 # `.markdown` (quarto-cli 1.11.9 src/execute/markdown.ts:23,39), the notebook engine `.ipynb`, and
-# the Rmd engine `.rmd` and `.rmarkdown` (src/execute/rmd.ts:52), the reports' entry documents. The shared
+# the Rmd engine `.rmd` and `.rmarkdown` (src/execute/rmd.ts:52), the reports' entry documents. Two
+# inputs Quarto renders are left out of this walk: a knitr spin script, a plain `.R` file whose
+# `#'` lines form a `#' ---` header block, and a percent script, a `.r` file holding `# %%` cells;
+# no report holds either today, and a document of either kind stands outside the guard this walk
+# provides. The shared
 # `reports/common/` holds no `_quarto.yml`, so it is no project and nothing there renders:
 # `reports/common/font-comparison.qmd` in particular is referenced by nothing and holds no R
 # chunk, so no report renders it and it is rightly absent from this set.
@@ -234,14 +237,19 @@ first_chunk_disables_eval <- function(code) {
       }
     }
   }
-  # Block options are the contiguous run of leading `#|` lines before the first statement. xfun passes
-  # that run to the yaml package only when its first line is a `key:` pair, then reads the whole run as
-  # one map; mirroring both makes a quoted `"eval":` key, a trailing comment, and a boolean resolve as
-  # the render reads them, where a per-line match on `eval` would miss a quoted key and let a chunk the
-  # render never runs be counted as running. A map this cannot turn into a logical `eval` — a duplicated
-  # key, which aborts the render, or an `!expr` value the yaml package leaves a character string without
-   # `eval.expr` (a warning this read raises but the render's own does not) — keeps the guard from
-   # running; a run that parses with no `eval` key keeps knitr's default TRUE and runs.
+  # Block options are the contiguous run of leading `#|` lines before the first statement. xfun
+  # passes that run to the yaml package only when its first line opens with a `key:` pair — the
+  # colon followed by a space or the line's end — then reads the
+  # whole run as one map; a run whose first line opens otherwise xfun hands to `csv_options()`,
+  # which parses the lines as R `key = value` pairs, commas carrying further options (measured on
+  # xfun 0.62, whose routing predicate the branch below mirrors). Mirroring both makes a quoted
+  # `"eval":` key, a trailing comment, and a boolean
+  # resolve as the render reads them, where a per-line match on `eval` would miss a quoted key and
+  # let a chunk the render never runs be counted as running, and makes `#| eval = FALSE` skip its
+  # chunk as surely as `#| eval: false` does. A map this cannot turn into a logical `eval` — a
+  # duplicated key, which aborts the render, or an `!expr` value the yaml package leaves a character
+  # string without `eval.expr` (a warning this read raises but the render's own does not) — keeps the
+  # guard from running; a run that parses with no `eval` key keeps knitr's default TRUE and runs.
   body_rows <- code[!grepl("^\\.chunk_options[(]", code, perl = TRUE)]
   lead <- character()
   i <- 1L
@@ -249,11 +257,14 @@ first_chunk_disables_eval <- function(code) {
     lead <- c(lead, sub("^#[|][ \t]*", "", body_rows[[i]]))
     i <- i + 1L
   }
-  if (length(lead) == 0L || !grepl("^[^ :]+:", lead[[1L]])) {
+  if (length(lead) == 0L) {
     return(FALSE)
   }
-  opts <- tryCatch(suppressWarnings(yaml::yaml.load(paste(lead, collapse = "\n"))),
-                   error = function(e) NULL)
+  opts <- if (grepl("^[^ :]+:($|\\s)", lead[[1L]])) {
+    tryCatch(suppressWarnings(yaml::yaml.load(paste(lead, collapse = "\n"))), error = function(e) NULL)
+  } else {
+    tryCatch(xfun::csv_options(lead), error = function(e) NULL)
+  }
   if (!is.list(opts)) {
     return(TRUE)
   }
@@ -324,13 +335,14 @@ test_that("every rendered document's first assembled chunk registers the guard",
   }
 })
 
-test_that("the derived render set is Quarto's inputs, not the splice proxy's", {
-  # The splice proxy chose entry documents as those naming `{{< include _content.qmd >}}`. A
-  # project input that Quarto renders but that does not splice content would have been left out
-  # by that proxy, and its chunk order left unguarded. This scratch project holds such a page;
-  # the derivation, following Quarto's walk, must include it, while the proxy would not.
+test_that("the derived render set follows Quarto's walk, not content splicing", {
+  # A project input Quarto renders need not splice any content: a page that only runs its own
+  # chunks is a render input exactly as a splicing one is, and its chunk order stands under this
+  # guard. This scratch project holds such a page, and the derivation, following Quarto's walk,
+  # must include it — a set taken from which documents splice content would leave it unguarded.
   root <- normalizePath(tempfile(pattern = "derive-"), winslash = "/", mustWork = FALSE)
   dir.create(root)
+  withr::defer(unlink(root, recursive = TRUE), teardown_env())
   proj <- file.path(root, "Proj")
   dir.create(proj)
   write_lf("project:\n", file.path(proj, "_quarto.yml"))
@@ -343,15 +355,10 @@ test_that("the derived render set is Quarto's inputs, not the splice proxy's", {
 
   docs <- entry_documents(root)
   expect_true(normalizePath(page, winslash = "/", mustWork = FALSE) %in% docs,
-    info = "a rendered project input the splice proxy ignores must be in the derived set")
+    info = "a rendered project input that splices no content is in the derived set")
   expect_false(any(grepl("_partial", docs, fixed = TRUE)), info = "an underscore-prefixed name is no render input")
   expect_false(any(grepl("README", docs, fixed = TRUE)), info = "a README is no render input")
   expect_false(any(grepl(".hidden", docs, fixed = TRUE)), info = "a dot-prefixed segment is no render input")
-
-  # The splice proxy omits the page: it splices no content.
-  qmds <- list.files(root, pattern = "[.]qmd$", recursive = TRUE, full.names = TRUE)
-  expect_false(page %in% splices_content(qmds),
-    info = "the splice proxy drops a rendered input that splices no content — the undercount a splice-based set carries")
 })
 
 # Red-first: the walk must catch a chunk running ahead of the guard, not merely pass on a correctly
@@ -487,9 +494,22 @@ test_that("the walk reports the guard as not first when an eval option that is n
   })
   expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 
+  # A run whose first line is no `key:` pair, xfun hands to csv_options, which parses the lines
+  # as R `key = value` pairs (measured on xfun 0.62): `#| eval = FALSE` skips the chunk exactly
+  # as `#| eval: false` does, on a route the yaml reader never sees.
+  dir <- scratch_tree(function(d) {
+    write_lf(paste0("```{r guard}\n#| eval = FALSE\n", guard_body, "\n```\n"), file.path(d, "entry.Rmd"))
+  })
+  expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
   # A numeric `0` keeps the chunk from running too, in both forms (YAML `0` and R `eval = 0`).
   dir <- scratch_tree(function(d) {
     write_lf(paste0("```{r guard}\n#| eval: 0\n", guard_body, "\n```\n"), file.path(d, "entry.Rmd"))
+  })
+  expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  dir <- scratch_tree(function(d) {
+    write_lf(paste0("```{r guard, eval = 0}\n", guard_body, "\n```\n"), file.path(d, "entry.Rmd"))
   })
   expect_false(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 
@@ -515,6 +535,22 @@ test_that("the walk reports the guard as not first when an eval option that is n
 
   dir <- scratch_tree(function(d) {
     write_lf(paste0("```{r guard}\n#| eval: true\n", guard_body, "\n```\n"), file.path(d, "entry.Rmd"))
+  })
+  expect_true(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  # The csv_options TRUE, the control of the skipped csv run above: `#| eval = TRUE` runs.
+  dir <- scratch_tree(function(d) {
+    write_lf(paste0("```{r guard}\n#| eval = TRUE\n", guard_body, "\n```\n"), file.path(d, "entry.Rmd"))
+  })
+  expect_true(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
+
+  # A csv line whose value carries a colon: xfun routes on a `key:` followed by a space or the
+  # line end, so `label=fig:guard` is no `key:` pair and the line goes to csv_options, which
+  # yields label and eval = TRUE and the render runs the chunk (measured on xfun 0.62). The
+  # mirror must route by the same predicate.
+  dir <- scratch_tree(function(d) {
+    write_lf(paste0("```{r guard}\n#| label=fig:guard, eval = TRUE\n", guard_body, "\n```\n"),
+             file.path(d, "entry.Rmd"))
   })
   expect_true(first_chunk_is_guard(file.path(dir, "entry.Rmd"), env))
 

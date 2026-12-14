@@ -120,17 +120,19 @@ BeforeAll {
         -join $blocks
     }
 
-    # Whether a chunk-option `error` value discards the halt. Two readings, because the
-    # renderer has two: a logical value is a truth value, so only R's own false — the constant `FALSE`
-    # and the name `F`, each read by its own case so a name like `f` is a name and not false — and the
-    # block-option YAML false-words `false`, `no`, `off` keep the halt; a number, read through its text,
-    # is evaluate's stop_on_error, whose measured
+    # Whether a chunk-option `error` value discards the halt. The value has two readings and they
+    # must be told apart: a block-option line `#| error:` and a configuration's map are read as
+    # YAML, where the boolean false is spelled `false`, `no` and `off` in any case, while knitr
+    # evaluates a chunk-header option as R (measured on knitr 1.52), where only the constant `FALSE`
+    # and the name `F` are false and those same words are names the render resolves. -HeaderForm
+    # selects the R reading. Both readings share the rest: a logical value is a truth value; a
+    # number, read through its text, is evaluate's stop_on_error, whose measured
     # scale is 0 continue over the error and 1 stop without signalling, so a number keeps the halt
-    # only at 2. An empty value is no value at all and keeps it; a name, an expression, or anything
-    # else is read as discarding it, because a false alarm here costs one look at a line while
-    # a miss typesets an error into a published report.
+    # only at 2; an empty value is no value at all and keeps it. A name, an expression, or anything
+    # else outside its reading is read as discarding it, because a false alarm here costs one look
+    # at a line while a miss typesets an error into a published report.
     function Test-ChunkErrorValue {
-        param($Value)
+        param($Value, [switch] $HeaderForm)
         if ($null -eq $Value) { return $false }
         if ($Value -is [bool]) { return $Value }
         # A number is read as its text: powershell-yaml hands `0`/`1`/`2` as integers, and the
@@ -138,14 +140,15 @@ BeforeAll {
         # of its own; the reader is fed a real integer directly in a dedicated test below.
         $text = "$Value".Trim()
         if (-not $text) { return $false }
-        # R's logical false keeps the halt, read the way the render's reader reads it: the constant
-        # `FALSE` and the name `F`, each by its own case, so a name such as `f` (which base R never
-        # binds) is not mistaken for false — a chunk can write `f <- TRUE` and set `error = f`, and
-        # mistaking that name for false would hide the opt-out, the safe direction the render takes. The
-        # block-option form `#| error:` reaches here as text, and its YAML booleans spell the false-words
-        # in either case, so those words are matched case-insensitively.
+        # R's logical false keeps the halt under either reading: the constant `FALSE` and the name `F`,
+        # each by its own case, so a name such as `f` (which base R never binds) is not mistaken for
+        # false — a chunk can write `f <- TRUE` and set `error = f`, and mistaking that name for false
+        # would hide the opt-out, the safe direction the render takes.
         if ($text -cin @('FALSE', 'F')) { return $false }
-        if ($text.ToLowerInvariant() -in @('false', 'no', 'off')) { return $false }
+        # The YAML false-words are false only to a block-option line or a configuration, which reach
+        # their value as YAML text; knitr evaluates a chunk header as R, so there the words are names
+        # and fall through to the safe reading below.
+        if (-not $HeaderForm -and $text.ToLowerInvariant() -in @('false', 'no', 'off')) { return $false }
         # A bare number, with or without R's integer suffix, is evaluate's stop_on_error. Only the suffix
         # is read case-insensitively, so `2L` and `2l` both give the number 2, the only number that halts.
         $number = [double]0
@@ -192,25 +195,40 @@ BeforeAll {
     }
 
     # The lines of a document in which a chunk opts out of the halt, in either form it can
-    # be written: the block-option comment line, or the option in the chunk header. Both
-    # are the same opt-out to the renderer, which reads the value rather than the spelling
-    # `true`: `on`, `T`, `error=TRUE` and a `!expr` value discard the halt, as does a number
-    # other than 2, since a number is evaluate's stop_on_error and only 2 halts. What means
-    # logical false (`false`, `no`, `off`, `F`) leaves it standing, and a value that is no
-    # value at all is no opt-out. A value outside both readings is read as an opt-out: a
-    # false alarm here costs one look at a line, a miss lets an error be typeset.
+    # be written: the block-option comment line, or the option in the chunk header. The forms
+    # hand the value to the render through different readers, so each is read with its own:
+    # the block line as YAML, the header as R. Each reading takes: `on`, `T`, `error=TRUE`, and
+    # a `!expr` value as discarding the halt, as does a number other than 2, since a number is
+    # evaluate's stop_on_error and only 2 halts; logical false by that reading's own spelling
+    # (the YAML words by one, `FALSE` and `F` by the other) as leaving the halt standing; and a
+    # value that is no value at all as no opt-out. A value outside its reading is read as an
+    # opt-out: a false alarm here costs one look at a line, a miss lets an error be typeset.
     function Find-ChunkErrorOptOut {
         param([string] $Path)
         $blockPattern = '^[ \t]*#[ \t]*\|[ \t]*error[ \t]*:[ \t]*(.*?)[ \t]*(?:\s\#.*)?$'
+        # xfun hands a `#|` run to csv_options unless its first line opens with a `key:` pair, the
+        # colon followed by a space or the line's end (measured on xfun 0.62); csv_options parses the
+        # line as R `key = value` pairs separated by commas, and its value is read with the header's
+        # R reading. The `error` pair may follow other pairs on the line, so whole pairs without a
+        # comma or comment may stand before it, and a comma, comment, or end of line ends its value.
+        $csvPattern = '^[ \t]*#[ \t]*\|[ \t]*(?:[^,\#]*,[ \t]*)*?error[ \t]*=[ \t]*(.*?)[ \t]*(?:,|\#|$)'
         $headerPattern = '^[ \t]*`{3,}\{[rR][^}\n]*[ ,({]error[ \t]*=[ \t]*([^,}\n]*)'
-        $block = @(Select-String -LiteralPath $Path -Pattern $blockPattern)
-        $header = @(Select-String -LiteralPath $Path -Pattern $headerPattern)
-        $lines = foreach ($found in ($block + $header)) {
+        $blockLines = @(foreach ($found in @(Select-String -LiteralPath $Path -Pattern $blockPattern)) {
             $value = $found.Matches[0].Groups[1].Value.Trim()
             if (-not (Test-ChunkErrorValue $value)) { continue }
             $found.LineNumber
-        }
-        @($lines | Sort-Object -Unique)
+        })
+        $csvLines = @(foreach ($found in @(Select-String -LiteralPath $Path -Pattern $csvPattern)) {
+            $value = $found.Matches[0].Groups[1].Value.Trim()
+            if (-not (Test-ChunkErrorValue $value -HeaderForm)) { continue }
+            $found.LineNumber
+        })
+        $headerLines = @(foreach ($found in @(Select-String -LiteralPath $Path -Pattern $headerPattern)) {
+            $value = $found.Matches[0].Groups[1].Value.Trim()
+            if (-not (Test-ChunkErrorValue $value -HeaderForm)) { continue }
+            $found.LineNumber
+        })
+        @(($blockLines + $csvLines + $headerLines) | Sort-Object -Unique)
     }
 }
 
@@ -408,6 +426,37 @@ Describe 'The detectors find what they forbid' {
             '```'
             ''
         ) -join "`n"))
+        # `#| key = value` runs, which xfun's csv_options parses as R (measured on xfun 0.62), so
+        # their `error` keeps the halt only at R's own `FALSE`/`F` and at the number 2 — the header
+        # reading, not the YAML words. A comma carries a second option whose pair must not hide the
+        # `error` before or after it.
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'csv-error-forms.qmd'), (@(
+            '```{r Csv-true}'
+            '#| error = TRUE'
+            '1 + 1'
+            '```'
+            '```{r Csv-false}'
+            '#| error = FALSE'
+            '1 + 1'
+            '```'
+            '```{r Csv-off}'
+            '#| error = off'
+            '1 + 1'
+            '```'
+            '```{r Csv-two}'
+            '#| error = 2'
+            '1 + 1'
+            '```'
+            '```{r Csv-pair-first}'
+            '#| eval = FALSE, error = TRUE'
+            '1 + 1'
+            '```'
+            '```{r Csv-pair-second}'
+            '#| error = TRUE, eval = FALSE'
+            '1 + 1'
+            '```'
+            ''
+        ) -join "`n"))
         $script:scratch = $scratch
     }
 
@@ -547,6 +596,13 @@ Describe 'The detectors find what they forbid' {
     It 'reads an empty chunk error as keeping the halt' {
         # `error:` with no value is no opt-out; its own document because both renderers refuse it.
         @(Find-ChunkErrorOptOut (Join-Path $scratch 'empty-error.qmd')) | Should -BeNullOrEmpty
+    }
+
+    It 'reads an error option written in the csv_options form, whose value is read as R' {
+        # xfun reads a `#|` run through csv_options unless its first line opens with a `key:` pair
+        # followed by a space or the line's end, so the value is parsed as R: TRUE, `off` (a name),
+        # and a later `error` pair discard the halt, R's `FALSE` and the number 2 keep it.
+        Find-ChunkErrorOptOut (Join-Path $scratch 'csv-error-forms.qmd') | Should -Be @(2, 10, 18, 22)
     }
 
     It 'flags a chunk whose numeric error lets the render pass an error' {
@@ -1719,10 +1775,12 @@ Describe 'The detectors find what they forbid' {
 
     It 'reads a delete whose keys vector is reached through a qualified head, without crashing' {
         # `knit_hooks$delete(base::c("error"))` reaches the same removal the bare `c(...)` does. The
-        # reader read the head with `as.character`, which on a `base::c` call gives a length-3 character
-        # vector, and `&&` over it crashed the reader with "length = 3 in coercion to logical(1)", naming
-        # no file or line. The reader must run over it and flag the removal where it stands, while a
-        # base-qualified vector naming only other hooks is not a finding.
+        # reader names a keys call's container from its head: a bare name directly, and a `::`-
+        # qualified head through the qualification's operand — a `::` call read whole as a name
+        # gives a three-element character vector no `&&` can decide, and R aborts that coercion
+        # naming no file, which is why the head is reduced to one name first. The removal is
+        # flagged where it stands, while a base-qualified vector naming only other hooks is not a
+        # finding.
         $dir = Join-Path $TestDrive 'qualified-delete'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -1748,8 +1806,10 @@ Describe 'The detectors find what they forbid' {
         # options to knitr's defaults, which puts error back to TRUE — the same halt-discarding
         # outcome as opts_chunk$set(error = TRUE), so it must be flagged as a chunk-option opt-out
         # reached bare, through a table alias, through a name bound to the restore method, and through
-        # do.call and rlang::exec. merge() changes no stored option and lock() only refuses later
-        # change, so neither is a finding; a chunk that sets error to FALSE keeps the halt and is not a
+        # do.call and rlang::exec. merge() changes no stored option, and lock() changes none of its
+        # own — on knitr 1.52 a locked store warns and still applies later changes, so it hides
+        # nothing from the reader — and neither is a finding; a chunk that sets error to FALSE keeps
+        # the halt and is not a
         # discard either. delete("error") and append(error = ...) break the render rather than opting
         # out, and are left to the render failure, not a row.
         $dir = Join-Path $TestDrive 'opts-restore-forms'
@@ -1907,11 +1967,24 @@ Describe 'The detectors find what they forbid' {
         # the scan must find (the tree was read in full, so the negatives cannot pass on an empty
         # scan), and one under tests/ it must not (removing the directory skip would fail here, not
         # pass unnoticed). The guard file common/error-halt-guard.R is exempt by path, and no report
-        # code carries a hook write or a chunk-option that discards the halt. The reader runs over a
-        # copy of the tree under the test drive, so the sentinels are written into the copy and the
-        # reports the gate checks are never changed by the test that checks them.
-        $reportsRoot = Join-Path $TestDrive 'real-reports-copy'
-        Copy-Item -LiteralPath (Join-Path $repoRoot 'reports') -Destination $reportsRoot -Recurse -Force
+        # code carries a hook write or a chunk-option that discards the halt. The reader runs over the
+        # git-tracked content of the tree, extracted with `git archive` under the test drive: a
+        # whole-working-tree copy would carry the ignored rendered output of a maintainer's machine —
+        # `_output/` directories, Quarto caches — into the test drive. The sentinels are written into
+        # the extract, and the reports the gate checks are never changed by the test that checks them.
+        $extractRoot = Join-Path $TestDrive 'real-reports-copy'
+        $archive = Join-Path $TestDrive 'reports-tracked.zip'
+        git -C $repoRoot archive --format=zip -o $archive HEAD reports
+        $LASTEXITCODE | Should -Be 0 -Because 'git must write the tracked reports tree to the archive'
+        Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot
+        $reportsRoot = Join-Path $extractRoot 'reports'
+        # Only what git tracks may stand in the extract: an ignored render artefact copied in would
+        # ride into the reader, and a report set that differs from HEAD is not what the gate ships.
+        $tracked = @(git -C $repoRoot ls-tree -r --name-only HEAD -- 'reports') | ForEach-Object { $_.Substring('reports/'.Length) }
+        $copied = @(Get-ChildItem -LiteralPath $reportsRoot -Recurse -File |
+            ForEach-Object { $_.FullName.Substring($reportsRoot.Length + 1) -replace '\\', '/' })
+        @($copied | Where-Object { $_ -notin $tracked }) |
+            Should -BeNullOrEmpty -Because 'no file outside the HEAD tree may stand in the extract, so no ignored render output rides into the reader'
         $hookWrite = 'knitr::knit_hooks$set(error = function(x, options) x)'
         $sentinel = Join-Path $reportsRoot 'common' '_gate-scan-sentinel.R'
         $testsSentinel = Join-Path $reportsRoot 'tests' '_gate-scan-excluded.R'
@@ -2215,6 +2288,22 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         Test-ChunkErrorValue ([int]1) | Should -BeTrue -Because 'the number 1 discards the halt'
     }
 
+    It 'reads the false-words by the form that carries them: R names for a header, YAML for a block option' {
+        # The -HeaderForm switch selects the reading a chunk header gets from knitr, which evaluates
+        # the value as R: only FALSE and F are false there. Without the switch the reader keeps the
+        # YAML reading the block-option line and a configuration carry, where the false-words spell
+        # the boolean false. The switch changes only the word reading, never the numeric or the
+        # empty value.
+        Test-ChunkErrorValue 'off' -HeaderForm | Should -BeTrue -Because 'a header error = off is the name off, which the render resolves to whatever the document binds'
+        Test-ChunkErrorValue 'no' -HeaderForm | Should -BeTrue -Because 'a header error = no is the name no'
+        Test-ChunkErrorValue 'False' -HeaderForm | Should -BeTrue -Because 'a header error = False is the name False, not R''s false, which is the all-caps constant'
+        Test-ChunkErrorValue 'false' -HeaderForm | Should -BeTrue -Because 'a header error = false is the name false'
+        Test-ChunkErrorValue 'FALSE' -HeaderForm | Should -BeFalse -Because 'the constant FALSE keeps the halt under either reading'
+        Test-ChunkErrorValue 'F' -HeaderForm | Should -BeFalse -Because 'the name F is base R''s false under either reading'
+        Test-ChunkErrorValue 'off' | Should -BeFalse -Because 'the block form reads off as the YAML false that keeps the halt'
+        Test-ChunkErrorValue 'False' | Should -BeFalse -Because 'the block form reads False as the YAML false that keeps the halt'
+    }
+
     It 'flags a chunk header whose error is a name, reading the name as the render does' {
         # `{r, error = f}` hands the render the name f (bound to TRUE above it), not the constant FALSE,
         # so it discards the halt — the render's reader takes a name as a name. The check of the header
@@ -2239,6 +2328,56 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         ) -join "`n"))
         @(Find-ChunkErrorOptOut (Join-Path $dir 'Doc.qmd')) |
             Should -Be 1 -Because 'the header error = f discards the halt, while error = F and #| error: false keep it'
+    }
+
+    It 'reads a header false-word as the R name it is, not as the YAML false the block form means' {
+        # knitr evaluates a chunk header's option as R (measured on knitr 1.52): `off <- TRUE` above
+        # `{r error = off}` typeset the error instead of halting. Only the constant FALSE and the name
+        # F are R's false there, so `no`, `False` and `false` in a header are names the render
+        # resolves, read as discarding the halt, the safe direction. The block-option line reaches
+        # xfun as YAML, where the same words spell the boolean false and keep the halt — the two
+        # forms cannot share one value reading.
+        $dir = Join-Path $TestDrive 'header-r-names'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Header-off, error=off}'
+            '1 + 1'
+            '```'
+            '```{r Header-no, error=no}'
+            '1 + 1'
+            '```'
+            '```{r Header-capital-false, error=False}'
+            '1 + 1'
+            '```'
+            '```{r Header-lower-false, error=false}'
+            '1 + 1'
+            '```'
+            '```{r Keeps-constant, error=FALSE}'
+            '1 + 1'
+            '```'
+            '```{r Keeps-name-F, error=F}'
+            '1 + 1'
+            '```'
+            '```{r Block-off}'
+            '#| error: off'
+            '1 + 1'
+            '```'
+            '```{r Block-no}'
+            '#| error: no'
+            '1 + 1'
+            '```'
+            '```{r Block-capital-false}'
+            '#| error: False'
+            '1 + 1'
+            '```'
+            '```{r Block-lower-false}'
+            '#| error: false'
+            '1 + 1'
+            '```'
+            ''
+        ) -join "`n"))
+        @(Find-ChunkErrorOptOut (Join-Path $dir 'Doc.qmd')) |
+            Should -Be @(1, 4, 7, 10) -Because 'the header off, no, False and false are names that discard the halt, while error = FALSE and error = F keep it and the block form''s YAML false-words keep it'
     }
 
     It 'keeps a code chunk open past a shorter fence, by its run length' {
@@ -2297,5 +2436,111 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         $LASTEXITCODE | Should -Be 0 -Because 'the reader must not die on a `::` call or an assignment shorter than its expected shape'
         @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile) |
             Should -BeNullOrEmpty -Because 'a `::` or an `=`/`<-` called as a function names no hook route'
+    }
+
+    It 'reads hook writes reached through parentheses, named with(), and an index with further arguments' {
+        # Every form below replaced the `error` hook on knitr 1.52: parentheses group a receiver, an
+        # alias's source, or a do.call `what`
+        # without changing what the access reaches; `with` binds the table by its argument names, so
+        # `with(expr = set(error = f), data = knitr::knit_hooks)` writes the hook exactly as the
+        # positional call does; and `[[` with a further argument (`exact = TRUE`) names a method the
+        # plain `[["set"]]` does. A numeric index is listed as an unread route in the reader's header.
+        $dir = Join-Path $TestDrive 'hook-unwrapped-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Parens-table}'
+            '(knitr::knit_hooks)$set(error = f)'
+            '```'
+            '```{r Parens-alias-source}'
+            'x <- (knitr::knit_hooks)'
+            'x$set(error = f)'
+            '```'
+            '```{r Parens-method-alias}'
+            's <- (knitr::knit_hooks$set)'
+            's(error = f)'
+            '```'
+            '```{r Parens-what}'
+            'do.call((knitr::knit_hooks$set), list(error = f))'
+            '```'
+            '```{r With-named-args}'
+            'with(expr = set(error = f), data = knitr::knit_hooks)'
+            '```'
+            '```{r With-parenthesized-body}'
+            'with(knitr::knit_hooks, (set)(error = f))'
+            '```'
+            '```{r With-do-call-body}'
+            'with(knitr::knit_hooks, do.call(set, list(error = f)))'
+            '```'
+            '```{r Index-further-arg}'
+            'knitr::knit_hooks[["set", exact = TRUE]](error = f)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'hook-unwrapped-forms.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $expect = @('Doc.qmd:2', 'Doc.qmd:6', 'Doc.qmd:10', 'Doc.qmd:13',
+            'Doc.qmd:16', 'Doc.qmd:19', 'Doc.qmd:22', 'Doc.qmd:25')
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be $expect -Because 'each unwrapped form is the same hook write the `$` route is'
+    }
+
+    It 'reads opts_chunk writes reached through the index, parentheses, and with()' {
+        # The header says the hook write is flagged "as it reads opts_chunk", so the opts_chunk side
+        # must reach these forms too: the `[[` index R reads as `$`, the parenthesized call head, and
+        # the `with` body whose bare `set` is the store's own method. The numeric index stays on the
+        # header's unread routes here as in the hook test above.
+        $dir = Join-Path $TestDrive 'opts-unwrapped-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Index-set}'
+            'knitr::opts_chunk[["set"]](error = TRUE)'
+            '```'
+            '```{r Parens-set}'
+            '(knitr::opts_chunk$set)(error = TRUE)'
+            '```'
+            '```{r With-set}'
+            'with(knitr::opts_chunk, set(error = TRUE))'
+            '```'
+            '```{r Index-restore}'
+            'knitr::opts_chunk[["restore"]]()'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'opts-unwrapped-forms.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $expect = @('Doc.qmd:2', 'Doc.qmd:5', 'Doc.qmd:8', 'Doc.qmd:11')
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be $expect -Because ('an opts_chunk set or restore reached through any of these forms' +
+            ' is the same halt loss the direct call is')
+    }
+
+    It 'reads a delete whose keys head is a computed call as no route, without crashing' {
+        # The head of `fns[[1]](x, y)("error")` is itself a call whose head is the call `fns[[1]]`;
+        # `as.character` of that is three strings, and an `&&` over them aborts R with "'length = 3'
+        # in coercion to 'logical(1)'", naming no file — the same crash the qualified-head read
+        # guards, for a head shape that guard did not hold. The keys argument names no literal hook,
+        # so no row is right; the bare `delete("error")` beside it keeps its row, so a guard that
+        # simply stopped reading deletes cannot pass either.
+        $dir = Join-Path $TestDrive 'delete-computed-head'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Delete-computed-head}'
+            'knitr::knit_hooks$delete(fns[[1]](x, y)("error"))'
+            '```'
+            '```{r Delete-bare-error}'
+            'knitr::knit_hooks$delete("error")'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'delete-computed-head.tsv'
+        & Rscript --vanilla $reader $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'a head the reader cannot reduce to one name must be read as no container, not abort the run'
+        @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:5') -Because 'the computed keys head names no hook while the literal string still names the error hook'
     }
 }

@@ -398,9 +398,10 @@ Describe 'The neoipcr call surface of the reports' {
     }
 
     # The exit code and the script's log exist only when the checker runs as a process of its own,
-    # so a small set drives scripts/Test-ReportNeoipcrCallSurface.ps1 as a child. One of them pins the
-    # one thing the in-process call cannot see: that the script writes each finding's file and line to
-    # the host, so a `pwsh -File` run's log carries it — suppress that write and the test goes red.
+    # so a small set drives scripts/Test-ReportNeoipcrCallSurface.ps1 as a child. One of them pins
+    # the one thing the in-process call cannot see: that a `pwsh -File` run's log carries each
+    # finding's row as the registered table view renders it — suppress the return and that log goes
+    # empty.
 
     It 'exits 0 and reports its counts for a clean surface when run as a script' {
         $out = & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
@@ -413,8 +414,22 @@ Describe 'The neoipcr call surface of the reports' {
         $out = & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
             -ReportsPath $script:unexportedDirectory -Label 'the fixture'
         $LASTEXITCODE | Should -Be 1
-        ($out -join "`n") | Should -Match '_content\.qmd:7\s+neoipcr::gone_fun' -Because 'the script must write each finding to the host, so a -File run''s log carries its file and line'
-        ($out -join "`n") | Should -Match '_content\.qmd:14\s+neoipcr:::kept_fun\s+reaches into'
+        ($out -join "`n") | Should -Match '_content\.qmd\s+7\s+neoipcr::gone_fun' -Because 'the script returns each finding and the registered table view writes file, line, and called name on one wrapped row, so a -File run''s log carries them'
+        ($out -join "`n") | Should -Match '_content\.qmd\s+14\s+neoipcr:::kept_fun\s+reaches into'
+    }
+
+    It 'returns the findings as objects when the script is run in-process' {
+        # A script that reports data returns the objects; only a caller who receives them can
+        # pipe, filter, or re-render them. Exit codes carry summaries, so the run is driven here
+        # in-process, where `exit` ends the script scope and sets $LASTEXITCODE while the emitted
+        # findings reach the caller.
+        $findings = @(& $driver -NamespacePath $script:namespaceFile `
+            -ReportsPath $script:unexportedDirectory -Label 'the fixture')
+        $LASTEXITCODE | Should -Be 1 -Because 'a finding is still a failing run when the caller takes the objects'
+        $findings | Should -HaveCount 2 -Because 'both findings of the fixture reach the caller'
+        ($findings | Where-Object { $_.File -eq '_content.qmd' -and $_.Called -eq 'neoipcr::gone_fun' -and $_.Line }) |
+            Should -HaveCount 1 -Because 'each finding arrives as the typed object, carrying its file, line, called name, and reason'
+        'NeoIPC.ReportCallSurfaceFinding' | Should -BeIn $findings[0].PSObject.TypeNames
     }
 
     It 'gives the code for a check that could not run when an input is missing' {
