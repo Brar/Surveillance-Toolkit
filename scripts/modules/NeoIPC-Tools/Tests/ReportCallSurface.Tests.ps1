@@ -428,9 +428,20 @@ Describe 'The neoipcr call surface of the reports' {
         $findings = @(& $driver -NamespacePath $script:namespaceFile `
             -ReportsPath $script:unexportedDirectory -Label 'the fixture')
         $rendered = $findings | Out-String -Width 60
-        $rendered | Should -Match '_content\.qmd\s+7\s+neoipcr::gone_fun\s+is\s+not\s+exported\s+by\s+the\s+fixture' `
+        # Where a narrow row breaks is the host's: at a word boundary on this machine,
+        # inside a word on the Linux runner. No regex over the wrapped text matches
+        # both, and no join of a row's continuation lines restores what the break
+        # consumed — no separator suits both break kinds. Matching the rendering with
+        # its whitespace removed asserts the row's letters stand in order wherever the
+        # host broke the line, and gives up asserting the spaces between them. Both
+        # failure modes keep the test red: a reason that never reaches the output, and
+        # a truncated cell, whose ellipsis no whitespace removal erases.
+        $unspaced = $rendered -replace '\s', ''
+        $unspaced | Should -Not -Match '\u2026' `
+            -Because 'nothing in the narrow rendering stands truncated, so the match below reads a whole reason rather than its head'
+        $unspaced | Should -Match '_content\.qmd7neoipcr::gone_funisnotexportedbythefixture' `
             -Because 'the row carries its reason to the end at a narrow width, not just its start'
-        $rendered | Should -Match '_content\.qmd\s+14\s+neoipcr:::kept_fun\s+reaches\s+into\s+the\s+package\s+with\s+`:::`' `
+        $unspaced | Should -Match '_content\.qmd14neoipcr:::kept_funreachesintothepackagewith`:::`' `
             -Because 'the row keeps the end of its reason when the host is narrow, wrapped or whole'
     }
 
