@@ -108,7 +108,10 @@ classify_metrics <- function(table_data, identifier_col = NULL,
       } else {
         states[i] <- "no_benchmark"
       }
-    } else if (own == 0) {
+    } else if (own == 0 && q1[i] > 0) {
+      # A figure is below the reference range only where it falls below Q1:
+      # a rare row's Q1 is itself 0, and the engine's 0 for a row nobody
+      # recorded then stands within the range, not below it.
       states[i] <- "zero"
     } else if (own < q1[i]) {
       states[i] <- "below_q1"

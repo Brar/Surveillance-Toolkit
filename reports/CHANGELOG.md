@@ -100,9 +100,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   each measure's Counted, and every interval merges into the cell it
   qualifies; a department that departs from the reference is called out per
   measure, against that measure's reference. The Reference Report's surgery
-  paragraph now quotes the figures the engine records beside the table, and
-  neither the old average of operations per surgical patient nor the
-  sentence that surgical site infection rates are not calculated remains.
+  paragraph now quotes the figures the engine records beside the table; the
+  average it gave is reworded, not removed, and stands as the operations per
+  patient operated on, while the sentence that surgical site infection rates
+  are not calculated has gone.
   Both reports read the engine's table; a dataset without surgical
   procedure data prints the table's no-data note. A dataset storing its
   surgical procedure data in an older release's form prints a sentence in

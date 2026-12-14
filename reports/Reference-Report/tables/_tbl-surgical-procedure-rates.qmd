@@ -61,15 +61,16 @@ if (is.null(sr_data)) {
   # sides go unprinted; the department count behind the quartiles is read off
   # below for the contributors' source note; and the sparse-data flags return
   # below as footnotes.
-  # The departments behind the share's quartiles, read off the overall row.
-  # The engine stores this count the same in every row: a department enters
-  # the share's quartiles on its patients in the period, whichever groups it
-  # operated on. Read after `arrange` (the overall row first) and before the
+  # The departments behind the share's quartiles. The engine stores this
+  # count the same in every row: a department enters the share's quartiles on
+  # its patients in the period, whichever groups it operated on. Cell
+  # withholding can blank the count wherever it blanks a row, so the first
+  # row that carries it speaks. Read after `arrange` and before the
   # department-count columns are dropped.
   n_quartile_departments <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
     dplyr::pull("quartile_departments_share")
-  n_quartile_departments <- n_quartile_departments[[1]]
+  n_quartile_departments <- n_quartile_departments[!is.na(n_quartile_departments)][1]
 
   tbl_data <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
@@ -271,21 +272,29 @@ if (is.null(sr_data)) {
       locations = NULL, placement = "right")
 
   # The engine leaves a row that meets no display test with em-dashed
-  # quartiles; the source note explains shown quartiles, so it stands only
-  # where some row shows its quartiles of either measure.
-  if (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations))) {
+  # quartiles; the source note explains shown quartiles over the departments
+  # behind them, so it stands only where some row shows its quartiles of
+  # either measure and cell withholding has not blanked the department count
+  # everywhere.
+  if (!is.na(n_quartile_departments) &&
+      (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations)))) {
     gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = interpolate_translation(
       sR$`tbl-surgical-procedure-rates`$contributors_footnote,
       departments = n_quartile_departments))
   }
 
-  # The sparse-data note under a flagged measure's pooled figure: the share with
-  # the interval sentence when it prints its intervals, the operations bare.
+  # The sparse-data note under a flagged measure's pooled figure. The
+  # operations flag tests events and takes the shared event note, bare
+  # because the operations print without an interval; the share flag tests its
+  # denominator and takes the share's own note, which names the unit the
+  # denominator counts and, in the interval variant, points at the interval.
   if (any(sparse_share_rows))
     gt_tbl <- gt_tbl |> gt::tab_footnote(
       footnote = interpolate_translation(
-        if (include_pooled_ci) sR$sparse_data_footnote
-        else sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
+        if (include_pooled_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        threshold = sparse_threshold,
+        units = sR$`tbl-surgical-procedure-rates`$patients),
       locations = cells_body(columns = "pooled", rows = sparse_share_rows),
       placement = "right")
   if (any(sparse_operations_rows))

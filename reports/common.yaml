@@ -168,11 +168,11 @@ patient_days: "Patient days"
 percent_value: "{value}%"
 si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
-# The eight procedure groups the surgery and SSI-rate tables list, keyed by the group code
+# The eight procedure groups the surgical-procedure tables list, keyed by the group code
 # `get_procedure_group()` returns. §13.9.2 defines the groups by body site in a fixed order; the tables
 # list the rows in that order and read each row's label from the matching key here.
 # Translators:
-# The row labels of the eight surgical-procedure groups, in the surgery and SSI-rate tables of the Partner
+# The row labels of the eight surgical-procedure groups, in the surgical-procedure tables of the Partner
 # and Reference Reports. Each names one group of procedures by body site; the parentheticals and "and"
 # join two body sites into one group. Keep which body sites each label covers.
 procedure_groups:
@@ -243,6 +243,18 @@ residual_above_genus_footnote: >-
   at its node that no row beneath it counts.
 sparse_data_footnote: "Fewer than {threshold} events; interpret rate and confidence interval with caution."
 sparse_data_footnote_no_ci: "Fewer than {threshold} events; interpret rate with caution."
+# The sparse-data note of a share, whose flag tests the share's denominator,
+# not events. {threshold} is the threshold number and {units} the plain plural
+# of the unit the denominator counts — the surgery tables pass their patients.
+# Translators: the placeholders {threshold} and {units} stand for a number
+# and a plain plural noun, both replaced before translation; write the
+# sentence they fit.
+sparse_data_share_footnote: >-
+  The equivalent of fewer than {threshold} independent {units} in the
+  denominator; the share is uncertain, as its confidence interval shows.
+sparse_data_share_footnote_no_ci: >-
+  The equivalent of fewer than {threshold} independent {units} in the
+  denominator; the share is uncertain.
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
   requirement, apart from the groups; its rows therefore count infections
@@ -756,7 +768,7 @@ tbl-surgical-procedure-rates:
   patients_operated_on: "Patients operated on (%)"
   operations_per_patient: "Operations per patient operated on"
   # The "No." column of each measure; the row groups' labels are in
-  # `procedure_groups`, shared with the SSI-rate table.
+  # `procedure_groups`.
   no_operations_footnote: >-
     {column}: The number of surgical procedures of the row's group, each counted
     once.
@@ -796,6 +808,11 @@ tbl-surgical-procedure-rates:
   all_patients: "all patients"
   procedures_of_group: "procedures of the group"
   counted_operations: "patients operated on in the group"
+  # The plain plural of the unit these tables count, the denominator unit of
+  # the share's sparse-data footnote.
+  # Translators: the placeholder {units} in that footnote stands for this
+  # word alone.
+  patients: "patients"
   # Footnote 1: what makes a surgical procedure.
   procedure_definition_footnote: >-
     A surgical procedure makes at least 1 incision through skin or mucosa

@@ -68,6 +68,11 @@ test_that("the Partner surgery table renders both measures with the reference
                  header_en$q1, header_en$q2, header_en$q3,
                  header_en$count_no, header_en$pooled, header_en$pooled,
                  header_en$q1, header_en$q2, header_en$q3))
+  # The declared fixed widths must sum to 100: gt's LaTeX writer turns each
+  # width into a fraction of \linewidth and never scales them up to
+  # table.width, so an unused share becomes space between the columns and the
+  # narrow columns overflow.
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
   sm <- spanner_members(tbl)
   expect_equal(sm[["Patients operated on (%)"]],
                c("count_share", "pooled", "pooled_ref", "q1", "q2", "q3"))
@@ -79,24 +84,33 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_equal(sm[["Reference data"]][1:4],
                c("pooled_ref", "q1", "q2", "q3"))
 
-  # The operations measure's inner spanners carry the same side labels as the
-  # share's, which the label-keyed lookup above cannot tell apart; the built
-  # table's spanner frame pins the inner level's members and labels under the
-  # operations measure, so an exchange of own and reference figures there
-  # would leave these lines.
+  # gt prints a spanner of the higher level above the lower one's: the two
+  # measures stand over the four side spanners, as in every other benchmarked
+  # table. The side spanners of the operations measure carry the same labels
+  # as the share's, which the label-keyed lookup above cannot tell apart, so
+  # the built table's spanner frame pins the levels and the operations sides'
+  # members and labels: spanners nested the other way round, or an exchange
+  # of own and reference figures there, would leave these lines.
   sp <- tbl$`_spanners`
-  inner <- which(vapply(seq_len(nrow(sp)), function(i)
-    sp$spanner_level[[i]] == 2L, logical(1)))
-  own_ops <- inner[vapply(inner, function(i)
+  lab <- as.character(sp$spanner_label)
+  lvl <- vapply(seq_len(nrow(sp)), function(i) sp$spanner_level[[i]], integer(1))
+  measures <- which(lab %in% c("Patients operated on (%)",
+                               "Operations per patient operated on"))
+  expect_length(measures, 2L)
+  expect_equal(lvl[measures], c(2L, 2L))
+  sides <- which(lab %in% c("Your data", "Reference data"))
+  expect_length(sides, 4L)
+  expect_equal(lvl[sides], rep(1L, 4))
+  own_ops <- sides[vapply(sides, function(i)
     "count_operations" %in% as.character(sp$vars[[i]]), logical(1))]
   expect_length(own_ops, 1L)
-  expect_equal(sp$spanner_label[[own_ops]], "Your data")
+  expect_equal(lab[own_ops], "Your data")
   expect_equal(as.character(sp$vars[[own_ops]]),
                c("count_operations", "pooled_operations"))
-  ref_ops <- inner[vapply(inner, function(i)
+  ref_ops <- sides[vapply(sides, function(i)
     "q3_ref_operations" %in% as.character(sp$vars[[i]]), logical(1))]
   expect_length(ref_ops, 1L)
-  expect_equal(sp$spanner_label[[ref_ops]], "Reference data")
+  expect_equal(lab[ref_ops], "Reference data")
   expect_equal(as.character(sp$vars[[ref_ops]]),
                c("pooled_ref_operations", "q1_ref_operations",
                  "q2_ref_operations", "q3_ref_operations"))
@@ -150,16 +164,19 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[3]), "—")
 
   # The sparse note under each measure's own count where the engine's flag
-  # marks a non-missing figure: the share's note with the interval sentence
-  # stands on all nine rows, since the six-patient denominator flags every
-  # share the table prints, the operations' bare note on the three rows that
-  # print a figure of their own.
+  # marks a non-missing figure. The share's denominator is patients, not
+  # events, so it stands on its own sentence, naming the threshold and the
+  # unit and pointing at the interval it prints; it covers all nine rows,
+  # since the six-patient denominator flags every share the table prints. The
+  # operations' note keeps the event wording, bare of the interval sentence,
+  # on the three rows that print a figure of their own.
   share_sparse <- cell_footnotes(tbl, "count_share")
   ops_sparse <- cell_footnotes(tbl, "count_operations")
   expect_setequal(names(share_sparse), as.character(1:9))
   expect_true(all(share_sparse == paste0(
-    "Fewer than 16 events; interpret rate and confidence interval ",
-    "with caution.")))
+    "The equivalent of fewer than 16 independent patients in the ",
+    "denominator; the share is uncertain, as its confidence interval ",
+    "shows.")))
   expect_setequal(names(ops_sparse), c("1", "2", "7"))
   expect_true(all(ops_sparse ==
     "Fewer than 16 events; interpret rate with caution."))
@@ -216,11 +233,11 @@ test_that("the Partner surgery table drops the intervals the configuration
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "33.3")
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[7]), "41.7")
   # The share's sparse note takes the no-interval variant once its interval
-  # leaves the table.
+  # leaves the table, dropping the clause that points at it.
   share_sparse <- cell_footnotes(tbl, "count_share")
   expect_setequal(names(share_sparse), as.character(1:9))
   expect_true(all(share_sparse ==
-    "Fewer than 16 events; interpret rate with caution."))
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain."))
 })
 
 test_that("the Partner surgery table renders the department-only join without
@@ -231,6 +248,7 @@ test_that("the Partner surgery table renders the department-only join without
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled,
                  header_en$count_no, header_en$pooled))
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
   sm <- spanner_members(tbl)
   expect_equal(names(sm),
                c("Patients operated on (%)", "Operations per patient operated on"))
@@ -291,6 +309,53 @@ test_that("the Partner surgery table names the older release for a stored
                paste0("The surgical procedure data were saved by an earlier ",
                       "release in a form this report cannot show."),
                fixed = TRUE)
+})
+
+test_that("the Partner surgery table names the older release for a stored
+           dataset whose slot holds the released single-rate table", {
+  # Coverage pin, green on the current code: the case above builds the older
+  # table neoipcr's tests used, while the release stored the pooled figure
+  # under `pooled_own`; the reading accepts either name, and this pins the
+  # released one.
+  released_shape <- tibble::tibble(
+    pro_cat = c("overall", "neurosurgery"),
+    n_own = c(30L, 4L),
+    pooled_own = c(12.5, 8.3),
+    ci_lower_own = c(8.0, 1.1), ci_upper_own = c(14.7, 25.5),
+    q1_own = c(9.0, 9.0), q2_own = c(11.0, 11.0), q3_own = c(14.0, 14.0))
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  assign("benchmark_data", list(surgery_rate_table = released_shape),
+         envir = globalenv())
+  tbl <- NULL
+  printed <- capture.output(
+    tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
+  expect_null(tbl)
+  expect_match(paste(printed, collapse = "\n"),
+               paste0("The surgical procedure data were saved by an earlier ",
+                      "release in a form this report cannot show."),
+               fixed = TRUE)
+})
+
+# The gate is the decision recorded by the merge; the note the reader sees is
+# a separate callout chunk after the table, as in every other benchmarked
+# table whose reference the merge refused. Driving that chunk asserts the note
+# prints: dropping the chunk's cat() turns this red while the gate stays green.
+test_that("the Partner surgery table prints the not-comparable callout when the merge refused its reference", {
+  bm <- surgery_engine_fixtures$benchmark$without_reference
+  bm$not_comparable <- data.frame(table = "surgery_rate_table",
+                                  stringsAsFactors = FALSE)
+  printed <- capture.output(
+    render_case("Partner-Report", "all", "benchmark_data", bm,
+                label = "not_comparable_surgical_procedures",
+                table = "tbl-surgical-procedure-rates", preceding = FALSE))
+  joined <- paste(printed, collapse = "\n")
+  expect_match(joined, "{.callout-warning}", fixed = TRUE)
+  expect_match(joined, "calculated under other rate definitions", fixed = TRUE)
 })
 
 test_that("the Partner surgery table prints its no-data note for a dataset

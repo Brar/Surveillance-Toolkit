@@ -40,16 +40,16 @@ test_that("the fixture-commit guard reads the pointer file as exactly one commit
     require_fixture_commit(not_a_checkout,
                            pin(c("# comment", "aaaaaaaaaaaaaaaa",
                                  "bbbbbbbbbbbbbbbb")), fix_dir),
-    "commits named in", fixed = TRUE)
+    class = "reports_fixture_commit")
   expect_error(
     require_fixture_commit(not_a_checkout,
                            pin(c("# comment", "")), fix_dir),
-    "no commit named in", fixed = TRUE)
+    class = "reports_fixture_commit")
   expect_error(
     require_fixture_commit(
       not_a_checkout,
       pin("deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"), fix_dir),
-    "cannot resolve commit", fixed = TRUE)
+    class = "reports_fixture_commit")
 })
 
 test_that("the fixture-commit guard passes a clean checkout whose path has a space", {
@@ -107,24 +107,24 @@ test_that("the fixture-commit guard requires a commit a generator names directly
   expect_identical(require_fixture_commit(temp, commit = head_commit),
                    head_commit)
   expect_error(require_fixture_commit(temp),
-               "either a pointer file or a commit", fixed = TRUE)
+               class = "reports_fixture_commit")
   expect_error(require_fixture_commit(temp, pointer_file = "neoipcr-commit",
                                       commit = head_commit),
-               "either a pointer file or a commit", fixed = TRUE)
+               class = "reports_fixture_commit")
   expect_error(
     require_fixture_commit(temp,
                            commit = "f00dfeedf00dfeedf00dfeedf00dfeedf00dfeed"),
-    "cannot resolve commit", fixed = TRUE)
+    class = "reports_fixture_commit")
   skip_if_not(.git_ok(seed("second")),
               "git cannot commit in a test repository here")
   expect_error(require_fixture_commit(temp, commit = head_commit),
-               "is not at commit", fixed = TRUE)
+               class = "reports_fixture_commit")
   # The clean-tree check on this path: with HEAD back at the required commit,
   # an untracked file is the dirty tree the guard refuses.
   git(c("checkout", "-q", head_commit))
   writeLines("dirty", file.path(temp, "untracked-note"))
   expect_error(require_fixture_commit(temp, commit = head_commit),
-               "dirty tree", fixed = TRUE)
+               class = "reports_fixture_commit")
 })
 
 # The CI reports-test step reads the pointer file through the guard's own
@@ -142,10 +142,10 @@ test_that("the pointer reader refuses a file naming no commit, with the file in 
   }
   expect_error(
     .named_fixture_commit(pin(c("# comment", "")), "reports/tests/fixtures"),
-    "no commit named in reports/tests/fixtures/neoipcr-commit", fixed = TRUE)
+    class = "reports_fixture_commit")
   expect_error(
     .named_fixture_commit(pin("   "), "reports/tests/fixtures"),
-    "no commit named in reports/tests/fixtures/neoipcr-commit", fixed = TRUE)
+    class = "reports_fixture_commit")
 })
 
 test_that("the pointer reader counts an indented comment as a comment, not a commit", {

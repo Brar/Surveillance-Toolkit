@@ -117,11 +117,6 @@ if (has_data) {
       dplyr::rename(!!!rename_ref[rename_ref %in% names(tbl_data)])
   }
 
-  # Drop what the configuration leaves out and what the layout never prints:
-  # the reference's operation intervals, the department's operation intervals
-  # (the operations print bare in the Partner table too), and the columns
-  # behind the reference quartiles — department counts, zero notes and open
-  # interval sides — which no column of this table prints.
   cols_to_drop <- character(0)
   if (!include_rate_ci)
     cols_to_drop <- c(cols_to_drop, "ci_lower_share", "ci_upper_share")
@@ -231,18 +226,13 @@ if (has_data) {
       min_sep_threshold = 2) |>
     cols_label(!!!labels)
 
-  # The measure spanners, each over its measure's columns; within a measure with
-  # reference data, the department's own columns and the reference's stand under
-  # a "Your data" and a "Reference data" spanner, as every benchmarked table.
+  # The spanners, as every other benchmarked table nests them: gt prints the
+  # higher level above the lower one, so the four side spanners stand first at
+  # the default level, and the two measure spanners come after them at level 2,
+  # each measure over both sides — the department's own columns under "Your
+  # data", the reference's under "Reference data".
   if (has_reference) {
     tbl <- tbl |>
-      tab_spanner(label = sR$`tbl-surgical-procedure-rates`$patients_operated_on,
-                  columns = tidyselect::any_of(c(
-                    "count_share", "pooled", ref_share_order)), id = "span_share") |>
-      tab_spanner(label = sR$`tbl-surgical-procedure-rates`$operations_per_patient,
-                  columns = tidyselect::any_of(c(
-                    "count_operations", "pooled_operations", ref_operations_order)),
-                  id = "span_operations") |>
       tab_spanner(label = sR$own_data_label,
                   columns = tidyselect::any_of(c("count_share", "pooled")),
                   id = "span_share_own") |>
@@ -254,7 +244,15 @@ if (has_data) {
                   id = "span_operations_own") |>
       tab_spanner(label = sR$reference_data,
                   columns = tidyselect::any_of(c("pooled_ref_operations", ref_operations_order)),
-                  id = "span_operations_ref")
+                  id = "span_operations_ref") |>
+      tab_spanner(label = sR$`tbl-surgical-procedure-rates`$patients_operated_on,
+                  columns = tidyselect::any_of(c(
+                    "count_share", "pooled", ref_share_order)),
+                  id = "span_share", level = 2) |>
+      tab_spanner(label = sR$`tbl-surgical-procedure-rates`$operations_per_patient,
+                  columns = tidyselect::any_of(c(
+                    "count_operations", "pooled_operations", ref_operations_order)),
+                  id = "span_operations", level = 2)
   } else {
     tbl <- tbl |>
       tab_spanner(label = sR$`tbl-surgical-procedure-rates`$patients_operated_on,
@@ -358,29 +356,37 @@ if (has_data) {
       locations = cells_column_labels(columns = "pooled_ref_operations"),
       placement = "right")
 
+  # The declared widths sum to 100 in both layouts and a test pins each sum:
+  # gt's LaTeX writer turns every width into its share of \linewidth and never
+  # scales them up to table.width, so an unused share becomes space between
+  # the columns and the narrowest columns overflow their headings and figures.
   if (has_reference) {
     tbl <- tbl |> cols_width(
-      stub() ~ pct(15),
-      count_share ~ pct(5), pooled ~ pct(9),
-      pooled_ref ~ pct(9), q1 ~ pct(4), q2 ~ pct(4), q3 ~ pct(4),
-      count_operations ~ pct(5), pooled_operations ~ pct(9),
-      pooled_ref_operations ~ pct(9), q1_ref_operations ~ pct(4),
-      q2_ref_operations ~ pct(4), q3_ref_operations ~ pct(4))
+      stub() ~ pct(16),
+      count_share ~ pct(7), pooled ~ pct(10),
+      pooled_ref ~ pct(10), q1 ~ pct(5), q2 ~ pct(5), q3 ~ pct(5),
+      count_operations ~ pct(7), pooled_operations ~ pct(10),
+      pooled_ref_operations ~ pct(10), q1_ref_operations ~ pct(5),
+      q2_ref_operations ~ pct(5), q3_ref_operations ~ pct(5))
   } else {
     tbl <- tbl |> cols_width(
-      stub() ~ pct(28),
+      stub() ~ pct(32),
       count_share ~ pct(12), pooled ~ pct(22),
       count_operations ~ pct(12), pooled_operations ~ pct(22))
   }
 
   # The sparse-data note under each measure's own count where the flag marks
-  # it, as every benchmarked Partner table. The share prints its interval, the
-  # operations bare, so each takes its variant of the note.
+  # it. The operations flag tests events and takes the shared event note, bare
+  # because the operations print without an interval; the share flag tests its
+  # denominator and takes the share's own note, which names the unit the
+  # denominator counts and, in the interval variant, points at the interval.
   if (any(sparse_share_own))
     tbl <- tbl |> gt::tab_footnote(
       footnote = interpolate_translation(
-        if (include_rate_ci) sR$sparse_data_footnote
-        else sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
+        if (include_rate_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        threshold = sparse_threshold,
+        units = sR$`tbl-surgical-procedure-rates`$patients),
       locations = cells_body(columns = "count_share",
         rows = sparse_share_own),
       placement = "right")
@@ -482,6 +488,22 @@ if (has_data) {
 } else {
   surgery_outlier_texts <- character(0)
   no_data_table(sR$`tbl-surgical-procedure-rates`$no_data)
+}
+```
+
+```{r}
+#| output: asis
+#| label: not_comparable_surgical_procedures
+# A reference computed under other rate definitions than the department's
+# cannot be compared with it here, so get_benchmark_data() refused the join:
+# the table above stands own-only. The same callout the other benchmarked
+# tables print, on this table's slot. NEOIPC-PERMANENT(dataset-format): a
+# stored dataset outlives every release and cannot be compared with the
+# department's, however the reports evolve.
+if (not_comparable_here("surgery_rate_table", not_comparable_tables)) {
+  cat("\n\n::: {.callout-warning}\n")
+  cat(sR$not_comparable_note, "\n")
+  cat(":::\n")
 }
 ```
 

@@ -35,6 +35,11 @@ test_that("the Reference surgery table renders the two measures, each over its
                  header_en$count_no, header_en$pooled, header_en$q1,
                  header_en$q2, header_en$q3))
 
+  # The declared fixed widths sum to 100: gt's LaTeX writer turns each width
+  # into a fraction of \linewidth and never scales them up to table.width, so
+  # an unused share becomes space between the columns.
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
+
   sm <- spanner_members(tbl)
   expect_equal(names(sm),
                c("Patients operated on (%)", "Operations per patient operated on"))
@@ -125,12 +130,15 @@ test_that("the Reference surgery table renders the two measures, each over its
   # The sparse-data notes under the flagged measures' pooled figures: every
   # zero group's share figure and the hernia row's, seven of the nine rows,
   # with the interval sentence in this configuration; the operations in the
-  # three rows that show an operations pooled figure at all, with the bare one.
+  # three rows that show an operations pooled figure at all, with the bare
+  # event wording. The share's denominator is patients, not events, so it
+  # stands on its own sentence, naming the threshold and the unit.
   share_sparse <- cell_footnotes(tbl, "pooled")
   expect_setequal(names(share_sparse), as.character(3:9))
   expect_true(all(share_sparse == paste0(
-    "Fewer than 16 events; interpret rate and confidence interval ",
-    "with caution.")))
+    "The equivalent of fewer than 16 independent patients in the ",
+    "denominator; the share is uncertain, as its confidence interval ",
+    "shows.")))
   ops_sparse <- cell_footnotes(tbl, "pooled_operations")
   expect_setequal(names(ops_sparse), c("1", "2", "7"))
   expect_true(all(ops_sparse ==
@@ -157,11 +165,11 @@ test_that("the Reference surgery table drops the interval columns the
   expect_false(any(grepl("(", bare, fixed = TRUE)))
 
   # The share's sparse note takes the no-interval variant once its interval
-  # leaves the table.
+  # leaves the table, dropping the clause that points at it.
   share_sparse <- cell_footnotes(none, "pooled")
   expect_setequal(names(share_sparse), as.character(3:9))
   expect_true(all(share_sparse ==
-    "Fewer than 16 events; interpret rate with caution."))
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain."))
 })
 
 test_that("the Reference surgery table prints no contributors note when no
@@ -182,6 +190,59 @@ test_that("the Reference surgery table prints no contributors note when no
     body_cells(tbl, header_en$q2, nth = 2L),
     body_cells(tbl, header_en$q3, nth = 2L)))
   expect_true(all(q_cells == "—"))
+})
+
+test_that("the Reference surgery table keeps its department count when cell withholding blanks the overall row", {
+  # Cell withholding blanks the cells of a small row, and the overall row of
+  # a sparse scenario is such a row; it carries the department count the
+  # engine stores the same in every row, blanked with the rest. The count
+  # stands in the group rows, and the source note reads the first row that
+  # carries it, so the blanked overall row never turns the note's number into
+  # NA.
+  stored <-
+    surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table
+  blanked <- stored
+  overall <- blanked$pro_cat == "overall"
+  blanked$quartile_departments_share[overall] <- NA
+  blanked$pooled_share[overall] <- NA_real_
+  expect_true(is.na(blanked$quartile_departments_share[overall]))
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     list(surgery_rate_table = blanked),
+                     label = "tbl-surgical-procedure-rates")
+  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_match(source, "the 7 departments that operated in the period",
+               fixed = TRUE)
+})
+
+test_that("the Reference surgery table prints no contributors note when cell
+           withholding blanks the department count in every row", {
+  # Every small row withheld: the engine blanks the department count with the
+  # measures of each row, so no row carries it and the first row that carries
+  # it is none. The table still renders, and the note whose number the count
+  # is stands nowhere — not with an NA count read as a figure.
+  blanked <-
+    surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table
+  blanked$quartile_departments_share[] <- NA
+  expect_true(all(is.na(blanked$quartile_departments_share)))
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     list(surgery_rate_table = blanked),
+                     label = "tbl-surgical-procedure-rates")
+  expect_length(tbl$`_source_notes`, 0)
+})
+
+test_that("the Reference surgery table renders a two-measure stored table that
+           carries no rows", {
+  # A shaped table can carry the two measure families' columns without a
+  # single row: the count behind the quartiles is then read from no row at
+  # all, and nothing shows quartiles. The table renders and no contributors
+  # note stands.
+  empty <-
+    surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table[0, ]
+  expect_identical(nrow(empty), 0L)
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     list(surgery_rate_table = empty),
+                     label = "tbl-surgical-procedure-rates")
+  expect_length(tbl$`_source_notes`, 0)
 })
 
 test_that("the Reference surgery table prints its no-data note for a stored

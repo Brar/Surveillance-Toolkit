@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-13 19:52+0100\n"
+"POT-Creation-Date: 2026-12-14 12:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -851,6 +851,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Fewer than {threshold} events; interpret rate with caution."
+msgstr ""
+
+#. type: Hash Value: sparse_data_share_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain, as its confidence interval shows."
+msgstr ""
+
+#. type: Hash Value: sparse_data_share_footnote_no_ci
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain."
 msgstr ""
 
 #. type: Hash Value: summary_block_note
@@ -2069,6 +2081,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Overall"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates patients
+#: reports/common.yaml:1
+#, no-wrap
+msgid "patients"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates patients_operated_on

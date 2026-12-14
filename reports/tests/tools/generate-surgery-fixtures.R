@@ -89,8 +89,9 @@ test_dir <- dirname(tool_dir)
 
 neoipcr_src <- Sys.getenv("NEOIPC_SRC")
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
-  stop("set NEOIPC_SRC to a neoipcr checkout with an R/ directory, checked out at the",
-       " commit named below.")
+  rlang::abort(paste0("set NEOIPC_SRC to a neoipcr checkout with an R/ ",
+                     "directory, checked out at the commit named below."),
+               class = "reports_fixture_commit")
 }
 
 # The commit this fixture's two-measure surgery table stands at, named here
@@ -124,9 +125,22 @@ source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 # rate-definition stamp, the one thing the join checks.
 make_surgery_import <- function(dept_pats, dept_operated, dept_ops,
                                 op_codes = "PAM.MK.AA") {
-  stopifnot(all(dept_pats >= 1L), all(dept_operated <= dept_pats),
-            all(dept_ops >= dept_operated),
-            all(ifelse(dept_ops > 0, dept_operated >= 1, TRUE)))
+  if (!all(dept_pats >= 1L)) {
+    rlang::abort("every department of a surgery import holds at least one patient.",
+                 class = "reports_fixture_generation")
+  }
+  if (!all(dept_operated <= dept_pats)) {
+    rlang::abort("a department cannot operate on more patients than it holds.",
+                 class = "reports_fixture_generation")
+  }
+  if (!all(dept_ops >= dept_operated)) {
+    rlang::abort("every patient operated on carries at least one procedure.",
+                 class = "reports_fixture_generation")
+  }
+  if (!all(ifelse(dept_ops > 0, dept_operated >= 1, TRUE))) {
+    rlang::abort("a department with procedures operates on at least one patient.",
+                 class = "reports_fixture_generation")
+  }
   n_depts <- length(dept_pats)
   patient_key <- unlist(lapply(seq_len(n_depts), function(d)
     seq(sum(dept_pats[seq_len(d - 1L)]) + 1L, sum(dept_pats[seq_len(d)]))))
@@ -400,45 +414,51 @@ cat("hernia interval limits standing: ",
 shown_rows <- h | ref_mixed_tbl$pro_cat == "overall"
 inner_ci_cols <- c("q1_ci_upper_share", "q3_ci_lower_share")
 bnch_tbl <- bnch_with$surgery_rate_table
-stopifnot(
+scenario_checks <- list(
   # Scenario 1: the department's operations fill two procedure groups, the
   # table keeps all nine rows, and no other group holds any.
-  nrow(own_tbl) == 9L,
-  identical(as.character(own_tbl$pro_cat[own_tbl$n_operations > 0L]),
-            c("overall", neuro, hernia)),
-  all(own_tbl$n_operations[!(own_tbl$pro_cat %in% c("overall", neuro, hernia))] == 0L),
+  own_rows_nine = nrow(own_tbl) == 9L,
+  own_two_groups = identical(as.character(own_tbl$pro_cat[own_tbl$n_operations > 0L]),
+                             c("overall", neuro, hernia)),
+  own_others_empty = all(own_tbl$n_operations[!(own_tbl$pro_cat %in% c("overall", neuro, hernia))] == 0L),
   # Scenario 2: the overall and the hernia row of the mixed reference show
   # their share quartiles with exactly the centre-facing interval limits
   # standing, and the neurosurgery row, whose presence the same selection
   # checks, shows no quartile at all.
-  nrow(ref_mixed_tbl) == 9L,
-  sum(h) == 1L,
-  sum(n) == 1L,
-  all(!is.na(unlist(ref_mixed_tbl[shown_rows, c("q1_share", "q2_share", "q3_share")]))),
-  all(!is.na(unlist(ref_mixed_tbl[shown_rows, inner_ci_cols]))),
-  all(is.na(unlist(ref_mixed_tbl[shown_rows,
+  ref_mixed_rows_nine = nrow(ref_mixed_tbl) == 9L,
+  ref_mixed_one_hernia = sum(h) == 1L,
+  ref_mixed_one_neuro = sum(n) == 1L,
+  ref_mixed_shown_quartiles = all(!is.na(unlist(ref_mixed_tbl[shown_rows, c("q1_share", "q2_share", "q3_share")]))),
+  ref_mixed_inner_limits = all(!is.na(unlist(ref_mixed_tbl[shown_rows, inner_ci_cols]))),
+  ref_mixed_outer_limits_absent = all(is.na(unlist(ref_mixed_tbl[shown_rows,
                                  setdiff(mixed_ci_cols, inner_ci_cols)]))),
-  all(is.na(unlist(ref_mixed_tbl[n, point_ci_columns(ref_mixed_tbl)]))),
-  all(unlist(ref_mixed_tbl[n, open_flag_columns(ref_mixed_tbl)])),
+  ref_mixed_neuro_quartiles_absent = all(is.na(unlist(ref_mixed_tbl[n, point_ci_columns(ref_mixed_tbl)]))),
+  ref_mixed_neuro_open_flags = all(unlist(ref_mixed_tbl[n, open_flag_columns(ref_mixed_tbl)])),
   # Scenario 3: the quartile-less reference shows no quartile of either
   # family on any row, the quartile figures of the reference edition
   # standing empty and every open side of them flagged.
-  nrow(ref_none_tbl) == 9L,
-  length(q_columns(ref_none_tbl)) > 0L,
-  all(is.na(unlist(ref_none_tbl[point_ci_columns(ref_none_tbl)]))),
-  all(unlist(ref_none_tbl[open_flag_columns(ref_none_tbl)])),
+  ref_none_rows_nine = nrow(ref_none_tbl) == 9L,
+  ref_none_has_quartile_columns = length(q_columns(ref_none_tbl)) > 0L,
+  ref_none_quartiles_absent = all(is.na(unlist(ref_none_tbl[point_ci_columns(ref_none_tbl)]))),
+  ref_none_open_flags = all(unlist(ref_none_tbl[open_flag_columns(ref_none_tbl)])),
   # Scenarios 4 and 5: the join with a reference carries both sides by
   # suffix and keeps the mixed state, the reference's inner limits among
   # it; the join without one carries no reference side.
-  identical(bnch_with$dataset_names, c("own", "ref")),
-  all(c("n_patients_own", "pooled_share_ref") %in% names(bnch_tbl)),
-  !is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == hernia]),
-  !is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == "overall"]),
-  all(!is.na(unlist(bnch_tbl[bnch_tbl$pro_cat %in% c("overall", hernia),
+  join_names = identical(bnch_with$dataset_names, c("own", "ref")),
+  join_both_sides = all(c("n_patients_own", "pooled_share_ref") %in% names(bnch_tbl)),
+  join_hernia_q1 = !is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == hernia]),
+  join_overall_q1 = !is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == "overall"]),
+  join_inner_limits = all(!is.na(unlist(bnch_tbl[bnch_tbl$pro_cat %in% c("overall", hernia),
                              paste0(inner_ci_cols, "_ref")]))),
-  is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == neuro]),
-  identical(bnch_without$dataset_names, "own"),
-  !any(grepl("_ref$", names(bnch_without$surgery_rate_table))))
+  join_neuro_q1_absent = is.na(bnch_tbl$q1_share_ref[bnch_tbl$pro_cat == neuro]),
+  no_join_names_own = identical(bnch_without$dataset_names, "own"),
+  no_join_has_no_ref = !any(grepl("_ref$", names(bnch_without$surgery_rate_table))))
+failed_checks <- names(scenario_checks)[!vapply(scenario_checks, isTRUE, logical(1))]
+if (length(failed_checks) > 0L) {
+  rlang::abort(paste0("fixture scenario checks failed: ",
+                     paste(failed_checks, collapse = ", "), "."),
+               class = "reports_fixture_generation")
+}
 
 wall <- "abdominal_wall_surgery"
 head_neck <- "head_neck_upper_airway_surgery"
@@ -451,18 +471,18 @@ share_scenario_sets <- list(
 ops_scenario_sets <- list(
   share = outlier_sets(bnch_ops$surgery_rate_table, share = TRUE),
   operations = outlier_sets(bnch_ops$surgery_rate_table, share = FALSE))
-stopifnot(
+outlier_checks <- list(
   # Scenario 6: the share outlier notes each name two groups above the third
   # quartile and three below the first — one of the three a true sub-quartile
   # figure, the two others zero — and the operations notes stay empty, no
   # group reaching five departments operating on five infants in it.
-  identical(share_scenario_sets$share$above, sort(c(hernia, wall))),
-  identical(share_scenario_sets$share$below, sort(c(head_neck, cardiac, skin))),
-  length(share_scenario_sets$operations$above) == 0L,
-  length(share_scenario_sets$operations$below) == 0L,
+  share_outliers_above = identical(share_scenario_sets$share$above, sort(c(hernia, wall))),
+  share_outliers_below = identical(share_scenario_sets$share$below, sort(c(head_neck, cardiac, skin))),
+  share_ops_outliers_above_empty = length(share_scenario_sets$operations$above) == 0L,
+  share_ops_outliers_below_empty = length(share_scenario_sets$operations$below) == 0L,
   # The own head-neck share is a true below-quartile figure, not a zero:
   # the note's three names span both sub-states the below note covers.
-  bnch_share$surgery_rate_table$pooled_share_own[
+  share_head_neuro_true_below = bnch_share$surgery_rate_table$pooled_share_own[
     bnch_share$surgery_rate_table$pro_cat == head_neck] > 0,
   # Scenario 7: the hernia and cardiac rows show the spread operations
   # quartiles 2.5, 3.0 and 3.5 — three distinct points, so the quartile
@@ -470,19 +490,25 @@ stopifnot(
   # uniform 3.0; the own operations name two groups above the third quartile
   # and two below the first. The share note of this join names four groups,
   # all below, and none above.
-  all(abs(ops_tbl$q1_operations_ref[as.character(ops_tbl$pro_cat) %in%
+  ops_q1_spread = all(abs(ops_tbl$q1_operations_ref[as.character(ops_tbl$pro_cat) %in%
         c(hernia, cardiac)] - 2.5) < 1e-9),
-  all(abs(ops_tbl$q2_operations_ref[as.character(ops_tbl$pro_cat) %in%
+  ops_q2_spread = all(abs(ops_tbl$q2_operations_ref[as.character(ops_tbl$pro_cat) %in%
         c(hernia, cardiac)] - 3) < 1e-9),
-  all(abs(ops_tbl$q3_operations_ref[as.character(ops_tbl$pro_cat) %in%
+  ops_q3_spread = all(abs(ops_tbl$q3_operations_ref[as.character(ops_tbl$pro_cat) %in%
         c(hernia, cardiac)] - 3.5) < 1e-9),
-  all(unlist(ops_tbl[as.character(ops_tbl$pro_cat) %in% c(wall, head_neck),
+  ops_q_uniform_rows = all(unlist(ops_tbl[as.character(ops_tbl$pro_cat) %in% c(wall, head_neck),
                     c("q1_operations_ref", "q2_operations_ref",
                       "q3_operations_ref")]) == 3),
-  identical(ops_scenario_sets$operations$above, sort(c(hernia, wall))),
-  identical(ops_scenario_sets$operations$below, sort(c(head_neck, cardiac))),
-  length(ops_scenario_sets$share$above) == 0L,
-  identical(ops_scenario_sets$share$below, sort(c(hernia, wall, head_neck, cardiac))))
+  ops_outliers_above = identical(ops_scenario_sets$operations$above, sort(c(hernia, wall))),
+  ops_outliers_below = identical(ops_scenario_sets$operations$below, sort(c(head_neck, cardiac))),
+  ops_share_outliers_above_empty = length(ops_scenario_sets$share$above) == 0L,
+  ops_share_outliers_below = identical(ops_scenario_sets$share$below, sort(c(hernia, wall, head_neck, cardiac))))
+failed_checks <- names(outlier_checks)[!vapply(outlier_checks, isTRUE, logical(1))]
+if (length(failed_checks) > 0L) {
+  rlang::abort(paste0("fixture outlier checks failed: ",
+                     paste(failed_checks, collapse = ", "), "."),
+               class = "reports_fixture_generation")
+}
 
 fixtures <- list(
   department = list(
