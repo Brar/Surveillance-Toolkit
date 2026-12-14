@@ -121,6 +121,27 @@ refuse_reversed_dates <- function(from, to, from_param, to_param) {
                       "\", not ", format(from), " after ", format(to), "."))
 }
 
+#' Read the reporting-period bounds from a render's params
+#'
+#' Quarto hands a `-P` value to R as plain text: `as_date_or_null` takes
+#' ISO yyyy-MM-dd alone and refuses the rest naming the parameter, an
+#' absent bound stays NULL, an open bound, and a pair whose start is
+#' later than its end is refused naming both parameters.
+#'
+#' @param params The render's `params` list
+#' @return A list of `reportingPeriodFrom` and `reportingPeriodTo`, each
+#'   a Date or NULL
+reporting_period_params <- function(params) {
+  reportingPeriodFrom <- as_date_or_null(params$reportingPeriodFrom,
+                                         "reportingPeriodFrom")
+  reportingPeriodTo <- as_date_or_null(params$reportingPeriodTo,
+                                       "reportingPeriodTo")
+  refuse_reversed_dates(reportingPeriodFrom, reportingPeriodTo,
+                        "reportingPeriodFrom", "reportingPeriodTo")
+  list(reportingPeriodFrom = reportingPeriodFrom,
+       reportingPeriodTo = reportingPeriodTo)
+}
+
 #' Whether a value is a single missing value
 #'
 #' A single `NA` of any type or a `NaN`, which a base comparison like
