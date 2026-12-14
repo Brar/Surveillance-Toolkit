@@ -570,8 +570,11 @@ citation_publisher <- "NeoIPC Surveillance Network"
 # after the DOI. The title is the report's, which the build hands in (no documented
 # route reaches a Quarto profile's merged metadata from here), with the edition's
 # narrowed ranges after it in the header's own words; the overall edition keeps the
-# title alone. The year is the dataset's analysis period, and the DOI rides only when
-# the render was given one. Without a title from the build, the citation is left out.
+# title alone. AMA's year is that of publication, and an edition publishes for the
+# year its analysis period ends in, so the citation's year is the period's end year,
+# falling back to the current date when the dataset names no period end. The DOI
+# rides only when the render was given one. Without a title from the build, the
+# citation is left out.
 citation_text <- NULL
 # A Quarto -P value is YAML-parsed from the text after the first colon, so a translated
 # title carrying ": " arrives as a mapping and a non-scalar makes nzchar()/paste0() error

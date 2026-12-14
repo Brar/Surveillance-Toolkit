@@ -38,7 +38,16 @@ source_block <- function(s) {
 
 by_id <- stats::setNames(src$sources, vapply(src$sources, function(s) s$id, character(1)))
 source_blocks <- function(ids) {
-  paste(vapply(ids, function(id) source_block(by_id[[id]]), character(1)), collapse = "")
+  paste(vapply(ids, function(id) {
+    # A name the section lists that the directory does not carry would print an
+    # empty bullet, attributing nothing: fail the render instead.
+    entry <- by_id[[id]]
+    if (is.null(entry)) {
+      stop("the sources section names source '", id, "' which ../common/_sources.yaml does not carry",
+           call. = FALSE)
+    }
+    source_block(entry)
+  }, character(1)), collapse = "")
 }
 
 cat(sR$sourcesAttributions$intro, "\n\n", sep = "")

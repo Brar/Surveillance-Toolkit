@@ -34,12 +34,19 @@ sources:
   - id: lpsn
     name: "List of Prokaryotic names with Standing in Nomenclature (LPSN)"
     url: "https://lpsn.dsmz.de/"
-    licence: "CC BY-NC 4.0"
+    licence: "CC BY-SA 4.0"
+    copyright_label: "LPSN's copyright and terms of use"
+    copyright_url: "https://lpsn.dsmz.de/text/copyright"
     citation: >-
       Parte, A.C., Sardà Carbasse, J., Meier-Kolthoff, J.P., Reimer, L.C. and
       Göker, M. (2020). List of Prokaryotic names with Standing in Nomenclature
       (LPSN) moves to the DSMZ. International Journal of Systematic and Evolutionary
-      Microbiology, 70, 5607-5612. doi:10.1099/ijsem.0.004332.
+      Microbiology, 70, 5607-5612. doi:10.1099/ijsem.0.004332. Freese, H.M.,
+      Meier-Kolthoff, J.P., Sardà Carbasse, J., Afolayan, A.O. and Göker, M. (2026).
+      TYGS and LPSN in 2025: a Global Core Biodata Resource for genome-based
+      classification and nomenclature of prokaryotes within DSMZ Digital Diversity.
+      Nucleic Acids Research, 54, D884-D891. doi:10.1093/nar/gkaf1110. LPSN data
+      accessed and exported on 2 November 2026.
 
   - id: lorn
     name: "List of Recommended Names for Bacteria of Medical Importance (LoRN)"
@@ -68,6 +75,7 @@ sources:
   - id: ictv
     name: "International Committee on Taxonomy of Viruses (ICTV)"
     url: "https://ictv.global/taxonomy"
+    licence: "CC BY 4.0"
     note: >-
       The ontology's viruses follow the Master Species List and Virus Metadata
       Resource named below; names and rank labels are not subject to copyright.
@@ -85,7 +93,7 @@ sources:
     name: "ECDC HAI-Net ICU protocol"
     url: "https://doi.org/10.2900/7455254"
     terms: >-
-      Reproduction is authorized provided the source is acknowledged.
+      Reproduction is authorised, provided the source is acknowledged.
     citation: >-
       European Centre for Disease Prevention and Control. Protocol for the
       surveillance of healthcare-associated infections and prevention indicators in

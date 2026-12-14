@@ -946,9 +946,8 @@ sourcesAttributions:
   # Shown only in a translated edition. The citations and licence notices stand in
   # their original wording; what a reader reads here was translated from English.
   translationCatalogue: >-
-    The names and terms of this edition were translated from English by volunteers
-    through Weblate and are published under the terms of the translation catalogue
-    (CC BY 4.0).
+    The infectious-agent names of this edition were translated from English through
+    Weblate and are published under the terms of the translation catalogue (CC BY 4.0).
 vre_label: "Vancomycin-resistant Enterococcus (VRE)"
 week_abbreviation: "w"
 worldBankClassNames:
