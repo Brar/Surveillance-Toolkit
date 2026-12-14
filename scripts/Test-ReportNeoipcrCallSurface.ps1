@@ -27,8 +27,9 @@
 
     The findings are the script's output objects: a caller can pipe them, filter them, or
     write them on. The module's format file registers a wrapped table view over them — one row
-    per finding, its Reason wrapped inside its column — so a `pwsh -File` run's log shows every
-    finding's file, line, called name, and reason without the script writing lines itself.
+    per finding, carried in one wrapped column so that the Reason shows whatever the host's
+    width. A `pwsh -File` run's log therefore shows every finding's file, line, called name,
+    and reason without the script writing lines itself.
 
     The exit code is 1 for any finding and 2 when the check itself could not run; the count
     of findings is printed, not carried in the code. A NAMESPACE that exports by pattern

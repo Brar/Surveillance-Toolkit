@@ -418,6 +418,22 @@ Describe 'The neoipcr call surface of the reports' {
         ($out -join "`n") | Should -Match '_content\.qmd\s+14\s+neoipcr:::kept_fun\s+reaches into'
     }
 
+    It 'shows each finding''s reason when the view renders at a narrow host width' {
+        # A table of four configured columns loses its last column wherever the host width
+        # cannot lay them all out: rendered at width 60, File, Line, and Called print, Called
+        # wrapping mid-word, and the Reason that says what is wrong is gone. A CI log and a
+        # pipe are such hosts, and the width they impose is not the writer's. The fixed width
+        # here renders the registered view in-process, so the view cannot drift back to a form
+        # whose reason depends on the host.
+        $findings = @(& $driver -NamespacePath $script:namespaceFile `
+            -ReportsPath $script:unexportedDirectory -Label 'the fixture')
+        $rendered = $findings | Out-String -Width 60
+        $rendered | Should -Match '_content\.qmd\s+7\s+neoipcr::gone_fun\s+is\s+not\s+exported\s+by\s+the\s+fixture' `
+            -Because 'the row carries its reason to the end at a narrow width, not just its start'
+        $rendered | Should -Match '_content\.qmd\s+14\s+neoipcr:::kept_fun\s+reaches\s+into\s+the\s+package\s+with\s+`:::`' `
+            -Because 'the row keeps the end of its reason when the host is narrow, wrapped or whole'
+    }
+
     It 'returns the findings as objects when the script is run in-process' {
         # A script that reports data returns the objects; only a caller who receives them can
         # pipe, filter, or re-render them. Exit codes carry summaries, so the run is driven here

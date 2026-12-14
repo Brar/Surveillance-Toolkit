@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Default view for a NeoIPC.ReportCallSurfaceFinding, the object Get-ReportNeoipcrCallSurface
-    returns. Findings are listed many at a time, so a table is their view: one row per finding
-    with File, Line, Called, and Reason in columns of their own, the row wrapped so a Reason long
-    enough to be a whole sentence — the bare-call finding's — reads in full inside its column
-    instead of being truncated.
--->
+    returns. Findings are listed many at a time, so a table is their view: one row per finding,
+    carried in one wrapped column of a configured width. Two properties of PowerShell 7's
+    default output path make that width necessary (observed on pwsh 7.7.1). A table of four
+    configured columns loses its last column on any host narrower than their sum: rendered at
+    width 60, File, Line, and Called print, Called wrapping mid-word, and the Reason that says
+    what is wrong is gone — and a CI log or a pipe is such a host. An auto-sized column, by
+    contrast, holds the whole table back until the end of the stream, which the script's exit
+    discards, leaving the findings in no log at all; a configured width streams the table line
+    by line, before the exit. Wrapping keeps the row's end in sight wherever the host is
+    narrower than the column.
+  -->
 <Configuration>
   <ViewDefinitions>
     <View>
@@ -16,20 +22,8 @@
       <TableControl>
         <TableHeaders>
           <TableColumnHeader>
-            <Label>File</Label>
-            <Width>40</Width>
-          </TableColumnHeader>
-          <TableColumnHeader>
-            <Label>Line</Label>
-            <Width>6</Width>
-          </TableColumnHeader>
-          <TableColumnHeader>
-            <Label>Called</Label>
-            <Width>34</Width>
-          </TableColumnHeader>
-          <TableColumnHeader>
-            <Label>Reason</Label>
-            <Width>70</Width>
+            <Label>Finding</Label>
+            <Width>76</Width>
           </TableColumnHeader>
         </TableHeaders>
         <TableRowEntries>
@@ -37,16 +31,7 @@
             <Wrap />
             <TableColumnItems>
               <TableColumnItem>
-                <PropertyName>File</PropertyName>
-              </TableColumnItem>
-              <TableColumnItem>
-                <PropertyName>Line</PropertyName>
-              </TableColumnItem>
-              <TableColumnItem>
-                <PropertyName>Called</PropertyName>
-              </TableColumnItem>
-              <TableColumnItem>
-                <PropertyName>Reason</PropertyName>
+                <ScriptBlock>$_.File + ' ' + $_.Line + ' ' + $_.Called + ' ' + $_.Reason</ScriptBlock>
               </TableColumnItem>
             </TableColumnItems>
           </TableRowEntry>
