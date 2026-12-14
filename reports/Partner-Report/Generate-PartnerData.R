@@ -100,18 +100,20 @@ Sys.setenv(NEOIPC_LOG_LEVEL = verbosity)
 
 configure_logging(report = "partner-report", verbosity = verbosity)
 
-outputFile <- as_null(args$file)
-unitCodes <- as_vector_or_null(args$unitCodes)
-referenceDataFile <- as_null(args$referenceDataFile)
+outputFile <- as_null(args$file, "file")
+unitCodes <- as_vector_or_null(args$unitCodes, "unitCodes")
+referenceDataFile <- as_null(args$referenceDataFile, "referenceDataFile")
 reportingPeriodFrom <- as_date_or_null(args$reportingPeriodFrom, "reportingPeriodFrom")
 reportingPeriodTo <- as_date_or_null(args$reportingPeriodTo, "reportingPeriodTo")
-birthWeightFrom <- as_number_or_null(args$birthWeightFrom)
-birthWeightTo <- as_number_or_null(args$birthWeightTo)
-gestationWeeksFrom <- as_number_or_null(args$gestationWeeksFrom)
-gestationWeeksTo <- as_number_or_null(args$gestationWeeksTo)
-includeNonCorePatients <- as_bool(args$includeNonCorePatients, default = FALSE)
-includeTestData <- as_bool(args$includeTestData, default = FALSE)
-validationExceptionFile <- as_null(args$validationExceptionFile)
+birthWeightFrom <- as_number_or_null(args$birthWeightFrom, "birthWeightFrom")
+birthWeightTo <- as_number_or_null(args$birthWeightTo, "birthWeightTo")
+gestationWeeksFrom <- as_number_or_null(args$gestationWeeksFrom, "gestationWeeksFrom")
+gestationWeeksTo <- as_number_or_null(args$gestationWeeksTo, "gestationWeeksTo")
+includeNonCorePatients <- as_bool(args$includeNonCorePatients,
+                                  default = FALSE, param = "includeNonCorePatients")
+includeTestData <- as_bool(args$includeTestData,
+                           default = FALSE, param = "includeTestData")
+validationExceptionFile <- as_null(args$validationExceptionFile, "validationExceptionFile")
 
 if (is.null(unitCodes)) {
   logError("--unitCodes is required.")

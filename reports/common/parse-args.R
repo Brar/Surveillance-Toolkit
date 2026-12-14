@@ -7,7 +7,10 @@
 #' Parse command-line arguments into a named list
 #'
 #' Supports `--long-name value`, `--long-name=value`, `-s value`,
-#' and boolean flags (no value = TRUE).
+#' and boolean flags (no value = TRUE). The value of a
+#' `--long-name=value` is everything after the first equal sign, and
+#' a `--long-name=` with an empty right-hand side reads as the empty
+#' string, which the coercion helpers below take as a missing value.
 #'
 #' @param args Character vector of arguments (typically
 #'   `commandArgs(trailingOnly = TRUE)`)
@@ -25,11 +28,14 @@ parse_args <- function(args, long_map = list(), short_map = list()) {
     if (startsWith(arg, "--")) {
       key <- sub("^--", "", arg)
       if (!is.null(long_map[[key]])) key <- long_map[[key]]
-      if (grepl("=", key, fixed = TRUE)) {
-        parts <- strsplit(key, "=", fixed = TRUE)[[1]]
-        long_key <- parts[[1]]
+      eq <- regexpr("=", key, fixed = TRUE)
+      if (eq > 0L) {
+        # Split at the first equal sign by position: strsplit drops an
+        # empty trailing element, so `--name=` lost the value element
+        # and indexing it out of bounds crashed the parse.
+        long_key <- substring(key, 1L, eq - 1L)
         if (!is.null(long_map[[long_key]])) long_key <- long_map[[long_key]]
-        parsed[[long_key]] <- parts[[2]]
+        parsed[[long_key]] <- substring(key, eq + 1L)
       } else {
         has_next <- i < length(args)
         if (has_next) {
@@ -47,11 +53,11 @@ parse_args <- function(args, long_map = list(), short_map = list()) {
       }
     } else if (startsWith(arg, "-")) {
       key <- sub("^-", "", arg)
-      if (nchar(key) >= 2 && grepl("=", key, fixed = TRUE)) {
-        parts <- strsplit(key, "=", fixed = TRUE)[[1]]
-        short <- parts[[1]]
+      eq <- regexpr("=", key, fixed = TRUE)
+      if (nchar(key) >= 2 && eq > 0L) {
+        short <- substring(key, 1L, eq - 1L)
         long <- short_map[[short]]
-        if (!is.null(long)) parsed[[long]] <- parts[[2]]
+        if (!is.null(long)) parsed[[long]] <- substring(key, eq + 1L)
       } else {
         long <- short_map[[key]]
         if (!is.null(long)) {
@@ -76,17 +82,44 @@ parse_args <- function(args, long_map = list(), short_map = list()) {
   parsed
 }
 
+#' Refuse a value that does not fit the argument it came from
+#'
+#' Raises with `rlang::abort()`, naming the argument, the form it
+#' expects and the value standing there.
+#'
+#' @param param Name of the argument the value came from
+#' @param expects The form the argument takes, for the message
+#' @param x The refused value, single-valued as every CLI value is
+refuse_argument <- function(param, expects, x) {
+  rlang::abort(paste0("Argument \"", param, "\" must be ", expects,
+                      ", not \"", format(x), "\"."))
+}
+
+#' Whether a value is a single missing value
+#'
+#' A single `NA` of any type or a `NaN`, which a base comparison like
+#' `val == ""` would turn into "missing value where TRUE/FALSE needed".
+#'
+#' @param x A value to check
+#' @return TRUE for a single NA, FALSE otherwise
+is_missing_value <- function(x) length(x) == 1L && isTRUE(is.na(x))
+
 #' Normalise a value to NULL if it represents an empty/missing value
 #'
 #' Returns NULL for NULL, zero-length, empty strings, and
-#' common "null-like" strings ("null", "na", "none").
-#' Logical values pass through unchanged.
+#' common "null-like" strings ("null", "na", "none"). A logical value
+#' from a boolean flag passes through unchanged, which only `as_bool`
+#' below takes; the date, number and vector coercions refuse it. A
+#' missing value is refused naming the argument.
 #'
 #' @param x A value to check
-#' @return The trimmed character value, or NULL
-as_null <- function(x) {
+#' @param param Name of the argument this value came from, for the
+#'   error message
+#' @return The trimmed character value, the flag value, or NULL
+as_null <- function(x, param) {
   if (is.null(x)) return(NULL)
   if (length(x) == 0) return(NULL)
+  if (is_missing_value(x)) refuse_argument(param, "text or empty", x)
   if (is.logical(x)) return(x)
   val <- trimws(as.character(x))
   if (val == "" ||
@@ -97,11 +130,18 @@ as_null <- function(x) {
 
 #' Coerce a value to logical with a default
 #'
+#' A missing value is refused naming the argument; a flag passes
+#' through; a word that is neither a recognised boolean word nor a
+#' flag keeps the default.
+#'
 #' @param x A value to coerce
 #' @param default Default value if x is NULL/empty
+#' @param param Name of the argument this value came from, for the
+#'   error message
 #' @return Logical value or default
-as_bool <- function(x, default = NULL) {
-  x <- as_null(x)
+as_bool <- function(x, default = NULL, param) {
+  if (is_missing_value(x)) refuse_argument(param, "a boolean or empty", x)
+  x <- as_null(x, param)
   if (is.null(x)) return(default)
   if (is.logical(x)) return(x)
   val <- tolower(as.character(x))
@@ -112,49 +152,65 @@ as_bool <- function(x, default = NULL) {
 
 #' Coerce a value to Date or NULL
 #'
-#' A present value that converts to NA aborts, naming the argument
-#' and the value: a missing value passes `as_null` unchanged and is
-#' such a value. These bounds reach the report title tables, where
-#' an NA would print.
+#' Takes ISO `yyyy-MM-dd` only: `as.Date()` turns `15-01-2024` into
+#' the year 15 and takes `2024-01-15 extra` as 2024-01-15, and an
+#' explicit format alone still ignores the trailing characters, so
+#' the pattern is checked before the conversion. A missing value and
+#' a value outside the pattern abort, naming the argument and the
+#' value, as does a pattern that names no real day: these bounds
+#' reach the report title tables, where an NA would print.
 #'
-#' @param x A value to coerce: a character date string, or a missing
-#'   value to refuse
+#' @param x A value to coerce: an ISO date string; anything else, a
+#'   flag included, is refused
 #' @param param Name of the argument this value came from, for the
 #'   error message
 #' @return Date or NULL
 as_date_or_null <- function(x, param) {
-  x <- as_null(x)
+  if (is_missing_value(x)) refuse_argument(param, "a date or empty", x)
+  x <- as_null(x, param)
   if (is.null(x)) return(NULL)
-  date <- as.Date(x)
+  if (!all(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x))) {
+    refuse_argument(param, "a date or empty", x)
+  }
+  date <- as.Date(x, format = "%Y-%m-%d")
   if (length(date) == 1L && is.na(date)) {
-    rlang::abort(paste0("Argument \"", param,
-                        "\" must be a date or empty, not \"",
-                        format(x), "\"."))
+    refuse_argument(param, "a date or empty", x)
   }
   date
 }
 
 #' Coerce a value to numeric or NULL
 #'
+#' A value that is no number aborts naming the argument, rather than
+#' turning into NA on a warning.
+#'
 #' @param x A value to coerce
+#' @param param Name of the argument this value came from, for the
+#'   error message
 #' @return Numeric value or NULL
-as_number_or_null <- function(x) {
-  x <- as_null(x)
+as_number_or_null <- function(x, param) {
+  if (is_missing_value(x)) refuse_argument(param, "a number or empty", x)
+  x <- as_null(x, param)
   if (is.null(x)) return(NULL)
-  as.numeric(x)
+  if (is.logical(x)) refuse_argument(param, "a number or empty", x)
+  num <- suppressWarnings(as.numeric(x))
+  if (any(is.na(num))) refuse_argument(param, "a number or empty", x)
+  num
 }
 
 #' Coerce a value to a character vector or NULL
 #'
-#' Splits comma-separated strings into a character vector.
-#' Already-vectorised inputs are returned as character.
+#' Splits a comma-separated string into a character vector.
 #'
 #' @param x A value to coerce
+#' @param param Name of the argument this value came from, for the
+#'   error message
 #' @return Character vector or NULL
-as_vector_or_null <- function(x) {
-  x <- as_null(x)
+as_vector_or_null <- function(x, param) {
+  if (is_missing_value(x)) refuse_argument(param, "text or empty", x)
+  x <- as_null(x, param)
   if (is.null(x)) return(NULL)
-  if (length(x) > 1) return(as.character(x))
+  if (is.logical(x)) refuse_argument(param, "text or empty", x)
   parts <- strsplit(as.character(x), ",", fixed = TRUE)[[1]]
   parts <- trimws(parts)
   parts[nzchar(parts)]

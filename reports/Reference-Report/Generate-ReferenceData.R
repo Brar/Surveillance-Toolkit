@@ -251,22 +251,24 @@ Sys.setenv(NEOIPC_LOG_LEVEL = verbosity)
 
 configure_logging(report = "reference-report", verbosity = verbosity)
 
-referenceDataFile <- as_null(args$file)
+referenceDataFile <- as_null(args$file, "file")
 reportingPeriodFrom <- as_date_or_null(args$reportingPeriodFrom, "reportingPeriodFrom")
 reportingPeriodTo <- as_date_or_null(args$reportingPeriodTo, "reportingPeriodTo")
-birthWeightFrom <- as_number_or_null(args$birthWeightFrom)
-birthWeightTo <- as_number_or_null(args$birthWeightTo)
-gestationWeeksFrom <- as_number_or_null(args$gestationWeeksFrom)
-gestationWeeksTo <- as_number_or_null(args$gestationWeeksTo)
-reportingCountries <- as_vector_or_null(args$reportingCountries)
-departmentFilter <- as_vector_or_null(args$departmentFilter)
-includeTestUnits <- as_bool(args$includeTestUnits, default = FALSE)
+birthWeightFrom <- as_number_or_null(args$birthWeightFrom, "birthWeightFrom")
+birthWeightTo <- as_number_or_null(args$birthWeightTo, "birthWeightTo")
+gestationWeeksFrom <- as_number_or_null(args$gestationWeeksFrom, "gestationWeeksFrom")
+gestationWeeksTo <- as_number_or_null(args$gestationWeeksTo, "gestationWeeksTo")
+reportingCountries <- as_vector_or_null(args$reportingCountries, "reportingCountries")
+departmentFilter <- as_vector_or_null(args$departmentFilter, "departmentFilter")
+includeTestUnits <- as_bool(args$includeTestUnits, default = FALSE,
+                            param = "includeTestUnits")
 includeNonCorePatients <- as_bool(
   args$includeNonCorePatients,
-  default = FALSE
+  default = FALSE,
+  param = "includeNonCorePatients"
 )
-validationExceptionFile <- as_null(args$validationExceptionFile)
-backupDataset <- as_null(args$backupDataset)
+validationExceptionFile <- as_null(args$validationExceptionFile, "validationExceptionFile")
+backupDataset <- as_null(args$backupDataset, "backupDataset")
 
 # get_connection_options() supplies the production host default when --host is
 # omitted (neoipcr itself no longer defaults to any deployment).

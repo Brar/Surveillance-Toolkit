@@ -76,15 +76,15 @@ conn_opt <- get_connection_options(
 # Dataset options
 surveillance_end_from <- as_date_or_null(args$dateFrom, "dateFrom")
 surveillance_end_to <- as_date_or_null(args$dateTo, "dateTo")
-birth_weight_from <- as_number_or_null(args$birthWeightFrom)
-birth_weight_to <- as_number_or_null(args$birthWeightTo)
-gestational_age_from <- as_number_or_null(args$gestationalAgeFrom)
-gestational_age_to <- as_number_or_null(args$gestationalAgeTo)
-country_filter <- as_vector_or_null(args$countries)
+birth_weight_from <- as_number_or_null(args$birthWeightFrom, "birthWeightFrom")
+birth_weight_to <- as_number_or_null(args$birthWeightTo, "birthWeightTo")
+gestational_age_from <- as_number_or_null(args$gestationalAgeFrom, "gestationalAgeFrom")
+gestational_age_to <- as_number_or_null(args$gestationalAgeTo, "gestationalAgeTo")
+country_filter <- as_vector_or_null(args$countries, "countries")
 
-include_invalid_patients <- as_null(args$includeInvalidPatients)
+include_invalid_patients <- as_null(args$includeInvalidPatients, "includeInvalidPatients")
 if (!is.null(include_invalid_patients)) {
-  bool_val <- as_bool(include_invalid_patients)
+  bool_val <- as_bool(include_invalid_patients, param = "includeInvalidPatients")
   if (!is.null(bool_val)) {
     include_invalid_patients <- bool_val
   }
@@ -118,7 +118,7 @@ if (use_raw) {
   out <- jsonlite::toJSON(ds)
 }
 
-output_path <- as_null(args$output)
+output_path <- as_null(args$output, "output")
 if (is.null(output_path)) {
   cat(out)
 } else {
