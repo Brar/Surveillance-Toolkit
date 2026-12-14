@@ -532,24 +532,11 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
 
   # The zero note explains why the reference's Q1 interval can only start at
   # zero; its counts are the row's own, so each row carries its own note.
-  if (include_quartile_ci && has_reference && isTRUE(any(stored_flag(
-    tbl_data, "q1_zero_note_ref")))) {
-    zero_rows <- which(stored_flag(tbl_data, "q1_zero_note_ref") &
-                         !is.na(tbl_data$q1_ref))
-    for (i in zero_rows) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(
-            sR$q1_zero_note,
-            zeros = format(tbl_data$zero_departments_ref[i]),
-            departments = format(
-              tbl_data$entering_departments_ref[i])),
-          locations = cells_body(
-            columns = sR$table_headers$q1,
-            rows = i),
-          placement = "right")
-    }
-  }
+  tbl <- tbl |>
+    q1_zero_notes(
+      tbl_data, sR,
+      include_quartile_ci = include_quartile_ci,
+      has_reference = has_reference)
 
   # The engine's workings — effective values, degrees of freedom, and flags,
   # each dataset's under its suffix — stand beside the figures and are never

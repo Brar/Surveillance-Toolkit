@@ -350,7 +350,10 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
 # zero- and entering-department counts. `suffix` is the measure and join the
 # data names its columns with: `"_ref"` for a Partner table's reference
 # quartiles, `""` for a reference table's own, and the share set's spellings
-# of both; `column` names the display column the note marks.
+# of both; `column` names the display column the note marks. The
+# patients-exposed pair keeps its own copy of this note: its columns name the
+# join inside the measure suffix (`q1_zero_note_ref_patients_exposed`), which
+# no single `suffix` spells.
 q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
                           has_reference = TRUE, suffix = "_ref",
                           column = sR$table_headers$q1) {

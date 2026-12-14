@@ -1,8 +1,10 @@
 # The neoipcr commit the reports-test step of .github/workflows/build.yml
 # installs and that the fixture generators under reports/tests/tools/ require
-# the checkout at. A fixture family's own header states the commit its stored
-# bytes were built at; a family regenerates at the commit named here, so
-# updating this file moves CI's install and every regeneration together. The
+# the checkout at. A fixture family's own header names the neoipcr version its
+# stored bytes were built at — the earlier-shape families a tag, the
+# days-of-therapy families this file's commit — and regenerates at that
+# version; updating this file moves CI's install and every regeneration
+# through this pointer together. The
 # commit named here stores the sparse-threshold member and the share note
 # columns beside the reference quartiles — what the import-exposure-patients
 # fixtures hold and what the reports' data steps pass to the engine — and

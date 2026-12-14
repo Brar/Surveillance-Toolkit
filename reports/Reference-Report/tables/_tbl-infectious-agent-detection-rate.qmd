@@ -416,22 +416,11 @@ if (iad_engine && "tested_pooled" %in% names(tbl_data)) {
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
-if (include_quartile_ci && isTRUE(any(stored_flag(tbl_data, "q1_zero_note")))) {
-  zero_rows <- which(stored_flag(tbl_data, "q1_zero_note") &
-                       !is.na(tbl_data$q1))
-  for (i in zero_rows) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$q1_zero_note,
-          zeros = format(tbl_data$zero_departments[i]),
-          departments = format(tbl_data$entering_departments[i])),
-        locations = cells_body(
-          columns = sR$table_headers$q1,
-          rows = i),
-        placement = "right")
-  }
-}
+gt_tbl <- gt_tbl |>
+  q1_zero_notes(
+    tbl_data, sR,
+    include_quartile_ci = include_quartile_ci,
+    suffix = "")
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside both shares' figures, the tested share's under its prefix, and
