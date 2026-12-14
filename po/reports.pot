@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-13 19:48+0100\n"
+"POT-Creation-Date: 2026-12-14 12:33+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -347,12 +347,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Effective analysis period"
-msgstr ""
-
-#. type: Hash Value: headerList effectiveAnalysisPeriodFootnoteEdition
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The effective analysis period is the time span between the surveillance end date of the earliest patient and the surveillance end date of the latest patient in the whole dataset. This report presents one class or range of the patients in that dataset."
 msgstr ""
 
 #. type: Hash Value: headerList gestationalAgeFilter

@@ -493,7 +493,7 @@ $errors = @()
 $outputFiles = @()
 $buildCompleted = $false
 $startedAt = (Get-Date -AsUTC).ToString('o')
-$scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'")
+$scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'", [cultureinfo]::InvariantCulture)
 $buildLog = @()
 $totalSteps = 0
 $completedSteps = 0
@@ -562,7 +562,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
 
         foreach ($siteCode in $siteCodes) {
-            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss')
+            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
             $jsonFileName = "${jsonTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}.json"
             $jsonOutFilePath = if ($outputDirPath) {
                 Join-Path $outputDirPath $jsonFileName
@@ -649,7 +649,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."
 
                 # Build file name and paths
-                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss')
+                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
 
                 # Build -P parameter list (only supported QMD params)
                 $qmdParams = @{}

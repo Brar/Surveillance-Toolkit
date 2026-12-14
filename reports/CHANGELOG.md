@@ -88,6 +88,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
   window holds although no counted procedure takes it (rule 72). A new problem detail explains the
   attribution by date once and then says what each warning asks the team to look at.
+- The Partner and Reference Report headers state the selected surveillance end dates, the range of
+  surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
+  shows what its caller selects and "All surveillance end dates" where its caller selects none; a
+  Reference Report bounds its dataset at both ends by its own defaults and shows the range that
+  holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
+  refuses a reversed range rather than quietly selecting no record.
 
 ### Changed
 
@@ -218,6 +224,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The German Validation Report shows problem detail 19 in English until the rewritten source is
   translated: po4a's keep threshold dropped the stale German file, and the report says so with a
   warning where it falls back.
+- `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` format the reporting-period bounds they
+  forward to data generation and the render, and the timestamps in the file names they write, with
+  the invariant culture: under a culture of the Buddhist calendar, such as th-TH, a bound reached
+  the report 543 years off and a file name was written with that calendar's year. The Reference
+  Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
+  accepts them as ISO dates whatever the session's culture.
 
 ### Fixed
 

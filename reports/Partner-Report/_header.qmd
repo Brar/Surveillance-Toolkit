@@ -1,4 +1,4 @@
-```{r Create header as definition list or as as comparative table depending on reference data availability}
+```{r Create header as definition list or as comparative table depending on reference data availability}
 #| echo: false
 #| output: asis
 
@@ -116,11 +116,7 @@ if (!has_reference) {
       ref_value ~ pct(35)
     ) |>
     tab_footnote(
-      footnote = effective_period_footnote(
-        sR,
-        list(benchmark_data$metadata$own$dataset_options,
-             benchmark_data$metadata$ref$dataset_options)
-      ),
+      footnote = sR$headerList$effectiveAnalysisPeriodFootnote,
       locations = cells_stub(rows = parameter == sR$headerList$effectiveAnalysisPeriod)
     ) |>
     fmt_markdown(

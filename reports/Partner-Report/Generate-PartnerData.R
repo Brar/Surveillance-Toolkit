@@ -105,6 +105,8 @@ unitCodes <- as_vector_or_null(args$unitCodes, "unitCodes")
 referenceDataFile <- as_null(args$referenceDataFile, "referenceDataFile")
 reportingPeriodFrom <- as_date_or_null(args$reportingPeriodFrom, "reportingPeriodFrom")
 reportingPeriodTo <- as_date_or_null(args$reportingPeriodTo, "reportingPeriodTo")
+refuse_reversed_dates(reportingPeriodFrom, reportingPeriodTo,
+                      "reportingPeriodFrom", "reportingPeriodTo")
 birthWeightFrom <- as_number_or_null(args$birthWeightFrom, "birthWeightFrom")
 birthWeightTo <- as_number_or_null(args$birthWeightTo, "birthWeightTo")
 gestationWeeksFrom <- as_number_or_null(args$gestationWeeksFrom, "gestationWeeksFrom")

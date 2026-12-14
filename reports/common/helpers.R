@@ -863,31 +863,44 @@ get_dataset_options <- function(
     testUnitFilter,
     defaultPatientFilter,
     validationExceptionFile
-    )  neoipcr::dhis2_dataset_options(
-      include_world_bank_class = "full",
-      include_country = "full",
-      include_department = "pseudo",
-      include_patient = "full",
-      patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                           "delivery_mode", "siblings"),
-      include_enrollment = "full",
-      include_event = "full",
-      surveillance_end_from = lubridate::as_date(
-        dplyr::coalesce(reportingPeriodFrom, "2024-01-01")),
-      surveillance_end_to = lubridate::as_date(
-        dplyr::coalesce(reportingPeriodTo, as.character(Sys.Date()))),
-      birth_weight_from = birthWeightFrom,
-      birth_weight_to = birthWeightTo,
-      gestational_age_from = gestationWeeksFrom,
-      gestational_age_to = gestationWeeksTo,
-      country_filter = if (!is.null(reportingCountries))
-        unlist(strsplit(reportingCountries, ",")),
-      department_filter = if (!is.null(departmentFilter))
-        unlist(strsplit(departmentFilter, ",")),
-      include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
-      include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
-      include_invalid_patients = get_validation_exceptions(
-        validationExceptionFile))
+    ) {
+  # The bounds arrive as Quarto parameter text: lubridate::as_date() turns
+  # `15.01.2024` into an NA bound on a warning alone, which a stored dataset
+  # then prints; as_date_or_null takes ISO yyyy-MM-dd alone and refuses the
+  # rest. The defaults below bound an open side, so the pair's order is
+  # checked once they stand.
+  surveillance_end_from <- dplyr::coalesce(
+    as_date_or_null(reportingPeriodFrom, "reportingPeriodFrom"),
+    as.Date("2024-01-01"))
+  surveillance_end_to <- dplyr::coalesce(
+    as_date_or_null(reportingPeriodTo, "reportingPeriodTo"),
+    Sys.Date())
+  refuse_reversed_dates(surveillance_end_from, surveillance_end_to,
+                        "reportingPeriodFrom", "reportingPeriodTo")
+  neoipcr::dhis2_dataset_options(
+    include_world_bank_class = "full",
+    include_country = "full",
+    include_department = "pseudo",
+    include_patient = "full",
+    patient_columns = c("id", "sex", "birth_weight", "gestational_age",
+                         "delivery_mode", "siblings"),
+    include_enrollment = "full",
+    include_event = "full",
+    surveillance_end_from = surveillance_end_from,
+    surveillance_end_to = surveillance_end_to,
+    birth_weight_from = birthWeightFrom,
+    birth_weight_to = birthWeightTo,
+    gestational_age_from = gestationWeeksFrom,
+    gestational_age_to = gestationWeeksTo,
+    country_filter = if (!is.null(reportingCountries))
+      unlist(strsplit(reportingCountries, ",")),
+    department_filter = if (!is.null(departmentFilter))
+      unlist(strsplit(departmentFilter, ",")),
+    include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
+    include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
+    include_invalid_patients = get_validation_exceptions(
+      validationExceptionFile))
+}
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.
 #'
@@ -1004,29 +1017,6 @@ format_selected_surveillance_ends <- function(from, to, sR) {
                                          date = format(from, format = "%x")))
   } else {
     paste(format(from, format = "%x"), format(to, format = "%x"), sep = " - ")
-  }
-}
-
-#' The effective analysis period's footnote for a set of report datasets
-#'
-#' neoipcr states a class or range edition's effective analysis period as the
-#' whole range's span, so a dataset carrying a birth-weight or gestational-age
-#' bound needs the edition form, which says the period spans the whole dataset
-#' of which the report presents one class or range. The plain form stands for
-#' a set whose datasets are all reported in full.
-#' @param sR String resources
-#' @param dataset_options List of the report datasets' `dataset_options`
-#' @return Footnote text for the set
-effective_period_footnote <- function(sR, dataset_options) {
-  edition <- any(vapply(dataset_options, function(options) {
-    !is.null(options$birth_weight_from) || !is.null(options$birth_weight_to) ||
-      !is.null(options$gestational_age_from) ||
-      !is.null(options$gestational_age_to)
-  }, logical(1)))
-  if (edition) {
-    sR$headerList$effectiveAnalysisPeriodFootnoteEdition
-  } else {
-    sR$headerList$effectiveAnalysisPeriodFootnote
   }
 }
 
@@ -1495,9 +1485,7 @@ format_dataset_resources <- function(metadata, counts, sR) {
       metadata$dataset_options$surveillance_end_to,
       sR
     ),
-    effectiveAnalysisPeriodFootnote = effective_period_footnote(
-      sR, list(metadata$dataset_options)
-    ),
+    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {

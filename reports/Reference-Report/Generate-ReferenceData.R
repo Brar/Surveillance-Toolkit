@@ -86,6 +86,21 @@ getDatasetOptions <- function(
   includeNonCorePatients,
   validationExceptionFile
 ) {
+  # The defaults bound an open side, so the pair's order is checked once
+  # they stand: a reportingPeriodTo before the default start would else
+  # build an empty reference dataset in silence.
+  surveillance_end_from <- if (is.null(reportingPeriodFrom)) {
+    as.Date("2024-01-01")
+  } else {
+    as.Date(reportingPeriodFrom)
+  }
+  surveillance_end_to <- if (is.null(reportingPeriodTo)) {
+    Sys.Date()
+  } else {
+    as.Date(reportingPeriodTo)
+  }
+  refuse_reversed_dates(surveillance_end_from, surveillance_end_to,
+                        "reportingPeriodFrom", "reportingPeriodTo")
   neoipcr::dhis2_dataset_options(
     include_country = "full",
     include_department = "pseudo",
@@ -95,20 +110,8 @@ getDatasetOptions <- function(
                          "delivery_mode", "siblings"),
     include_enrollment = "full",
     include_event = "full",
-    surveillance_end_from = as.Date(
-      if (is.null(reportingPeriodFrom)) {
-        "2024-01-01"
-      } else {
-        reportingPeriodFrom
-      }
-    ),
-    surveillance_end_to = as.Date(
-      if (is.null(reportingPeriodTo)) {
-        Sys.Date()
-      } else {
-        reportingPeriodTo
-      }
-    ),
+    surveillance_end_from = surveillance_end_from,
+    surveillance_end_to = surveillance_end_to,
     birth_weight_from = birthWeightFrom,
     birth_weight_to = birthWeightTo,
     gestational_age_from = gestationWeeksFrom,

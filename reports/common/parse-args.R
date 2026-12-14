@@ -10,7 +10,8 @@
 #' and boolean flags (no value = TRUE). The value of a
 #' `--long-name=value` is everything after the first equal sign, and
 #' a `--long-name=` with an empty right-hand side reads as the empty
-#' string, which the coercion helpers below take as a missing value.
+#' string, which the coercion helpers below take as absent: they
+#' return NULL for it, an open bound.
 #'
 #' @param args Character vector of arguments (typically
 #'   `commandArgs(trailingOnly = TRUE)`)
@@ -31,8 +32,8 @@ parse_args <- function(args, long_map = list(), short_map = list()) {
       eq <- regexpr("=", key, fixed = TRUE)
       if (eq > 0L) {
         # Split at the first equal sign by position: strsplit drops an
-        # empty trailing element, so `--name=` lost the value element
-        # and indexing it out of bounds crashed the parse.
+        # empty trailing element, so indexing the parts of `--name=`
+        # has no value element to find.
         long_key <- substring(key, 1L, eq - 1L)
         if (!is.null(long_map[[long_key]])) long_key <- long_map[[long_key]]
         parsed[[long_key]] <- substring(key, eq + 1L)
@@ -95,6 +96,31 @@ refuse_argument <- function(param, expects, x) {
                       ", not \"", format(x), "\"."))
 }
 
+#' Refuse a date pair whose start is later than its end
+#'
+#' Raises with `rlang::abort()`, naming both arguments and both dates.
+#' Such a pair selects no record at all. A pair open on either side
+#' bounds one end and stands; equal bounds select one day and stand. An
+#' NA bound is a missing value that survived its coercer and names the
+#' argument it came from rather than comparing.
+#'
+#' @param from The start date, or NULL when open
+#' @param to The end date, or NULL when open
+#' @param from_param,to_param Names of the two arguments, for the message
+#' @return NULL invisibly when the pair stands
+refuse_reversed_dates <- function(from, to, from_param, to_param) {
+  if (!is.null(from) && is.na(from)) {
+    refuse_argument(from_param, "a date or empty", from)
+  }
+  if (!is.null(to) && is.na(to)) {
+    refuse_argument(to_param, "a date or empty", to)
+  }
+  if (is.null(from) || is.null(to) || from <= to) return(invisible(NULL))
+  rlang::abort(paste0("Argument \"", from_param,
+                      "\" must name a date no later than \"", to_param,
+                      "\", not ", format(from), " after ", format(to), "."))
+}
+
 #' Whether a value is a single missing value
 #'
 #' A single `NA` of any type or a `NaN`, which a base comparison like
@@ -104,35 +130,59 @@ refuse_argument <- function(param, expects, x) {
 #' @return TRUE for a single NA, FALSE otherwise
 is_missing_value <- function(x) length(x) == 1L && isTRUE(is.na(x))
 
-#' Normalise a value to NULL if it represents an empty/missing value
+#' The words naming each side of a boolean
+bool_true_words <- c("true", "t", "1", "yes", "y")
+bool_false_words <- c("false", "f", "0", "no", "n")
+#' The words that name a boolean
+bool_words <- c(bool_true_words, bool_false_words)
+
+#' Whether a value reads as a boolean
 #'
-#' Returns NULL for NULL, zero-length, empty strings, and
-#' common "null-like" strings ("null", "na", "none"). A logical value
-#' from a boolean flag passes through unchanged, which only `as_bool`
-#' below takes; the date, number and vector coercions refuse it. A
-#' missing value is refused naming the argument.
+#' A boolean flag or a word `as_bool` below understands. Callers that
+#' take a boolean or something else — a file path, say — branch on
+#' this rather than on `as_bool` answering for a value it cannot read.
+#'
+#' @param x A value to check
+#' @return TRUE when `as_bool` takes the value, FALSE otherwise
+is_bool_word <- function(x) {
+  if (is.logical(x)) return(length(x) == 1L && !is.na(x))
+  length(x) == 1L && !is.na(x) && tolower(as.character(x)) %in% bool_words
+}
+
+#' Normalise an empty value to NULL, refusing a missing one
+#'
+#' Returns NULL for NULL, zero-length, empty strings, and the words
+#' named in `null_words`. A CLI value is single-valued: one of more
+#' than one element is refused naming the argument. A logical value
+#' from a boolean flag passes through, which only `as_bool` below
+#' takes; the date, number and vector coercions refuse it. A missing
+#' value is refused naming the argument.
 #'
 #' @param x A value to check
 #' @param param Name of the argument this value came from, for the
 #'   error message
+#' @param null_words The words that stand for no value; a caller whose
+#'   values legitimately hold one of them narrows the set — a country
+#'   list reads "NA" as the ISO 3166 code for Namibia, so it passes
+#'   only "null" and "none"
 #' @return The trimmed character value, the flag value, or NULL
-as_null <- function(x, param) {
+as_null <- function(x, param, null_words = c("null", "na", "none")) {
   if (is.null(x)) return(NULL)
   if (length(x) == 0) return(NULL)
   if (is_missing_value(x)) refuse_argument(param, "text or empty", x)
+  if (length(x) > 1L) refuse_argument(param, "a single value", x)
   if (is.logical(x)) return(x)
   val <- trimws(as.character(x))
-  if (val == "" ||
-      tolower(val) %in% c("null", "na", "none")
-  ) return(NULL)
+  if (val == "" || tolower(val) %in% null_words) return(NULL)
   val
 }
 
 #' Coerce a value to logical with a default
 #'
 #' A missing value is refused naming the argument; a flag passes
-#' through; a word that is neither a recognised boolean word nor a
-#' flag keeps the default.
+#' through; an empty value takes the default; a word that names no
+#' boolean is refused naming the argument, so `--someFlag=yesx`
+#' cannot quietly mean FALSE.
 #'
 #' @param x A value to coerce
 #' @param default Default value if x is NULL/empty
@@ -145,9 +195,9 @@ as_bool <- function(x, default = NULL, param) {
   if (is.null(x)) return(default)
   if (is.logical(x)) return(x)
   val <- tolower(as.character(x))
-  if (val %in% c("true", "t", "1", "yes", "y")) return(TRUE)
-  if (val %in% c("false", "f", "0", "no", "n")) return(FALSE)
-  default
+  if (val %in% bool_true_words) return(TRUE)
+  if (val %in% bool_false_words) return(FALSE)
+  refuse_argument(param, "a boolean or empty", x)
 }
 
 #' Coerce a value to Date or NULL
@@ -169,11 +219,11 @@ as_date_or_null <- function(x, param) {
   if (is_missing_value(x)) refuse_argument(param, "a date or empty", x)
   x <- as_null(x, param)
   if (is.null(x)) return(NULL)
-  if (!all(grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x))) {
+  if (!grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}$", x)) {
     refuse_argument(param, "a date or empty", x)
   }
   date <- as.Date(x, format = "%Y-%m-%d")
-  if (length(date) == 1L && is.na(date)) {
+  if (is.na(date)) {
     refuse_argument(param, "a date or empty", x)
   }
   date
@@ -200,20 +250,27 @@ as_number_or_null <- function(x, param) {
 
 #' Coerce a value to a character vector or NULL
 #'
-#' Splits a comma-separated string into a character vector.
+#' Splits a comma-separated string into a character vector. In a list
+#' `NA` is an ISO 3166 code — Namibia — not a word for no value, so
+#' the null-like words here hold no "na". A string whose parts are all
+#' empty holds no item and is refused naming the argument; a list that
+#' reaches a filter holds at least one item.
 #'
 #' @param x A value to coerce
 #' @param param Name of the argument this value came from, for the
 #'   error message
 #' @return Character vector or NULL
 as_vector_or_null <- function(x, param) {
-  if (is_missing_value(x)) refuse_argument(param, "text or empty", x)
-  x <- as_null(x, param)
+  x <- as_null(x, param, null_words = c("null", "none"))
   if (is.null(x)) return(NULL)
   if (is.logical(x)) refuse_argument(param, "text or empty", x)
   parts <- strsplit(as.character(x), ",", fixed = TRUE)[[1]]
   parts <- trimws(parts)
-  parts[nzchar(parts)]
+  parts <- parts[nzchar(parts)]
+  if (length(parts) == 0L) {
+    refuse_argument(param, "a comma-separated list of at least one value", x)
+  }
+  parts
 }
 
 #' Print usage text to stdout

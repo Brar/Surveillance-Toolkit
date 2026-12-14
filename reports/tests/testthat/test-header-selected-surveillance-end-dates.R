@@ -1,13 +1,14 @@
 # The selected surveillance-end dates the build passed: a row after the
 # effective analysis period in both reports' title tables — the Partner
 # Report's own and reference columns, in its list and its `gt` form, and
-# the Reference Report's list — and the edition form of the effective
-# period's footnote, which the report shows when a dataset carries a
-# birth-weight or gestational-age bound and the period therefore spans
-# the whole dataset rather than the edition. The tests drive the header
-# chunks as the render evaluates them, with `dR` built by the shared
-# builder the setups call, and the builder itself over the shapes a
-# selection arrives in.
+# the Reference Report's list. The effective period's footnote is the
+# plain one for every dataset, a bound one narrowed to a class or range
+# included: a bound narrows the data the build reads, so the period is
+# the span of what the report presents. These tests pin that footnote
+# through the renders and the shared builder. The tests drive the
+# header chunks as the render evaluates them, with `dR` built by the
+# shared builder the setups call, and the builder itself over the shapes
+# a selection arrives in.
 
 # The English resources and the helpers, read the way a render reads
 # them, as `header_en` does for the table headers; the tests build their
@@ -83,11 +84,19 @@ build_dR <- function(metadata) {
 # chunk its label inside the fence, so knitr carries it in the separator
 # heading rather than a `#| label:` option line. The chunk's body is
 # evaluated in the global environment the setup stands in.
-# The `gt` case of the Partner header prints a knitr warning of its own:
-# purl evaluates the `eval: !expr` option of a later chunk at purl time,
-# where `has_reference` does not stand, and leaves that chunk out of the
-# purled file. The chunk this reader extracts stands apart from it.
+# purl evaluates every chunk's `eval: !expr` option at purl time, in
+# the global environment, and the Partner header gates a later chunk on
+# `has_reference`, which only the render sets: with no name standing
+# there, purl prints the error it caught once per Partner header purl.
+# The stand-in lets that option evaluate in silence and goes again on
+# exit, as does every name the evaluated chunk adds. The chunk under
+# test stands before the gated one, so the option's value cannot reach
+# this extraction; it only silences the print.
 build_header_chunk <- function(report, label) {
+  if (!exists("has_reference", envir = globalenv(), inherits = FALSE)) {
+    assign("has_reference", FALSE, envir = globalenv())
+    on.exit(rm("has_reference", envir = globalenv()), add = TRUE)
+  }
   purled <- knitr::purl(report_path(report, "_header.qmd"), quiet = TRUE,
                         output = tempfile(fileext = ".R"))
   lines <- readLines(purled, warn = FALSE)
@@ -153,23 +162,18 @@ test_that("the builder carries the selection in every shape it arrives in", {
                "All surveillance end dates")
 })
 
-test_that("the footnote takes the edition form only where a dataset carries a bound", {
+test_that("the builder gives every dataset the plain footnote, bound included", {
   env <- strings_en$env
   sR <- strings_en$sR
-  plain <- function(...) dataset_metadata(...)$dataset_options
-  expect_equal(
-    env$effective_period_footnote(sR, list(plain())),
-    sR$headerList$effectiveAnalysisPeriodFootnote)
-  expect_equal(
-    env$effective_period_footnote(sR, list(plain(birth_weight_from = 2000))),
-    sR$headerList$effectiveAnalysisPeriodFootnoteEdition)
-  expect_equal(
-    env$effective_period_footnote(sR, list(
-      plain(), plain(gestational_age_to = 32))),
-    sR$headerList$effectiveAnalysisPeriodFootnoteEdition)
-  expect_equal(
-    env$effective_period_footnote(sR, list(plain(), plain())),
-    sR$headerList$effectiveAnalysisPeriodFootnote)
+  sR$decimal_mark <- env$table_decimal_mark("en")
+  env$sR <- sR
+  note <- function(...) env$format_dataset_resources(
+    dataset_metadata(...), header_counts(), sR)$effectiveAnalysisPeriodFootnote
+  plain <- sR$headerList$effectiveAnalysisPeriodFootnote
+  expect_equal(note(), plain)
+  expect_equal(note(birth_weight_from = 2000), plain)
+  expect_equal(note(gestational_age_to = 32), plain)
+  expect_equal(note(birth_weight_from = 2000, gestational_age_to = 32), plain)
 })
 
 test_that("the selected-dates resources carry the agreed English", {
@@ -211,7 +215,7 @@ test_that("the Reference Report list shows the selection after the effective per
   expect_identical(out[[label_row + 2L]], value)
 })
 
-test_that("the Reference Report footnote says the whole dataset for an edition", {
+test_that("the Reference Report prints the plain footnote for a bounded dataset", {
   plain_out <- run_header_case(
     "Reference-Report", "Create header as definition list",
     function() {
@@ -220,7 +224,7 @@ test_that("the Reference Report footnote says the whole dataset for an edition",
            dR = build_dR(reference_data$metadata))
     },
     captured = TRUE)
-  edition_out <- run_header_case(
+  bound_out <- run_header_case(
     "Reference-Report", "Create header as definition list",
     function() {
       reference_data <- list(metadata = dataset_metadata(
@@ -229,13 +233,9 @@ test_that("the Reference Report footnote says the whole dataset for an edition",
            dR = build_dR(reference_data$metadata))
     },
     captured = TRUE)
-  sR <- strings_en$sR
-  expect_true(any(grepl(sR$headerList$effectiveAnalysisPeriodFootnote,
-                        plain_out, fixed = TRUE)))
-  expect_false(any(grepl(sR$headerList$effectiveAnalysisPeriodFootnoteEdition,
-                         plain_out, fixed = TRUE)))
-  expect_true(any(grepl(sR$headerList$effectiveAnalysisPeriodFootnoteEdition,
-                        edition_out, fixed = TRUE)))
+  plain <- strings_en$sR$headerList$effectiveAnalysisPeriodFootnote
+  expect_true(any(grepl(plain, plain_out, fixed = TRUE)))
+  expect_true(any(grepl(plain, bound_out, fixed = TRUE)))
 })
 
 partner_gt_case <- function(own = dataset_metadata(
@@ -246,7 +246,7 @@ partner_gt_case <- function(own = dataset_metadata(
                               surveillance_end_to = as.Date("2024-12-31"))) {
   run_header_case(
     "Partner-Report",
-    paste("Create header as definition list or as as comparative table",
+    paste("Create header as definition list or as comparative table",
           "depending on reference data availability"),
     function() {
       benchmark_data <- list(dataset_names = c("own", "ref"),
@@ -275,8 +275,8 @@ test_that("the Partner Report gt table shows the selection in both columns", {
                          format(as.Date("2024-12-31"), format = "%x"),
                          sep = " - "))
   # The Markdown formatting of the value columns belongs to the
-  # countries row, named rather than positional now that the table
-  # gained a row above it.
+  # countries row, addressed by name so that rows added above it
+  # cannot move it.
   fmt <- Filter(function(f)
     identical(as.character(f$cols), c("own_value", "ref_value")),
     tbl$`_formats`)
@@ -285,24 +285,30 @@ test_that("the Partner Report gt table shows the selection in both columns", {
     c(sR$headerList$country, sR$headerList$countries)))
 })
 
-test_that("the Partner Report gt footnote names the whole dataset when either column is an edition", {
-  plain <- partner_gt_case()
-  edition <- partner_gt_case(
-    own = dataset_metadata(birth_weight_from = 2000),
-    ref = dataset_metadata())
+test_that("the Partner Report gt footnote stays plain for a bound dataset", {
+  # A bound narrows the data the build reads, so the period is the span
+  # of what the report presents: the department's dataset bounded, the
+  # reference one bounded, and both bounded all print the plain footnote.
+  cases <- list(
+    plain = partner_gt_case(),
+    own_bound = partner_gt_case(own = dataset_metadata(birth_weight_from = 2000)),
+    reference_bound = partner_gt_case(ref = dataset_metadata(birth_weight_from = 2000)),
+    both_bound = partner_gt_case(
+      own = dataset_metadata(birth_weight_from = 2000),
+      ref = dataset_metadata(gestational_age_to = 32)))
   sR <- partner_strings_en$sR
   footnote_texts <- function(tbl)
     as.character(unlist(tbl$`_footnotes`$footnotes))
-  expect_identical(footnote_texts(plain),
-                   sR$headerList$effectiveAnalysisPeriodFootnote)
-  expect_identical(footnote_texts(edition),
-                   sR$headerList$effectiveAnalysisPeriodFootnoteEdition)
+  for (case in cases) {
+    expect_identical(footnote_texts(case),
+                     sR$headerList$effectiveAnalysisPeriodFootnote)
+  }
 })
 
-test_that("the Partner Report list form shows the selection and the chosen footnote", {
+test_that("the Partner Report list form shows the selection under the effective period", {
   out <- run_header_case(
     "Partner-Report",
-    paste("Create header as definition list or as as comparative table",
+    paste("Create header as definition list or as comparative table",
           "depending on reference data availability"),
     function() {
       own <- dataset_metadata(
@@ -315,8 +321,25 @@ test_that("the Partner Report list form shows the selection and the chosen footn
     },
     captured = TRUE)
   sR <- partner_strings_en$sR
-  expect_true(any(out == paste0(":   ", paste0(
-    "from ", format(as.Date("2024-03-12"), format = "%x")))))
-  expect_true(any(grepl(sR$headerList$effectiveAnalysisPeriodFootnoteEdition,
+  env <- partner_strings_en$env
+  label_row <- which(out == env$term_label(
+    sR$headerList$selectedSurveillanceEnds, sR))
+  period_row <- which(out == env$term_label(
+    sR$headerList$effectiveAnalysisPeriod, sR))
+  expect_identical(length(label_row), 1L)
+  # The Partner footnote resource keeps the trailing newline its folded
+  # YAML block gives it and the render carries it in, so the closing
+  # bracket of the period's value stands on a line of its own: every
+  # newline in the footnote is one line more between the two labels.
+  footnote_newlines <- sum(
+    gregexpr("\n", sR$headerList$effectiveAnalysisPeriodFootnote,
+             fixed = TRUE)[[1]] > 0L)
+  expect_identical(label_row, period_row + 4L + footnote_newlines)
+  expect_identical(out[[label_row + 2L]], paste0(":   ", paste0(
+    "from ", format(as.Date("2024-03-12"), format = "%x"))))
+  # The dataset carries a gestational-age bound; the footnote stands
+  # plain. The resource keeps a trailing newline, which the rendered
+  # line carries away into the next.
+  expect_true(any(grepl(trimws(sR$headerList$effectiveAnalysisPeriodFootnote),
                         out, fixed = TRUE)))
 })
