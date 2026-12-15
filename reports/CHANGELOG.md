@@ -91,6 +91,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The surgical sections name the surgical procedure rate table only where that
+  table prints. Where the stored dataset carries no surgical slot or a shape
+  the report cannot read, the reports print a short sentence in its place; the
+  Partner Report's introduction now opens directly on the case-mix prose and
+  the Reference Report's opening sentence closes without the reference, so no
+  page sends the reader to a table that was not printed.
 - The surgery tables of both reports are rebuilt on neoipcr's two-measure
   surgery table: each procedure group's row, replacing the old categories,
   gives the share of patients with at least one surgical procedure of that
