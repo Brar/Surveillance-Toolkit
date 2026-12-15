@@ -88,6 +88,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
   window holds although no counted procedure takes it (rule 72). A new problem detail explains the
   attribution by date once and then says what each warning asks the team to look at.
+- The Partner and Reference Report headers state the selected surveillance end dates, the range of
+  surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
+  shows what its caller selects and "All surveillance end dates" where its caller selects none; a
+  Reference Report bounds its dataset at both ends by its own defaults and shows the range that
+  holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
+  refuses a reversed range rather than quietly selecting no record.
 
 ### Changed
 
@@ -102,6 +108,24 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
   call now finds no function and halts the render rather than silently running the package.
+- The surgery tables of both reports are rebuilt on neoipcr's two-measure
+  surgery table: each procedure group's row, replacing the old categories,
+  gives the share of patients with at least one surgical procedure of that
+  group and the operations per patient operated on, the reference quartiles
+  beside the department's own figures in the Partner Report and the
+  reference's own in the Reference Report. "No." replaces "N", standing for
+  each measure's Counted, and every interval merges into the cell it
+  qualifies; a department that departs from the reference is called out per
+  measure, against that measure's reference. The Reference Report's surgery
+  paragraph now quotes the figures the engine records beside the table; the
+  average it gave is reworded, not removed, and stands as the operations per
+  patient operated on, while the sentence that surgical site infection rates
+  are not calculated has gone.
+  Both reports read the engine's table; a dataset without surgical
+  procedure data prints the table's no-data note. A dataset storing its
+  surgical procedure data in an older release's form prints a sentence in
+  the Partner Report saying this report cannot show it, and the table's
+  no-data note in the Reference Report.
 - The Validation Report's summary of rule 54 now names both rules that report a repeated
   substance's entries instead of that rule, one for each bound the entries' sum exceeds.
 - The Validation Report's problem detail on the missing birth weight now asks for the infant's
@@ -229,6 +253,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The German Validation Report shows problem detail 19 in English until the rewritten source is
   translated: po4a's keep threshold dropped the stale German file, and the report says so with a
   warning where it falls back.
+- `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` format the reporting-period bounds they
+  forward to data generation and the render, and the timestamps in the file names they write, with
+  the invariant culture: under a culture of the Buddhist calendar, such as th-TH, a bound reached
+  the report 543 years off and a file name was written with that calendar's year. The Reference
+  Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
+  accepts them as ISO dates whatever the session's culture.
 
 ### Fixed
 
