@@ -15,6 +15,7 @@ library(gt, warn.conflicts = FALSE, quietly = TRUE)
 ```{r Set up functions}
 #| include: false
 
+source("../common/parse-args.R")
 source("../common/helpers.R")
 source("../common/logging.R")
 source("../common/infectious-agent-rows.R")
@@ -1550,11 +1551,14 @@ if (!is.null(params$referenceDataFile)) {
   reference_data <- NULL
 }
 
+# The bounds stand as their own top-level assignment so the render
+# tests can read it by name, as the harness reads setup definitions.
+periodParams <- reporting_period_params(params)
 typedParams <- list(
   referenceDataFile = params$referenceDataFile,
   unitCodes = params$unitCodes,
-  reportingPeriodFrom = if (!is.null(params$reportingPeriodFrom)) as.Date(params$reportingPeriodFrom) else NULL,
-  reportingPeriodTo = if (!is.null(params$reportingPeriodTo)) as.Date(params$reportingPeriodTo) else NULL,
+  reportingPeriodFrom = periodParams$reportingPeriodFrom,
+  reportingPeriodTo = periodParams$reportingPeriodTo,
   birthWeightFrom = if (!is.null(params$birthWeightFrom)) as.integer(params$birthWeightFrom) else NULL,
   birthWeightTo = if (!is.null(params$birthWeightTo)) as.integer(params$birthWeightTo) else NULL,
   gestationWeeksFrom = if (!is.null(params$gestationWeeksFrom)) as.integer(params$gestationWeeksFrom) else NULL,

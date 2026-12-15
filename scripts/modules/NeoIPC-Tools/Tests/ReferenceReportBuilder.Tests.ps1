@@ -838,7 +838,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                     Token = $SyntheticToken
                     EditionSet = $true
                     OutputDir = $Out
-                    ReportingPeriodFrom = '--edition=overall=sneak.json'
+                    ValidationExceptionFile = '--edition=overall=sneak.json'
                 }
                 # The refusal is a throw before the script-level catch, so a
                 # child run turns it into the child's error text and non-zero

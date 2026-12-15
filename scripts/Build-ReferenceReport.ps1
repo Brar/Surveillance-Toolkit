@@ -68,12 +68,13 @@
     to the report's _output directory.
 
 .PARAMETER ReportingPeriodFrom
-    Earliest date of the reporting period, given as text and passed to data acquisition and the report
-    unchanged: surveillance data before it stays out. Online set.
+    Earliest date of the reporting period: surveillance data before it stays out. The report layer
+    reads dates as ISO yyyy-MM-dd alone, so the value reaches data acquisition and the report in that
+    form whatever the session's culture. Online set.
 
 .PARAMETER ReportingPeriodTo
-    Latest date of the reporting period, given as text and passed unchanged: surveillance data after it
-    stays out. Online set.
+    Latest date of the reporting period: surveillance data after it stays out, formatted as
+    -ReportingPeriodFrom is. Online set.
 
 .PARAMETER BirthWeightFrom
     Minimal included birth weight. Online set.
@@ -199,9 +200,11 @@ param(
     [Parameter()]
     [string]$OutputDir = $null,
     [Parameter(ParameterSetName='Online')]
-    [string]$ReportingPeriodFrom,
+    [Nullable[System.DateOnly]]
+    $ReportingPeriodFrom = $null,
     [Parameter(ParameterSetName='Online')]
-    [string]$ReportingPeriodTo,
+    [Nullable[System.DateOnly]]
+    $ReportingPeriodTo = $null,
     [Parameter(ParameterSetName='Online')]
     [int]$BirthWeightFrom,
     [Parameter(ParameterSetName='Online')]
@@ -351,7 +354,7 @@ if ($EditionSet) {
     }
 }
 
-$scriptTimestamp = (Get-Date -AsUTC).ToString("yyyy-MM-dd_HHmmss'Z'")
+$scriptTimestamp = (Get-Date -AsUTC).ToString("yyyy-MM-dd_HHmmss'Z'", [cultureinfo]::InvariantCulture)
 $repoRootDirPath = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')
 $reportDirPath = Resolve-Path -LiteralPath (Join-Path $repoRootDirPath 'reports/Reference-Report')
 
@@ -546,8 +549,12 @@ if ($presetParameters) {
         $qmdParams[$presetParameter.Key] = $presetParameter.Value
     }
 }
-if ($ReportingPeriodFrom) { $qmdParams.reportingPeriodFrom = $ReportingPeriodFrom }
-if ($ReportingPeriodTo) { $qmdParams.reportingPeriodTo = $ReportingPeriodTo }
+if ($ReportingPeriodFrom -ne $null) {
+    $qmdParams.reportingPeriodFrom = $ReportingPeriodFrom.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+}
+if ($ReportingPeriodTo -ne $null) {
+    $qmdParams.reportingPeriodTo = $ReportingPeriodTo.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)
+}
 if ($BirthWeightFrom) { $qmdParams.birthWeightFrom = $BirthWeightFrom }
 if ($BirthWeightTo) { $qmdParams.birthWeightTo = $BirthWeightTo }
 if ($GestationWeeksFrom) { $qmdParams.gestationWeeksFrom = $GestationWeeksFrom }
