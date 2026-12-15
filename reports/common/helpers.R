@@ -863,31 +863,44 @@ get_dataset_options <- function(
     testUnitFilter,
     defaultPatientFilter,
     validationExceptionFile
-    )  neoipcr::dhis2_dataset_options(
-      include_world_bank_class = "full",
-      include_country = "full",
-      include_department = "pseudo",
-      include_patient = "full",
-      patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                           "delivery_mode", "siblings"),
-      include_enrollment = "full",
-      include_event = "full",
-      surveillance_end_from = lubridate::as_date(
-        dplyr::coalesce(reportingPeriodFrom, "2024-01-01")),
-      surveillance_end_to = lubridate::as_date(
-        dplyr::coalesce(reportingPeriodTo, as.character(Sys.Date()))),
-      birth_weight_from = birthWeightFrom,
-      birth_weight_to = birthWeightTo,
-      gestational_age_from = gestationWeeksFrom,
-      gestational_age_to = gestationWeeksTo,
-      country_filter = if (!is.null(reportingCountries))
-        unlist(strsplit(reportingCountries, ",")),
-      department_filter = if (!is.null(departmentFilter))
-        unlist(strsplit(departmentFilter, ",")),
-      include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
-      include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
-      include_invalid_patients = get_validation_exceptions(
-        validationExceptionFile))
+    ) {
+  # The bounds arrive as Quarto parameter text: lubridate::as_date() turns
+  # `15.01.2024` into an NA bound on a warning alone, which a stored dataset
+  # then prints; as_date_or_null takes ISO yyyy-MM-dd alone and refuses the
+  # rest. The defaults below bound an open side, so the pair's order is
+  # checked once they stand.
+  surveillance_end_from <- dplyr::coalesce(
+    as_date_or_null(reportingPeriodFrom, "reportingPeriodFrom"),
+    as.Date("2024-01-01"))
+  surveillance_end_to <- dplyr::coalesce(
+    as_date_or_null(reportingPeriodTo, "reportingPeriodTo"),
+    Sys.Date())
+  refuse_reversed_dates(surveillance_end_from, surveillance_end_to,
+                        "reportingPeriodFrom", "reportingPeriodTo")
+  neoipcr::dhis2_dataset_options(
+    include_world_bank_class = "full",
+    include_country = "full",
+    include_department = "pseudo",
+    include_patient = "full",
+    patient_columns = c("id", "sex", "birth_weight", "gestational_age",
+                         "delivery_mode", "siblings"),
+    include_enrollment = "full",
+    include_event = "full",
+    surveillance_end_from = surveillance_end_from,
+    surveillance_end_to = surveillance_end_to,
+    birth_weight_from = birthWeightFrom,
+    birth_weight_to = birthWeightTo,
+    gestational_age_from = gestationWeeksFrom,
+    gestational_age_to = gestationWeeksTo,
+    country_filter = if (!is.null(reportingCountries))
+      unlist(strsplit(reportingCountries, ",")),
+    department_filter = if (!is.null(departmentFilter))
+      unlist(strsplit(departmentFilter, ",")),
+    include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
+    include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
+    include_invalid_patients = get_validation_exceptions(
+      validationExceptionFile))
+}
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.
 #'
@@ -979,6 +992,31 @@ format_range_filter <- function(from, to, unit, all_label) {
     paste0("\u2265 ", format_integer(from), " ", unit)
   } else {
     paste0(format_integer(from), " ", unit, " - ", format_integer(to), " ", unit)
+  }
+}
+
+#' Format the surveillance-end dates the build passed, for the title table
+#'
+#' Both bounds are inclusive: neoipcr keeps records with a surveillance-end
+#' date on or after `from` and on or before `to`. An open side takes a plain
+#' phrase rather than a comparison, which reads oddly before a date; a closed
+#' range takes the form of the effective analysis period's row beside it, and
+#' a selection with neither bound stands as the "all" label.
+#' @param from Earliest selected surveillance-end date (NULL if open)
+#' @param to Latest selected surveillance-end date (NULL if open)
+#' @param sR String resources
+#' @return Formatted selection string
+format_selected_surveillance_ends <- function(from, to, sR) {
+  if (is.null(from) && is.null(to)) {
+    sR$headerList$allSurveillanceEnds
+  } else if (is.null(from)) {
+    as.character(interpolate_translation(sR$headerList$surveillanceEndUpTo,
+                                         date = format(to, format = "%x")))
+  } else if (is.null(to)) {
+    as.character(interpolate_translation(sR$headerList$surveillanceEndFrom,
+                                         date = format(from, format = "%x")))
+  } else {
+    paste(format(from, format = "%x"), format(to, format = "%x"), sep = " - ")
   }
 }
 
@@ -1442,6 +1480,12 @@ format_dataset_resources <- function(metadata, counts, sR) {
     } else {
       sR$not_available
     },
+    selectedSurveillanceEnds = format_selected_surveillance_ends(
+      metadata$dataset_options$surveillance_end_from,
+      metadata$dataset_options$surveillance_end_to,
+      sR
+    ),
+    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {
