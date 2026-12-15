@@ -88,6 +88,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
   window holds although no counted procedure takes it (rule 72). A new problem detail explains the
   attribution by date once and then says what each warning asks the team to look at.
+- The Partner and Reference Report headers state the selected surveillance end dates, the range of
+  surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
+  shows what its caller selects and "All surveillance end dates" where its caller selects none; a
+  Reference Report bounds its dataset at both ends by its own defaults and shows the range that
+  holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
+  refuses a reversed range rather than quietly selecting no record.
 
 ### Changed
 
@@ -122,6 +128,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   texts that introduce the table say the substances are grouped by their ATC
   4th level, which the WHO classification describes as a chemical,
   pharmacological, or therapeutic subgroup.
+- The antibiotic-utilization and risk-density tables of both reports render
+  the days-of-therapy shape of the calculated datasets: the substance use rate
+  stands
+  as days of therapy per 1000 patient-days, a second common-header column set
+  gives the share of the patients given any antibiotic who received each
+  substance or group (its own "N" counting patients, and, in the Partner Report
+  alone, an outlier callout), the AWaRe column prints "Not classified" on a
+  substance its metadata give no category, and the table of risk and protective
+  factors adds the days-of-therapy rows for those substances and the Access
+  share among all days of therapy under a footnote that cites the WHO and UN
+  General Assembly targets. A stored dataset of the earlier shape renders the
+  earlier table, with its per-100 rate, its substance-days wording, and its
+  rows.
 - The nosocomial infections section of both reports opens with the counts the
   methods define, the severe infections recorded and the infants among all
   infants with at least one among them; each count's sentence agrees with it,
@@ -205,9 +224,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The German Validation Report shows problem detail 19 in English until the rewritten source is
   translated: po4a's keep threshold dropped the stale German file, and the report says so with a
   warning where it falls back.
+- `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` format the reporting-period bounds they
+  forward to data generation and the render, and the timestamps in the file names they write, with
+  the invariant culture: under a culture of the Buddhist calendar, such as th-TH, a bound reached
+  the report 543 years off and a file name was written with that calendar's year. The Reference
+  Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
+  accepts them as ISO dates whatever the session's culture.
 
 ### Fixed
 
+- The Partner Report now groups a resistance-test outlier for every category its rate
+  table shows. Through `reports-v0.3.0-alpha` it left a colistin outlier of the
+  `cor:if_3gcr&car` category ungrouped, so that row drew the generic outlier sentence
+  beside its own: the report's outlier registry named two resistance rows neoipcr's
+  table never writes and omitted that category's row.
 - The reports' titles, headings, and other sans-serif text are now set in Noto Sans, so that they
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
   default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
