@@ -103,6 +103,24 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   those rows were tested against. Where the Partner Report calculates its department data
   beside a reference, it calculates it at the reference's stored threshold, which is the one
   the benchmark's merged figures are flagged against.
+- The surgery tables of both reports are rebuilt on neoipcr's two-measure
+  surgery table: each procedure group's row, replacing the old categories,
+  gives the share of patients with at least one surgical procedure of that
+  group and the operations per patient operated on, the reference quartiles
+  beside the department's own figures in the Partner Report and the
+  reference's own in the Reference Report. "No." replaces "N", standing for
+  each measure's Counted, and every interval merges into the cell it
+  qualifies; a department that departs from the reference is called out per
+  measure, against that measure's reference. The Reference Report's surgery
+  paragraph now quotes the figures the engine records beside the table; the
+  average it gave is reworded, not removed, and stands as the operations per
+  patient operated on, while the sentence that surgical site infection rates
+  are not calculated has gone.
+  Both reports read the engine's table; a dataset without surgical
+  procedure data prints the table's no-data note. A dataset storing its
+  surgical procedure data in an older release's form prints a sentence in
+  the Partner Report saying this report cannot show it, and the table's
+  no-data note in the Reference Report.
 - The Validation Report's summary of rule 54 now names both rules that report a repeated
   substance's entries instead of that rule, one for each bound the entries' sum exceeds.
 - The Validation Report's problem detail on the missing birth weight now asks for the infant's
