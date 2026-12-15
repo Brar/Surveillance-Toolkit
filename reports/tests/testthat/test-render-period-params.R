@@ -32,26 +32,21 @@ test_that("reporting_period_params takes the ISO pair and refuses the rest, nami
                'reportingPeriodFrom" must name a date no later than "reportingPeriodTo"')
 })
 
-# One run of the Partner setup's own assignments: the helpers stand in
-# the global environment the way the render's setup leaves them, the
-# loggers as `install_render_setup` stands them, `params` carries only
-# the case's bounds, and every name the case adds goes again, as
-# `render_case` does for a table chunk. `typedParams` runs after
-# `periodParams`, as the setup builds it; its validation-file reader
-# warns without a file in reach, which the silent loggers keep out of
-# the run.
+# One run of the Partner setup's own assignments: `install_render_setup`
+# stands the common files and the string layer in the global environment
+# the way the render's setup leaves them, the silent loggers and a
+# `params` carrying only the case's bounds go on top, and every name the
+# case adds goes again, as `render_case` does for a table chunk.
+# `typedParams` runs after `periodParams`, as the setup builds it; its
+# validation-file reader warns without a file in reach, which the silent
+# loggers keep out of the run.
 setup_period_case <- function(from, to) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
-  # Sourced here, not from `helper-report-common.R`'s load-time source of
-  # `parse-args.R`: the assignment `setup_definition` evaluates runs in the
-  # global environment, whose search never reaches the helpers environment
-  # that source lands in.
-  source(file.path(report_common, "parse-args.R"))
-  source(file.path(report_common, "helpers.R"))
+  install_render_setup("Partner-Report", "none")
   for (logger in c("logDebug", "logInfo", "logWarn", "logError")) {
     assign(logger, function(...) invisible(NULL), envir = globalenv())
   }
@@ -92,10 +87,11 @@ ds_options_env <- local((function() {
   on.exit(setwd(old))
   env <- new.env(parent = parent.env(globalenv()))
   env$logDebug <- function(...) invisible(NULL)
-  # Sourced here, not from `helper-report-common.R`'s load-time source of
-  # `parse-args.R`: lookups start in this environment, whose parent is the
-  # global environment's own parent, the attached packages, so they never
-  # pass the helpers environment that source lands in.
+  # Sourced here for both the parser and the helpers: lookups start in
+  # this environment, whose parent is the global environment's own parent,
+  # the attached packages, so they never pass the global environment that
+  # `install_render_setup`'s source lands in nor the helpers environment
+  # that `helper-report-common.R`'s load-time source lands in.
   source("../common/parse-args.R", local = env)
   source("../common/helpers.R", local = env)
   env
