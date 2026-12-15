@@ -882,8 +882,7 @@ get_dataset_options <- function(
     include_country = "full",
     include_department = "pseudo",
     include_patient = "full",
-    patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                         "delivery_mode", "siblings"),
+    patient_columns = c("birth_weight", "gestational_age", "siblings"),
     include_enrollment = "full",
     include_event = "full",
     surveillance_end_from = surveillance_end_from,
@@ -1560,9 +1559,25 @@ format_dataset_resources <- function(metadata, counts, sR) {
   # Surgery fields (optional — present in Reference-Report)
   if (!is.null(counts$n_surgical_departments)) {
     result$numberOfSurgicalDepartments <- format_integer(counts$n_surgical_departments)
-    result$proportionOfSurgicalDepartments <- format_percent_value(
-      fmt_decimal(counts$n_surgical_departments / counts$n_departments * 100),
-      sR)
+    # The share of departments that operate, guarded under the same rule as
+    # the operated-patients' share below: a denominator of zero or NA turns
+    # the division into "Inf" or "NaN", which format through the percent word
+    # and pass the printability guard. An unprintable numerator or a
+    # denominator that is unprintable or zero stands the share as NA, like
+    # every other NA count.
+    result$proportionOfSurgicalDepartments <- if (
+      length(counts$n_surgical_departments) == 0L ||
+      length(counts$n_departments) == 0L) {
+      character(0)
+    } else if (opening_count_printable(counts$n_surgical_departments) &&
+      opening_count_printable(counts$n_departments) &&
+      counts$n_departments > 0) {
+      format_percent_value(
+        fmt_decimal(counts$n_surgical_departments / counts$n_departments * 100),
+        sR)
+    } else {
+      NA_character_
+    }
   }
   if (!is.null(counts$n_surgical_procedures)) {
     result$numberOfSurgicalProcedures <- format_integer(counts$n_surgical_procedures)

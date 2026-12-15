@@ -261,9 +261,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical procedure of the group and the operations per patient operated on, in place of the
   earlier single rate per 100 patients; the risk-factor methods name the 2025 edition of the
   WHO AWaRe classification.
+- Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
+  gestational age, and siblings: their render and data generation steps named the patient's id,
+  sex, and delivery mode as well, which nothing in either report reads — the engine joins the
+  patients on a key of its own. Under a validation-exception file, the import keeps the patient
+  id too, so the exception list can be matched against it.
 
 ### Fixed
 
+- The Validation Report leaves the Solutions section out when nothing stands under it:
+  some problem details cite no solution, and a report raised on nothing but those ended
+  with the Solutions heading and its lead-in over an empty section.
 - The Partner Report now groups a resistance-test outlier for every category its rate
   table shows. Through `reports-v0.3.0-alpha` it left a colistin outlier of the
   `cor:if_3gcr&car` category ungrouped, so that row drew the generic outlier sentence
@@ -273,6 +281,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
   default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
   failed the PDF/A-4 conformance the reports declare.
+- The share of departments that operate in the Reference Report's surgery section could print
+  `Inf%` or `NaN%` where the total department count was zero or missing, and a length-0 count slot
+  on either side of the division aborted the render at the glue call. The share now follows the
+  three-branch guard its sibling ratios use: a length-0 slot stands as absent, a printable pair
+  with a positive denominator prints the worded share, and every other shape prints as NA.
 
 ## [0.3.0-alpha] - 2026-10-09
 
