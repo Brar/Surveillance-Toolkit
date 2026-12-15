@@ -57,14 +57,19 @@
 # gives the class's count. The engine bins gestational age to the nearest
 # multiple of seven days while the class cuts the days at whole weeks, so
 # the bars on either edge of the range hold infants on both sides of the
-# edge: the equation closes only where no infant's age crosses an edge —
-# for weeks 24 to 27, where the edition holds no infant of 165 to 167 days
-# (inside the kept bar at 168, outside the class) and none of 193 to 195
-# days (outside the kept bars, inside the class), which holds in particular
-# when every day count is a multiple of seven — and where every bar outside
-# the kept range that the overall piece prints stands among the components:
-# bars with no row read as zero, but a bar neither named nor printed would
-# leave the sum too small.
+# edge. The equation closes only under two conditions, numbered here and
+# referred to by number wherever this file takes them up:
+#   1. No infant's age crosses an edge — for weeks 24 to 27, the edition
+#      holds no infant of 165 to 167 days (inside the kept bar at 168,
+#      outside the class) and none of 193 to 195 days (outside the kept
+#      bars, inside the class), which holds in particular when every day
+#      count is a multiple of seven.
+#   2. Every bar outside the kept range that the overall piece prints
+#      stands among the components; bars with no row read as zero, but a
+#      bar neither named nor printed would leave the sum too small.
+# The audit checks condition 2 only through the read-back against the
+# twin, and condition 1 not at all, since nothing printed reaches below
+# the bins.
 #
 # No engine test pins the class sums against the overall edition; this
 # audit, not the engine, is what checks that the two published classes and
@@ -105,11 +110,11 @@ audit_identities <- list(
            part = "frequency", keys = c(gestational_age_cat = "175")))),
   # Kind 3: the 24 to 27 weeks edition's count from the overall edition's
   # own bars — the ladder bars at or below 161 and at or above 196 days,
-  # named from 98 to 287 days. The header's kind 3 gives the condition the
-  # equation closes on, the edge bars among them: it also needs the overall
-  # piece to hold no bar outside weeks 24 to 27 beyond this list, so a
-  # piece with a bar below 98 or above 287 days does not close on it. A
-  # bar the piece holds no row for reads as the zero the engine leaves it.
+  # named from 98 to 287 days. The header's kind 3 numbers the conditions
+  # the equation closes on; this list is what condition 2 declares, so an
+  # overall piece with a bar below 98 or above 287 days does not close on
+  # it. A bar the piece holds no row for reads as the zero the engine
+  # leaves it.
   local({
     ga_outside_bar <- function(bin) {
       list(edition = "overall", table = "gestational_age_figure",
