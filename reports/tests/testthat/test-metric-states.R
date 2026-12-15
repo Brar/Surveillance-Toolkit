@@ -91,8 +91,8 @@ test_that("localize_metric_name still resolves the glossary identifiers", {
     "3gcr_label" = "3GCR",
     carbr_label = "CARBR",
     "tbl-resistance-test-rate" = list(carbr_if_3gcr = "in case of 3GCR"))
-  expect_identical(localize_metric_name("3gcr:if_3gcr", sR),
-                   "3GCR (in case of 3GCR)")
+  expect_identical(localize_metric_name("car:if_3gcr", sR),
+                   "CARBR (in case of 3GCR)")
   expect_identical(
     localize_metric_name("car:routine", sR,
                          table_name = "resistance_test_rate_table"),
@@ -137,4 +137,16 @@ test_that("the labels of an identity win over the glossary, and the category
   # Every block's Total reads as its block's, not as any other's.
   expect_identical(localize_metric_name("3gcr:total", sR, labels = labels),
                    "3GCR: Agents (total)")
+})
+
+# The days-of-therapy risk-density shape adds an `nc` factor code (substances with no
+# AWaRe category); the outlier callout resolves its identifier through
+# localize_metric_name, where `access_share` already reads its block label but
+# `nc` fell through to the raw code. NEOIPC-PERMANENT(dataset-format): a stored
+# days-of-therapy dataset carries the `nc` code.
+test_that("localize_metric_name resolves the days-of-therapy risk-density `nc` code to its Not-classified label", {
+  sR <- list(not_classified = "Not classified")
+  expect_identical(
+    localize_metric_name("nc", sR, table_name = "usage_density_rate_table"),
+    "Not classified")
 })

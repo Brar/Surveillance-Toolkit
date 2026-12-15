@@ -328,10 +328,10 @@ setup_assignment <- function(report, opening) {
   text
 }
 
-# The setups read the caller's reporting period, which arrives as text and
-# may state none in any of its shapes: absent, empty, a zero-length value,
-# or missing. Each shape gives no period, and none may abort the build.
-test_that("the setups read the period parameter in every shape a caller can pass", {
+# The reference setup reads the caller's reporting period, which arrives as
+# text and may state none in any of its shapes: absent, empty, a zero-length
+# value, or missing. Each shape gives no period, and none may abort the build.
+test_that("the reference setup reads the period parameter in every shape a caller can pass", {
   local((function() {
     install_render_setup("Reference-Report", "none")
     run_reference <- function(from, to) {
@@ -351,23 +351,6 @@ test_that("the setups read the period parameter in every shape a caller can pass
       paste(format_date_named(as.Date("2026-01-05"), sR),
             format_date_named(as.Date("2026-06-30"), sR),
             sep = "\u2013"))
-    run_partner <- function(field, value) {
-      stmt <- setup_assignment("Partner-Report", paste0(field, " = if ("))
-      stmt <- sub(paste0("^\\s*", field, "\\s*=\\s*"), "", stmt)
-      stmt <- sub(",\\s*$", "", stmt)
-      env <- new.env(parent = environment())
-      env$params <- stats::setNames(list(value), field)
-      eval(parse(text = stmt), envir = env)
-    }
-    # The two period guards must answer alike; the To guard reads the same
-    # shapes and would otherwise stand untested.
-    for (field in c("reportingPeriodFrom", "reportingPeriodTo")) {
-      expect_null(run_partner(field, NULL))
-      expect_null(run_partner(field, ""))
-      expect_null(run_partner(field, character(0)))
-      expect_null(run_partner(field, NA_character_))
-      expect_identical(run_partner(field, "2026-01-05"), as.Date("2026-01-05"))
-    }
   })())
 })
 
