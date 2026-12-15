@@ -1041,3 +1041,114 @@ test_that("the organism-resistance table merges both shares' stored intervals", 
   expect_match(text, "None recorded in 2 of 11 departments", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
+
+# The incidence, resistance-test, and secondary-BSI tables read their Q1 zero
+# notes through `q1_zero_notes()`, which silently drops the note when its
+# suffix names no column — no test of these three tables asserted the note
+# before this one. Each stands here with a row the engine marks zero, under
+# its Q1 column.
+test_that("the incidence, resistance-test, and secondary-BSI zero notes stand", {
+  local_requireNamespace_neoipcr()
+  incidence_tbl <- incidence_fixture()
+  incidence_tbl$q1[2] <- 0
+  incidence_tbl$q1_zero_note[2] <- TRUE
+  incidence_tbl$zero_departments[2] <- 6L
+  incidence_tbl$entering_departments[2] <- 12L
+  incidence_tbl$quartile_departments[2] <- 12L
+  resistance_tbl <- tibble::tibble(
+    abr = c("amp", "gen"),
+    i = c(1, 2),
+    cond = c("none", "if_3gcr"),
+    n = c(400L, 8L),
+    pooled = c(72.5, 12.5),
+    ci_lower = c(65.0, NA_real_),
+    ci_upper = c(80.1, NA_real_),
+    effective_value = c(380, 6),
+    ci_df = c(15, NA_real_),
+    no_interval = c(FALSE, TRUE),
+    sparse_data = c(FALSE, TRUE),
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(60, 0),
+    q2 = c(70, 12),
+    q3 = c(85, 20),
+    q1_ci_lower = c(50, 5),
+    q1_ci_upper = c(66, 10),
+    q2_ci_lower = c(62, 9),
+    q2_ci_upper = c(78, 18),
+    q3_ci_lower = c(72, 15),
+    q3_ci_upper = c(NA_real_, 30),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = c(TRUE, FALSE),
+    q1_zero_note = c(FALSE, TRUE),
+    zero_departments = c(0L, 3L),
+    entering_departments = c(11L, 7L),
+    quartile_departments = c(11L, 7L))
+  sec_bsi_tbl <- tibble::tibble(
+    event_type_key = c("ssi", "hap"),
+    n = c(700L, 12L),
+    pooled = c(2.5, 4.0),
+    ci_lower = c(1.2, NA_real_),
+    ci_upper = c(3.4, NA_real_),
+    effective_value = c(650, 8),
+    ci_df = c(13, NA_real_),
+    no_interval = c(FALSE, TRUE),
+    sparse_data = c(FALSE, TRUE),
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(0, 2.0),
+    q2 = c(2.0, 3.5),
+    q3 = c(3.0, 5.0),
+    q1_ci_lower = c(0.5, 1.0),
+    q1_ci_upper = c(1.5, 2.8),
+    q2_ci_lower = c(1.4, 2.6),
+    q2_ci_upper = c(2.6, 4.4),
+    q3_ci_lower = c(2.0, 4.0),
+    q3_ci_upper = c(4.1, NA_real_),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = c(FALSE, TRUE),
+    q1_zero_note = c(TRUE, FALSE),
+    zero_departments = c(5L, 0L),
+    entering_departments = c(16L, 14L),
+    quartile_departments = c(16L, 14L),
+    followup_n = c(650L, 9L),
+    total_n = c(710L, 11L),
+    followup_pooled = c(91.5, 81.8),
+    followup_q1 = c(88, 75),
+    followup_q2 = c(92, 82),
+    followup_q3 = c(96, 90))
+  cases <- list(
+    list(label = "tbl-incidence-density-rates", row = 2L,
+         note = "None recorded in 6 of 12 departments",
+         dataset = structure(
+           list(incidence_density_rate_table = incidence_tbl),
+           class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))),
+    list(label = "tbl-resistance-test-rate", row = 2L,
+         note = "None recorded in 3 of 7 departments",
+         dataset = structure(
+           list(resistance_test_rate_table = resistance_tbl),
+           class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))),
+    list(label = "tbl-secondary-bsi-rates", row = 1L,
+         note = "None recorded in 5 of 16 departments",
+         dataset = list(secondary_bsi_rate_table = sec_bsi_tbl)))
+  for (case in cases) {
+    tbl <- render_case("Reference-Report", "all", "reference_data",
+                       case$dataset, case$label)
+    q1_notes <- cell_footnotes(tbl, header_en$q1)
+    row_key <- as.character(case$row)
+    note <- if (row_key %in% names(q1_notes)) q1_notes[[row_key]] else ""
+    expect_match(note, case$note, fixed = TRUE, info = case$label)
+    expect_equal(engine_workings_shown(tbl), character(0),
+                 info = case$label)
+  }
+})

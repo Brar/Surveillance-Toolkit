@@ -289,6 +289,26 @@ test_that("the Partner device table notes the reference's sparse row short when 
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The device table's Q1 zero note stands with the intervals: the tests of
+# this table never flagged a reference row zero before this one, and
+# `q1_zero_notes()` silently drops the note when its suffix names no column.
+test_that("the Partner device table notes the reference's zero row under Q1", {
+  t <- device_join_fixture()
+  t$q1_ref[3] <- 0
+  t <- t |>
+    cbind(flag_cols(list(q1_zero_note = c(FALSE, FALSE, TRUE)), 3L,
+                    suffix = "_ref")) |>
+    cbind(tibble::tibble(zero_departments_ref = c(0L, 0L, 4L),
+                         entering_departments_ref = c(20L, 20L, 11L)))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("dev_ass_incidence_density_rate_table", t),
+                     "tbl-device-associated-incidence-density-rates")
+  q1_notes <- cell_footnotes(tbl, header_en$q1)
+  note <- if ("3" %in% names(q1_notes)) q1_notes[["3"]] else ""
+  expect_match(note, "None recorded in 4 of 11 departments", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
 # Where the table prints no interval, the share form of the reference's
 # sparse-data note takes its short wording too: the microbiological-testing
 # table's reference row reads the short positive share note here.
