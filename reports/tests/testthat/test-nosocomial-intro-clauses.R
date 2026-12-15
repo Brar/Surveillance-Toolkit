@@ -56,15 +56,11 @@ test_that("the Partner Report's nosocomial opening composes one sentence in Engl
     expect_true(show_nosocomial_opening)
     expect_true(nosocomial_opening_printable)
     expect_identical(
-      paste0("Nosocomial infections are the primary end point of the NeoIPC ",
-             "Surveillance. In your department, ",
-             nosocomial_severe_infections_clause, nosocomial_patients_clause,
+      paste0(nosocomial_severe_infections_clause, nosocomial_patients_clause,
              ".", nosocomial_reference_comparison),
-      paste0("Nosocomial infections are the primary end point of the NeoIPC ",
-             "Surveillance. In your department, 12 severe infections were ",
-             "recorded, and 7 of 20 patients had at least one. In the ",
-             "reference data, 45 severe infections were recorded, and 30 of ",
-             "12,800 patients had at least one."))
+      paste0("12 severe infections were recorded, and 7 of 20 patients had ",
+             "at least one. In the reference data, 45 severe infections were ",
+             "recorded, and 30 of 12,800 patients had at least one."))
   })())
 })
 
