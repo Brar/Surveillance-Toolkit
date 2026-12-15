@@ -256,6 +256,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Validation Report leaves the Solutions section out when nothing stands under it:
+  some problem details cite no solution, and a report raised on nothing but those ended
+  with the Solutions heading and its lead-in over an empty section.
 - The Partner Report now groups a resistance-test outlier for every category its rate
   table shows. Through `reports-v0.3.0-alpha` it left a colistin outlier of the
   `cor:if_3gcr&car` category ungrouped, so that row drew the generic outlier sentence
