@@ -248,6 +248,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the report 543 years off and a file name was written with that calendar's year. The Reference
   Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
   accepts them as ISO dates whatever the session's culture.
+- Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
+  gestational age, and siblings: their render and data generation steps named the patient's id,
+  sex, and delivery mode as well, which nothing in either report reads — the engine joins the
+  patients on a key of its own. Under a validation-exception file, the import keeps the patient
+  id too, so the exception list can be matched against it.
 
 ### Fixed
 
