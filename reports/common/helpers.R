@@ -1596,16 +1596,42 @@ format_dataset_resources <- function(metadata, counts, sR) {
   }
   if (!is.null(counts$n_surgical_patients)) {
     result$numberOfSurgicalPatients <- format_integer(counts$n_surgical_patients)
+    # The share of the dataset's patients operated on, worded like the
+    # departments' share above and guarded under the same rule as the
+    # surveillance period's ratio: a slot carrying no value leaves the share
+    # without one, while an unprintable numerator or a denominator that is
+    # unprintable or zero stands the share as NA, printed unworded like every
+    # other NA count.
+    result$proportionOfOperatedPatients <- if (length(counts$n_surgical_patients) == 0L ||
+      length(counts$n_patients) == 0L) {
+      character(0)
+    } else if (opening_count_printable(counts$n_surgical_patients) &&
+      opening_count_printable(counts$n_patients) && counts$n_patients > 0) {
+      format_percent_value(
+        fmt_decimal(counts$n_surgical_patients / counts$n_patients * 100), sR)
+    } else {
+      NA_character_
+    }
   }
   if (!is.null(counts$n_surgical_procedures) && !is.null(counts$n_surgical_patients)) {
-    result$numberOfSurgicalProceduresPerPatient <- fmt_decimal(
-      counts$n_surgical_procedures / counts$n_surgical_patients
-    )
-  }
-  if (!is.null(counts$n_surgical_site_infections)) {
-    result$numberOfSurgicalSiteInfections <- format_integer(
-      counts$n_surgical_site_infections
-    )
+    # The procedures per patient operated on, under the same rule as the
+    # surveillance period's ratio above: an operated-patient count of zero
+    # turns the division into the strings "Inf" or "NaN", which pass the
+    # lists' printability guard and print as figures. A ratio with no divisor
+    # stands as NA like every other NA count, and a slot carrying no value
+    # leaves the ratio itself without one.
+    per_procedures <- counts$n_surgical_procedures
+    per_patients <- counts$n_surgical_patients
+    result$numberOfSurgicalProceduresPerPatient <- {
+      if (length(per_procedures) == 0L || length(per_patients) == 0L) {
+        character(0)
+      } else if (opening_count_printable(per_procedures) &&
+                 opening_count_printable(per_patients) && per_patients > 0) {
+        fmt_decimal(per_procedures / per_patients)
+      } else {
+        NA_character_
+      }
+    }
   }
 
   result

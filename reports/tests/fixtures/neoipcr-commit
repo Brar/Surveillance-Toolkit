@@ -1,10 +1,14 @@
 # The neoipcr commit the antibiotic fixtures in this directory were generated
-# from. The render tests read the table as this commit builds it, which the
-# release that compatibility.yml pins does not, so the reports-test step of
-# .github/workflows/build.yml installs neoipcr from this pointer rather than
-# from a release: the tests exercise the same shape the fixtures hold and fail
-# rather than skip. Regenerating the fixtures against a newer commit —
-# reports/tests/tools/generate-antibiotic-shape-fixtures.R and
+# from. The antibiotic render tests read the table as this commit builds it,
+# which the release that compatibility.yml pins does not, so the reports-test
+# step of .github/workflows/build.yml installs neoipcr from this pointer rather
+# than from a release: the tests exercise the same shape the fixtures hold and
+# fail rather than skip. Regenerating the antibiotic fixtures against a newer
+# commit — reports/tests/tools/generate-antibiotic-shape-fixtures.R and
 # generate-antibiotic-shape-earlier-benchmark.R require the checkout at this
 # commit — and updating CI's install move together here.
+# surgery-tables.rds carries a later shape: the two-measure surgery table that
+# reports/tests/tools/generate-surgery-fixtures.R builds at the newer commit
+# that file requires. The render tests read it as data and look at no installed
+# neoipcr, so it exercises the engine only through its stored bytes.
 d3a3bde7daa199c2938db627b19343a1114b4896
