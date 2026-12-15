@@ -147,8 +147,7 @@ datasetOptions <- neoipcr::dhis2_dataset_options(
   include_hospital = "full",
   include_department = "full",
   include_patient = "full",
-  patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                       "delivery_mode", "siblings"),
+  patient_columns = c("birth_weight", "gestational_age", "siblings"),
   include_enrollment = "full",
   include_event = "full",
   include_test_data = includeTestData
