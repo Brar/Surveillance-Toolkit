@@ -146,6 +146,7 @@ test_that("the Partner Report calculates its department data at the reference's 
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Partner-Report", "all")
+  source(file.path(report_common, "parse-args.R"))
   suppressPackageStartupMessages(library(neoipcr))
   raw <- fixture_import_exposure_patients()
   assign("import_dhis2", function(...) raw, envir = globalenv())
@@ -154,6 +155,7 @@ test_that("the Partner Report calculates its department data at the reference's 
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
   params <<- modifyList(params, list(referenceDataFile = reference_file))
   setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
+  setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "reference_overridden")
   src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
