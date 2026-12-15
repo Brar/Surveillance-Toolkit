@@ -21,3 +21,11 @@
 # (fallback vs primary paired label) in their respective pairing definitions.
 Partner-Report:outlier.pairing_hap.fallback_paired_label
 Partner-Report:outlier.pairing_hap.fallback_paired_label_sc
+
+# The Reference-Report header's licence row and the attribution tables'
+# licence label are both "Licence" in English but label different tables:
+# the header composes its label through term_label, the source list pastes
+# a colon of its own. Each keeps its own key so a wording change in one
+# table cannot silently move the other.
+common:headerList.licenceLabel
+common:sourceLabels.licence
