@@ -124,6 +124,12 @@ headings:
 headerList:
   allBirthweights: "All eligible birth weights"
   allGestationalAges: "All eligible gestational ages"
+  # Translators: the value of the entry "Selected surveillance end dates"
+  # when the report bounds its dataset on no surveillance-end date, so
+  # records of every surveillance-end date are in the report: the Partner
+  # Report shows it whenever its caller selects no date, as a Reference
+  # Report always bounds its dataset at both ends, its defaults included.
+  allSurveillanceEnds: "All surveillance end dates"
   and: " and "
   averageSurveillancePeriod: Average surveillance period per patient
   # Translators:
@@ -143,6 +149,20 @@ headerList:
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records
+  # Translators: the title-table entry naming the surveillance-end dates the
+  # report was built with; the value is either an explicit span, one of the
+  # one-sided entries below, or the all-dates entry.
+  selectedSurveillanceEnds: "Selected surveillance end dates"
+  # Translators: the value of the entry "Selected surveillance end dates"
+  # with the open side left out: the earliest surveillance-end date the
+  # build kept, which is itself kept (records ending on it count). `{date}`
+  # arrives formatted already and must survive translation unchanged.
+  surveillanceEndFrom: "from {date}"
+  # Translators: the value of the entry "Selected surveillance end dates"
+  # with the open side left out: the latest surveillance-end date the build
+  # kept, which is itself kept (records ending on it count). `{date}`
+  # arrives formatted already and must survive translation unchanged.
+  surveillanceEndUpTo: "up to {date}"
   specialAnalysisHint: "This is a special analysis that"
   admissionsExceedRecordsNote: "Admissions may exceed records when a patient had more than one admission episode during the surveillance period"
   sumOfPatientDays: Sum of patient days

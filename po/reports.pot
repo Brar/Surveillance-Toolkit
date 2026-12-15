@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-14 23:45+0100\n"
+"POT-Creation-Date: 2026-12-15 09:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -289,6 +289,12 @@ msgstr ""
 msgid "All eligible gestational ages"
 msgstr ""
 
+#. type: Hash Value: headerList allSurveillanceEnds
+#: reports/common.yaml:1
+#, no-wrap
+msgid "All surveillance end dates"
+msgstr ""
+
 #. type: Hash Value: headerList and
 #: reports/common.yaml:1
 #, no-wrap
@@ -403,6 +409,12 @@ msgstr ""
 msgid "Number of patient records"
 msgstr ""
 
+#. type: Hash Value: headerList selectedSurveillanceEnds
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Selected surveillance end dates"
+msgstr ""
+
 #. type: Hash Value: headerList specialAnalysisHint
 #: reports/common.yaml:1
 #, no-wrap
@@ -413,6 +425,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Sum of patient days"
+msgstr ""
+
+#. type: Hash Value: headerList surveillanceEndFrom
+#: reports/common.yaml:1
+#, no-wrap
+msgid "from {date}"
+msgstr ""
+
+#. type: Hash Value: headerList surveillanceEndUpTo
+#: reports/common.yaml:1
+#, no-wrap
+msgid "up to {date}"
 msgstr ""
 
 #. type: Hash Value: headerList thirdPartyTermsNote
