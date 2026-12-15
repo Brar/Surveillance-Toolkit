@@ -15,8 +15,6 @@
 # must stand for an open span there rather than arrive as an empty
 # Date vector.
 
-source(file.path(report_common, "parse-args.R"), local = TRUE)
-
 test_that("reporting_period_params takes the ISO pair and refuses the rest, naming the parameter", {
   pair <- reporting_period_params(list(reportingPeriodFrom = "2024-01-15",
                                        reportingPeriodTo = "2024-06-30"))
@@ -48,6 +46,10 @@ setup_period_case <- function(from, to) {
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
+  # Sourced here, not from `helper-report-common.R`'s load-time source of
+  # `parse-args.R`: the assignment `setup_definition` evaluates runs in the
+  # global environment, whose search never reaches the helpers environment
+  # that source lands in.
   source(file.path(report_common, "parse-args.R"))
   source(file.path(report_common, "helpers.R"))
   for (logger in c("logDebug", "logInfo", "logWarn", "logError")) {
@@ -90,6 +92,10 @@ ds_options_env <- local((function() {
   on.exit(setwd(old))
   env <- new.env(parent = parent.env(globalenv()))
   env$logDebug <- function(...) invisible(NULL)
+  # Sourced here, not from `helper-report-common.R`'s load-time source of
+  # `parse-args.R`: lookups start in this environment, whose parent is the
+  # global environment's own parent, the attached packages, so they never
+  # pass the helpers environment that source lands in.
   source("../common/parse-args.R", local = env)
   source("../common/helpers.R", local = env)
   env
