@@ -268,6 +268,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   render in Greek and Cyrillic: the reports configured no sans-serif font of their own, where the
   default Latin Modern Sans printed neither script in the reports' PDFs, and the missing glyph
   failed the PDF/A-4 conformance the reports declare.
+- The share of departments that operate in the Reference Report's surgery section could print
+  `Inf%` or `NaN%` where the total department count was zero or missing, and a length-0 count slot
+  on either side of the division aborted the render at the glue call. The share now follows the
+  three-branch guard its sibling ratios use: a length-0 slot stands as absent, a printable pair
+  with a positive denominator prints the worded share, and every other shape prints as NA.
 
 ## [0.3.0-alpha] - 2026-10-09
 
