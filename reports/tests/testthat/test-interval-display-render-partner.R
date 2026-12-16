@@ -146,7 +146,6 @@ test_that("the Partner Report calculates its department data at the reference's 
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Partner-Report", "all")
-  source(file.path(report_common, "parse-args.R"))
   suppressPackageStartupMessages(library(neoipcr))
   raw <- fixture_import_exposure_patients()
   assign("import_dhis2", function(...) raw, envir = globalenv())
