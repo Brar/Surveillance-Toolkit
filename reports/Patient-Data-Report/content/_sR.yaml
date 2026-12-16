@@ -34,9 +34,9 @@ field:
   infection_type: "Infection type"
   pathogen_name: "Pathogen"
   patient_id: "Patient ID"
-  procedure_category: "Category"
   procedure_code: "Procedure code (ICHI)"
   procedure_date: "Procedure date"
+  procedure_group: "Procedure group"
   resistance: "Resistance"
   sex: "Sex"
   source: "Source"
@@ -59,6 +59,17 @@ pathogen_source:
   upper_and_lower_respiratory_tract: "Upper and lower respiratory tract"
   upper_respiratory_tract: "Upper respiratory tract"
 patient_not_found: "No patient with ID '{patient_id}' was found in department '{department_code}'."
+# The label a procedure's row shows when its codes place it in none of the
+# body-site groups, are no surgical procedure, or were never recorded. A
+# procedure normally shows one of the procedure_groups labels instead.
+# Translators: these stand in the Surgical Procedures table of one patient's
+# own data (GDPR Art. 15). "no_group" is a surgical code that belongs to no
+# body-site group; "not_surgery" is a code that records no surgical procedure;
+# "no_code" is a procedure for which no ICHI code was recorded.
+procedure_group:
+  no_code: "No procedure code"
+  no_group: "No procedure group"
+  not_surgery: "Not a surgical procedure"
 section:
   audit_trail: "Audit Trail"
   demographics: "Patient Demographics"
