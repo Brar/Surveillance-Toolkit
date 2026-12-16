@@ -273,6 +273,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   on either side of the division aborted the render at the glue call. The share now follows the
   three-branch guard its sibling ratios use: a length-0 slot stands as absent, a printable pair
   with a positive denominator prints the worded share, and every other shape prints as NA.
+- A standing count behind a report's ratio or share that is not a number — a date, a factor, a
+  list, or a text count — no longer stops the render or prints a stray figure. Such a count in a
+  division or a zero comparison aborted the render, or turned the figure into `NA`, wherever it
+  reached one. The arithmetic guards now read the raw count for one number before dividing, so a
+  count that is not one leaves that figure out as a missing count does; the introduction lists,
+  which compare the printed figures as text rather than divide them, keep reading a formatted
+  figure.
 
 ## [0.3.0-alpha] - 2026-10-09
 
