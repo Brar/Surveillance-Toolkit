@@ -36,6 +36,7 @@ install_render_setup <- function(report, ci) {
   suppressMessages(library(gt))
   old <- setwd(report_path(report))
   on.exit(setwd(old))
+  source("../common/parse-args.R")
   source("../common/helpers.R")
   source("../common/logging.R")
   source("../common/infectious-agent-rows.R")
