@@ -59,6 +59,26 @@ test_that("the state query helpers report the outliers", {
   expect_false(has_outliers(empty))
 })
 
+test_that("a zero against a reference whose Q1 is itself 0 stands within the range", {
+  # A rare measure: the engine gives 0 for every row a department did not
+  # record, and a rare row's reference Q1 is 0 too. A figure is below the
+  # reference range only where it falls below Q1, so a 0 against a Q1 of 0
+  # stands within the range; the contrast row, the same 0 against a Q1 of 8,
+  # keeps the zero state the main fixture pins.
+  tbl <- tibble::tribble(
+    ~node_id, ~group, ~pooled_own, ~pooled_ref, ~ci_lower_ref, ~ci_upper_ref,
+    ~ci_lower_own, ~ci_upper_own, ~q1_ref, ~q2_ref, ~q3_ref,
+    # Q1 is 0, the other quartiles stand
+    "z1", "Z1", 0.0, 10, 8, 12, NA_real_, NA_real_, 0, 5, 8,
+    # all three quartiles 0
+    "z2", "Z2", 0.0, 10, 8, 12, NA_real_, NA_real_, 0, 0, 0,
+    # the same 0 against a Q1 above 0 stays a zero
+    "z3", "Z3", 0.0, 10, 8, 12, NA_real_, NA_real_, 8, 10, 12)
+  states <- classify_metrics(tbl)
+  expect_identical(as.character(states), c("q1_to_q2", "q1_to_q2", "zero"))
+  expect_setequal(get_outliers_below(states), "z3")
+})
+
 test_that("a wrong identifier length aborts under its own class", {
   conds <- expect_condition(
     classify_metrics(make_benchmark_fixture(), identifiers = c("a", "b")),
@@ -91,8 +111,8 @@ test_that("localize_metric_name still resolves the glossary identifiers", {
     "3gcr_label" = "3GCR",
     carbr_label = "CARBR",
     "tbl-resistance-test-rate" = list(carbr_if_3gcr = "in case of 3GCR"))
-  expect_identical(localize_metric_name("3gcr:if_3gcr", sR),
-                   "3GCR (in case of 3GCR)")
+  expect_identical(localize_metric_name("car:if_3gcr", sR),
+                   "CARBR (in case of 3GCR)")
   expect_identical(
     localize_metric_name("car:routine", sR,
                          table_name = "resistance_test_rate_table"),
@@ -137,4 +157,16 @@ test_that("the labels of an identity win over the glossary, and the category
   # Every block's Total reads as its block's, not as any other's.
   expect_identical(localize_metric_name("3gcr:total", sR, labels = labels),
                    "3GCR: Agents (total)")
+})
+
+# The days-of-therapy risk-density shape adds an `nc` factor code (substances with no
+# AWaRe category); the outlier callout resolves its identifier through
+# localize_metric_name, where `access_share` already reads its block label but
+# `nc` fell through to the raw code. NEOIPC-PERMANENT(dataset-format): a stored
+# days-of-therapy dataset carries the `nc` code.
+test_that("localize_metric_name resolves the days-of-therapy risk-density `nc` code to its Not-classified label", {
+  sR <- list(not_classified = "Not classified")
+  expect_identical(
+    localize_metric_name("nc", sR, table_name = "usage_density_rate_table"),
+    "Not classified")
 })

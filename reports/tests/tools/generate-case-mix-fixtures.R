@@ -50,13 +50,14 @@ if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
                      "reports/tests/fixtures/neoipcr-commit."))
 }
 
-# The pointer file is the one name of the commit the fixtures stand at: a
-# regeneration that moves it moves the checkout this generator must read along
-# with the fixtures it writes.
+# The commit these fixtures' case-mix figures stand at, named here alone:
+# reports/tests/fixtures/neoipcr-commit names the commit CI installs, which
+# predates the reference figures storing no counts, so this generator cannot
+# require that pointer; a regeneration moves this constant along with the
+# fixtures it writes.
+case_mix_engine_commit <- "0349e55626f31fc8b0b055e9b0b84c1f3dfddce8"
 source(file.path(tool_dir, "fixture-commit-check.R"))
-require_fixture_commit(neoipcr_src,
-                       file.path(test_dir, "fixtures", "neoipcr-commit"),
-                       "reports/tests/fixtures")
+require_fixture_commit(neoipcr_src, commit = case_mix_engine_commit)
 
 # The working directory stays inside the checkout until the process ends, as
 # pkgload resolves the package's paths against it. The load carries the

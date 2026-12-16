@@ -1,8 +1,19 @@
-# The neoipcr commit the case-mix figure fixtures in this directory stand at:
-# the commit whose reference case-mix figures store no counts, store their
-# curve only over the span whose tails publish, and place a gestational-age
-# record at the middle of its completed week.
-# reports/tests/tools/generate-case-mix-fixtures.R requires a clean checkout of
-# exactly this commit, so a regeneration cannot drift from the shape the
-# fixtures hold.
-0349e55626f31fc8b0b055e9b0b84c1f3dfddce8
+# The neoipcr commit the antibiotic fixtures in this directory were generated
+# from. The antibiotic render tests read the table as this commit builds it,
+# which the release that compatibility.yml pins does not, so the reports-test
+# step of .github/workflows/build.yml installs neoipcr from this pointer rather
+# than from a release: the tests exercise the same shape the fixtures hold and
+# fail rather than skip. Regenerating the antibiotic fixtures against a newer
+# commit — reports/tests/tools/generate-antibiotic-shape-fixtures.R and
+# generate-antibiotic-shape-earlier-benchmark.R require the checkout at this
+# commit — and updating CI's install move together here.
+# surgery-tables.rds carries a later shape: the two-measure surgery table that
+# reports/tests/tools/generate-surgery-fixtures.R builds at the newer commit
+# that file requires. The render tests read it as data and look at no installed
+# neoipcr, so it exercises the engine only through its stored bytes.
+# case-mix-figures.rds carries a later shape again: the case-mix figures that
+# reports/tests/tools/generate-case-mix-fixtures.R builds at the newer commit
+# on neoipcr's main that file names alone, whose reference figures store no
+# counts and keep a curve only where their tails publish. Its render tests
+# read the stored figures as data too.
+d3a3bde7daa199c2938db627b19343a1114b4896
