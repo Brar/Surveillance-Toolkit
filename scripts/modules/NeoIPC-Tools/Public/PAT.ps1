@@ -275,8 +275,23 @@ function Remove-DHIS2PersonalAccessToken {
                 continue
             }
             $reason = [System.Management.Automation.ShouldProcessReason]::None
-            if (-not $PSCmdlet.ShouldProcess("Deleting the personal access token '$currentId' on $target.",
-                    "Delete the personal access token '$currentId' on ${target}?", 'Delete personal access token', [ref]$reason)) {
+            # A PowerShell that cannot ask fails the question with an error that ends only this statement, letting the
+            # delete below run; Stop carries that error to the catch, which ends the cmdlet before any delete. Stop sits on
+            # the question alone, so a bad id still gets its own error and the loop goes on past it.
+            $confirmed = $false
+            $savedPreference = $ErrorActionPreference
+            $ErrorActionPreference = 'Stop'
+            try {
+                $confirmed = $PSCmdlet.ShouldProcess("Deleting the personal access token '$currentId' on $target.",
+                    "Delete the personal access token '$currentId' on ${target}?", 'Delete personal access token', [ref]$reason)
+            }
+            catch {
+                $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                    [System.InvalidOperationException]::new("PowerShell could not ask before deleting the personal access token '$currentId' on $target, so nothing was deleted: give -Confirm:`$false to delete without asking.", $_.Exception),
+                    'NeoIPCConfirmationUnavailable', [System.Management.Automation.ErrorCategory]::InvalidOperation, $currentId))
+            }
+            finally { $ErrorActionPreference = $savedPreference }
+            if (-not $confirmed) {
                 New-Outcome $currentId $(if ($reason -eq [System.Management.Automation.ShouldProcessReason]::WhatIf) { 'WouldDelete' } else { 'Declined' })
                 continue
             }

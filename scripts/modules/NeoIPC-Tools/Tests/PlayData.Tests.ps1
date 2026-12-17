@@ -9,8 +9,9 @@
     and directory reader are exercised with hand-built code maps and temporary CSVs, so the suite needs no
     DHIS2 instance.
 
-    Two functions are deliberately out of scope here because they call the API — the live import and the
-    code-map fetch. Those are covered by the workspace integration seed instead.
+    The live import and the code-map fetch are driven offline as well — the mocked-POST cases through Pester mocks of
+    the HTTP helpers, the cannot-ask runspaces through fakes installed in the runspace's own module scope, where a Pester
+    mock does not reach. No DHIS2 instance is reached.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/PlayData.Tests.ps1
@@ -395,6 +396,221 @@ InModuleScope 'NeoIPC-Tools' {
                     Should -Throw "*did not return a 'events' list*"
                 Should -Invoke Invoke-NeoIPCDhis2Post -Times 0 -Exactly
             }
+        }
+    }
+
+    Describe 'Import-NeoIPCPlayData when PowerShell cannot ask' {
+        BeforeAll {
+            # A runspace of the scripted host, whose UI fails a question that has no answer left, as a PowerShell started
+            # with -NonInteractive fails it. Pester's mocks reach no other runspace, so the HTTP boundary is faked by hand
+            # in the module's scope; a real commit made without -Confirm:$false asks, and the failed question must not
+            # reach the tracker POST.
+            . (Join-Path $PSScriptRoot 'ScriptedHost.ps1')
+            $script:PDHost = [NeoIPCTests.ScriptedHost]::new()
+            $script:PDRunspace = [runspacefactory]::CreateRunspace($script:PDHost)
+            $script:PDRunspace.Open()
+            $setup = [powershell]::Create()
+            try {
+                $setup.Runspace = $script:PDRunspace
+                $manifest = Join-Path (Get-Module NeoIPC-Tools).ModuleBase 'NeoIPC-Tools.psd1'
+                [void]$setup.AddScript(@"
+Import-Module '$($manifest.Replace("'", "''"))' -Force
+function global:Invoke-RestMethod { throw 'A test reached the network.' }
+function global:Invoke-WebRequest { throw 'A test reached the network.' }
+`$global:PlayPosts = [System.Collections.Generic.List[string]]::new()
+& (Get-Module NeoIPC-Tools) {
+    function script:Invoke-NeoIPCDhis2Get {
+        [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
+        param([Parameter(Mandatory)]`$Auth, [Parameter(Mandatory)]`$Path, [string]`$Scheme, [string]`$Hostname, [Nullable[int]]`$Port, [string[]]`$Fields, [string[]]`$Filter, [hashtable]`$QueryParameters, [switch]`$AsHashtable, [Nullable[int]]`$PageSize)
+        if (`$Path -eq 'api/system/info') { return @{ version = '2.41.10' } }
+        if (`$Path -eq 'api/tracker/events') { return @{ events = @() } }
+        return @{}
+    }
+    function script:Invoke-NeoIPCDhis2Post {
+        [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
+        param(`$Auth, [string]`$Scheme, [string]`$Hostname, [Nullable[int]]`$Port, `$Path, `$Body, `$QueryParameters)
+        `$global:PlayPosts.Add(`$Path)
+        [pscustomobject]@{ StatusCode = 200; Body = [pscustomobject]@{ status = 'OK'; response = [pscustomobject]@{ status = 'OK'; stats = [pscustomobject]@{ created = 1; updated = 0; deleted = 0; ignored = 0; total = 1 }; validationReport = [pscustomobject]@{ errorReports = @(); warningReports = @() } } } }
+    }
+}
+"@)
+                [void]$setup.Invoke()
+                if ($setup.Streams.Error.Count -gt 0) { throw "Preparing the scripted runspace failed: $($setup.Streams.Error[0])" }
+            }
+            finally { $setup.Dispose() }
+
+            # Runs the import in the scripted runspace as a console runs a line with no try above it, sending the given
+            # answers and common parameters, and returns its records, the errors (written or thrown out), the prompts,
+            # and the tracker POSTs sent. -Path selects the missing-file case; -Payload otherwise carries the package.
+            $script:pdImport = {
+                param([string[]]$Answers = @(), [hashtable]$Extra = @{}, [string]$Path = '',
+                      [string]$Payload = '{"trackedEntities":[{"orgUnit":"ouAAAAAAAA1","enrollments":[]}]}')
+                $ui = $script:PDHost.ScriptedUI
+                $ui.Answers.Clear(); $ui.Prompts.Clear(); $ui.Inputs.Clear()
+                foreach ($a in $Answers) { $ui.Answers.Enqueue($a) }
+                $sp = $script:PDRunspace.SessionStateProxy
+                $sp.GetVariable('PlayPosts').Clear()
+                $sp.SetVariable('PdPayload', $Payload); $sp.SetVariable('PdPath', $Path); $sp.SetVariable('PdExtra', $Extra)
+                $ps = [powershell]::Create()
+                try {
+                    $ps.Runspace = $script:PDRunspace
+                    [void]$ps.AddScript(@'
+$params = @{ Auth = @{ AuthType = 'Token'; Token = 'd2pat_TESTtoken' }; Hostname = 'dhis2.example.org'; SkipRuleEngine = $false }
+if ($PdPath) { $params.Path = $PdPath } else { $params.Json = $PdPayload }
+foreach ($k in $PdExtra.Keys) { $params[$k] = $PdExtra[$k] }
+Import-NeoIPCPlayData @params
+'@)
+                    $thrown = $null
+                    $output = try { @($ps.Invoke()) } catch { $thrown = $_; @() }
+                    $errorRecords = @($ps.Streams.Error)
+                    if ($thrown) { $errorRecords += $thrown }
+                    [pscustomobject]@{
+                        Records = @($output)
+                        Errors  = @($errorRecords | ForEach-Object { $_.Exception.Message } | Select-Object -Unique)
+                        Ids     = @($errorRecords | ForEach-Object { $_.FullyQualifiedErrorId } | Where-Object { $_ } | Select-Object -Unique)
+                        Prompts = @($ui.Prompts)
+                        Posts   = @($script:PDRunspace.SessionStateProxy.GetVariable('PlayPosts'))
+                    }
+                }
+                finally { $ps.Dispose() }
+            }
+        }
+        AfterAll { if ($script:PDRunspace) { $script:PDRunspace.Dispose() } }
+
+        It 'posts nothing and ends at one clean error where nobody can answer the question' {
+            $run = & $script:pdImport
+
+            $run.Posts.Count | Should -Be 0
+            $run.Records.Count | Should -Be 0
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
+        }
+
+        It 'posts nothing and ends at one clean error, although the caller passes -ErrorAction SilentlyContinue' {
+            $run = & $script:pdImport -Extra @{ ErrorAction = 'SilentlyContinue' }
+
+            $run.Posts.Count | Should -Be 0
+            $run.Records.Count | Should -Be 0
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+        }
+
+        It 'asks its one question and posts when the answer is Yes' {
+            $run = & $script:pdImport -Answers 'Yes'
+
+            $run.Posts | Should -Be @('api/tracker')
+            $run.Records.Count | Should -Be 1
+        }
+
+        It 'ends at a missing package file with an error, although the caller passes -ErrorAction SilentlyContinue' {
+            # The runspace runs the line with no try above it, so a plain throw under SilentlyContinue is dropped and the
+            # import reads on into an empty OK result. A missing package file must end the call with its error first.
+            $missing = Join-Path $TestDrive 'no-such-play-payload.json'
+            $run = & $script:pdImport -Path $missing -Extra @{ Confirm = $false; ErrorAction = 'SilentlyContinue' }
+
+            $run.Records.Count | Should -Be 0
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCPlayDataPayloadNotFound*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*not found*' }).Count | Should -Be 1
+        }
+    }
+
+    Describe 'Export-NeoIPCPlayDataCsv when PowerShell cannot ask' {
+        BeforeAll {
+            # A runspace of the scripted host, whose UI fails a question that has no answer left. Pester's mocks reach no
+            # other runspace, so the code-map fetch, the one step that reads the instance, is faked by hand in the module's
+            # scope; the CSV writes below are real filesystem writes the caller observes on disk. -Confirm forces the ask
+            # even at this command's Medium confirm impact, so a failed question must not reach the writes.
+            . (Join-Path $PSScriptRoot 'ScriptedHost.ps1')
+            $script:PDHost2 = [NeoIPCTests.ScriptedHost]::new()
+            $script:PDRunspace2 = [runspacefactory]::CreateRunspace($script:PDHost2)
+            $script:PDRunspace2.Open()
+            $setup = [powershell]::Create()
+            try {
+                $setup.Runspace = $script:PDRunspace2
+                $manifest = Join-Path (Get-Module NeoIPC-Tools).ModuleBase 'NeoIPC-Tools.psd1'
+                [void]$setup.AddScript(@"
+Import-Module '$($manifest.Replace("'", "''"))' -Force
+function global:Invoke-RestMethod { throw 'A test reached the network.' }
+function global:Invoke-WebRequest { throw 'A test reached the network.' }
+& (Get-Module NeoIPC-Tools) {
+    function script:Get-NeoIPCPlayDataCodeMap {
+        [CmdletBinding()]
+        param(`$Auth, [string]`$Scheme, [string]`$Hostname, [Nullable[int]]`$Port, [string[]]`$OrgUnitId)
+        @{
+            ProgramId = 'progAAAAAA1'; TrackedEntityType = 'tetAAAAAAA1'
+            TeaCodeToId = @{ NEOIPC_PATIENT_ID = 'teaPIDAAAA1' }; TeaIdToCode = @{ teaPIDAAAA1 = 'NEOIPC_PATIENT_ID' }
+            DeCodeToId = @{}; DeIdToCode = @{}
+            StageKeyToId = @{}; StageIdToKey = @{}
+            OrgUnitCodeToId = @{ AT_TEST_TEST = 'ouATAAAAAA1' }; OrgUnitIdToCode = @{ ouATAAAAAA1 = 'AT_TEST_TEST' }
+        }
+    }
+}
+"@)
+                [void]$setup.Invoke()
+                if ($setup.Streams.Error.Count -gt 0) { throw "Preparing the scripted runspace failed: $($setup.Streams.Error[0])" }
+            }
+            finally { $setup.Dispose() }
+
+            $script:pdExport = {
+                param([string[]]$Answers = @(), [hashtable]$Extra = @(), [string]$OutDir)
+                $ui = $script:PDHost2.ScriptedUI
+                $ui.Answers.Clear(); $ui.Prompts.Clear(); $ui.Inputs.Clear()
+                foreach ($a in $Answers) { $ui.Answers.Enqueue($a) }
+                $sp = $script:PDRunspace2.SessionStateProxy
+                $sp.SetVariable('PdOutDir', $OutDir); $sp.SetVariable('PdExtra', $Extra)
+                $sp.SetVariable('PdPayload', '{"trackedEntities":[{"orgUnit":"ouATAAAAAA1","attributes":[{"attribute":"teaPIDAAAA1","value":"DEMO-0001"}],"enrollments":[]}]}')
+                $ps = [powershell]::Create()
+                try {
+                    $ps.Runspace = $script:PDRunspace2
+                    [void]$ps.AddScript(@'
+$params = @{ Auth = @{ AuthType = 'Token'; Token = 'd2pat_TESTtoken' }; Hostname = 'dhis2.example.org'; OutputDirectory = $PdOutDir; InputJson = @($PdPayload) }
+foreach ($k in $PdExtra.Keys) { $params[$k] = $PdExtra[$k] }
+Export-NeoIPCPlayDataCsv @params
+'@)
+                    $thrown = $null
+                    $null = try { @($ps.Invoke()) } catch { $thrown = $_ }
+                    $errorRecords = @($ps.Streams.Error)
+                    if ($thrown) { $errorRecords += $thrown }
+                    [pscustomobject]@{
+                        Errors  = @($errorRecords | ForEach-Object { $_.Exception.Message } | Select-Object -Unique)
+                        Ids     = @($errorRecords | ForEach-Object { $_.FullyQualifiedErrorId } | Where-Object { $_ } | Select-Object -Unique)
+                        Prompts = @($ui.Prompts)
+                    }
+                }
+                finally { $ps.Dispose() }
+            }
+        }
+        AfterAll { if ($script:PDRunspace2) { $script:PDRunspace2.Dispose() } }
+
+        It 'writes no CSV where nobody can answer the question' {
+            $out = Join-Path $TestDrive 'pd-export-cannot-ask'
+            $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true }
+
+            Test-Path $out | Should -BeFalse
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
+        }
+
+        It 'writes no CSV, although the caller passes -ErrorAction SilentlyContinue' {
+            $out = Join-Path $TestDrive 'pd-export-cannot-ask-silent'
+            $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true; ErrorAction = 'SilentlyContinue' }
+
+            Test-Path $out | Should -BeFalse
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
+        }
+
+        It 'writes the CSVs when the answer is Yes' {
+            # -Confirm raises this command's confirm impact to always-ask, and that reaches the directory New-Item below,
+            # so a Yes must answer both the command's own question and the directory's before any CSV is written.
+            $out = Join-Path $TestDrive 'pd-export-yes'
+            $null = & $script:pdExport -OutDir $out -Answers @('Yes', 'Yes') -Extra @{ Confirm = $true }
+
+            Test-Path (Join-Path $out 'trackedEntities.csv') | Should -BeTrue
+            Test-Path (Join-Path $out 'eventDataValues.csv') | Should -BeTrue
         }
     }
 }

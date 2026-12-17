@@ -151,7 +151,13 @@ function Import-NeoIPCPlayData {
     try { $Hostname = Resolve-NeoIPCDhis2Hostname -Hostname $Hostname }
     catch { $PSCmdlet.ThrowTerminatingError($_) }
     if ($PSCmdlet.ParameterSetName -eq 'Path') {
-        if (-not (Test-Path -LiteralPath $Path)) { throw "Play-data payload not found: '$Path'." }
+        if (-not (Test-Path -LiteralPath $Path)) {
+            # A terminating error, not a throw: a caller that runs this under -ErrorAction SilentlyContinue with no try
+            # above drops a plain throw and reads on into an empty OK import. The missing payload must end the call first.
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.IO.FileNotFoundException]::new("Play-data payload not found: '$Path'."),
+                'NeoIPCPlayDataPayloadNotFound', 'ObjectNotFound', $Path))
+        }
         $payload = [System.IO.File]::ReadAllText($Path)
     }
     else { $payload = $Json }
@@ -190,7 +196,22 @@ function Import-NeoIPCPlayData {
     $target = "${Scheme}://${Hostname}${portSuffix}/api/tracker"
     $action = if ($DryRun) { 'Validate play-data import (dry-run)' } else { "Import play data ($ImportStrategy)" }
     if ($DryRun -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
-    if (-not $PSCmdlet.ShouldProcess($target, $action)) { return }
+    # Ask under Stop so a host that cannot present the question — one run with -NonInteractive or with its input closed,
+    # as CI or a scheduled task often is — raises the failure here instead of an unanswered question falling through to
+    # the tracker POST below. -WhatIf and a No answer return $false and write nothing; -Confirm:$false answers Yes and writes.
+    $confirmed = $true
+    $confirmPreferenceWas = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Stop'
+        $confirmed = $PSCmdlet.ShouldProcess($target, $action)
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new("PowerShell could not ask before $action on $target, so nothing was written: give -Confirm:`$false to write without asking.", $_.Exception),
+            'NeoIPCConfirmationUnavailable', 'InvalidOperation', $target))
+    }
+    finally { $ErrorActionPreference = $confirmPreferenceWas }
+    if (-not $confirmed) { return }
 
     # Import each org unit's tracked entities in its OWN POST. DHIS2's WITHIN-PAYLOAD uniqueness check groups a
     # unique attribute's values by (attribute, value) IGNORING org-unit scope (verified at source against
@@ -401,7 +422,22 @@ function Export-NeoIPCPlayDataCsv {
 
     $rows = ConvertTo-NeoIPCPlayDataRow -Payload $payloads -Maps $maps
 
-    if (-not $PSCmdlet.ShouldProcess($OutputDirectory, "Write play-data CSVs ($($rows.TrackedEntities.Count) tracked entities)")) { return }
+    $csvAction = "Write play-data CSVs ($($rows.TrackedEntities.Count) tracked entities)"
+    # Ask under Stop so a host that cannot present the question raises one clean terminating failure here rather than an
+    # unanswered question falling through to the directory and CSV writes below.
+    $confirmed = $true
+    $confirmPreferenceWas = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Stop'
+        $confirmed = $PSCmdlet.ShouldProcess($OutputDirectory, $csvAction)
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new("PowerShell could not ask before $csvAction on $OutputDirectory, so nothing was written: give -Confirm:`$false to write without asking.", $_.Exception),
+            'NeoIPCConfirmationUnavailable', 'InvalidOperation', $OutputDirectory))
+    }
+    finally { $ErrorActionPreference = $confirmPreferenceWas }
+    if (-not $confirmed) { return }
     if (-not (Test-Path -LiteralPath $OutputDirectory)) { $null = New-Item -ItemType Directory -Path $OutputDirectory -Force }
 
     # Deterministic ORDINAL order so a re-freeze diffs byte-identically on any machine (README: by id, then

@@ -726,7 +726,13 @@ function Import-NeoIPCMetadata {
     try { $Hostname = Resolve-NeoIPCDhis2Hostname -Hostname $Hostname }
     catch { $PSCmdlet.ThrowTerminatingError($_) }
     if ($PSCmdlet.ParameterSetName -eq 'Path') {
-        if (-not (Test-Path -LiteralPath $Path)) { throw "Metadata package not found: '$Path'." }
+        if (-not (Test-Path -LiteralPath $Path)) {
+            # A terminating error, not a throw: a caller that runs this under -ErrorAction SilentlyContinue with no try
+            # above drops a plain throw and reads on, posting an empty body. The missing package must end the call first.
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.IO.FileNotFoundException]::new("Metadata package not found: '$Path'."),
+                'NeoIPCMetadataPackageNotFound', 'ObjectNotFound', $Path))
+        }
         $payload = [System.IO.File]::ReadAllText($Path)
     }
     else { $payload = $Json }
@@ -754,7 +760,22 @@ function Import-NeoIPCMetadata {
     # (ConfirmImpact=High). A -DryRun only validates (importMode=VALIDATE) and changes nothing server-side, so it
     # shouldn't nag — drop its confirmation unless the caller asked for one explicitly. -WhatIf still applies.
     if ($DryRun -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
-    if (-not $PSCmdlet.ShouldProcess($target, $action)) { return }
+    # Ask under Stop so a host that cannot present the question — one run with -NonInteractive or with its input closed,
+    # as CI or a scheduled task often is — raises the failure here instead of an unanswered question falling through to
+    # the POST below. -WhatIf and a No answer return $false and write nothing; -Confirm:$false answers Yes and writes.
+    $confirmed = $true
+    $confirmPreferenceWas = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Stop'
+        $confirmed = $PSCmdlet.ShouldProcess($target, $action)
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new("PowerShell could not ask before $action on $target, so nothing was written: give -Confirm:`$false to write without asking.", $_.Exception),
+            'NeoIPCConfirmationUnavailable', 'InvalidOperation', $target))
+    }
+    finally { $ErrorActionPreference = $confirmPreferenceWas }
+    if (-not $confirmed) { return }
 
     # Own confirmation done above; suppress the inner helper's ShouldProcess.
     $response = Invoke-NeoIPCDhis2Post @postArgs -Confirm:$false

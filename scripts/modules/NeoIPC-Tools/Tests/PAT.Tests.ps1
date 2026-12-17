@@ -484,6 +484,27 @@ function global:Invoke-RestMethod { throw 'A test made an HTTP call.' }
                     @($run.Errors).Count | Should -Be 1
                     $run.Errors[0].Exception.Message | Should -BeExactly '-Token holds neither a DHIS2 personal access token nor the path of an existing file.'
                 }
+                It 'deletes nothing and ends at one clean error where nobody can answer and -Confirm:$false was not given' {
+                    # With no answer queued the scripted host fails the question, as a PowerShell started with
+                    # -NonInteractive fails it; the abandoned confirmation must not fall through to the delete.
+                    $run = Invoke-Scripted -NoTry -Variables @{ Auth = $script:AliceUsesOwnToken } `
+                        -Command "Remove-DHIS2PersonalAccessToken -Id 'TokAlice001', 'TokAlice002' -Auth `$Auth -Hostname '$($script:Host1)'"
+                    @(Get-FakeRequest 'DELETE').Count | Should -Be 0
+                    Get-DeletedId | Should -BeNullOrEmpty
+                    $run.Output | Should -BeNullOrEmpty
+                    @($run.Errors).Count | Should -Be 1
+                    $run.Errors[0].FullyQualifiedErrorId | Should -BeLike 'NeoIPCConfirmationUnavailable*'
+                    $run.Errors[0].Exception.Message | Should -BeLike '*could not ask before deleting the personal access token*give -Confirm:$false*'
+                }
+                It 'ends at one clean error where nobody can answer, although the caller passes -ErrorAction SilentlyContinue' {
+                    $run = Invoke-Scripted -NoTry -Variables @{ Auth = $script:AliceUsesOwnToken } `
+                        -Command "Remove-DHIS2PersonalAccessToken -Id 'TokAlice001', 'TokAlice002' -Auth `$Auth -Hostname '$($script:Host1)' -ErrorAction SilentlyContinue"
+                    @(Get-FakeRequest 'DELETE').Count | Should -Be 0
+                    Get-DeletedId | Should -BeNullOrEmpty
+                    $run.Output | Should -BeNullOrEmpty
+                    @($run.Errors).Count | Should -Be 1
+                    $run.Errors[0].Exception.Message | Should -BeLike '*could not ask before deleting the personal access token*give -Confirm:$false*'
+                }
             }
         }
 
