@@ -1391,7 +1391,8 @@ Describe 'The detectors find what they forbid' {
         # no way past (with it gone the next error still halts), and a `$append(error = ...)` or
         # `$append(<hook table>)`, which merges into the slot so a function hook becomes a list that can
         # no longer be applied. What the gate cannot read is a hook
-        # write behind `eval(parse(...))` or an untraceable alias: that route removes the guard and is
+        # write behind `eval(parse(...))`, a hook table bound as a function's default, or a computed or
+        # numeric index: that route removes the guard and is
         # caught nowhere, so the gate flags every hook write it can read. Each flagged route carries a
         # negative — merge (it returns a merged list without reassigning the hook store, so the guard's
         # hook stands), a write to another hook, the report's own render helper, a delete
@@ -1705,8 +1706,9 @@ Describe 'The detectors find what they forbid' {
         # Each is a way past the guard and must be flagged; the same route writing another hook
         # (`c$set(chunk = ...)`, `with(knit_hooks, set(chunk = ...))`) leaves the guard and is not
         # flagged, and neither is a method bound through a computed index (`m <- kh[[idx]]`) whose
-        # name the reader cannot resolve. A hook table bound as a function default, and a later
-        # `a <- b` copying an alias, are routes the reader header names as uncaught and so are absent here.
+        # name the reader cannot resolve. A hook table bound as a function default is a route the
+        # reader header names as uncaught and so is absent here; the `a <- b` copying an alias is read
+        # and covered by the stored-setter tests.
         $dir = Join-Path $TestDrive 'hook-reader-extra-forms'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -1771,6 +1773,229 @@ Describe 'The detectors find what they forbid' {
             'Doc.qmd:23',  # a$set(error = ...) where a and b are both bound by a <- b <- knit_hooks
             'Doc.qmd:37'   # s(error = ...) where s is bound to knitr::knit_hooks[["set"]] through the [[ index
         ) -Because 'each [[ / parenthesized / with / chained-binding route that reinstalls or removes the error hook is flagged, including a method bound to a name through a literal-string [[ index; the same route writing another hook (c$set(chunk = ...), with(knit_hooks, set(chunk = ...))) or a method bound through a computed index the reader cannot resolve (m <- kh[[idx]]) leaves the guard and is not flagged'
+    }
+
+    It 'flags the halt-discard set reached through a copied alias, a stored setter, and rlang:::exec' {
+        # Each name that reaches the store survives its binding because both of knitr's tables are
+        # closures over one environment. The reader follows the header's stored-setter routes on the
+        # option side, by the header's numbers: route 1, the stored setter handed to `do.call` or to
+        # `rlang::exec` or `rlang:::exec` under its bound name, makes the setting as surely as the
+        # bare call; route 2, a name bound to a `$set` method reached on a bound name
+        # (`oc <- k$set`), is called; route 3, a name bound to the table by a later plain binding
+        # (`kh <- knitr::opts_chunk; k <- kh`), calls `$set` itself. `rlang:::exec` names the same
+        # rlang function `rlang::exec` does, and a set reached through any of them discards the halt.
+        # Not a row: a bound method called with `dpi = 300` sets nothing of `error`; a name copied
+        # from a name never bound to the store (`x <- y`) reaches nothing; the same stored setter
+        # handed to `do.call` with only `dpi` in its list; and `do.call` or `rlang::exec` over a
+        # symbol no binding ever bound to a method.
+        $dir = Join-Path $TestDrive 'opts-stored-setter-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Method-through-copied-alias}'
+            'kh <- knitr::opts_chunk'
+            'k <- kh'
+            'oc <- k$set'
+            'oc(error = TRUE)'
+            '```'
+            ''
+            '```{r Copied-alias-direct-set}'
+            'kh <- knitr::opts_chunk'
+            'k <- kh'
+            'k$set(error = TRUE)'
+            '```'
+            ''
+            '```{r Do-call-bound-method}'
+            'oc <- knitr::opts_chunk$set'
+            'do.call(oc, list(error = TRUE))'
+            '```'
+            ''
+            '```{r Exec-bound-method}'
+            'oc <- knitr::opts_chunk$set'
+            'rlang::exec(oc, error = TRUE)'
+            '```'
+            ''
+            '```{r Exec-triple-colon-set}'
+            'rlang:::exec(knitr::opts_chunk$set, error = TRUE)'
+            '```'
+            ''
+            '```{r Exec-triple-colon-bound-method}'
+            'oc <- knitr::opts_chunk$set'
+            'rlang:::exec(oc, error = TRUE)'
+            '```'
+            ''
+            '```{r Neg-bound-method-dpi}'
+            'ocd <- knitr::opts_chunk$set'
+            'ocd(dpi = 300)'
+            '```'
+            ''
+            '```{r Neg-copy-from-never-bound-name}'
+            'x <- y'
+            'x$set(error = TRUE)'
+            '```'
+            ''
+            '```{r Neg-do-call-bound-method-dpi}'
+            'ocd <- knitr::opts_chunk$set'
+            'do.call(ocd, list(dpi = 300))'
+            '```'
+            ''
+            '```{r Copied-alias-restore}'
+            't <- knitr::opts_chunk'
+            'u <- t'
+            'u$restore()'
+            '```'
+            ''
+            '```{r Neg-do-call-unbound-symbol}'
+            'do.call(w, list(error = TRUE))'
+            '```'
+            ''
+            '```{r Neg-exec-unbound-symbol}'
+            'rlang::exec(w, error = TRUE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'opts-stored-setter.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $discarded = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $discarded | Should -Be @(
+            'Doc.qmd:5',   # oc(error = TRUE) where oc is bound to $set reached on a copied alias
+            'Doc.qmd:11',  # k$set(error = TRUE) where k copies the name bound to the table
+            'Doc.qmd:16',  # do.call(oc, ...) a stored setter handed to do.call
+            'Doc.qmd:21',  # rlang::exec(oc, ...) a stored setter handed to exec
+            'Doc.qmd:25',  # rlang:::exec(knitr::opts_chunk$set, ...) the triple-colon exec head
+            'Doc.qmd:30',  # rlang:::exec(oc, ...) the triple-colon exec head over a stored setter
+            'Doc.qmd:51'   # u$restore() on a copied alias resets error to knitr's TRUE
+        ) -Because 'a name bound to the store, to the store by a later plain binding, or to a set or restore method reached on either, reaches the store the render reads, and handing the stored setter to do.call, rlang::exec, or rlang:::exec is the same write; a stored setter called with only dpi names no error, and a name copied from a name never bound to the store reaches nothing'
+    }
+
+    It 'flags the error-hook write reached through a copied alias, a stored setter, and rlang:::exec' {
+        # The hook side of the header's routes, by its numbers, each route-1 to route-3 write
+        # replacing the guard's `error` hook: route 1, a stored setter handed to `do.call`,
+        # `rlang::exec`, or `rlang:::exec` — reached directly, or through a method name reached on a
+        # copied table name (`m <- a$set`) — makes the write as surely as the access; route 2, a name
+        # bound to a method reached on a copied name (`s <- k$set`), is called directly, and so is a
+        # bound `$restore`; route 3, a name copied from the name bound to the hook table — by a
+        # plain binding, a chain of them, a parenthesized source (`a <- (kh)`), or one branch of an
+        # `if` whose other branch binds an unrelated name — calls `$set` or a bound method. Not rows:
+        # the same routes writing only `chunk`; an unbound symbol handed to `do.call` or
+        # `rlang::exec`; a copy of a method name (`s2 <- s`), which the copy closure resolves for
+        # tables only; and the header's unread routes 4 and 5, pinned so their numbers staying
+        # unread is visible here.
+        $dir = Join-Path $TestDrive 'hook-stored-setter-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Hook-method-through-copied-alias}'
+            'kh <- knitr::knit_hooks'
+            'k <- kh'
+            's <- k$set'
+            's(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Copied-alias-hook-set}'
+            'kh <- knitr::knit_hooks'
+            'k <- kh'
+            'k$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Do-call-bound-hook-method}'
+            's <- knitr::knit_hooks$set'
+            'do.call(s, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Exec-bound-hook-method}'
+            's <- knitr::knit_hooks$set'
+            'rlang::exec(s, error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Exec-triple-colon-hook-set}'
+            'rlang:::exec(knitr::knit_hooks$set, error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Do-call-copy-of-alias-method}'
+            'kh <- knitr::knit_hooks'
+            'a <- kh'
+            'm <- a$set'
+            'do.call(m, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Copied-alias-bound-restore}'
+            'kh <- knitr::knit_hooks'
+            'a <- kh'
+            'r <- a$restore'
+            'r()'
+            '```'
+            ''
+            '```{r Neg-copied-alias-chunk}'
+            'kh <- knitr::knit_hooks'
+            'k <- kh'
+            'k$set(chunk = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-do-call-bound-chunk}'
+            's <- knitr::knit_hooks$set'
+            'do.call(s, list(chunk = function(x, options) x))'
+            '```'
+            ''
+            '```{r Copy-of-copy-hook-set}'
+            'kh <- knitr::knit_hooks'
+            'a <- kh'
+            'b <- a'
+            'b$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Parenthesized-copy-source}'
+            'kh <- knitr::knit_hooks'
+            'a <- (kh)'
+            'a$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Branch-copy-to-hook-set}'
+            'kh <- knitr::knit_hooks'
+            'if (isTRUE(q)) { x <- kh } else { x <- other }'
+            'x$set(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-do-call-unbound-symbol}'
+            'do.call(w, list(error = function(x, options) x))'
+            '```'
+            ''
+            '```{r Neg-exec-unbound-symbol}'
+            'rlang::exec(w, error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-copy-of-bound-method-name}'
+            's <- knitr::knit_hooks$set'
+            's2 <- s'
+            's2(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-numeric-index-route-5}'
+            'knitr::knit_hooks[[2]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-defaulted-table-route-4}'
+            'h <- function(tbl = knitr::knit_hooks) tbl$set(error = function(x, options) x)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'hook-stored-setter.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $hookRows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" })
+        $hookRows | Should -Be @(
+            'Doc.qmd:5',   # s(error = ...) where s is bound to $set reached on a copied alias
+            'Doc.qmd:11',  # k$set(error = ...) where k copies the name bound to the table
+            'Doc.qmd:16',  # do.call(s, ...) a stored setter handed to do.call
+            'Doc.qmd:21',  # rlang::exec(s, ...) a stored setter handed to exec
+            'Doc.qmd:25',  # rlang:::exec(knit_hooks$set, ...) the triple-colon exec head
+            'Doc.qmd:32',  # do.call(m, ...) where m copies $set reached on a copied name
+            'Doc.qmd:39',  # r() where r is bound to $restore reached on a copied name
+            'Doc.qmd:57',  # b$set(error = ...) through a copy of a copied alias
+            'Doc.qmd:63',  # a$set(error = ...) where the copy source is parenthesized
+            'Doc.qmd:69'   # x$set(error = ...) where x is bound in both branches of an `if`
+        ) -Because 'a hook write reached through a name copied from the table alias, through a method bound on either, or through a stored setter handed to do.call, rlang::exec, or rlang:::exec replaces the guard; a copy joining through parentheses or a branch reaches it likewise; the same routes writing only `chunk`, an unbound symbol, a copied method name, and the header routes 4 and 5 leave it and are not rows'
     }
 
     It 'reads a delete whose keys vector is reached through a qualified head, without crashing' {
