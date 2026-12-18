@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-15 11:27+0100\n"
+"POT-Creation-Date: 2026-12-18 18:11+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -610,7 +610,7 @@ msgstr ""
 #. type: Hash Value: methods class_reports_protection
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The reports of the birth-weight classes and gestational-age ranges, the overall report among them, protect this: no reader, a participating department included with its own figures subtracted, can work out from the edition's reports together a single department's events, days, or patients in a class or range, or attribute a row's events there to one department. Two limits belong to the edition: where only two departments contribute to a span of birth weights or gestational ages, either can work out from the case-mix figures how many of the other's infants fall in each bin of it, and where one alone contributes, anyone can work out how many of its infants do. In neither case can a reader tell, from the reports alone, which department it is. The overall report protects only how its own rows divide among the classes and ranges: it prints its rows in every case, a row that every report of a division withholds included, flagged where the figure is small."
+msgid "The reports of the birth-weight classes and gestational-age ranges, the overall report among them, protect this: no reader, a participating department included with its own figures subtracted, can work out from the edition's reports together a single department's events, days, or patients in a class or range, or attribute a row's events there to one department. Two limits belong to the edition: where only two departments contribute to a span of birth weights or gestational ages, either can work out from the case-mix figures how many of the other's infants fall in each bin of it, and where one alone contributes, anyone can work out how many of its infants do. In neither case can a reader tell, from the reports alone, which department it is. The overall report protects only how its own rows divide among the classes and ranges: the SSI rate's minimum cell aside, it prints its rows in every case, a row that every report of a division withholds included, flagged where the figure is small."
 msgstr ""
 
 #. type: Hash Value: methods class_reports_read_back

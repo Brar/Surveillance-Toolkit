@@ -1034,9 +1034,9 @@ methods:
     and where one alone contributes, anyone can work out how many of its
     infants do. In neither case can a reader tell, from the reports alone,
     which department it is. The overall report protects only how its own rows
-    divide among the classes and ranges: it prints its rows in every case, a
-    row that every report of a division withholds included, flagged where the
-    figure is small.
+    divide among the classes and ranges: the SSI rate's minimum cell aside,
+    it prints its rows in every case, a row that every report of a division
+    withholds included, flagged where the figure is small.
   class_reports_read_back: >-
     Where only one or two departments contribute to a case-mix figure, the
     overall report's figures give that figure's counts per bin back, and a
