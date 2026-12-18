@@ -160,6 +160,13 @@ InModuleScope 'NeoIPC-Tools' {
             Set-TestFileContent -LiteralPath (Join-Path $script:Dir 'curated/events.csv') -Value "id,enrollment,programStage,orgUnit,occurredAt,status,completedAt`nevtAdmAAAA1,enrActAAAA1,xyz,AT_TEST_TEST,2025-03-01,COMPLETED,2025-03-01"
             { Read-NeoIPCPlayDataDirectory -Path $script:Dir } | Should -Throw '*unknown programStage*'
         }
+        It 'rejects a programStage key spelled in another case than the minted key' {
+            # The minted keys are lowercase and the payload resolver matches them ordinally; the validator
+            # must refuse a key that differs only in case here rather than accept it and let the resolver
+            # miss it later as "did not resolve".
+            Set-TestFileContent -LiteralPath (Join-Path $script:Dir 'curated/events.csv') -Value "id,enrollment,programStage,orgUnit,occurredAt,status,completedAt`nevtAdmAAAA1,enrActAAAA1,ADM,AT_TEST_TEST,2025-03-01,COMPLETED,2025-03-01"
+            { Read-NeoIPCPlayDataDirectory -Path $script:Dir } | Should -Throw '*unknown programStage key*'
+        }
         It 'rejects a dangling event.enrollment reference' {
             Set-TestFileContent -LiteralPath (Join-Path $script:Dir 'curated/events.csv') -Value "id,enrollment,programStage,orgUnit,occurredAt,status,completedAt`nevtAdmAAAA1,enrOtherAA1,adm,AT_TEST_TEST,2025-03-01,COMPLETED,2025-03-01"
             { Read-NeoIPCPlayDataDirectory -Path $script:Dir } | Should -Throw '*unknown enrollment*'

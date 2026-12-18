@@ -348,7 +348,10 @@ function New-NeoIPCMetadataUidMap {
     [OutputType([hashtable])]
     param([Parameter(Mandatory)]$Package)
     $owned = Get-NeoIPCMetadataOwnedId -Package $Package
-    $map = @{}
+    # Ordinal: old UIDs are the keys, case-exact in object identity (typedEquals,
+    # BaseIdentifiableObject.java:547-548) — a case-folded map would fold one owned id onto its twin and
+    # silently mint a rewrite for only one of them.
+    $map = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     $seen = [System.Collections.Generic.HashSet[string]]::new()
     foreach ($old in $owned) {
         $new = New-NeoIPCMetadataUid -Type 'uid-regeneration' -NaturalKey $old
@@ -424,7 +427,8 @@ function Update-NeoIPCMetadataPackage {
             }
         }
     }
-    $map = @{}
+    # Ordinal, matching New-NeoIPCMetadataUidMap's map this is replaced with (UID keys).
+    $map = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     if ($RegenerateUids) {
         $map = New-NeoIPCMetadataUidMap -Package $clone
         Update-NeoIPCMetadataUidToken -Node $clone -Map $map
