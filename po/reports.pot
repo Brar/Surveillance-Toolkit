@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-15 08:59+0100\n"
+"POT-Creation-Date: 2026-12-18 11:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -316,19 +316,19 @@ msgstr ""
 #. type: Hash Value: fig-cap panels bars-and-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps with a density curve of the reference data, without a density curve of your own department’s data, and B is a boxplot of the reference data."
+msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot of the reference data; your own department’s data have no density curve, since a curve needs at least ten records and over fewer would peak at each one’s value."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bars-and-bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps without a density curve, and B is a boxplot of the reference data."
+msgid "A is a histogram in {step} steps without a density curve, since a curve needs at least ten records and over fewer would peak at each one’s value, and B is a boxplot of the reference data."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bars-only
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps without a density curve; no boxplot prints, as too few records carry the measurement for the marks."
+msgid "A is a histogram in {step} steps without a density curve, and there is no boxplot: neither dataset has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bnch
@@ -352,7 +352,7 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a density curve of the reference data, computed from its records in {step} bins, and B is a boxplot."
+msgid "A is a smoothed density curve of the reference data across its records, and B is a boxplot."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve
@@ -364,7 +364,13 @@ msgstr ""
 #. type: Hash Value: fig_no_records
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not enough data. Your filter settings must include at least one patient record with this measurement for the figure to display."
+msgid "Your filter settings must include at least one patient with this measurement for the figure to display."
+msgstr ""
+
+#. type: Hash Value: fig_not_enough_data
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Not enough data."
 msgstr ""
 
 #. type: Hash Value: fig_sample_size
@@ -376,7 +382,7 @@ msgstr ""
 #. type: Hash Value: fig_ten_records_needed
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not enough data. This figure prints only where at least 10 patient records carry this measurement."
+msgid "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 msgstr ""
 
 #. type: Hash Value: gramm_abbreviation

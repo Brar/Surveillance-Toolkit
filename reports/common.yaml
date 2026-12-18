@@ -90,20 +90,20 @@ fig-cap:
     # with the measurement, so panel A then shows the department's bars
     # without a curve of its own, and the reference data's curve, and panel B
     # the reference's box plot alone.
-    bars-and-bnch: "A is a histogram in {step} steps with a density curve of the reference data, without a density curve of your own department’s data, and B is a boxplot of the reference data."
+    bars-and-bnch: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot of the reference data; your own department’s data have no density curve, since a curve needs at least ten records and over fewer would peak at each one’s value."
     # Translators: this describes the Partner Report's figure when fewer than
     # ten patients carry the measurement for the department and the
     # reference data store no density curve either, because the records beyond
     # either end of the reference's span are not spread over enough departments
     # to publish: panel A then shows the department's bars alone, without a
     # density curve, and panel B the reference's box plot.
-    bars-and-bnch-no-curve: "A is a histogram in {step} steps without a density curve, and B is a boxplot of the reference data."
+    bars-and-bnch-no-curve: "A is a histogram in {step} steps without a density curve, since a curve needs at least ten records and over fewer would peak at each one’s value, and B is a boxplot of the reference data."
     # Translators: this describes the Partner Report's figure when fewer than
     # ten patients carry the measurement for the department and none
     # can be drawn for the reference data either: panel A then shows the
     # department's bars alone, without a density curve, and no box plot
     # prints at all.
-    bars-only: "A is a histogram in {step} steps without a density curve; no boxplot prints, as too few records carry the measurement for the marks."
+    bars-only: "A is a histogram in {step} steps without a density curve, and there is no boxplot: neither dataset has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
     # Translators: this describes the Partner Report's figure when the
     # reference data store no density curve, because the records beyond
     # either end of the reference's span are not spread over enough
@@ -113,7 +113,11 @@ fig-cap:
     # together at least a tenth of the largest one's part; the department's
     # own histogram and curve and both box plots still print.
     bnch-no-curve: "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
-    reference: "A is a density curve of the reference data, computed from its records in {step} bins, and B is a boxplot."
+    # Translators: this describes the Reference Report's figure: it shows
+    # the reference data alone, its density curve as panel A and its
+    # boxplot as panel B, and this caption carries no step value, unlike
+    # the Partner Report's panel captions.
+    reference: "A is a smoothed density curve of the reference data across its records, and B is a boxplot."
     # Translators: this describes the Reference Report's figure when the
     # reference data store no density curve, because the records beyond
     # either end of the reference's span are not spread over enough
@@ -139,10 +143,10 @@ fig-alt:
     # the reference's box plot alone.
     bars-and-bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes the
-    # screen-reader text of the birth-weight figure when fewer than ten patient
-    # records carry the birth weight for the department and the reference data
-    # store no density curve: panel A then shows the department's bars alone,
-    # without a density curve, and panel B the reference's box plot.
+    # screen-reader text of the birth-weight figure when fewer than ten
+    # patients carry the birth weight for the department and the reference
+    # data store no density curve: panel A then shows the department's bars
+    # alone, without a density curve, and panel B the reference's box plot.
     bars-and-bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes the
     # screen-reader text of the birth-weight figure when neither dataset
@@ -219,7 +223,7 @@ fig_no_records: "Your filter settings must include at least one patient with thi
 # marks and density curve print only from 10 patients, and the reference
 # figure has no bars to fall back on. The curve is why the figure waits for
 # the tenth: over fewer infants it peaks at each one's own value.
-fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant's own value and show no distribution."
+fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 gramm_abbreviation: "g"
 header:
   department: Department

@@ -28,9 +28,13 @@ figure_option <- function(lines, key) {
     rlang::abort(paste0("the figure chunk holds no single `", key,
                         "` option expression."))
   }
-  src <- sub(paste0("^#\\|[[:space:]]*", key, ":[[:space:]]*!expr[[:space:]]*"),
-             "", hit)
-  code <- yaml::yaml.load(src, eval.expr = FALSE)
+  # The option line goes to the parser with its `!expr` tag, as knitr's own
+  # reader does through xfun: yaml.load with eval.expr = FALSE keeps the
+  # tag's scalar as the code string under the option's key without
+  # evaluating it. This is the read the render's parser performs; the
+  # returned string is the same either way (probed).
+  code <- yaml::yaml.load(sub("^#\\|[[:space:]]*", "", hit),
+                          eval.expr = FALSE)[[key]]
   eval(parse(text = code), envir = globalenv())
 }
 
@@ -114,8 +118,14 @@ run_figure_case <- function(report, file, label, data_name, data_value,
 
 # Whether a built panel draws a legend: the table keeps all five guide-box
 # slots whether or not a legend is drawn, so the test is the slot having
-# grown to a positive height.
+# grown to a positive height. ggplot2::ggplot_gtable() sizes the guides on
+# R's default device — probed: dev.cur() goes from the null device (1) to a
+# pdf device (2) across the call — which under Rscript opens and writes an
+# Rplots.pdf in the working directory. The table is built on a null device
+# opened here and closed on exit, so it draws nowhere.
 built_has_legend <- function(built_plot) {
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
   gt <- ggplot2::ggplot_gtable(built_plot)
   rows <- unique(gt$layout$t[grepl("guide-box", gt$layout$name)])
   any(vapply(rows, function(row)

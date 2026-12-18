@@ -160,6 +160,30 @@ test_that("the reference curve's weeks stand at their middles, bars and box plot
   expect_gt(length(x_breaks), 0L)
   expect_true(all(x_breaks %% 7 == 3.5))
   expect_true(all(x_breaks_b %% 7 == 3.5))
+  # The visible week labels are panel B's — panel A blanks its axis text, so
+  # its scale's default labels never reach the page. The renderer draws the
+  # text the figure's own scale-labels function returns for the breaks the
+  # panel drew (the built panel_params keeps only the raw breaks), so the
+  # read is the figure's function across those breaks. This fixture's grid
+  # is even weeks only, where every half-week label truncates and rounds
+  # alike; the odd-week middle is pinned below, where the two readings part.
+  x_scale <- res$B$scales$scales[[which(vapply(
+    res$B$scales$scales, function(s) "x" %in% s$aesthetics,
+    logical(1)))[1L]]]
+  expect_true(is.function(x_scale$labels))
+  brk_b <- na.omit(res$built$B$layout$panel_params[[1]]$x$get_breaks())
+  expect_gt(length(brk_b), 0L)
+  expect_equal(x_scale$labels(brk_b),
+               paste(format(as.integer((brk_b - 3.5) / 7),
+                            big.mark = sR$digit_group_separator),
+                     sR$week_abbreviation, sep = sR$unit_separator))
+  # 178.5 days is the middle of the 25th completed week. A label function
+  # rounding its quotient (25.5 to 26) names the wrong week, and stays
+  # invisible on this figure's even-week grid — the middle odd weeks are
+  # what denser grids draw.
+  expect_equal(x_scale$labels(178.5),
+               paste(format(25L, big.mark = sR$digit_group_separator),
+                     sR$week_abbreviation, sep = sR$unit_separator))
   density_ref <- dplyr::filter(
     fixtures$benchmark$ref_trimmed$gestational_age_figure$density,
     dataset == "ref")
@@ -196,7 +220,62 @@ test_that("a figure whose bars stand on whole weeks puts its week labels there t
   expect_gt(length(x_breaks), 0L)
   expect_true(all(x_breaks %% 7 == 0))
   x_breaks_b <- na.omit(res$built$B$layout$panel_params[[1]]$x$get_breaks())
+  expect_gt(length(x_breaks_b), 0L)
   expect_true(all(x_breaks_b %% 7 == 0))
+  # The labels follow the bars here too: panel B's scale-labels function,
+  # read as the renderer calls it, names the whole week each break stands
+  # on. (Only whole-week breaks can arise on this grid, so no half-week
+  # quotient reaches the label function here.)
+  f_scale <- res$B$scales$scales[[which(vapply(
+    res$B$scales$scales, function(s) "x" %in% s$aesthetics,
+    logical(1)))[1L]]]
+  expect_true(is.function(f_scale$labels))
+  expect_equal(f_scale$labels(x_breaks_b),
+               paste(format(as.integer(x_breaks_b / 7),
+                            big.mark = sR$digit_group_separator),
+                     sR$week_abbreviation, sep = sR$unit_separator))
+})
+
+test_that("the gestational-age figure draws its legend only where both box plots stand", {
+  install_render_setup("Partner-Report", "none")
+  fixtures <- case_mix_fixtures()
+  # Both datasets reach ten records: two box plots, so the figure draws a
+  # legend and puts it under the panel.
+  res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
+                         "benchmark_data", fixtures$benchmark$ref_trimmed,
+                         setup_names = figure_setup_names)
+  expect_gte(nrow(res$built$B$data[[1]]), 2L)
+  expect_true(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "bottom")
+  # Below the reference's tenth record only the department's box plot
+  # stands: the figure has nothing left for a legend to name.
+  nine_ref <- with_reference_records(fixtures$benchmark$ref_trimmed,
+                                     "gestational_age_figure", 9L)
+  res <- run_figure_case("Partner-Report", "_fig-ga.qmd", "fig-ga",
+                         "benchmark_data", nine_ref,
+                         setup_names = figure_setup_names)
+  expect_equal(nrow(res$built$B$data[[1]]), 1L)
+  expect_false(built_has_legend(res$built$B))
+  expect_identical(res$B$theme[["legend.position"]], "none")
+})
+
+test_that("reading a built legend leaves no Rplots.pdf in the test directory", {
+  install_render_setup("Partner-Report", "none")
+  fixtures <- case_mix_fixtures()
+  res <- run_figure_case("Partner-Report", "_fig-bw.qmd", "fig-bw",
+                         "benchmark_data", fixtures$benchmark$ref_trimmed,
+                         setup_names = figure_setup_names)
+  stray <- file.path(getwd(), "Rplots.pdf")
+  if (file.exists(stray)) file.remove(stray)
+  on.exit(if (file.exists(stray)) file.remove(stray), add = TRUE)
+  # ggplot_gtable(), which built_has_legend() calls, opens R's default
+  # device on its own: built directly, it writes the stray file. The null
+  # device the helper builds on must swallow it. A device still current
+  # from an earlier test would absorb the write, so the assertion needs
+  # the null device to be the one in place.
+  expect_identical(unname(dev.cur()), 1L)
+  expect_true(built_has_legend(res$built$B))
+  expect_false(file.exists(stray))
 })
 
 test_that("the bars take their bin's width however far the stored bins stand apart", {
