@@ -7,8 +7,6 @@
 # for a date, a number or text — and a CLI value is single-valued:
 # one of more than one element is refused naming its argument.
 
-source(file.path(report_common, "parse-args.R"), local = TRUE)
-
 long_map <- list("date-from" = "surveillance_end_from")
 short_map <- list(d = "surveillance_end_from")
 
