@@ -75,13 +75,12 @@ test_that("every table caption is a title, in title case and without a period", 
   blocks <- config[startsWith(names(config), "tbl-")]
   # A caption is what a dataset actually prints under the table: the
   # block's own tbl-cap, the engine caption of the tables the engine
-  # renders today, and the section heading of the three tables whose
+  # renders today, and the section heading of the two tables whose
   # caption option names it.
   caps <- unlist(lapply(blocks, function(block) {
     c(block$`tbl-cap`, block$`tbl_cap_engine`)
   }), use.names = FALSE)
-  caps <- c(caps, config$headings[c("organism_resistance", "secondary_bsi",
-                                     "surgical_procedures_by_category")])
+  caps <- c(caps, config$headings[c("organism_resistance", "secondary_bsi")])
   expect_gt(length(caps), 0L)
   expect_length(grep("\\.\\s*$", caps), 0L)
   # The forms the reports print, per the AMA Manual of Style's
@@ -105,7 +104,7 @@ test_that("every table caption is a title, in title case and without a period", 
     "Microbiological Testing of Nosocomial Infections and Its Yield by Infection Type",
     "Resistance Rates by Infectious Agent",
     "Secondary Bloodstream Infections",
-    "Surgical Procedures by Category")))
+    "Surgical Procedures by Procedure Group")))
 })
 
 test_that("the header labels hyphenate the unit and name the agents", {
@@ -224,13 +223,16 @@ test_that("a printed date gives the day, the month's name and the full year", {
 
 test_that("a title a section heads and a table captions stands once", {
   config <- common_yaml()
-  # The three tables whose caption is the section heading read the heading
+  # The two tables whose caption is the section heading read the heading
   # key; no duplicate value stands in the layer, and the caption option of
-  # each table file names that heading key.
+  # each table file names that heading key. The surgery table's section
+  # heading and its caption differ, so its caption stands in its own block
+  # and in no heading.
   heading_of <- c(
     "tbl-organism-resistance-rate" = "organism_resistance",
-    "tbl-secondary-bsi-rates" = "secondary_bsi",
-    "tbl-surgical-procedure-rates" = "surgical_procedures_by_category")
+    "tbl-secondary-bsi-rates" = "secondary_bsi")
+  expect_false(config$`tbl-surgical-procedure-rates`$`tbl-cap` %in%
+                 unlist(config$headings, use.names = FALSE))
   for (block in names(heading_of)) {
     expect_null(config[[block]]$`tbl-cap`)
     for (report in c("Reference-Report", "Partner-Report")) {
