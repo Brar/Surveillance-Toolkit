@@ -124,6 +124,36 @@ test_that("the Partner surgery introduction names the table only where it
   })())
 })
 
+test_that("the Partner surgery section announces its measures only where the
+           table prints", {
+  local((function() {
+    leaked <- c("surgery_table_state")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Partner-Report", "none")
+    surgery_table_state <<- list(printed = TRUE, older_stored = FALSE)
+    shown <- prose_text("Partner-Report", "_surgery.Rmd")
+    surgery_table_state <<- list(printed = FALSE, older_stored = FALSE)
+    note <- prose_text("Partner-Report", "_surgery.Rmd")
+    # The announcement of the two measures stands only where the subsection
+    # can carry them: where the table does not print, the section must not
+    # promise a presentation its note replaces.
+    expect_match(collapse_ws(shown), "following subsection presents",
+                 fixed = TRUE)
+    expect_no_match(collapse_ws(note), "following subsection presents",
+                    fixed = TRUE)
+    # The general risk sentence is no promise about the table and stays in
+    # both states.
+    expect_match(collapse_ws(note), "carry inherent infection risks",
+                 fixed = TRUE)
+    expect_match(collapse_ws(shown), "carry inherent infection risks",
+                 fixed = TRUE)
+    # The gate's own words stay out of the text in both states.
+    expect_no_match(collapse_ws(note), "surgery_table_state", fixed = TRUE)
+    expect_no_match(collapse_ws(note), "NULL", fixed = TRUE)
+    expect_no_match(collapse_ws(shown), "surgery_table_state", fixed = TRUE)
+  })())
+})
+
 test_that("the Reference surgery opening names the table only where it prints", {
   local((function() {
     leaked <- c("dR", "surgery_table_printed")
@@ -142,7 +172,13 @@ test_that("the Reference surgery opening names the table only where it prints", 
     shown <- prose_text("Reference-Report", "_surgery.Rmd")
     surgery_table_printed <<- FALSE
     note <- prose_text("Reference-Report", "_surgery.Rmd")
-    expect_match(collapse_ws(shown), "(@tbl-surgical-procedure-rates)",
+    # The clause that carries the reference is the catalogue's, so a
+    # translator owns its space and parentheses; its shape is pinned here.
+    clause <- sR[["tbl-surgical-procedure-rates"]]$opening_cross_reference
+    expect_match(clause, "^ \\(@tbl-surgical-procedure-rates\\)$")
+    # And the printed sentence carries it detached from the word before it,
+    # closing on the period — not merely somewhere in the sentence.
+    expect_match(collapse_ws(shown), "operated on (@tbl-surgical-procedure-rates).",
                  fixed = TRUE)
     expect_no_match(collapse_ws(note), "@tbl-surgical-procedure-rates",
                     fixed = TRUE)

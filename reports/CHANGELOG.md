@@ -103,6 +103,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Partner Report's introduction now opens directly on the case-mix prose and
   the Reference Report's opening sentence closes without the reference, so no
   page sends the reader to a table that was not printed.
+- The Reference Report prints the sentence that stands in a table it cannot
+  read as prose, not as markup: its surgical procedure and antibiotic
+  utilization chunks omitted the option that passes such a sentence through
+  as it is, and a rendered page showed the Pandoc div markers and a raw
+  LaTeX longtable where the reader should have found the sentence.
 - The surgery tables of both reports are rebuilt on neoipcr's two-measure
   surgery table: each procedure group's row, replacing the old categories,
   gives the share of patients with at least one surgical procedure of that
