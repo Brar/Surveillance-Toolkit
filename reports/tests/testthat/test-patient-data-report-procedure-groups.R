@@ -1,9 +1,9 @@
 # Pins the surgical-procedure and infectious-agent sections of the Patient Data
 # Report as they render, with one patient's procedures and findings standing in
 # for the import a render would run: the body-site group each procedure joins
-# from all three of its ICHI codes, the plain-language notices that stand where
-# a code is no surgical procedure, joins no group, or was never recorded, and
-# each infection's agent under its infectious-agent-list name.
+# from all three of its ICHI codes, the notices that stand where a procedure
+# records no code, records no surgical procedure, or matches no group, the ICHI
+# codes each row prints, and each infection's agent under its concept name.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -72,20 +72,33 @@ test_that("the Surgical Procedures section groups a procedure by all three of
   })
 
   events <<- tibble::tibble(
-    event_key = paste0("s", 1:4),
+    event_key = paste0("s", 1:5),
     occurredAt = as.Date("2026-01-05"))
   surgery <<- tibble::tibble(
-    event_key = paste0("s", 1:4),
-    main_procedure_code = c("HIJ.LA.AF", "HIJ.LA.AF", "ZZZ.ZZ.ZZ", NA_character_),
-    side_procedure_code_1 = c("KBF.LI.AA", NA_character_, NA_character_, NA_character_),
-    side_procedure_code_2 = NA_character_)
+    event_key = paste0("s", 1:5),
+    main_procedure_code = c("HIJ.LA.AF", "HIJ.LA.AF", "ZZZ.ZZ.ZZ",
+                            NA_character_, NA_character_),
+    side_procedure_code_1 = c("KBF.LI.AA", NA_character_, NA_character_,
+                              NA_character_, NA_character_),
+    side_procedure_code_2 = c(NA_character_, NA_character_, NA_character_,
+                              NA_character_, "KBF.LI.AA"))
 
-  suppressMessages(capture.output(pdr_eval_chunk("Surgical Procedures")))
+  # The section's own kable markdown, the value the report embeds, is read back
+  # as a reader sees it: pipe rows split on their column boundaries, the header
+  # and the alignment row dropped, each cell trimmed. kable's markdown has no
+  # parser, so the split is the reader's own, checked against known labels at
+  # each column position. strsplit drops the trailing field the closing pipe
+  # leaves, so only the leading one is removed here.
+  suppressMessages(capture.output(surgery_md <- pdr_eval_chunk("Surgical Procedures")))
+  body <- surgery_md[grepl("^\\|", surgery_md) & !grepl("^[| :.-]+$", surgery_md)]
+  rows <- lapply(body, function(line) trimws(strsplit(line, "|", fixed = TRUE)[[1]][-1L]))
+  header <- rows[[1L]]
+  group_of <- vapply(rows[-1L], function(r) r[[length(header)]], character(1))
+  code_of <- vapply(rows[-1L], function(r) r[[2L]], character(1))
 
-  # The header carries the body-site group, not the old single-code category.
-  expect_true("Procedure group" %in% names(surgery_display))
-  expect_false("Category" %in% names(surgery_display))
-  cells <- as.character(surgery_display[["Procedure group"]])
+  # The header names the procedure's body-site group.
+  expect_true("Procedure group" %in% header)
+  expect_false("Category" %in% header)
 
   # Procedure 1: HIJ.LA.AF on its own is no surgical procedure, yet with its
   # side code KBF.LI.AA it joins the abdominal group. The group can only stand
@@ -94,16 +107,25 @@ test_that("the Surgical Procedures section groups a procedure by all three of
   expect_equal(
     as.character(neoipcr::get_procedure_group("HIJ.LA.AF", NA_character_, NA_character_)),
     "not_surgery")
-  expect_equal(cells[[1]], sR$procedure_groups[["abdominal_surgery"]])
+  expect_equal(group_of[[1L]], sR$procedure_groups[["abdominal_surgery"]])
 
-  # Procedures 2 to 4: the codes that place the procedure in no body-site
-  # group, in no group at all, or that were never recorded.
-  expect_equal(cells[[2]], sR$procedure_group$not_surgery)
-  expect_equal(cells[[3]], sR$procedure_group$no_group)
-  expect_equal(cells[[4]], sR$procedure_group$no_code)
+  # Procedures 2 to 5: the codes that place the procedure in no body-site group,
+  # in no group at all, record no code, and place it through its second side
+  # code with no main code to place it.
+  expect_equal(group_of[[2L]], sR$procedure_group$not_surgery)
+  expect_equal(group_of[[3L]], sR$procedure_group$no_group)
+  expect_equal(group_of[[4L]], sR$procedure_group$no_code)
+  expect_equal(group_of[[5L]], sR$procedure_groups[["abdominal_surgery"]])
+
+  # The Code column lists every code the procedure records, so the codes printed
+  # are those that decided the group: both codes on procedure 1, the second side
+  # code alone on procedure 5, and nothing on procedure 4, which records none.
+  expect_equal(code_of[[1L]], "HIJ.LA.AF, KBF.LI.AA")
+  expect_equal(code_of[[5L]], "KBF.LI.AA")
+  expect_equal(code_of[[4L]], "")
 })
 
-test_that("the infections section names each infectious agent by its list name", {
+test_that("the infections section names each infectious agent by its concept name", {
   before <- ls(globalenv())
   pdr_setup()
   on.exit({
@@ -111,11 +133,16 @@ test_that("the infections section names each infectious agent by its list name",
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
 
-  # A real entry, read from the same getter the section uses, so the test names
-  # no agent that a list release could retire.
-  agent <- neoipcr::get_infectious_agents() |>
-    dplyr::filter(id != 0L, !is.na(concept_name)) |>
-    head(1L)
+  # A real entry that tells the two name columns and the two id columns apart:
+  # its list name differs from its concept name and neither holds the other, and
+  # its id differs from its concept id. Read from the same getter the section
+  # uses, so the test names no agent that a list release could retire.
+  pool <- neoipcr::get_infectious_agents() |>
+    dplyr::filter(id != 0L, id != concept_id, !is.na(name), !is.na(concept_name))
+  pool <- pool[pool$name != pool$concept_name &
+                 !mapply(grepl, pool$name, pool$concept_name, MoreArgs = list(fixed = TRUE)) &
+                 !mapply(grepl, pool$concept_name, pool$name, MoreArgs = list(fixed = TRUE)), ]
+  agent <- pool[1L, ]
   events <<- tibble::tibble(event_key = "e1", occurredAt = as.Date("2026-02-01"))
   bsi <<- tibble::tibble(event_key = "e1")
   pathogens <<- tibble::tibble(
@@ -126,7 +153,9 @@ test_that("the infections section names each infectious agent by its list name",
     pdr_eval_chunk("BSI")
   })
 
-  # The infection's agent prints under its concept name from the infectious-
-  # agent list, which is what the removed taxonomy getter used to supply.
+  # The infection's agent prints under its concept name, joined on the agent's
+  # id: the concept name shows, the list name it differs from does not, and a
+  # join on the differing concept id would print neither.
   expect_true(any(grepl(agent$concept_name, printed, fixed = TRUE)))
+  expect_false(any(grepl(agent$name, printed, fixed = TRUE)))
 })
