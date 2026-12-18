@@ -844,7 +844,10 @@ fixture_risk_own <- function() {
     zero_departments_ref = c(0L, 0L, 0L, 3L, 0L, 0L, 0L),
     entering_departments_ref = rep(10L, n),
     quartile_departments_ref = rep(10L, n)) |>
-    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE, FALSE,
+    # The engine forces the sparse-data flag on a row it stores without an
+    # interval, so the no-interval third row carries it, as a stored dataset
+    # would.
+    cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, TRUE, FALSE, FALSE,
                                          FALSE, FALSE),
                          no_interval = c(FALSE, FALSE, TRUE, FALSE, FALSE,
                                          FALSE, FALSE),

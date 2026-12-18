@@ -99,9 +99,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # marks on the figures these texts stand beside and follows the locale
   # behind any explicit sep_mark, so the resource's group mark would not be
   # the mark the reader sees between the limits.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = table_digit_group_mark(locale_gt),
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)

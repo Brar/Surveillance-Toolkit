@@ -203,6 +203,18 @@ test_that("the pooled row of a no-interval row reads no extreme", {
   expect_identical(as.character(states), "no_benchmark")
 })
 
+test_that("the no-interval flag alone, beside readable bounds, suppresses the callout", {
+  # The pooled figure above without limits is turned away by the bound checks
+  # before any flag is read, so it never reaches the no-interval term of
+  # `pooled_flagged()`. That term stands on its own: a pooled figure the
+  # engine declares it could not measure carries no extreme verdict whatever
+  # its bounds, so the case is pinned here with readable bounds and the other
+  # two flags clear.
+  states <- classify_metrics(
+    one_suppressed_row(9, 11, no_interval_ref = TRUE), identifiers = "row-x")
+  expect_identical(as.character(states), "no_benchmark")
+})
+
 test_that("an absent flag column leaves a well-flagged row's callout standing", {
   # A caller that hands no flag columns — a dataset stored before the engine —
   # keeps the non-overlap, magnitude, and width gates alone. A narrow pooled
@@ -221,6 +233,31 @@ test_that("a wide pooled interval suppresses the callout where no flags stand", 
     dplyr::select(-no_interval_ref, -df_low_ref, -sparse_data_ref)
   states <- classify_metrics(tbl, identifiers = "row-x")
   expect_identical(as.character(states), "no_benchmark")
+})
+
+test_that("classify_antibiotic_share gates the share's callout on the share's
+           engine flags, not on the width", {
+  # The days-of-therapy table's share of patients is the second metric of the
+  # same benchmark table and reads the same classifier as the rate, under the
+  # same condition 3: a flagged pooled share carries no extreme verdict even
+  # with a narrow interval, an unflagged one carries it even where the design
+  # effect legitimately widens the interval, and the width gate stands only
+  # for a table stored before the flags.
+  share_tbl <- tibble::tribble(
+    ~row_id, ~pooled_share_own, ~ci_lower_share_own, ~ci_upper_share_own,
+    ~pooled_share_ref, ~ci_lower_share_ref, ~ci_upper_share_ref,
+    ~q1_share_ref, ~q2_share_ref, ~q3_share_ref,
+    ~no_interval_share_ref, ~df_low_share_ref, ~sparse_data_share_ref,
+    # The flagged pooled share: narrow, otherwise extreme.
+    "flagged", 200.0, 190.0, 220.0, 10.0, 9.0, 11.0,
+    NA_real_, NA_real_, NA_real_, TRUE, FALSE, FALSE,
+    # The unflagged pooled share: wide by the design effect, otherwise extreme.
+    "unflagged", 200.0, 190.0, 220.0, 10.0, 5.0, 60.0,
+    NA_real_, NA_real_, NA_real_, FALSE, FALSE, FALSE)
+  states <- classify_antibiotic_share(share_tbl)
+  expect_identical(names(states), c("flagged", "unflagged"))
+  expect_identical(as.character(states),
+                   c("no_benchmark", "extreme_above_pooled"))
 })
 
 test_that("the labels of an identity win over the glossary, and the category

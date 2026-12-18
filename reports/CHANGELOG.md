@@ -97,6 +97,22 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Partner and Reference Reports now print the confidence intervals and the flags their
+  calculation engine stores, instead of deciding sparseness from raw counts again at render
+  time. Every merged interval reads its bounds and its open sides from the data: an open upper
+  limit prints as `open`, an open lower limit as the measure's minimum, and a figure the engine
+  could not draw an interval for stays bare with a note that its uncertainty cannot be
+  estimated from the data. The footnotes on the interval columns follow the stored flags —
+  sparse data, degrees of freedom, few patients, no interval — the department's own figures and
+  the benchmark reference's independently of one another. Where a department's quartile
+  position is not shown, the Partner Report calls a rate an extreme deviation only where the
+  two intervals do not overlap, the point estimates differ more than tenfold, and the pooled
+  figure carries none of the engine's flags; a set or unreadable flag suppresses that verdict.
+  The old relative-width test stands only for datasets stored before the engine, which keep
+  their rendering, their raw-count rule and that test.
+- A stored department dataset calculated at another sparse-data threshold than the chosen
+  reference no longer stops the render. The report shows the department's own figures, without
+  the comparison, under a note that names both thresholds.
 - Both reports print the sparse-data threshold of the data they render, which the calculation
   stores with the figures — in the dataset, or in the comparison join it builds over two
   datasets: the footnotes on rows flagged as resting on too few events now name the threshold

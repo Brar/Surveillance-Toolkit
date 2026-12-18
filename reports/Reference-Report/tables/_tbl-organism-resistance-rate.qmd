@@ -136,9 +136,7 @@ ci_pattern_text <- ci_pattern_text_inline
 # the older shape — leaves no text, and that cell stands with the bare figure.
 # The Tested share folds its interval under the same setting as the rate; it
 # is a pooled share, so its bounds are never open.
-fmt_ci <- function(x) format_ci_number(
-  x, big_mark = sR$digit_group_separator,
-  decimal_mark = table_decimal_mark(locale_gt))
+fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
 if ("ci_lower" %in% names(tbl_data))
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,

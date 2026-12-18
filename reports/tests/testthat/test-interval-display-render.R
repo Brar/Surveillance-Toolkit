@@ -973,7 +973,7 @@ test_that("the patients-exposed table gives a sparse mean no no-interval note", 
 
 # The infectious-agent resistance table, engine rows: the rate and the
 # Tested share beside the tree, each with its own flags.
-organism_fixture <- function() {
+agent_fixture <- function() {
   tibble::tibble(
     abr = c("3gcr", "3gcr"),
     level = c(0, 1),
@@ -1026,7 +1026,7 @@ organism_fixture <- function() {
 
 test_that("the organism-resistance table merges both shares' stored intervals", {
   tbl <- render_case("Reference-Report", "all", "reference_data",
-    list(infectious_agent_resistance_rate_table = organism_fixture()),
+    list(infectious_agent_resistance_rate_table = agent_fixture()),
     "tbl-organism-resistance-rate")
   expect_equal(body_cells(tbl, header_en$pooled)[[1]],
                "72.5 (65.0–80.1)")

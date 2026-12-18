@@ -87,41 +87,30 @@ calculate_partner_department_data <- function(imported_data,
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
-# figure beside it: `decimals` places, the decimal mark, and the digit group
-# mark where the tables' own formatter puts it. Every interval-bearing table
-# passes `locale` to `fmt_number()`, whose grouped path (gt 1.4.0) marks the
-# rounded magnitude at or above 10^(min_sep_threshold + 1) — 1,000 at the call
-# sites' `min_sep_threshold = 2` — in groups of three from the decimal point;
-# measured at the call sites' arguments (`decimals = 1`,
-# `min_sep_threshold = 2`, `locale = "en"`): 999.5 prints "999.5", 999.96
-# prints "1,000.0" for the rounded value's magnitude, and 1234.5 prints
-# "1,234.5".
-format_ci_number <- function(x, decimals = 1L, big_mark = "",
-                             decimal_mark = ".") {
-  vapply(x, function(value) {
-    if (is.na(value)) {
-      return(NA_character_)
-    }
-    text <- formatC(value, format = "f", digits = decimals)
-    parts <- strsplit(text, ".", fixed = TRUE)[[1]]
-    if (!nzchar(big_mark)) {
-      return(sub(".", decimal_mark, text, fixed = TRUE))
-    }
-    whole <- parts[1]
-    negative <- startsWith(whole, "-")
-    if (negative) {
-      whole <- substring(whole, 2)
-    }
-    if (abs(as.numeric(text)) >= 1000) {
-      digits <- rev(strsplit(whole, "")[[1]])
-      groups <- split(digits, (seq_along(digits) - 1L) %/% 3L)
-      whole <- paste(rev(vapply(groups, function(g) {
-        paste(rev(g), collapse = "")
-      }, character(1))), collapse = big_mark)
-    }
-    paste0(if (negative) "-" else "", whole,
-           if (length(parts) > 1L) paste0(decimal_mark, parts[2]) else "")
-  }, character(1))
+# figure beside it: the limits go through gt's own vector formatter behind the
+# report's locale, so gt's rules — rounding, decimal mark, grouping, and the
+# grouping threshold — are the interval text's rules. gt's locale path takes
+# that threshold from the locale's CLDR `minimum_grouping_digits`, grouping
+# from 10^(that + 2) of the rounded value — 1,000 for en, de, it, and el but
+# 10,000 for es and et, two of the Reference Report's languages — and ignores
+# the caller's `min_sep_threshold` and `sep_mark` (gt 1.4.0); a grouping the
+# reports re-implemented printed a group mark the figure beside it lacks in
+# every locale whose marks differ from the string resource's. `locale` is the
+# report's `locale_gt`, which every interval-bearing table has in scope. gt
+# itself prints the string "NA" for a missing limit, so a missing limit stays
+# NA here — `interval_display()` then voids the whole text and the cell keeps
+# the bare figure.
+format_ci_number <- function(x, decimals = 1L, locale) {
+  missing_limit <- is.na(x)
+  text <- as.character(gt::vec_fmt_number(
+    if (all(missing_limit)) numeric(0) else x[!missing_limit],
+    decimals = decimals, locale = locale))
+  if (all(missing_limit)) {
+    return(rep(NA_character_, length(x)))
+  }
+  out <- rep(NA_character_, length(x))
+  out[!missing_limit] <- text
+  out
 }
 
 # The text of the interval a merged cell prints between its parentheses, one
@@ -413,7 +402,10 @@ partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   own_few_patients <- if (use_flags &&
                           paste0(prefix, "few_patients_own") %in%
                             names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure
+    # The note speaks of the width of the interval, so a row the engine
+    # stored without one carries the no-interval note alone.
+    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure &
+      !own_no_interval
   } else {
     rep(FALSE, nrow(tbl_data))
   }

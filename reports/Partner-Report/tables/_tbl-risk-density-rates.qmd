@@ -72,9 +72,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
 
   ci_pattern_text <- ci_pattern_text_inline
 
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
 
   tbl <- tbl_data |>
     dplyr::rename(
@@ -486,7 +484,9 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   }
   own_few_patients <- if (use_flags &&
                           "few_patients_own" %in% names(tbl_data)) {
-    stored_flag(tbl_data, "few_patients_own") & own_figure
+    # The note speaks of the width of the interval, so a row the engine
+    # stored without one carries the no-interval note alone.
+    stored_flag(tbl_data, "few_patients_own") & own_figure & !own_no_interval
   } else {
     rep(FALSE, nrow(tbl_data))
   }

@@ -82,9 +82,7 @@ if (!is.null(tbl_data) &&
   # share tested intervals never open a side, the reference's quartiles print
   # an open lower limit as the minimum of this measure, 0, and an open upper
   # as open.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_own_ci_text(sR, fmt_ci, "tested_own_ci_text",

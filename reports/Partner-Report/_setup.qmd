@@ -1548,6 +1548,20 @@ rename_legacy_antibiotic_table <- function(ds) {
   ds
 }
 
+# The sparse-data threshold a stored dataset's flags were tested against,
+# read the way neoipcr's benchmark reads it when it decides whether datasets
+# may merge: the member written into the dataset's metadata, or the engine
+# default a dataset written before the member carries the force of. The
+# fallback below names both thresholds in the header note, so the report has
+# to read them itself.
+# NEOIPC-PERMANENT(sparse-threshold-from-metadata): a stored dataset predates
+# the metadata member and keeps the engine default forever; no deployment can
+# retire the fallback.
+stored_sparse_threshold <- function(ds) {
+  threshold <- ds$metadata$sparse_threshold
+  if (is.null(threshold)) 16 else threshold
+}
+
 if (!is.null(params$referenceDataFile)) {
   if (!file.exists(params$referenceDataFile))
     rlang::abort(sprintf("The file '%s' does not exist.", params$referenceDataFile))
@@ -1578,6 +1592,11 @@ typedParams <- list(
 # Assigned on every path, because the header reads it unconditionally and a
 # variable that exists only on one branch is a chunk-order trap.
 reference_overridden <- FALSE
+
+# The same standing for the threshold fallback below: the header prints its
+# note whenever a stored department dataset's and the chosen reference's
+# sparse-data thresholds cannot be reconciled, and the note names both.
+benchmark_threshold_mismatch <- NULL
 
 if (!is.null(params$partnerDataFile)) {
   if (!file.exists(params$partnerDataFile))
@@ -1618,7 +1637,28 @@ if (!is.null(params$partnerDataFile)) {
     benchmark_data <- if (is.null(reference_data)) {
       neoipcr::get_benchmark_data(own = partner_data)
     } else {
-      neoipcr::get_benchmark_data(own = partner_data, ref = reference_data)
+      # A department dataset stored at another sparse-data threshold cannot
+      # be benchmarked against the chosen reference: every figure of a
+      # merged table must be flagged against one threshold, so the engine
+      # refuses the join with `neoipcr_benchmark_thresholds_differ`. The
+      # reports run in production for ordinary users, and a dataset written
+      # at another threshold is an anticipated situation, not a security or
+      # privacy one: the comparison leaves the report, explained by the
+      # header note, and the department's own figures stand. Only this class
+      # falls back; every other condition the join raises still reaches the
+      # render caller.
+      tryCatch(
+        neoipcr::get_benchmark_data(own = partner_data, ref = reference_data),
+        neoipcr_benchmark_thresholds_differ = function(condition) {
+          own_threshold <- stored_sparse_threshold(partner_data)
+          reference_threshold <- stored_sparse_threshold(reference_data)
+          benchmark_threshold_mismatch <<- list(
+            own = own_threshold, reference = reference_threshold)
+          logWarn(sprintf(
+            "The stored department dataset and the chosen reference carry different sparse-data thresholds (%s and %s); rendering without the comparison.",
+            own_threshold, reference_threshold))
+          neoipcr::get_benchmark_data(own = partner_data)
+        })
     }
     # Extract unit codes from the dataset's metadata
     data_unit_codes <- partner_data$metadata$dataset_options$department_filter

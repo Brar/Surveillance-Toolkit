@@ -10,11 +10,13 @@
 # pull request carries the sparse-data threshold the comparison join stores
 # under its own name:
 # each slot holds the effective value, the interval's degrees of freedom, the
-# flags and the open interval sides on its columns, and no interval on any
-# mean row — the engine stores none for the mean, so `no_interval` stands TRUE
-# on every mean row. The builders
-# `make_exposure_quartiles_test_ds()` (the five-department pool, with
-# bootstrap quartiles) and `make_exposure_patients_test_ds()` (the three-
+# flags and the open interval sides on its columns, and no interval on the
+# pooled mean — the engine stores its bounds as missing, so `no_interval`
+# stands TRUE on the mean — while the mean's quartile columns carry the
+# bounds the engine estimates for them. The builders
+# `make_exposure_quartiles_test_ds()` (the five-department pool, whose
+# quartiles the engine estimates with order statistics) and
+# `make_exposure_patients_test_ds()` (the three-
 # department partner dataset) stand together in `tests/testthat/helper-fixtures.R`:
 #
 # - `fixture_patients_exposed_reference_only()` is

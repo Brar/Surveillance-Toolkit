@@ -93,9 +93,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # puts the locale's marks on the figure beside a merged text and follows the
   # locale behind the explicit sep_mark the chunk hands it, so the resource's
   # group mark would not be the mark the reader sees between the limits.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = table_digit_group_mark(locale_gt),
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   own_fig <- if ("pooled_own" %in% names(tbl_data))
     tbl_data$pooled_own else tbl_data$rate
 

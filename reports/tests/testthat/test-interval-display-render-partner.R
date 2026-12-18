@@ -186,6 +186,118 @@ test_that("the Partner Report calculates its department data at the reference's 
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The other side of that threshold rule: a department dataset stored before
+# the reference was re-selected can carry a sparse-data threshold of its own,
+# and `get_benchmark_data()` refuses such a join outright. An ordinary user
+# must still get the report: the department's figures stand on their own
+# flags and notes, every benchmark table takes its no-benchmark rendering,
+# and the header says why the comparison is absent. Only this one classed
+# condition falls back; every other condition the join raises stays
+# uncaught.
+test_that("the Partner Report renders a stored department dataset whose
+           sparse-data threshold disagrees with the reference without a
+           benchmark, and records both thresholds", {
+  before <- ls(globalenv())
+  on.exit({
+    for (f in c("partner_file", "reference_file")) {
+      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
+    }
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  suppressPackageStartupMessages(library(neoipcr))
+  raw <- fixture_import_exposure_patients()
+  stored_own <- neoipcr::calculate_department_data(raw)
+  stored_ref <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  partner_file <- tempfile(fileext = ".json")
+  reference_file <- tempfile(fileext = ".json")
+  writeBin(charToRaw(jsonlite::serializeJSON(stored_own)), partner_file)
+  writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
+  params <<- modifyList(params, list(
+    partnerDataFile = partner_file, referenceDataFile = reference_file))
+  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
+  setup_definition("Partner-Report", "periodParams")
+  setup_definition("Partner-Report", "typedParams")
+  setup_definition("Partner-Report", "stored_sparse_threshold")
+  setup_definition("Partner-Report", "benchmark_threshold_mismatch")
+  src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
+                     quiet = TRUE, output = tempfile(fileext = ".R"))
+  run_branch <- function(condition) {
+    e <- Filter(function(x) {
+      is.call(x) && identical(as.character(x[[1]]), "if") &&
+        grepl(condition, deparse(x[[2]]), fixed = TRUE)
+    }, as.list(parse(src)))
+    if (length(e) != 1L) {
+      rlang::abort(paste0(
+        "the Partner Report's setup holds no single top-level `if` on ",
+        condition))
+    }
+    eval(e[[1L]], envir = globalenv())
+  }
+  run_branch("params$referenceDataFile")
+  run_branch("params$partnerDataFile")
+  bm <- get("benchmark_data", envir = globalenv())
+  expect_s3_class(bm, "neoipcr_bnch_ds")
+  expect_false("ref" %in% bm$dataset_names)
+  expect_equal(bm$sparse_threshold, 16)
+  mismatch <- get("benchmark_threshold_mismatch", envir = globalenv())
+  expect_equal(mismatch, list(own = 16, reference = 20))
+})
+
+# A department dataset stored before the engine recorded its threshold in
+# `metadata$sparse_threshold` outlives every deployment that reads it; the
+# report's reader then applies the engine's own default, 16, and the note
+# names that default beside the reference's threshold.
+test_that("the Partner Report reads a stored department dataset without a
+           sparse-data threshold member at the engine's default of 16", {
+  before <- ls(globalenv())
+  on.exit({
+    for (f in c("partner_file", "reference_file")) {
+      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
+    }
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Partner-Report", "all")
+  suppressPackageStartupMessages(library(neoipcr))
+  raw <- fixture_import_exposure_patients()
+  stored_own <- neoipcr::calculate_department_data(raw)
+  stored_own$metadata$sparse_threshold <- NULL
+  stored_ref <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  partner_file <- tempfile(fileext = ".json")
+  reference_file <- tempfile(fileext = ".json")
+  writeBin(charToRaw(jsonlite::serializeJSON(stored_own)), partner_file)
+  writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
+  params <<- modifyList(params, list(
+    partnerDataFile = partner_file, referenceDataFile = reference_file))
+  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
+  setup_definition("Partner-Report", "periodParams")
+  setup_definition("Partner-Report", "typedParams")
+  setup_definition("Partner-Report", "stored_sparse_threshold")
+  setup_definition("Partner-Report", "benchmark_threshold_mismatch")
+  src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
+                     quiet = TRUE, output = tempfile(fileext = ".R"))
+  run_branch <- function(condition) {
+    e <- Filter(function(x) {
+      is.call(x) && identical(as.character(x[[1]]), "if") &&
+        grepl(condition, deparse(x[[2]]), fixed = TRUE)
+    }, as.list(parse(src)))
+    if (length(e) != 1L) {
+      rlang::abort(paste0(
+        "the Partner Report's setup holds no single top-level `if` on ",
+        condition))
+    }
+    eval(e[[1L]], envir = globalenv())
+  }
+  run_branch("params$referenceDataFile")
+  run_branch("params$partnerDataFile")
+  mismatch <- get("benchmark_threshold_mismatch", envir = globalenv())
+  expect_equal(mismatch, list(own = 16, reference = 20))
+  bm <- get("benchmark_data", envir = globalenv())
+  expect_false("ref" %in% bm$dataset_names)
+})
+
 # The incidence table: the department's own density merges and takes the
 # rate-form note on its count; the reference's third quartile opens.
 test_that("the Partner incidence table merges the joined intervals", {
@@ -927,6 +1039,31 @@ test_that("the Partner risk-density table notes few infants where the flag stand
                      "tbl-risk-density-rates")
   rate_notes <- cell_footnotes(tbl, header_en$rate)
   expect_match(rate_notes[["4"]], "Fewer than 9 infants", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# A row without an interval carries only the no-interval note. The engine
+# forces the sparse-data flag on such a row and can store few contributing
+# patients beside it, but neither note reads well beside a figure with no
+# interval to qualify: the sparse-data note explains the width of an
+# interval that is not printed, and the few-patients note speaks of an
+# interval the engine could not estimate.
+test_that("the Partner risk-density table gives a no-interval row no sparse or few-infants note", {
+  t <- fixture_risk_own()
+  # The third row is the no-interval one, and the fixture stores the engine's
+  # forced sparse-data flag on it; the test adds the few contributing infants
+  # the engine likewise records when fewer than nine departments contribute.
+  t$few_patients_own[3] <- TRUE
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("usage_density_rate_table", t),
+                     "tbl-risk-density-rates")
+  rate_notes <- cell_footnotes(tbl, header_en$rate)
+  expect_match(rate_notes[["3"]], "cannot be estimated", fixed = TRUE)
+  expect_false(grepl("Fewer than 9 infants", rate_notes[["3"]], fixed = TRUE))
+  # The sparse note hangs on the count cell; only the second row's flag
+  # reaches it there, the third row's forced one not.
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "2")
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
