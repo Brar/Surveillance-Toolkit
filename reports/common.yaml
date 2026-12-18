@@ -125,7 +125,7 @@ headings:
   secondary_bsi: Secondary Bloodstream Infections
   severe_infections_and_nec: >
     Severe Neonatal Infections and Necrotizing Enterocolitis
-  surgical_procedures_by_category: Surgical Procedures by Category
+
 headerList:
   allBirthweights: "All eligible birth weights"
   allGestationalAges: "All eligible gestational ages"
@@ -152,6 +152,16 @@ headerList:
   # mean number of days, a number that always has a digit after the decimal mark, so use the form
   # of the word your language takes after such a number. Keep it as written.
   meanSurveillanceTimeValue: "{days} days"
+  # Translators: three or more names joined into a sentence. `{rest}` is all
+  # the names before the last one, separated by the `listSeparator` string
+  # below; `{last}` is the last name. Write what your language puts before
+  # the last name: its conjunction, with the separator it uses there.
+  listJoin: "{rest}, and {last}"
+  # Translators: the string between the names before the last one in a list,
+  # the `{rest}` of `listJoin` above. Chinese and Japanese separate a list
+  # with "、" and Arabic with "، "; English puts a space after the comma.
+  # Include the spacing your language puts after its separator.
+  listSeparator: ", "
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records
@@ -621,6 +631,22 @@ patient_days: "Patient-days"
 percent_value: "{value}%"
 si: "Severe infection"
 surgical_procedures: "Surgical Procedures"
+# The eight procedure groups the surgical-procedure tables list, keyed by the group code
+# `get_procedure_group()` returns. §13.9.2 defines the groups by body site in a fixed order; the tables
+# list the rows in that order and read each row's label from the matching key here.
+# Translators:
+# The row labels of the eight surgical-procedure groups, in the surgical-procedure tables of the Partner
+# and Reference Reports. Each names one group of procedures by body site; the parentheticals and "and"
+# join two body sites into one group. Keep which body sites each label covers.
+procedure_groups:
+  abdominal_surgery: "Abdominal surgery"
+  abdominal_wall_surgery: "Abdominal wall surgery"
+  cardiac_great_vessel_surgery: "Cardiac and great-vessel surgery"
+  head_neck_upper_airway_surgery: "Head, neck, and upper airway surgery"
+  inguinal_umbilical_hernia_repair: "Inguinal and umbilical hernia repair"
+  neurosurgery: "Neurosurgery"
+  non_cardiac_thoracic_surgery: "Non-cardiac thoracic surgery"
+  skin_soft_tissue_urogenital_surgery: "Skin, soft tissue, perineal, and urogenital surgery"
 # The clause the nosocomial openings add after the severe infections.
 # Translators: the count {patient_count} is the patients, {infected_count}
 # those with at least one severe infection. The _one key agrees with one patient.
@@ -678,14 +704,56 @@ not_comparable_note: >-
 residual_above_genus_footnote: >-
   Above the genus, a row marked n.o.s. counts the infectious agents recorded
   at its node that no row beneath it counts.
-sparse_data_footnote: "Fewer than {threshold} events; interpret rate and confidence interval with caution."
-sparse_data_footnote_no_ci: "Fewer than {threshold} events; interpret rate with caution."
+# The footnotes of the intervals and flags the analysis package stores beside
+# every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
+# share form (whose `{units}` names the counted entity of the denominator — the
+# surgery tables pass their patients), or the mean form for its figures, and
+# the `_no_ci` form wherever it prints no interval; a row without any interval
+# of its own carries `no_interval_note` alone — in its short form wherever the
+# table prints no interval at all — and no note of its own where the figure is
+# a mean, whose stored interval is absent by the design of the measure.
+# Translators: the number {threshold} gives the sparse-data threshold in whole
+# numbers; {units} names the entity the share form's denominator counts.
+# Neither placeholder is translated, and both keep their braces.
+sparse_data_footnote: "The equivalent of fewer than {threshold} independent events; the rate is uncertain, as its confidence interval shows."
+sparse_data_footnote_no_ci: "The equivalent of fewer than {threshold} independent events; the rate is uncertain."
+sparse_data_share_footnote: "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain, as its confidence interval shows."
+sparse_data_share_footnote_no_ci: "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain."
+df_low_footnote: >-
+  The pooled interval rests on fewer than 8 degrees of freedom, as few
+  departments, or a few large ones, carry the pooled figure, so its own width
+  is uncertain.
+few_patients_footnote: >-
+  Fewer than 9 infants, or infants contributing very unequally, carry this
+  figure, so the width of its interval is itself uncertain.
+# Translators: the number {threshold} gives the sparse-data threshold in whole
+# numbers. What is counted are the exposed patients behind the mean; the
+# placeholder is not translated and keeps its braces.
+mean_days_footnote: "The equivalent of fewer than {threshold} independent exposed patients; the mean is uncertain, as its confidence interval shows."
+mean_days_footnote_no_ci: "The equivalent of fewer than {threshold} independent exposed patients; the mean is uncertain."
+# Translators: the numbers {zeros} and {departments} give the departments that
+# recorded none and the total number of departments; neither is translated and
+# both keep their braces.
+q1_zero_note: "None recorded in {zeros} of {departments} departments."
+no_interval_note: "Its uncertainty cannot be estimated from the data, so it has no confidence interval."
+# The short form of the note above, used wherever a table prints no interval:
+# the clause on the absent interval explains a figure shown without one, so it
+# drops when no figure carries an interval at all — as it does in the `_no_ci`
+# forms of the sparse-data notes above.
+no_interval_note_short: "Its uncertainty cannot be estimated from the data."
+# The word an open upper confidence limit prints inside the merged interval,
+# as "(2.5–open)"; the open lower limit prints the minimum of the measure
+# instead, so it needs no word.
+interval_open: "open"
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
   requirement, apart from the groups; its rows therefore count infections
   that the group rows count again.
 table_headers:
   count: "N"
+  # The count column's header on the tables whose count is a number of patients
+  # or procedures read as a "No.", where the bare "N" would read as a statistic.
+  count_no: "No."
   followed_up: "Followed up"
   pooled: "Pooled"
   q1: "Q₁"
@@ -717,6 +785,11 @@ tbl-abr-infection-rate:
   pooled_footnote: "{column}: The infection rate with resistant infectious agents calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infection rate with resistant infectious agents calculated across all departments: the infections per 1000 patient-days with at least one infectious agent recorded resistant in this category."
   rate_denominator: "Number of infections with a detected infectious agent"
+  # The entity the older dataset's rate denominates on — the percentage of
+  # detected infections with a resistant infectious agent — for the share form
+  # of its sparse-data footnote; the engine denominates on patient-days and
+  # keeps the rate form.
+  sparse_units: "infections in which an infectious agent was detected"
   rate_footnote_engine: >-
     {column}: The infections per 1000 patient-days with at least one
     infectious agent recorded resistant in this category.
@@ -829,6 +902,13 @@ tbl-organism-resistance-rate:
   rate_numerator_engine: >-
     Infections with at least one infectious agent at or beneath the row
     recorded resistant in the category
+  # The entity the resistance rate's denominator counts, for the share form of
+  # the sparse-data footnote: the engine denominates on infections with a
+  # result for the infectious agent, the older dataset on the infectious
+  # agent's tested detections.
+  sparse_units: "tested detections of the infectious agent"
+  sparse_units_engine: >-
+    infections with a result for an infectious agent at or beneath the row
   # po4a's YAML reader dies on any line with a colon, a space, and an opening
   # brace or bracket, comments included, which stops the whole po4a run; every
   # note below therefore starts with a word before its first placeholder.
@@ -848,17 +928,12 @@ tbl-organism-resistance-rate:
     for the category among all its infections with an infectious agent to
     which this category applies, as a percentage; a blank test result counts
     as undocumented.
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are the infections with an infectious agent to
-  # which the category applies — the Tested share's own denominator — not the
-  # resistant infections the rate's sparse-data note counts.
-  tested_sparse_footnote: >-
-    Fewer than {threshold} infections with an infectious agent to which this
-    category applies; interpret the share and its confidence interval with
-    caution.
-  tested_sparse_footnote_no_ci: >-
-    Fewer than {threshold} infections with an infectious agent to which this
-    category applies; interpret the share with caution.
+  # The entity the Tested share's denominator counts, for the share form of
+  # its sparse-data footnote: the infections with an infectious agent to
+  # which the category applies, not the resistant infections the rate's
+  # sparse-data note counts.
+  tested_sparse_units: >-
+    infections with an infectious agent to which this category applies
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infectious agents in all infections."
   n_footnote_engine: >-
@@ -872,6 +947,10 @@ tbl-agent-per-infection-rate:
     Number of microbiologically confirmed infections with an infectious agent
     other than Unidentifiable, Not listed, or a code the released list lacks
     (the Total: number of microbiologically confirmed infections)
+  # The entity the engine's rate denominates on, for the share form of the
+  # sparse-data footnote. The older dataset counts agents per infection — a
+  # ratio — and keeps the rate form there.
+  sparse_units_engine: "microbiologically confirmed infections"
   rate_name: "Agent-per-Infection Rate"
   rate_numerator: "Number of infectious agents that were detected in infections"
   rate_numerator_engine: >-
@@ -973,18 +1052,16 @@ tbl-infectious-agent-detection-rate:
   no_data: "No infectious agent detection data available for these report settings."
   pooled_footnote: "{column}: The Infectious Agent Detection Rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The positive share calculated across the tested infections of all departments."
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are the tested infections — the positive
-  # share's own denominator — not the positive infections the count column
-  # shows.
-  positive_sparse_footnote: >-
-    Fewer than {threshold} tested infections; interpret the share and its
-    confidence interval with caution.
-  positive_sparse_footnote_no_ci: >-
-    Fewer than {threshold} tested infections; interpret the share with
-    caution.
+  # The entity the engine's positive share denominates on, for the share form
+  # of its sparse-data footnote: the tested infections, not the positive
+  # infections the count column shows.
+  positive_sparse_units: "tested infections"
   rate_denominator: "Number of infections"
   rate_denominator_engine: "Number of tested infections"
+  # The entity the older dataset's rate denominates on, for the share form of
+  # the sparse-data footnote; the engine's share denominates on its tested
+  # infections, named in the table's own key above.
+  sparse_units: "infections of this type"
   rate_name: "Infectious Agent Detection Rate"
   rate_name_engine: "Positive share"
   rate_numerator: "Number of infections with agent"
@@ -1005,13 +1082,6 @@ tbl-infectious-agent-detection-rate:
     is that of the tested infections whose test recorded an infectious
     agent, "Unidentifiable" and "Not listed" and a code the released list
     lacks included.
-  # Translators: the number {threshold} gives the sparse-data threshold in
-  # whole numbers. What is counted are every infection of the type — the
-  # Tested share's own denominator — not the tested infections the positive
-  # share's note counts.
-  tested_sparse_footnote: >-
-    Fewer than {threshold} infections of this type; interpret the share and its
-    confidence interval with caution.
 tbl-patients-exposed:
   abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
   mean: "Mean"
@@ -1024,6 +1094,9 @@ tbl-patients-exposed:
   no_data: "No exposure data available for these report settings."
   patients_exposed: "Patients exposed (%)"
   percent: "%"
+  # The entity the exposed share's denominator counts, for the share form of
+  # the sparse-data footnote.
+  sparse_units: "patients"
   tbl-cap: "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
   total_days: "Total days"
 tbl-reconciliation-summary:
@@ -1122,6 +1195,9 @@ tbl-resistance-test-rate:
   rate_denominator: "Number of infectious agents eligible for antibiotic resistance test recording"
   rate_name: "Antibiotic resistance test rate"
   rate_numerator: "Number of infectious agents with recorded test for antibiotic resistance"
+  # The entity the test rate's denominator counts, for the share form of the
+  # sparse-data footnote.
+  sparse_units: "infectious agents eligible for antibiotic resistance test recording"
   tbl-cap: "Antibiotic Resistance Diagnostics"
 tbl-risk-density-rates:
   access_share: "Access share"
@@ -1184,24 +1260,105 @@ tbl-secondary-bsi-rates:
   no_data: "No secondary BSI data available for these report settings."
   pooled_footnote: "{column}: The secondary BSI rate calculated across all infants from all departments."
   rate_denominator: "Number of infections with follow-up for secondary BSI"
+  # The entity the rate's denominator counts, for the share form of the
+  # sparse-data footnote: the rate is the secondary bloodstream infections
+  # among the infections followed up for one, as a percentage.
+  sparse_units: "infections with follow-up for secondary BSI"
+  # Translators:
+  # The entity the Followed-up share's denominator counts, for the footnote on
+  # that share in the Partner and Reference Reports' secondary bloodstream
+  # infection table: the share is the followed-up infections among all
+  # infections of the type, so this names the type's infections, not the
+  # followed-up ones the rate's own note above names. The wording is shared
+  # with other tables' units on purpose; while the values are the same, po4a
+  # gives the keys the one catalogue entry, and the keys stay separate so
+  # either table's wording can change on its own.
+  followup_share_units: "infections of this type"
   rate_name: "Secondary BSI rate"
   rate_numerator: "Number of infections with secondary BSI"
 tbl-surgical-procedure-rates:
-  abdominal_surgery: "Abdominal surgery"
-  cardiac_and_large_vessel_surgery: "Cardiac- / large vessel surgery"
-  inguinal_hernia_surgery: "Inguinal hernia surgery"
-  lung_pleural_space_thoracic_surgery: "Lung- / pleural space- / thoracic surgery"
-  n_footnote: "{column}: The aggregated number of surgical procedures performed in all infants."
-  neurosurgery: "Neurosurgery"
-  no_data: "No surgical procedure data available for this report."
-  not_surgery: "Not a surgical procedure"
-  oesophageal_surgery: "Oesophageal surgery"
+  # The two measures, each a spanner over its own columns; §13.9.1 defines them.
+  # Translators: the first is a percentage of patients, the second a count of
+  # procedures divided by the operated patients, not a percentage.
+  patients_operated_on: "Patients operated on (%)"
+  operations_per_patient: "Operations per patient operated on"
+  # The "No." column of each measure; the row groups' labels are in
+  # `procedure_groups`.
+  no_operations_footnote: >-
+    {column}: The number of surgical procedures of the row's group, each counted
+    once.
+  no_share_footnote: >-
+    {column}: The number of patients with at least 1 surgical procedure of the
+    row's group, of any group in the overall row.
+  # The reference's Pooled column of each measure, in the Partner Report's
+  # benchmarked table: what pooling there means, per measure.
+  # Translators: the placeholder {column} is the column heading, as in the
+  # "No." footnotes.
+  share_pooled_footnote: >-
+    {column}: The share of patients with at least 1 surgical procedure of the
+    row's group, calculated across all departments in the reference data.
+  operations_pooled_footnote: >-
+    {column}: The operations per patient operated on in the row's group,
+    calculated across all departments in the reference data.
   overall: "Overall"
-  pooled_footnote: "{column}: The Surgical Procedure Rate calculated across all infants from all departments."
-  rate_denominator: "Number of patients"
-  rate_name: "Surgical Procedure Rate"
-  rate_numerator: "Number of procedures"
-  to_be_categorized: "Not yet categorized"
+  no_data: "No surgical procedure data available for this report."
+  # Translators: "an earlier release" is an older version of the NeoIPC
+  # tools; the sentence says the surgical procedure data in the database were
+  # saved in an older edition of the table than the one this report reads, in
+  # a form this report cannot show as a table.
+  older_release: >-
+    The surgical procedure data were saved by an earlier release in a form
+    this report cannot show.
+  tbl-cap: "Surgical Procedures by Procedure Group"
+  # The two measures' formulae, each printed under its spanner; the share is a
+  # percentage, the operations a per-patient ratio without × 100.
+  share_formula: >-
+    {patients_operated} = {counted} / {over} × 100
+  operations_formula: >-
+    {operations} = {procedures} / {counted}
+  # The formula operands, named after each measure's "Counted" and "Over".
+  # Translators: these name what the formula divides; keep them aligned with the
+  # two "No." footnotes above and the measure labels.
+  counted_share: "patients with at least one surgical procedure of the group"
+  all_patients: "all patients"
+  procedures_of_group: "procedures of the group"
+  counted_operations: "patients operated on in the group"
+  # The plain plural of the unit these tables count, the denominator unit of
+  # the share's sparse-data footnote.
+  # Translators: the placeholder {units} in that footnote stands for this
+  # word alone.
+  patients: "patients"
+  # Footnote 1: what makes a surgical procedure.
+  procedure_definition_footnote: >-
+    A surgical procedure makes at least 1 incision through skin or mucosa
+    (laparoscopic or thoracoscopic ports and burr holes included), re-enters an
+    operative wound, or closes a stoma or an open body-wall defect, sutured or
+    sutureless, wherever it takes place, the cot side included. A frenotomy
+    counts, and so does a drain placed through an incision, in any cavity; every
+    procedure coded as percutaneous pleural drainage (JCB.JB.AE), under which
+    WHO's International Classification of Health Interventions files the tube
+    thoracostomy, counts, needle drains among them, while a percutaneous
+    drainage of any other site, the abdomen's and the peritoneum's included, is
+    a needle puncture, a drain placed through an incision being coded as open
+    drainage. Vascular catheters and ports, other needle punctures, endoscopy
+    and dilatation without an incision, laser or cryotherapy, imaging,
+    dressings, and the care of devices do not count.
+  # Footnote 2: how each procedure is placed in one group.
+  procedure_counting_footnote: >-
+    Each procedure counts once, by all its codes, in the first of the groups its
+    codes place it in, in the order of the rows; an approach code, such as a
+    laparotomy, gives way to the operation done through it, and a procedure that
+    holds only an approach code counts in the approach's group, its definitive
+    operation unknown. A procedure none of whose codes a group takes, such as
+    one holding only a malformed code, is left out of this table and of the SSI
+    rate until its codes are corrected.
+  # Beneath the table: which departments enter each measure's quartiles.
+  # Translators: the count {departments} is the number of departments.
+  contributors_footnote: >-
+    Quartiles: for the share, the {departments} departments that
+    operated in the period with at least 5 patients; for the operations
+    per patient operated on, those with at least 5 patients operated on in
+    the group, at least 5 departments wherever quartiles show.
 tbl-validation-summary:
   tbl-cap: "Records Flagged by the Validation Rules"
   # Translators:
@@ -1298,15 +1455,6 @@ tbl-validation-summary:
 # no-break space before the colon.
 term_label: "{term}:"
 total: "Total"
-# Translators: the number {threshold} gives the sparse-data threshold in
-# whole numbers. Both reports print this one note under the Tested column of
-# the table of microbiological testing and under the Followed up column of
-# the table of secondary bloodstream infections; what is counted is every
-# infection of the type — the share's own denominator in both tables — not
-# the events those columns' measures count.
-type_sparse_footnote_no_ci: >-
-  Fewer than {threshold} infections of this type; interpret the share with
-  caution.
 unit_separator: " "
 methods:
   heading: "Methodology"

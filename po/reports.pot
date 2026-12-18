@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-14 12:33+0100\n"
+"POT-Creation-Date: 2026-12-18 21:53+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -139,6 +139,54 @@ msgstr ""
 msgid "for each row, the departments with {inclusion_rule}: {counts}"
 msgstr ""
 
+#. type: Hash Value: contributors clauseRow
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} departments, {patients} patients"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRowDepartments
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} departments"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRowDepartments_departments_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} department"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRowQuartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {quartile_departments} departments, those with {inclusion_rule}"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRowQuartiles_quartile_departments_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {quartile_departments} department with {inclusion_rule}"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRow_departments_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} department, {patients} patients"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRow_departments_one_patients_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} department, {patients} patient"
+msgstr ""
+
+#. type: Hash Value: contributors clauseRow_patients_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}, {departments} departments, {patients} patient"
+msgstr ""
+
 #. type: Hash Value: contributors clauseShared
 #: reports/common.yaml:1
 #, no-wrap
@@ -197,6 +245,24 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "for {measure}, {quartile_departments} department with {inclusion_rule}"
+msgstr ""
+
+#. type: Hash Value: contributors perRow
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pooled, per row: {rows}."
+msgstr ""
+
+#. type: Hash Value: contributors perRowMeasures
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pooled, per row: {rows}. Quartiles: {clauses}."
+msgstr ""
+
+#. type: Hash Value: contributors perRowQuartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pooled, per row: {rows}. Quartiles, per row: {quartile_rows}."
 msgstr ""
 
 #. type: Hash Value: contributors pooledOnly
@@ -457,7 +523,7 @@ msgstr ""
 msgid "; "
 msgstr ""
 
-#. type: Hash Value: contributors separatorList
+#. type: Hash Value: headerList listSeparator
 #: reports/common.yaml:1
 #, no-wrap
 msgid ", "
@@ -511,7 +577,7 @@ msgstr ""
 msgid "patient-days in the period"
 msgstr ""
 
-#. type: Hash Value: contributors unitsPatients
+#. type: Hash Value: tbl-surgical-procedure-rates patients
 #: reports/common.yaml:1
 #, no-wrap
 msgid "patients"
@@ -589,10 +655,22 @@ msgstr ""
 msgid "day"
 msgstr ""
 
+#. type: Hash Value: df_low_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The pooled interval rests on fewer than 8 degrees of freedom, as few departments, or a few large ones, carry the pooled figure, so its own width is uncertain."
+msgstr ""
+
 #. type: Hash Value: digit_group_separator
 #: reports/common.yaml:1
 #, no-wrap
 msgid " "
+msgstr ""
+
+#. type: Hash Value: few_patients_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bnch
@@ -755,6 +833,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "includes test departments"
+msgstr ""
+
+#. type: Hash Value: headerList listJoin
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{rest}, and {last}"
 msgstr ""
 
 #. type: Hash Value: headerList meanSurveillanceTime
@@ -937,12 +1021,6 @@ msgstr ""
 msgid "Severe Neonatal Infections and Necrotizing Enterocolitis\n"
 msgstr ""
 
-#. type: Hash Value: headings surgical_procedures_by_category
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Surgical Procedures by Category"
-msgstr ""
-
 #. type: Hash Value: infection_type_figures_omitted
 #: reports/common.yaml:1
 #, no-wrap
@@ -971,6 +1049,24 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
+msgstr ""
+
+#. type: Hash Value: interval_open
+#: reports/common.yaml:1
+#, no-wrap
+msgid "open"
+msgstr ""
+
+#. type: Hash Value: mean_days_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent exposed patients; the mean is uncertain, as its confidence interval shows."
+msgstr ""
+
+#. type: Hash Value: mean_days_footnote_no_ci
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent exposed patients; the mean is uncertain."
 msgstr ""
 
 #. type: Hash Value: methods agent_per_infection
@@ -1213,6 +1309,18 @@ msgstr ""
 msgid "No data."
 msgstr ""
 
+#. type: Hash Value: no_interval_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Its uncertainty cannot be estimated from the data, so it has no confidence interval."
+msgstr ""
+
+#. type: Hash Value: no_interval_note_short
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Its uncertainty cannot be estimated from the data."
+msgstr ""
+
 #. type: Hash Value: nos_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -1285,6 +1393,60 @@ msgstr ""
 msgid "{value}%"
 msgstr ""
 
+#. type: Hash Value: procedure_groups abdominal_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abdominal surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups abdominal_wall_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abdominal wall surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups cardiac_great_vessel_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Cardiac and great-vessel surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups head_neck_upper_airway_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Head, neck, and upper airway surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups inguinal_umbilical_hernia_repair
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Inguinal and umbilical hernia repair"
+msgstr ""
+
+#. type: Hash Value: procedure_groups neurosurgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Neurosurgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups non_cardiac_thoracic_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Non-cardiac thoracic surgery"
+msgstr ""
+
+#. type: Hash Value: procedure_groups skin_soft_tissue_urogenital_surgery
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Skin, soft tissue, perineal, and urogenital surgery"
+msgstr ""
+
+#. type: Hash Value: q1_zero_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "None recorded in {zeros} of {departments} departments."
+msgstr ""
+
 #. type: Hash Value: residual_above_genus_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -1312,13 +1474,25 @@ msgstr ""
 #. type: Hash Value: sparse_data_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Fewer than {threshold} events; interpret rate and confidence interval with caution."
+msgid "The equivalent of fewer than {threshold} independent events; the rate is uncertain, as its confidence interval shows."
 msgstr ""
 
 #. type: Hash Value: sparse_data_footnote_no_ci
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Fewer than {threshold} events; interpret rate with caution."
+msgid "The equivalent of fewer than {threshold} independent events; the rate is uncertain."
+msgstr ""
+
+#. type: Hash Value: sparse_data_share_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain, as its confidence interval shows."
+msgstr ""
+
+#. type: Hash Value: sparse_data_share_footnote_no_ci
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain."
 msgstr ""
 
 #. type: Hash Value: summary_block_note
@@ -1337,6 +1511,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "N"
+msgstr ""
+
+#. type: Hash Value: table_headers count_no
+#: reports/common.yaml:1
+#, no-wrap
+msgid "No."
 msgstr ""
 
 #. type: Hash Value: table_headers followed_up
@@ -1453,6 +1633,12 @@ msgstr ""
 msgid "Resistance categories are not mutually exclusive. An infectious agent may meet the criteria for more than one category and will appear under each applicable one."
 msgstr ""
 
+#. type: Hash Value: tbl-abr-infection-rate sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "infections in which an infectious agent was detected"
+msgstr ""
+
 #. type: Hash Value: tbl-abr-infection-rate tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
@@ -1517,6 +1703,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Number of microbiologically confirmed infections with an infectious agent at or beneath the row (the Total: number of infectious agents)"
+msgstr ""
+
+#. type: Hash Value: tbl-agent-per-infection-rate sparse_units_engine
+#: reports/common.yaml:1
+#, no-wrap
+msgid "microbiologically confirmed infections"
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate tbl-cap
@@ -1897,16 +2089,10 @@ msgstr ""
 msgid "{column}: The positive share calculated across the tested infections of all departments."
 msgstr ""
 
-#. type: Hash Value: tbl-infectious-agent-detection-rate positive_sparse_footnote
+#. type: Hash Value: tbl-infectious-agent-detection-rate positive_sparse_units
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Fewer than {threshold} tested infections; interpret the share and its confidence interval with caution."
-msgstr ""
-
-#. type: Hash Value: tbl-infectious-agent-detection-rate positive_sparse_footnote_no_ci
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Fewer than {threshold} tested infections; interpret the share with caution."
+msgid "tested infections"
 msgstr ""
 
 #. type: Hash Value: tbl-infectious-agent-detection-rate rate_denominator_engine
@@ -1939,6 +2125,12 @@ msgstr ""
 msgid "Number of tested infections with agent"
 msgstr ""
 
+#. type: Hash Value: tbl-secondary-bsi-rates followup_share_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "infections of this type"
+msgstr ""
+
 #. type: Hash Value: tbl-infectious-agent-detection-rate tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
@@ -1955,12 +2147,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: Tested is the share of the type's infections whose microbiological test, and whose culture at the depth the infection type records, is recorded positive or negative. The share in the rate columns is that of the tested infections whose test recorded an infectious agent, \"Unidentifiable\" and \"Not listed\" and a code the released list lacks included."
-msgstr ""
-
-#. type: Hash Value: tbl-infectious-agent-detection-rate tested_sparse_footnote
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Fewer than {threshold} infections of this type; interpret the share and its confidence interval with caution."
 msgstr ""
 
 #. type: Hash Value: tbl-organism-resistance-rate n_footnote
@@ -2035,6 +2221,18 @@ msgstr ""
 msgid "Infections with at least one infectious agent at or beneath the row recorded resistant in the category"
 msgstr ""
 
+#. type: Hash Value: tbl-organism-resistance-rate sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "tested detections of the infectious agent"
+msgstr ""
+
+#. type: Hash Value: tbl-organism-resistance-rate sparse_units_engine
+#: reports/common.yaml:1
+#, no-wrap
+msgid "infections with a result for an infectious agent at or beneath the row"
+msgstr ""
+
 #. type: Hash Value: tbl-organism-resistance-rate tested_pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2047,16 +2245,10 @@ msgstr ""
 msgid "{column}: The infections of your department with a resistance test result for the category among all its infections with an infectious agent to which this category applies, as a percentage; a blank test result counts as undocumented."
 msgstr ""
 
-#. type: Hash Value: tbl-organism-resistance-rate tested_sparse_footnote
+#. type: Hash Value: tbl-organism-resistance-rate tested_sparse_units
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Fewer than {threshold} infections with an infectious agent to which this category applies; interpret the share and its confidence interval with caution."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate tested_sparse_footnote_no_ci
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Fewer than {threshold} infections with an infectious agent to which this category applies; interpret the share with caution."
+msgid "infections with an infectious agent to which this category applies"
 msgstr ""
 
 #. type: Hash Value: tbl-patients-exposed abbreviations_footnote
@@ -2299,6 +2491,12 @@ msgstr ""
 msgid "Number of infectious agents with recorded test for antibiotic resistance"
 msgstr ""
 
+#. type: Hash Value: tbl-resistance-test-rate sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "infectious agents eligible for antibiotic resistance test recording"
+msgstr ""
+
 #. type: Hash Value: tbl-resistance-test-rate tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
@@ -2443,40 +2641,34 @@ msgstr ""
 msgid "Number of infections with secondary BSI"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates abdominal_surgery
+#. type: Hash Value: tbl-secondary-bsi-rates sparse_units
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Abdominal surgery"
+msgid "infections with follow-up for secondary BSI"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates cardiac_and_large_vessel_surgery
+#. type: Hash Value: tbl-surgical-procedure-rates all_patients
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Cardiac- / large vessel surgery"
+msgid "all patients"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates inguinal_hernia_surgery
+#. type: Hash Value: tbl-surgical-procedure-rates contributors_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Inguinal hernia surgery"
+msgid "Quartiles: for the share, the {departments} departments that operated in the period with at least 5 patients; for the operations per patient operated on, those with at least 5 patients operated on in the group, at least 5 departments wherever quartiles show."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates lung_pleural_space_thoracic_surgery
+#. type: Hash Value: tbl-surgical-procedure-rates counted_operations
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Lung- / pleural space- / thoracic surgery"
+msgid "patients operated on in the group"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates n_footnote
+#. type: Hash Value: tbl-surgical-procedure-rates counted_share
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: The aggregated number of surgical procedures performed in all infants."
-msgstr ""
-
-#. type: Hash Value: tbl-surgical-procedure-rates neurosurgery
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Neurosurgery"
+msgid "patients with at least one surgical procedure of the group"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates no_data
@@ -2485,16 +2677,40 @@ msgstr ""
 msgid "No surgical procedure data available for this report."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates not_surgery
+#. type: Hash Value: tbl-surgical-procedure-rates no_operations_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not a surgical procedure"
+msgid "{column}: The number of surgical procedures of the row's group, each counted once."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates oesophageal_surgery
+#. type: Hash Value: tbl-surgical-procedure-rates no_share_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Oesophageal surgery"
+msgid "{column}: The number of patients with at least 1 surgical procedure of the row's group, of any group in the overall row."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates older_release
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The surgical procedure data were saved by an earlier release in a form this report cannot show."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates operations_formula
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{operations} = {procedures} / {counted}"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates operations_per_patient
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Operations per patient operated on"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates operations_pooled_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The operations per patient operated on in the row's group, calculated across all departments in the reference data."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates overall
@@ -2503,34 +2719,46 @@ msgstr ""
 msgid "Overall"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates pooled_footnote
+#. type: Hash Value: tbl-surgical-procedure-rates patients_operated_on
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: The Surgical Procedure Rate calculated across all infants from all departments."
+msgid "Patients operated on (%)"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates rate_denominator
+#. type: Hash Value: tbl-surgical-procedure-rates procedure_counting_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Number of patients"
+msgid "Each procedure counts once, by all its codes, in the first of the groups its codes place it in, in the order of the rows; an approach code, such as a laparotomy, gives way to the operation done through it, and a procedure that holds only an approach code counts in the approach's group, its definitive operation unknown. A procedure none of whose codes a group takes, such as one holding only a malformed code, is left out of this table and of the SSI rate until its codes are corrected."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates rate_name
+#. type: Hash Value: tbl-surgical-procedure-rates procedure_definition_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Surgical Procedure Rate"
+msgid "A surgical procedure makes at least 1 incision through skin or mucosa (laparoscopic or thoracoscopic ports and burr holes included), re-enters an operative wound, or closes a stoma or an open body-wall defect, sutured or sutureless, wherever it takes place, the cot side included. A frenotomy counts, and so does a drain placed through an incision, in any cavity; every procedure coded as percutaneous pleural drainage (JCB.JB.AE), under which WHO's International Classification of Health Interventions files the tube thoracostomy, counts, needle drains among them, while a percutaneous drainage of any other site, the abdomen's and the peritoneum's included, is a needle puncture, a drain placed through an incision being coded as open drainage. Vascular catheters and ports, other needle punctures, endoscopy and dilatation without an incision, laser or cryotherapy, imaging, dressings, and the care of devices do not count."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates rate_numerator
+#. type: Hash Value: tbl-surgical-procedure-rates procedures_of_group
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Number of procedures"
+msgid "procedures of the group"
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates to_be_categorized
+#. type: Hash Value: tbl-surgical-procedure-rates share_formula
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not yet categorized"
+msgid "{patients_operated} = {counted} / {over} × 100"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates share_pooled_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The share of patients with at least 1 surgical procedure of the row's group, calculated across all departments in the reference data."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates tbl-cap
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Procedures by Procedure Group"
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary admissions
@@ -2693,12 +2921,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Total"
-msgstr ""
-
-#. type: Hash Value: type_sparse_footnote_no_ci
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Fewer than {threshold} infections of this type; interpret the share with caution."
 msgstr ""
 
 #. type: Hash Value: unit_separator
@@ -2873,6 +3095,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The reference data presents information from neonatal departments in a single country. While this provides a more relevant benchmark due to the relative homogeneity of the healthcare system, your department's country differs from the reference country, which may affect comparability.\n"
+msgstr ""
+
+#. type: Hash Value: headerList thresholdMismatch
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The department's data were calculated at a sparse-data threshold of {own_threshold}, the chosen reference at {reference_threshold}. This report therefore carries no comparison with the reference and shows the department's figures on their own."
+msgstr ""
+
+#. type: Hash Value: headerList thresholdMismatchTitle
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Benchmark comparison omitted"
 msgstr ""
 
 #. type: Hash Value: headerList wbClassMismatchAddendum
@@ -3799,16 +4033,28 @@ msgstr ""
 msgid "The shares of the patients given any antibiotic who were given each of the following groups are below the 25th percentile of the reference population:"
 msgstr ""
 
-#. type: Hash Value: outlier surgery_rate_interpretation_multiple_above
+#. type: Hash Value: outlier surgery_operations_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Multiple surgery categories are above the reference range. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgid "Operations per patient operated on are above the reference range in {groups}. This may reflect complex cases or staged and repeated procedures."
 msgstr ""
 
-#. type: Hash Value: outlier surgery_rate_overall_zero
+#. type: Hash Value: outlier surgery_operations_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No surgical procedures were recorded during the surveillance period despite available patient data."
+msgid "Operations per patient operated on are below the reference range in {groups}. This may reflect fewer staged or repeated procedures."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_share_above
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The share of patients operated on is above the reference range in {groups}. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_share_below
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The share of patients operated on is below the reference range in {groups}. This may reflect patients transferred elsewhere for surgery."
 msgstr ""
 
 #. type: Hash Value: outlier vascular_catheter_interpretation_both_above
@@ -4147,16 +4393,16 @@ msgstr ""
 msgid "{column}: The Secondary Bloodstream Infection Rate for your department (percentage of infections with secondary BSI)."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates n_footnote
+#. type: Hash Value: tbl-surgical-procedure-rates operations_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The aggregated number of surgical procedures performed in your department's infants."
+msgid "{column}: The operations per patient your department operated on in the row's group."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates rate_footnote
+#. type: Hash Value: tbl-surgical-procedure-rates share_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The Surgical Procedure Rate for your department (procedures per 100 patients)."
+msgid "{column}: The share of your department's patients with at least 1 surgical procedure of the row's group, of any group in the overall row."
 msgstr ""
 
 #. type: Plain text
@@ -4237,7 +4483,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. The following subsection presents rates for various surgical procedures performed in your department.\n"
+msgid "Surgical interventions in neonates carry inherent infection risks. The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group.\n"
 msgstr ""
 
 #. type: Plain text
@@ -4321,7 +4567,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-surgical-procedure.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-surgical-procedure-rates presents rates of various surgical procedures performed in your department, normalized per 100 patients. Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
+msgid "@tbl-surgical-procedure-rates shows, for your department, the share of patients operated on and the operations per patient operated on, per procedure group. Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
 msgstr ""
 
 #. type: Plain text
@@ -4933,15 +5179,9 @@ msgid "Besides the inherent risk factors gestational age and birth weight there 
 msgstr ""
 
 #. type: Plain text
-#: reports/Reference-Report/content/_surgery.Rmd:2
+#: reports/Reference-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "`r dR$numberOfSurgicalDepartments` of the partner departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded a total of `r dR$numberOfSurgicalProcedures` surgical procedures performed on `r dR$numberOfSurgicalPatients` neonates, resulting in an average number of `r dR$numberOfSurgicalProceduresPerPatient` operations per surgical patient during the surveillance period.\n"
-msgstr ""
-
-#. type: Plain text
-#: reports/Reference-Report/content/_surgery.Rmd:3
-#, markdown-text, no-wrap
-msgid "Due to the low number of surgical site infections in this dataset (n = `r dR$numberOfSurgicalSiteInfections`) we are not currently calculating their infection rates, but @tbl-surgical-procedure-rates provides an overview of the categories of procedures performed on neonates.\n"
+msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on (@tbl-surgical-procedure-rates).\n"
 msgstr ""
 
 #. type: Hash Value: author-meta

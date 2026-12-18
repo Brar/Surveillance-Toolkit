@@ -906,16 +906,29 @@ Describe 'The exposed patients and their days are a table of their own' {
             $block.total_days | Should -Not -BeNullOrEmpty -Because 'the days count column is headed for the days it sums'
         }
 
-        It 'the mean days print without intervals the dataset does not carry' {
+        It 'the mean days print the intervals their quartiles carry, and the pooled means print bare' {
+            # The engine stores order-statistic intervals for the quartiles of
+            # the mean days, and both tables merge them beside the quartile
+            # figures. No interval exists for the pooled mean days: the
+            # Reference drops their bounds before the table, and no rename
+            # gives the Partner's means an interval column. Bound columns and
+            # merged texts enter the table only to be merged and hidden, never
+            # to print as columns of their own.
             foreach ($file in 'Reference-Report/tables/_tbl-patients-exposed.qmd',
                               'Partner-Report/tables/_tbl-patients-exposed.qmd') {
                 $text = Get-ReportSource $file
-                # The intervals may be named only to be dropped: no rename may
-                # give one a column of the table, and no merge may sit one
-                # beside a mean.
-                $text | Should -Not -Match '=\s*"[a-z0-9_]*ci_[a-z_]*mean_days"' -Because "$file carries no mean-days interval into the table"
-                $text | Should -Not -Match 'c\((rate|pooled|q[1-3])_days, [^)\r\n]*ci_' -Because "$file merges no interval beside a mean"
-                $text | Should -Not -Match 'ci_lower_rate_days|ci_lower_pooled_days' -Because "$file leaves the means no interval columns"
+                if ($file -like 'Partner-*') {
+                    $text | Should -Match 'paste0\("q", q, "_days"\), paste0\("q", q, "_days_ci_text"\)' -Because "$file merges the mean quartiles' stored intervals beside their figures"
+                    $text | Should -Match '"q1_days_ci_text", "q2_days_ci_text", "q3_days_ci_text"' -Because 'the merged texts hide again, so no interval column stands in the rendered table'
+                    $text | Should -Match 'rep\(c\("lower", "upper"\), 3\), "_days"' -Because 'the mean-days bounds hide again after the merge'
+                } else {
+                    $text | Should -Match 'c\(q1_days, q1_ci_text_days\)' -Because "$file merges the mean quartiles' stored intervals beside their figures"
+                    $text | Should -Match '"q1_ci_text_days", "q2_ci_text_days", "q3_ci_text_days"' -Because 'the merged texts hide again, so no interval column stands in the rendered table'
+                    $text | Should -Match '"q1_ci_lower_mean_days", "q1_ci_upper_mean_days"' -Because 'the mean-days bounds hide again after the merge'
+                    $text | Should -Match '"ci_lower_mean_days", "ci_upper_mean_days"' -Because 'the pooled mean drops its bounds before the table and prints bare'
+                }
+                $text | Should -Not -Match 'c\((rate|pooled)_days, [^)\r\n]*ci_' -Because "$file merges no interval beside the pooled mean days"
+                $text | Should -Not -Match 'ci_lower_rate_days|ci_lower_pooled_days' -Because "$file leaves the pooled means no interval columns"
             }
         }
 
