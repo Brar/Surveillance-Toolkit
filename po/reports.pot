@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-15 11:24+0100\n"
+"POT-Creation-Date: 2026-12-18 20:21+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -2561,6 +2561,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The reference data presents information from neonatal departments in a single country. While this provides a more relevant benchmark due to the relative homogeneity of the healthcare system, your department's country differs from the reference country, which may affect comparability.\n"
+msgstr ""
+
+#. type: Hash Value: headerList thresholdMismatch
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The department's data were calculated at a sparse-data threshold of {own_threshold}, the chosen reference at {reference_threshold}. This report therefore carries no comparison with the reference and shows the department's figures on their own."
+msgstr ""
+
+#. type: Hash Value: headerList thresholdMismatchTitle
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Benchmark comparison omitted"
 msgstr ""
 
 #. type: Hash Value: headerList wbClassMismatchAddendum
