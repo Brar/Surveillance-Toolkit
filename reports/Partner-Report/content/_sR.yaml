@@ -75,6 +75,17 @@ headerList:
     country. While this provides a more relevant benchmark due to the relative
     homogeneity of the healthcare system, your department's country differs from the
     reference country, which may affect comparability.
+  # Translators: shown when the department's stored data and the chosen
+  # reference were calculated at different sparse-data thresholds, so the
+  # report carries no comparison with the reference. {own_threshold} and
+  # {reference_threshold} are the two thresholds, each a count of events
+  # below which a figure counts as sparse.
+  thresholdMismatch: >-
+    The department's data were calculated at a sparse-data threshold of
+    {own_threshold}, the chosen reference at {reference_threshold}. This
+    report therefore carries no comparison with the reference and shows the
+    department's figures on their own.
+  thresholdMismatchTitle: Benchmark comparison omitted
   wbClassMismatchAddendum: >-
     Additionally, the World Bank income classifications differ between your data
     ({own_classes}) and the reference data ({reference_classes}), which may

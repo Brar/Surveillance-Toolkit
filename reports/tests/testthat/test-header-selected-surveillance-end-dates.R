@@ -343,3 +343,42 @@ test_that("the Partner Report list form shows the selection under the effective 
   expect_true(any(grepl(trimws(sR$headerList$effectiveAnalysisPeriodFootnote),
                         out, fixed = TRUE)))
 })
+
+# The threshold-mismatch callout: a stored department dataset and the chosen
+# reference at different sparse-data thresholds leave the report without a
+# comparison (_setup.qmd catches the engine's refusal and benchmarks against
+# the department's own data), and only this callout tells the reader of the
+# finished document why. The English is pinned as the other cases here pin
+# theirs, so a rewording cannot slip through on the string's own authority.
+test_that("the threshold-mismatch note names both thresholds and agrees with the agreed English", {
+  sR <- partner_strings_en$sR
+  env <- partner_strings_en$env
+  expect_equal(sR$headerList$thresholdMismatchTitle,
+               "Benchmark comparison omitted")
+  note <- as.character(env$interpolate_translation(
+    sR$headerList$thresholdMismatch,
+    own_threshold = "16", reference_threshold = "20"))
+  expect_equal(
+    note,
+    paste("The department's data were calculated at a sparse-data threshold",
+          "of 16, the chosen reference at 20. This report therefore carries",
+          "no comparison with the reference and shows the department's",
+          "figures on their own."))
+  out <- run_header_case(
+    "Partner-Report", "Show benchmark threshold mismatch",
+    function() list(benchmark_threshold_mismatch = list(own = 16,
+                                                        reference = 20)),
+    captured = TRUE)
+  expect_true(any(grepl("::: {.callout-important}", out, fixed = TRUE)))
+  expect_true(any(grepl(paste0("## ", sR$headerList$thresholdMismatchTitle),
+                        out, fixed = TRUE)))
+  # The callout block closes on its own line; an unbalanced fence renders
+  # the notice broken.
+  expect_true(any(grepl("^:::\\s*$", out)))
+  expect_true(any(grepl(note, paste(out, collapse = " "), fixed = TRUE)))
+  none <- run_header_case(
+    "Partner-Report", "Show benchmark threshold mismatch",
+    function() list(benchmark_threshold_mismatch = NULL),
+    captured = TRUE)
+  expect_identical(paste(trimws(none), collapse = ""), "")
+})
