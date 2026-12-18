@@ -496,6 +496,26 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # stand beside the figures it stores and are never printed.
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("", "_share"))
 
+  # The reference's contributors beneath the table, as the dataset carries
+  # them for this slot: the days of therapy divide by patient-days and the
+  # patients receiving a substance by the patients given an antibiotic, so
+  # its statement gives one clause per measure, naming the rows as the stub
+  # prints them where they differ in the departments that enter their
+  # quartiles.
+  contrib <- contributors_note(
+    reference_data, "antibiotic_utilization_table", sR,
+    measures = list(
+      list(rule = "days", units = sR$contributors$unitsPatientDays,
+           labels = tbl$display_name,
+           counts = tbl_data$quartile_departments),
+      list(measure = sR$contributors$measureReceiving, rule = "count",
+           units = sR$contributors$unitsPatientsGivenAntibiotic,
+           labels = tbl$display_name,
+           counts = tbl_data$share_quartile_departments)))
+  if (length(contrib))
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   gt_tbl
 } else {
   no_data_table(sR$`tbl-antibiotic-utilization`$no_data)

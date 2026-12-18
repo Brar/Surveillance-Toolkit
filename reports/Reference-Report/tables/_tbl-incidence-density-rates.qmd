@@ -360,5 +360,16 @@ gt_tbl <- gt_tbl |>
 # stand beside the figures it stores and are never printed.
 gt_tbl <- hide_engine_columns(gt_tbl)
 
+# The reference's contributors beneath the table, as the dataset carries
+# them for this slot, naming the rows as the stub prints them where they
+# differ in the departments that enter their quartiles.
+contrib <- contributors_note(reference_data, "incidence_density_rate_table",
+                             sR, rule = "days",
+                             units = sR$contributors$unitsPatientDays,
+                             row_labels = as.character(tbl$inf))
+if (length(contrib))
+  gt_tbl <- gt_tbl |>
+    gt::tab_source_note(source_note = contrib)
+
 gt_tbl
 ```
