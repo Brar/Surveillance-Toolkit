@@ -53,6 +53,15 @@ audit_pin_coverage_cases <- function() {
     data.frame(cell = 9L, table = "n_infections", part = NA_character_,
                key_column = NA_character_, key_value = NA_character_,
                stringsAsFactors = FALSE))
+  lost_only <- data.frame(
+    cell = 7L, table = "n_infections", part = NA_character_,
+    key_column = NA_character_, key_value = NA_character_,
+    stringsAsFactors = FALSE)
+  # `lost_only` is the case that pins the lost-part rule against a misreading
+  # that treats a row whose part and key columns are NA as a wildcard: under
+  # that misreading it would answer the `bsi`/`total` query TRUE, while the
+  # rule answers FALSE, and the mixed `half_restored` index above — whose
+  # intact `bsi` row answers TRUE either way — would stay green throughout.
   list(
     list(label = "empty index", index = audit_fx_index(),
          table = "n_patients", part = "", keys = character()),
@@ -100,8 +109,11 @@ audit_pin_coverage_cases <- function() {
     list(label = "another slot is answered by nothing",
          index = part_mark, table = "n_patients", part = "",
          keys = character()),
-     list(label = "a restored row that lost its part answers no query",
-          index = half_restored, table = "n_infections", part = "total",
+      list(label = "a mixed index answers its intact row's query",
+           index = half_restored, table = "n_infections", part = "total",
+           keys = c(inf_type = "bsi")),
+     list(label = "a lone lost-part row answers no query of its own table",
+          index = lost_only, table = "n_infections", part = "total",
           keys = c(inf_type = "bsi")))
 }
 
@@ -135,6 +147,26 @@ test_that("the engine carries the declarations the audit's pins restate", {
     "abr", "level", "rank", "node_id", "parent_id", "group", "row_id",
     "aware", "atc5_group", "row_type", "display_name")))
   expect_identical(declarations$figure_axis_pieces, c("density", "frequency"))
+})
+
+test_that("the audit's ladder restates the engine's binning widths", {
+  audit_require_pinned_version()
+  # The fixed widths the audit's ladder rule reads for the two case-mix axis
+  # columns: the engine's binning answers every bar as a multiple of them,
+  # and its bars fill the ladder at exactly that pitch. A wider step in one
+  # line of `scales.R` turns this file red instead of letting the audit read
+  # a real bar as absent — the rule's own inference cannot see the width,
+  # since a piece's held bins always divide by at least the width.
+  bw50 <- utils::getFromNamespace("bw50", "neoipcr")
+  ga7 <- utils::getFromNamespace("ga7", "neoipcr")
+  expect_identical(audit_axis_bin_widths,
+                   c(birth_weight_cat = 50, gestational_age_cat = 7))
+  bw_bins <- unique(as.numeric(bw50(seq.int(1L, 4000L), as_factor = FALSE)))
+  expect_true(all(bw_bins %% 50 == 0))
+  expect_identical(min(diff(sort(bw_bins))), 50)
+  ga_bins <- unique(as.numeric(ga7(seq.int(0L, 420L))))
+  expect_true(all(ga_bins %% 7 == 0))
+  expect_identical(min(diff(sort(ga_bins))), 7)
 })
 
 test_that("the audit's coverage answers the shared case table as the engine does", {

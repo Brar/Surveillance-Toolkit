@@ -7,11 +7,16 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 
 # A rehearsal run of the withheld-figure audit. It reads, per edition, the
 # published serialized dataset the render read and the unwithheld twin of the
-# same calculation, and reports every withheld figure the printed figures
+# same calculation — the same build with no cell withheld, which a file that
+# carries withheld marks of its own cannot be — and reports every withheld
+# figure the printed figures
 # give back exactly: first through the declared sum identities, whose every
 # component must stand printed, and then — under its own status — through the
 # coincidence of standing equal to another edition's figure at the same
-# coordinate. Case-mix figures are compared bin by bin. An edition whose
+# coordinate. Each identity reads one printed total less its printed
+# components; a recovery that would add two printed figures, one drawn from
+# two divisions combined, is beyond this form. Case-mix figures are compared
+# bin by bin. An edition whose
 # files cannot be read, whose published file holds a malformed withheld
 # index, or whose twin does not match its published dataset, is reported
 # unusable — by name and file, with what the reading refused — and dropped, rather than have its figures read
@@ -27,10 +32,14 @@ print_usage <- function() {
     "(jsonlite serialized JSON); never calls DHIS2.\n\n",
     "Options:\n",
     "  --edition <name>=<published.json>[,<twin.json>]\n",
+    "  --edition=<name>=<published.json>[,<twin.json>]\n",
     "      One rehearsal edition, repeatable; a name given twice is\n",
     "      refused. The published file is the dataset the render read;\n",
     "      the twin is the same calculation without withholding, which\n",
-    "      the published file's withheld marks are measured against. The\n",
+    "      the published file's withheld marks are measured against — a\n",
+    "      twin that carries withheld marks of its own is refused, as\n",
+    "      marks would answer every true value as missing and such a\n",
+    "      file is no unwithheld calculation. The\n",
     "      first comma after the name separates the published path from\n",
     "      the twin path, so a published path carries no comma; a twin\n",
     "      path keeps any it holds. An edition without a twin is\n",
@@ -45,6 +54,9 @@ print_usage <- function() {
     "      An R file assigning `audit_identities`, the declared sum\n",
     "      identities (see the repository's example identity file). An\n",
     "      identity whose components are not all printed never fires.\n",
+    "      Each identity reads one printed total less its printed\n",
+    "      components: a recovery that would add two printed figures —\n",
+    "      one drawn from two divisions combined — is beyond this form.\n",
     "  --output <file.csv>\n",
     "      Write the findings table to this file (LF, UTF-8, no BOM).\n",
     "  --no-printed-equal\n",

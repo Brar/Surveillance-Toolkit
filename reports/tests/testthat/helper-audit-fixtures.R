@@ -1,14 +1,14 @@
 # Fixture builders shared by the audit's test files. They provision datasets
 # in the shape neoipcr's withholding leaves behind at the pinned commit
-# (dce4e0b): the withheld index of `cell`, `table`, `part`, `key_column`,
+# (d3a3bde): the withheld index of `cell`, `table`, `part`, `key_column`,
 # `key_value` with one row per key column of a keyed cell; summary counts as
 # one-row tibbles holding `total`, `pooled_mean`, `q1`, `q2`, `q3`
-# (R/calc-api.R:187-195 at dce4e0b); the infections-by-type table keyed
-# `inf_type` with its count column named `total` (R/calc-api.R:141-169 at
-# dce4e0b); scalar counts for the scalar slots (R/calc-api.R:186); case-mix
+# (R/calc-api.R:183-191 at d3a3bde); the infections-by-type table keyed
+# `inf_type` with its count column named `total` (R/calc-api.R:137-165 at
+# d3a3bde); scalar counts for the scalar slots (R/calc-api.R:182); case-mix
 # figures as the four pieces of density, frequency, location_parameters and
 # scale, the first column of a density or frequency piece the kept axis
-# (R/calc-tables.R:30-50 at dce4e0b). Publishing runs each mark through
+# (R/calc-tables.R:30-50 at d3a3bde). Publishing runs each mark through
 # `neoipcr::withhold_cells()`, which blanks the cell and records its index
 # row in the published dataset itself, so the pair a test hands the audit is
 # the pair the engine produces; only a mark the engine refuses to record —
@@ -17,7 +17,7 @@
 # blanked by hand at the engine's documented rule of keeping the key, layout
 # and axis columns and
 # blanking every other column, while a part mark names one numeric non-layout
-# measure (R/calc-api.R:2781-2790 and :1563-1573 at dce4e0b). The audit is
+# measure (R/calc-api.R:2687-2695 and :1475-1481 at d3a3bde). The audit is
 # the system under test and is driven as a caller drives it: no audit
 # function provisions a fixture.
 
@@ -26,6 +26,20 @@ audit_fx_slot_keys <- list(
   incidence_density_rate_table = "inf")
 audit_fx_layout <- c("display_name", "row_type", "aware")
 audit_fx_axis_pieces <- c("density", "frequency")
+
+# The fixture's own LF writer for the files the entry-script tests provision.
+# The audit is the system under test and is driven as a caller drives it, so
+# its tests do not write their fixtures with `audit_write_lines_lf()` — the
+# audit's writer provisioning an audit test could hide its own breakage in
+# the files that test it. Same bytes as the repository's floor demands: LF,
+# UTF-8, no BOM.
+audit_fx_write_lines_lf <- function(lines, path) {
+  text <- paste0(paste(lines, collapse = "\n"), "\n")
+  con <- file(path, open = "wb")
+  on.exit(close(con), add = TRUE)
+  writeBin(charToRaw(enc2utf8(text)), con)
+  invisible(path)
+}
 
 # The engine's declarations of its own withholding shape, read from the
 # installed engine at the pinned commit: the key columns it declares per slot
@@ -133,7 +147,7 @@ audit_fx_patients <- function(n) {
 # leaves it out. This is the engine's shape: its frequency piece is a
 # `group_by(birth_weight_cat) |> summarise(n = n())`, so a bin with no
 # infants leaves no row at all (R/calc-tables.R:35-40 and :89-94 at
-# dce4e0b) and a reader of the figure takes an absent bar as 0.
+# d3a3bde) and a reader of the figure takes an absent bar as 0.
 audit_fx_figure <- function(...) {
   counts <- c(...)
   counts <- counts[!is.na(counts) & counts > 0]
@@ -236,7 +250,7 @@ audit_fx_publish_routes <- function(twin, marks,
 }
 
 # Whether the pinned engine records `mark` itself, by its own acceptance
-# rules in `withhold_cells()` (R/calc-api.R:1542-1619 at dce4e0b): a table
+# rules in `withhold_cells()` (R/calc-api.R:1450-1531 at d3a3bde): a table
 # mark whose keys name its declared key columns and at least one row and
 # whose part, if any, names a numeric non-layout column; a figure or count
 # mark, which the engine keys on nothing, with an empty part or one naming a

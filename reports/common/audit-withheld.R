@@ -30,8 +30,9 @@
 # of another piece never answers for the withheld one.
 #
 # The index, the coverage rule and the blankable columns follow neoipcr's
-# withholding at commit dce4e0b — this file says "the pin" for that commit
-# throughout: the index columns `cell`, `table`, `part`, `key_column` and
+# withholding at the commit `reports/tests/fixtures/neoipcr-commit` names
+# (d3a3bde) — this file says "the pin" for that commit throughout: the index
+# columns `cell`, `table`, `part`, `key_column` and
 # `key_value`, one row per key column of a keyed cell; an index that lost a
 # coordinate is refused wherever the engine's own reader refuses it, at the
 # sites that enumerate the cells or run the audit, while coverage keeps the
@@ -63,7 +64,7 @@
 # engine's rule of skipping the rows with a missing part. An index that
 # marks nothing passes in whatever shape it arrives: `withheld_index()`
 # answers before the shape question
-# (`.withheld_index_cells()` at the pin, `R/calc-api.R:2871-2879`), so the
+# (`.withheld_index_cells()` at the pin, `R/calc-api.R:2777-2785`), so the
 # refusal belongs to non-empty indexes only, and an empty non-data-frame
 # `list()` — the shape a benchmark build leaves — is read as the empty typed
 # index `withheld_mark()` would start from. Returns the index as read, the
@@ -104,7 +105,7 @@ audit_validate_index <- function(index) {
 
 # The typed 0-row withheld index as the audit reads it: a plain data frame
 # with the columns and types `withheld_index()` writes
-# (`R/calc-api.R:2529-2537` at the pin). The engine's own is a tibble and
+# (`R/calc-api.R:2435-2443` at the pin). The engine's own is a tibble and
 # the classes differ; every reader of an index reaches columns and types
 # only, which both shapes carry, so either answers the same. It stands in
 # place of an empty non-data-frame index (see `audit_validate_index()`).
@@ -185,7 +186,7 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 # `keys`), the engine's rule: some cell names the same slot, no part the query
 # does not, and its key pairs — taken over all the cell's index rows — are a
 # subset of the query's. The answers follow the engine's order
-# (`withheld_is_withheld()`, `R/calc-api.R:2588-2619` at the pin): an index
+# (`withheld_is_withheld()`, `R/calc-api.R:2494-2525` at the pin): an index
 # that marks nothing answers no query whatever the query names, a query whose
 # `table` or `part` is not one non-missing string matches nothing, and only
 # then are the keys read. A key that names no character value locates no row
@@ -200,7 +201,7 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 # `table` and rows that lost their `part` name no coordinate: the audit
 # drops both, and a cell still holding intact rows answers from those. The
 # engine's matcher instead selects candidate rows by `table` ahead of the
-# missing ones (2596 at the pin), keys a cell on its first held row and
+# missing ones (2502 at the pin), keys a cell on its first held row and
 # skips it whole when that row lost the `part`, and lets a held row with a
 # missing `table` still contribute its key pairs. Through the pipeline such
 # rows never reach coverage: the sites that read a stored index refuse them
@@ -304,35 +305,68 @@ audit_column_measures <- function(column) {
 # whose number falls off the ladder, names no bar and must not enter a
 # subtraction as a printed zero. A wrong unit that lands on the ladder by
 # coincidence reads as the bar its number names, and no rule over printed
-# figures can tell that reading from the intended one. The width is inferred
-# from the piece only where it holds two distinct positive bins, whose
-# greatest common divisor bounds the width; a piece of a single held bin
-# shows no width at all, and there the reader's rule stands unhindered for
-# any non-negative whole bin label. A coarse inference on multi-bin pieces
-# only reports more often, never invents a zero. Keys and bins that are no
-# whole number within R's exact range — the empty text, a name, a typo that
-# leaves no whole number — are never bars and answer FALSE without erroring.
-audit_bin_on_ladder <- function(key_value, axis_column) {
-  key <- suppressWarnings(as.numeric(key_value))
-  if (!is.finite(key) || key < 0 || key != floor(key)) {
+# figures can tell that reading from the intended one. Where the axis column
+# carries a restated width below, the ladder uses it — but only where the
+# piece's own held bins all stand on it; a piece contradicting the width
+# keeps the greatest-common-divisor inference, which reads a width from at
+# least two distinct positive bins and bounds it there. A piece of one held
+# bin, or of none, under a restated width keeps that width: the engine bins
+# its axis there whatever the piece happens to print. On no restated width a
+# piece of a single held bin shows no width at all, and there the reader's
+# rule stands unhindered for any non-negative whole bin label. The key must
+# be spelt the way a stored bin label is: a bare non-negative whole number
+# written in digits the double holds exactly. The digit form above already
+# refuses whitespace, a leading zero, a trailing ".0", exponent, hexadecimal
+# and signed spellings; digit strings no double spells back from its value —
+# past 2^53, the greatest whole number a double holds exactly, or one whose
+# last digit the double cannot keep — are refused too, since their ladder
+# arithmetic is inexact and the subtraction would read a number other than
+# the digits name; such a key names no bar and answers FALSE. Keys and bins
+# that are no whole number — the empty text, a name, a typo — are never
+# bars and answer FALSE without erroring.
+audit_axis_bin_widths <- c(birth_weight_cat = 50, gestational_age_cat = 7)
+
+audit_bin_on_ladder <- function(key_value, axis_column,
+                                axis_column_name = NULL) {
+  key_text <- as.character(key_value)[[1]]
+  if (is.na(key_text) || !grepl("^(0|[1-9][0-9]*)$", key_text)) {
+    return(FALSE)
+  }
+  key <- suppressWarnings(as.numeric(key_text))
+  if (!is.finite(key) || key > 2^53 ||
+      !identical(sprintf("%.0f", key), key_text)) {
     return(FALSE)
   }
   bins <- suppressWarnings(as.numeric(axis_column))
   bins <- unique(bins[is.finite(bins) & bins > 0 & bins == floor(bins)])
+  declared <- if (!is.null(axis_column_name) &&
+                  axis_column_name %in% names(audit_axis_bin_widths)) {
+    audit_axis_bin_widths[[axis_column_name]]
+  } else {
+    NULL
+  }
+  # The modulos over stored bins answer on the value each label's bits hold.
+  # A stored whole number far past the double's exact range — one no real
+  # binning prints — makes R warn about lost precision in the modulo; the
+  # result is still defined for the stored value and the ladder answers
+  # silently, as its rule promises it answers without erroring.
+  if (!is.null(declared) && suppressWarnings(all(bins %% declared == 0))) {
+    return(key %% declared == 0)
+  }
   if (length(bins) < 2L) {
     return(TRUE)
   }
-  # The gcd on doubles: the Euclid steps hold for whole numbers past
-  # `.Machine$integer.max`, which `as.integer` would turn into NA and abort
-  # the audit over a stored axis label no real binning prints.
-  width <- Reduce(function(a, b) {
+  # The greatest common divisor on doubles: the Euclid steps hold for whole
+  # numbers past `.Machine$integer.max`, which `as.integer` would turn into
+  # NA and abort the audit over a stored axis label no real binning prints.
+  width <- suppressWarnings(Reduce(function(a, b) {
     while (b > 0) {
       rest <- a %% b
       a <- b
       b <- rest
     }
     a
-  }, bins)
+  }, bins))
   width > 0 && key %% width == 0
 }
 
@@ -360,8 +394,10 @@ audit_empty_cell_values <- function() {
 # without infants leaves no row at all, and a reader of the figure takes the
 # absent bar as 0 — a coordinate keyed to a bin no frequency row holds reads
 # as a count of 0 rather than as nothing, where that bin lies on the ladder
-# the piece's own bins stand on (`audit_bin_on_ladder()`); a key off the
-# ladder names no bar and is reported as an unmatched coordinate.
+# the engine's binning defines for the axis column, or on the width the piece
+# itself proves (`audit_bin_on_ladder()`); a key off the ladder or spelt
+# other than canonically names no bar and is reported as an unmatched
+# coordinate.
 audit_figure_cell_values <- function(slot, part, keys, layout_columns,
                                      figure_axis_pieces) {
   pieces <- if (part == "") names(slot) else part
@@ -377,10 +413,11 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
     # The terms run in this order on purpose: a piece of no columns has no
     # first name to compare, and only a frequency piece with its count column
     # can hold a bin whose row is merely absent — a bin moreover that lies on
-    # the ladder the engine's own bins stand on.
+    # the ladder the engine's own binning defines for that axis column.
     if (!any(rows) && length(keys) == 1L && piece_name == "frequency" &&
         "n" %in% names(piece) && identical(names(keys), names(piece)[[1]]) &&
-        audit_bin_on_ladder(unname(keys)[[1]], piece[[1]])) {
+        audit_bin_on_ladder(unname(keys)[[1]], piece[[1]],
+                            names(piece)[[1]])) {
       # The engine's frequency piece counts the infants per bin
       # (`group_by(birth_weight_cat) |> summarise(n = n())`,
       # R/calc-tables.R:35-40 and :89-94 at the pin), so a bin without
@@ -568,15 +605,40 @@ audit_keys_text <- function(keys) {
 
 # --- The twin pairing guard ---------------------------------------------------
 
+# Whether a claimed twin withholds something of its own: whether its
+# withheld index holds at least one mark, read as the reading sites read it.
+# An index that marks nothing passes in whatever shape it arrives, as at the
+# reading sites: a build that never marked may still leave the empty index
+# serialized, and the refusal belongs to marks, not to columns.
+audit_twin_marks <- function(twin) {
+  index <- twin$withheld
+  if (is.null(index)) {
+    return(FALSE)
+  }
+  if (is.data.frame(index)) {
+    return(nrow(index) > 0L)
+  }
+  length(index) > 0L
+}
+
 # The places where a published dataset disagrees with the unwithheld twin
-# claimed for the same calculation: a `metadata$dataset_options` difference
-# (different options, different calculation), a slot one side lacks, a slot
-# of a different shape, or a figure printed in the published dataset the twin
-# does not hold at the same value. A published blank proves nothing about the
-# twin — it may be the withholding's own — so only printed figures carry the
-# comparison. Returns a character vector of readable mismatch descriptions,
-# empty when the pair agrees.
+# claimed for the same calculation. Five questions: 1. whether the twin
+# itself carries withheld marks — asked before any figure is read, because
+# a file that marks cells is not the unwithheld calculation and, taken as a
+# twin, would answer every true value as missing while every question below
+# still passed; 2. a `metadata$dataset_options` difference (different
+# options, different calculation); 3. a slot one side lacks; 4. a slot of a
+# different shape; 5. a figure printed in the published dataset the twin
+# does not hold at the same value. A published blank proves nothing about
+# the twin — it may be the withholding's own — so only printed figures carry
+# the comparison. Returns a character vector of readable mismatch
+# descriptions, empty when the pair agrees.
 audit_twin_mismatches <- function(published, twin) {
+  if (audit_twin_marks(twin)) {
+    return(paste0("the twin carries a withheld index of its own: the twin ",
+                  "must be the unwithheld calculation, a file whose marks ",
+                  "would answer every true value as missing"))
+  }
   if (!identical(published$metadata$dataset_options,
                  twin$metadata$dataset_options)) {
     return("metadata$dataset_options differ")
@@ -687,7 +749,7 @@ audit_check_identity_editions <- function(editions, identities) {
 }
 
 # A coordinate's keys in the shapes the engine's `.withheld_keys()` takes
-# (`R/calc-api.R:2661-2679` at the pin): a factor by its label, which is
+# (`R/calc-api.R:2567-2585` at the pin): a factor by its label, which is
 # what the row shows, and an all-missing logical — the shape a bare `NA`
 # key value arrives in — as the `NA` of the character index column. This
 # shapes keys and answers nothing about them; refusing any type stays the
@@ -712,7 +774,7 @@ audit_key_shape <- function(keys) {
 # top, for the coordinate-level reads that carry no identity to name: a key
 # column named
 # twice is refused as the engine's `.withheld_key_names()` refuses it
-# (`R/calc-api.R:2648-2651` at the pin), since a name given twice locates no
+# (`R/calc-api.R:2554-2557` at the pin), since a name given twice locates no
 # single value. An identity carrying one answers through
 # `audit_coordinate_spec_problem()`, where the refusal names the identity.
 audit_normalize_keys <- function(keys) {
@@ -755,7 +817,7 @@ audit_normalize_identities <- function(identities) {
 # and keys a named character vector — an unnamed key or a key column named
 # twice locates no single row and would sign into a coincidence with another
 # column's text, and a non-character value reads none either. The problems
-# answer in the engine's order (`.withheld_keys()`, `R/calc-api.R:2661-2679`
+# answer in the engine's order (`.withheld_keys()`, `R/calc-api.R:2567-2585`
 # at the pin): the name checks first — the unnamed one before the repeated
 # one — and the non-character type last.
 audit_coordinate_spec_problem <- function(spec) {
@@ -860,7 +922,10 @@ audit_validate_identities <- function(identities) {
 # edition it names. The twin checked is that edition's own: an identity is
 # one equation about one edition, and the target row its sum recovers is the
 # withheld cell of the edition named — another edition's twin has no say over
-# whether the equation is well formed.
+# whether the equation is well formed. The total and the components are
+# weighed by the same questions, with the allowances spelled out at their
+# site below, so no term of an identity can name no figure or several and
+# leave the sum silently inert.
 audit_check_identity_targets <- function(editions, identities, slot_keys,
                                          layout_columns,
                                          figure_axis_pieces) {
@@ -901,13 +966,87 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
                 identity$name, coordinate),
         class = "audit_identity_target_not_integer")
     }
-    if (!is.na(values$numeric_value[[1]]) &&
-        values$numeric_value[[1]] %% 1 != 0) {
+    if (is.nan(values$numeric_value[[1]]) ||
+        (!is.na(values$numeric_value[[1]]) &&
+         (!is.finite(values$numeric_value[[1]]) ||
+          values$numeric_value[[1]] %% 1 != 0))) {
       rlang::abort(
         sprintf(paste0("identity '%s' targets a non-integer figure at %s; ",
                        "the audit recovers integer counts only"),
                 identity$name, coordinate),
         class = "audit_identity_target_not_integer")
+    }
+    # The total and every component are weighed by the same three questions,
+    # with two allowances the target does not get: where the edition has no
+    # twin the published dataset answers, and where the slot is entirely
+    # absent from the dataset nothing answers — the datasets of a rehearsal
+    # differ in shape, and a missing slot is not a coordinate question. A
+    # coordinate whose slot is present but holds no row named, or holds
+    # several, is refused: such a term leaves the identity inert while it
+    # still counts as matched, and the withheld figure then reads
+    # `not-given-back` exactly as a withheld component would. A term standing
+    # blank is legal — its own edition withholds it — so the integer question
+    # answers only where a number stands.
+    check_term <- function(role, coord) {
+      if (is.null(coord) || is.null(coord$edition)) {
+        return(invisible(NULL))
+      }
+      term_edition <- editions[[coord$edition]]
+      if (is.null(term_edition)) {
+        return(invisible(NULL))
+      }
+      dataset <- if (is.null(term_edition$twin)) {
+        term_edition$published
+      } else {
+        term_edition$twin
+      }
+      if (is.null(dataset) || is.null(dataset[[coord$table]])) {
+        return(invisible(NULL))
+      }
+      source_name <- if (is.null(term_edition$twin)) {
+        sprintf("%s's dataset", term_edition$name)
+      } else {
+        sprintf("%s's twin", term_edition$name)
+      }
+      term_values <- audit_cell_values(
+        dataset, coord$table, coord$part, coord$keys,
+        slot_keys, layout_columns, figure_axis_pieces)
+      term_coordinate <- audit_coordinate_text(coord$table, coord$part,
+                                               coord$keys)
+      if (is.null(term_values) || nrow(term_values) == 0L ||
+          isTRUE(attr(term_values, "figure_unmatched"))) {
+        rlang::abort(
+          sprintf(paste0("identity '%s' %s %s, which no row of %s holds; a ",
+                         "term that names no figure leaves the identity ",
+                         "inert without saying so"),
+                  identity$name, role, term_coordinate, source_name),
+          class = c("audit_identity_target_no_row", "audit_identity_target"))
+      }
+      if (nrow(term_values) > 1L) {
+        rlang::abort(
+          sprintf(paste0("identity '%s' %s %s, which names %d figures of %s; ",
+                         "a term names the one figure the sum reads"),
+                  identity$name, role, term_coordinate, nrow(term_values),
+                  source_name),
+          class = c("audit_identity_target_multiple",
+                    "audit_identity_target"))
+      }
+      if (isTRUE(term_values$is_number[[1]]) &&
+          (is.nan(term_values$numeric_value[[1]]) ||
+           (!is.na(term_values$numeric_value[[1]]) &&
+            (!is.finite(term_values$numeric_value[[1]]) ||
+             term_values$numeric_value[[1]] %% 1 != 0)))) {
+        rlang::abort(
+          sprintf(paste0("identity '%s' %s a non-integer figure at %s; ",
+                         "the audit recovers integer counts only"),
+                  identity$name, role, term_coordinate),
+          class = "audit_identity_target_not_integer")
+      }
+      invisible(NULL)
+    }
+    check_term("takes its total from", identity$total)
+    for (component in identity$components) {
+      check_term("names as a component", component)
     }
   }
   invisible(NULL)
@@ -1154,7 +1293,7 @@ audit_recoveries <- function(editions, identities, slot_keys,
         # measure this row holds, or — for a figure bin — the piece this
         # row's bin stands in. A scalar
         # slot's two part spellings, `""` and `"n"`, name the one figure the
-        # engine's `withhold_cells()` accepts for it (R/calc-api.R:1608-1618
+        # engine's `withhold_cells()` accepts for it (R/calc-api.R:1516-1526
         # at the pin), so the coverage question asks both where the slot is a
         # scalar; the engine's own matcher, mirrored by `audit_index_covers`,
         # keeps telling them apart. An identity may name either spelling for
@@ -1421,7 +1560,10 @@ audit_engine_declarations <- function() {
 
 # The `--edition` arguments collected as they stand, and the rest of the
 # command line for the other options: a trailing `--edition` names no spec to
-# collect and is refused here, before any option or file is read.
+# collect and is refused here, before any option or file is read. The shared
+# `parse_args()` accepts `--long=value`, so the glued form is collected too:
+# left to `parse_args()`, the option would stand unused, the edition silently
+# out of the audit, and a partial audit would read as a clean one.
 audit_split_edition_args <- function(args) {
   editions <- character()
   rest <- character()
@@ -1436,6 +1578,16 @@ audit_split_edition_args <- function(args) {
       }
       editions <- c(editions, args[[i + 1L]])
       i <- i + 2L
+    } else if (startsWith(args[[i]], "--edition=")) {
+      spec <- substring(args[[i]], nchar("--edition=") + 1L)
+      if (!nzchar(spec)) {
+        rlang::abort(
+          paste0("--edition expects <name>=<published.json>[,<twin.json>]; ",
+                 "the glued option names no spec"),
+          class = "audit_edition_argument")
+      }
+      editions <- c(editions, spec)
+      i <- i + 1L
     } else {
       rest <- c(rest, args[[i]])
       i <- i + 1L
