@@ -493,6 +493,7 @@ function global:Invoke-RestMethod { throw 'A test made an HTTP call.' }
                     Get-DeletedId | Should -BeNullOrEmpty
                     $run.Output | Should -BeNullOrEmpty
                     @($run.Errors).Count | Should -Be 1
+                    $run.Prompts.Count | Should -Be 1
                     $run.Errors[0].FullyQualifiedErrorId | Should -BeLike 'NeoIPCConfirmationUnavailable*'
                     $run.Errors[0].Exception.Message | Should -BeLike '*could not ask before deleting the personal access token*give -Confirm:$false*'
                 }
@@ -503,7 +504,19 @@ function global:Invoke-RestMethod { throw 'A test made an HTTP call.' }
                     Get-DeletedId | Should -BeNullOrEmpty
                     $run.Output | Should -BeNullOrEmpty
                     @($run.Errors).Count | Should -Be 1
+                    $run.Prompts.Count | Should -Be 1
                     $run.Errors[0].Exception.Message | Should -BeLike '*could not ask before deleting the personal access token*give -Confirm:$false*'
+                }
+                It 'ends where a later question cannot be answered, after an earlier token was deleted, without claiming nothing was deleted' {
+                    $run = Invoke-Scripted -NoTry -Answers 'Yes' -Variables @{ Auth = $script:AliceUsesOwnToken } `
+                        -Command "Remove-DHIS2PersonalAccessToken -Id 'TokAlice001', 'TokAlice002' -Auth `$Auth -Hostname '$($script:Host1)'"
+                    # The first token was deleted before the second question failed, so only this token and the stop are true.
+                    Get-DeletedId | Should -Be @('TokAlice001')
+                    $run.Prompts.Count | Should -Be 2
+                    @($run.Errors).Count | Should -Be 1
+                    $run.Errors[0].FullyQualifiedErrorId | Should -BeLike 'NeoIPCConfirmationUnavailable*'
+                    $run.Errors[0].Exception.Message | Should -BeLike "*'TokAlice002'*not deleted*"
+                    $run.Errors[0].Exception.Message | Should -Not -BeLike '*nothing was deleted*'
                 }
             }
         }

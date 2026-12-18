@@ -9,9 +9,11 @@
     and directory reader are exercised with hand-built code maps and temporary CSVs, so the suite needs no
     DHIS2 instance.
 
-    The live import and the code-map fetch are driven offline as well — the mocked-POST cases through Pester mocks of
-    the HTTP helpers, the cannot-ask runspaces through fakes installed in the runspace's own module scope, where a Pester
-    mock does not reach. No DHIS2 instance is reached.
+    The live import and the code-map fetch are driven offline too, each at its own boundary: the mocked-POST cases
+    through Pester mocks of the HTTP helpers; the cannot-ask and -WhatIf runspaces over a mocked HTTP boundary installed in
+    the runspace's own module scope, where a Pester mock does not reach, so the real code-map fetch and the real CSV writes
+    run. The pure assembler, serializer and directory reader use a hand-built code map in place of the fetch. No DHIS2
+    instance is reached.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/PlayData.Tests.ps1
@@ -485,7 +487,7 @@ Import-NeoIPCPlayData @params
             # The question reached the host once, so the failure is the missing answer, not a prompt that was never raised.
             $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
         }
 
@@ -496,7 +498,7 @@ Import-NeoIPCPlayData @params
             $run.Records.Count | Should -Be 0
             $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
         }
 
         It 'asks its one question and posts when the answer is Yes' {
@@ -513,18 +515,32 @@ Import-NeoIPCPlayData @params
             $missing = Join-Path $TestDrive 'no-such-play-payload.json'
             $run = & $script:pdImport -Path $missing -Extra @{ Confirm = $false; ErrorAction = 'SilentlyContinue' }
 
+            $run.Posts.Count | Should -Be 0
             $run.Records.Count | Should -Be 0
             @($run.Ids | Where-Object { $_ -like 'NeoIPCPlayDataPayloadNotFound*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*not found*' }).Count | Should -Be 1
+        }
+
+        It 'ends at an unreadable package file without posting, although the caller passes -ErrorAction SilentlyContinue' {
+            # A path Test-Path accepts but ReadAllText cannot read — here a directory — must end the call before any POST,
+            # not drop the read under SilentlyContinue and post an empty body.
+            $dir = Join-Path $TestDrive 'a-directory-as-payload'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $run = & $script:pdImport -Path $dir -Extra @{ Confirm = $false; ErrorAction = 'SilentlyContinue' }
+
+            $run.Posts.Count | Should -Be 0
+            $run.Records.Count | Should -Be 0
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCPlayDataPayloadUnreadable*' }).Count | Should -Be 1
         }
     }
 
     Describe 'Export-NeoIPCPlayDataCsv when PowerShell cannot ask' {
         BeforeAll {
             # A runspace of the scripted host, whose UI fails a question that has no answer left. Pester's mocks reach no
-            # other runspace, so the code-map fetch, the one step that reads the instance, is faked by hand in the module's
-            # scope; the CSV writes below are real filesystem writes the caller observes on disk. -Confirm forces the ask
-            # even at this command's Medium confirm impact, so a failed question must not reach the writes.
+            # other runspace, so the HTTP boundary the code-map fetch reads through is faked by hand in the module's scope,
+            # while the real fetch and the CSV writes below run — the writes are real filesystem writes the caller observes
+            # on disk. -Confirm forces the ask even at this command's Medium confirm impact, so a failed question must not
+            # reach the writes.
             . (Join-Path $PSScriptRoot 'ScriptedHost.ps1')
             $script:PDHost2 = [NeoIPCTests.ScriptedHost]::new()
             $script:PDRunspace2 = [runspacefactory]::CreateRunspace($script:PDHost2)
@@ -536,19 +552,17 @@ Import-NeoIPCPlayData @params
                 [void]$setup.AddScript(@"
 Import-Module '$($manifest.Replace("'", "''"))' -Force
 function global:Invoke-RestMethod { throw 'A test reached the network.' }
-function global:Invoke-WebRequest { throw 'A test reached the network.' }
-& (Get-Module NeoIPC-Tools) {
-    function script:Get-NeoIPCPlayDataCodeMap {
-        [CmdletBinding()]
-        param(`$Auth, [string]`$Scheme, [string]`$Hostname, [Nullable[int]]`$Port, [string[]]`$OrgUnitId)
-        @{
-            ProgramId = 'progAAAAAA1'; TrackedEntityType = 'tetAAAAAAA1'
-            TeaCodeToId = @{ NEOIPC_PATIENT_ID = 'teaPIDAAAA1' }; TeaIdToCode = @{ teaPIDAAAA1 = 'NEOIPC_PATIENT_ID' }
-            DeCodeToId = @{}; DeIdToCode = @{}
-            StageKeyToId = @{}; StageIdToKey = @{}
-            OrgUnitCodeToId = @{ AT_TEST_TEST = 'ouATAAAAAA1' }; OrgUnitIdToCode = @{ ouATAAAAAA1 = 'AT_TEST_TEST' }
-        }
+function global:Invoke-WebRequest {
+    [CmdletBinding()]
+    param(`$Uri, `$Method, [switch]`$SkipHttpErrorCheck, [hashtable]`$Headers)
+    `$u = [string]`$Uri
+    if (`$u -match 'api/metadata') {
+        return [pscustomobject]@{ StatusCode = 200; Content = '{"programs":[{"id":"progAAAAAA1","trackedEntityType":{"id":"tetAAAAAAA1"},"programTrackedEntityAttributes":[{"trackedEntityAttribute":{"id":"teaPIDAAAA1","code":"NEOIPC_PATIENT_ID"}}],"programStages":[]}]}' }
     }
+    if (`$u -match 'api/organisationUnits') {
+        return [pscustomobject]@{ StatusCode = 200; Content = '{"organisationUnits":[{"id":"ouATAAAAAA1","code":"AT_TEST_TEST"}]}' }
+    }
+    throw "A test reached the network: `$u"
 }
 "@)
                 [void]$setup.Invoke()
@@ -557,9 +571,9 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
             finally { $setup.Dispose() }
 
             $script:pdExport = {
-                param([string[]]$Answers = @(), [hashtable]$Extra = @(), [string]$OutDir)
+                param([string[]]$Answers = @(), [hashtable]$Extra = @{}, [string]$OutDir)
                 $ui = $script:PDHost2.ScriptedUI
-                $ui.Answers.Clear(); $ui.Prompts.Clear(); $ui.Inputs.Clear()
+                $ui.Answers.Clear(); $ui.Prompts.Clear(); $ui.Inputs.Clear(); $ui.HostLines.Clear()
                 foreach ($a in $Answers) { $ui.Answers.Enqueue($a) }
                 $sp = $script:PDRunspace2.SessionStateProxy
                 $sp.SetVariable('PdOutDir', $OutDir); $sp.SetVariable('PdExtra', $Extra)
@@ -580,6 +594,7 @@ Export-NeoIPCPlayDataCsv @params
                         Errors  = @($errorRecords | ForEach-Object { $_.Exception.Message } | Select-Object -Unique)
                         Ids     = @($errorRecords | ForEach-Object { $_.FullyQualifiedErrorId } | Where-Object { $_ } | Select-Object -Unique)
                         Prompts = @($ui.Prompts)
+                        HostLines = @($ui.HostLines)
                     }
                 }
                 finally { $ps.Dispose() }
@@ -587,39 +602,91 @@ Export-NeoIPCPlayDataCsv @params
         }
         AfterAll { if ($script:PDRunspace2) { $script:PDRunspace2.Dispose() } }
 
-        It 'writes no CSV where nobody can answer the question' {
+        It 'fails at its own question where nobody can answer, although the metadata read succeeds' {
             $out = Join-Path $TestDrive 'pd-export-cannot-ask'
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
             $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true }
 
-            Test-Path $out | Should -BeFalse
-            # The command's own question reached the host once, so the failure is the missing answer, not a prompt never raised.
-            $run.Prompts.Count | Should -Be 1
+            # The inner code-map read is suppressed from confirming, so it answers and the command reaches its own question;
+            # that is where the cannot-ask failure lands, not the misleading "NEOIPC_CORE not found" a first prompt gives.
+            @($run.Errors | Where-Object { $_ -like '*NEOIPC_CORE*' }).Count | Should -Be 0
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            $run.Prompts.Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
+            # An existing directory, so a write would land files a revert could produce; the failed question must write none.
+            # No file at all, so the check covers all four CSVs the command could write.
+            @(Get-ChildItem -LiteralPath $out -File) | Should -BeNullOrEmpty
         }
 
-        It 'writes no CSV, although the caller passes -ErrorAction SilentlyContinue' {
+        It 'fails at its own question, although the caller passes -ErrorAction SilentlyContinue' {
             $out = Join-Path $TestDrive 'pd-export-cannot-ask-silent'
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
             $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true; ErrorAction = 'SilentlyContinue' }
 
-            Test-Path $out | Should -BeFalse
-            $run.Prompts.Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*NEOIPC_CORE*' }).Count | Should -Be 0
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            $run.Prompts.Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
+            @(Get-ChildItem -LiteralPath $out -File) | Should -BeNullOrEmpty
         }
 
-        It 'writes the CSVs when the answer is Yes' {
-            # -Confirm raises this command's confirm impact to always-ask, and that reaches the directory New-Item below,
-            # so a Yes must answer both the command's own question and the directory's before any CSV is written.
+        It 'reports its own What if, naming the count, and writes nothing under -WhatIf' {
+            $out = Join-Path $TestDrive 'pd-export-whatif'
+            New-Item -ItemType Directory -Path $out -Force | Out-Null
+            $run = & $script:pdExport -OutDir $out -Extra @{ WhatIf = $true }
+
+            # -WhatIf:$false on the inner read lets the code-map fetch answer even under -WhatIf, so the command reaches its
+            # own report instead of the misleading "not found"; the writes are its own ShouldProcess, which -WhatIf declines.
+            @($run.Errors | Where-Object { $_ -like '*NEOIPC_CORE*' }).Count | Should -Be 0
+            $run.Prompts.Count | Should -Be 0
+            @($run.HostLines | Where-Object { $_ -like '*What if*Write play-data CSVs*1 tracked entities*' }).Count | Should -Be 1
+            @(Get-ChildItem -LiteralPath $out -File) | Should -BeNullOrEmpty
+        }
+
+        It 'asks its one question and writes the CSVs when the answer is Yes' {
+            # The inner code-map read and the output directory are both suppressed from confirming, so -Confirm asks exactly
+            # one question — the command's own — before it writes.
             $out = Join-Path $TestDrive 'pd-export-yes'
-            $run = & $script:pdExport -OutDir $out -Answers @('Yes', 'Yes') -Extra @{ Confirm = $true }
+            $run = & $script:pdExport -OutDir $out -Answers 'Yes' -Extra @{ Confirm = $true }
 
             Test-Path (Join-Path $out 'trackedEntities.csv') | Should -BeTrue
             Test-Path (Join-Path $out 'eventDataValues.csv') | Should -BeTrue
-            # Both questions were asked and answered: the command's own and the directory's.
-            $run.Prompts.Count | Should -Be 2
+            $run.Prompts.Count | Should -Be 1
+        }
+    }
+
+    Describe 'Export-NeoIPCPlayDataCsv payload file guards' {
+        It 'ends at a missing generator payload without writing, although the caller passes -ErrorAction SilentlyContinue' {
+            # A missing payload must end the call at one terminating error, not a plain throw a -ErrorAction SilentlyContinue
+            # caller drops while CSVs are written from the payloads that did read. The guard runs before any fetch, so this
+            # needs no HTTP.
+            $out = Join-Path $TestDrive 'pd-payload-missing'
+            $missing = Join-Path $TestDrive 'no-such-generator.json'
+            $thrown = $null
+            try {
+                Export-NeoIPCPlayDataCsv -Auth @{ AuthType = 'Token'; Token = 'x' } -Hostname 'dhis2.example.org' -OutputDirectory $out -InputPath $missing -Confirm:$false -ErrorAction SilentlyContinue
+            }
+            catch { $thrown = $_ }
+            $thrown | Should -Not -BeNullOrEmpty
+            $thrown.FullyQualifiedErrorId | Should -BeLike 'NeoIPCGeneratorPayloadNotFound*'
+            # The guard throws before the output directory is created, so the call leaves no output behind at all.
+            Test-Path $out | Should -BeFalse
+        }
+
+        It 'ends at an unreadable generator payload without writing, although the caller passes -ErrorAction SilentlyContinue' {
+            $out = Join-Path $TestDrive 'pd-payload-unreadable'
+            $dir = Join-Path $TestDrive 'a-directory-as-payload'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $thrown = $null
+            try {
+                Export-NeoIPCPlayDataCsv -Auth @{ AuthType = 'Token'; Token = 'x' } -Hostname 'dhis2.example.org' -OutputDirectory $out -InputPath $dir -Confirm:$false -ErrorAction SilentlyContinue
+            }
+            catch { $thrown = $_ }
+            $thrown | Should -Not -BeNullOrEmpty
+            $thrown.FullyQualifiedErrorId | Should -BeLike 'NeoIPCGeneratorPayloadUnreadable*'
+            Test-Path $out | Should -BeFalse
         }
     }
 }

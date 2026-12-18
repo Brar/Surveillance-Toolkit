@@ -6058,7 +6058,7 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
             # The question reached the host once, so the failure is the missing answer, not a prompt that was never raised.
             $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
         }
 
@@ -6069,7 +6069,7 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
             $run.Records.Count | Should -Be 0
             $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
-            @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
+            @($run.Errors | Where-Object { $_ -like '*could not ask to confirm*give -Confirm:$false*' }).Count | Should -Be 1
         }
 
         It 'asks its one question and posts when the answer is Yes' {
@@ -6091,6 +6091,18 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
             $run.Records.Count | Should -Be 0
             @($run.Ids | Where-Object { $_ -like 'NeoIPCMetadataPackageNotFound*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*not found*' }).Count | Should -Be 1
+        }
+
+        It 'sends nothing at an unreadable package file, although the caller passes -ErrorAction SilentlyContinue' {
+            # A path Test-Path accepts but ReadAllText cannot read — here a directory — must end the call before the POST,
+            # not drop the read under SilentlyContinue and post an empty body.
+            $dir = Join-Path $TestDrive 'a-directory-as-package'
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+            $run = & $script:mdImport -Target "-Path '$($dir.Replace("'", "''"))'" -Arguments '-Confirm:$false -ErrorAction SilentlyContinue'
+
+            $run.Posts.Count | Should -Be 0
+            $run.Records.Count | Should -Be 0
+            @($run.Ids | Where-Object { $_ -like 'NeoIPCMetadataPackageUnreadable*' }).Count | Should -Be 1
         }
     }
 
