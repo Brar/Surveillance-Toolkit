@@ -3,11 +3,11 @@
 #| output: asis
 
 # A count the dataset resources could not print stands in the list as it is,
-# the surveillance period included, which keeps its "days" wording only where
-# it has a value to word; the comparisons then compare nothing rather than
-# stopping the render: the departments line hides only where the count prints
-# as exactly one, and the admissions footnote needs both counts at one
-# printable value each.
+# the mean surveillance time per admission included, which keeps its "days"
+# wording only where it has a value to word; the comparisons then compare
+# nothing rather than stopping the render: the departments line hides only
+# where the count prints as exactly one, and the admissions footnote needs
+# both counts at one printable value each.
 cat(sep = "\n", c(
   if (!opening_count_printable(dR$own$numberOfDepartments) ||
       dR$own$numberOfDepartments != "1") {

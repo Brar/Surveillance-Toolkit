@@ -3,10 +3,11 @@
 #| output: asis
 
 # A count the dataset resources could not print stands in the list as it
-# is, the mean surveillance time included, which keeps its "days" wording
-# only where it has a value to word; the admissions footnote compares
-# nothing on such a count: it needs both counts at one printable value
-# each, and an unprintable one takes the comparison, not the render, down.
+# is, the mean surveillance time per admission included, which keeps its
+# "days" wording only where it has a value to word; the admissions footnote
+# compares nothing on such a count: it needs both counts at one printable
+# value each, and an unprintable one takes the comparison, not the render,
+# down.
 cat(sep = "\n", c(
   term_label(sR$headerList$numberOfDepartments, sR),
   "",
