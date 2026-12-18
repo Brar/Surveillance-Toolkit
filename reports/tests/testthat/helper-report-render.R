@@ -35,6 +35,7 @@ install_render_setup <- function(report, ci) {
   old <- setwd(report_path(report))
   on.exit(setwd(old))
   logDebug <<- function(...) invisible(NULL)
+  source("../common/parse-args.R")
   source("../common/helpers.R")
   source("../common/infectious-agent-rows.R")
   source("../common/antibiotic-table-shape.R")
