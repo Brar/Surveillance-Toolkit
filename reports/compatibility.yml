@@ -50,7 +50,8 @@ neoipcr:
   # Report's `get_antibiotic_utilization_table()` (v0.0.0.9001). A renamed field is
   # NOT part of the floor: a serialized dataset written under the old name is accepted
   # permanently, by the rename marked NEOIPC-PERMANENT(dataset-format) in
-  # common/legacy-dataset.R, which both reports' setups source. Nor is a dataset
+  # common/legacy-dataset.R, which both reports' setups and the Partner
+  # Report's data generator source. Nor is a dataset
   # written before the reconciliation summary existed: the
   # reconciliation table of either report says that none was recorded for it, in the branch
   # marked NEOIPC-PERMANENT(dataset-format). The release gate checks only that a declared tag

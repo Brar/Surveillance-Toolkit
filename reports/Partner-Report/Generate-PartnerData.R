@@ -13,6 +13,7 @@ suppressPackageStartupMessages({
   source(file.path(script_dir, "../common/parse-args.R"))
   source(file.path(script_dir, "../common/logging.R"))
   source(file.path(script_dir, "../common/helpers.R"))
+  source(file.path(script_dir, "../common/legacy-dataset.R"))
   library(jsonlite)
 })
 
@@ -165,8 +166,8 @@ if (!is.null(referenceDataFile)) {
     rlang::abort(sprintf("Reference data file not found: '%s'", referenceDataFile))
   }
   logVerbose("Loading reference data: {referenceDataFile}")
-  reference_data <- jsonlite::unserializeJSON(
-    readChar(referenceDataFile, file.info(referenceDataFile)$size))
+  reference_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
+    readChar(referenceDataFile, file.info(referenceDataFile)$size)))
 }
 
 # If reference data is provided, produce a neoipcr_bnch_ds (benchmark).
