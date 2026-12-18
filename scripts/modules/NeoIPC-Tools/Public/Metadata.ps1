@@ -603,19 +603,21 @@ function New-NeoIPCMetadataPackage {
     # userRole NAME -> real UID, from the directory config (for the authored user role assignments).
     # A name lookup, matching case-insensitively by design (the literal stays, registered under the hygiene
     # gate's name category); only the UID values are case-exact (typedEquals, BaseIdentifiableObject.java:547-548).
-    # Two directory names differing only in case are refused at the build, as the folding lookup would otherwise
-    # answer for either role while the instance keeps both spellings (its name constraint is case-sensitive).
+    # Two directory roles whose names match ignoring case are refused at the build when their ids differ or either
+    # is blank: the folding lookup would otherwise answer for either role, the instance's case-sensitive name
+    # constraint letting the spellings coexist and an identically spelled second row fall at it on import.
     $roleUid = @{}
     $roleNameFirst = [System.Collections.Hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($r in @($config['userRoles'])) {
         if ($r -is [System.Collections.IDictionary] -and $r['name']) {
             $rName = [string]$r['name']
-            $first = $roleNameFirst[$rName]
-            if ($null -ne $first -and [string]$first -cne $rName) {
-                throw "Two user roles in the metadata directory are named '$first' and '$rName', differing only in case; the role assignment cannot tell them apart."
+            $rId = [string]$r['id']
+            $seen = $roleNameFirst[$rName]
+            if ($null -ne $seen -and (([string]$seen.Id -cne $rId) -or -not $rId)) {
+                throw "Two user roles in the metadata directory are named '$($seen.Name)' and '$rName' (roles '$($seen.Id)' and '$rId'); the role assignment cannot tell them apart."
             }
-            if ($null -eq $first) { $roleNameFirst[$rName] = $rName }
-            $roleUid[$rName] = [string]$r['id']
+            if ($null -eq $seen) { $roleNameFirst[$rName] = [pscustomobject]@{ Id = $rId; Name = $rName } }
+            $roleUid[$rName] = $rId
         }
     }
 

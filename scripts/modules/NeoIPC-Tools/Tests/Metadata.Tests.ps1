@@ -2523,7 +2523,8 @@ InModuleScope 'NeoIPC-Tools' {
             # distinct roles on the instance — DHIS2 2.40.12 runs PostgreSQL, whose unique constraint on the role
             # name is case-sensitive (UserRole.hbm.xml:18; dhis-support-hibernate ships the PostgreSQL dialect
             # for deployment and an H2 dialect for tests) — so an assignment naming either spelling could mean
-            # either role. The name -> UID build refuses the pair up front, naming both spellings.
+            # either role. The name -> UID build refuses the pair of two different roles up front, naming both
+            # spellings.
             $twinDir = Join-Path $TestDrive 'asm-twin-roles'
             $twinCommon = Join-Path $twinDir 'common'
             New-Item -ItemType Directory -Path $twinCommon -Force | Out-Null
@@ -2535,6 +2536,37 @@ InModuleScope 'NeoIPC-Tools' {
             $msg | Should -Not -BeNullOrEmpty -Because 'the build must refuse the case-twin role names'
             # Case-exact and order-pinned: the refusal names both spellings, as the directory lists them.
             ($msg -clike "*named 'NeoIPC Data' and 'NEOIPC DATA'*") | Should -BeTrue
+        }
+        It 'refuses two directory roles that share a name with different ids' {
+            # The folding lookup answers for both rows of an identical pair just as it does for the case-variant
+            # pair, and the instance refuses an identical pair only at import, mid-deployment — a refused build
+            # stops the deployment before anything goes out.
+            $dupDir = Join-Path $TestDrive 'asm-dup-roles'
+            $dupCommon = Join-Path $dupDir 'common'
+            New-Item -ItemType Directory -Path $dupCommon -Force | Out-Null
+            @('id,name,sharing', 'roleDup0001,NeoIPC Data,', 'roleDup0002,NeoIPC Data,') | Set-TestFileContent -LiteralPath (Join-Path $dupCommon 'userRoles.csv') -Encoding utf8
+            $msg = $null
+            try {
+                New-NeoIPCMetadataPackage -MetadataDirectory $dupDir -SkipGeneration -PassThru -WarningAction SilentlyContinue | Out-Null
+            } catch { $msg = $_.Exception.Message }
+            $msg | Should -Not -BeNullOrEmpty -Because 'the build must refuse two roles sharing a name'
+            # Case-exact and order-pinned: the refusal names both ids with their spellings, as the directory lists them.
+            ($msg -clike "*named 'NeoIPC Data' and 'NeoIPC Data' (roles 'roleDup0001' and 'roleDup0002')*") | Should -BeTrue
+        }
+        It 'refuses two directory roles that share a name with blank ids' {
+            # Two blank ids are no identity: equality of emptiness cannot show one object listed twice, and the
+            # folded map would answer for either row with an empty UID the import only meets as a bad reference.
+            $blankDir = Join-Path $TestDrive 'asm-blank-roles'
+            $blankCommon = Join-Path $blankDir 'common'
+            New-Item -ItemType Directory -Path $blankCommon -Force | Out-Null
+            @('id,name,sharing', ',NeoIPC Data,', ',NeoIPC Data,') | Set-TestFileContent -LiteralPath (Join-Path $blankCommon 'userRoles.csv') -Encoding utf8
+            $msg = $null
+            try {
+                New-NeoIPCMetadataPackage -MetadataDirectory $blankDir -SkipGeneration -PassThru -WarningAction SilentlyContinue | Out-Null
+            } catch { $msg = $_.Exception.Message }
+            $msg | Should -Not -BeNullOrEmpty -Because 'two rows under one folded name without ids cannot be shown to be one role'
+            # Case-exact: equality of emptiness is the hole — the refusal must fire on the blank pair as listed.
+            ($msg -clike "*named 'NeoIPC Data' and 'NeoIPC Data' (roles '' and '')*") | Should -BeTrue
         }
         It 'without -SkipGeneration, splices the generated option-domain into the package (exercises the generation branch)' {
             # The four option-domain generators are mocked so the branch runs without the YAML / antibiotics sources.
