@@ -27,10 +27,11 @@
     happened). Reverting a converted map to a literal lands it back in the unregistered set, so the gate
     fails the regression too. Literal hashtables used inline — as an argument to a call, an element of an
     array, a returned shape — are outside the gate: they are data shapes handed to a consumer, and the gate
-    governs maps a statement assigns to a variable, where lookups by key can follow. The scan covers the
-    direct assignment form a module map takes; a literal reached through an if or switch expression, or
-    assigned to a member or index, is not observed by it. A chained assignment ($a = $b = @{ }) is
-    observed, attributed to the inner target ($b), which keeps the scan fail-safe.
+    governs maps a statement assigns to a variable, where lookups by key can follow, including a typed
+    assignment, a parameter default, and a parameter default wrapped in parentheses. A literal reached
+    through an if or switch expression, or assigned to a member or index, is not observed by it. A chained
+    assignment ($a = $b = @{ }) is observed, attributed to the inner target ($b), which keeps the scan
+    fail-safe.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/MapHygiene.Tests.ps1
@@ -126,6 +127,7 @@ Private/MetadataDeploy.ps1|(top-level)|script:NeoIPCDeployReferenceProperties|ty
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployDeleteOrder|covers|typename
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployDeleteOrder|descending|typename
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployDeleteOrder|refersTo|typename
+Private/MetadataDeploy.ps1|Get-NeoIPCDeployMove|DeleteLive|typename
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployMove|deletedBy|typename
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployMove|held|typename
 Private/MetadataDeploy.ps1|Get-NeoIPCDeployMove|listedBy|typename
@@ -174,13 +176,15 @@ Private/TrackerDialect.ps1|Get-NeoIPCTrackerDialect|enrollmentNames|handle
 Private/TrackerDialect.ps1|Get-NeoIPCTrackerDialect|eventNames|handle
 Private/TrackerDialect.ps1|Get-NeoIPCTrackerList|getArgs|splat
 Private/TrackerDialect.ps1|Get-NeoIPCTrackerList|q|query
+Private/TrackerDialect.ps1|Get-NeoIPCTrackerList|Query|query
 Private/TrackerRead.ps1|Get-NeoIPCCoreOwner|query|query
 Private/TrackerRead.ps1|Get-NeoIPCCoreProgram|q|query
+Private/TrackerRead.ps1|Get-NeoIPCCoreProgram|Query|query
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCRYamlResolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml11Resolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml12Resolution|handle
 Private/YamlPortability.ps1|Get-NeoIPCYamlPortabilityFinding|lastBlock|shape
-Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|atcMembers|shape
+Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|atcMembers|deferred
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|awMembers|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
@@ -223,6 +227,7 @@ Public/Metadata.ps1|Test-NeoIPCMetadataExpression|rank|handle
 Public/MetadataDeploy.ps1|ConvertTo-Payload|p|shape
 Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|bodies|typename
 Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|copyOwned|typename
+Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|Delete|typename
 Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|deleteIds|typename
 Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|deleteLive|typename
 Public/MetadataDeploy.ps1|Deploy-NeoIPCMetadata|endpoint|splat
@@ -294,15 +299,30 @@ Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
         $script:Registry = @($script:Registry | ForEach-Object { $_.Trim() })
 
         # Walk to the variable a hashtable literal is assigned to, if any; literals in any other
-        # position are shapes handed to a consumer and outside this gate.
+        # position are shapes handed to a consumer and outside this gate. A typed assignment
+        # ([hashtable]$x = @{ }) carries the conversion on the assignment's left, and a parameter
+        # default ([hashtable]$x = @{ } in a param block) hangs the literal off the ParameterAst,
+        # its parentheses included — all bind a map to a variable that lookups can follow, so all
+        # are observed.
         $script:GetAssignTarget = {
             param($Node)
             $cur = $Node.Parent
             while ($cur -is [System.Management.Automation.Language.ConvertExpressionAst] -or
                    $cur -is [System.Management.Automation.Language.CommandExpressionAst]) { $cur = $cur.Parent }
-            if ($cur -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-                $cur.Left -is [System.Management.Automation.Language.VariableExpressionAst]) {
-                return $cur.Left.VariablePath.UserPath
+            # A parenthesized default (param([hashtable]$Q = (@{ }))) wraps its literal in the pipeline the
+            # parentheses introduce; that pipeline is unwrapped only inside them, so a literal feeding a
+            # command on an assignment's right ($x = @{ } | Get-Foo) stays unattributed — $x receives the
+            # command's output, not the literal.
+            while ($cur -is [System.Management.Automation.Language.PipelineAst] -and
+                   $cur.Parent -is [System.Management.Automation.Language.ParenExpressionAst]) { $cur = $cur.Parent }
+            while ($cur -is [System.Management.Automation.Language.ParenExpressionAst]) { $cur = $cur.Parent }
+            if ($cur -is [System.Management.Automation.Language.ParameterAst]) { return $cur.Name.VariablePath.UserPath }
+            if ($cur -is [System.Management.Automation.Language.AssignmentStatementAst]) {
+                $lhs = $cur.Left
+                while ($lhs -is [System.Management.Automation.Language.ConvertExpressionAst]) { $lhs = $lhs.Child }
+                if ($lhs -is [System.Management.Automation.Language.VariableExpressionAst]) {
+                    return $lhs.VariablePath.UserPath
+                }
             }
             return $null
         }
@@ -381,5 +401,32 @@ hiding it.
         # A stale entry means the map became an explicit-comparer construction or was deleted: the entry
         # leaves the registry in the same commit, so the review a conversion deserves cannot be skipped.
         @($stale) | Should -Be @()
+    }
+
+    It 'attributes a parenthesized parameter default and keeps pipeline and command literals unattributed' {
+        # A default written ([hashtable]$Q = (@{ })) hides its literal behind the pipeline the parentheses
+        # introduce, so the scan unwraps a pipeline only inside those parentheses: a literal feeding a command
+        # on an assignment's right ($x = @{ } | Get-Member) must stay unattributed, because $x receives the
+        # command's output, not the literal.
+        $src = Join-Path $TestDrive 'walker-shapes.ps1'
+        @(
+            'function Set-WalkerProbeParens { param([hashtable]$Q = (@{})) }'
+            'function Set-WalkerProbePlain { param([hashtable]$Q = @{}) }'
+            'function Set-WalkerProbePipe { $x = @{} | Get-Member }'
+            'function Set-WalkerProbeArg { Write-Host @{} }'
+        ) | Set-Content -LiteralPath $src
+        $tokens = $null; $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($src, [ref]$tokens, [ref]$errors)
+        $errors.Count | Should -Be 0
+        $hits = @($ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.HashtableAst] }, $true) |
+            ForEach-Object {
+                $t = & $script:GetAssignTarget -Node $_
+                if ($null -eq $t) { return }
+                (& $script:GetEnclosingFunction -Node $_) + '|' + $t
+            })
+        @($hits | Where-Object { $_ -ceq 'Set-WalkerProbeParens|Q' }).Count | Should -Be 1
+        @($hits | Where-Object { $_ -ceq 'Set-WalkerProbePlain|Q' }).Count | Should -Be 1
+        @($hits | Where-Object { $_ -ceq 'Set-WalkerProbePipe|x' }).Count | Should -Be 0
+        @($hits | Where-Object { $_ -ceq 'Set-WalkerProbeArg|x' }).Count | Should -Be 0
     }
 }

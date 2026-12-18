@@ -226,7 +226,7 @@ function Update-NeoIPCMetadataDirectory {
 
                         # Base = the directory's current rows (so every untouched row, incl. Removed, is KEPT verbatim);
                         # then apply this type's Changed (replace) + Added (insert) from the incoming.
-                        # Ordinal, ordered: keyed by row id (UID); insertion order preserved as before.
+                        # Ordinal, ordered: keyed by row id (UID); directory insertion order is kept.
                         $merged = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
                         foreach ($r in $dirRows) { $merged[[string]$r['id']] = $r }
                         foreach ($d in @($autoWriteDeltas | Where-Object { [string]$_.Type -eq $t })) {

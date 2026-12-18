@@ -319,7 +319,7 @@ function Get-NeoIPCMetadataOwnedId {
     $owned = [System.Collections.Generic.HashSet[string]]::new()
     $add = {
         param($id)
-        if ($id -and $script:NeoIPCMetadataDefaultUids -notcontains $id) { [void]$owned.Add([string]$id) }
+        if ($id -and $script:NeoIPCMetadataDefaultUids -cnotcontains $id) { [void]$owned.Add([string]$id) }
     }
     foreach ($type in $script:NeoIPCMetadataTypeMaps.Keys) {
         if ($script:NeoIPCMetadataTypeMaps[$type].Nesting -eq 'NestedOnly') { continue }   # reached via its parent's child array

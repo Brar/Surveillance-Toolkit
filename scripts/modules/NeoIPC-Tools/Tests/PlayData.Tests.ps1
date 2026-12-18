@@ -247,6 +247,34 @@ InModuleScope 'NeoIPC-Tools' {
         }
     }
 
+    Describe 'Export-NeoIPCPlayDataCsv (offline, mocked HTTP)' {
+        It 'keeps a tracked-entity-attribute column whose code is a case twin of a preferred code' {
+            # The row map carries tracked-entity-attribute codes ordinally, so a code that is a case twin of a
+            # preferred code is its own column: the preferred pick and the extras union must match it with the
+            # same case sensitivity,
+            # or the column and its values never reach trackedEntities.csv, without an error.
+            Mock Invoke-NeoIPCDhis2Get -ParameterFilter { $Path -eq 'api/metadata' } {
+                [pscustomobject]@{ programs = @([pscustomobject]@{
+                        id = 'progAAAAAA1'; trackedEntityType = [pscustomobject]@{ id = 'tetAAAAAAA1' }
+                        programTrackedEntityAttributes = @(
+                            [pscustomobject]@{ trackedEntityAttribute = [pscustomobject]@{ id = 'teaPIDAAAA1'; code = 'NEOIPC_PATIENT_ID' } }
+                            [pscustomobject]@{ trackedEntityAttribute = [pscustomobject]@{ id = 'teaSEXAAAA1'; code = 'NEOIPC_TEA_SEX' } }
+                            [pscustomobject]@{ trackedEntityAttribute = [pscustomobject]@{ id = 'teaSexTwin01'; code = 'NeoIPC_TEA_SEX' } }
+                        )
+                        programStages = @() }) }
+            }
+            Mock Invoke-NeoIPCDhis2Get -ParameterFilter { $Path -eq 'api/organisationUnits' } {
+                [pscustomobject]@{ organisationUnits = @([pscustomobject]@{ id = 'ouATAAAAAA1'; code = 'AT_TEST_TEST' }) }
+            }
+            $json = '{"trackedEntities":[{"orgUnit":"ouATAAAAAA1","attributes":[{"attribute":"teaPIDAAAA1","value":"T-1"},{"attribute":"teaSEXAAAA1","value":"m"},{"attribute":"teaSexTwin01","value":"f"}],"enrollments":[]}]}'
+            $out = Join-Path $TestDrive 'teacsv'
+            Export-NeoIPCPlayDataCsv -InputJson @($json) -OutputDirectory $out -Auth @{ } -Hostname 'example.invalid' -Confirm:$false
+            $header = (Get-Content -LiteralPath (Join-Path $out 'trackedEntities.csv') -TotalCount 1)
+            (@($header -split ',') | Where-Object { $_ -ceq 'NEOIPC_TEA_SEX' }).Count | Should -Be 1
+            (@($header -split ',') | Where-Object { $_ -ceq 'NeoIPC_TEA_SEX' }).Count | Should -Be 1
+        }
+    }
+
     Describe 'Write-NeoIPCPlayDataCsv' {
         It 'writes a header + rows, quotes only cells that need it, blanks absent columns, LF endings' {
             $path = Join-Path $TestDrive 'w.csv'

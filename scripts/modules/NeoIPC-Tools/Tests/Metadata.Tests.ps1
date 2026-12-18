@@ -298,21 +298,20 @@ InModuleScope 'NeoIPC-Tools' {
                     [ordered]@{ id = 'ugBBBBBBBB2'; name = 'Dup Name' }
                 ) } | Should -Throw '*Ambiguous user-group handle*'
         }
-        It 'keeps two userGroup codes that differ only in case apart' {
-            # Codes are case-exact in object identity (typedEquals, BaseIdentifiableObject.java:547-548) and a
-            # config can carry both spellings before any instance check; a case-insensitive handle map would
-            # collapse the second group's handle onto the first (or refuse the pair) and point its sharing
-            # grants at the wrong UID.
-            $map = Get-NeoIPCUserGroupKeyMap -UserGroups @(
-                [ordered]@{ id = 'ugCaseTwn01'; code = 'GRP_a'; name = 'Group Alpha' },
-                [ordered]@{ id = 'ugcasetwn02'; code = 'GRP_A'; name = 'Group Beta' }
-            )
-            $map.KeyToId['GRP_a'] | Should -BeExactly 'ugCaseTwn01'
-            $map.KeyToId['GRP_A'] | Should -BeExactly 'ugcasetwn02'
-            $map.KeyToId['Group Alpha'] | Should -BeExactly 'ugCaseTwn01'
-            $map.KeyToId['Group Beta'] | Should -BeExactly 'ugcasetwn02'
-            $map.IdToKey['ugCaseTwn01'] | Should -BeExactly 'GRP_a'
-            $map.IdToKey['ugcasetwn02'] | Should -BeExactly 'GRP_A'
+        It 'refuses two userGroup handles that differ only in case' {
+            # Codes are case-exact in object identity (typedEquals, BaseIdentifiableObject.java:547-548), but a
+            # sharing profiles file folds mapping keys regardless of case (powershell-yaml's reader), so it
+            # cannot carry both spellings apart: the pair is refused at the map build, rather than a grant
+            # resolving onto whichever spelling the YAML keeps. Covers a code against another group's name,
+            # which shares the same handle map through the codeless-group fallback.
+            { Get-NeoIPCUserGroupKeyMap -UserGroups @(
+                    [ordered]@{ id = 'ugCaseTwn01'; code = 'GRP_a'; name = 'Group Alpha' },
+                    [ordered]@{ id = 'ugcasetwn02'; code = 'GRP_A'; name = 'Group Beta' }
+                ) } | Should -Throw '*cannot tell them apart*'
+            { Get-NeoIPCUserGroupKeyMap -UserGroups @(
+                    [ordered]@{ id = 'ugCaseTwn01'; code = 'GRP_a'; name = 'Group Alpha' },
+                    [ordered]@{ id = 'ugcasetwn02'; name = 'grp_A' }
+                ) } | Should -Throw '*cannot tell them apart*'
         }
         It 'fails loud when two groups share a code handle and their UIDs differ only in case' {
             # The collision guard must compare the two candidate UIDs as the ordinal map keys: read
@@ -348,8 +347,8 @@ InModuleScope 'NeoIPC-Tools' {
         It 'loads two profiles whose sharing differs only in UID case, without a false same-object' -Skip:(-not (Get-Module -ListAvailable powershell-yaml)) {
             # Two profiles granting to two groups whose UIDs differ only in case are distinct sharing
             # objects — UIDs are case-exact in object identity (typedEquals, BaseIdentifiableObject.java:547-548).
-            # The value index folds their canonical JSON today, so the import refuses the file with
-            # 'resolve to the same sharing object' — a false collision that blocks a valid directory.
+            # The value index is ordinal, so the two profiles key apart; a case-folding index would report the
+            # false 'resolve to the same sharing object' collision and block a valid directory.
             # Fixtures resolve handles through KeyToId exactly as the row converter does.
             $tmp = Join-Path $TestDrive 'sharing-casetwin.yaml'
             $saved = $script:NeoIPCSharingProfiles
@@ -881,6 +880,18 @@ InModuleScope 'NeoIPC-Tools' {
             @($rows['programRuleActions'] | ForEach-Object { [string]$_['id'] }) | Should -Not -Contain 'acHapAggr01'
             @($rows['programRuleActions'] | ForEach-Object { [string]$_['id'] }) | Should -Contain 'acBizInf001'
         }
+        It 'the emit keeps an object whose UID is a case twin of a system default UID' {
+            # The emit's default-UID skip is ordinal like the id indexes beside it: an object whose UID differs
+            # from a default only in case is not that default (typedEquals, BaseIdentifiableObject.java:547-548),
+            # and a folding skip would drop the row from the package in silence.
+            $pkg = [ordered]@{
+                programRules = @(
+                    [ordered]@{ id = 'XYERKDKCEFK'; name = 'twin default rule'; condition = 'x'; programRuleActions = @() }
+                )
+            }
+            $rows = ConvertFrom-NeoIPCMetadataPackage -Package (ConvertFrom-NeoIPCMetadataJsonText -Json ($pkg | ConvertTo-Json -Depth 40))
+            @(@($rows['programRules']) | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['id'] -ceq 'XYERKDKCEFK' }).Count | Should -Be 1
+        }
         It 'materializes a now-directory rule together with its hand-authored action' {
             # The BSI 'when set' rule bundles a hand-authored HIDEFIELD on NEOIPC_BSI_NO_POS_CULTURE alongside the
             # generated SETMANDATORYFIELD on _SOURCE. The rule is now a MATERIALIZED directory row, so BOTH actions
@@ -966,6 +977,16 @@ InModuleScope 'NeoIPC-Tools' {
             (@($d['programRules']) | Where-Object { [string]$_['id'] -eq 'aWPufeaxUBf' })['id'] = 'rlHapAggr99'
             @(Compare-NeoIPCMetadataCore -Reference $a -Difference $d | Where-Object { $_.Kind -eq 'Changed' }).Count | Should -Be 1
             @(Compare-NeoIPCMetadataCore -Reference $d -Difference $a | Where-Object { $_.Kind -eq 'Changed' }).Count | Should -Be 1
+        }
+        It 'the comparator reports an object whose UID is a case twin of a system default UID' {
+            # The four default-UID exclusions sit beside the ordinal id indexes and fold while those do not: a UID
+            # that differs from a default only in case is not that default (typedEquals,
+            # BaseIdentifiableObject.java:547-548), and the case-insensitive membership check silently drops such
+            # an object from both sides — a real removal would go unreported.
+            $empty = [ordered]@{ programRules = @() }
+            $twin = [ordered]@{ programRules = @([ordered]@{ id = 'XYERKDKCEFK'; name = 'twin rule'; condition = 'x'; programRuleActions = @() }) }
+            @(Compare-NeoIPCMetadataCore -Reference $empty -Difference $twin | Where-Object { $_.Id -eq 'XYERKDKCEFK' }).Count | Should -Be 1
+            @(Compare-NeoIPCMetadataCore -Reference $twin -Difference $empty | Where-Object { $_.Id -eq 'XYERKDKCEFK' }).Count | Should -Be 1
         }
         It 'the comparator reports a shipped inert retired rule that the other side lost' {
             # Rule 3 of the comparator header against a side that simply dropped the row: an inert copy opposite
@@ -1964,6 +1985,20 @@ InModuleScope 'NeoIPC-Tools' {
                 $r.Package['categoryCombos'][0]['id'] | Should -BeExactly 'bjDvmb4bfuf'
                 $r.Package['organisationUnits'][0]['id'] | Should -BeExactly 'ouRealOrg01'
             }
+            It 're-mints a default UID spelled in another case, which is a different object' {
+                # The owned-id skip is ordinal like the id map it feeds: a UID differing from a system default
+                # only in case is not that default (typedEquals, BaseIdentifiableObject.java:547-548), so it is
+                # owned and re-minted — a folding skip would hold such a twin's UID in place while the id map
+                # compares UIDs case-exactly.
+                $pkg = [ordered]@{
+                    programs = @([ordered]@{ id = 'progAAAA001'; code = 'NEOIPC_CORE'; name = 'C'; programType = 'WITH_REGISTRATION' })
+                    dataElements = @([ordered]@{ id = 'deAAAA00001'; code = 'NEOIPC_X'; name = 'X'; valueType = 'TEXT'; categoryCombo = [ordered]@{ id = 'GLEVLNI9WKL' } })
+                    categoryCombos = @([ordered]@{ id = 'GLEVLNI9WKL'; code = 'twin-default'; name = 'twin default'; dataDimensionType = 'DISAGGREGATION' }) }
+                $r = Update-NeoIPCMetadata -Package $pkg -RegenerateUids -PassThru
+                $r.UidMap.ContainsKey('GLEVLNI9WKL') | Should -BeTrue -Because 'a case twin of a default UID is a different object and is owned'
+                $r.Package['categoryCombos'][0]['id'] | Should -BeExactly $r.UidMap['GLEVLNI9WKL']
+                $r.Package['dataElements'][0]['categoryCombo']['id'] | Should -BeExactly $r.UidMap['GLEVLNI9WKL']
+            }
         }
     }
 
@@ -2483,6 +2518,24 @@ InModuleScope 'NeoIPC-Tools' {
             $json = New-NeoIPCMetadataPackage -MetadataDirectory $script:asmDir -Play -SkipGeneration -WarningAction SilentlyContinue
             $json | Should -Match '"organisationUnits"'
         }
+        It 'refuses two directory roles whose names differ only in case' {
+            # The assignment file resolves role names through a case-folding lookup, and the pair imports as two
+            # distinct roles on the instance — DHIS2 2.40.12 runs PostgreSQL, whose unique constraint on the role
+            # name is case-sensitive (UserRole.hbm.xml:18; dhis-support-hibernate ships the PostgreSQL dialect
+            # for deployment and an H2 dialect for tests) — so an assignment naming either spelling could mean
+            # either role. The name -> UID build refuses the pair up front, naming both spellings.
+            $twinDir = Join-Path $TestDrive 'asm-twin-roles'
+            $twinCommon = Join-Path $twinDir 'common'
+            New-Item -ItemType Directory -Path $twinCommon -Force | Out-Null
+            @('id,name,sharing', 'roleTwin001,NeoIPC Data,', 'roleTwin002,NEOIPC DATA,') | Set-TestFileContent -LiteralPath (Join-Path $twinCommon 'userRoles.csv') -Encoding utf8
+            $msg = $null
+            try {
+                New-NeoIPCMetadataPackage -MetadataDirectory $twinDir -SkipGeneration -PassThru -WarningAction SilentlyContinue | Out-Null
+            } catch { $msg = $_.Exception.Message }
+            $msg | Should -Not -BeNullOrEmpty -Because 'the build must refuse the case-twin role names'
+            # Case-exact and order-pinned: the refusal names both spellings, as the directory lists them.
+            ($msg -clike "*named 'NeoIPC Data' and 'NEOIPC DATA'*") | Should -BeTrue
+        }
         It 'without -SkipGeneration, splices the generated option-domain into the package (exercises the generation branch)' {
             # The four option-domain generators are mocked so the branch runs without the YAML / antibiotics sources.
             Mock New-NeoIPCPathogenOptionSet { [ordered]@{ optionSets = @([ordered]@{ id = 'osPbuild'; code = 'NEOIPC_PATHOGENS' }); options = @([ordered]@{ id = 'optP0build'; code = '0'; optionSet = [ordered]@{ id = 'osPbuild' } }) } }
@@ -2579,6 +2632,17 @@ InModuleScope 'NeoIPC-Tools' {
             $liveVariant = [ordered]@{ programRules = @([ordered]@{ id = 'aWPufeaxUBf'; name = 'neoipc hap - SET Pathogen attribute variables'; condition = 'true'; programRuleActions = @() }) }
             @(Compare-NeoIPCMetadataCore -Reference $inert -Difference $liveVariant).Count | Should -Be 0
             @(Compare-NeoIPCMetadataCore -Reference $liveVariant -Difference $inert).Count | Should -Be 0
+        }
+        It 'reports a retired pair whose two sides spell the name in different case exactly once' {
+            # Both sides carry the retirement inert and differ in the name's letter case: the retirement maps
+            # resolve either spelling to one slot, so the pair is one pair and the name-case drift surfaces as one
+            # Changed. A case-sensitive union of the two sides' keys visits the pair once per spelling and adds
+            # the same record twice, which callers that count deltas (the per-type Changed counts, the round-trip
+            # gate) would see as two differences for one rule.
+            $inert = [ordered]@{ programRules = @([ordered]@{ id = 'aWPufeaxUBf'; name = 'NeoIPC HAP - set pathogen attribute variables'; condition = 'false'; programRuleActions = @() }) }
+            $drifted = [ordered]@{ programRules = @([ordered]@{ id = 'aWPufeaxUBf'; name = 'neoipc hap - SET Pathogen attribute variables'; condition = 'false'; programRuleActions = @() }) }
+            @(Compare-NeoIPCMetadataCore -Reference $inert -Difference $drifted | Where-Object { $_.Kind -eq 'Changed' }).Count | Should -Be 1
+            @(Compare-NeoIPCMetadataCore -Reference $drifted -Difference $inert | Where-Object { $_.Kind -eq 'Changed' }).Count | Should -Be 1
         }
         It 'throws when the UID map carries no deployed UID for a retired name' {
             # Every retired name is a deployed rule, so a name in the set without its UID in the map is an
@@ -2757,6 +2821,18 @@ InModuleScope 'NeoIPC-Tools' {
             $byId = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
             $byId['OSaaaaaaaa1'] = 'NEOIPC_ASA_SCORE'
             Get-NeoIPCMetadataTranslationKey -Type 'options' -Object $opt -OptionSetCodeById $byId | Should -BeExactly 'NEOIPC_ASA_SCORE/1'
+        }
+        It 'keys two option sets whose UIDs differ only in case apart' {
+            # The option-set code index is keyed by option-set UID, case-exact in object identity (typedEquals,
+            # BaseIdentifiableObject.java:547-548): a folded index would hand both sets one code, and the second
+            # set's options would carry the first set's msgctxt. The test drives the real producer.
+            $pkg = [ordered]@{ optionSets = @(
+                    [ordered]@{ id = 'OsTwinAAA1'; code = 'NEOIPC_SET_A' },
+                    [ordered]@{ id = 'ostwinaaa1'; code = 'NEOIPC_SET_B' }) }
+            $byId = Get-NeoIPCMetadataOptionSetCodeIndex -Package $pkg
+            $byId.Count | Should -Be 2
+            Get-NeoIPCMetadataTranslationKey -Type 'options' -Object ([ordered]@{ code = '1'; optionSet = [ordered]@{ id = 'OsTwinAAA1' } }) -OptionSetCodeById $byId | Should -BeExactly 'NEOIPC_SET_A/1'
+            Get-NeoIPCMetadataTranslationKey -Type 'options' -Object ([ordered]@{ code = '1'; optionSet = [ordered]@{ id = 'ostwinaaa1' } }) -OptionSetCodeById $byId | Should -BeExactly 'NEOIPC_SET_B/1'
         }
         It 'keys a coded object by its code' {
             Get-NeoIPCMetadataTranslationKey -Type 'organisationUnitGroups' -Object ([ordered]@{ code = 'NEO_DEPARTMENT'; name = 'Departments' }) | Should -BeExactly 'NEO_DEPARTMENT'
@@ -5122,6 +5198,17 @@ Hierarchies:
             @($out['programRules'] | Where-Object { [string]$_['id'] -eq 'ruleDef' }).Count | Should -Be 1
             @($out['programRuleActions'] | Where-Object { [string]$_['id'] -eq 'actDef' }).Count | Should -Be 1
         }
+        It 'drops an ACTIVE stale aggregate whose name differs from the retirement only in case' {
+            # The instance takes a case variant of the retired rule's name as the same rule (E4057,
+            # ProgramRuleObjectBundleHook.java:59-63), so the stale-aggregate match ignores case: an ACTIVE
+            # aggregate spelled in another case is the same stale row and sheds with its actions. A
+            # case-sensitive (Ordinal) match would ship it as a kept rule with its dead ASSIGNs.
+            $cfg = New-SpliceConfig
+            (@($cfg['programRules']) | Where-Object { [string]$_['id'] -eq 'ruleAgg' })['name'] = 'NEOIPC hap - SET PATHOGEN attribute VARIABLES'
+            $out = Add-NeoIPCGeneratedMetadata -Config $cfg -Export ([ordered]@{})
+            @($out['programRules'] | Where-Object { [string]$_['id'] -eq 'ruleAgg' }).Count | Should -Be 0
+            @($out['programRuleActions'] | Where-Object { [string]$_['id'] -eq 'actAgg' }).Count | Should -Be 0
+        }
         It 'keeps an INERT stale aggregate as the retirement write and still drops its action' {
             # The retirement's first write: the directory carries the aggregate with condition 'false' and no
             # actions, so the splice keeps the row (it is what lands on the deployed rule's UID) while the dead
@@ -5657,6 +5744,18 @@ Hierarchies:
             (HasDelta 'programRules' 'Added' 'CoverageAddition') | Should -BeGreaterThan 0
             (HasDelta 'programRuleActions' 'Removed' 'HandAuthoredAction') | Should -BeGreaterThan 0
             (HasDelta 'programRuleActions' 'Added' 'CoverageAddition') | Should -BeGreaterThan 0
+            @($r | Where-Object { $_.Class -eq 'Unclassified' }).Count | Should -Be 0
+        }
+        It 'classifies a removed rule whose name is a case twin of the retired name as SupersededAggregate' {
+            # The gate classifies removed rules by name against the retired set, and that set matches ignoring
+            # case (E4057: the instance takes the other spelling as the same rule), so a deployed aggregate
+            # spelled in another case supersedes exactly like the exact spelling. A case-sensitive (Ordinal)
+            # match would drop it into Unclassified and fail the gate on a legitimate deployment.
+            $dep = New-DiffDeployed
+            (@($dep['programRules']) | Where-Object { [string]$_['id'] -eq 'ruleAgg' })['name'] = 'NEOIPC hap - SET PATHOGEN attribute VARIABLES'
+            $r = @(Compare-NeoIPCGeneratedMetadata -ExistingPackage $dep)
+            @($r | Where-Object { $_.Type -eq 'programRules' -and $_.Kind -eq 'Removed' -and $_.Id -eq 'ruleAgg' -and $_.Class -eq 'SupersededAggregate' }).Count | Should -Be 1
+            @($r | Where-Object { $_.Type -eq 'programRuleActions' -and $_.Kind -eq 'Removed' -and $_.Id -eq 'actAgg' -and $_.Class -eq 'SupersededAggregate' }).Count | Should -Be 1
             @($r | Where-Object { $_.Class -eq 'Unclassified' }).Count | Should -Be 0
         }
         It 'classifies a generated rule that authors a code the pre-code export lacks as CodeAuthoring, not Unclassified' {

@@ -603,9 +603,20 @@ function New-NeoIPCMetadataPackage {
     # userRole NAME -> real UID, from the directory config (for the authored user role assignments).
     # A name lookup, matching case-insensitively by design (the literal stays, registered under the hygiene
     # gate's name category); only the UID values are case-exact (typedEquals, BaseIdentifiableObject.java:547-548).
+    # Two directory names differing only in case are refused at the build, as the folding lookup would otherwise
+    # answer for either role while the instance keeps both spellings (its name constraint is case-sensitive).
     $roleUid = @{}
+    $roleNameFirst = [System.Collections.Hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($r in @($config['userRoles'])) {
-        if ($r -is [System.Collections.IDictionary] -and $r['name']) { $roleUid[[string]$r['name']] = [string]$r['id'] }
+        if ($r -is [System.Collections.IDictionary] -and $r['name']) {
+            $rName = [string]$r['name']
+            $first = $roleNameFirst[$rName]
+            if ($null -ne $first -and [string]$first -cne $rName) {
+                throw "Two user roles in the metadata directory are named '$first' and '$rName', differing only in case; the role assignment cannot tell them apart."
+            }
+            if ($null -eq $first) { $roleNameFirst[$rName] = $rName }
+            $roleUid[$rName] = [string]$r['id']
+        }
     }
 
     # Splice in the still-generated OPTION-DOMAIN (pathogen options from the YAML + UID sidecar; antibiotic option
