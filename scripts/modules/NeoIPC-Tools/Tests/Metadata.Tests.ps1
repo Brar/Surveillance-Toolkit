@@ -6055,6 +6055,8 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
 
             $run.Posts.Count | Should -Be 0
             $run.Records.Count | Should -Be 0
+            # The question reached the host once, so the failure is the missing answer, not a prompt that was never raised.
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
@@ -6065,6 +6067,7 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
 
             $run.Posts.Count | Should -Be 0
             $run.Records.Count | Should -Be 0
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
         }
@@ -6074,6 +6077,7 @@ function global:Invoke-WebRequest { throw 'A test reached the network.' }
 
             $run.Posts | Should -Be @('api/metadata')
             $run.Records.Count | Should -Be 1
+            $run.Prompts.Count | Should -Be 1
         }
 
         It 'sends nothing at a missing package file, although the caller passes -ErrorAction SilentlyContinue' {

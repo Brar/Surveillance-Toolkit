@@ -482,6 +482,8 @@ Import-NeoIPCPlayData @params
 
             $run.Posts.Count | Should -Be 0
             $run.Records.Count | Should -Be 0
+            # The question reached the host once, so the failure is the missing answer, not a prompt that was never raised.
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
@@ -492,6 +494,7 @@ Import-NeoIPCPlayData @params
 
             $run.Posts.Count | Should -Be 0
             $run.Records.Count | Should -Be 0
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
         }
@@ -501,6 +504,7 @@ Import-NeoIPCPlayData @params
 
             $run.Posts | Should -Be @('api/tracker')
             $run.Records.Count | Should -Be 1
+            $run.Prompts.Count | Should -Be 1
         }
 
         It 'ends at a missing package file with an error, although the caller passes -ErrorAction SilentlyContinue' {
@@ -588,6 +592,8 @@ Export-NeoIPCPlayDataCsv @params
             $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true }
 
             Test-Path $out | Should -BeFalse
+            # The command's own question reached the host once, so the failure is the missing answer, not a prompt never raised.
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
@@ -598,6 +604,7 @@ Export-NeoIPCPlayDataCsv @params
             $run = & $script:pdExport -OutDir $out -Extra @{ Confirm = $true; ErrorAction = 'SilentlyContinue' }
 
             Test-Path $out | Should -BeFalse
+            $run.Prompts.Count | Should -Be 1
             @($run.Ids | Where-Object { $_ -like 'NeoIPCConfirmationUnavailable*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*could not ask before*give -Confirm:$false*' }).Count | Should -Be 1
             @($run.Errors | Where-Object { $_ -like '*Asked with no answer left*' }).Count | Should -Be 0
@@ -607,10 +614,12 @@ Export-NeoIPCPlayDataCsv @params
             # -Confirm raises this command's confirm impact to always-ask, and that reaches the directory New-Item below,
             # so a Yes must answer both the command's own question and the directory's before any CSV is written.
             $out = Join-Path $TestDrive 'pd-export-yes'
-            $null = & $script:pdExport -OutDir $out -Answers @('Yes', 'Yes') -Extra @{ Confirm = $true }
+            $run = & $script:pdExport -OutDir $out -Answers @('Yes', 'Yes') -Extra @{ Confirm = $true }
 
             Test-Path (Join-Path $out 'trackedEntities.csv') | Should -BeTrue
             Test-Path (Join-Path $out 'eventDataValues.csv') | Should -BeTrue
+            # Both questions were asked and answered: the command's own and the directory's.
+            $run.Prompts.Count | Should -Be 2
         }
     }
 }
