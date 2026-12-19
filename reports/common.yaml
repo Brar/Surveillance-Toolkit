@@ -1317,7 +1317,7 @@ tbl-ssi-rate-per-100-procedures:
   # each shared as the string layer requires.
   rate_name: "Surgical Site Infection Rate"
   no_data: "No surgical site infection data available for these report settings."
-  tbl-cap: "Surgical site infections per 100 surgical procedures"
+  tbl-cap: "Surgical Site Infections per 100 Surgical Procedures"
 tbl-surgical-procedure-rates:
   # The two measures, each a spanner over its own columns; §13.9.1 defines them.
   # Translators: the first is a percentage of patients, the second a count of

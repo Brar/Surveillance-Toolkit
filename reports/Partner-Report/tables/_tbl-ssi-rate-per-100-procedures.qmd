@@ -65,9 +65,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # and the cells then stand with their bare figures, as the shared helpers
   # give them (NEOIPC-PERMANENT(dataset-format): see the marker at the head
   # of interval-flags.R).
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+    fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   if ("ci_lower_own" %in% names(rows_data))
     tbl <- tbl |>
       dplyr::mutate(
