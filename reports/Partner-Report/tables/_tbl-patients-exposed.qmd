@@ -27,12 +27,14 @@ if (all(pe_own_columns %in% names(pe_data))) {
       values_from = -c("factor", "measure"),
       names_glue = "{.value}_{measure}") |>
     dplyr::select(-tidyselect::starts_with("quartile_departments")) |>
-    # The mean days come without intervals: the dataset carries none for the
-    # mean, whose bootstrap would count a department's exposed patients as
-    # independent of one another.
+    # The pooled means print without an interval on both sides: the engine
+    # stores the mean's own bounds as missing, an interval for it would count
+    # a department's exposed patients as independent of one another. The
+    # reference's mean quartiles do carry the order-statistic intervals the
+    # engine estimates for them, and the table prints those, as it prints the
+    # share's.
     dplyr::select(-tidyselect::any_of(as.vector(outer(
-      c("ci_lower_", "ci_upper_", paste0(rep(c("q1_", "q2_", "q3_"), each = 2),
-                                         rep(c("ci_lower_", "ci_upper_"), 3))),
+      c("ci_lower_", "ci_upper_"),
       c("own", "ref"), function(ci, ds) paste0(ci, ds, "_mean_days"))))) |>
     dplyr::select(-tidyselect::any_of(c(
       "n_ref_patients_exposed", "n_ref_mean_days")))
@@ -70,7 +72,13 @@ if (all(pe_own_columns %in% names(pe_data))) {
         pooled_days = "pooled_ref_mean_days",
         q1_days = "q1_ref_mean_days",
         q2_days = "q2_ref_mean_days",
-        q3_days = "q3_ref_mean_days")
+        q3_days = "q3_ref_mean_days",
+        q1_ci_lower_days = "q1_ci_lower_ref_mean_days",
+        q1_ci_upper_days = "q1_ci_upper_ref_mean_days",
+        q2_ci_lower_days = "q2_ci_lower_ref_mean_days",
+        q2_ci_upper_days = "q2_ci_upper_ref_mean_days",
+        q3_ci_lower_days = "q3_ci_lower_ref_mean_days",
+        q3_ci_upper_days = "q3_ci_upper_ref_mean_days")
   }
 
   cols_to_drop <- character(0)
@@ -82,22 +90,20 @@ if (all(pe_own_columns %in% names(pe_data))) {
     cols_to_drop <- c(cols_to_drop, as.vector(outer(
       paste0(rep(c("q1_", "q2_", "q3_"), each = 2),
              rep(c("ci_lower_", "ci_upper_"), 3)),
-      "exp", paste0)))
+      c("exp", "days"), paste0)))
   cols_to_drop <- cols_to_drop[cols_to_drop %in% names(tbl_data)]
   if (length(cols_to_drop) > 0)
     tbl_data <- tbl_data |> dplyr::select(-tidyselect::all_of(cols_to_drop))
 
   ci_pattern_text <- ci_pattern_text_inline
 
-  # The interval texts the merged cells print. The department's own share
-  # never opens a side; the reference's quartiles print an open lower limit as
-  # the minimum of this measure, 0, and an open upper as open, read from the
-  # flags the engine stored under the long dataset names, which the rename
-  # above left untouched. The mean-days block carries no intervals, so it
-  # needs no text.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  # The interval texts the merged cells print. The department's own figures
+  # never open a side, and its pooled mean carries no interval at all; the
+  # reference's quartiles print an open lower limit as the minimum of their
+  # own measure, 0 for the exposed share and 1 for the mean days, and an
+  # open upper as open, read from the flags the engine stored under the long
+  # dataset names, which the rename above left untouched.
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   if ("ci_lower_rate_exp" %in% names(tbl_data))
     tbl_data$rate_exp_ci_text <- interval_display(
       tbl_data$ci_lower_rate_exp, tbl_data$ci_upper_rate_exp,
@@ -120,6 +126,20 @@ if (all(pe_own_columns %in% names(pe_data))) {
           tbl_data,
           paste0("q", q, "_ci_upper_open_ref_patients_exposed")),
         minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    }
+  }
+  if ("q1_ci_lower_days" %in% names(tbl_data)) {
+    for (q in 1:3) {
+      tbl_data[[paste0("q", q, "_days_ci_text")]] <- interval_display(
+        tbl_data[[paste0("q", q, "_ci_lower_days")]],
+        tbl_data[[paste0("q", q, "_ci_upper_days")]],
+        stored_flag(
+          tbl_data,
+          paste0("q", q, "_ci_lower_open_ref_mean_days")),
+        stored_flag(
+          tbl_data,
+          paste0("q", q, "_ci_upper_open_ref_mean_days")),
+        minimum = 1, open_text = sR$interval_open, fmt = fmt_ci)
     }
   }
 
@@ -242,9 +262,26 @@ if (all(pe_own_columns %in% names(pe_data))) {
       paste0("q", rep(1:3, each = 2), "_ci_",
              rep(c("lower", "upper"), 3), "_exp")))
   }
+  if (has_reference && "q1_ci_lower_days" %in% colnames(tbl$`_data`)) {
+    if (include_quartile_ci) {
+      for (q in 1:3) {
+        tbl <- tbl |>
+          gt::cols_merge(
+            columns = tidyselect::all_of(c(
+              paste0("q", q, "_days"), paste0("q", q, "_days_ci_text"))),
+            pattern = ci_pattern_text,
+            rows = !is.na(tbl_data[[paste0("q", q, "_days")]]) &
+              !is.na(tbl$`_data`[[paste0("q", q, "_days_ci_text")]]))
+      }
+    }
+    tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(
+      paste0("q", rep(1:3, each = 2), "_ci_",
+             rep(c("lower", "upper"), 3), "_days")))
+  }
   tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
     "rate_exp_ci_text", "pooled_exp_ci_text",
-    "q1_exp_ci_text", "q2_exp_ci_text", "q3_exp_ci_text")))
+    "q1_exp_ci_text", "q2_exp_ci_text", "q3_exp_ci_text",
+    "q1_days_ci_text", "q2_days_ci_text", "q3_days_ci_text")))
 
   tbl <- tbl |>
     tab_footnote(
@@ -418,23 +455,31 @@ if (all(pe_own_columns %in% names(pe_data))) {
   }
 
   # The zero note explains why the reference's Q1 interval can only start at
-  # zero; its counts are the row's own, so each row carries its own note.
-  if (include_quartile_ci && has_reference && isTRUE(any(stored_flag(
-    tbl_data, "q1_zero_note_ref_patients_exposed")))) {
-    zero_rows <- which(stored_flag(
-      tbl_data, "q1_zero_note_ref_patients_exposed") &
-      !is.na(tbl_data$q1_exp))
-    for (i in zero_rows) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(
-            sR$q1_zero_note,
-            zeros = format(
-              tbl_data$zero_departments_ref_patients_exposed[i]),
-            departments = format(
-              tbl_data$entering_departments_ref_patients_exposed[i])),
-          locations = cells_body(columns = q1_exp, rows = i),
-          placement = "right")
+  # zero; its counts are the row's own, so each row carries its own note, and
+  # each measure carries its own flag and counts.
+  if (include_quartile_ci && has_reference) {
+    for (spec in list(
+        c(measure = "patients_exposed", cell = "q1_exp"),
+        c(measure = "mean_days", cell = "q1_days"))) {
+      note_col <- paste0("q1_zero_note_ref_", spec[["measure"]])
+      if (!isTRUE(any(stored_flag(tbl_data, note_col)))) {
+        next
+      }
+      zero_rows <- which(stored_flag(tbl_data, note_col) &
+                           !is.na(tbl_data[[spec[["cell"]]]]))
+      for (i in zero_rows) {
+        zero_col <- paste0("zero_departments_ref_", spec[["measure"]])
+        entering_col <- paste0(
+          "entering_departments_ref_", spec[["measure"]])
+        tbl <- tbl |>
+          gt::tab_footnote(
+            footnote = interpolate_translation(
+              sR$q1_zero_note,
+              zeros = format(tbl_data[[zero_col]][i]),
+              departments = format(tbl_data[[entering_col]][i])),
+            locations = cells_body(columns = spec[["cell"]], rows = i),
+            placement = "right")
+      }
     }
   }
 

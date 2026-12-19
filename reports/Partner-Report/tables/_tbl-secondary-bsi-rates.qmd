@@ -91,9 +91,7 @@ if (!is.null(sec_bsi) &&
   # never opens a side, the reference's quartiles print an open lower limit as
   # the minimum of this measure, 0, and an open upper as open. The followed-up
   # shares carry no interval, so they need no text.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_ref_ci_texts(sR, fmt_ci)
@@ -101,11 +99,13 @@ if (!is.null(sec_bsi) &&
   tbl <- tbl_data |>
     # The engine's follow-up helper columns: the reference's follow-up
     # quartiles stand beside the Followed up share and are no columns of
-    # their own.
+    # their own. The count of departments behind the reference's quartiles is
+    # dropped with them, as the sibling rate tables drop it.
     dplyr::select(-tidyselect::any_of(c(
       "n_ref", "followup_n_own", "followup_n_ref",
       "total_n_own", "total_n_ref",
-      paste0("followup_q", 1:3, "_ref")))) |>
+      paste0("followup_q", 1:3, "_ref"),
+      "quartile_departments_own", "quartile_departments_ref"))) |>
     dplyr::rename(
       !!sR$table_headers$count := "n_own",
       !!sR$table_headers$rate := "pooled_own",
@@ -348,7 +348,7 @@ if (!is.null(sec_bsi) &&
         else sR$sparse_data_share_footnote_no_ci,
         units = sR$`tbl-secondary-bsi-rates`$sparse_units,
         threshold = sparse_threshold)) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)

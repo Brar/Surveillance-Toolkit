@@ -111,9 +111,7 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(
-  x, big_mark = sR$digit_group_separator,
-  decimal_mark = table_decimal_mark(locale_gt))
+fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
 tbl$pooled_ci_text <- interval_display(
   tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
   minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
@@ -435,22 +433,11 @@ if (any(ia_residual, na.rm = TRUE)) {
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
-if (include_quartile_ci && isTRUE(any(stored_flag(tbl_data, "q1_zero_note")))) {
-  zero_rows <- which(stored_flag(tbl_data, "q1_zero_note") &
-                       !is.na(tbl_data$q1))
-  for (i in zero_rows) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$q1_zero_note,
-          zeros = format(tbl_data$zero_departments[i]),
-          departments = format(tbl_data$entering_departments[i])),
-        locations = cells_body(
-          columns = sR$table_headers$q1,
-          rows = i),
-        placement = "right")
-  }
-}
+gt_tbl <- gt_tbl |>
+  q1_zero_notes(
+    tbl_data, sR,
+    include_quartile_ci = include_quartile_ci,
+    suffix = "")
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.

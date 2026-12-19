@@ -14,10 +14,12 @@ library(gt, warn.conflicts = FALSE, quietly = TRUE)
 ```{r Set up functions}
 #| include: false
 
+source("../common/parse-args.R")
 source("../common/helpers.R")
 source("../common/logging.R")
 source("../common/infectious-agent-rows.R")
 source("../common/interval-flags.R")
+source("../common/antibiotic-table-shape.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -209,11 +211,6 @@ compute_col_widths <- function(tbl_data, stub_min = 25,
 # a table without one.
 summary_table_font_size <- compute_col_widths(tibble::tibble(), stub_min = 0)$font_size
 
-# Sparse data threshold: rows with fewer than this many events are flagged.
-# Default: 16 (relative standard error ≥ 25%, aligned with WA DOH criterion).
-# Relative standard error = 1/√n: n=10 → 31.6%, n=16 → 25.0%, n=20 → 22.4%.
-sparse_threshold <- as.integer(params$sparseDataThreshold %||% 16L)
-
 # The rows the infectious-agent tables render: the reporting groups of the
 # released classification, or the full ontology when the parameter asks for
 # it. Any other value gives the groups, which both reports show by default.
@@ -254,6 +251,12 @@ if (!is.null(params$referenceDataFile)) {
       neoipcr::calculate_reference_data())
 }
 
+# The threshold the sparse footnotes name is the one the calculation stored
+# in the dataset (API-DESIGN.md §13.1.2)
+# (NEOIPC-PERMANENT(sparse-threshold-from-metadata): see the marker at
+# `sparse_threshold_from()` in reports/common/interval-flags.R).
+sparse_threshold <- sparse_threshold_from(reference_data)
+
 ```
 
 ```{r Methods shape checks}
@@ -291,6 +294,27 @@ agent_per_infection_engine <- ia_engine_table(
   c(if (identical(infectious_agent_rows, "ontology"))
       "infectious_agent_detection_rate_per_agent_ontology_table",
     "infectious_agent_detection_rate_per_agent_table"))
+
+# The antibiotic utilization table's methods text states the use rate's scale, so
+# it follows the table's shape: the days-of-therapy shape counts days of therapy per
+# 1000 patient-days, a stored earlier dataset counts substance-days per 100. The
+# Reference reads its own getter's reference-only table, whose share column is
+# the bare `pooled_share`. The chunk at `_tbl-antibiotic-utilization.qmd` only
+# prints the value chosen here.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch: a
+# stored dataset outlives every release and keeps the substance-days scale forever.
+antibiotic_rate_engine <- !is.null(reference_data$antibiotic_utilization_table) &&
+  antibiotic_share_bare_column %in% names(reference_data$antibiotic_utilization_table)
+# The stored text names the table of risk and protective factors; its variant
+# without that name prints when the report leaves that table out, so a reference
+# never names a table the reader does not get. The days-of-therapy text names no
+# table and needs no such choice.
+antibiotic_methods <- if (antibiotic_rate_engine)
+  interpolate_translation(sR$methods$antibiotic_utilization,
+    scale = format(abx_rate_scale(reference_data$antibiotic_utilization_table))) else
+  if (isTRUE(params$includeRiskDensityRateTable))
+    sR$methods$antibiotic_utilization_stored else
+    sR$methods$antibiotic_utilization_stored_no_risk_factors_table
 ```
 
 ```{r Department minimum check}
@@ -362,13 +386,7 @@ ref_counts <- list(
     },
   n_surgical_departments = reference_data$n_surgical_departments,
   n_surgical_patients = reference_data$n_surgical_patients |> dplyr::pull("total"),
-  # Use the table's Overall row to match the displayed N (excludes "not_surgery")
-  n_surgical_procedures = if (!is.null(reference_data$surgery_rate_table))
-    reference_data$surgery_rate_table |>
-      dplyr::filter(.data$pro_cat == "overall") |> dplyr::pull("n")
-    else 0L,
-  n_surgical_site_infections = reference_data$n_infections |>
-    dplyr::filter(inf_type == "ssi") |> dplyr::pull("total")
+  n_surgical_procedures = reference_data$n_surgical_procedures |> dplyr::pull("total")
 )
 
 dR <- c(

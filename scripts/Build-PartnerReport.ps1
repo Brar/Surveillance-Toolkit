@@ -256,18 +256,6 @@ param(
     [switch]
     $HideOutlierInterpretation,
 
-    # Rows with fewer than this many events are flagged with a footnote
-    # indicating statistical instability. Based on the relative standard
-    # error of the Poisson distribution (1/sqrt(n)):
-    #   n=10 -> 31.6%  n=16 -> 25.0%  n=20 -> 22.4%
-    # Default 16 aligns with the 25% threshold recommended by the
-    # Washington State Department of Health for flagging unstable rates.
-    # Source: https://doh.wa.gov/sites/default/files/legacy/Documents/1500/SmallNumbers.pdf
-    [Parameter()]
-    [ValidateRange(1, 100)]
-    [int]
-    $SparseDataThreshold,
-
     # Rows of the infectious-agent tables: "groups", the reporting groups
     # of the released classification, or "ontology", the full infectious-
     # agent ontology. Omitted, "groups" renders, the report's default.
@@ -513,7 +501,7 @@ $errors = @()
 $outputFiles = @()
 $buildCompleted = $false
 $startedAt = (Get-Date -AsUTC).ToString('o')
-$scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'")
+$scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'", [cultureinfo]::InvariantCulture)
 $buildLog = @()
 $totalSteps = 0
 $completedSteps = 0
@@ -582,7 +570,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
 
         foreach ($siteCode in $siteCodes) {
-            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss')
+            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
             $jsonFileName = "${jsonTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}.json"
             $jsonOutFilePath = if ($outputDirPath) {
                 Join-Path $outputDirPath $jsonFileName
@@ -605,8 +593,8 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     $absRefFilePathForR = Join-Path $reportDirPath $resolvedReferenceDataFilePath
                     $rArgs += @('--referenceDataFile', $absRefFilePathForR)
                 }
-                if ($ReportingPeriodFrom -ne $null) { $rArgs += @('--reportingPeriodFrom', $ReportingPeriodFrom.ToString('yyyy-MM-dd')) }
-                if ($ReportingPeriodTo -ne $null) { $rArgs += @('--reportingPeriodTo', $ReportingPeriodTo.ToString('yyyy-MM-dd')) }
+                if ($ReportingPeriodFrom -ne $null) { $rArgs += @('--reportingPeriodFrom', $ReportingPeriodFrom.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
+                if ($ReportingPeriodTo -ne $null) { $rArgs += @('--reportingPeriodTo', $ReportingPeriodTo.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
                 if ($BirthWeightFrom -ne $null) { $rArgs += @('--birthWeightFrom', $BirthWeightFrom) }
                 if ($BirthWeightTo -ne $null) { $rArgs += @('--birthWeightTo', $BirthWeightTo) }
                 if ($GestationWeeksFrom -ne $null) { $rArgs += @('--gestationWeeksFrom', $GestationWeeksFrom) }
@@ -671,7 +659,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."
 
                 # Build file name and paths
-                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss')
+                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
 
                 # Build -P parameter list (only supported QMD params)
                 $qmdParams = @{}
@@ -683,8 +671,8 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     $qmdParams['partnerDataFile'] = $resolvedDataFilePath
                 } else {
                     # Online mode: pass data params
-                    if ($ReportingPeriodFrom -ne $null) { $qmdParams['reportingPeriodFrom'] = $ReportingPeriodFrom.ToString('yyyy-MM-dd') }
-                    if ($ReportingPeriodTo -ne $null) { $qmdParams['reportingPeriodTo'] = $ReportingPeriodTo.ToString('yyyy-MM-dd') }
+                    if ($ReportingPeriodFrom -ne $null) { $qmdParams['reportingPeriodFrom'] = $ReportingPeriodFrom.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture) }
+                    if ($ReportingPeriodTo -ne $null) { $qmdParams['reportingPeriodTo'] = $ReportingPeriodTo.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture) }
                     if ($BirthWeightFrom -ne $null) { $qmdParams['birthWeightFrom'] = $BirthWeightFrom }
                     if ($BirthWeightTo -ne $null) { $qmdParams['birthWeightTo'] = $BirthWeightTo }
                     if ($GestationWeeksFrom -ne $null) { $qmdParams['gestationWeeksFrom'] = $GestationWeeksFrom }
@@ -718,7 +706,6 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 if ($includeSsiRateGroupsAndStrataRequested) {
                     $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
                 }
-                if ($SparseDataThreshold) { $qmdParams['sparseDataThreshold'] = $SparseDataThreshold }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased value it takes.
                 if ($InfectiousAgentRows) { $qmdParams['infectiousAgentRows'] = $InfectiousAgentRows.ToLowerInvariant() }

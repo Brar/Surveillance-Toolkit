@@ -32,40 +32,85 @@ stored_flag <- function(data, column) {
   ifelse(is.na(flag), TRUE, as.logical(flag))
 }
 
+# The sparse-data threshold the data's rows were flagged against, which the
+# sparse footnotes name: `calculate_reference_data()` and
+# `calculate_department_data()` store it in the dataset's metadata, and
+# `get_benchmark_data()` stores the one threshold it flagged the merged
+# figures against as the join's own `sparse_threshold` member
+# (API-DESIGN.md §13.1.2), so the report prints the number the rows actually
+# met rather than one of its own. The engine refuses a join of datasets
+# calculated at different thresholds — only a dataset that contributes no
+# comparable row keeps its own, and that row's block stands under the
+# report's not-comparable notice, not among the merged figures — so the
+# report reads one exact member in either shape and never re-derives it.
+# Both shapes can reach the report as stored data: a reference dataset is
+# read from its file, and a partner data file can carry the whole join —
+# `Generate-PartnerData.R` writes `get_benchmark_data()`'s output and the
+# Partner Report's data step reads such a join back as it stands.
+# NEOIPC-PERMANENT(sparse-threshold-from-metadata): data serialized before
+# the member existed — a dataset, or a join in a partner data file written
+# before the join carried it — was flagged at this default of 16 and
+# outlives every release; the report must name the default for it, the rule
+# neoipcr's own `.dataset_threshold()` gives its benchmark join.
+sparse_threshold_from <- function(dataset) {
+  if ("dataset_names" %in% names(dataset)) {
+    threshold <- dataset[["sparse_threshold"]]
+    if (!is.null(threshold)) {
+      return(as.integer(threshold[[1L]]))
+    }
+    return(16L)
+  }
+  meta <- dataset$metadata
+  if (is.list(meta) && "sparse_threshold" %in% names(meta)) {
+    return(as.integer(meta[["sparse_threshold"]][[1L]]))
+  }
+  16L
+}
+
+# The rule that gives the Partner Report its department dataset, held once
+# so the report's data step and `Generate-PartnerData.R` calculate the same
+# thing: the dataset rides the threshold of the reference it is benchmarked
+# against. `get_benchmark_data()` flags every merged figure against the one
+# threshold of the datasets that took part and refuses the pair at differing
+# ones, so a department kept at the engine default could never be
+# benchmarked against a reference stored at another; where no reference
+# stands, the calculation's own default stands.
+calculate_partner_department_data <- function(imported_data,
+                                              reference_data = NULL) {
+  if (is.null(reference_data)) {
+    neoipcr::calculate_department_data(imported_data)
+  } else {
+    neoipcr::calculate_department_data(
+      imported_data,
+      sparse_threshold = sparse_threshold_from(reference_data))
+  }
+}
+
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
-# figure beside it: `decimals` places, the decimal mark, and the digit group
-# mark where the tables' own formatter puts it. gt's `format_num_to_str()`
-# (read at gt 1.4.0) marks magnitudes at or above 10^(min_sep_threshold + 2),
-# the rounded value compared as a number — 10,000 at the call sites'
-# `min_sep_threshold = 2` whatever the decimals — in groups of three from the
-# decimal point; measured at the call sites' arguments, 1234.5 prints
-# ungrouped beside its figure and 12345.6 prints "12,345.6".
-format_ci_number <- function(x, decimals = 1L, big_mark = "",
-                             decimal_mark = ".") {
-  vapply(x, function(value) {
-    if (is.na(value)) {
-      return(NA_character_)
-    }
-    text <- formatC(value, format = "f", digits = decimals)
-    parts <- strsplit(text, ".", fixed = TRUE)[[1]]
-    if (!nzchar(big_mark)) {
-      return(sub(".", decimal_mark, text, fixed = TRUE))
-    }
-    whole <- parts[1]
-    negative <- startsWith(whole, "-")
-    if (negative) {
-      whole <- substring(whole, 2)
-    }
-    if (abs(as.numeric(text)) >= 10000) {
-      digits <- rev(strsplit(whole, "")[[1]])
-      groups <- split(digits, (seq_along(digits) - 1L) %/% 3L)
-      whole <- paste(rev(vapply(groups, function(g) {
-        paste(rev(g), collapse = "")
-      }, character(1))), collapse = big_mark)
-    }
-    paste0(if (negative) "-" else "", whole,
-           if (length(parts) > 1L) paste0(decimal_mark, parts[2]) else "")
-  }, character(1))
+# figure beside it: the limits go through gt's own vector formatter behind the
+# report's locale, so gt's rules — rounding, decimal mark, grouping, and the
+# grouping threshold — are the interval text's rules. gt's locale path takes
+# that threshold from the locale's CLDR `minimum_grouping_digits`, grouping
+# from 10^(that + 2) of the rounded value — 1,000 for en, de, it, and el but
+# 10,000 for es and et, two of the Reference Report's languages — and ignores
+# the caller's `min_sep_threshold` and `sep_mark` (gt 1.4.0); a grouping the
+# reports re-implemented printed a group mark the figure beside it lacks in
+# every locale whose marks differ from the string resource's. `locale` is the
+# report's `locale_gt`, which every interval-bearing table has in scope. gt
+# itself prints the string "NA" for a missing limit, so a missing limit stays
+# NA here — `interval_display()` then voids the whole text and the cell keeps
+# the bare figure.
+format_ci_number <- function(x, decimals = 1L, locale) {
+  missing_limit <- is.na(x)
+  text <- as.character(gt::vec_fmt_number(
+    if (all(missing_limit)) numeric(0) else x[!missing_limit],
+    decimals = decimals, locale = locale))
+  if (all(missing_limit)) {
+    return(rep(NA_character_, length(x)))
+  }
+  out <- rep(NA_character_, length(x))
+  out[!missing_limit] <- text
+  out
 }
 
 # The text of the interval a merged cell prints between its parentheses, one
@@ -144,22 +189,27 @@ partner_own_ci_text <- function(tbl_data, sR, fmt_ci, out,
 # (`quartile_minimum`); the pooled design-effect interval never opens a side.
 # NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file.
 partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
-                                 quartile_minimum = NULL) {
+                                 quartile_minimum = NULL, suffix = "_ref") {
   if (is.null(quartile_minimum)) {
     quartile_minimum <- minimum
   }
-  if ("ci_lower_ref" %in% names(tbl_data)) {
-    tbl_data$pooled_ref_ci_text <- interval_display(
-      tbl_data$ci_lower_ref, tbl_data$ci_upper_ref, FALSE, FALSE,
+  # Every name is built from the same suffix the join gave the columns, so one
+  # call words the reference's own columns (`"_ref"`) and one its share's
+  # (`"_share_ref"`).
+  if (paste0("ci_lower", suffix) %in% names(tbl_data)) {
+    tbl_data[[paste0("pooled", suffix, "_ci_text")]] <- interval_display(
+      tbl_data[[paste0("ci_lower", suffix)]],
+      tbl_data[[paste0("ci_upper", suffix)]],
+      FALSE, FALSE,
       minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci)
   }
-  if ("q1_ci_lower_ref" %in% names(tbl_data)) {
+  if (paste0("q1_ci_lower", suffix) %in% names(tbl_data)) {
     for (q in 1:3) {
-      tbl_data[[paste0("q", q, "_ci_text_ref")]] <- interval_display(
-        tbl_data[[paste0("q", q, "_ci_lower_ref")]],
-        tbl_data[[paste0("q", q, "_ci_upper_ref")]],
-        stored_flag(tbl_data, paste0("q", q, "_ci_lower_open_ref")),
-        stored_flag(tbl_data, paste0("q", q, "_ci_upper_open_ref")),
+      tbl_data[[paste0("q", q, "_ci_text", suffix)]] <- interval_display(
+        tbl_data[[paste0("q", q, "_ci_lower", suffix)]],
+        tbl_data[[paste0("q", q, "_ci_upper", suffix)]],
+        stored_flag(tbl_data, paste0("q", q, "_ci_lower_open", suffix)),
+        stored_flag(tbl_data, paste0("q", q, "_ci_upper_open", suffix)),
         minimum = quartile_minimum, open_text = sR$interval_open,
         fmt = fmt_ci)
     }
@@ -172,41 +222,44 @@ partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
 # usable interval keeps its cell bare. The setting that prints no interval
 # leaves the merge out but still hides the workings columns.
 partner_ref_ci_merge <- function(tbl, tbl_data, sR, ci_pattern_text,
-                                 include_pooled_ci, include_quartile_ci) {
-  if ("ci_lower_ref" %in% colnames(tbl$`_data`)) {
+                                 include_pooled_ci, include_quartile_ci,
+                                 suffix = "_ref",
+                                 pooled_column = sR$table_headers$pooled,
+                                 q_columns = c(sR$table_headers$q1,
+                                               sR$table_headers$q2,
+                                               sR$table_headers$q3)) {
+  if (paste0("ci_lower", suffix) %in% colnames(tbl$`_data`)) {
+    pooled_text <- paste0("pooled", suffix, "_ci_text")
     if (include_pooled_ci) {
       tbl <- tbl |>
         gt::cols_merge(
-          columns = tidyselect::all_of(
-            c(sR$table_headers$pooled, "pooled_ref_ci_text")),
+          columns = tidyselect::all_of(c(pooled_column, pooled_text)),
           pattern = ci_pattern_text,
-          rows = !is.na(tbl_data$pooled_ref) &
-            !is.na(tbl$`_data`$pooled_ref_ci_text))
+          rows = !is.na(tbl_data[[paste0("pooled", suffix)]]) &
+            !is.na(tbl$`_data`[[pooled_text]]))
     }
     tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(
-      c("ci_lower_ref", "ci_upper_ref")))
+      paste0(c("ci_lower", "ci_upper"), suffix)))
   }
-  if ("q1_ci_lower_ref" %in% colnames(tbl$`_data`)) {
+  if (paste0("q1_ci_lower", suffix) %in% colnames(tbl$`_data`)) {
     if (include_quartile_ci) {
       for (q in 1:3) {
+        q_text <- paste0("q", q, "_ci_text", suffix)
         tbl <- tbl |>
           gt::cols_merge(
-            columns = tidyselect::all_of(c(
-              sR$table_headers[[paste0("q", q)]],
-              paste0("q", q, "_ci_text_ref"))),
+            columns = tidyselect::all_of(c(q_columns[[q]], q_text)),
             pattern = ci_pattern_text,
-            rows = !is.na(tbl_data[[paste0("q", q, "_ref")]]) &
-              !is.na(tbl$`_data`[[paste0("q", q, "_ci_text_ref")]]))
+            rows = !is.na(tbl_data[[paste0("q", q, suffix)]]) &
+              !is.na(tbl$`_data`[[q_text]]))
       }
     }
-    tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
-      "q1_ci_lower_ref", "q1_ci_upper_ref",
-      "q2_ci_lower_ref", "q2_ci_upper_ref",
-      "q3_ci_lower_ref", "q3_ci_upper_ref")))
+    tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(
+      paste0("q", rep(1:3, each = 2), "_ci_",
+             rep(c("lower", "upper"), 3), suffix)))
   }
   tbl <- tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
-    "pooled_ref_ci_text", "q1_ci_text_ref",
-    "q2_ci_text_ref", "q3_ci_text_ref")))
+    paste0("pooled", suffix, "_ci_text"),
+    paste0("q", 1:3, "_ci_text", suffix))))
   tbl
 }
 
@@ -282,25 +335,34 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   tbl
 }
 
-# The zero note under the reference's Q1, on the rows the engine marks, from
-# the row's own zero- and entering-department counts.
-partner_q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
-                                  has_reference) {
+# The zero note under a Q1, on the rows the engine marks, from the row's own
+# zero- and entering-department counts. `suffix` is the measure and join the
+# data names its columns with: `"_ref"` for a Partner table's reference
+# quartiles, `""` for a reference table's own, and the share set's spellings
+# of both; `column` names the display column the note marks. The
+# patients-exposed pair keeps its own copy of this note: its columns name the
+# join inside the measure suffix (`q1_zero_note_ref_patients_exposed`), which
+# no single `suffix` spells.
+q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
+                          has_reference = TRUE, suffix = "_ref",
+                          column = sR$table_headers$q1) {
+  flag <- paste0("q1_zero_note", suffix)
   if (!isTRUE(include_quartile_ci) || !isTRUE(has_reference) ||
-      !isTRUE(any(stored_flag(tbl_data, "q1_zero_note_ref")))) {
+      !isTRUE(any(stored_flag(tbl_data, flag)))) {
     return(tbl)
   }
-  zero_rows <- which(stored_flag(tbl_data, "q1_zero_note_ref") &
-                       !is.na(tbl_data$q1_ref))
+  zero_rows <- which(stored_flag(tbl_data, flag) &
+                       !is.na(tbl_data[[paste0("q1", suffix)]]))
   for (i in zero_rows) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = interpolate_translation(
           sR$q1_zero_note,
-          zeros = format(tbl_data$zero_departments_ref[i]),
-          departments = format(tbl_data$entering_departments_ref[i])),
+          zeros = format(tbl_data[[paste0("zero_departments", suffix)]][i]),
+          departments = format(
+            tbl_data[[paste0("entering_departments", suffix)]][i])),
         locations = cells_body(
-          columns = sR$table_headers$q1, rows = i),
+          columns = column, rows = i),
         placement = "right")
   }
   tbl
@@ -340,7 +402,10 @@ partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   own_few_patients <- if (use_flags &&
                           paste0(prefix, "few_patients_own") %in%
                             names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure
+    # The note speaks of the width of the interval, so a row the engine
+    # stored without one carries the no-interval note alone.
+    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure &
+      !own_no_interval
   } else {
     rep(FALSE, nrow(tbl_data))
   }

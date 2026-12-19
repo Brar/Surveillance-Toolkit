@@ -101,6 +101,20 @@ test_that("the stored flags choose the footnotes", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The threshold the footnotes name is the one the calculation stored in the
+# dataset (API-DESIGN.md §13.1.2): a dataset calculated at another threshold
+# prints that number, not one the report owns.
+test_that("the dataset's stored threshold names the footnotes", {
+  local_requireNamespace_neoipcr()
+  dataset <- reference_fixture()
+  dataset$metadata <- list(sparse_threshold = 20L)
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     dataset, "tbl-risk-density-rates")
+  notes_text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_match(notes_text, "fewer than 20 independent events", fixed = TRUE)
+  expect_no_match(notes_text, "fewer than 16", fixed = TRUE)
+})
+
 test_that("without intervals the notes still tell sparse and no-interval rows apart", {
   local_requireNamespace_neoipcr()
   # The third row as the engine stores a figure that merely has no estimable
@@ -403,6 +417,82 @@ test_that("the secondary-BSI table merges stored intervals and flags", {
                "16 independent infections of this type",
                fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# A two-row secondary-BSI table with its follow-up shares all above the
+# threshold: the rows' own sparse rendering is the only note left, so the
+# two tests that use it — "follows the stored flag over the raw count" and
+# "from before the engine notes the raw counts" — see one note column.
+sec_bsi_flag_fixture <- function(sparse) {
+  tibble::tibble(
+    event_type_key = c("ssi", "hap"),
+    n = c(700L, 12L),
+    pooled = c(2.5, 4.0),
+    ci_lower = c(1.2, 2.1),
+    ci_upper = c(3.4, 6.2),
+    effective_value = c(650, 8),
+    ci_df = c(13, 9),
+    no_interval = rep(FALSE, 2),
+    sparse_data = sparse,
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(1.0, 2.0),
+    q2 = c(2.0, 3.5),
+    q3 = c(3.0, 5.0),
+    q1_ci_lower = c(0.5, 1.0),
+    q1_ci_upper = c(1.5, 2.8),
+    q2_ci_lower = c(1.4, 2.6),
+    q2_ci_upper = c(2.6, 4.4),
+    q3_ci_lower = c(2.0, 4.0),
+    q3_ci_upper = c(4.1, 6.0),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = rep(FALSE, 2),
+    q1_zero_note = rep(FALSE, 2),
+    zero_departments = rep(0L, 2),
+    entering_departments = rep(14L, 2),
+    quartile_departments = rep(14L, 2),
+    followup_n = c(650L, 150L),
+    total_n = c(710L, 200L),
+    followup_pooled = c(91.5, 75.0),
+    followup_q1 = c(88, 75),
+    followup_q2 = c(92, 82),
+    followup_q3 = c(96, 90))
+}
+
+# The stored flag, not the raw count, calls the count cell's sparse note: the
+# row with its flag set notes though its 700 infections stand far above the
+# threshold, and the clean row with 12 keeps none.
+test_that("the secondary-BSI table follows the stored flag over the raw count", {
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    secondary_bsi_rate_table = sec_bsi_flag_fixture(c(TRUE, FALSE))),
+    label = "tbl-secondary-bsi-rates")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "1")
+  expect_match(count_notes[[1]],
+               "16 independent infections with follow-up for secondary BSI",
+               fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The same table without the flag columns: with no flag to read, the raw
+# count calls the note again — row 2 with its 12, which the flagged
+# rendering in "follows the stored flag over the raw count" above kept clean.
+test_that("the secondary-BSI table from before the engine notes the raw counts", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the pre-engine dataset's
+  # rendering; see the marker at the head of reports/common/interval-flags.R.
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    secondary_bsi_rate_table = old_shape(sec_bsi_flag_fixture(c(TRUE, FALSE)))),
+    label = "tbl-secondary-bsi-rates")
+  count_notes <- cell_footnotes(tbl, header_en$count)
+  expect_equal(names(count_notes), "2")
+  expect_match(count_notes[[1]],
+               "16 independent infections with follow-up for secondary BSI",
+               fixed = TRUE)
 })
 
 # The infectious-agent tree, engine rows, read straight from the stored
@@ -733,7 +823,10 @@ ab_utilization_fixture <- function() {
     entering_departments = rep(15L, 3),
     quartile_departments = rep(15L, 3),
     # The utilization share columns `.utilization_share_columns` stores beside
-    # the rate, quartiles included; the table prints none of them.
+    # the rate, quartiles and their limits and open flags included. The engine
+    # writes all of them for every row of the new shape, read from the neoipcr
+    # source at the commit the shape fixtures' pointer names, and the table's
+    # share interval texts read them under the `new_shape` gate.
     n_receiving = c(120L, 115L, 2L),
     n_any_antibiotic = c(300L, 290L, 4L),
     pooled_share = c(40.0, 39.5, 50.0),
@@ -751,8 +844,19 @@ ab_utilization_fixture <- function() {
     q3_share = c(52.0, 51.0, 60.0),
     q1_ci_lower_share = c(25.0, 24.1, 35.0),
     q1_ci_upper_share = c(35.5, 34.8, 45.5),
+    q2_ci_lower_share = c(38.0, 37.2, 45.0),
+    q2_ci_upper_share = c(42.0, 41.5, 55.5),
+    q3_ci_lower_share = c(48.0, 47.0, 55.0),
+    q3_ci_upper_share = c(56.0, 55.2, 65.5),
     q1_ci_lower_open_share = rep(FALSE, 3),
     q1_ci_upper_open_share = rep(FALSE, 3),
+    q2_ci_lower_open_share = rep(FALSE, 3),
+    q2_ci_upper_open_share = rep(FALSE, 3),
+    q3_ci_lower_open_share = rep(FALSE, 3),
+    q3_ci_upper_open_share = rep(FALSE, 3),
+    q1_zero_note_share = rep(FALSE, 3),
+    zero_departments_share = rep(0L, 3),
+    entering_departments_share = rep(6L, 3),
     quartile_departments_share = rep(6L, 3))
 }
 
@@ -869,7 +973,7 @@ test_that("the patients-exposed table gives a sparse mean no no-interval note", 
 
 # The infectious-agent resistance table, engine rows: the rate and the
 # Tested share beside the tree, each with its own flags.
-organism_fixture <- function() {
+agent_fixture <- function() {
   tibble::tibble(
     abr = c("3gcr", "3gcr"),
     level = c(0, 1),
@@ -922,7 +1026,7 @@ organism_fixture <- function() {
 
 test_that("the organism-resistance table merges both shares' stored intervals", {
   tbl <- render_case("Reference-Report", "all", "reference_data",
-    list(infectious_agent_resistance_rate_table = organism_fixture()),
+    list(infectious_agent_resistance_rate_table = agent_fixture()),
     "tbl-organism-resistance-rate")
   expect_equal(body_cells(tbl, header_en$pooled)[[1]],
                "72.5 (65.0–80.1)")
@@ -936,4 +1040,115 @@ test_that("the organism-resistance table merges both shares' stored intervals", 
                fixed = TRUE)
   expect_match(text, "None recorded in 2 of 11 departments", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The incidence, resistance-test, and secondary-BSI tables read their Q1 zero
+# notes through `q1_zero_notes()`, which silently drops the note when its
+# suffix names no column — no test of these three tables asserted the note
+# before this one. Each stands here with a row the engine marks zero, under
+# its Q1 column.
+test_that("the incidence, resistance-test, and secondary-BSI zero notes stand", {
+  local_requireNamespace_neoipcr()
+  incidence_tbl <- incidence_fixture()
+  incidence_tbl$q1[2] <- 0
+  incidence_tbl$q1_zero_note[2] <- TRUE
+  incidence_tbl$zero_departments[2] <- 6L
+  incidence_tbl$entering_departments[2] <- 12L
+  incidence_tbl$quartile_departments[2] <- 12L
+  resistance_tbl <- tibble::tibble(
+    abr = c("amp", "gen"),
+    i = c(1, 2),
+    cond = c("none", "if_3gcr"),
+    n = c(400L, 8L),
+    pooled = c(72.5, 12.5),
+    ci_lower = c(65.0, NA_real_),
+    ci_upper = c(80.1, NA_real_),
+    effective_value = c(380, 6),
+    ci_df = c(15, NA_real_),
+    no_interval = c(FALSE, TRUE),
+    sparse_data = c(FALSE, TRUE),
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(60, 0),
+    q2 = c(70, 12),
+    q3 = c(85, 20),
+    q1_ci_lower = c(50, 5),
+    q1_ci_upper = c(66, 10),
+    q2_ci_lower = c(62, 9),
+    q2_ci_upper = c(78, 18),
+    q3_ci_lower = c(72, 15),
+    q3_ci_upper = c(NA_real_, 30),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = c(TRUE, FALSE),
+    q1_zero_note = c(FALSE, TRUE),
+    zero_departments = c(0L, 3L),
+    entering_departments = c(11L, 7L),
+    quartile_departments = c(11L, 7L))
+  sec_bsi_tbl <- tibble::tibble(
+    event_type_key = c("ssi", "hap"),
+    n = c(700L, 12L),
+    pooled = c(2.5, 4.0),
+    ci_lower = c(1.2, NA_real_),
+    ci_upper = c(3.4, NA_real_),
+    effective_value = c(650, 8),
+    ci_df = c(13, NA_real_),
+    no_interval = c(FALSE, TRUE),
+    sparse_data = c(FALSE, TRUE),
+    df_low = rep(FALSE, 2),
+    few_patients = rep(FALSE, 2),
+    n_contributing_patients = rep(NA_integer_, 2),
+    q1 = c(0, 2.0),
+    q2 = c(2.0, 3.5),
+    q3 = c(3.0, 5.0),
+    q1_ci_lower = c(0.5, 1.0),
+    q1_ci_upper = c(1.5, 2.8),
+    q2_ci_lower = c(1.4, 2.6),
+    q2_ci_upper = c(2.6, 4.4),
+    q3_ci_lower = c(2.0, 4.0),
+    q3_ci_upper = c(4.1, NA_real_),
+    q1_ci_lower_open = rep(FALSE, 2),
+    q1_ci_upper_open = rep(FALSE, 2),
+    q2_ci_lower_open = rep(FALSE, 2),
+    q2_ci_upper_open = rep(FALSE, 2),
+    q3_ci_lower_open = rep(FALSE, 2),
+    q3_ci_upper_open = c(FALSE, TRUE),
+    q1_zero_note = c(TRUE, FALSE),
+    zero_departments = c(5L, 0L),
+    entering_departments = c(16L, 14L),
+    quartile_departments = c(16L, 14L),
+    followup_n = c(650L, 9L),
+    total_n = c(710L, 11L),
+    followup_pooled = c(91.5, 81.8),
+    followup_q1 = c(88, 75),
+    followup_q2 = c(92, 82),
+    followup_q3 = c(96, 90))
+  cases <- list(
+    list(label = "tbl-incidence-density-rates", row = 2L,
+         note = "None recorded in 6 of 12 departments",
+         dataset = structure(
+           list(incidence_density_rate_table = incidence_tbl),
+           class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))),
+    list(label = "tbl-resistance-test-rate", row = 2L,
+         note = "None recorded in 3 of 7 departments",
+         dataset = structure(
+           list(resistance_test_rate_table = resistance_tbl),
+           class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))),
+    list(label = "tbl-secondary-bsi-rates", row = 1L,
+         note = "None recorded in 5 of 16 departments",
+         dataset = list(secondary_bsi_rate_table = sec_bsi_tbl)))
+  for (case in cases) {
+    tbl <- render_case("Reference-Report", "all", "reference_data",
+                       case$dataset, case$label)
+    q1_notes <- cell_footnotes(tbl, header_en$q1)
+    row_key <- as.character(case$row)
+    note <- if (row_key %in% names(q1_notes)) q1_notes[[row_key]] else ""
+    expect_match(note, case$note, fixed = TRUE, info = case$label)
+    expect_equal(engine_workings_shown(tbl), character(0),
+                 info = case$label)
+  }
 })

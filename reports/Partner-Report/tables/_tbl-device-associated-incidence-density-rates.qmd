@@ -57,9 +57,7 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   # measure, 0, and an open upper as open. A limit a row lacks without an
   # open flag — the older shape — leaves no text, and that cell stands with
   # the bare figure.
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   if ("ci_lower_own" %in% names(tbl_data))
     tbl_data$pooled_own_ci_text <- interval_display(
       tbl_data$ci_lower_own, tbl_data$ci_upper_own, FALSE, FALSE,
@@ -324,7 +322,9 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   }
   own_few_patients <- if (use_flags &&
                           "few_patients_own" %in% names(tbl_data)) {
-    stored_flag(tbl_data, "few_patients_own") & own_figure
+    # The note speaks of the width of the interval, so a row the engine
+    # stored without one carries the no-interval note alone.
+    stored_flag(tbl_data, "few_patients_own") & own_figure & !own_no_interval
   } else {
     rep(FALSE, nrow(tbl_data))
   }
@@ -370,24 +370,11 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
 
   # The zero note explains why the reference's Q1 interval can only start at
   # zero; its counts are the row's own, so each row carries its own note.
-  if (include_quartile_ci && has_reference && isTRUE(any(stored_flag(
-    tbl_data, "q1_zero_note_ref")))) {
-    zero_rows <- which(stored_flag(tbl_data, "q1_zero_note_ref") &
-                         !is.na(tbl_data$q1_ref))
-    for (i in zero_rows) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(
-            sR$q1_zero_note,
-            zeros = format(tbl_data$zero_departments_ref[i]),
-            departments = format(
-              tbl_data$entering_departments_ref[i])),
-          locations = cells_body(
-            columns = sR$table_headers$q1,
-            rows = i),
-          placement = "right")
-    }
-  }
+  tbl <- tbl |>
+    q1_zero_notes(
+      tbl_data, sR,
+      include_quartile_ci = include_quartile_ci,
+      has_reference = has_reference)
 
   # The engine's workings — effective values, degrees of freedom, and flags,
   # each dataset's under its suffix — stand beside the figures and are never

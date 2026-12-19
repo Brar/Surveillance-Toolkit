@@ -120,9 +120,7 @@ if (!is.null(tbl_data) &&
   } else {
     0
   }
-  fmt_ci <- function(x) format_ci_number(
-    x, big_mark = sR$digit_group_separator,
-    decimal_mark = table_decimal_mark(locale_gt))
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_ref_ci_texts(sR, fmt_ci, quartile_minimum = ia_ref_q_min)
@@ -460,6 +458,10 @@ if (!is.null(tbl_data) &&
       stored_flag(tbl_data, "no_interval_own")
     ia_df_low <- ia_flag_fig & stored_flag(tbl_data, "df_low_own") &
       !ia_no_interval
+    # The note speaks of the width of the interval, so a row the engine
+    # stored without one carries the no-interval note alone.
+    ia_few_patients <- ia_flag_fig &
+      stored_flag(tbl_data, "few_patients_own") & !ia_no_interval
     if (any(ia_sparse_share, na.rm = TRUE) ||
         any(ia_sparse_total, na.rm = TRUE)) {
       # A group or agent row prints a share over microbiologically confirmed
@@ -506,15 +508,13 @@ if (!is.null(tbl_data) &&
           locations = cells_body(
             columns = sR$table_headers$rate, rows = ia_df_low),
           placement = "right")
-    if (include_rate_ci &&
-        any(ia_flag_fig & stored_flag(tbl_data, "few_patients_own"),
-            na.rm = TRUE))
+    if (include_rate_ci && any(ia_few_patients, na.rm = TRUE))
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = sR$few_patients_footnote,
           locations = cells_body(
             columns = sR$table_headers$rate,
-            rows = ia_flag_fig & stored_flag(tbl_data, "few_patients_own")),
+            rows = ia_few_patients),
           placement = "right")
 
     # The Total's infectious agents that no row counts, from the engine's
@@ -558,7 +558,7 @@ if (!is.null(tbl_data) &&
       units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
       threshold = sparse_threshold),
     sparse_total_rows = if (ia_engine) tbl_data$level == 0 else NULL) |>
-    partner_q1_zero_notes(
+    q1_zero_notes(
       tbl_data, sR,
       include_quartile_ci = include_quartile_ci,
       has_reference = has_reference)
