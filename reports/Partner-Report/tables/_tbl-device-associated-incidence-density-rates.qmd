@@ -84,6 +84,15 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
       0, sR$interval_open, fmt_ci)
   }
 
+  # The device labels as the stub prints them; the contributors' statement
+  # names its rows by the same strings.
+  dev_factor_labels <- c(
+    cvc = sR$`tbl-device-associated-incidence-density-rates`$cvc,
+    pvc = sR$`tbl-device-associated-incidence-density-rates`$pvc,
+    vs = sR$`tbl-device-associated-incidence-density-rates`$vs,
+    inv = sR$`tbl-device-associated-incidence-density-rates`$inv,
+    niv = sR$`tbl-device-associated-incidence-density-rates`$niv)
+
   tbl <- tbl_data |>
     dplyr::select(-tidyselect::any_of("n_ref")) |>
     dplyr::rename(
@@ -111,11 +120,7 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
     dplyr::mutate(
       dev = dplyr::recode_values(
         as.character(.data$dev),
-        "cvc" ~ sR$`tbl-device-associated-incidence-density-rates`$cvc,
-        "pvc" ~ sR$`tbl-device-associated-incidence-density-rates`$pvc,
-        "vs" ~ sR$`tbl-device-associated-incidence-density-rates`$vs,
-        "inv" ~ sR$`tbl-device-associated-incidence-density-rates`$inv,
-        "niv" ~ sR$`tbl-device-associated-incidence-density-rates`$niv)) |>
+        from = names(dev_factor_labels), to = unname(dev_factor_labels))) |>
     gt(rowname_col = "dev") |>
     sub_missing() |>
     gt::tab_options(
@@ -380,6 +385,21 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   # each dataset's under its suffix — stand beside the figures and are never
   # printed.
   tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement is the joined
+  # reference's, so its rows are the benchmark's own, named as the stub
+  # prints them.
+  contrib <- contributors_note(
+    benchmark_data, "dev_ass_incidence_density_rate_table", sR,
+    rule = "days", units = sR$contributors$unitsDeviceDays, scope = "row",
+    row_labels = dplyr::recode_values(
+      as.character(tbl_data$dev),
+      from = names(dev_factor_labels), to = unname(dev_factor_labels)))
+  if (length(contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = contrib)
 
   tbl
 } else {

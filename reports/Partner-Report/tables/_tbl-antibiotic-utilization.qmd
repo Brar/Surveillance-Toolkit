@@ -530,6 +530,28 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         column = "share_q1")
   }
 
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement is the joined
+  # reference's, so its rows are the benchmark's own, named as the stub
+  # prints them; its clauses follow the two measures, the days of therapy
+  # and the patients receiving a substance.
+  ab_slot <- benchmark_data$antibiotic_utilization_table
+  ab_labels <- as.character(gt_tbl$`_data`$display_name)
+  contrib <- contributors_note(
+    benchmark_data, "antibiotic_utilization_table", sR,
+    measures = list(
+       list(rule = "days", units = sR$contributors$unitsPatientDays,
+            labels = ab_labels,
+            counts = ab_slot$quartile_departments_ref),
+       list(measure = sR$contributors$measureReceiving, rule = "count",
+            units = sR$contributors$unitsPatientsGivenAntibiotic,
+            labels = ab_labels,
+            counts = ab_slot$share_quartile_departments_ref)))
+  if (length(contrib))
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   # The engine's workings stand beside the figures and are never printed.
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref", "_share_ref"))
 

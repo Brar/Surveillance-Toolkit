@@ -1961,18 +1961,21 @@ ref_counts <- if ("ref" %in% benchmark_data$dataset_names)
   extract_counts(benchmark_data, "_ref") else NULL
 
 dR <- list(
+  # The reporting period the build passed, one parameter shared by both
+  # sides; a build that passed none has no period to state.
+  reportingPeriod = format_reporting_period(
+    typedParams$reportingPeriodFrom, typedParams$reportingPeriodTo, sR),
   own = c(
-    list(creationTimestamp = format(
-      lubridate::now("UTC"), format = "%x %X", tz = "UTC", usetz = TRUE)),
+    list(creationTimestamp = format_timestamp_named(
+      lubridate::now("UTC"), sR)),
     format_dataset_resources(
       benchmark_data$metadata$own,
       own_counts, sR)
   ),
   ref = if (!is.null(ref_counts)) {
     c(
-      list(creationTimestamp = format(
-        benchmark_data$metadata$ref$calculated,
-        format = "%x %X", tz = "UTC", usetz = TRUE)),
+      list(creationTimestamp = format_timestamp_named(
+        benchmark_data$metadata$ref$calculated, sR)),
       format_dataset_resources(
         benchmark_data$metadata$ref,
         ref_counts, sR)

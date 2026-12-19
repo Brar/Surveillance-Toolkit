@@ -67,6 +67,9 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_ref_ci_texts(sR, fmt_ci)
 
+  rtr_levels <- c("3gcr_routine", "car_routine", "car_if_3gcr", "cor_routine",
+                  "cor_if_3gcr&car", "mrsa_routine", "vre_routine")
+
   tbl <- tbl_data |>
     dplyr::select(-tidyselect::any_of("n_ref")) |>
     dplyr::rowwise() |>
@@ -74,8 +77,7 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
       i = dplyr::if_else(.data$cond == "routine", 0, 2),
       abr = ordered(
         paste0(c(.data$abr, .data$cond), collapse = "_"),
-        levels = c("3gcr_routine", "car_routine", "car_if_3gcr", "cor_routine",
-                   "cor_if_3gcr&car", "mrsa_routine", "vre_routine")),
+        levels = rtr_levels),
       .keep = "unused") |>
     dplyr::ungroup() |>
     dplyr::arrange(.data$abr) |>
@@ -116,6 +118,13 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
       "q3_ci_lower_ref", "q3_ci_upper_ref")
   if (length(ci_cols_to_drop) > 0)
     tbl <- tbl |> dplyr::select(-tidyselect::any_of(ci_cols_to_drop))
+
+  # The printed labels in the slot's own row order, keyed by the row's
+  # category and condition: the table prints them arranged, while the
+  # stored rows stand in the order the dataset was written.
+  rtr_key <- paste0(tbl_data$abr, "_", tbl_data$cond)
+  rtr_label_by_key <- setNames(as.character(tbl$abr),
+                               rtr_key[order(match(rtr_key, rtr_levels))])
 
   tbl <- tbl |>
     gt(rowname_col = "abr") |>
@@ -294,6 +303,20 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
 
   # The engine's workings stand beside the figures and are never printed.
   tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+
+  # The contributors of the reference the benchmark joined from stand
+  # beneath the table, as the benchmark carries them for this slot; a
+  # benchmark saved without them prints none. The statement reads the
+  # benchmark's own rows, named as the stub prints them.
+  contrib <- contributors_note(benchmark_data, "resistance_test_rate_table",
+                               sR, rule = "count",
+                               units = sR$contributors$unitsApplicableDetections,
+                               scope = "row",
+                               row_labels = rtr_label_by_key[paste0(
+                                 tbl_data$abr, "_", tbl_data$cond)])
+  if (length(contrib))
+    tbl <- tbl |>
+      gt::tab_source_note(source_note = contrib)
 
   tbl
 } else {
