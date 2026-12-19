@@ -17,10 +17,12 @@
     the loader, which loads it without attaching — so a call of a named export without a
     namespace finds no function on the search path and halts at render time; the finding says
     to write `neoipcr::name()`. A bare call is flagged only for a name the NAMESPACE exports by
-    name. Two names are left alone: one the reports assign for themselves, since R's scoping
-    sends that call to the project's own binding, and one that is no named export — the base
-    names `c` and `list` the reports call by their own right among them. A qualified call that
-    reaches a name by matching an export pattern is accepted on the qualified side, not here.
+    name. Two names are left alone: one the report binds for itself in the same rendered
+    document — an included partial's binding stands exactly in the documents that include it,
+    never in a sibling report — since R's scoping sends that call to the project's own binding,
+    and one that is no named export — the base names `c` and `list` the reports call by their
+    own right among them. A qualified call that reaches a name by matching an export pattern is
+    accepted on the qualified side, not here.
 
     A NAMESPACE that exports by pattern admits any name that pattern matches, as the namespace
     loader's own listing does. When a check cannot run — a missing input, no Rscript on the
@@ -85,20 +87,21 @@ function Get-ReportNeoipcrCallSurface {
         $exportsPath = Join-Path $workDirectory 'exports.tsv'
         $patternHitsPath = Join-Path $workDirectory 'pattern-hits.tsv'
         $symbolsPath = Join-Path $workDirectory 'symbols.tsv'
+        $documentsPath = Join-Path $workDirectory 'documents.tsv'
 
         # The collector writes its tables to files and a one-line progress summary to standard
         # output; that line is sent to Out-Null so it stays out of the value this function returns.
         # Standard error is not piped, so a failing collector's message still reaches the caller's
         # error stream, and the native exit code below is what the check reads.
-        & $rscript.Source --vanilla $collector $ReportsPath $callsPath $NamespacePath $exportsPath $patternHitsPath $symbolsPath | Out-Null
+        & $rscript.Source --vanilla $collector $ReportsPath $callsPath $NamespacePath $exportsPath $patternHitsPath $symbolsPath $documentsPath | Out-Null
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $callsPath)) {
             throw "The call collector failed with exit code $LASTEXITCODE."
         }
 
-        # The collector writes all four tables on every run, so one that is missing means the
+        # The collector writes all five tables on every run, so one that is missing means the
         # reading came apart rather than that the reports hold nothing, and the check says so
         # rather than reporting a clean surface.
-        foreach ($written in @($exportsPath, $patternHitsPath, $symbolsPath)) {
+        foreach ($written in @($exportsPath, $patternHitsPath, $symbolsPath, $documentsPath)) {
             if (-not (Test-Path -LiteralPath $written)) {
                 throw "The collector wrote no $([System.IO.Path]::GetFileName($written)), so the surface it read cannot be judged."
             }
@@ -111,7 +114,26 @@ function Get-ReportNeoipcrCallSurface {
 
         $calls = @(Import-Csv -Delimiter "`t" -LiteralPath $callsPath)
         $symbols = @(Import-Csv -Delimiter "`t" -LiteralPath $symbolsPath)
-        $assigned = @($symbols | Where-Object { $_.kind -eq 'assign' } | ForEach-Object { $_.name } | Sort-Object -Unique)
+        $documents = @(Import-Csv -Delimiter "`t" -LiteralPath $documentsPath)
+        # Which files each rendered document assembles, and which documents assemble each file —
+        # a partial bound by one document's include reaches the calls of that document only. The
+        # dictionaries and the name comparisons are case-sensitive throughout: on a Linux runner
+        # two paths or names differing only in case are different things.
+        $ordinal = [System.StringComparer]::Ordinal
+        $membersOf = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
+        $docsOf = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
+        foreach ($row in $documents) {
+            if (-not $membersOf.ContainsKey($row.document)) { $membersOf[$row.document] = @() }
+            if ($row.member -cnotin $membersOf[$row.document]) { $membersOf[$row.document] += $row.member }
+            if (-not $docsOf.ContainsKey($row.member)) { $docsOf[$row.member] = @() }
+            if ($row.document -cnotin $docsOf[$row.member]) { $docsOf[$row.member] += $row.document }
+        }
+        $assignedIn = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
+        foreach ($row in $symbols) {
+            if ($row.kind -ne 'assign') { continue }
+            if (-not $assignedIn.ContainsKey($row.file)) { $assignedIn[$row.file] = @() }
+            if ($row.name -cnotin $assignedIn[$row.file]) { $assignedIn[$row.file] += $row.name }
+        }
         $findings = [System.Collections.Generic.List[object]]::new()
         foreach ($call in $calls) {
             if ($call.operator -eq ':::') {
@@ -132,18 +154,33 @@ function Get-ReportNeoipcrCallSurface {
         }
         # The reports load neoipcr without attaching it (reports/common/load-neoipcr.R), so a bare
         # call of one of its named exports finds no function on the search path and halts the
-        # render; the check catches it when run by hand. A name the report assigns for itself is left
-        # alone: the report means its own value there, and only the render can say which binding a
-        # name reaches — R skips a binding that is not a function, but with neoipcr unattached such a
-        # call finds no function and halts. Only a named export is flagged here (the `$named` test
-        # above), so a name that is no named export — the base names `c` and `list` among them — is
-        # not a bare-call finding; an export pattern governs only the qualified calls in the loop
-        # above.
+        # render; the check reports it. A name the report binds is left alone: the report means its
+        # own value there, and only the render can say which binding a name reaches — R skips a
+        # binding that is not a function, but with neoipcr unattached such a call finds no function
+        # and halts. The bindings that reach a call are the ones of the render session it runs in:
+        # the rendered documents that assemble its file, a binding's reach being exactly the reach
+        # of the include that splices it in — never a sibling report's binding of the same name.
+        # Only a named export is flagged here (the `$named` test above), so a name that is no named
+        # export — the base names `c` and `list` among them — is not a bare-call finding; an export
+        # pattern governs only the qualified calls in the loop above.
         $unqualified = 0
+        $boundForFile = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
         foreach ($symbol in $symbols) {
             if ($symbol.kind -ne 'call') { continue }
             if (-not ($named -ccontains $symbol.name)) { continue }
-            if ($assigned -ccontains $symbol.name) { continue }
+            if (-not $boundForFile.ContainsKey($symbol.file)) {
+                $bound = @()
+                if ($assignedIn.ContainsKey($symbol.file)) { $bound += $assignedIn[$symbol.file] }
+                if ($docsOf.ContainsKey($symbol.file)) {
+                    foreach ($doc in $docsOf[$symbol.file]) {
+                        foreach ($member in $membersOf[$doc]) {
+                            if ($assignedIn.ContainsKey($member)) { $bound += $assignedIn[$member] }
+                        }
+                    }
+                }
+                $boundForFile[$symbol.file] = $bound
+            }
+            if ($boundForFile[$symbol.file] -ccontains $symbol.name) { continue }
             $unqualified++
             $findings.Add([pscustomobject]@{
                 PSTypeName = 'NeoIPC.ReportCallSurfaceFinding'
@@ -152,12 +189,25 @@ function Get-ReportNeoipcrCallSurface {
             })
         }
 
-        Write-Host "$($calls.Count) calls into neoipcr, $($named.Count) exported names of $Label."
+        $callsWord = if ($calls.Count -eq 1) { 'call into neoipcr' } else { 'calls into neoipcr' }
+        $namesWord = if ($named.Count -eq 1) { 'exported name' } else { 'exported names' }
+        Write-Host "$($calls.Count) $callsWord, $($named.Count) $namesWord of $Label."
         if ($unqualified) {
-            Write-Host "$unqualified of them call an exported name without naming the package."
+            # The count stands on its own base: the calls line above holds only the qualified
+            # `::`/`:::` calls, while these bare calls come from the symbol table, so an "of them"
+            # would promise a share of a different count.
+            if ($unqualified -eq 1) {
+                Write-Host "$unqualified call of an exported name does not name the package."
+            } else {
+                Write-Host "$unqualified calls of exported names do not name the package."
+            }
         }
         if ($patterns.Count) {
-            Write-Host "$($patterns.Count) export patterns are declared; a name R matches against one is accepted."
+            if ($patterns.Count -eq 1) {
+                Write-Host "$($patterns.Count) export pattern is declared; a name R matches against one is accepted."
+            } else {
+                Write-Host "$($patterns.Count) export patterns are declared; a name R matches against one is accepted."
+            }
         }
 
         $findings

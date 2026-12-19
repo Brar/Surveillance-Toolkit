@@ -91,6 +91,53 @@ test_that("a render whose error option was raised by an option hook after the gu
   expect_match(msg, "chunk 'boom'", fixed = TRUE)
 })
 
+# The property that separates this guard from one that reads the `error` OPTION: evaluate's
+# stop_on_error scale (measured: 0 continues over the error, 1 stops without signalling, 2 halts)
+# is not truthiness, and a chunk reaches the output hook with a numeric `error` however the option
+# got there. A guard that halted only when isTRUE(options$error) and otherwise handed knitr's
+# default hook back lets `error: 1` and `error: 0` typeset the error into the report; these two
+# knits are red under that option-reading guard (measured on knitr 1.52). The same mutant also goes
+# red on the alias and option-hook cases above — those two exist to catch exactly that design on
+# their channels — so what these two add is the numeric channel, a third one no reading of the
+# option can close, and `error: 2`, which halts in evaluate before the hook is ever reached, needs
+# no guard of its own.
+test_that("a render whose error is the numeric 1 stops at the failing chunk", {
+  clear_knitr_stores()
+  msg <- knit_guarded(c(
+    "```{r setup}",
+    "#| include: false",
+    "knitr::opts_chunk$set(error = FALSE)",
+    paste0("source('", guard_file(), "')"),
+    "register_render_halt_guard()",
+    "```",
+    "```{r boom}",
+    "#| error: 1",
+    "stop('boom')",
+    "```"))
+  clear_knitr_stores()
+  expect_match(msg, "render halt guard", fixed = TRUE)
+  expect_match(msg, "chunk 'boom'", fixed = TRUE)
+})
+
+test_that("a render whose error is the numeric 0 and include false stops at the failing chunk", {
+  clear_knitr_stores()
+  msg <- knit_guarded(c(
+    "```{r setup}",
+    "#| include: false",
+    "knitr::opts_chunk$set(error = FALSE)",
+    paste0("source('", guard_file(), "')"),
+    "register_render_halt_guard()",
+    "```",
+    "```{r boom}",
+    "#| include: false",
+    "#| error: 0",
+    "stop('boom')",
+    "```"))
+  clear_knitr_stores()
+  expect_match(msg, "render halt guard", fixed = TRUE)
+  expect_match(msg, "chunk 'boom'", fixed = TRUE)
+})
+
 # The guard only closes the option-store channels if it runs before every other chunk of a
 # rendered document: a chunk that reached the store before the guard would typeset an error
 # uncaught. What Quarto runs is the entry document with its `{{< include >}}` shortcodes spliced in

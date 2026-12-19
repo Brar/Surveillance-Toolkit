@@ -94,9 +94,13 @@ Describe 'The neoipcr call surface of the reports' {
         [System.IO.File]::WriteAllText((Join-Path $posix '_content.qmd'), $document)
         $script:posixDirectory = $posix
 
-        # The reports never attach neoipcr, so a bare call of an exported name halts at render
-        # time; the check flags it when run by hand. A name the project assigns itself and
-        # a name of no export are the two calls that are not the package's.
+        # The reports never attach neoipcr, so a bare call of an exported name finds no function
+        # on the search path and halts at render time; the check reports it. A name the project
+        # assigns itself and a name of no export are the two calls that are not the package's.
+        # `Report.qmd` is the rendered entry document the real reports have: it splices the two
+        # partials into one render session, which is what binds `kept_fun` — bound in `_setup.qmd`
+        # — where `_content.qmd` calls it. A partial's binding reaches only the documents that
+        # include it, never another report's document, and the check reads that reach.
         $bareExport = Join-Path $fixture 'bare-export'
         New-Item -ItemType Directory -Path $bareExport -Force | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $bareExport '_setup.qmd'), (@(
@@ -112,6 +116,11 @@ Describe 'The neoipcr call surface of the reports' {
             'x <- kept_fun()'
             'y <- tidyverse_call()'
             '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $bareExport 'Report.qmd'), (@(
+            '{{< include _setup.qmd >}}'
+            '{{< include _content.qmd >}}'
             ''
         ) -join "`n"))
         $script:bareExportDirectory = $bareExport
@@ -139,7 +148,41 @@ Describe 'The neoipcr call surface of the reports' {
             '```'
             ''
         ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $bound 'Report.qmd'), (@(
+            '{{< include _setup.qmd >}}'
+            '{{< include _content.qmd >}}'
+            ''
+        ) -join "`n"))
         $script:boundDirectory = $bound
+
+        # A binding is silent exactly for the documents the render assembles it into, never for a
+        # sibling report: `P1` binds `exported_fun` in its `_setup.qmd` and calls it bare in the
+        # document that includes that setup, which stays silent; `P2` calls the same name bare with
+        # no binding of its own, and its call is the finding.
+        $cross = Join-Path $fixture 'cross-project'
+        New-Item -ItemType Directory -Path (Join-Path $cross 'P1') -Force | Out-Null
+        New-Item -ItemType Directory -Path (Join-Path $cross 'P2') -Force | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $cross 'P1' '_setup.qmd'), (@(
+            '```{r Bind}'
+            'exported_fun <- function() 1'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $cross 'P1' 'Report.qmd'), (@(
+            '{{< include _setup.qmd >}}'
+            ''
+            '```{r Call}'
+            'x <- exported_fun()'
+            '```'
+            ''
+        ) -join "`n"))
+        [System.IO.File]::WriteAllText((Join-Path $cross 'P2' 'Report.qmd'), (@(
+            '```{r Call}'
+            'x <- exported_fun()'
+            '```'
+            ''
+        ) -join "`n"))
+        $script:crossProjectDirectory = $cross
 
         # A name an export pattern REJECTS — it begins with a dot, so the POSIX class for a
         # letter does not admit it — is a finding even under that pattern.
@@ -283,10 +326,34 @@ Describe 'The neoipcr call surface of the reports' {
         $r.Findings.Called | Should -Not -Contain 'tidyverse_call' -Because 'a name of no export is not the package'
     }
 
+    It 'lets a binding reach only the documents that include it, not a sibling report' {
+        # A partial's binding is in scope exactly where the render assembles it: the entry document
+        # of the report that includes it, and the partials of that same report. The check exempts a
+        # bare call for a name bound in the same document, and the sibling report calling the same
+        # exported name with no binding of its own stays a finding. A silence that spread across the
+        # whole reports tree would read the P2 call as bound by P1 and pass.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:crossProjectDirectory -Label 'the cross-project fixture'
+        $bare = @($r.Findings | Where-Object { $_.Called -eq 'exported_fun' })
+        $bare.Count | Should -Be 1 -Because 'the call in P1 is bound by the setup its document includes and stands silent, while the call in P2 has no binding in any document that assembles it'
+        $bare[0].File | Should -Match 'P2[/\\]Report\.qmd$'
+        $bare[0].Line | Should -Be 2
+        $bare[0].Reason | Should -Match 'does not name the package'
+    }
+
+    It 'states the bare-call count as its own sentence, not as a fraction of the calls' {
+        # The bare calls are counted over the exported names the reports call, not over all the
+        # calls: a summary reading "1 of them" makes the count look like a share of the line above
+        # it, where the line above counts every call into the package. The sentence states its own
+        # base.
+        $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:bareExportDirectory
+        $r.Info | Should -Match '1 call of an exported name does not name the package\.' -Because 'the count names what it counts, agreeing with it, so the reader never reads it as a share of the calls line'
+        $r.Info | Should -Not -Match 'of them' -Because 'no phrasing may carry a second meaning of the count'
+    }
+
     It 'accepts a name an export pattern covers' {
         $r = Invoke-SurfaceChecker -Namespace $script:namespacePattern -Reports $script:patternedDirectory -Label 'the pattern fixture'
         $r.Info | Should -Match '2 calls into neoipcr' -Because 'without the count an extraction that found nothing would pass'
-        $r.Info | Should -Match 'export patterns are declared'
+        $r.Info | Should -Match '1 export pattern is declared' -Because 'the fixture declares one export pattern, and the sentence agrees with its count'
         $r.Findings | Should -BeNullOrEmpty
     }
 
@@ -322,7 +389,7 @@ Describe 'The neoipcr call surface of the reports' {
         # removed, gone_fun would turn up among the findings.
         $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:testsExcludedDirectory -Label 'the tests fixture'
         $r.Findings | Should -BeNullOrEmpty -Because 'the unexported call under tests/ is skipped, so the report tree has no finding'
-        $r.Info | Should -Match '1 calls into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
+        $r.Info | Should -Match '1 call into neoipcr' -Because 'the top-level exported call was read, so the scan read the report tree'
     }
 
     It 'reads a report tree that stands under a directory named tests' {
@@ -330,7 +397,7 @@ Describe 'The neoipcr call surface of the reports' {
         # directory named `tests` is read in full; a raw `tests/` path match would drop every source.
         $r = Invoke-SurfaceChecker -Namespace $script:namespaceFile -Reports $script:reportsUnderTestsDirectory -Label 'the nested-under-tests fixture'
         $r.Findings | Should -BeNullOrEmpty -Because 'the single exported call is a real report call, not a test'
-        $r.Info | Should -Match '1 calls into neoipcr' -Because 'the collector reads the tree under a parent named tests'
+        $r.Info | Should -Match '1 call into neoipcr' -Because 'the collector reads the tree under a parent named tests'
     }
 
     It 'reads a report''s own tests/ folder, which is not the top-level reports/tests/' {
@@ -416,6 +483,16 @@ Describe 'The neoipcr call surface of the reports' {
         $LASTEXITCODE | Should -Be 1
         ($out -join "`n") | Should -Match '_content\.qmd\s+7\s+neoipcr::gone_fun' -Because 'the script returns each finding and the registered table view writes file, line, and called name on one wrapped row, so a -File run''s log carries them'
         ($out -join "`n") | Should -Match '_content\.qmd\s+14\s+neoipcr:::kept_fun\s+reaches into'
+    }
+
+    It 'states the not-satisfied count in agreement with it when run as a script' {
+        # The fixture's single finding makes the driver's summary singular: a reader of a CI log
+        # reads "1 calls ... are" as a broken sentence, and the other summary sentences of this
+        # output already agree with their counts.
+        $out = & pwsh -NoProfile -File $driver -NamespacePath $script:namespaceFile `
+            -ReportsPath $script:bareExportDirectory -Label 'the fixture'
+        $LASTEXITCODE | Should -Be 1
+        ($out -join "`n") | Should -Match '1 call of the reports is not satisfied by the fixture\.' -Because 'the summary sentence agrees with the count it states'
     }
 
     It 'shows each finding''s reason when the view renders at a narrow host width' {

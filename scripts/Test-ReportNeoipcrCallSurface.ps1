@@ -19,11 +19,12 @@
     sources the loader, which loads it without attaching — so a call of a named export
     without a namespace finds no function on the search path and halts at render time; the
     finding says to write `neoipcr::name()`. A bare call is flagged only for a name the
-    NAMESPACE exports by name. Two names are left alone: one the reports assign for
-    themselves, since R's scoping sends that call to the project's own binding, and one that
-    is no named export — the base names `c` and `list` the reports call by their own right
-    among them. A qualified call that reaches a name by matching an export pattern is
-    accepted on the qualified side, not here.
+    NAMESPACE exports by name. Two names are left alone: one the report binds for itself in
+    the same rendered document — an included partial's binding stands exactly in the
+    documents that include it, never in a sibling report — since R's scoping sends that call
+    to the project's own binding, and one that is no named export — the base names `c` and
+    `list` the reports call by their own right among them. A qualified call that reaches a
+    name by matching an export pattern is accepted on the qualified side, not here.
 
     The findings are the script's output objects: a caller can pipe them, filter them, or
     write them on. The module's format file registers a wrapped table view over them — one row
@@ -78,7 +79,11 @@ try {
 }
 
 if ($findings.Count) {
-    Write-Host "$($findings.Count) calls of the reports are not satisfied by $Label."
+    if ($findings.Count -eq 1) {
+        Write-Host "$($findings.Count) call of the reports is not satisfied by $Label."
+    } else {
+        Write-Host "$($findings.Count) calls of the reports are not satisfied by $Label."
+    }
     $findings
     exit 1
 }

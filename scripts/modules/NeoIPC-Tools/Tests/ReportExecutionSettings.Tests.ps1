@@ -39,14 +39,17 @@
     text, being Quarto's own line format rather than YAML, and that last setting is
     read by R's parser, so this gate needs `Rscript` on the path.
 
-    Beyond the chunk-option settings, a report could still reach an error into its output by handing
-    knitr's default `error` hook back to the hook store, past this gate's settings check. A static
-    reader, scripts/Get-ReportChunkErrorSets.R, flags every hook write it can read that does so — a
-    `knit_hooks$set` taking an `error` or a whole hook table that carries one back, a `knit_hooks$restore`
-    (which resets every hook), and a knitr render, each read bare, through a name bound to it, qualified,
-    or handed to `do.call` or `rlang::exec` — it flags a `$delete("error")` as a hook write, and a
-    `$append` naming an `error` or handed a whole hook table, which turns the hook into a list that no
-    longer dispatches as a function. `$merge`
+    Beyond the chunk-option settings, code gets past the render guard in two ways, past this gate's
+    settings check: it hands knitr's default `error` hook back to the hook store, or it hands knitr a
+    replacement `evaluate` function that drops the error result before any hook is applied. A static
+    reader, scripts/Get-ReportChunkErrorSets.R, flags every write to `error` or `evaluate` it can read —
+    a `knit_hooks$set` taking either key or a whole hook table that carries one of them back, a
+    `knit_hooks$restore` (which resets every hook), a `$delete` naming either key, and a `$append`
+    naming either or handed a whole hook table, which turns the slot into a list that no longer
+    dispatches as a function. Each write is read bare, through a name bound to the store, qualified, on
+    an abbreviated `$` name or a numeric position the reader pins to a method, or handed to `do.call` or
+    `rlang::exec`; so is a knitr render, `render` bare or qualified and its `render_*` and `stitch`
+    variants alike. `$merge`
     is no way past and is not flagged: it returns a merged list without reassigning the store the render
     reads, so the installed hook stands. The reader runs over every report in the tree, not the two with
     an `execute:` block alone, the guard file that installs the hook excepted.
@@ -197,26 +200,39 @@ BeforeAll {
     # The lines of a document in which a chunk opts out of the halt, in either form it can
     # be written: the block-option comment line, or the option in the chunk header. The forms
     # hand the value to the render through different readers, so each is read with its own:
-    # the block line as YAML, the header as R. Each reading takes: `on`, `T`, `error=TRUE`, and
-    # a `!expr` value as discarding the halt, as does a number other than 2, since a number is
-    # evaluate's stop_on_error and only 2 halts; logical false by that reading's own spelling
-    # (the YAML words by one, `FALSE` and `F` by the other) as leaving the halt standing; and a
-    # value that is no value at all as no opt-out. A value outside its reading is read as an
+    # the block line as YAML, its `#|` run parsed from the `error` line to the run's end — a YAML
+    # key's value is decided only by what follows it — the header as R. Each reading takes:
+    # `on`, `T`, `error=TRUE`, and a `!expr` value as discarding the halt, as does a number
+    # other than 2: a number is evaluate's stop_on_error on the bare-knitr route, where 0 and 1
+    # hand the error to the output hook and only 2 halts before it, one off that scale halting
+    # the render in evaluate's own check (measured on evaluate 1.0.5 / knitr 1.52); through
+    # Quarto every numeric `error` already halts in its YAML validation, which is the flagging
+    # direction. Logical false by that reading's own spelling (the YAML words by one, `FALSE`
+    # and `F` by the other) as leaving the halt standing; a value that is no value at all,
+    # standing alone in its run, as no opt-out. A value outside its reading is read as an
     # opt-out: a false alarm here costs one look at a line, a miss lets an error be typeset.
     function Find-ChunkErrorOptOut {
         param([string] $Path)
-        $blockPattern = '^[ \t]*#[ \t]*\|[ \t]*error[ \t]*:[ \t]*(.*?)[ \t]*(?:\s\#.*)?$'
+        # The key stands plain or quoted: `#| "error": true` is a YAML spelling of the same option,
+        # which the render reads as one (measured on knitr 1.52 / xfun 0.62).
+        $blockPattern = '^[ \t]*#[ \t]*\|[ \t]*(?:error|"error"|''error'')[ \t]*:[ \t]*(.*?)[ \t]*(?:\s\#.*)?$'
         # xfun hands a `#|` run to csv_options unless its first line opens with a `key:` pair, the
         # colon followed by a space or the line's end (measured on xfun 0.62); csv_options parses the
-        # line as R `key = value` pairs separated by commas, and its value is read with the header's
-        # R reading. The `error` pair may follow other pairs on the line, so whole pairs without a
-        # comma or comment may stand before it, and a comma, comment, or end of line ends its value.
-        $csvPattern = '^[ \t]*#[ \t]*\|[ \t]*(?:[^,\#]*,[ \t]*)*?error[ \t]*=[ \t]*(.*?)[ \t]*(?:,|\#|$)'
+        # line as R `key = value` pairs separated by commas through `eval(parse(...))`, which takes a
+        # quoted key as the same name (measured: `#| "error" = TRUE` typesets a failing chunk), so the
+        # key stands plain or quoted here too. Its value is read with the header's R reading. The
+        # `error` pair may follow other pairs on the line, so whole pairs without a comma, comment, or
+        # the line's end may stand before it, and a comma, comment, or end of line ends its value.
+        $csvPattern = '^[ \t]*#[ \t]*\|[ \t]*(?:[^,\#]*,[ \t]*)*?(?:error|"error"|''error'')[ \t]*=[ \t]*(.*?)[ \t]*(?:,|\#|$)'
         $headerPattern = '^[ \t]*`{3,}\{[rR][^}\n]*[ ,({]error[ \t]*=[ \t]*([^,}\n]*)'
         $blockLines = @(foreach ($found in @(Select-String -LiteralPath $Path -Pattern $blockPattern)) {
             $value = $found.Matches[0].Groups[1].Value.Trim()
-            if (-not (Test-ChunkErrorValue $value)) { continue }
-            $found.LineNumber
+            $discard = if ($value) {
+                Test-ChunkErrorValue $value
+            } else {
+                Test-ChunkErrorRun $Path $found.LineNumber
+            }
+            if ($discard) { $found.LineNumber }
         })
         $csvLines = @(foreach ($found in @(Select-String -LiteralPath $Path -Pattern $csvPattern)) {
             $value = $found.Matches[0].Groups[1].Value.Trim()
@@ -229,6 +245,37 @@ BeforeAll {
             $found.LineNumber
         })
         @(($blockLines + $csvLines + $headerLines) | Sort-Object -Unique)
+    }
+
+    # The lines of a `#|` run form one YAML document: xfun hands the run to the YAML parser with the
+    # marker stripped, so the value may be a folded scalar on the lines under the key (measured on
+    # knitr 1.52 / xfun 0.62: `#| error:` then `#|   true` sets TRUE and typesets a failing chunk).
+    # A null `error` never reaches the renderer, whether it stands alone in the run or shares the
+    # run with other options: Quarto refuses the empty value in YAML validation, and a bare
+    # `knitr::knit` of the same option halts the render in `&&` (both measured) — so a null is no
+    # opt-out, and the lone null on its own line is not flagged. A run with a null `error` and other
+    # lines halts the render just the same; the gate still flags it as unreadable, since reading it
+    # need not decide which stop catches it. A run whose YAML does not parse (the same-indent
+    # continuation is one) likewise carries a value outside the reading and is flagged as every
+    # unreadable value is; such a document fails the render in parsing, and a miss would be the
+    # worse error.
+    function Test-ChunkErrorRun {
+        param([string] $Path, [int] $LineNumber)
+        $lines = @(Get-Content -LiteralPath $Path)
+        $run = @($lines[$LineNumber - 1])
+        $more = $false
+        for ($i = $LineNumber; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -notmatch '^[ \t]*#[ \t]*\|') { break }
+            $more = $true
+            $run += $lines[$i]
+        }
+        $yaml = ($run | ForEach-Object { $_ -replace '^[ \t]*#[ \t]*\|[ \t]?', '' }) -join "`n"
+        $parsed = try { ConvertFrom-Yaml $yaml } catch { return $true }
+        if ($parsed -isnot [System.Collections.IDictionary]) { return $more }
+        if (-not $parsed.Contains('error')) { return $more }
+        $value = $parsed['error']
+        if ($null -eq $value) { return $more }
+        Test-ChunkErrorValue $value
     }
 }
 
@@ -426,10 +473,13 @@ Describe 'The detectors find what they forbid' {
             '```'
             ''
         ) -join "`n"))
-        # `#| key = value` runs, which xfun's csv_options parses as R (measured on xfun 0.62), so
-        # their `error` keeps the halt only at R's own `FALSE`/`F` and at the number 2 — the header
-        # reading, not the YAML words. A comma carries a second option whose pair must not hide the
-        # `error` before or after it.
+        # `#| key = value` runs, which xfun's csv_options parses as R through `eval(parse(...))`
+        # (measured on xfun 0.62), so their `error` keeps the halt only at R's own `FALSE`/`F` and at
+        # the number 2 — the header reading, not the YAML words. A comma carries a second option whose
+        # pair must not hide the `error` before or after it. That parse accepts a quoted key, so
+        # `#| "error" = TRUE` is the same opt-out as the plain pair, typesetting a failing chunk
+        # (measured on xfun 0.62) — the key may stand in double or single quotes, plain or beside a
+        # preceding pair.
         [System.IO.File]::WriteAllText((Join-Path $scratch 'csv-error-forms.qmd'), (@(
             '```{r Csv-true}'
             '#| error = TRUE'
@@ -453,6 +503,65 @@ Describe 'The detectors find what they forbid' {
             '```'
             '```{r Csv-pair-second}'
             '#| error = TRUE, eval = FALSE'
+            '1 + 1'
+            '```'
+            '```{r Csv-quoted-true}'
+            '#| "error" = TRUE'
+            '1 + 1'
+            '```'
+            '```{r Csv-quoted-pair-first}'
+            '#| label = "x", "error" = TRUE'
+            '1 + 1'
+            '```'
+            '```{r Csv-single-quoted-true}'
+            "#| 'error' = TRUE"
+            '1 + 1'
+            '```'
+            ''
+        ) -join "`n"))
+        # The YAML block-option run is one document, so `error` reaches the render in spellings a
+        # one-line reading misses; each form was rendered over a failing chunk (Quarto 1.11.9 /
+        # knitr 1.52 / xfun 0.62): a quoted key parses to the same option and typesets the error; a
+        # continuation line indented under the key is that document's folded scalar, so `error:`
+        # then `#|   true` sets TRUE and typesets; a same-indent continuation breaks the YAML, so
+        # that render dies in parsing; and `#| 'error': false` and the folded `false` keep the halt.
+        # A null `error` is no opt-out, with or without other options in its run: its render halts,
+        # Quarto refusing the empty value in YAML validation and a bare `knitr::knit` dying in `&&`
+        # (both measured). The gate still flags a null that shares its run with following lines: a
+        # run whose `error` the reading cannot see is unreadable, and a false alarm costs one look
+        # at a line that halts the render either way.
+        [System.IO.File]::WriteAllText((Join-Path $scratch 'yaml-forms-extra.qmd'), (@(
+            '```{r Quoted-true}'
+            '#| "error": true'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Quoted-false}'
+            '#| ''error'': false'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Fold-true}'
+            '#| error:'
+            '#|   true'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Fold-false}'
+            '#| error:'
+            '#|   false'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Null-then-option}'
+            '#| error:'
+            '#| eval: false'
+            '1 + 1'
+            '```'
+            ''
+            '```{r Fold-same-indent}'
+            '#| error:'
+            '#| true'
             '1 + 1'
             '```'
             ''
@@ -601,14 +710,28 @@ Describe 'The detectors find what they forbid' {
     It 'reads an error option written in the csv_options form, whose value is read as R' {
         # xfun reads a `#|` run through csv_options unless its first line opens with a `key:` pair
         # followed by a space or the line's end, so the value is parsed as R: TRUE, `off` (a name),
-        # and a later `error` pair discard the halt, R's `FALSE` and the number 2 keep it.
-        Find-ChunkErrorOptOut (Join-Path $scratch 'csv-error-forms.qmd') | Should -Be @(2, 10, 18, 22)
+        # and a later `error` pair discard the halt, R's `FALSE` and the number 2 keep it. That parse
+        # takes a quoted key as the same name, so the quoted `error` pairs are opt-outs too.
+        Find-ChunkErrorOptOut (Join-Path $scratch 'csv-error-forms.qmd') |
+            Should -Be @(2, 10, 18, 22, 26, 30, 34)
     }
 
     It 'flags a chunk whose numeric error lets the render pass an error' {
         # 0 and 1 reach evaluate as a stop_on_error that does not halt; only 2 halts, so 0
-        # and 1 are opt-outs and 2 is not.
+        # and 1 are opt-outs and 2 is not — measured at the bare-knitr layer the stitch route
+        # takes; through Quarto every numeric `error` already halts in YAML validation, the
+        # flagging direction.
         Find-ChunkErrorOptOut (Join-Path $scratch 'numeric-opt-outs.qmd') | Should -Be @(2, 7)
+    }
+
+    It 'reads the YAML run around the error option, not just its own line' {
+        # The YAML spellings above the fixture proves out of the render: 2 the quoted key and 12 the
+        # folded `true` set the option and typeset a failing chunk; 24 the null error sharing its
+        # run with another option is flagged unreadable — its render halts, at Quarto's YAML
+        # validation or in `&&`, and the flag costs one look at a line that cannot typeset; 30 the
+        # same-indent continuation breaks the YAML, a value outside the reading, flagged as every
+        # unreadable value is. The `false` on 7 and the folded `false` on 18 keep the halt.
+        Find-ChunkErrorOptOut (Join-Path $scratch 'yaml-forms-extra.qmd') | Should -Be @(2, 12, 24, 30)
     }
 
     It 'reads numeric, list, and alias forms of opts_chunk$set(error = ...)' {
@@ -1383,13 +1506,18 @@ Describe 'The detectors find what they forbid' {
     }
 
     It 'flags a chunk that replaces the error output hook, at the line it stands on' {
-        # The one way past the render guard is code that puts knitr's default `error` output hook
-        # back. The gate flags each form it can read on the hooks table or a name bound to it, through
-        # the alias and qualified routes it follows for opts_chunk, and through `do.call` or
-        # `rlang::exec` whether the argument is a literal `list(...)`, a bare hook table, or a name
-        # bound to one; it also flags a `$delete("error")` as a hook write, though removing the hook is
-        # no way past (with it gone the next error still halts), and a `$append(error = ...)` or
-        # `$append(<hook table>)`, which merges into the slot so a function hook becomes a list that can
+        # Code gets past the render guard in two ways: it puts knitr's default `error` output hook
+        # back, or it hands knitr a replacement `evaluate` function that drops the error result before
+        # the hook is applied — measured: an evaluator that keeps the error result still halts at the
+        # guard, one that drops the result typesets. The gate flags each write to `error` or `evaluate`
+        # it can read on the hooks table or a name bound to it, on an abbreviated `$` name or a numeric
+        # position pinned to a method, through the alias and qualified routes it follows for
+        # opts_chunk, and through `do.call` or `rlang::exec` whether the argument is a literal
+        # `list(...)`, a bare hook table, or a name bound to one; it also flags a `$delete` naming
+        # either key as a hook write, though neither deletion is a way past (with the `error` hook gone
+        # the next error still halts, and with `evaluate` gone the render stops on `could not find
+        # function "evaluate"`), and a `$append(error = ...)` or `$append(<hook table>)`, which merges
+        # into the slot so a function hook becomes a list that can
         # no longer be applied. What the gate cannot read is a hook
         # write behind `eval(parse(...))` or an untraceable alias: that route removes the guard and is
         # caught nowhere, so the gate flags every hook write it can read. Each flagged route carries a
@@ -1968,23 +2096,24 @@ Describe 'The detectors find what they forbid' {
         # scan), and one under tests/ it must not (removing the directory skip would fail here, not
         # pass unnoticed). The guard file common/error-halt-guard.R is exempt by path, and no report
         # code carries a hook write or a chunk-option that discards the halt. The reader runs over the
-        # git-tracked content of the tree, extracted with `git archive` under the test drive: a
-        # whole-working-tree copy would carry the ignored rendered output of a maintainer's machine —
-        # `_output/` directories, Quarto caches — into the test drive. The sentinels are written into
-        # the extract, and the reports the gate checks are never changed by the test that checks them.
+        # git-tracked files of the working tree, copied under the test drive — not over HEAD. A gate
+        # that read HEAD would let an uncommitted hook write or `opts_chunk$set(error = TRUE)` in the
+        # Validation Report, the Partner Certificate, the Patient Data Report, or common/ pass a local
+        # run before the commit, exactly the case a per-report Describe already reads from the working
+        # tree; the whole-tree gate must read the same state the developer sees. Tracked files are the
+        # ones copied, so the ignored rendered output of a maintainer's machine — `_output/`, Quarto
+        # caches — is not dragged into the test drive, and a tracked file that is deleted in the
+        # working tree is skipped rather than failing the copy. The sentinels are written into the
+        # copy, and the reports the gate checks are never changed by the test that checks them.
         $extractRoot = Join-Path $TestDrive 'real-reports-copy'
-        $archive = Join-Path $TestDrive 'reports-tracked.zip'
-        git -C $repoRoot archive --format=zip -o $archive HEAD reports
-        $LASTEXITCODE | Should -Be 0 -Because 'git must write the tracked reports tree to the archive'
-        Expand-Archive -LiteralPath $archive -DestinationPath $extractRoot
+        foreach ($rel in @(git -C $repoRoot ls-files -- 'reports')) {
+            $source = Join-Path $repoRoot $rel
+            if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { continue }
+            $target = Join-Path $extractRoot $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -LiteralPath $source -Destination $target -Force
+        }
         $reportsRoot = Join-Path $extractRoot 'reports'
-        # Only what git tracks may stand in the extract: an ignored render artefact copied in would
-        # ride into the reader, and a report set that differs from HEAD is not what the gate ships.
-        $tracked = @(git -C $repoRoot ls-tree -r --name-only HEAD -- 'reports') | ForEach-Object { $_.Substring('reports/'.Length) }
-        $copied = @(Get-ChildItem -LiteralPath $reportsRoot -Recurse -File |
-            ForEach-Object { $_.FullName.Substring($reportsRoot.Length + 1) -replace '\\', '/' })
-        @($copied | Where-Object { $_ -notin $tracked }) |
-            Should -BeNullOrEmpty -Because 'no file outside the HEAD tree may stand in the extract, so no ignored render output rides into the reader'
         $hookWrite = 'knitr::knit_hooks$set(error = function(x, options) x)'
         $sentinel = Join-Path $reportsRoot 'common' '_gate-scan-sentinel.R'
         $testsSentinel = Join-Path $reportsRoot 'tests' '_gate-scan-excluded.R'
@@ -2082,15 +2211,18 @@ Describe 'The detectors find what they forbid' {
             Should -Not -BeNullOrEmpty -Because 'a tests folder inside a report is read, not mistaken for the top-level reports/tests/'
     }
 
-    It 'pins every knitr render_* export in the render-name list the gate reads' {
-        # The gate matches a bare or aliased render by an exact list of knitr's `render_*` export names,
-        # because a bare name carries no namespace. The list is checked against the installed NAMESPACE at
+    It 'pins every knitr render and stitch export in the render-name list the gate reads' {
+        # The gate matches a bare or aliased render by an exact list of knitr's `render_*` export names
+        # and its three `stitch*` exports (`stitch` restores both the hook store and the chunk-option
+        # store on exit, so it disables the halt exactly as a render does), because a bare name carries
+        # no namespace. The list is checked against the installed NAMESPACE at
         # the pin, so this test proves the comment by reading the same constant the gate uses and comparing
-        # it with `getNamespaceExports("knitr")`. The direction that matters is that every render_* the
-        # installed knitr exports is in the list: a knitr that adds a render the list lacks would leave that
-        # export unread by the gate, so this test fails there. A name the list carries that an older knitr
-        # does not export is harmless — no code can call a render that package does not have — so the check
-        # needs no skip whatever knitr the machine it runs on carries, and the version is never pinned.
+        # it with `getNamespaceExports("knitr")`. The direction that matters is that every render_* and
+        # stitch* the installed knitr exports is in the list: a knitr that adds one the list lacks would
+        # leave that export unread by the gate, so this test fails there. A name the list carries that an
+        # older knitr does not export is harmless — no code can call a render that package does not have —
+        # so the check needs no skip whatever knitr the machine it runs on carries, and the version is
+        # never pinned.
         $gateLines = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R')
         $start = ($gateLines | Select-String -Pattern 'knitr_render_names <- c\(' | Select-Object -First 1).LineNumber
         $block = ''
@@ -2105,7 +2237,7 @@ Describe 'The detectors find what they forbid' {
         $probeBody = @(
             $block.Trim()
             'stopifnot(length(knitr_render_names) > 0L)'
-            'live <- sort(grep("^render_", getNamespaceExports("knitr"), value = TRUE))'
+            'live <- sort(grep("^render_|^stitch", getNamespaceExports("knitr"), value = TRUE))'
             'pinned <- sort(knitr_render_names)'
             'uncovered <- setdiff(live, pinned)'
             'cat("UNCOVERED|", paste(uncovered, collapse = ","), "|", paste(live, collapse = ","))'
@@ -2117,8 +2249,40 @@ Describe 'The detectors find what they forbid' {
         $parts = $out -split '\|'
         $uncovered = @($parts[1].Trim() -split ',' | Where-Object { $_ })
         $live = @($parts[2].Trim() -split ',' | Where-Object { $_ })
-        $live | Should -Not -BeNullOrEmpty -Because 'the installed knitr must export at least one render_*, so the probe read its exports rather than coming back empty'
-        $uncovered | Should -BeNullOrEmpty -Because 'every render_* export of the installed knitr must stand in the list the gate reads; an export the list omits is a render the gate would not flag'
+        $live | Should -Not -BeNullOrEmpty -Because 'the installed knitr must export at least one render_* or stitch*, so the probe read its exports rather than coming back empty'
+        $uncovered | Should -BeNullOrEmpty -Because 'every render_* and stitch* export of the installed knitr must stand in the list the gate reads; an export the list omits is a render route the gate would not flag'
+    }
+
+    It 'pins the hook-store method names and order the gate resolves accesses against' {
+        # The gate resolves an abbreviated `$` name and a numeric `[[` index against one pinned vector
+        # of the hook table's methods, by name and by position — the store is a plain list whose element
+        # order comes from knitr's `new_defaults()`. Both directions are pinned with `identical()`, the
+        # order included: a knitr release that renames, adds, or reorders a method would make the gate
+        # resolve `$d` or `[[2]]` to the wrong method, silently misreading every abbreviated or numeric
+        # write. The comparison runs on the live stores the render reads, `knit_hooks` and `opts_chunk`,
+        # which carry the same seven methods in the same order (measured on knitr 1.52), so the same
+        # vector answers both stores.
+        $gateLines = Get-Content -LiteralPath (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R')
+        $start = ($gateLines | Select-String -Pattern 'knitr_store_methods <- c\(' | Select-Object -First 1).LineNumber
+        $block = ''
+        for ($i = $start - 1; $i -lt $gateLines.Count; $i++) {
+            $block = $block + ' ' + $gateLines[$i]
+            if ($gateLines[$i].TrimEnd().EndsWith(')')) { break }
+        }
+        $probe = Join-Path $TestDrive 'store-methods-check.R'
+        $probeBody = @(
+            $block.Trim()
+            'stopifnot(length(knitr_store_methods) > 0L)'
+            'cat("KH|", identical(knitr_store_methods, names(knitr::knit_hooks)),' +
+                ' " OC|", identical(knitr_store_methods, names(knitr::opts_chunk)),' +
+                ' " LIVE|", paste(names(knitr::knit_hooks), collapse = ","))'
+            ''
+        ) -join "`n"
+        [System.IO.File]::WriteAllText($probe, $probeBody)
+        $out = (& Rscript --vanilla $probe 2>&1) -join ''
+        $LASTEXITCODE | Should -Be 0 -Because 'the extraction and comparison must run: a nonzero exit means the block was mis-captured or the probe failed to parse, not a pass'
+        $out | Should -Match '\bKH\|\s+TRUE\b' -Because 'the pinned vector must equal the live knit_hooks methods exactly, names and order alike'
+        $out | Should -Match '\bOC\|\s+TRUE\b' -Because 'the pinned vector must equal the live opts_chunk methods too, so one vector covers both stores'
     }
 
     It 'emits a kind column naming each finding chunk-option or knit-hooks' {
@@ -2145,6 +2309,201 @@ Describe 'The detectors find what they forbid' {
             Should -Be 'knit-hooks' -Because 'the hook write on line 2 is a knit-hooks finding'
         ($rows | Where-Object { $_.file -eq 'Doc.qmd' -and $_.line -eq '6' }).kind |
             Should -Be 'chunk-option' -Because 'the chunk-option error on line 6 is a chunk-option setting'
+    }
+
+    It 'flags hook writes reached by an abbreviated or numeric access, and writes to the evaluate hook' {
+        # knit_hooks is a plain list, so R resolves a unique `$` prefix (`$se` is `set`, `$res` is
+        # `restore`) and a `[[` index by element order (`[[2]]` is `set`). A string subscript reaches an
+        # abbreviated method only through a named `exact`: measured on knitr 1.52,
+        # `[["se", exact = FALSE]]` reaches `set`, while `[["se", FALSE]]` — the second positional
+        # subscript is `j`, which a dim-less list rejects with "incorrect number of subscripts" — and
+        # `[["se"]]` under R's exact default reach nothing, so both stand among the negatives. Each
+        # positive form below reaches the named method on the store the render reads, so it is the
+        # same write the `$set` route is. One is flagged from the safe side of what the reader can
+        # see: `exact = isTRUE(FALSE)` carries an `exact` the reader cannot resolve to a literal —
+        # and it evaluates to FALSE at run time, so its partial match does reach `set` and does drop
+        # the halt. The `evaluate` hook stands beside
+        # `error` in the flagged set: knitr's R engine evaluates every chunk through
+        # `knit_hooks$get("evaluate")` (knitr 1.52 eng_r), and an evaluator that drops the failing
+        # chunk's error from its result typesets that chunk with the guard installed and its hook
+        # never called (measured on knitr 1.52) — a replaced `evaluate` is a second way past the guard.
+        # The negatives hold the same rule from the other side: an index onto `get` or `lock`, an
+        # out-of-range index, an unresolvable name, an index whose extra positional subscript or
+        # further tag reaches no method at run time (`[[` recognises the literal `exact` tag alone
+        # and counts every other tag, an abbreviation of `exact` included, as a subscript the
+        # dim-less store rejects — measured on R 4.6.2), and a `merge` naming `evaluate` all leave the
+        # store's error hook standing (a `get` or `lock` call finds a method that takes the argument
+        # as no hook, and a `merge` returns its list without reassigning the store); a subscript into
+        # a format's hook table reaches a table the render never reads, and a chunk-option
+        # `evaluate = FALSE` is the legitimate chunk skip, not a hook write.
+        $dir = Join-Path $TestDrive 'hook-access-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Dollar-set-prefix}'
+            'knitr::knit_hooks$se(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Dollar-restore-prefix}'
+            'knitr::knit_hooks$res()'
+            '```'
+            ''
+            '```{r Dollar-delete-prefix}'
+            'knitr::knit_hooks$d("error")'
+            '```'
+            ''
+            '```{r Dollar-append-prefix}'
+            'knitr::knit_hooks$a(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Alias-dollar-set-prefix}'
+            'kh <- knitr::knit_hooks'
+            'kh$se(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Index-two-set}'
+            'knitr::knit_hooks[[2]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Index-four-append}'
+            'knitr::knit_hooks[[4]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Index-six-restore}'
+            'knitr::knit_hooks[[6]]()'
+            '```'
+            ''
+            '```{r Index-string-exact-false}'
+            'knitr::knit_hooks[["se", exact = FALSE]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-string-positional-false}'
+            'knitr::knit_hooks[["se", FALSE]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-string-prefix-name-exact-false}'
+            'knitr::knit_hooks[["se", ex = FALSE]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Index-string-exact-computed}'
+            'knitr::knit_hooks[["se", exact = isTRUE(FALSE)]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-string-absent-exact}'
+            'knitr::knit_hooks[["se"]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-numeric-positional-false}'
+            'knitr::knit_hooks[[2, FALSE]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Set-evaluate}'
+            'knitr::knit_hooks$set(evaluate = function(label, code, envir, ...) NULL)'
+            '```'
+            ''
+            '```{r Set-list-evaluate}'
+            'knitr::knit_hooks$set(list(evaluate = function(label, code, envir, ...) NULL))'
+            '```'
+            ''
+            '```{r Do-call-set-evaluate}'
+            'do.call(knitr::knit_hooks$set, list(evaluate = function(label, code, envir, ...) NULL))'
+            '```'
+            ''
+            '```{r Delete-evaluate}'
+            'knitr::knit_hooks$delete("evaluate")'
+            '```'
+            ''
+            '```{r Neg-index-one-get}'
+            'knitr::knit_hooks[[1]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-seven-lock}'
+            'knitr::knit_hooks[[7]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-index-out-of-range}'
+            'knitr::knit_hooks[[99]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-dollar-get-prefix}'
+            'knitr::knit_hooks$g(error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-merge-evaluate}'
+            'knitr::knit_hooks$merge(evaluate = function(label, code, envir, ...) NULL)'
+            '```'
+            ''
+            '```{r Neg-append-other-hook}'
+            'knitr::knit_hooks$append(text = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-format-table}'
+            'knitr::hooks_markdown()[[2]](error = function(x, options) x)'
+            '```'
+            ''
+            '```{r Neg-opts-evaluate-option}'
+            'knitr::opts_chunk$set(evaluate = FALSE)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'hook-access-forms.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        $rows = @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile)
+        @($rows | Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:2', 'Doc.qmd:6', 'Doc.qmd:10', 'Doc.qmd:14', 'Doc.qmd:19',
+                'Doc.qmd:23', 'Doc.qmd:27', 'Doc.qmd:31', 'Doc.qmd:35', 'Doc.qmd:47',
+                'Doc.qmd:59', 'Doc.qmd:63', 'Doc.qmd:67', 'Doc.qmd:71') -Because (
+                'every access that reaches set, restore, delete, or append on the store the render ' +
+                'reads is the same hook write the $set route is, and so is every write naming ' +
+                'error or evaluate, while an access onto get or lock, an index the run rejects or ' +
+                'that selects no method, a merge, an append of another hook, a format table, and ' +
+                'the chunk-option evaluate stay unflagged')
+        @($rows | Where-Object { $_.kind -eq 'chunk-option' }) |
+            Should -BeNullOrEmpty -Because 'a chunk-option evaluate = FALSE is the chunk skip, not an error setting'
+    }
+
+    It 'flags the stitch routes, which restore the hook store and the option store on exit' {
+        # knitr's `stitch` renders a document and runs `opts_chunk$restore()` and
+        # `knit_hooks$restore()` on exit (read in the installed knitr 1.52 source; `stitch_rhtml`
+        # and `stitch_rmd` call `stitch`), so a chunk that calls any of the three resets every hook
+        # — the render guard among them — and every chunk option, silently handing the default
+        # `error` back for every chunk after it. The gate reads these like the render routes:
+        # qualified, bare by the export name, through a name bound to one, or handed to `do.call`
+        # as a string. A report helper whose name shares the prefix is no knitr export and stays
+        # unflagged, exactly as the report's own `render_outlier_section` does.
+        $dir = Join-Path $TestDrive 'stitch-forms'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
+            '```{r Stitch-qualified}'
+            'knitr::stitch("report.Rmd")'
+            '```'
+            ''
+            '```{r Stitch-rmd-bare}'
+            'stitch_rmd(text)'
+            '```'
+            ''
+            '```{r Stitch-alias}'
+            'st <- knitr::stitch'
+            'st("report.Rmd")'
+            '```'
+            ''
+            '```{r Stitch-do-call-string}'
+            'do.call("stitch", list())'
+            '```'
+            ''
+            '```{r Neg-stitch-helper}'
+            'stitch_deck_of_record(slides)'
+            '```'
+            ''
+        ) -join "`n"))
+        $setsFile = Join-Path $TestDrive 'stitch-forms.tsv'
+        & Rscript --vanilla (Join-Path $repoRoot 'scripts' 'Get-ReportChunkErrorSets.R') $dir $setsFile
+        $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
+        @(@(Import-Csv -Delimiter "`t" -LiteralPath $setsFile) |
+            Where-Object { $_.kind -eq 'knit-hooks' } | ForEach-Object { "$($_.file):$($_.line)" }) |
+            Should -Be @('Doc.qmd:2', 'Doc.qmd:6', 'Doc.qmd:11', 'Doc.qmd:15') -Because (
+                'the stitch family is flagged qualified, bare by its export name, through a bound ' +
+                'name, and handed to do.call as a string, while a report helper sharing the prefix is not')
     }
 }
 
@@ -2444,7 +2803,8 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
         # without changing what the access reaches; `with` binds the table by its argument names, so
         # `with(expr = set(error = f), data = knitr::knit_hooks)` writes the hook exactly as the
         # positional call does; and `[[` with a further argument (`exact = TRUE`) names a method the
-        # plain `[["set"]]` does. A numeric index is listed as an unread route in the reader's header.
+        # plain `[["set"]]` does. The numeric index and the abbreviated `$` name are read in the
+        # access-forms test above, against the store's pinned method order.
         $dir = Join-Path $TestDrive 'hook-unwrapped-forms'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -2489,8 +2849,11 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
     It 'reads opts_chunk writes reached through the index, parentheses, and with()' {
         # The header says the hook write is flagged "as it reads opts_chunk", so the opts_chunk side
         # must reach these forms too: the `[[` index R reads as `$`, the parenthesized call head, and
-        # the `with` body whose bare `set` is the store's own method. The numeric index stays on the
-        # header's unread routes here as in the hook test above.
+        # the `with` body whose bare `set` is the store's own method. The numeric index and the
+        # abbreviated `$` name resolve on this store by the same pinned order as on `knit_hooks` —
+        # the store-methods test pins both stores against one vector, measured identical. The last two
+        # cases hold that from each side: index 7 is `lock`, which writes nothing, and the abbreviation
+        # `$se` stands for `set`, which does.
         $dir = Join-Path $TestDrive 'opts-unwrapped-forms'
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         [System.IO.File]::WriteAllText((Join-Path $dir 'Doc.qmd'), (@(
@@ -2506,12 +2869,21 @@ Describe 'A form no report uses still fails the reader when its rule is dropped'
             '```{r Index-restore}'
             'knitr::opts_chunk[["restore"]]()'
             '```'
+            '```{r Index-two-set}'
+            'knitr::opts_chunk[[2]](error = TRUE)'
+            '```'
+            '```{r Index-seven-lock}'
+            'knitr::opts_chunk[[7]](error = TRUE)'
+            '```'
+            '```{r Dollar-set-prefix}'
+            'knitr::opts_chunk$se(error = TRUE)'
+            '```'
             ''
         ) -join "`n"))
         $setsFile = Join-Path $TestDrive 'opts-unwrapped-forms.tsv'
         & Rscript --vanilla $reader $dir $setsFile
         $LASTEXITCODE | Should -Be 0 -Because 'the reader must run over the document'
-        $expect = @('Doc.qmd:2', 'Doc.qmd:5', 'Doc.qmd:8', 'Doc.qmd:11')
+        $expect = @('Doc.qmd:2', 'Doc.qmd:5', 'Doc.qmd:8', 'Doc.qmd:11', 'Doc.qmd:14', 'Doc.qmd:20')
         @(Import-Csv -Delimiter "`t" -LiteralPath $setsFile |
             Where-Object { $_.keeps_halt -ne 'TRUE' } | ForEach-Object { "$($_.file):$($_.line)" }) |
             Should -Be $expect -Because ('an opts_chunk set or restore reached through any of these forms' +

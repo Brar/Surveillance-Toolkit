@@ -100,9 +100,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that
-  failed. No chunk carries `#| error: true` or calls `knitr::opts_chunk$set(error = TRUE)`; the Partner Report and
-  the Reference Report additionally set `execute: error: false` in their `_quarto.yml`, so a failing chunk there
-  halts the render before its error is ever formatted.
+  failed; the guard catches even a numeric `error` (evaluate's `stop_on_error`) that a chunk option sets and hides.
+  No chunk carries `#| error: true` or calls `knitr::opts_chunk$set(error = TRUE)`. Halting is Quarto's own
+  default (`execute.error: false`); the Partner Report and the Reference Report, which had set it to `true` in
+  their `_quarto.yml` and so typeset the failing chunk's error, set it to `false` explicitly now, so a failing
+  chunk there halts the render while its error is still evaluate's, before any hook formats it.
 - `common/load-neoipcr.R` no longer attaches neoipcr. The source branch loads it with
   `pkgload::load_all(attach = FALSE, attach_testthat = FALSE)` in place of `devtools::load_all`, and the installed
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,

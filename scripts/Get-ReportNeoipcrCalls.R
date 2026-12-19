@@ -5,7 +5,7 @@
 # without a namespace can reach.
 #
 #   Rscript --vanilla scripts/Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> \
-#       <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]
+#       <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv> [<documents.tsv>]]]
 #
 # The calls come from R's own parser rather than from a search over the text: a
 # comment or a string naming `neoipcr::some_function` would otherwise count as a
@@ -22,7 +22,7 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) < 4L) {
-  rlang::abort("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv>]]")
+  rlang::abort("usage: Get-ReportNeoipcrCalls.R <reports-dir> <calls.tsv> <namespace-file> <exports.tsv> [<pattern-hits.tsv> [<symbols.tsv> [<documents.tsv>]]]")
 }
 reports_dir <- args[[1]]
 calls_out <- args[[2]]
@@ -30,6 +30,7 @@ namespace_file <- args[[3]]
 exports_out <- args[[4]]
 pattern_hits_out <- if (length(args) >= 5L) args[[5]] else NA_character_
 symbols_out <- if (length(args) >= 6L) args[[6]] else NA_character_
+documents_out <- if (length(args) >= 7L) args[[7]] else NA_character_
 
 
 # The reading of knitr's chunks and of R's parse data is shared with the halt gate's
@@ -39,10 +40,11 @@ this_script <- sub("^--file=", "", grep("^--file=", commandArgs(trailingOnly = F
   value = TRUE)[[1]])
 source(file.path(dirname(normalizePath(this_script)), "report-r-code.R"))
 
-# A name the report binds for itself by the arrow or a for loop is the report's own, as one bound
-# by `<-` is, so the check leaves it alone rather than reporting it as an unqualified call; the
-# report means its own value there. A bare call of it reaches that value. R's call lookup skips a
-# binding that is not a function; but the reports never attach neoipcr (reports/common/load-neoipcr.R),
+# A name the report binds for itself by `<-`, the arrow, or a for loop is the report's own, so the
+# check leaves a later bare call of it alone; R's lexical scoping sends that call to the binding, and
+# the binding reaches exactly the documents the render assembles it into — what the `documents.tsv`
+# names. A bare call of it reaches that value. R's call lookup skips a binding that is not a
+# function; but the reports never attach neoipcr (reports/common/load-neoipcr.R),
 # every call they make is qualified `neoipcr::`, and a call that omits `neoipcr::` finds no function
 # on the search path at render time, halting the render rather than silently running the package —
 # so the check need not report a name the report binds.
@@ -95,16 +97,35 @@ in_test_dir <- function(path) {
 }
 sources <- all_sources[!vapply(all_sources, in_test_dir, logical(1))]
 
+rel_of <- function(path) {
+  slashed <- gsub("\\", "/", normalizePath(path, winslash = "/"), fixed = TRUE)
+  if (startsWith(slashed, root)) substring(slashed, nchar(root) + 2L) else slashed
+}
+
+# The documents a render assembles each file into, as root-member pairs: a partial's code runs in
+# the session of exactly the documents that include it, which is the reach a name bound there has.
+# A rendered document is one Quarto renders on its own: a leading underscore marks a partial that
+# only enters a document through an include. The pairs are the gate's own assembled reading
+# (`document_chunks`, shared with the halt gate), so the two checks cannot disagree on membership.
+documents <- list()
+if (!is.na(documents_out) && nzchar(documents_out)) {
+  rendered <- sources[!startsWith(basename(sources), "_")]
+  for (doc in rendered) {
+    seq <- document_chunks(doc, dirname(doc), project_root_of(doc, root_abs), character(), FALSE)
+    if (!is.data.frame(seq) || nrow(seq) == 0L) next
+    for (member in unique(seq$file)) {
+      documents[[length(documents) + 1L]] <- data.frame(
+        document = rel_of(doc), member = rel_of(member), stringsAsFactors = FALSE
+      )
+    }
+  }
+}
+
 rows <- list()
 symbols <- list()
 
 for (path in sources) {
-  slashed <- gsub("\\", "/", path, fixed = TRUE)
-  rel <- if (startsWith(slashed, root)) {
-    substring(slashed, nchar(root) + 2L)
-  } else {
-    slashed
-  }
+  rel <- rel_of(path)
   chunk <- r_code_of(path)
   if (nrow(chunk) == 0L) next
   # One chunk at a time, so that an unbalanced brace in one cannot hide a call in
@@ -252,6 +273,23 @@ if (!is.na(symbols_out) && nzchar(symbols_out)) {
   utils::write.table(symbols_table, symbols_connection, sep = "\t", eol = "\n",
     quote = FALSE, row.names = FALSE)
   close(symbols_connection)
+  on.exit()
+}
+
+# The rendered-document membership of every assembled file, so a check can tell a binding that
+# reaches a call (they share a rendered document) from one that cannot (a sibling report). Written
+# even when empty: a missing file cannot be told from one the collector forgot to write.
+if (!is.na(documents_out) && nzchar(documents_out)) {
+  documents_table <- if (length(documents) == 0L) {
+    data.frame(document = character(), member = character(), stringsAsFactors = FALSE)
+  } else {
+    do.call(rbind, documents)
+  }
+  documents_connection <- file(documents_out, open = "wb")
+  on.exit(close(documents_connection), add = TRUE)
+  utils::write.table(documents_table, documents_connection, sep = "\t", eol = "\n",
+    quote = FALSE, row.names = FALSE)
+  close(documents_connection)
   on.exit()
 }
 

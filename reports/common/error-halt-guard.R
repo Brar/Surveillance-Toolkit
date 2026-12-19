@@ -12,19 +12,28 @@
 # towards halting: a chunk that sets a numeric `error` (evaluate's `stop_on_error`) with
 # `include: false` still reaches the hook and is halted, though knitr would print nothing. A render
 # with no failing chunk is never touched, because no error ever reaches the hook. A chunk that halts
-# on its own — `error = FALSE`, the value the reports set — halts before the hook is reached. The
-# one way past the guard is code that puts knitr's default `error` output hook back. The static gate
+# on its own — `error = FALSE`, the value the reports set — halts before the hook is reached. Code
+# gets past the guard in two ways: by putting knitr's default `error` output hook back, and by
+# replacing the `evaluate` hook the R chunk engine takes its evaluator from — an evaluator that drops
+# the failing chunk's error from its result leaves knitr nothing to send to this hook (measured on
+# knitr 1.52: the failing chunk typesets with the guard installed and its hook never called). The static gate
 # (scripts/Get-ReportChunkErrorSets.R) flags the forms it can read that do so: a `knit_hooks$set`
-# taking an `error` or a whole hook table that carries one back (`knitr::hooks_markdown()`), a
+# taking an `error` or an `evaluate` or a whole hook table that carries one back
+# (`knitr::hooks_markdown()`), a
 # `knit_hooks$restore()` (resets every hook, this one among them), a `knit_hooks$append` naming an `error`
-# or handed a whole hook table (merging into the slot turns the function hook into a list that can no
-# longer be applied), and a knitr render (a `knitr::render_*`, or one of knitr's `render_*` exports called
-# by name), which reinstalls that output format's hook set with knitr's default `error`. It follows these
+# or an `evaluate` or handed a whole hook table (merging into the slot turns the function hook into a list that can no
+# longer be applied), and a knitr render or stitch (a `knitr::render_*` or one of the `knitr::stitch`
+# exports, or either called by name), which reinstalls that output format's hook set with knitr's
+# default `error`; `stitch` additionally restores both stores on its way out. It follows these
 # bare, through an alias (a chained binding `a <- b <- knitr::knit_hooks` binds both names), qualified,
-# reached by the `[[` index R reads as `$`, a call head wrapped in parentheses, or `with(knit_hooks, ...)`,
+# reached by the `[[` index R reads as `$` — on a complete name, an abbreviation it resolves only
+# under a named `exact = FALSE`, or a numeric position the gate pins to one — a call head wrapped in
+# parentheses, or `with(knit_hooks, ...)`,
 # and handed to `do.call` or `rlang::exec`, in a shared helper `.R` as in a chunk, this file excepted as
-# the installer. It also flags a `knit_hooks$delete("error")`, which is no way past the guard — with the
-# hook gone the next error still halts the render, on "attempt to apply non-function" — so a reader
+# the installer. It also flags a `knit_hooks$delete` naming `error` or `evaluate`, which is no way
+# past the guard — with `error` gone the next error still halts the render, on "attempt to apply
+# non-function", and with `evaluate` gone the engine's own call fails on the next chunk (measured
+# "could not find function \"evaluate\"") — so a reader
 # sees the removal. What the gate cannot read splits two ways. Way 1, a route that only sets the `error`
 # OPTION (an `eval(parse(...))`, an alias of an alias) still reaches this hook, so the guard halts it
 # — it stops any error knitr reaches for typesetting, however the option got there. Way 2, a route that

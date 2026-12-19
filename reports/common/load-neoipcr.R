@@ -8,7 +8,8 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
   # call that omits `neoipcr::` finds no function on the search path at render time — not even
   # one R would reach by skipping a non-function binding of the same name — so it halts the
   # render instead of silently running the package. This is the render's own guard; the static
-  # checker runs by hand.
+  # checker of the same rule (scripts/Test-ReportNeoipcrCallSurface.ps1) is exercised on fixtures in
+  # the NeoIPC-Tools test suite, and run over the reports in the tree by hand.
   if (is_dev) {
     resolved <- normalizePath(effective_path, mustWork = FALSE)
     cat(sprintf("Loading neoipcr from source: %s\n", resolved), file = stderr())

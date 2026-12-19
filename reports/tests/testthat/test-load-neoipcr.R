@@ -21,8 +21,13 @@ test_that("load_neoipcr() loads the source package without attaching it", {
       try(detach("package:loaderfake", character.only = TRUE), silent = TRUE)
     try(unloadNamespace("loaderfake"), silent = TRUE)
     unlink(src, recursive = TRUE)
-    if ("package:devtools_shims" %in% search())
-      try(detach("package:devtools_shims", character.only = TRUE), silent = TRUE)
+    # pkgload attaches its shims under the plain entry `devtools_shims`, with no `package:`
+    # prefix (measured on pkgload 1.5.3: load_all(attach = FALSE) still puts that entry on
+    # search()), so the name to detach is `devtools_shims` alone — named with the prefix, the
+    # condition is never true and the shims mask `system.file`, `help`, and `?` for every
+    # later test in this session.
+    if ("devtools_shims" %in% search())
+      try(detach("devtools_shims", character.only = TRUE), silent = TRUE)
   }, add = TRUE)
   if ("package:loaderfake" %in% search())
     try(detach("package:loaderfake", character.only = TRUE), silent = TRUE)
@@ -71,8 +76,8 @@ test_that("load_neoipcr() loads the installed package without attaching it or pr
     .libPaths(prev_libs)
     try(unloadNamespace("neoipcr"), silent = TRUE)
     unlink(c(pkg, lib, out), recursive = TRUE)
-    if ("package:devtools_shims" %in% search())
-      try(detach("package:devtools_shims", character.only = TRUE), silent = TRUE)
+    if ("devtools_shims" %in% search())
+      try(detach("devtools_shims", character.only = TRUE), silent = TRUE)
   }, add = TRUE)
   install <- suppressWarnings(system2(r_bin,
     c("CMD", "INSTALL", "-l", shQuote(lib), "--no-docs", "--no-byte-compile", shQuote(pkg)),
@@ -149,4 +154,14 @@ test_that("load_neoipcr() leaves testthat off the search path in a fresh session
   status <- suppressWarnings(system2(r_bin, c("--vanilla", "-e", shQuote(child)),
     stdout = FALSE, stderr = FALSE))
   expect_identical(as.integer(status), 0L)
+})
+
+# The source-branch test above must leave the session as it found it: pkgload's shims are only
+# gone when the cleanup names the entry pkgload actually attached (`devtools_shims`, no
+# `package:` prefix — see the cleanup comment there). Left on the path they mask `system.file`,
+# `help`, and `?` for every later test of the run, so the mask is a cross-test leak this file's
+# own discipline forbids. It reads the search path after that test's cleanup has run: red while
+# the cleanup detaches a name pkgload never puts on it.
+test_that("the source-branch load leaves no pkgload shims on the search path", {
+  expect_false("devtools_shims" %in% search())
 })
