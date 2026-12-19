@@ -63,7 +63,7 @@ if (!is.null(tbl_data)) {
   # figures, as the shared helpers give them
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
-    fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
   if ("ci_lower" %in% names(rows_data))
     tbl <- tbl |>
       dplyr::mutate(

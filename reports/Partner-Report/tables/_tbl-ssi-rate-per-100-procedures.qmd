@@ -59,25 +59,20 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   cw <- compute_col_widths(rows_data, stub_min = 30, has_reference = ssi_ref)
   data_w <- (100 - cw$stub) / (if (ssi_ref) 5 else 4)
 
-  # The gamma intervals, one text per row beside each rate. The SSI table
-  # stores no open-side flags, so both limits print as stored, the lower
-  # over its minimum of 0. Bounds a stored table lacks leave no text column,
-  # and the cells then stand with their bare figures, as the shared helpers
-  # give them (NEOIPC-PERMANENT(dataset-format): see the marker at the head
-  # of interval-flags.R).
-    fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
-  if ("ci_lower_own" %in% names(rows_data))
-    tbl <- tbl |>
-      dplyr::mutate(
-        own_ci_text = interval_display(
-          rows_data$ci_lower_own, rows_data$ci_upper_own, FALSE, FALSE,
-          minimum = 0, open_text = sR$interval_open, fmt = fmt_ci))
-  if (ssi_ref && "ci_lower_ref" %in% names(rows_data))
-    tbl <- tbl |>
-      dplyr::mutate(
-        ref_ci_text = interval_display(
-          rows_data$ci_lower_ref, rows_data$ci_upper_ref, FALSE, FALSE,
-          minimum = 0, open_text = sR$interval_open, fmt = fmt_ci))
+  # The intervals, one text per row beside each figure. The SSI table stores
+  # no open-side flags and no quartiles — the interval is the gamma interval
+  # of the SSIs' effective count and stands closed — so the shared helpers
+  # build the texts from the bounds as stored, over a minimum of 0
+  # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+  # interval-flags.R).
+  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  rows_data <- partner_own_ci_text(rows_data, sR, fmt_ci, "own_ci_text")
+  if (ssi_ref)
+    rows_data <- partner_ref_ci_texts(rows_data, sR, fmt_ci)
+  if ("own_ci_text" %in% names(rows_data))
+    tbl <- tbl |> dplyr::mutate(own_ci_text = rows_data$own_ci_text)
+  if (ssi_ref && "pooled_ref_ci_text" %in% names(rows_data))
+    tbl <- tbl |> dplyr::mutate(ref_ci_text = rows_data$pooled_ref_ci_text)
 
   gt_tbl <- tbl |>
     gt(rowname_col = "ssi_row") |>

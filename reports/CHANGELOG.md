@@ -32,10 +32,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   beside the patients, admissions and patient-days already there. A line
   stands only where the display rule prints the quartiles; the list otherwise
   ends where it does now.
-- The Surgical Site Infection Rate per 100 Surgical Procedures stands in the
-  Partner and Reference Reports: the overall rate per 100 procedures with its
-  gamma interval, split into its three depths: superficial incisional, deep
-  incisional, and organ/space. Beside the rate stand the SSIs and the
+- A new table, "Surgical Site Infections per 100 Surgical Procedures", stands
+  in the Partner and Reference Reports: the overall rate per 100 procedures
+  with its gamma interval, split into its three depths: superficial
+  incisional, deep incisional, and organ/space. Beside the rate stand the SSIs and the
   procedures, and the SSIs present at surgery, which leave the rate together
   with their procedures. The parameter `includeSsiRateGroupsAndStrata` adds
   the eight procedure groups, the four infection-risk strata within them, and

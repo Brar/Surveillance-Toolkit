@@ -77,8 +77,9 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
     Leave the sections' introduction texts out of the rendered report.
 
 .PARAMETER IncludeSsiRateGroupsAndStrata
-    Show the surgical-site infection rate table's reporting-group and stratum rows beside the overall
-    rows it always renders; omitted, the table renders its overall rows only.
+    Show the surgical-site infection rate table's procedure-group rows, the infection-risk strata within
+    them, and each group's remaining-procedures row beside the overall row and its depths it always renders;
+    omitted, the table renders the overall row and its depths only.
 
 .PARAMETER ConfidenceIntervals
     Which confidence intervals the report shows: all, none, or the families rate, pooled, and quartiles, one
