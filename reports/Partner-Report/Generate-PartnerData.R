@@ -13,6 +13,7 @@ suppressPackageStartupMessages({
   source(file.path(script_dir, "../common/parse-args.R"))
   source(file.path(script_dir, "../common/logging.R"))
   source(file.path(script_dir, "../common/helpers.R"))
+  source(file.path(script_dir, "../common/interval-flags.R"))
   library(jsonlite)
 })
 
@@ -146,18 +147,17 @@ datasetOptions <- neoipcr::dhis2_dataset_options(
   include_hospital = "full",
   include_department = "full",
   include_patient = "full",
-  patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                       "delivery_mode", "siblings"),
+  patient_columns = c("birth_weight", "gestational_age", "siblings"),
   include_enrollment = "full",
   include_event = "full",
   include_test_data = includeTestData
 )
 
 logVerbose("Importing DHIS2 data...")
-unit_data <- neoipcr::import_dhis2(
+imported_data <- neoipcr::import_dhis2(
   connection_options = connectionOptions,
   dataset_options = datasetOptions
-) |> neoipcr::calculate_department_data()
+)
 
 # Load reference data if provided
 reference_data <- NULL
@@ -169,6 +169,8 @@ if (!is.null(referenceDataFile)) {
   reference_data <- jsonlite::unserializeJSON(
     readChar(referenceDataFile, file.info(referenceDataFile)$size))
 }
+
+unit_data <- calculate_partner_department_data(imported_data, reference_data)
 
 # If reference data is provided, produce a neoipcr_bnch_ds (benchmark).
 # Otherwise, output the neoipcr_rep_ds (department data) directly.
