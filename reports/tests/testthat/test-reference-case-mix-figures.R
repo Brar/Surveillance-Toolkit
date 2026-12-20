@@ -38,6 +38,13 @@ test_that("the birth-weight figure draws the trimmed curve at count per bin, wit
                tolerance = 1e-8)
   expect_equal(coord_x_limits(res$A),
                c(figure$scale$min, figure$scale$max))
+  # The stored figure itself, not the reader: the trimmed curve keeps its
+  # true height, so its values are the mass on each grid point and sum to
+  # the mass of the interval its grid covers — strictly below one, since
+  # the trim drops mass at both ends and even the full stored grid holds
+  # less than one. A curve summing to exactly one is an engine that
+  # renormalized the trimmed curve to unit area.
+  expect_lt(sum(figure$density$density), 1)
   # A curve the reference does draw, a caption that counts from the marks.
   expect_match(res$cap, "(N = 31", fixed = TRUE)
   expect_false(grepl("histogram", res$cap))
