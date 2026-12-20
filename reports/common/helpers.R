@@ -2142,7 +2142,11 @@ contributors_row_counts <- function(sR, labels, counts) {
 #' row the wiring left unnamed enters none of it, though its count still
 #' stands in the pooled figures. A measure given no `measure` word — the
 #' table's own measure — needs none, as its clause is the first.
-#' @param measures The list the wiring gave `contributors_statement()`.
+#' @param measures The list the wiring gave `contributors_statement()`. Each
+#'   measure's `rule` is either the shared `"days"` or `"count"`, interpolated
+#'   over that measure's `units`, or a key naming a template of its own in the
+#'   `sR` contributors block, which words the rule and carries no `{units}`
+#'   placeholder — the surgery share's `inclusionSurgeryShare` among them.
 #' @param sR The string resources.
 #' @return The clauses, empty where no measure has quartiles.
 contributors_measure_clauses <- function(measures, sR) {
@@ -2154,9 +2158,16 @@ contributors_measure_clauses <- function(measures, sR) {
     if (length(present) == 0L) {
       next
     }
-    rule <- interpolate_translation(
-      if (identical(m$rule, "days")) sR$contributors$inclusionDays
-      else sR$contributors$inclusionCount, units = m$units)
+    rule <- if (identical(m$rule, "days") || identical(m$rule, "count")) {
+      interpolate_translation(
+        if (identical(m$rule, "days")) sR$contributors$inclusionDays
+        else sR$contributors$inclusionCount, units = m$units)
+    } else {
+      # A rule that is neither "days" nor "count" names a key of its own. Its
+      # wording is inside the template, which carries no placeholder to fill, so
+      # this branch hands the interpolation no units.
+      interpolate_translation(sR$contributors[[m$rule]])
+    }
     entered <- unique(present)
     # A measure-less clause takes no `measure` argument at all:
     # interpolate_translation() rejects a zero-length argument outright,
