@@ -103,13 +103,14 @@ fig-cap:
     # either end of the reference's span are not spread over enough departments
     # to publish: panel A then shows the department's bars alone, without a
     # density curve, and panel B the reference's box plot.
-    bars-and-bnch-no-curve: "A is a histogram in {step} steps without a density curve, since a curve needs at least ten records and over fewer would peak at each one’s value, and B is a boxplot of the reference data."
-    # Translators: this describes the Partner Report's figure when fewer than
-    # ten patients carry the measurement for the department and none
-    # can be drawn for the reference data either: panel A then shows the
-    # department's bars alone, without a density curve, and no box plot
-    # prints at all.
-    bars-only: "A is a histogram in {step} steps without a density curve, and there is no boxplot: neither dataset has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
+    bars-and-bnch-no-curve: "A is a histogram in {step} steps without a density curve, since your own department holds fewer than the ten records a curve needs and the reference’s records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot of the reference data."
+    # Translators: this describes the Partner Report's figure when fewer
+    # than ten patients carry the measurement for the department and no
+    # box plot prints for the reference either, the report joining no
+    # reference data or that data too holding fewer than ten: panel A
+    # then shows the department's bars alone, without a density curve,
+    # and no box plot prints at all.
+    bars-only: "A is a histogram in {step} steps without a density curve, and there is no boxplot: no dataset the figure draws has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
     # Translators: this describes the Partner Report's figure when the
     # reference data store no density curve, because the records beyond
     # either end of the reference's span are not spread over enough
@@ -154,10 +155,12 @@ fig-alt:
     # data store no density curve: panel A then shows the department's bars
     # alone, without a density curve, and panel B the reference's box plot.
     bars-and-bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
-    # Translators: as for the panels key of the same name, this describes the
-    # screen-reader text of the birth-weight figure when neither dataset
-    # reaches the ten records its marks and curve need: panel A then shows
-    # the department's bars alone, and no box plot prints.
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the birth-weight figure when the
+    # department falls below the ten records its marks and curve need and
+    # no reference box plot prints, the report joining no reference data
+    # or that data too falling below the ten: panel A then shows the
+    # department's bars alone, and no box plot prints.
     bars-only: "Distribution of birth weight, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
     # Translators: as for the panels key of the same name, this describes the
     # screen-reader text of the figure when the reference data store no density
@@ -168,6 +171,10 @@ fig-alt:
     # in each tail; panel A of the birth-weight figure then shows the
     # department's own bars and curve, never a reference curve.
     bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the birth-weight figure of the Reference
+    # Report: it shows the reference data alone, its density curve as
+    # panel A and its box plot with its marks as panel B.
     reference: "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: this describes the screen-reader text of the birth-weight
     # figure when the reference data store no density curve, because the
@@ -192,10 +199,12 @@ fig-alt:
     # reference data store no density curve: panel A then shows the department's
     # bars alone, without a density curve, and panel B the reference's box plot.
     bars-and-bnch-no-curve: "Distribution of gestational age, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
-    # Translators: as for the panels key of the same name, this describes the
-    # screen-reader text of the gestational-age figure when neither dataset
-    # reaches the ten records its marks and curve need: panel A then shows
-    # the department's bars alone, and no box plot prints.
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the gestational-age figure when the
+    # department falls below the ten records its marks and curve need and
+    # no reference box plot prints, the report joining no reference data
+    # or that data too falling below the ten: panel A then shows the
+    # department's bars alone, and no box plot prints.
     bars-only: "Distribution of gestational age, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
     # Translators: as for the panels key of the same name, this describes the
     # screen-reader text of the figure when the reference data store no density
@@ -206,6 +215,10 @@ fig-alt:
     # in each tail; panel A of the gestational-age figure then shows the
     # department's own bars and curve, never a reference curve.
     bnch-no-curve: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the gestational-age figure of the Reference
+    # Report: it shows the reference data alone, its density curve as
+    # panel A and its box plot with its marks as panel B.
     reference: "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: this describes the screen-reader text of the gestational-age
     # figure when the reference data store no density curve, because the

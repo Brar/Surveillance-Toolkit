@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-19 12:09+0100\n"
+"POT-Creation-Date: 2026-12-20 11:20+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -802,13 +802,13 @@ msgstr ""
 #. type: Hash Value: fig-cap panels bars-and-bnch-no-curve
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps without a density curve, since a curve needs at least ten records and over fewer would peak at each one’s value, and B is a boxplot of the reference data."
+msgid "A is a histogram in {step} steps without a density curve, since your own department holds fewer than the ten records a curve needs and the reference’s records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot of the reference data."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bars-only
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps without a density curve, and there is no boxplot: neither dataset has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
+msgid "A is a histogram in {step} steps without a density curve, and there is no boxplot: no dataset the figure draws has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bnch

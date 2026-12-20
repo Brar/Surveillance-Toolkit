@@ -157,7 +157,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `pkgload::load_all(attach = FALSE, attach_testthat = FALSE)` in place of `devtools::load_all`, and the installed
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
-   call now finds no function and halts the render rather than silently running the package.
+  call now finds no function and halts the render rather than silently running the package.
 - The report headers state the reporting period the build passed, its two
   dates joined by an en dash, beside the instant the import finished; a build
   that passed no period states none.
