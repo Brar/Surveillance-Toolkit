@@ -312,7 +312,9 @@ function Test-NeoIPCMetadataExpression {
           - MixedBooleanPrecedence (Warning): a parenthesized group mixes && and || directly; && binds
             tighter than ||, so the grouping may not be what was intended.
           - NegativeSentinelComparison (Warning): an == / != comparison against -1 — for a yes/no or
-            categorical data item this is almost always a typo.
+            categorical data item this is almost always a typo. A comparison of an item whose option set
+            holds the code -1 (a "not tested" option, say), referred to by its program-rule variable or its
+            data element, is none.
           - LegacyD2FunctionArgForm (Info): a name-argument d2-function (d2:hasValue/count/countIfValue/
             countIfZeroPos/lastEventDate) uses the #/A/C/V{...} reference form instead of the canonical
             quoted name; Update-NeoIPCMetadata -Canonicalize rewrites it.
@@ -342,6 +344,33 @@ function Test-NeoIPCMetadataExpression {
         throw 'Package must be a dictionary/hashtable (parse the export with ConvertFrom-Json -AsHashtable).'
     }
 
+    # The items whose option set holds the code -1, by data-element or attribute UID and by the name of each
+    # program-rule variable that reads one: comparing them against -1 tests a real option.
+    $ordinal = [System.StringComparer]::Ordinal
+    $codeById = [System.Collections.Hashtable]::new($ordinal)
+    foreach ($opt in @($pkg['options'])) { if ($opt -is [System.Collections.IDictionary]) { $codeById[[string]$opt['id']] = [string]$opt['code'] } }
+    $setsWithNegativeOne = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($set in @($pkg['optionSets'])) {
+        if ($set -is [System.Collections.IDictionary] -and @($set['options'] | ForEach-Object { if ($_ -is [System.Collections.IDictionary]) { $codeById[[string]$_['id']] } }) -ccontains '-1') {
+            [void]$setsWithNegativeOne.Add([string]$set['id'])
+        }
+    }
+    $negativeOneItem = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($itemType in 'dataElements', 'trackedEntityAttributes') {
+        foreach ($item in @($pkg[$itemType])) {
+            if ($item -is [System.Collections.IDictionary] -and $item['optionSet'] -is [System.Collections.IDictionary] -and $setsWithNegativeOne.Contains([string]$item['optionSet']['id'])) {
+                [void]$negativeOneItem.Add([string]$item['id'])
+            }
+        }
+    }
+    $negativeOneVariable = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($v in @($pkg['programRuleVariables'])) {
+        if ($v -isnot [System.Collections.IDictionary]) { continue }
+        foreach ($ref in 'dataElement', 'trackedEntityAttribute') {
+            if ($v[$ref] -is [System.Collections.IDictionary] -and $negativeOneItem.Contains([string]$v[$ref]['id'])) { [void]$negativeOneVariable.Add([string]$v['name']) }
+        }
+    }
+
     $rank = @{ Info = 0; Warning = 1; Error = 2 }
     $min = $rank[$MinimumSeverity]
     $findings = [System.Collections.Generic.List[object]]::new()
@@ -351,7 +380,7 @@ function Test-NeoIPCMetadataExpression {
             $oid = [string]$o['id']
             $oname = [string]$o['name']
             foreach ($slot in (Get-NeoIPCMetadataExpressionSlot -Object $o -Type $type)) {
-                foreach ($f in (Get-NeoIPCMetadataExpressionFinding -Expression $slot.Value -ObjectType $type -ObjectId $oid -ObjectName $oname -Field $slot.Path)) {
+                foreach ($f in (Get-NeoIPCMetadataExpressionFinding -Expression $slot.Value -ObjectType $type -ObjectId $oid -ObjectName $oname -Field $slot.Path -NegativeOneVariable $negativeOneVariable -NegativeOneItem $negativeOneItem)) {
                     if ($rank[$f.Severity] -ge $min) { $findings.Add($f) }
                 }
             }
@@ -600,24 +629,34 @@ function New-NeoIPCMetadataPackage {
     $config = Read-NeoIPCMetadataDirectoryPackage -Path $commonDir
     foreach ($t in $script:NeoIPCMetadataExcludedTypes) { if ($config.Contains($t)) { $config.Remove($t) } }
 
-    # userRole NAME -> real UID, from the directory config (for the authored user role assignments).
-    # A name lookup, matching case-insensitively by design (the literal stays, registered under the hygiene
-    # gate's name category); only the UID values are case-exact (typedEquals, BaseIdentifiableObject.java:547-548).
-    # Two directory roles whose names match ignoring case are refused at the build when their ids differ or either
-    # is blank: the folding lookup would otherwise answer for either role, the instance's case-sensitive name
-    # constraint letting the spellings coexist and an identically spelled second row fall at it on import.
-    $roleUid = @{}
-    $roleNameFirst = [System.Collections.Hashtable]::new([System.StringComparer]::OrdinalIgnoreCase)
+    # userRole CODE -> real UID, from the directory config (for the authored user role assignments), plus DHIS2's own
+    # first-start Superuser role, which the package does not define and which an authored user names by its code.
+    # Codes and UIDs are case-exact in DHIS2, so the map and the comparisons distinguish case. Two directory roles
+    # under one code are refused when their ids differ or either is blank, since an assignment naming the code could
+    # mean either; two under one name are refused the same way, since the instance's unique constraint on the role
+    # name, case-sensitive on PostgreSQL (UserRole.hbm.xml:18), would refuse the second only on import, mid-deployment.
+    $roleUid = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+    $roleUid['Superuser'] = $script:NeoIPCDhis2SuperuserRoleUid
+    $roleIdByName = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($r in @($config['userRoles'])) {
-        if ($r -is [System.Collections.IDictionary] -and $r['name']) {
+        if ($r -isnot [System.Collections.IDictionary]) { continue }
+        if ([string]$r['id'] -ceq $script:NeoIPCDhis2SuperuserRoleUid -or [string]$r['code'] -ceq 'Superuser') {
+            throw "The directory defines DHIS2's first-start Superuser role ('$($r['id'])'); the package leaves that role to DHIS2."
+        }
+        $rId = [string]$r['id']
+        if ($r['name']) {
             $rName = [string]$r['name']
-            $rId = [string]$r['id']
-            $seen = $roleNameFirst[$rName]
-            if ($null -ne $seen -and (([string]$seen.Id -cne $rId) -or -not $rId)) {
-                throw "Two user roles in the metadata directory are named '$($seen.Name)' and '$rName' (roles '$($seen.Id)' and '$rId'); the role assignment cannot tell them apart."
+            if ($roleIdByName.ContainsKey($rName) -and (([string]$roleIdByName[$rName] -cne $rId) -or -not $rId)) {
+                throw "Two user roles in the metadata directory are named '$rName' and '$rName' (roles '$($roleIdByName[$rName])' and '$rId'); DHIS2 refuses a second role of one name."
             }
-            if ($null -eq $seen) { $roleNameFirst[$rName] = [pscustomobject]@{ Id = $rId; Name = $rName } }
-            $roleUid[$rName] = $rId
+            $roleIdByName[$rName] = $rId
+        }
+        if ($r['code']) {
+            $rCode = [string]$r['code']
+            if ($roleUid.ContainsKey($rCode) -and (([string]$roleUid[$rCode] -cne $rId) -or -not $rId)) {
+                throw "Two user roles in the metadata directory carry the code '$rCode' (roles '$($roleUid[$rCode])' and '$rId'); the role assignment cannot tell them apart."
+            }
+            $roleUid[$rCode] = $rId
         }
     }
 

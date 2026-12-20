@@ -63,6 +63,7 @@ Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryAboutRow|pairs|shape
 Private/DHIS2Http.ps1|Get-NeoIPCDhis2StatusCode|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Delete|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Get|invokeParams|splat
+Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Patch|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Post|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Put|invokeParams|splat
 Private/InfectiousAgentReportingGroupValidation.ps1|(top-level)|script:NeoIPCReportingGroupPlaceKeys|handle
@@ -112,6 +113,7 @@ Private/MetadataAuthoring.ps1|Group-NeoIPCAuthoredAssignment|byUser|deferred
 Private/MetadataAuthoring.ps1|Set-NeoIPCGroupMembership|byCode|deferred
 Private/MetadataClosure.ps1|(top-level)|script:NeoIPCMetadataMembershipFields|typename
 Private/MetadataClosure.ps1|Get-NeoIPCMetadataClosure|pruned|typename
+Private/MetadataClosure.ps1|Get-NeoIPCMetadataScopedConfig|retired|typename
 Private/MetadataClosure.ps1|Merge-NeoIPCMetadataPackage|merged|typename
 Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|apiClass|handle
 Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|paths|path
@@ -218,7 +220,6 @@ Public/InfectiousAgents.ps1|Get-NeoIPCInfectiousAgentCodeSet|categories|handle
 Public/Metadata.ps1|Import-NeoIPCMetadata|postArgs|splat
 Public/Metadata.ps1|Import-NeoIPCMetadata|query|query
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|ougMembership|deferred
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|roleUid|name
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|ugMembership|deferred
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|userArgs|splat
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|withManifest|typename
@@ -295,6 +296,8 @@ Public/Tracker.ps1|Read-PatientInfo|given|shape
 Public/Tracker.ps1|Read-PatientInfo|patient|shape
 Public/Tracker.ps1|Read-PatientInfo|query|query
 Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
+Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|endpoint|splat
+Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
 '@ -split "`n" | Where-Object { $_ -and $_ -notmatch '^\s*#' }
         $script:Registry = @($script:Registry | ForEach-Object { $_.Trim() })
 

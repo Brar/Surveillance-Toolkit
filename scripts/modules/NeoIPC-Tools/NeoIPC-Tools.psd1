@@ -69,6 +69,8 @@
         'Clear-DHIS2PersonalAccessTokens'
         # UserInfo
         'Read-UserInfo'
+        # UserRoleMigration
+        'Update-NeoIPCUserRoleAssignment'
         # Tracker
         'Read-PatientInfo'
         'Read-EnrolmentInfo'
