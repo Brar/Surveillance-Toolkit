@@ -128,7 +128,10 @@ function ConvertFrom-NeoIPCAuthoredUserCsv {
 
     # Group the junction rows by username (one assignment per row, no in-cell arrays).
     function Group-NeoIPCAuthoredAssignment([string]$Path, [string]$ValueColumn) {
-        $byUser = @{}
+        # Ordinal: DHIS2's default username query applies a bare equality, no lower()
+        # (HibernateUserStore.java:437); merging two authored spellings would silently pick one
+        # row's assignments, so they stay in separate buckets here whatever the instance decides.
+        $byUser = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
         foreach ($a in (Import-Csv -LiteralPath $Path)) {
             $un = ([string]$a.username).Trim()
             $val = ([string]$a.$ValueColumn).Trim()
@@ -142,7 +145,10 @@ function ConvertFrom-NeoIPCAuthoredUserCsv {
     $ouByUser    = Group-NeoIPCAuthoredAssignment $OrgUnitAssignmentPath 'organisationUnit'
 
     $users = [System.Collections.Generic.List[System.Collections.Specialized.OrderedDictionary]]::new()
-    $seen = @{}
+    # Ordinal: the default username lookup applies a bare equality (HibernateUserStore.java:437),
+    # so two authored spellings differing only in case are two entries; only a spelling
+    # may collide with itself.
+    $seen = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($r in (Import-Csv -LiteralPath $UserPath)) {
         $username = ([string]$r.username).Trim()
         if ([string]::IsNullOrEmpty($username)) { throw "Authored user with empty username." }
@@ -266,9 +272,12 @@ function ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership {
         [string[]]$MembershipPath
     )
 
-    $idByCode = @{}
-    $membership = [ordered]@{}
-    $memberSet = @{}
+    # Ordinal: codes are DHIS2 object identity compared by SQL equality (getByCode), so a code that differs
+    # only in case names a different org unit or group, and the returned map's group codes go on to bind
+    # case-exactly in Set-NeoIPCGroupMembership.
+    $idByCode = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+    $membership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+    $memberSet = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
 
     foreach ($ou in $OrgUnit) {
         $code = [string]$ou['code']
@@ -282,7 +291,7 @@ function ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership {
         elseif ($code.EndsWith('_TEST', [System.StringComparison]::Ordinal)) {
             Add-NeoIPCMembershipEntry -Membership $membership -MemberSet $memberSet -GroupCode 'HOSPITAL' -Uid $uid
         }
-        if (([int]$ou['level']) -eq 2 -and $code -ne 'TEST_UNITS') {   # TEST_UNITS is a level-2 explore container, not a country
+        if (([int]$ou['level']) -eq 2 -and $code -cne 'TEST_UNITS') {   # TEST_UNITS is a level-2 explore container, not a country; codes compare exactly
             Add-NeoIPCMembershipEntry -Membership $membership -MemberSet $memberSet -GroupCode 'COUNTRY' -Uid $uid
         }
     }
@@ -327,14 +336,16 @@ function ConvertFrom-NeoIPCAuthoredUserGroupMembership {
     )
     if (-not (Test-Path -LiteralPath $MembershipPath)) { throw "Authored user-group membership file not found: '$MembershipPath'." }
 
-    $idByUsername = @{}
+    # Ordinal: usernames reach DHIS2 through the bare-equality query (HibernateUserStore.java:437).
+    $idByUsername = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($u in $User) {
         $un = [string]$u['username']
         if (-not [string]::IsNullOrEmpty($un)) { $idByUsername[$un] = [string]$u['id'] }
     }
 
-    $membership = [ordered]@{}
-    $memberSet = @{}
+    # Ordinal: the group codes of the returned map bind case-exactly downstream (as above).
+    $membership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+    $memberSet = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($row in (Import-Csv -LiteralPath $MembershipPath)) {
         $group = ([string]$row.userGroup).Trim()
         $username = ([string]$row.username).Trim()
@@ -373,7 +384,9 @@ function Set-NeoIPCGroupMembership {
         [Parameter(Mandatory)][System.Collections.IDictionary]$Membership,
         [Parameter(Mandatory)][ValidateSet('organisationUnits', 'users')][string]$MemberProperty
     )
-    $byCode = @{}
+    # Ordinal: two group objects whose codes differ only in case are two groups; a case-insensitive map
+    # here would bind a membership entry to whichever twin was read last.
+    $byCode = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($g in $Group) {
         if ($g -isnot [System.Collections.IDictionary]) { continue }   # tolerate a null/empty group collection (a missing type) — membership below then fails loud
         $code = [string]$g['code']

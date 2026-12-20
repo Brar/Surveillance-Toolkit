@@ -101,16 +101,7 @@ Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedMetadata|ontologyArgs|splat
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedMetadata|salvaged|shape
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedOptionMetadata|ontologyArgs|splat
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedOptionMetadata|splices|typename
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|idByCode|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|memberSet|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|membership|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserCsv|seen|deferred
 Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserCsv|u|shape
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|idByUsername|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|memberSet|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|membership|deferred
-Private/MetadataAuthoring.ps1|Group-NeoIPCAuthoredAssignment|byUser|deferred
-Private/MetadataAuthoring.ps1|Set-NeoIPCGroupMembership|byCode|deferred
 Private/MetadataClosure.ps1|(top-level)|script:NeoIPCMetadataMembershipFields|typename
 Private/MetadataClosure.ps1|Get-NeoIPCMetadataClosure|pruned|typename
 Private/MetadataClosure.ps1|Get-NeoIPCMetadataScopedConfig|retired|typename
@@ -219,8 +210,6 @@ Public/GenerationDiff.ps1|Compare-NeoIPCGeneratedMetadata|ontologyArgs|splat
 Public/InfectiousAgents.ps1|Get-NeoIPCInfectiousAgentCodeSet|categories|handle
 Public/Metadata.ps1|Import-NeoIPCMetadata|postArgs|splat
 Public/Metadata.ps1|Import-NeoIPCMetadata|query|query
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|ougMembership|deferred
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|ugMembership|deferred
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|userArgs|splat
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|withManifest|typename
 Public/Metadata.ps1|Read-NeoIPCMetadataDirectoryPackage|rows|shape

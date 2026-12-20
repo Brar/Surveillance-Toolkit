@@ -685,10 +685,12 @@ function New-NeoIPCMetadataPackage {
         $ougPaths = @(@((Join-Path $commonDir 'organisationUnitGroupMemberships.csv'), (Join-Path $variantDir 'organisationUnitGroupMemberships.csv')) | Where-Object { Test-Path -LiteralPath $_ })
         $ougMembership = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $orgUnits -MembershipPath $ougPaths
         $ugPath = Join-Path $variantDir 'userGroupMemberships.csv'
-        $ugMembership = if (Test-Path -LiteralPath $ugPath) { ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ugPath -User $users } else { [ordered]@{} }
+        # Ordinal empty fallbacks matching the compilers' maps: every membership map entering the assembly
+        # is keyed case-exactly, whether populated or empty.
+        $ugMembership = if (Test-Path -LiteralPath $ugPath) { ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ugPath -User $users } else { [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal) }
     }
     else {
-        $orgUnits = @(); $users = @(); $ougMembership = [ordered]@{}; $ugMembership = [ordered]@{}
+        $orgUnits = @(); $users = @(); $ougMembership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal); $ugMembership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     }
 
     $package = Join-NeoIPCMetadataPackage -Config $config -OrgUnit $orgUnits -User $users -OrgUnitGroupMembership $ougMembership -UserGroupMembership $ugMembership
