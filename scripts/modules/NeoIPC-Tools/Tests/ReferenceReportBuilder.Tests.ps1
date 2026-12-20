@@ -28,6 +28,43 @@ BeforeAll {
     # to the real one; the path is resolved here, before any run leads PATH with the stubs.
     $script:RealRscript = (Get-Command -Name Rscript -ErrorAction SilentlyContinue).Source
 
+    # A coloured child renders the builder's refusals in the preview error view: escape sequences
+    # and that view's own markers break phrases, and the view wraps at the child's width, which
+    # differs between platforms. The child therefore runs through a caller script that turns
+    # colour off and takes the error view back to NormalView, as the generated callers of
+    # InfectiousAgents.Tests.ps1 do; -File cannot give the builder those lines before its first
+    # error record. The caller replays the argument tokens through a script block, because an
+    # array splat would bind a parameter name as a positional value: a plain name or a name with
+    # a colon-bound $true or $false replays bare, a value replays single-quoted, and any other
+    # token beginning with a dash throws rather than risk a silent positional binding. Whatever
+    # exit code lands in the child's LASTEXITCODE goes on as the child's own — the builder's
+    # exit, or one a failing native command leaves behind; every native command the builder
+    # runs refuses a failing exit itself, so the tests read the builder's code. A run that
+    # neither exits nor throws decides by $?.
+    $script:BuilderCaller = Join-Path $TestDrive 'Invoke-BuilderChild.ps1'
+    $callerLines = @(
+        'param($Builder, $ArgumentsFile)'
+        '$PSStyle.OutputRendering = ''PlainText'''
+        '$ErrorView = ''NormalView'''
+        '$tokens = @((Get-Content -LiteralPath $ArgumentsFile -Raw | ConvertFrom-Json))'
+        '$parts = foreach ($token in $tokens) { if ("$token" -match ''^-[A-Za-z][A-Za-z0-9-]*(:\$(true|false))?$'') { $token } elseif ("$token" -match ''^-'') { throw "cannot replay builder argument: $token" } elseif ($null -eq $token) { "''''" } else { ("''" + ($token -replace "''", "''''") + "''") } }'
+        '$call = [scriptblock]::Create("& `$Builder $($parts -join '' '')")'
+        '& $call'
+        'if ($LASTEXITCODE) { exit $LASTEXITCODE }'
+        'if ($?) { exit 0 } else { exit 1 }'
+    )
+    [System.IO.File]::WriteAllText($script:BuilderCaller, (($callerLines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+
+    # What the child wrote, as one text: escape sequences are stripped, whitespace runs
+    # collapsed, and the lines joined, so a plain line break cannot split a phrase. The caller
+    # already asks the child for plain output, so this normally changes nothing; the preview
+    # error view's margin markers would survive this join, which is why the caller, not this
+    # normalizer, keeps that decoration out.
+    $script:ChildText = {
+        param($Lines)
+        ((@($Lines) -join ' ') -replace ([char]0x1B + '\[[0-9;]*[A-Za-z]'), '' -replace '\s+', ' ')
+    }
+
     # A child pwsh whose PATH leads with the stubs, run with -File; returns the child's exit code,
     # stdout, and stderr. The fake-* environment variables tell the stubs where to log and what to
     # answer with. The caller's PATH is restored in finally, as in-process environment assignments
@@ -54,7 +91,9 @@ BeforeAll {
             else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_DATASET', [NullString]::Value, 'Process') }
             if ($EditionMap) { ${env:NEOIPC_FAKE_RSCRIPT_EDITION_MAP} = $EditionMap }
             else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_EDITION_MAP', [NullString]::Value, 'Process') }
-            $stdout = & $PwshPath -NoProfile -NonInteractive -File $builderToRun @Arguments 2>&1
+            $argumentsFile = Join-Path $TestDrive ('builder-arguments-' + [guid]::NewGuid().ToString('N') + '.json')
+            [System.IO.File]::WriteAllText($argumentsFile, (@($Arguments) | ConvertTo-Json -Compress))
+            $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderCaller -Builder $builderToRun -ArgumentsFile $argumentsFile 2>&1
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
                 Lines = @($stdout | ForEach-Object { "$_" })
@@ -164,7 +203,7 @@ exit 0
         $result = & $InvokeBuilder $CallSiteStubsDir $quartoLog $rscriptLog $null `
             @('-EditionSet', '-Preset', 'conflict-file') $null $CallSiteBuilder
         $result.Exit | Should -Not -Be 0
-        $joined = (($result.Lines -join ' ') -replace '\s+', ' ')
+        $joined = & $ChildText $result.Lines
         $joined | Should -Match 'the preset carries -File'
         Test-Path -LiteralPath $rscriptLog | Should -BeFalse
         Test-Path -LiteralPath $quartoLog | Should -BeFalse
@@ -176,7 +215,7 @@ exit 0
         $result = & $InvokeBuilder $CallSiteStubsDir $quartoLog $rscriptLog $null `
             @('-EditionSet', '-Preset', 'conflict-edition') $null $CallSiteBuilder
         $result.Exit | Should -Not -Be 0
-        $joined = (($result.Lines -join ' ') -replace '\s+', ' ')
+        $joined = & $ChildText $result.Lines
         $joined | Should -Match 'the preset carries -Edition'
         $joined | Should -Not -Match 'the preset carries -File'
         Test-Path -LiteralPath $rscriptLog | Should -BeFalse
@@ -772,7 +811,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # The exit code alone would also follow a build that never got to
             # the floor at all, a parameter-binding failure included; only the
             # floor's own warning can be what stopped this build.
-            @($Result.Lines | Where-Object { $_ -match 'renders no Reference Report' }) |
+            @((& $ChildText $Result.Lines) | Where-Object { $_ -match 'renders no Reference Report' }) |
                 Should -Not -BeNullOrEmpty -Because 'the build ends on the overall floor warning, not on an earlier failure that merely exits non-zero'
         }
 
@@ -795,7 +834,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                 '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $Out, '-BirthWeightFrom', '500'
             ) $null
             $result.Exit | Should -Not -Be 0
-            @($result.Lines | Where-Object { $_ -match 'whole-range import' }) |
+            @((& $ChildText $result.Lines) | Where-Object { $_ -match 'whole-range import' }) |
                 Should -Not -BeNullOrEmpty -Because 'the refusal says why: the set calculates every edition from one whole-range import'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
@@ -807,7 +846,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                 '-DataFile', $Dataset5, '-EditionSet', '-OutputDir', $Out
             ) $null
             $result.Exit | Should -Not -Be 0
-            @($result.Lines | Where-Object { $_ -match 'renders one existing dataset' }) |
+            @((& $ChildText $result.Lines) | Where-Object { $_ -match 'renders one existing dataset' }) |
                 Should -Not -BeNullOrEmpty -Because 'the refusal says why: the set mode acquires the whole-range import itself'
             Test-Path -LiteralPath $QuartoLog | Should -BeFalse
         }
@@ -863,5 +902,15 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                 Should -Not -BeNullOrEmpty -Because 'the refusal says why: the child would read the value as one more option token, an edition specification no caller named'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse -Because 'the refusal ends the build before the child runs'
         }
+    }
+}
+
+Describe 'The harness child-text normalizer' {
+    # Every message assertion reads the child through this normalizer, so it takes one direct
+    # test: the phrase below is whole only while both the escape stripping and the joining work.
+    It 'keeps a phrase whole across an escape sequence and a line break' {
+        $esc = [char]0x1B
+        & $ChildText @('first the' + $esc + '[38;5;9m phrase', 'continues here') |
+            Should -Match 'the phrase continues'
     }
 }
