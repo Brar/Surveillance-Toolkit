@@ -111,6 +111,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- The Patient Data Report, its standalone generator, and the Validation Report
+  ask the import to return an enrolment a cancellation ended, so a cancelled
+  stay no longer drops out of the record as it silently did before: the
+  Article 15 copy a person requests carries their cancelled stays, and the
+  Validation Report's findings cover them too.
 
 ### Changed
 
