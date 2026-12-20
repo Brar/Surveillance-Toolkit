@@ -105,6 +105,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
   window holds although no counted procedure takes it (rule 72). A new problem detail explains the
   attribution by date once and then says what each warning asks the team to look at.
+- The reports say what a reference dataset leaves out. A withheld reference figure of the
+  Partner Report's tables prints as an em dash footnoted as withheld, and a withheld quartile
+  keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on
+  printing; a withheld reference row, column or table is said where it would have stood, and a
+  lacking table says that the reference dataset holds no such table. Where the reference data were
+  calculated under other rate definitions, a callout under the table says the two cannot be
+  compared there. The case-mix figures of birth weight and gestational age print the department's
+  own alone when the reference withholds them, holds no such figure, or is refused for them, and a
+  sentence under the figure names which of the three it is; caption, alt text, legend and the
+  interpretation callout speak of the figure that prints. The Partner Report's opening says the same
+  of its nosocomial comparison when the reference withholds the patient or the severe-infection
+  figures. The Reference Report's opening and the
+  note under its overview list name the counts its dataset withholds.
 - The Partner and Reference Report headers state the selected surveillance end dates, the range of
   surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
   shows what its caller selects and "All surveillance end dates" where its caller selects none; a
@@ -114,6 +127,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
+  chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
+  `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that
+  failed; the guard catches even a numeric `error` (evaluate's `stop_on_error`) that a chunk option sets and hides.
+  No chunk carries `#| error: true` or calls `knitr::opts_chunk$set(error = TRUE)`. Halting is Quarto's own
+  default (`execute.error: false`); the Partner Report and the Reference Report, which had set it to `true` in
+  their `_quarto.yml` and so typeset the failing chunk's error, set it to `false` explicitly now, so a failing
+  chunk there halts the render while its error is still evaluate's, before any hook formats it.
+- `common/load-neoipcr.R` no longer attaches neoipcr. The source branch loads it with
+  `pkgload::load_all(attach = FALSE, attach_testthat = FALSE)` in place of `devtools::load_all`, and the installed
+  branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
+  and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
+  call now finds no function and halts the render rather than silently running the package.
 - The report headers state the reporting period the build passed, its two
   dates joined by an en dash, beside the instant the import finished; a build
   that passed no period states none.
@@ -169,7 +195,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   datasets: the footnotes on rows flagged as resting on too few events now name the threshold
   those rows were tested against. Where the Partner Report calculates its department data
   beside a reference, it calculates it at the reference's stored threshold, which is the one
-  the benchmark's merged figures are flagged against.
+    the benchmark's merged figures are flagged against.
 - The surgery tables of both reports are rebuilt on neoipcr's two-measure
   surgery table: each procedure group's row, replacing the old categories,
   gives the share of patients with at least one surgical procedure of that
