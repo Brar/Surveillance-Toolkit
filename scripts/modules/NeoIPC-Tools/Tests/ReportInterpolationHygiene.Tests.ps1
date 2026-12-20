@@ -405,7 +405,7 @@ declared <- list(
     templates = paste0("outlier$composed$clause_", c(
       "concordant_high", "concordant_low", "concordant_high_pooled", "concordant_low_pooled",
       "discordant_high", "discordant_low", "discordant_high_pooled", "discordant_low_pooled",
-      "within_iqr", "no_quartiles"))),
+      "within_iqr", "no_quartiles", "reference_withheld", "reference_refused"))),
   "common/helpers.R in contributors_statement(): contributors_pooled_only_key(sR, entry)" = list(
     templates = paste0("contributors$pooledOnly", c("", "_departments_one"))),
   "common/helpers.R in contributors_statement(): contributors_pooled_patients_key(sR, entry)" = list(
