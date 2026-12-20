@@ -92,7 +92,7 @@ BeforeAll {
             if ($EditionMap) { ${env:NEOIPC_FAKE_RSCRIPT_EDITION_MAP} = $EditionMap }
             else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_EDITION_MAP', [NullString]::Value, 'Process') }
             $argumentsFile = Join-Path $TestDrive ('builder-arguments-' + [guid]::NewGuid().ToString('N') + '.json')
-            [System.IO.File]::WriteAllText($argumentsFile, (@($Arguments) | ConvertTo-Json -Compress))
+            [System.IO.File]::WriteAllText($argumentsFile, (@($Arguments) | ConvertTo-Json -Compress -Depth 100))
             $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderCaller -Builder $builderToRun -ArgumentsFile $argumentsFile 2>&1
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
