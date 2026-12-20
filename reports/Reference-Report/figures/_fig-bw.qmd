@@ -8,12 +8,12 @@ bw_scale_min <- reference_data$birth_weight_figure$scale$min
 bw_scale_max <- reference_data$birth_weight_figure$scale$max
 density_data <- reference_data$birth_weight_figure$density
 # The marks carry the record count, an older stored figure its frequency
-# table; the figure prints only from ten records, and the curve stands at the
-# height of a count per 50 g bin, so its area and a histogram of the same
-# records would have. Its stored points' spacing comes from the points
-# themselves, which a curve trimmed at both ends has left. The reference
-# figure has no bars to fall back on, so below the ten records a note takes
-# the figure's place.
+# table; the figure prints only from ten records, and the curve stands at
+# the height of a count per 50 g bin, while its area falls short of a
+# histogram of the same records by the mass outside the span it kept. Its
+# stored points' spacing comes from the points themselves, which a curve
+# trimmed at both ends has left. The reference figure has no bars to fall
+# back on, so below the ten records a note takes the figure's place.
 n_records <- figure_record_count(reference_data$birth_weight_figure)
 draw_marks <- n_records >= 10L
 draw_curve <- draw_marks && NROW(density_data) > 1L

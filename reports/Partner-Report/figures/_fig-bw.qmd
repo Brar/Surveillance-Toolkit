@@ -93,10 +93,12 @@ if (!marks$bars) {
       fill = "white",
       width = 50)
 
-  # A reference curve is stored only between its trim points, so it takes
-  # its height from the department's count per 50 g bin over the spacing of
-  # its own stored points — the same area as the department's bars, over
-  # whatever span it kept. Where no curve was stored, none is drawn.
+  # A reference curve is stored only between its trim points and at its true
+  # height, so scaling it by the department's count and a 50 g bin over the
+  # spacing of its own stored points stands each point at the count a 50 g
+  # bin would carry at that birth weight; its area falls short of the bars'
+  # by the mass outside the span it kept. Where no curve was stored, none is
+  # drawn.
   if (draw_ref_curve) {
     density_factor_ref <- own_n * 50 /
       ((max(density_data_ref$birth_weight) -

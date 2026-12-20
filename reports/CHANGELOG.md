@@ -120,11 +120,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   at the centres of the bins the engine rounds them to. A reference curve, which the engine
   stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
-  largest together at least a tenth of the largest one's part, now takes its
-  height from the department's count per bin over the spacing of
-  the curve's own stored points, so it keeps the area of the department's bars whatever span
-  it kept; a reference dataset that admits no such span renders with no reference curve at
-  all, and the alternative text and the caption then name only what is drawn, while the box
+  largest together at least a tenth of the largest one's part, now stands, point by point,
+  at the height a bin of the report's own count would carry, while its area covers only
+  the span it kept, short of the department's bars in the Partner Report and of a full
+  histogram in the Reference Report, by the share of the distribution outside that span;
+  a reference dataset that admits no such span renders with no reference curve at all,
+  and the alternative text and the caption then name only what is drawn, while the box
   plots still show both datasets. The Partner Report's gestational-age axis breaks follow
   the department's bars: the middles of the completed weeks in a dataset the engine stores
   now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth
