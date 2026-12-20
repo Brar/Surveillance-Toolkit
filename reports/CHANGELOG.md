@@ -133,6 +133,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
+  chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
+  `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that
+  failed; the guard catches even a numeric `error` (evaluate's `stop_on_error`) that a chunk option sets and hides.
+  No chunk carries `#| error: true` or calls `knitr::opts_chunk$set(error = TRUE)`. Halting is Quarto's own
+  default (`execute.error: false`); the Partner Report and the Reference Report, which had set it to `true` in
+  their `_quarto.yml` and so typeset the failing chunk's error, set it to `false` explicitly now, so a failing
+  chunk there halts the render while its error is still evaluate's, before any hook formats it.
+- `common/load-neoipcr.R` no longer attaches neoipcr. The source branch loads it with
+  `pkgload::load_all(attach = FALSE, attach_testthat = FALSE)` in place of `devtools::load_all`, and the installed
+  branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
+  and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
+  call now finds no function and halts the render rather than silently running the package.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
@@ -194,7 +207,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   datasets: the footnotes on rows flagged as resting on too few events now name the threshold
   those rows were tested against. Where the Partner Report calculates its department data
   beside a reference, it calculates it at the reference's stored threshold, which is the one
-  the benchmark's merged figures are flagged against.
+    the benchmark's merged figures are flagged against.
 - The surgery tables of both reports are rebuilt on neoipcr's two-measure
   surgery table: each procedure group's row, replacing the old categories,
   gives the share of patients with at least one surgical procedure of that
