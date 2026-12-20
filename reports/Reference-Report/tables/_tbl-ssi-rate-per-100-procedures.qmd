@@ -31,6 +31,16 @@ if (!is.null(tbl_data)) {
   }
   rows_data <- tbl_data[keep, , drop = FALSE]
 
+  # The pooled row of §13.10.2 item 3 prints the pooled groups' shared names
+  # beside its label, from the stored string.
+  pooled_spec <- if ("pooled_groups" %in% names(rows_data))
+    as.character(rows_data$pooled_groups)
+    else rep(NA_character_, nrow(rows_data))
+  pooled_members <- vapply(pooled_spec, function(spec)
+    if (is.na(spec)) NA_character_ else toString(as.character(
+      ssi_groups[trimws(strsplit(spec, ",", fixed = TRUE)[[1L]])])),
+    character(1L))
+
   # The row labels: the overall row's own, the depths' and the strata's by
   # their stored keys, the groups' under the shared §13.9.2 names. The five
   # names the build creates are all new beside the stored columns, so
@@ -46,6 +56,8 @@ if (!is.null(tbl_data)) {
           as.character(ssi_groups[as.character(.data$level)]),
         .data$row_kind == "stratum" ~
           as.character(ssi_strata[as.character(.data$level)]),
+        .data$row_kind == "pooled" ~ as.character(interpolate_translation(
+          ssi_s$pooled, members = pooled_members)),
         .data$row_kind == "remainder" ~ ssi_s$remainder),
       !!ssi_s$ssis := .data$n_ssi,
       !!ssi_s$procedures := .data$n_procedures,
@@ -58,9 +70,10 @@ if (!is.null(tbl_data)) {
   # The gamma interval, one text per row beside its rate. The SSI table
   # stores no open-side flags — the interval is the gamma interval of the
   # SSIs' effective count and stands closed — so both limits print as
-  # stored, the lower over its minimum of 0. Bounds a stored table lacks
-  # leave no text column, and the cells then stand with their bare
-  # figures, as the shared helpers give them
+  # stored, the lower over its minimum of 0; the stored quartiles are the
+  # Quartiles table's material and this table reads none of them. Bounds a
+  # stored table lacks leave no text column, and the cells then stand with
+  # their bare figures, as the shared helpers give them
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
   fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
@@ -151,8 +164,18 @@ if (!is.null(tbl_data)) {
 
   # The stored flag chooses the footnote, not the raw count: a flagged row
   # that prints a rate explains its own uncertainty; the empty rows of
-  # groups that held no procedure print no figure to footnote.
-  sparse_rows <- stored_flag(rows_data, "sparse_data") & rate_rows
+  # groups that held no procedure print no figure to footnote. A row that
+  # prints its rate without an interval stores none — its uncertainty stands
+  # unestimable, which is the note it carries, not the sparse note explaining
+  # an interval the reader would look for. A stored table that carries no
+  # interval bounds at all stands by the marker at the head of
+  # interval-flags.R and gets no such note, since nothing here tells an
+  # unestimable interval from a format that stored none.
+  no_interval_rows <- if (all(c("ci_lower", "ci_upper") %in% names(rows_data)))
+    rate_rows & (is.na(rows_data$ci_lower) | is.na(rows_data$ci_upper))
+    else rep(FALSE, nrow(rows_data))
+  sparse_rows <- stored_flag(rows_data, "sparse_data") & rate_rows &
+    !no_interval_rows
   if (any(sparse_rows)) {
     fn_text <- if (include_pooled_ci) {
       sR$sparse_data_footnote
@@ -165,6 +188,15 @@ if (!is.null(tbl_data)) {
           fn_text, threshold = sparse_threshold),
         locations = cells_body(
           columns = ssi_s$ssis, rows = sparse_rows),
+        placement = "right")
+  }
+  if (any(no_interval_rows)) {
+    gt_tbl <- gt_tbl |>
+      gt::tab_footnote(
+        footnote = if (include_pooled_ci) sR$no_interval_note
+                   else sR$no_interval_note_short,
+        locations = cells_body(
+          columns = sR$table_headers$rate, rows = no_interval_rows),
         placement = "right")
   }
 

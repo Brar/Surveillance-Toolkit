@@ -57,6 +57,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
   preset that leaves out the parts a report of a birth-weight class or gestational-age
   range does not print.
+- Both report builders take `SurgicalSiteInfectionRates` in `-EnableElements` and
+  `-DisableElements`, forcing the SSI rate table's visibility flag, and a new
+  `-IncludeSsiRateGroupsAndStrata` switch asks for the groups, strata and remainder rows
+  of that table. In `Build-ReferenceReport.ps1` the `Surgery` element covers both surgery
+  tables, so a build that turns the section off hides the rate table with the
+  procedure-rates table.
 - The three infectious-agent tables — the infections per detected infectious agent, the infection
   rate with resistant infectious agents, and the infectious-agent resistance rate — render the
   classification tables of the released infectious-agent list as neoipcr's engine returns them.
@@ -127,6 +133,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The report builders read their switches by the value bound to them, not by
+  their presence: an explicit `-Switch:$false` now turns the switch off rather
+  than reading as an omission, and the value the switch holds is what reaches
+  the render. The two patient-selection switches of `Generate-PartnerData.R`,
+  `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
+  `<true|false>` value and stand true when the flag is given alone.
 - The report headers state the reporting period the build passed, its two
   dates joined by an en dash, beside the instant the import finished; a build
   that passed no period states none.

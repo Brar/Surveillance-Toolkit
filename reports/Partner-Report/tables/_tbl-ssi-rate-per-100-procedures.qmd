@@ -30,6 +30,16 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   }
   rows_data <- tbl_data[keep, , drop = FALSE]
 
+  # The pooled row of §13.10.2 item 3 prints the pooled groups' shared names
+  # beside its label; the join hands the stored string over under its suffix.
+  pooled_spec <- if ("pooled_groups_ref" %in% names(rows_data))
+    as.character(rows_data$pooled_groups_ref)
+    else rep(NA_character_, nrow(rows_data))
+  pooled_members <- vapply(pooled_spec, function(spec)
+    if (is.na(spec)) NA_character_ else toString(as.character(
+      ssi_groups[trimws(strsplit(spec, ",", fixed = TRUE)[[1L]])])),
+    character(1L))
+
   # The five names the build creates are all new beside the stored columns,
   # so mutate(.keep = "none") leaves exactly them, in the order written.
   tbl <- rows_data |>
@@ -43,6 +53,8 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
           as.character(ssi_groups[as.character(.data$level)]),
         .data$row_kind == "stratum" ~
           as.character(ssi_strata[as.character(.data$level)]),
+        .data$row_kind == "pooled" ~ as.character(interpolate_translation(
+          ssi_s$pooled, members = pooled_members)),
         .data$row_kind == "remainder" ~ ssi_s$remainder),
       !!ssi_s$ssis := .data$n_ssi_own,
       !!ssi_s$procedures := .data$n_procedures_own,
@@ -52,7 +64,12 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # The reference's rate, where the join carries it. The column takes the
   # Rate heading of its own under its join name, like the other Partner
   # tables that stand a department figure and a pooled one under one label.
-  ssi_ref <- "pooled_ref" %in% names(rows_data)
+  # A join the stamps refused leaves every reference column NA: the table
+  # then stands own-only and the callout chunk below says why
+  # (NEOIPC-PERMANENT(dataset-format): see the marker on not_comparable_here
+  # in common/infectious-agent-rows.R).
+  ssi_ref <- "pooled_ref" %in% names(rows_data) &&
+    !not_comparable_here("ssi_rate_table", not_comparable_tables)
   if (ssi_ref)
     tbl <- tbl |> dplyr::mutate(pooled_ref = rows_data$pooled_ref)
 
@@ -60,9 +77,10 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   data_w <- (100 - cw$stub) / (if (ssi_ref) 5 else 4)
 
   # The intervals, one text per row beside each figure. The SSI table stores
-  # no open-side flags and no quartiles — the interval is the gamma interval
-  # of the SSIs' effective count and stands closed — so the shared helpers
-  # build the texts from the bounds as stored, over a minimum of 0
+  # no open-side flags — the interval is the gamma interval of the SSIs'
+  # effective count and stands closed; the join's reference-side quartiles
+  # stand in the stored columns this table reads nowhere — so the shared
+  # helpers build the texts from the bounds as stored, over a minimum of 0
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
   fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
@@ -219,8 +237,21 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
         placement = "right")
   }
   if (ssi_ref) {
+    # A reference row that prints its rate without an interval stores none:
+    # its uncertainty stands unestimable, which is the note it carries —
+    # not the sparse note, whose wording explains an interval the reader
+    # would look for. A stored table that carries no interval bounds at all
+    # stands by the marker at the head of interval-flags.R and gets no
+    # such note, since nothing here tells an unestimable interval from a
+    # format that stored none.
+    ref_figure <- !is.na(rows_data$pooled_ref)
+    ref_no_interval <- if (all(c("ci_lower_ref", "ci_upper_ref") %in%
+                               names(rows_data)))
+      ref_figure & (is.na(rows_data$ci_lower_ref) |
+                      is.na(rows_data$ci_upper_ref))
+      else rep(FALSE, nrow(rows_data))
     sparse_ref <- stored_flag(rows_data, "sparse_data_ref") &
-      !is.na(rows_data$pooled_ref)
+      ref_figure & !ref_no_interval
     if (any(sparse_ref)) {
       ref_fn_text <- interpolate_translation(
         if (include_pooled_ci) sR$sparse_data_footnote
@@ -231,6 +262,15 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
           footnote = ref_fn_text,
           locations = cells_body(
             columns = "pooled_ref", rows = sparse_ref),
+          placement = "right")
+    }
+    if (any(ref_no_interval)) {
+      gt_tbl <- gt_tbl |>
+        gt::tab_footnote(
+          footnote = if (include_pooled_ci) sR$no_interval_note
+                     else sR$no_interval_note_short,
+          locations = cells_body(
+            columns = "pooled_ref", rows = ref_no_interval),
           placement = "right")
     }
   }
@@ -253,5 +293,21 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   gt_tbl
 } else {
   no_data_table(sR$`tbl-ssi-rate-per-100-procedures`$no_data)
+}
+```
+
+```{r}
+#| output: asis
+#| label: not_comparable_ssi_rate
+# A reference computed under other rate definitions than the department's
+# cannot be compared with it here, so get_benchmark_data() refused the join:
+# the table above stands own-only. The same callout the other benchmarked
+# tables print, on this table's slot.
+# NEOIPC-PERMANENT(dataset-format): see the marker on not_comparable_here in
+# common/infectious-agent-rows.R.
+if (not_comparable_here("ssi_rate_table", not_comparable_tables)) {
+  cat("\n\n::: {.callout-warning}\n")
+  cat(sR$not_comparable_note, "\n")
+  cat(":::\n")
 }
 ```

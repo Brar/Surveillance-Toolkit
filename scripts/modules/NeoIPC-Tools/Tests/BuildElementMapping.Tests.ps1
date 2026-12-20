@@ -9,9 +9,10 @@
     Reads the element surface of scripts/Build-PartnerReport.ps1 and scripts/Build-ReferenceReport.ps1
     without running either: Get-Command supplies the parameter metadata with its ValidateSet members,
     and each script's own syntax tree supplies the $elementMapping from its body. The reference
-    builder's behaviour with these names is covered in ReferenceReportBuilder.Tests.ps1; this file
-    pins the same names and mapping on both builders, the partner builder included, which has no
-    builder harness. A second Describe reads each script's syntax tree for the switches' reading.
+    builder's behaviour with these names is covered in ReferenceReportBuilder.Tests.ps1, the
+    partner builder's in PartnerReportBuilder.Tests.ps1; this file pins the same names and
+    mapping on both builders. A second Describe reads each script's syntax tree for the
+    switches' reading.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/BuildElementMapping.Tests.ps1

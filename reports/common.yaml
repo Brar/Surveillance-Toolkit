@@ -1293,12 +1293,16 @@ tbl-ssi-rate-per-100-procedures:
     clean: "Clean"
     clean_with_implant: "Clean with an implant"
     clean_contaminated: "Clean-contaminated"
-    contaminated_dirty: "Contaminated or dirty"
+    contaminated_or_dirty: "Contaminated or dirty"
   # The row label of a group's procedures that stand in none of its strata,
   # a class I procedure not closed primarily and without a code of the group
   # opening a tract among them.
   remainder: "Remaining procedures"
   remainder_note: "Procedures in its group that stand in none of its strata."
+  # Translators: the placeholder {members} is replaced by the names of the
+  # groups pooled into the row of §13.10.2 item 3, already translated and
+  # separated by commas; keep it as written.
+  pooled: "Pooled: {members}"
   ssis: "SSIs"
   procedures: "Procedures"
   present: "SSIs present at surgery"
