@@ -202,6 +202,24 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
       )
   }
 
+  # The reference dataset took part in the benchmark but was stored before
+  # this table existed: the join only ever carries a side's slot when that
+  # dataset holds it (R/calc-api.R:1269-1280 and :2303-2306 at the engine's
+  # commit), and the note beneath the table names the absence — the
+  # edition's reason where the dataset records a birth-weight or
+  # gestational-age range in its stored options and the bare absence
+  # otherwise, as the other benchmarked Partner tables do. The refused join
+  # keeps its reference
+  # columns and speaks in its own callout below, so it stands unnoted
+  # here, and a benchmark holding no reference dataset says nothing.
+  if (!ssi_ref && "ref" %in% benchmark_data$dataset_names &&
+      !not_comparable_here("ssi_rate_table", not_comparable_tables))
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note =
+        if (reference_records_range_bound(benchmark_data, "ref"))
+          sR$reference_lacking_table_note else
+          sR$reference_lacking_dataset_note)
+
   gt_tbl <- gt_tbl |>
     cols_hide(columns = tidyselect::any_of(c("own_ci_text", "ref_ci_text"))) |>
     tab_style(
@@ -276,13 +294,24 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
     # would look for. A stored table that carries no interval bounds at all
     # stands by the marker at the head of interval-flags.R and gets no
     # such note, since nothing here tells an unestimable interval from a
-    # format that stored none.
+    # format that stored none. A bound the withheld index names is absent
+    # because the reference withholds it, not because the interval cannot
+    # be estimated; the withheld readings below note that cell instead.
     ref_figure <- !is.na(rows_data$pooled_ref)
-    ref_no_interval <- if (all(c("ci_lower_ref", "ci_upper_ref") %in%
-                               names(rows_data)))
-      ref_figure & (is.na(rows_data$ci_lower_ref) |
-                      is.na(rows_data$ci_upper_ref))
-      else rep(FALSE, nrow(rows_data))
+    ref_no_interval <-
+      if (all(c("ci_lower_ref", "ci_upper_ref") %in% names(rows_data))) {
+        ref_bound_withheld <- withheld_reference_measure(
+            benchmark_data$withheld, "ssi_rate_table", "ci_lower",
+            ssi_key_values, dataset_name = "ref") |
+          withheld_reference_measure(
+            benchmark_data$withheld, "ssi_rate_table", "ci_upper",
+            ssi_key_values, dataset_name = "ref")
+        ref_figure & (is.na(rows_data$ci_lower_ref) |
+                        is.na(rows_data$ci_upper_ref)) &
+          !ref_bound_withheld
+      } else {
+        rep(FALSE, nrow(rows_data))
+      }
     sparse_ref <- stored_flag(rows_data, "sparse_data_ref") &
       ref_figure & !ref_no_interval
     if (any(sparse_ref)) {

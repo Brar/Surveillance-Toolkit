@@ -77,9 +77,14 @@ if (!is.null(tbl_data)) {
   ssi_withheld_rows <- withheld_reference_rows(
     reference_data, "ssi_rate_table", ssi_key_values)
   # Whole columns the same index withholds by marks over no row: such a
-  # mark blanks the rate in every printed row. The parts are the measures
-  # of the dataset's own slot table.
-  ssi_parts <- c("pooled", "ci_lower", "ci_upper")
+  # mark blanks that measure in every printed row. The parts are the
+  # measures of the dataset's own slot table: the rate and its bounds,
+  # which `withhold_cells()` takes with the three counts the table prints
+  # beside the rate — a withholdable part is any numeric column that is
+  # not the row's key (R/calc-api.R:1767-1778 at the neoipcr commit the
+  # SSI fixtures' header names).
+  ssi_parts <- c("n_ssi", "n_procedures", "pooled", "ci_lower",
+                 "ci_upper", "n_present_at_surgery")
   ssi_withheld_columns <- withheld_reference_columns(
     reference_data, "ssi_rate_table", ssi_parts)
   # A mark of a part the current configuration does not print withholds a
@@ -87,6 +92,17 @@ if (!is.null(tbl_data)) {
   # the parts whose columns the table now carries.
   ssi_parts_keep <- withheld_printed_parts(
     ssi_parts, rows_data, suffix = "", pooled_ci = include_pooled_ci)
+  # The parts by the column that prints them: the bounds merge into the
+  # rate's cell and stand with it under the Rate column, each count in
+  # its own. The column and cell readings below answer one column at a
+  # time, so a mark of one measure never notes another's column.
+  ssi_measure_groups <- stats::setNames(list(
+    "n_ssi",
+    "n_procedures",
+    c("pooled", "ci_lower", "ci_upper"),
+    "n_present_at_surgery"),
+    c(ssi_s$ssis, ssi_s$procedures, sR$table_headers$rate,
+      ssi_s$present))
 
   cw <- compute_col_widths(rows_data, stub_min = 30)
   data_w <- (100 - cw$stub) / 4
@@ -195,9 +211,20 @@ if (!is.null(tbl_data)) {
   # interval bounds at all stands by the marker at the head of
   # interval-flags.R and gets no such note, since nothing here tells an
   # unestimable interval from a format that stored none.
-  no_interval_rows <- if (all(c("ci_lower", "ci_upper") %in% names(rows_data)))
-    rate_rows & (is.na(rows_data$ci_lower) | is.na(rows_data$ci_upper))
-    else rep(FALSE, nrow(rows_data))
+  # A bound the withheld index names is absent because this report
+  # withholds it, not because the interval cannot be estimated; the row
+  # is unestimable only where the bounds are absent of their own.
+  no_interval_rows <-
+    if (all(c("ci_lower", "ci_upper") %in% names(rows_data))) {
+      bound_withheld <- withheld_reference_measure(
+          reference_data, "ssi_rate_table", "ci_lower", ssi_key_values) |
+        withheld_reference_measure(
+          reference_data, "ssi_rate_table", "ci_upper", ssi_key_values)
+      rate_rows & (is.na(rows_data$ci_lower) | is.na(rows_data$ci_upper)) &
+        !bound_withheld
+    } else {
+      rep(FALSE, nrow(rows_data))
+    }
   sparse_rows <- stored_flag(rows_data, "sparse_data") & rate_rows &
     !no_interval_rows
   if (any(sparse_rows)) {
@@ -235,48 +262,59 @@ if (!is.null(tbl_data)) {
         placement = "right")
   }
 
-  # A withheld row stands noted on its blanked figures; a whole withheld
-  # rate column stands noted at its label, the way the withheld row stands
-  # noted on its figures; and a mark of one measure on one row blanks
-  # exactly that figure, which neither the row nor the column reading
-  # answers — its cell stands noted, except where the standing row or
-  # column note already speaks for it.
+  # A withheld row stands noted on every figure it blanks: the engine
+  # blanks the row's counts together with its rate (R/calc-api.R:3129-
+  # 3135 at the neoipcr commit the SSI fixtures' header names), as its
+  # Partner siblings note the pooled rate and the quartiles together; a
+  # whole withheld measure stands noted at its column's label, the way the
+  # withheld row stands noted on its figures; and a mark of one measure on
+  # one row blanks exactly that figure, which neither the row nor the
+  # column reading answers — its cell stands noted in its own column,
+  # except where the standing row or column note already speaks for it.
   if (any(ssi_withheld_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
         footnote = sR$withheld_row_note,
         locations = cells_body(
-          columns = tidyselect::all_of(sR$table_headers$rate),
+          columns = tidyselect::all_of(names(ssi_measure_groups)),
           rows = ssi_withheld_rows),
         placement = "right")
   }
-  ssi_withheld_column <- if (any(ssi_withheld_columns & ssi_parts_keep))
-    sR$table_headers$rate else character(0)
-  ssi_withheld_column <-
-    ssi_withheld_column[ssi_withheld_column %in% names(gt_tbl$`_data`)]
-  if (length(ssi_withheld_column) > 0L)
+  ssi_withheld_labels <- character(0)
+  for (ssi_column in names(ssi_measure_groups)) {
+    group_parts <- ssi_measure_groups[[ssi_column]]
+    group_parts <- group_parts[ssi_parts_keep[group_parts]]
+    if (length(group_parts) > 0L && any(ssi_withheld_columns[group_parts]))
+      ssi_withheld_labels <- c(ssi_withheld_labels, ssi_column)
+  }
+  ssi_withheld_labels <-
+    ssi_withheld_labels[ssi_withheld_labels %in% names(gt_tbl$`_data`)]
+  if (length(ssi_withheld_labels) > 0L)
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
         footnote = sR$withheld_column_note,
         locations = cells_column_labels(
-          columns = tidyselect::all_of(ssi_withheld_column)),
+          columns = tidyselect::all_of(ssi_withheld_labels)),
         placement = "right")
-  ssi_printed_parts <- ssi_parts[ssi_parts_keep[ssi_parts]]
-  if (length(ssi_printed_parts) > 0L &&
-      !any(ssi_withheld_columns[ssi_printed_parts])) {
-    ssi_measure_rows <- Reduce(`|`, lapply(
-      ssi_printed_parts, function(part) {
+  for (ssi_column in names(ssi_measure_groups)) {
+    group_parts <- ssi_measure_groups[[ssi_column]]
+    group_parts <- group_parts[ssi_parts_keep[group_parts]]
+    if (!ssi_column %in% names(gt_tbl$`_data`) ||
+        length(group_parts) == 0L ||
+        any(ssi_withheld_columns[group_parts])) next
+    group_measure_rows <- Reduce(`|`, lapply(
+      group_parts, function(part) {
         withheld_reference_measure(
           reference_data, "ssi_rate_table", part, ssi_key_values)
       }))
-    ssi_measure_rows <- ssi_measure_rows & !ssi_withheld_rows
-    if (any(ssi_measure_rows)) {
+    group_measure_rows <- group_measure_rows & !ssi_withheld_rows
+    if (any(group_measure_rows)) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
           footnote = sR$withheld_cell_note,
           locations = cells_body(
-            columns = tidyselect::all_of(sR$table_headers$rate),
-            rows = ssi_measure_rows),
+            columns = tidyselect::all_of(ssi_column),
+            rows = group_measure_rows),
           placement = "right")
     }
   }
