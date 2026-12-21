@@ -362,6 +362,37 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'The data steps skip a whitespace-only parameter value' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-whitespace'
+            # A value of spaces is a caller's silence, not a file name: the data step hands
+            # each -P parameter to the R script as --<key> <value>, and R's own truthiness
+            # reads '   ' as a value present, which would switch on a feature the caller
+            # never asked for.
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-OutputDir', $Out,
+                '-ReportingPeriodFrom', '2024-01-01', '-ReportingPeriodTo', '2026-10-31',
+                '-ValidationExceptionFile', '   '
+            )
+        }
+
+        It 'gives the R data step no validationExceptionFile argument' {
+            Test-Path -LiteralPath $RscriptLog | Should -BeTrue
+            $lines = Get-Content -LiteralPath $RscriptLog
+            @($lines | Where-Object { $_ -ceq '--validationExceptionFile' }) | Should -BeNullOrEmpty -Because 'a whitespace-only value must not reach the R script, where R would read it as a named exception file'
+        }
+
+        It 'gives the render no validationExceptionFile pair' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -clike 'validationExceptionFile:*' }) | Should -BeNullOrEmpty
+        }
+
+        It 'still renders' {
+            $Result.Exit | Should -Be 0
+        }
+    }
+
     Context 'An online build of fewer than five departments stops before rendering' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue

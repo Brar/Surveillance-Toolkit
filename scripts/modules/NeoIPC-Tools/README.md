@@ -831,7 +831,8 @@ $step = $step | Complete-NeoIPCBuildStep -Result $renderResult
 # Convert a hashtable to -P key:value pairs for quarto render. Strings are
 # quoted as single-quoted YAML scalars, so a value with a colon, a hash sign, or
 # a leading space reaches the render as the text given; booleans and numbers go
-# plain, so they arrive as a boolean and a number rather than as text.
+# plain, so they arrive as a boolean and a number rather than as text. A value
+# that is null, empty, or only whitespace is skipped: no pair is emitted for it.
 $pairs = Build-QmdParamPairs -Values @{
     unitCodes = 'NEO_DE_01'
     reportingPeriodFrom = '2025-01-01'

@@ -107,6 +107,10 @@ Describe 'Format-QmdParamValue' {
         { Format-QmdParamValue -Value ('first' + [string][char]0x2028 + 'second') } | Should -Throw
         { Format-QmdParamValue -Value ('first' + [string][char]0x2029 + 'second') } | Should -Throw
         { Format-QmdParamValue -Value ('first' + [string][char]0x07 + 'second') } | Should -Throw
+        # The range ends are sampled as well as the interior: 0x08 closes the block that ends
+        # before the tab, and 0x1F closes the block that ends below the space.
+        { Format-QmdParamValue -Value ('first' + [string][char]0x08 + 'second') } | Should -Throw
+        { Format-QmdParamValue -Value ('first' + [string][char]0x1F + 'second') } | Should -Throw
         { Format-QmdParamValue -Value ('first' + [string][char]0x0B + 'second') } | Should -Throw
         { Format-QmdParamValue -Value ('first' + [string][char]0x1B + 'second') } | Should -Throw
         { Format-QmdParamValue -Value ('first' + [string][char]0x00 + 'second') } | Should -Throw
@@ -244,12 +248,31 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         # carries exactly the parameter bound to its key, declared in that key's pinned type
         # and assigned nowhere else in the file. A wholly constant pair text is a literal the
         # sweep does not read; it carries no run-time data, and at
-        # a '-P' site the allow-list below is what admits it. A command name the guard cannot
-        # resolve, a path or name built at run time, a string evaluation, and reflection are
-        # beyond refusal and trace alike — none is used in the wrappers — and the file-wide
-        # sweep of expandable strings catches hand-built pair text for every key of the
-        # lower camel case class the guard's rules use; a pair whose key lies outside that
-        # class, beside a '-P' flag assembled at run time, is beyond its reach.
+        # a '-P' site the allow-list below is what admits it. The sweep itself reads one
+        # form: pair text that stands interpolated. Text built by -f, [string]::Format(),
+        # -join, or + is not interpolated — at a '-P' site such a value is refused as no
+        # statically visible string, and away from one the sweep does not reach it. The
+        # read stops where a fact stops standing as text: a command name it cannot resolve,
+        # a path or name built at run time, and a string evaluation are beyond refusal and
+        # trace alike. Seven write routes stay open the same way, each recorded by an
+        # accepting probe in the last Context of this Describe: 1 a write to the Function
+        # or Alias drive by variable syntax (${function:Format-QmdParamValue} = …,
+        # ${alias:Format-QmdParamValue} = …), which shadows a helper without standing as a
+        # definition, and a call of a variable-writing command through ${function:…} and
+        # the call operator, 2 a write through the explicit Variable provider
+        # ($variable:pair = …), 3 a typed assignment ([string]$pair = …), 4 a writer no
+        # name rule covers (Tee-Object -Variable, a member write through
+        # (Get-Variable pair).Value or a [ref], the session-state variable API), 5 an item
+        # command on a path the drive test does not read — one carrying no drive, or one
+        # spelled with the qualified provider name
+        # (Microsoft.PowerShell.Core\Variable::pair), 6 pair text or flag assembled for a
+        # '-P' site at run time, and 7 a pair text a later write replaces — an element
+        # write or a -replace over an argument array already holding readable pairs. None
+        # is used in the wrappers;
+        # the Describe 'the wrappers ship every -P string value quoted' runs each wrapper
+        # for real and holds the property there stands:
+        # every -P string value a wrapper ships arrives quoted at the render boundary, by
+        # whatever route produced it.
         $script:TypedSites = @{
             # The Partner Certificate prints the years and the count; the Quarto document receives
             # them as numbers (Build-PartnerCertificate.ps1 declares [int]) and the report stores
@@ -344,9 +367,11 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         # under a scope prefix must not evade the trace. The scope flags decide: [string]
         # VariablePath keeps the prefix ('script:pair'), so does UserPath, and UnqualifiedPath
         # is empty for every path on this parser (PowerShell 7.7.1). Global, Script, Local, and
-        # Private are the prefixes PowerShell binds to variable scopes; a provider name
-        # ($env:pair) names a different variable and keeps its full text, which no bare name
-        # equals.
+        # Private are the prefixes PowerShell binds to variable scopes; a provider name keeps
+        # its full text, which no bare name equals — env:pair is a different variable, but
+        # $variable:pair is the very variable a bare name reads, and its prefixed text never
+        # equals the traced name: a write through it is beyond the trace, one of the
+        # write routes the file's documentation names.
         $script:VariableTraceName = {
             param($Path)
             if ($Path.IsGlobal -or $Path.IsScript -or $Path.IsLocal -or $Path.IsPrivate) {
@@ -357,7 +382,9 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         }
 
         # The commands that write a variable by name, the item commands, and the commands that
-        # define aliases. A call of any of them fails the file outright (the item commands only
+        # define aliases. A call of any of them under a command name the read resolves fails
+        # the file outright — under route 1 of the file's documentation the name no longer
+        # stands as one, and the last Context records that acceptance (the item commands only
         # when a path reads as the variable, alias, or function drive — those drives hold the
         # variables and the commands a later call resolves; the wrappers create and delete
         # files through them; the alias-defining commands for
@@ -563,14 +590,16 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         # Trace the variable at a '-P' site that passes the pair as a bare variable: every write
         # to the name in the file must carry the helper pair. Plain assignments and tuple
         # assignments are collected, compound ones refused; a foreach loop binding the name is
-        # refused outright. Variable-writing commands are not modelled as writers here: any
-        # call of one fails the file in ReadQuartoParamViolations before this trace runs. A
-        # write the static read cannot see (a string evaluation, reflection) is beyond its
-        # reach — a common parameter that writes a variable is refused before the trace
-        # runs — and the file-wide sweep of expandable strings catches hand-built pair
-        # text for every key of the lower camel case class these rules use; a pair whose
-        # key lies outside that class, beside a '-P' flag assembled at run time, is not
-        # caught.
+        # refused outright. Variable-writing commands are not modelled as writers here: a
+        # call of one under a command name the read resolves fails the file in
+        # ReadQuartoParamViolations before this trace runs; under route 1 of the file's
+        # documentation the name no longer stands as one, and the last Context records
+        # that acceptance. A write the static read cannot see (a string evaluation,
+        # reflection, or a write through routes 1 to 5) is beyond its reach — a common
+        # parameter that writes a variable is refused before the trace runs — and the sweep of
+        # expandable strings catches interpolated pair text of the lower camel case class
+        # these rules use; uninterpolated pair text, and a pair beside a '-P' flag assembled
+        # at run time, is not caught.
         $script:TracePairVariable = {
             param($Node, $Ast)
             $name = & $script:VariableTraceName $Node.VariablePath
@@ -707,8 +736,9 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
             # hold the variables and the commands a later call resolves, so writing one
             # rebinds a name the wrapper reads; the wrappers create and delete
             # files through them. A path the guard cannot read (a variable, a subexpression)
-            # stays beyond the refusal, with the pair-text sweep the standing defence behind
-            # it; a command name the guard cannot resolve is beyond it too.
+            # stays beyond the refusal; the sweep of interpolated pair text is a partial
+            # standing defence behind it, and uninterpolated text left to the render-boundary
+            # Describe; a command name the guard cannot resolve is beyond it too.
             foreach ($call in $Ast.FindAll({ param($x)
                 $x -is [System.Management.Automation.Language.CommandAst]
             }, $true)) {
@@ -737,13 +767,13 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
                 for ($i = 1; $i -lt $elements.Count; $i++) {
                     $element = $elements[$i]
                     if ($element -is [System.Management.Automation.Language.CommandParameterAst]) {
-                        # -Path and -LiteralPath take the path; every dash parameter
-                        # beginning with the same letters is read as one too, so neither a
-                        # unique-prefix spelling nor a switch stealing the next element can
-                        # hide the drive behind an unread parameter.
+                        # The test takes any parameter whose name begins with p or l —
+                        # -Path, -LiteralPath, and every unique-prefix and colon-bound
+                        # spelling alike, -Provider: among them. A parameter whose name
+                        # begins otherwise is skipped here; a path standing after it is
+                        # still read as a positional candidate by the branch below.
                         if ($element.ParameterName -imatch '^(p|l)') {
                             $supplied = $element.Argument
-                            if ($null -eq $supplied -and $i + 1 -lt $elements.Count) { $supplied = $elements[$i + 1] }
                             if ($supplied -is [System.Management.Automation.Language.StringConstantExpressionAst] -or
                                 $supplied -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
                                 $pathCandidates += $supplied
@@ -1495,6 +1525,22 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
             Writes = 'item command ''Set-Item'' on the variable, alias, or function drive'
         }
         @{
+            Name = 'Set-Item with a colon-bound unique-prefix path parameter'
+            Code = 'param([string]$Value)' + "`n" +
+                '$pair = "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $Value)"' + "`n" +
+                'Set-Item -Pa:variable:pair 7' + "`n" +
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            Writes = 'item command ''Set-Item'' on the variable, alias, or function drive'
+        }
+        @{
+            Name = 'Remove-Item with a colon-bound unique-prefix LiteralPath parameter'
+            Code = 'param([string]$Value)' + "`n" +
+                '$pair = "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $Value)"' + "`n" +
+                'Remove-Item -LiteralP:variable:pair' + "`n" +
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            Writes = 'item command ''Remove-Item'' on the variable, alias, or function drive'
+        }
+        @{
             Name = 'Set-Alias mints a name the guard cannot resolve'
             Code = 'param([string]$Value)' + "`n" +
                 '$pair = "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $Value)"' + "`n" +
@@ -1941,6 +1987,244 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
         & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
     }
+
+    Context 'the write routes the static read leaves open, recorded' {
+        # These acceptances record the boundary the guard's documentation names: each route
+        # writes a traced name or carries pair text in a form the parse-level read does not
+        # reach. They pass today and are meant to fail the day the guard does read such a
+        # form, when the documentation here must be updated with it. The property at the
+        # render boundary — what the wrappers actually ship — stands in the Describe
+        # 'the wrappers ship every -P string value quoted'.
+        It 'accepts a variable-writing command called through ${function:} and the call operator' {
+            # Refusal 1 reads the command name where it is a string constant; a call through
+            # the operator with a ${function:…} name carries a variable element instead,
+            # which no refusal or trace visits. (The bare ${function:…} spelling of a command
+            # call does not parse at all — the operator is the route.)
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '& ${function:Set-Variable} -Name pair -Value ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-brace-writer.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a helper shadow written to the Function drive by variable syntax' {
+            # ${function:Format-QmdParamValue} = … is an assignment whose target is a
+            # variable path on the Function drive, not a function definition: the shadow
+            # refusal reads definitions, and no name rule reads an assignment to a drive
+            # path. At run time it stands in for the helper in every later call, and the
+            # ${alias:…} spelling of the same write works the same way.
+            $code = @(
+                'param([string]$Url)'
+                '${function:Format-QmdParamValue} = { param($Name, $Value) $Value }'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-function-drive-write.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a write through the explicit Variable provider' {
+            # $variable:pair names the same variable the bare trace reads, but the guard
+            # compares the prefixed text, which no bare name equals: the write meets neither
+            # the refusal nor the trace.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$variable:pair = ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-provider-write.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a typed assignment to a traced name' {
+            # The trace collects writes whose target is a bare variable; a [string]-typed
+            # target reads as a conversion around one, so the write is not collected and the
+            # site stays accepted even though the value never went through the helper.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '[string]$pair = ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-typed-write.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts Tee-Object -Variable minting a traced name' {
+            # -Variable is Tee-Object's own parameter, not a common one, and Tee-Object
+            # stands nowhere in the writer list: the write is refused by no name rule.
+            $code = @(
+                'param([string]$Url, [string[]]$Names)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$Names | Tee-Object -Variable pair'
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-tee.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a write through the variable object''s Value' {
+            # (Get-Variable pair).Value is a member assignment, no variable target, and
+            # Get-Variable is no writer by name: the trace and the refusals both pass it.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '(Get-Variable pair).Value = ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-variable-value.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a write through a [ref] of a traced name' {
+            # $r.Value = … assigns a member of the holder, not the traced name; the [ref]
+            # conversion itself is a read.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$r = [ref]$pair'
+                '$r.Value = ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-ref.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts a write through the session-state variable API' {
+            # A method call on the runspace's variable table writes by a runtime string; the
+            # guard models calls of names, not method invocations.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$ExecutionContext.SessionState.PSVariable.Set(''pair'', ''dhis2PublicBaseUrl:x'')'
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-psvariable.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts an item command whose path is relative to the variable drive' {
+            # The refusal matches a path that reads as the variable, alias, or function drive;
+            # .\pair carries no drive and writes one only where the working directory is that
+            # drive — the refusal cannot read a working directory.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                'Set-Item -Path ''.\pair'' -Value ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-relative-item.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts an item command whose path carries the qualified provider name' {
+            # The refusal's drive test reads the head of the path; the fully qualified
+            # provider name stands before it, so the path reads as no drive at all and the
+            # write to the traced name passes.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                'Set-Item ''Microsoft.PowerShell.Core\Variable::pair'' ''dhis2PublicBaseUrl:x'''
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-qualified-drive-item.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts pair text handed to -P by a write to an argument array element' {
+            # The array is built with the traced pair, then element three — the '-P'
+            # value slot — is replaced with a constant the sweep never reads. The trace
+            # follows the pair variable, not the array, so the read cannot reach the
+            # replacement.
+            $code = @(
+                'param([string]$Url)'
+                '$pair = "dhis2PublicBaseUrl:$(Format-QmdParamValue -Name dhis2PublicBaseUrl -Value $Url)"'
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+                '$quartoArgs[3] = ''dhis2PublicBaseUrl:x'''
+                '& quarto @quartoArgs'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-array-element-write.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+
+        It 'accepts pair text assembled for a -P flag assembled at run time' {
+            # -P never stands as a constant, the flag and the text are joined into the array
+            # at run time, and the text is built by -f rather than interpolated: nothing in
+            # the static read has a shape to visit here.
+            $code = @(
+                'param([string]$Url)'
+                '$flag = ''-'' + ''P'''
+                '$text = ''dhis2PublicBaseUrl:{0}'' -f $Url'
+                '$quartoArgs = @(''render'', ''x.qmd'') + @($flag, $text)'
+            ) -join "`n"
+            $path = Join-Path $TestDrive 'probe-open-runtime-flag.ps1'
+            [System.IO.File]::WriteAllText($path, $code + "`n")
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors)
+            $errors | Should -BeNullOrEmpty -Because 'the probe must parse'
+            & $script:ReadQuartoParamViolations $path $ast | Should -BeNullOrEmpty
+        }
+    }
 }
 
 Describe 'the Partner Report hands its Boolean toggles to Quarto as plain YAML booleans' {
@@ -1995,7 +2279,201 @@ Describe 'the Partner Report hands its Boolean toggles to Quarto as plain YAML b
         # pair keys; the read-backs above already type the value spellings.
         Should -Invoke quarto -Times 1 -Exactly -ParameterFilter {
             @($Arguments | Where-Object { $_ -clike 'includeTestData:*' }).Count -eq 1 -and
-            @($Arguments | Where-Object { $_ -clike 'includeIntroductionTexts:*' }).Count -eq 1
+            @($Arguments | Where-Object { $_ -clike 'includeTestData:*' -or $_ -clike 'includeIntroductionTexts:*' }).Count -eq 2
         } -Because 'both toggles belong to the one render call the wrapper makes'
+    }
+}
+
+Describe 'the wrappers ship every -P string value quoted' {
+    # The property on the paths the wrappers run: each string value reaches the render as a
+    # single-quoted YAML scalar, so its text survives the reader whatever it carries — a ": "
+    # the reader would make a mapping, a " #" it would cut as a comment, a number-like word it
+    # would type as a number. The static guard in the Describe 'the report wrappers pass
+    # every -P pair typed or through the helper' reads the wrappers' source and is refused
+    # or blind to each route that rebinds a name (see its documentation); this Describe holds
+    # the property at the render boundary instead: it runs each wrapper for real against a
+    # logging stand-in for quarto — the pattern of that Describe's Boolean-toggles case and
+    # of ReferenceReportBuilder.Tests.ps1 — and asserts every -P pair the build produced
+    # is either a well-formed single-quoted scalar or reads back as a type that needs no
+    # quoting: a boolean, a number, or a rules flow sequence of numbers. A wrapper that
+    # stopped quoting a string, on any route, goes red
+    # here even where the static read stays green.
+    BeforeAll {
+        # The stand-in logs into the global list itself: Invoke-QuartoRender calls quarto
+        # from the module's scope, where a Pester mock of the test does not reach; the global
+        # function is the one command both the module's call and a wrapper's inline call bind
+        # to (the inline caller binds the BeforeEach mock when it is active, which logs into
+        # the same list).
+        function global:quarto {
+            param([Parameter(ValueFromRemainingArguments)] $Arguments)
+            $global:QuartoArgsLog += @($Arguments)
+            $global:LASTEXITCODE = 0
+        }
+        function global:Rscript { param([Parameter(ValueFromRemainingArguments)] $Arguments) }
+        # A -P pair must arrive quoted unless its value is one of the forms the reader is
+        # meant to type: a Boolean, a number, or the rules flow sequence of numbers — a
+        # value the reader reads back as text or null, turns into a mapping or a
+        # sequence, or cannot parse at all, is a string that had to arrive quoted. The
+        # read-back through the reader's own split and YAML rule is what the render
+        # receives.
+        $script:AssertPairsQuoted = {
+            param([string[]]$SentArguments)
+            $bad = @()
+            for ($i = 0; $i -lt $SentArguments.Count - 1; $i++) {
+                # Both spellings of the flag the guard's own read takes.
+                if ($SentArguments[$i] -cne '-P' -and $SentArguments[$i] -cne '--execute-param') { continue }
+                $pair = $SentArguments[$i + 1]
+                $matched = [regex]::Match($pair, '^([^=:]+)[=:](.*)$')
+                $key = $matched.Groups[1].Value
+                $value = $matched.Groups[2].Value
+                # The form the helper ships: a single-quoted YAML scalar, both ends
+                # quoted and every inner quote doubled. Text that only ends in an
+                # apostrophe is not that form; and a value in this form is still read
+                # back below — a broken quoted scalar must not pass unchecked.
+                $quotedForm = $value.Length -ge 2 -and $value.StartsWith("'") -and
+                    $value.EndsWith("'") -and
+                    -not $value.Substring(1, $value.Length - 2).Replace("''", '').Contains("'")
+                try {
+                    $read = & $script:ReadQuartoParamValue $pair
+                }
+                catch {
+                    $bad += "a pair the reader cannot parse: $pair"
+                    continue
+                }
+                if ($read.Dropped) { $bad += "the reader drops the pair: $pair"; continue }
+                if ($quotedForm) { continue }
+                if ($key -ceq 'rules' -and $read.Value -is [System.Collections.IEnumerable] -and
+                    $read.Value -isnot [string] -and
+                    @($read.Value | Where-Object { $_ -isnot [byte] -and $_ -isnot [int] -and
+                        $_ -isnot [long] -and $_ -isnot [double] -and
+                        $_ -isnot [decimal] }).Count -eq 0) { continue }
+                if ($read.Value -is [bool] -or $read.Value -is [byte] -or $read.Value -is [int] -or
+                    $read.Value -is [long] -or $read.Value -is [double] -or $read.Value -is [decimal]) {
+                    continue
+                }
+                if ($null -eq $read.Value) { $bad += "an unquoted value the reader takes as null: $pair" }
+                elseif ($read.Value -is [string]) { $bad += "an unquoted value that reads back as text: $pair" }
+                elseif ($read.Value -is [System.Collections.IDictionary] -or
+                    $read.Value -is [System.Collections.IEnumerable]) {
+                    $bad += "an unquoted value the reader reads as a mapping or a sequence: $pair"
+                }
+                else { $bad += "an unquoted value in no form these wrappers type: $pair" }
+            }
+            , $bad
+        }
+    }
+    AfterAll {
+        Remove-Item -Path 'Function:\quarto', 'Function:\Rscript' -ErrorAction SilentlyContinue
+        Remove-Variable -Name QuartoArgsLog -Scope Global -ErrorAction SilentlyContinue
+    }
+    BeforeEach {
+        $global:QuartoArgsLog = @()
+        Mock Import-Module { }
+        Mock Resolve-NeoIPCAuth { @{ AuthType = 'None' } }
+        Mock quarto {
+            $global:LASTEXITCODE = 0
+            $global:QuartoArgsLog += @($Arguments)
+        }
+    }
+
+    Context 'Build-PartnerCertificate.ps1 in Pass (HospitalName) mode' {
+        It 'quotes the hospital name over ": " and " #", the signatory that reads as a number, and the signature path' {
+            $certificate = Join-Path $script:ScriptsDir 'Build-PartnerCertificate.ps1'
+            $signature = Join-Path $TestDrive 'signature.png'
+            [System.IO.File]::WriteAllBytes($signature, [byte[]](1, 2, 3))
+            Mock Get-NeoIPCDepartments { 'DEPT_A1' }
+            $global:LASTEXITCODE = 0
+            & $certificate '2024' $signature -StartYear 2024 -EndYear 2025 -NumberOfPatients 7 `
+                -HospitalName 'St Mary: NICU #1' -Quiet -OutputDir (Join-Path $TestDrive 'out') `
+                -WarningAction SilentlyContinue 6>$null
+            @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'hospitalName:*' }) |
+                Should -BeExactly "hospitalName:'St Mary: NICU #1'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'signatory:*' }) |
+                Should -BeExactly "signatory:'2024'" -Because 'a number-like word for a string parameter must not arrive as a number'
+            $hospitalPair = @($global:QuartoArgsLog | Where-Object { $_ -clike 'hospitalName:*' })
+            (& $script:ReadQuartoParamValue $hospitalPair[0]).Value | Should -BeExactly 'St Mary: NICU #1'
+        }
+    }
+
+    Context 'Build-ValidationReport.ps1' {
+        It 'quotes the site code, the scheme that reads as a number, and the path over ": ", " #", and a trailing apostrophe' {
+            $validationReport = Join-Path $script:ScriptsDir 'Build-ValidationReport.ps1'
+            Mock Get-NeoIPCDepartments { 'DEPT_A1' }
+            $global:LASTEXITCODE = 0
+            & $validationReport -SiteCodeFilter '^DEPT_A1$' -Dhis2Hostname 'dhis2.example.org' `
+                -Dhis2Scheme '2024' -Dhis2Path "/api: x #1'" -Quiet `
+                -OutputDir (Join-Path $TestDrive 'out') -WarningAction SilentlyContinue 6>$null
+            @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'departmentFilter:*' }) |
+                Should -BeExactly "departmentFilter:'DEPT_A1'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Scheme:*' }) |
+                Should -BeExactly "dhis2Scheme:'2024'"
+            # The trailing apostrophe of the value stands doubled before the closing one,
+            # the way the YAML rule reads it.
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Path:*' }) |
+                Should -BeExactly "dhis2Path:'/api: x #1'''"
+            (& $script:ReadQuartoParamValue "dhis2Path:'/api: x #1'''").Value |
+                Should -BeExactly "/api: x #1'"
+        }
+    }
+
+    Context 'Build-PatientDataReport.ps1' {
+        It 'quotes the patient id over ": " and " #" and the scheme that reads as a number' {
+            $patientDataReport = Join-Path $script:ScriptsDir 'Build-PatientDataReport.ps1'
+            Mock Invoke-Rscript { [pscustomobject]@{ Status = 'Success'; ExitCode = 0; Messages = @(); ErrorLines = @() } }
+            $global:LASTEXITCODE = 0
+            & $patientDataReport 'P-001: ward #1' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+                -Dhis2Scheme '2024' -Quiet -OutputDir (Join-Path $TestDrive 'out') `
+                -WarningAction SilentlyContinue 6>$null
+            @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'patientId:*' }) |
+                Should -BeExactly "patientId:'P-001: ward #1'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'departmentCode:*' }) |
+                Should -BeExactly "departmentCode:'DEPT_A1'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Scheme:*' }) |
+                Should -BeExactly "dhis2Scheme:'2024'"
+        }
+    }
+
+    Context 'Build-ReferenceReport.ps1 online' {
+        It 'quotes the exception file over ": " and " #", the scheme that reads as a number, and the period dates' {
+            $referenceReport = Join-Path $script:ScriptsDir 'Build-ReferenceReport.ps1'
+            Mock Invoke-Rscript { [pscustomobject]@{ Status = 'Success'; ExitCode = 0; Messages = @(); ErrorLines = @() } }
+            $global:LASTEXITCODE = 0
+            & $referenceReport -Dhis2Hostname 'dhis2.example.org' -Dhis2Scheme '2024' -Dhis2Path '/api: x' `
+                -ValidationExceptionFile 'exceptions: 1 #2' -ReportingPeriodFrom '2024-01-01' `
+                -ReportingPeriodTo '2026-10-31' -Quiet -OutputDir (Join-Path $TestDrive 'out') `
+                -WarningAction SilentlyContinue 6>$null
+            @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'validationExceptionFile:*' }) |
+                Should -BeExactly "validationExceptionFile:'exceptions: 1 #2'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Scheme:*' }) |
+                Should -BeExactly "dhis2Scheme:'2024'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'reportingPeriodFrom:*' }) |
+                Should -BeExactly "reportingPeriodFrom:'2024-01-01'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Path:*' }) |
+                Should -BeExactly "dhis2Path:'/api: x'"
+        }
+    }
+
+    Context 'Build-PartnerReport.ps1' {
+        It 'quotes the site code, the scheme that reads as a number, and the path over ": " and " #"' {
+            $partnerReport = Join-Path $script:ScriptsDir 'Build-PartnerReport.ps1'
+            Mock Get-NeoIPCDepartments { 'DEPT_A1' }
+            Mock Test-QuartoInstallation { }
+            Mock Invoke-Rscript { [pscustomobject]@{ Status = 'Success'; ExitCode = 0; Messages = @(); ErrorLines = @() } }
+            $global:LASTEXITCODE = 0
+            & $partnerReport '^DEPT_A1$' -Dhis2Hostname 'dhis2.example.org' -Dhis2Scheme '2024' `
+                -Dhis2Path '/api: x #1' -Quiet -OutputDir (Join-Path $TestDrive 'out') `
+                -WarningAction SilentlyContinue 6>$null
+            @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'unitCodes:*' }) |
+                Should -BeExactly "unitCodes:'DEPT_A1'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Scheme:*' }) |
+                Should -BeExactly "dhis2Scheme:'2024'"
+            @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Path:*' }) |
+                Should -BeExactly "dhis2Path:'/api: x #1'"
+        }
     }
 }

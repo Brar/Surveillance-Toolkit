@@ -640,7 +640,7 @@ function Format-QmdParamValue {
 Convert a hashtable of parameter values into Quarto -P key:value argument pairs.
 
 .DESCRIPTION
-String values go through Format-QmdParamValue, so each reaches the render as the text given. Values of every other type go plain: the reports read their switches as booleans and keep their numeric parameters as numbers, and a quoted value arrives as text whatever it looked like — text is neither the boolean nor the number the report expects.
+String values go through Format-QmdParamValue, so each reaches the render as the text given. Values of every other type go plain: the reports read their switches as booleans and keep their numeric parameters as numbers, and a quoted value arrives as text whatever it looked like — text is neither the boolean nor the number the report expects. A value that is null, empty, or only whitespace is skipped: no pair is emitted for it, which is how the builders read such a value as not given.
 
 .PARAMETER Values
 Hashtable of parameter names and values.
