@@ -786,7 +786,7 @@ $step = $step | Complete-NeoIPCBuildStep -Result $renderResult
 
 ```powershell
 # Convert a hashtable to -P key:value pairs for quarto render. Strings are
-# quoted as single-quoted YAML scalars, so a value with a colon, a hash sign or
+# quoted as single-quoted YAML scalars, so a value with a colon, a hash sign, or
 # a leading space reaches the render as the text given; booleans and numbers go
 # plain, so they arrive as a boolean and a number rather than as text.
 $pairs = Build-QmdParamPairs -Values @{
@@ -797,7 +797,7 @@ $pairs = Build-QmdParamPairs -Values @{
 
 # The quoting Build-QmdParamPairs applies to every string value, on its own for
 # a pair a wrapper builds by hand
-Format-QmdParamValue -Name hospitalName -Value 'St Mary: NICU'   # 'St Mary: NICU'
+Format-QmdParamValue -Name hospitalName -Value 'St Mary: neonatal intensive care unit'   # 'St Mary: neonatal intensive care unit'
 ```
 
 ### Report Editions and the Department Floor

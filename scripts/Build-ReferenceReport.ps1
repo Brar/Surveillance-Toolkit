@@ -547,7 +547,7 @@ try {
             $rArgs = @('--vanilla', (Join-Path $reportDirPath 'Generate-ReferenceData.R'), '--file', $jsonFilePath)
             $rArgs += $rscriptVerbosityArgs
             foreach ($kvp in $qmdParams.GetEnumerator()) {
-                if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$kvp.Value)) {
                     $rArgs += @("--$($kvp.Key)", "$($kvp.Value)")
                 }
             }
@@ -618,8 +618,10 @@ try {
                 $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report.${locale}.${format}"
                 $outFilePath = Join-Path $outputDirPath $outFileName
                 $quartoArgs = @('render', $qmdFileName, '--profile', $profileName, '--to', $format, '-o', $outFileName)
-                # All parameters via -P (R reads params$, conditional
-                # blocks use cat() + when-meta="alwaysTrue" wrappers)
+                # All parameters via -P; Build-QmdParamPairs hands over a value only when
+                # it is neither null, empty, nor whitespace, the rule the JSON data step
+                # above applies unchanged, so both steps pass the same set (R reads params$,
+                # conditional blocks use cat() + when-meta="alwaysTrue" wrappers)
                 $quartoArgs += Build-QmdParamPairs -Values $qmdParams
                 if ($needsJson -or $isDataFileMode) {
                     $quartoArgs += @('-P', "referenceDataFile:$(Format-QmdParamValue -Name referenceDataFile -Value $jsonFilePath)")
