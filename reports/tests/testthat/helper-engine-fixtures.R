@@ -165,7 +165,7 @@ fixture_abr_infection_rate_groups <- function() {
                        0L, NA_integer_))
 }
 
-# The resistant-pathogen table in the shape the engine returns to the Partner
+# The resistant-infectious-agent table in the shape the engine returns to the Partner
 # Report: the department's own columns and the reference's joined under `_own`
 # and `_ref`, without the Tested columns the resistance table alone carries.
 # No count sits below the sparse-data threshold, so a test reads the Pooled
@@ -338,7 +338,7 @@ fixture_resistance_old <- function() {
                          "Low-G+C gram-positive bacteria"))
 }
 
-# The resistant-pathogen infection table as 0.0.0.9008's benchmark returns
+# The resistant-infectious-agent infection table as 0.0.0.9008's benchmark returns
 # it: rows keyed by their printed label, no `node_id`, and the node's path
 # under the unsuffixed `.ontology_path` the chunk's exclusion names.
 fixture_abr_old <- function() {
@@ -465,19 +465,6 @@ fixture_detection_own_no_positives <- function() {
       pooled_own = c(0.0, 0.0, NA_real_),
       ci_lower_own = c(0.0, 0.0, NA_real_),
       ci_upper_own = c(6.0, 33.6, NA_real_))
-}
-
-# The same department once more, with the reference's share tested lost on
-# the SSI row — no department reported tested episodes for that type — while
-# the reference's positive share stands there. The department has nothing to
-# lose on the row's tested share at all, so only the reference's cell may
-# carry the blood-culture note.
-fixture_detection_own_missing_ref_share <- function() {
-  fixture_detection_own() |>
-    dplyr::mutate(
-      tested_pooled_ref = c(NA_real_, 65.0, NA_real_),
-      tested_ci_lower_ref = c(NA_real_, 63.0, NA_real_),
-      tested_ci_upper_ref = c(NA_real_, 67.0, NA_real_))
 }
 
 # The same table as the Reference Report reads it: one version, unsuffixed,

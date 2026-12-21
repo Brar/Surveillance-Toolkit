@@ -150,14 +150,14 @@ test_that("the builder carries the selection in every shape it arrives in", {
   to <- as.Date("2024-09-05")
   expect_equal(
     build(surveillance_end_from = from, surveillance_end_to = to)$selectedSurveillanceEnds,
-    paste(format(from, format = "%x"), format(to, format = "%x"),
+    paste(env$format_date_named(from, sR), env$format_date_named(to, sR),
           sep = " - "))
   expect_equal(
     build(surveillance_end_from = from)$selectedSurveillanceEnds,
-    paste0("from ", format(from, format = "%x")))
+    paste0("from ", env$format_date_named(from, sR)))
   expect_equal(
     build(surveillance_end_to = to)$selectedSurveillanceEnds,
-    paste0("up to ", format(to, format = "%x")))
+    paste0("up to ", env$format_date_named(to, sR)))
   expect_equal(build()$selectedSurveillanceEnds,
                "All surveillance end dates")
 })
@@ -203,9 +203,10 @@ test_that("the Reference Report list shows the selection after the effective per
     },
     captured = TRUE)
   sR <- strings_en$sR
-  value <- paste0(":   ", paste(format(as.Date("2024-03-12"), format = "%x"),
-                                format(as.Date("2024-09-05"), format = "%x"),
-                                sep = " - "))
+  value <- paste0(":   ", paste(
+    strings_en$env$format_date_named(as.Date("2024-03-12"), sR),
+    strings_en$env$format_date_named(as.Date("2024-09-05"), sR),
+    sep = " - "))
   label_row <- which(out == strings_en$env$term_label(
     sR$headerList$selectedSurveillanceEnds, sR))
   period_row <- which(out == strings_en$env$term_label(
@@ -263,16 +264,17 @@ partner_gt_case <- function(own = dataset_metadata(
 
 test_that("the Partner Report gt table shows the selection in both columns", {
   tbl <- partner_gt_case()
-  sR <- strings_en$sR
+  env <- partner_strings_en$env
+  sR <- partner_strings_en$sR
   row <- tbl$`_data`$parameter == sR$headerList$selectedSurveillanceEnds
   expect_identical(sum(row), 1L)
   expect_identical(tbl$`_data`$own_value[row],
-                   paste(format(as.Date("2024-03-12"), format = "%x"),
-                         format(as.Date("2024-09-05"), format = "%x"),
+                   paste(env$format_date_named(as.Date("2024-03-12"), sR),
+                         env$format_date_named(as.Date("2024-09-05"), sR),
                          sep = " - "))
   expect_identical(tbl$`_data`$ref_value[row],
-                   paste(format(as.Date("2024-01-01"), format = "%x"),
-                         format(as.Date("2024-12-31"), format = "%x"),
+                   paste(env$format_date_named(as.Date("2024-01-01"), sR),
+                         env$format_date_named(as.Date("2024-12-31"), sR),
                          sep = " - "))
   # The Markdown formatting of the value columns belongs to the
   # countries row, addressed by name so that rows added above it
@@ -336,7 +338,7 @@ test_that("the Partner Report list form shows the selection under the effective 
              fixed = TRUE)[[1]] > 0L)
   expect_identical(label_row, period_row + 4L + footnote_newlines)
   expect_identical(out[[label_row + 2L]], paste0(":   ", paste0(
-    "from ", format(as.Date("2024-03-12"), format = "%x"))))
+    "from ", env$format_date_named(as.Date("2024-03-12"), sR))))
   # The dataset carries a gestational-age bound; the footnote stands
   # plain. The resource keeps a trailing newline, which the rendered
   # line carries away into the next.
