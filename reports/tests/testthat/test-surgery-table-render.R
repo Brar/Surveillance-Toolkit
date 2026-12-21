@@ -18,20 +18,22 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 }
 
 # The contributors' entry a real reference dataset carries for the surgery
-# table, built from the pool's own surgical totals the way `contributors_for`
-# does: the surgery row answers the surgical department and patient counts, not
-# the whole pool's. The render tests pass it so the note reads the same slot a
-# live dataset gives it; the no-note cases keep it present, so they fail if the
-# note ever stands where no quartile count backs it.
+# table, as `neoipcr` writes it at commit 54a594b: `R/calc-rates.R:1407` stores
+# the surgery entry over the population's departments and patients, the risk
+# population's departments holding a patient and its patients
+# (`R/calc-rates.R:1078-1081`), the same entry as the patients-exposed table —
+# not the surgical pool. The render tests pass it so the note reads the same
+# slot a live dataset gives it; the no-note cases keep it present, so they fail
+# if the note ever stands over an empty table.
 surgery_contributors_entry <- function(pool) {
-  surgical_patients <- pool$n_surgical_patients
+  pop_patients <- pool$n_patients
   data.frame(
     table = "surgery_rate_table",
     abr = NA_character_,
     row = NA_character_,
-    n_departments = pool$n_surgical_departments,
-    n_patients = if (is.list(surgical_patients)) surgical_patients$total
-                 else surgical_patients,
+    n_departments = pool$n_departments,
+    n_patients = if (is.list(pop_patients)) pop_patients$total
+                 else pop_patients,
     stringsAsFactors = FALSE)
 }
 
@@ -148,7 +150,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
   expect_identical(
     source,
-    "Pooled: 7 departments, 13 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
+    "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
   expect_false(grepl("for the operations per patient operated on", source, fixed = TRUE))
 
   # The sparse-data notes under the flagged measures' pooled figures: every
@@ -178,9 +180,9 @@ test_that("the Reference surgery table names both measures in its contributors
   # BOTH measures — the share over its
   # own rule, then the operations over the patients-operated count. A wiring that
   # built only the share, or composed the operations clause from the wrong rule
-  # or unit, fails the whole note. The numbers (six departments, 102 patients,
-  # six entering departments for each measure) are the engine's, read from the
-  # regenerated fixture, not shaped here.
+  # or unit, fails the whole note. The numbers (six departments, 108 population
+  # patients, six entering departments for each measure) are the engine's, read
+  # from the regenerated fixture, not shaped here.
   pool <- surgery_engine_fixtures$reference$operations_quartiles
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
     surgery_rate_table = pool$surgery_rate_table,
@@ -189,14 +191,21 @@ test_that("the Reference surgery table names both measures in its contributors
 
   # The operations quartiles genuinely show (not all em-dashed), so the second
   # clause names a measure that prints, distinguishing this from mixed_quartiles.
+  # The operations clause reads each row's own count: the five groups that show
+  # operations quartiles name six, and the four that do not name nought.
   expect_true(any(unname(body_cells(tbl, header_en$q1, nth = 2L)) != "—"))
 
   source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
   expect_identical(source, paste0(
-    "Pooled: 6 departments, 102 patients. Quartiles: 6 departments, ",
+    "Pooled: 6 departments, 108 patients. Quartiles: 6 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
-    "for the operations per patient operated on, 6 departments, those with ",
-    "at least 5 patients operated on in the group."))
+    "for the operations per patient operated on, for each row, the ",
+    "departments with at least 5 patients operated on in the group: ",
+    "Overall 6, Neurosurgery 0, Cardiac and great-vessel surgery 6, ",
+    "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
+    "surgery 6, Inguinal and umbilical hernia repair 6, Head, neck, and ",
+    "upper airway surgery 6, Skin, soft tissue, perineal, and urogenital ",
+    "surgery 0."))
 })
 
 test_that("the operations clause names its own department count, not the share's", {
@@ -216,13 +225,62 @@ test_that("the operations clause names its own department count, not the share's
     label = "tbl-surgical-procedure-rates")
 
   # Both measures genuinely show on the overall row, so the operations clause
-  # stands beside the share's and the two counts are both in play.
+  # stands beside the share's and the two counts are both in play. The
+  # operations clause reads each row's own count, not the overall row's: here
+  # only the overall row and the hernia group clear the operations minimum, so
+  # those two name six and every other group names nought. A wiring that worded
+  # the operations clause from the overall row's count alone would name six for
+  # every row and fail this whole-note match.
   source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
   expect_identical(source, paste0(
-    "Pooled: 10 departments, 55 patients. Quartiles: 10 departments, ",
+    "Pooled: 10 departments, 200 patients. Quartiles: 10 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
-    "for the operations per patient operated on, 6 departments, those with ",
-    "at least 5 patients operated on in the group."))
+    "for the operations per patient operated on, for each row, the ",
+    "departments with at least 5 patients operated on in the group: ",
+    "Overall 6, Neurosurgery 0, Cardiac and great-vessel surgery 0, ",
+    "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
+    "surgery 0, Inguinal and umbilical hernia repair 6, Head, neck, and ",
+    "upper airway surgery 0, Skin, soft tissue, perineal, and urogenital ",
+    "surgery 0."))
+})
+
+test_that("the operations clause stays when cell withholding blanks the
+           overall row's operations count, naming the groups that remain", {
+  # Cell withholding can blank one row's entering-department count with that
+  # row, and the overall row is no exception. The operations clause reads every
+  # row's own count, so blanking the overall row's drops only it from the list:
+  # the groups that show operations quartiles still name their counts, and the
+  # clause stands. Under the old read of the overall row alone this count was
+  # the measure's one number, so blanking it left no count to state and dropped
+  # the whole clause. The pooled half still reads the entry's own stored totals,
+  # untouched by the row-level blank.
+  pool <- surgery_engine_fixtures$reference$operations_quartiles
+  blanked <- pool$surgery_rate_table
+  overall <- blanked$pro_cat == "overall"
+  blanked$quartile_departments_operations[overall] <- NA
+  expect_true(is.na(blanked$quartile_departments_operations[overall]))
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    surgery_rate_table = blanked,
+    table_contributors = surgery_contributors_entry(pool)),
+    label = "tbl-surgical-procedure-rates")
+
+  # The operations quartiles still show on the group rows, so the clause is
+  # earned by them even though the overall row no longer carries its count.
+  expect_true(any(unname(body_cells(tbl, header_en$q1, nth = 2L)) != "—"))
+
+  # The clause lists the eight groups that remain and names no Overall row; the
+  # numbers are the engine's, read from the regenerated fixture.
+  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_identical(source, paste0(
+    "Pooled: 6 departments, 108 patients. Quartiles: 6 departments, ",
+    "those with at least 5 patients and a surgical procedure in the period; ",
+    "for the operations per patient operated on, for each row, the ",
+    "departments with at least 5 patients operated on in the group: ",
+    "Neurosurgery 0, Cardiac and great-vessel surgery 6, ",
+    "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
+    "surgery 6, Inguinal and umbilical hernia repair 6, Head, neck, and ",
+    "upper airway surgery 6, Skin, soft tissue, perineal, and urogenital ",
+    "surgery 0."))
 })
 
 test_that("the Reference surgery table drops the interval columns the
@@ -254,18 +312,22 @@ test_that("the Reference surgery table drops the interval columns the
     "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain."))
 })
 
-test_that("the Reference surgery table prints no contributors note when no
-           row shows its quartiles", {
+test_that("the Reference surgery table prints the pooled contributors sentence
+           when no row shows its quartiles", {
   # The engine's no_quartiles scenario: every row meets no display test, with
   # em-dashed quartiles and intervals, no entering or zero counts, and the
-  # department counts the engine stores either way. The note explains shown
-  # quartiles, so the table prints without it.
+  # department counts the engine stores either way. A contributors statement
+  # describes the figures its table stands under, and a table with rows has
+  # figures, so the note stands. Its pooled half reads the entry's own stored
+  # totals; no measure earns a Quartiles clause, because none shows a
+  # first quartile.
   pool <- surgery_engine_fixtures$reference$no_quartiles
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
     surgery_rate_table = pool$surgery_rate_table,
     table_contributors = surgery_contributors_entry(pool)),
     label = "tbl-surgical-procedure-rates")
-  expect_length(tbl$`_source_notes`, 0)
+  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_identical(source, "Pooled: 5 departments, 28 patients.")
   q_cells <- unlist(list(
     body_cells(tbl, header_en$q1, nth = 1L),
     body_cells(tbl, header_en$q2, nth = 1L),
@@ -301,16 +363,18 @@ test_that("the Reference surgery table keeps its department count when cell with
   # whole, with the operations clause asserted absent.
   expect_identical(
     source,
-    "Pooled: 7 departments, 13 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
+    "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
   expect_false(grepl("for the operations per patient operated on", source, fixed = TRUE))
 })
 
-test_that("the Reference surgery table prints no contributors note when cell
-           withholding blanks the department count in every row", {
+test_that("the Reference surgery table prints the pooled contributors sentence
+           when cell withholding blanks the department count in every row", {
   # Every small row withheld: the engine blanks the department count with the
-  # measures of each row, so no row carries it and the first row that carries
-  # it is none. The table still renders, and the note whose number the count
-  # is stands nowhere — not with an NA count read as a figure.
+  # measures of each row, so no row carries a count behind a quartile. The note
+  # stands for the table's rows, and its pooled half reads the entry's stored
+  # totals, not the blanked row counts; with no department count behind any
+  # quartile, no measure earns a Quartiles clause. The note never prints an NA
+  # count read as a figure.
   pool <- surgery_engine_fixtures$reference$mixed_quartiles
   blanked <- pool$surgery_rate_table
   blanked$quartile_departments_share[] <- NA
@@ -319,15 +383,17 @@ test_that("the Reference surgery table prints no contributors note when cell
                      list(surgery_rate_table = blanked,
                           table_contributors = surgery_contributors_entry(pool)),
                      label = "tbl-surgical-procedure-rates")
-  expect_length(tbl$`_source_notes`, 0)
+  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
+  expect_identical(source, "Pooled: 7 departments, 42 patients.")
 })
 
 test_that("the Reference surgery table renders a two-measure stored table that
            carries no rows", {
   # A shaped table can carry the two measure families' columns without a
-  # single row: the count behind the quartiles is then read from no row at
-  # all, and nothing shows quartiles. The table renders and no contributors
-  # note stands.
+  # single row. A contributors statement describes the figures the table it
+  # stands under prints, and a table with no rows prints none, so no note
+  # stands — the count behind the quartiles would in any case be read from no
+  # row at all. The table renders.
   pool <- surgery_engine_fixtures$reference$mixed_quartiles
   empty <- pool$surgery_rate_table[0, ]
   expect_identical(nrow(empty), 0L)
@@ -335,6 +401,22 @@ test_that("the Reference surgery table renders a two-measure stored table that
                      list(surgery_rate_table = empty,
                           table_contributors = surgery_contributors_entry(pool)),
                      label = "tbl-surgical-procedure-rates")
+  expect_length(tbl$`_source_notes`, 0)
+})
+
+test_that("the Reference surgery table renders with rows and no contributors
+           note when the dataset carries no contributors slot", {
+  # A dataset stored before the engine wrote the contributors slot, or one the
+  # engine withheld the entry from, carries a surgery table with rows but no
+  # table_contributors. The statement has no entry to read, so no note stands —
+  # the rows render on their own. This is the absent slot, not an empty table:
+  # the table here has rows and shows its quartiles, so the missing note can
+  # only come from the absent entry.
+  pool <- surgery_engine_fixtures$reference$mixed_quartiles
+  tbl <- render_case("Reference-Report", "all", "reference_data",
+                     list(surgery_rate_table = pool$surgery_rate_table),
+                     label = "tbl-surgical-procedure-rates")
+  expect_gt(nrow(tbl$`_data`), 0L)
   expect_length(tbl$`_source_notes`, 0)
 })
 

@@ -1790,7 +1790,11 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #' @param measures NULL, or a list of per-measure inclusions for a table
 #'   pooling two measures whose counts differ between them, each as
 #'   `inclusion` with a `measure` naming it in words and the measure's
-#'   `labels` and `counts`. It then carries the statement's Quartiles half.
+#'   `labels` and `counts`. A measure's `rule` is the shared `"days"` or
+#'   `"count"`, or a key naming a template of its own in the `sR`
+#'   contributors block, which words the rule and takes no `units` — the
+#'   surgery share's `inclusionSurgeryShare` among them. It then carries the
+#'   statement's Quartiles half.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_statement <- function(contrib, table, patients_withheld, sR,
                                    abr = NULL, row = NULL,
@@ -2416,7 +2420,9 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #' @param measures NULL, or a list of per-measure inclusions for a table pooling
 #'   two measures, each as `inclusion` carries it but with a `measure` naming it
 #'   in words and the measure's own `labels` and `counts`, exactly as
-#'   [contributors_statement()] takes them. Where it is non-empty the statement
+#'   [contributors_statement()] takes them, where a measure's `rule` may be a key
+#'   naming a template of its own in the `sR` contributors block rather than the
+#'   shared `"days"` or `"count"`. Where it is non-empty the statement
 #'   gives one Quartiles clause per measure — worded as the whole-table statement
 #'   of such a table words it, through [contributors_measure_clauses()] — beside
 #'   the per-row counts; the counts half stays measure-agnostic, since the slot
