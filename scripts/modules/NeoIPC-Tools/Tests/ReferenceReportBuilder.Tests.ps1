@@ -9,9 +9,11 @@
 .DESCRIPTION
     Runs the real scripts/Build-ReferenceReport.ps1 in a child pwsh whose PATH leads with stub
     quarto and Rscript scripts that record their arguments and answer success, so every assertion
-    reads what the builder handed its children and what it decided between the steps. No DHIS2
-    instance is reached: the online builds carry a syntactically valid synthetic token the stubs
-    never send anywhere.
+    reads what the builder handed its children and what it decided between the steps.
+    One context runs it in a runspace of its own under a host that answers the
+    confirmation prompts, the only way to reach an operator's decline in this
+    suite. No DHIS2 instance is reached: the online builds carry a syntactically
+    valid synthetic token the stubs never send anywhere.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReferenceReportBuilder.Tests.ps1
@@ -102,6 +104,122 @@ BeforeAll {
 
     # A path or word quoted for the runner script's PowerShell code.
     $script:Quote = { param($s) "'" + ($s -replace "'", "''") + "'" }
+
+    # An operator's decline of a ShouldProcess ask exists only where the choice
+    # prompt can be answered, and no child pwsh here can hold one: with a console
+    # the prompt waits for a keystroke forever, and a -NonInteractive host throws
+    # in Read and Prompt instead of answering. A runspace given a host whose
+    # PromptForChoice answers stands in for the operator without a console. The
+    # choice labels are localized, so the answer takes the No of the choice set by
+    # position — index 2 of the five-choice set (Yes, Yes to All, No, No to All,
+    # Suspend) observed at this builder's prompts; the two- and four-choice shapes
+    # are mapped in case one appears; a shape beyond these is recorded rather than
+    # guessed at.
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Management.Automation;
+using System.Management.Automation.Host;
+using System.Security;
+public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
+    public readonly List<string> Prompts = new List<string>();
+    public override PSHostRawUserInterface RawUI => null;
+    public override string ReadLine() => "";
+    public override SecureString ReadLineAsSecureString() => new SecureString();
+    public override void Write(string value) { }
+    public override void Write(ConsoleColor f, ConsoleColor b, string value) { }
+    public override void WriteLine(string value) { }
+    public override void WriteErrorLine(string value) { }
+    public override void WriteDebugLine(string message) { }
+    public override void WriteProgress(long sourceId, ProgressRecord record) { }
+    public override void WriteVerboseLine(string message) { }
+    public override void WriteWarningLine(string message) { }
+    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) => throw new NotSupportedException();
+    public override PSCredential PromptForCredential(string c, string m, string u, string t) => throw new NotSupportedException();
+    public override PSCredential PromptForCredential(string c, string m, string u, string t, PSCredentialTypes a, PSCredentialUIOptions o) => throw new NotSupportedException();
+    public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice) {
+        bool decline = message != null && message.Contains("the render title metadata file", StringComparison.Ordinal);
+        int choice;
+        string answer;
+        if (decline) {
+            switch (choices.Count) {
+                case 2: choice = 1; answer = "no"; break;
+                case 4: choice = 1; answer = "no"; break;
+                case 5: choice = 2; answer = "no"; break;
+                default: choice = defaultChoice; answer = "unshaped"; break;
+            }
+        } else {
+            choice = 0;
+            answer = "yes";
+        }
+        Prompts.Add(answer + " msg: " + (message ?? "").Replace("\r", " ").Replace("\n", " | "));
+        return choice;
+    }
+}
+public sealed class PromptChoiceAnswerHost : PSHost {
+    private readonly Guid id = Guid.NewGuid();
+    public readonly PromptChoiceAnswerUI AnswerUserInterface = new PromptChoiceAnswerUI();
+    public override string Name => "PromptChoiceAnswerHost";
+    public override Version Version => new Version(1, 0);
+    public override Guid InstanceId => id;
+    public override PSHostUserInterface UI => AnswerUserInterface;
+    public override CultureInfo CurrentCulture => CultureInfo.InvariantCulture;
+    public override CultureInfo CurrentUICulture => CultureInfo.InvariantCulture;
+    public override void SetShouldExit(int exitCode) { }
+    public override void EnterNestedPrompt() => throw new NotSupportedException();
+    public override void ExitNestedPrompt() => throw new NotSupportedException();
+    public override void NotifyBeginApplication() { }
+    public override void NotifyEndApplication() { }
+}
+'@
+
+    # Runs the builder in a runspace of that host — same stub PATH and fake-*
+    # environment as $InvokeBuilder — answering no where a prompt names the title
+    # metadata file and yes at every other ask. Returns what the operator saw: the
+    # thrown error, the error and warning streams, and the prompt records.
+    $script:InvokeBuilderAnsweredHost = {
+        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText)
+        $savedPath = $env:PATH
+        $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
+        $savedRscriptLog = ${env:NEOIPC_FAKE_RSCRIPT_LOG}
+        $savedDataset = ${env:NEOIPC_FAKE_RSCRIPT_DATASET}
+        $savedRealRscript = ${env:NEOIPC_FAKE_RSCRIPT_REAL}
+        $h = [PromptChoiceAnswerHost]::new()
+        $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($h)
+        $rs.Open()
+        $ps = $null
+        try {
+            $env:PATH = "$StubsDir$([System.IO.Path]::PathSeparator)$savedPath"
+            ${env:NEOIPC_FAKE_QUARTO_LOG} = $QuartoLog
+            ${env:NEOIPC_FAKE_RSCRIPT_LOG} = $RscriptLog
+            ${env:NEOIPC_FAKE_RSCRIPT_REAL} = $RealRscript
+            if ($DatasetForRscript) { ${env:NEOIPC_FAKE_RSCRIPT_DATASET} = $DatasetForRscript }
+            else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_DATASET', [NullString]::Value, 'Process') }
+            $ps = [powershell]::Create()
+            $ps.Runspace = $rs
+            $null = $ps.AddScript($CallText)
+            $thrown = $null
+            try { $null = $ps.Invoke() } catch { $thrown = $_.Exception.Message }
+            [pscustomobject]@{
+                Thrown   = $thrown
+                Errors   = @($ps.Streams.Error | ForEach-Object { "$_" })
+                Warnings = @($ps.Streams.Warning | ForEach-Object { $_.Message })
+                Prompts  = @($h.AnswerUserInterface.Prompts)
+            }
+        }
+        finally {
+            if ($ps) { $ps.Dispose() }
+            $rs.Dispose()
+            $env:PATH = $savedPath
+            $restore = @{ NEOIPC_FAKE_QUARTO_LOG = $savedQuartoLog; NEOIPC_FAKE_RSCRIPT_LOG = $savedRscriptLog; NEOIPC_FAKE_RSCRIPT_DATASET = $savedDataset; NEOIPC_FAKE_RSCRIPT_REAL = $savedRealRscript }
+            foreach ($name in $restore.Keys) {
+                if ($null -eq $restore[$name]) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process') }
+                else { [Environment]::SetEnvironmentVariable($name, $restore[$name], 'Process') }
+            }
+        }
+    }
 
     $script:ReadBuildReport = {
         param($OutputDir)
@@ -583,10 +701,60 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # Both locales take the same English title, so one file serves the build.
             # The decision whether to write it is asked once: a second preview line
             # would mean a second prompt in the interactive build this previews.
+            # The preview sentence itself is localized (a German host prints
+            # 'Der Vorgang „Write“ wird für das Ziel … ausgeführt'), while the
+            # operation and the target are strings this script hands
+            # ShouldProcess and stand verbatim in every language — count the lines
+            # carrying both, which is what the count of asks is read from.
             $Result.Exit | Should -Be 0
             @($Result.Lines | Where-Object {
-                $_ -like '*What if: Performing the operation "Write" on target "the render title metadata file"*'
+                $_ -like '*Write*the render title metadata file*'
             }).Count | Should -Be 1
+        }
+    }
+
+    Context 'A build of a fallback locale under -Confirm, with the prompts answered by a host' -Skip:(
+        # The premise is the fallback locale's absent profile, as in the -WhatIf
+        # contexts: only that locale's ask is the decline this build drives.
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-el.yml'))
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-elconfirm'
+            $script:Result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales el -Confirm -JsonReport"
+            )
+            $script:Report = & $ReadBuildReport $Out
+        }
+
+        It 'answers no to the title metadata ask alone' {
+            $Result.Thrown | Should -BeNullOrEmpty
+            $title = @($Result.Prompts | Where-Object { $_ -like '*the render title metadata file*' })
+            $title.Count | Should -Be 1 -Because 'the write is asked once, and the no must name that one ask'
+            $title[0] | Should -BeLike 'no msg:*'
+            @($Result.Prompts | Where-Object { $_ -notin $title -and $_ -notlike 'yes msg:*' }).Count | Should -Be 0 -Because 'every other ask — the output directory creation included — is answered yes'
+            @($Result.Prompts | Where-Object { $_ -like 'unshaped*' }).Count | Should -Be 0 -Because 'the host met only the choice shapes whose No position is known'
+        }
+
+        It 'warns that the render is skipped and completes the build' {
+            @($Result.Warnings | Where-Object { $_ -like "Skipping the render for locale 'el'*" }).Count | Should -Be 1
+            $Result.Errors | Should -BeNullOrEmpty
+            $Report.status | Should -BeExactly 'success' -Because 'a declined locale is a decision, not a failed build'
+        }
+
+        It 'records the declined locale and its reason in the build report' {
+            # The field answers which requested locales got no file and why; the
+            # console warning is gone once the terminal is, and a scheduled build's
+            # reader has only this file. The key is read for its own sake: without
+            # it the count below would stand on one null element, not on an entry.
+            $Report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
+            @($Report.skippedLocales).Count | Should -Be 1 -Because 'the operator declined the only locale this build asked for'
+            $Report.skippedLocales[0].locale | Should -BeExactly 'el'
+            $Report.skippedLocales[0].reason | Should -BeExactly 'the render title metadata file was not written, so the report would print without its document title'
+        }
+
+        It 'renders nothing for the declined locale' {
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse -Because 'the decline skips the locale before Quarto is ever called'
         }
     }
 
@@ -686,6 +854,16 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'removes the intermediate dataset once the build completed' {
             $report = & $ReadBuildReport $Out
             Test-Path -LiteralPath $report.generatedDataFile.filePath | Should -BeFalse
+        }
+
+        It 'carries the skipped-locale field empty when the build skipped nothing' {
+            # The field answers which requested locales got no file and why on
+            # every Reference build, so a build that dropped none says so with an
+            # empty array: a reader finding no key at all cannot tell a build that
+            # skipped nothing from a report written before the field existed.
+            $report = & $ReadBuildReport $Out
+            $report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
+            @($report.skippedLocales).Count | Should -Be 0 -Because 'the build requested its locales and rendered them all'
         }
     }
 

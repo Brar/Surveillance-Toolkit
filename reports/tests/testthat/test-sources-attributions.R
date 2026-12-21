@@ -5,10 +5,11 @@
 # the same file the section reads, while the LPSN and ECDC expectations pin
 # what those sources' own pages say, so they fail if an entry drifts from the
 # source. The tests cover both reports the section stands in, every source's
-# name and terms, the translation-catalogue note's gate, the shared source
-# note under every infectious-agent table, the PDF rights statement against
-# the page-1 sentence, and a source the section names that
-# the directory does not carry: that must fail the render, because the section
+# name and terms, the Creative Commons entries' link requirement, the
+# translation-catalogue note's gate, the shared source note under every
+# infectious-agent table, the PDF rights statement against the page-1
+# sentence, and a source the section names that the directory does not
+# carry: that must fail the render, because the section
 # otherwise prints a nameless bullet a build ships silently.
 
 # The shared chunk as one report's render runs it: the harness's setup for
@@ -87,6 +88,21 @@ test_that("each report's closing section prints every source the directory names
         expect_true(grepl(s$citation, block, fixed = TRUE),
                     label = paste0(report, ": source `", s$id, "` prints its citation in its own bullet"))
       }
+    }
+  }
+})
+
+test_that("every source with a Creative Commons licence carries the link to the licence text", {
+  # The directory's header states the rule: a `licence:` naming a Creative
+  # Commons licence carries a `licence_url:` beside it, because the licence
+  # asks for its own text to be linked. A designation counts as Creative
+  # Commons when it opens with a CC form ("CC BY 4.0", "CC0 1.0") or spells
+  # the name out; a bare letter pair beyond those does not.
+  src <- yaml::read_yaml(sources_yaml_path)
+  for (s in src$sources) {
+    if (!is.null(s$licence) && grepl("^CC |^CC0|^Creative Commons", s$licence, ignore.case = TRUE)) {
+      expect_false(is.null(s$licence_url),
+                   label = paste0("source `", s$id, "` names a Creative Commons licence and must carry its link"))
     }
   }
 })

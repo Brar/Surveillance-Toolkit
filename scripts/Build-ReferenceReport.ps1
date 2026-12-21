@@ -112,7 +112,9 @@
 
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
-    Without it, the build reports itself on the console only.
+    Without it, the build reports itself on the console only. The report carries skippedLocales, listing every
+    locale whose render the build skipped together with its reason and standing empty when the build skipped
+    nothing, so a reader of the report can tell why fewer files exist than locales were asked for.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -554,6 +556,8 @@ foreach ($element in $DisableElements) {
 
 $errors = @()
 $outputFiles = @()
+# Locales whose render this build skipped, each with its reason, into the build report.
+$skippedLocales = @()
 $buildCompleted = $false
 $startedAt = (Get-Date -AsUTC).ToString('o')
 $totalSteps = 0
@@ -683,10 +687,12 @@ try {
                 # only in the profile po4a never wrote: rendering now would print the
                 # report without a document title, the silent loss the file exists to
                 # prevent. -WhatIf is exempt because the preview declines every write
-                # and performs no render. Only an interactive build reaches this line:
-                # a non-interactive one is never prompted, so ShouldProcess either
-                # writes (no -Confirm) or declines every write alike (-Confirm).
-                Write-Warning ("Skipping the render for locale '{0}': the render title metadata file was not written, so the report would print without its document title." -f $locale)
+                # and performs no render. This line is reached only by an answer of no
+                # at the prompt; a host that cannot prompt throws inside ShouldProcess
+                # instead, and that build is reported as failed by the catch.
+                $reason = 'the render title metadata file was not written, so the report would print without its document title'
+                $skippedLocales += [ordered]@{ locale = $locale; reason = $reason }
+                Write-Warning ("Skipping the render for locale '{0}': {1}." -f $locale, $reason)
                 continue
             }
 
@@ -785,6 +791,10 @@ finally {
         filePath = if ($BackupDataset) { $backupFilePath } else { $null }
     }
     $reportFilePath = if ($JsonReport) { $buildReportFilePath } else { $null }
+    # A Reference build reports skippedLocales on every run, empty when it skipped
+    # nothing: a reader finding no key cannot tell a clean build from a report written
+    # before the field existed.
+    $extraFields = [ordered]@{ skippedLocales = @($skippedLocales) }
     $status = Write-NeoIPCBuildReport -Name 'Reference Report Build' -StartedAt $startedAt `
         -Errors $errors -OutputFilePaths $outputFiles -BuildCompleted $buildCompleted `
         -BuildReportFilePath $reportFilePath `
@@ -792,6 +802,7 @@ finally {
         -OutputLocales $OutputLocales -OutputFormats $OutputFormats `
         -GeneratedDataFile $json -Backup $backup `
         -ParameterHash $paramSnapshot.hash -Parameters $paramSnapshot.source `
+        -ExtraFields $extraFields `
         -InformationAction $moduleInformationAction
 
     if ($status -ne 'success') {
