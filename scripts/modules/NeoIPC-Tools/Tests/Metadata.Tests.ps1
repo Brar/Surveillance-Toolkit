@@ -2562,18 +2562,53 @@ InModuleScope 'NeoIPC-Tools' {
             $ug = Join-Path $TestDrive 'twins-ug.csv'
             @('userGroup,username',
               'NurseGroup,twin.one',
-              'nursegGroup,Twin.One') | Set-TestFileContent -LiteralPath $ug -Encoding utf8
+              'nurseGroup,Twin.One') | Set-TestFileContent -LiteralPath $ug -Encoding utf8
             $m = ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ug -User $twinUsers
             $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
             foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
             $byKey.Keys.Count | Should -Be 2                                          # a case-insensitive map would fold the two group codes into one
             $byKey['NurseGroup'] | Should -Be @('uTwinLower1')
-            $byKey['nursegGroup'] | Should -Be @('uTwinUpper1')
+            $byKey['nurseGroup'] | Should -Be @('uTwinUpper1')
             $groups = @([ordered]@{ id = 'ugTwinL0001'; code = 'NurseGroup'; name = 'Nurses' },
-                        [ordered]@{ id = 'ugTwinU0001'; code = 'nursegGroup'; name = 'Nurses (legacy spelling)' })
+                        [ordered]@{ id = 'ugTwinU0001'; code = 'nurseGroup'; name = 'Nurses (case-twin code)' })
             Set-NeoIPCGroupMembership -Group $groups -Membership $m -MemberProperty 'users' | Should -Be 2
             @($groups[0].users) | ForEach-Object { $_.id } | Should -Be @('uTwinLower1')   # the case-twin group got its own member
             @($groups[1].users) | ForEach-Object { $_.id } | Should -Be @('uTwinUpper1')
+        }
+        It 'keeps each case-twin org-unit group its own members once through the de-dup index' {
+            $ou = Join-Path $TestDrive 'twinsets-ou.csv'
+            @('id,code,name,shortName,openingDate,closedDate,level,parent,image,sharing',
+              'ouNEOIPC001,NEOIPC,Root,Root,2023-01-01,,1,,,',
+              'ouWardA0001,WardA,Ward A,WardA,2023-01-01,,4,ouNEOIPC001,,',
+              'ouWardB0001,WardB,Ward B,WardB,2023-01-01,,4,ouNEOIPC001,,') | Set-TestFileContent -LiteralPath $ou -Encoding utf8
+            $units = Read-NeoIPCAuthoredOrgUnit -Path $ou
+            $dom = Join-Path $TestDrive 'twinsets-domain.csv'
+            @('organisationUnitGroup,organisationUnit',
+              'ClassX,WardA',
+              'classx,WardB',
+              'ClassX,WardA') | Set-TestFileContent -LiteralPath $dom -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $units -MembershipPath $dom
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey['ClassX'] | Should -BeExactly @('ouWardA0001')    # the repeated row dedups inside the twin's own index
+            $byKey['classx'] | Should -BeExactly @('ouWardB0001')
+        }
+        It 'keeps each case-twin user group its own members once through the de-dup index' {
+            $twoUsers = @(
+                [ordered]@{ id = 'uMemOne0001'; username = 'member.one' },
+                [ordered]@{ id = 'uMemTwo0001'; username = 'member.two' }
+            )
+            $ug = Join-Path $TestDrive 'twinsets-ug.csv'
+            @('userGroup,username',
+              'NurseGroup,member.one',
+              'nurseGroup,member.one',
+              'NurseGroup,member.two',
+              'nurseGroup,member.two') | Set-TestFileContent -LiteralPath $ug -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ug -User $twoUsers
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey['NurseGroup'] | Should -BeExactly @('uMemOne0001', 'uMemTwo0001')
+            $byKey['nurseGroup'] | Should -BeExactly @('uMemOne0001', 'uMemTwo0001')
         }
     }
 
