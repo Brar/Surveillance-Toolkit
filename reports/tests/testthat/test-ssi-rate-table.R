@@ -499,9 +499,9 @@ test_that("the Partner SSI table names that the reference dataset lacks the
            table when the reference took part in the benchmark", {
   # The join of a benchmark whose reference dataset was stored before the
   # table existed: get_benchmark_data() joins the slot only from a dataset
-  # that holds it (R/calc-api.R:1269-1280 at the engine's commit), so the
-  # table stands own-only and says why, the way the other benchmarked
-  # Partner tables do.
+  # that holds it (R/calc-api.R:1269-1280 at the neoipcr commit the SSI
+  # fixtures' header names), so the table stands own-only and says why, the
+  # way the other benchmarked Partner tables do.
   own_only <- fixture_ssi_rate_benchmark_without_reference()
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
     ssi_rate_table = own_only,
@@ -695,15 +695,38 @@ test_that("the Reference SSI table keeps the column note alone where the
                      "This report withholds this figure."), 0L)
   expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
                            fixed = TRUE)), 0L)
+
+  # A wholly withheld part does not silence the cell reading of the other
+  # parts in the same column: the keyless bound mark speaks at the Rate
+  # label, and the keyed rate mark on one row stands noted at its cell —
+  # without that note, nothing tells the withheld dash from the dash of
+  # "no procedures" on the groups never operated.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group", level = "neurosurgery",
+             parent_group = NA_character_))
+  index <- withheld_mark_cells(index, "ssi_rate_table", part = "ci_lower")
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  tfn <- column_footnotes(tbl)
+  expect_true("This report withholds this column." %in%
+                tfn[names(tfn) == "Rate"])
+  fn <- cell_footnotes(tbl, "Rate")
+  expect_identical(as.character(fn[names(fn) == "5"]),
+                   "This report withholds this figure.")
+  expect_equal(names(fn[fn == "This report withholds this figure."]), "5")
 })
 
 test_that("the Reference SSI table notes a withheld count on its own column",
            {
   # `withhold_cells()` takes the three counts as parts of this slot — a
   # withholdable part is any numeric column that is not the row's key
-  # (R/calc-api.R:1767-1778 at the engine's commit) — and a keyed part
-  # mark is a matcher case the format allows, as in the tests above: the
-  # engine's builder writes whole-row marks only.
+  # (R/calc-api.R:1767-1778 at the neoipcr commit the SSI fixtures' header
+  # names) — and a keyed part mark is a matcher case the format allows, as
+  # in the tests above: the engine's builder writes whole-row marks only.
   part_cases <- list(
     list(part = "n_ssi", column = "SSIs",
          keys = c(row_kind = "overall", level = NA_character_,
@@ -786,6 +809,27 @@ test_that("the Reference SSI table does not explain a withheld bound as an
   # The rows whose interval really cannot be estimated keep their note.
   expect_equal(names(fn[fn == no_interval]), c("3", "4", "6"))
 
+  # The row whose bounds are absent of their own and whose one bound the
+  # index marks is read wholly under the index: its Rate cell carries the
+  # withheld note alone, and the sparse note, whose wording explains an
+  # interval the reader does not see, does not reach its SSIs cell either.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "ci_lower",
+    keys = c(row_kind = "depth", level = "deep_incisional",
+             parent_group = NA_character_))
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  fn <- cell_footnotes(tbl, "Rate")
+  expect_identical(as.character(fn[names(fn) == "3"]),
+                   "This report withholds this figure.")
+  ssi_notes <- cell_footnotes(tbl, "SSIs")
+  expect_equal(length(grep("equivalent of fewer than",
+                           as.character(ssi_notes[names(ssi_notes) == "3"]),
+                           fixed = TRUE)), 0L)
+
   # A keyless bound mark with the intervals shown withholds the bounds of
   # every row: the column note speaks for them, and no row is called
   # unestimable.
@@ -800,6 +844,44 @@ test_that("the Reference SSI table does not explain a withheld bound as an
   expect_true("This report withholds this column." %in%
                 fn[names(fn) == "Rate"])
   expect_equal(length(grep("cannot be estimated", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+})
+
+test_that("the Reference SSI table keeps a sparse row's own note where the
+           display drops the withheld bound's interval", {
+  # The overall row is sparse and holds a real interval; a keyed mark of
+  # its lower bound withholds that bound. With the interval shown, the
+  # withheld note notes its Rate cell alone and the sparse note steps
+  # aside; with no interval shown, the marked bound withholds a figure the
+  # reader never sees, so the row keeps its own sparse note on its SSIs
+  # cell — the one note it would otherwise carry.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "ci_lower",
+    keys = c(row_kind = "overall", level = NA_character_,
+             parent_group = NA_character_))
+  tbl <- render_case("Reference-Report", "rate", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(), withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  ssi_notes <- cell_footnotes(tbl, "SSIs")
+  ssi1 <- paste(as.character(ssi_notes[names(ssi_notes) == "1"]),
+                collapse = " | ")
+  expect_match(ssi1, "the rate is uncertain.", fixed = TRUE)
+  rate_notes <- cell_footnotes(tbl, "Rate")
+  expect_equal(length(grep("withholds this figure",
+                           as.character(rate_notes[names(rate_notes) == "1"]),
+                           fixed = TRUE)), 0L)
+
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(), withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  rate_notes <- cell_footnotes(tbl, "Rate")
+  expect_identical(as.character(rate_notes[names(rate_notes) == "1"]),
+                   "This report withholds this figure.")
+  ssi_notes <- cell_footnotes(tbl, "SSIs")
+  expect_equal(length(grep("equivalent of fewer than",
+                           as.character(ssi_notes[names(ssi_notes) == "1"]),
                            fixed = TRUE)), 0L)
 })
 
@@ -940,6 +1022,27 @@ test_that("the Partner SSI table keeps the column note alone where the
                      "The reference dataset withholds this figure."), 0L)
   expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
                            fixed = TRUE)), 0L)
+
+  # A wholly withheld bound does not silence the cell reading of the other
+  # parts: the keyless bound mark speaks at the column label, and the keyed
+  # rate mark on one row stands noted at its cell.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group",
+             level = "cardiac_great_vessel_surgery",
+             parent_group = NA_character_))
+  index <- withheld_mark_cells(index, "ssi_rate_table", part = "ci_lower")
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  tfn <- column_footnotes(tbl)
+  expect_true("The reference dataset withholds this column." %in%
+                tfn[names(tfn) == "pooled_ref"])
+  fn <- cell_footnotes(tbl, "pooled_ref")
+  expect_equal(names(fn[fn == "The reference dataset withholds this figure."]),
+               "7")
 })
 
 test_that("the Partner SSI table does not explain a withheld reference bound
@@ -956,13 +1059,13 @@ test_that("the Partner SSI table does not explain a withheld reference bound
     ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
     withheld = list(ref = index)),
     "tbl-ssi-rate-per-100-procedures")
-  # The row's cell stands noted as withheld and not as unestimable; its
-  # stored sparse flag adds its own note beside the withheld one, which
-  # says nothing about an absent interval.
+  # The row's cell stands noted as withheld and not as unestimable, and it
+  # stands noted once: the sparse note accompanies only rows whose interval
+  # prints, and this row prints none — its bounds are absent of their own,
+  # and the index withholds one of them.
   fn <- cell_footnotes(tbl, "pooled_ref")
   fn3 <- as.character(fn[names(fn) == "3"])
-  expect_true("The reference dataset withholds this figure." %in% fn3)
-  expect_equal(length(grep("cannot be estimated", fn3, fixed = TRUE)), 0L)
+  expect_equal(fn3, "The reference dataset withholds this figure.")
   # The depth row whose reference interval really cannot be estimated
   # keeps its note.
   fn4 <- fn[names(fn) == "4"]
@@ -982,6 +1085,42 @@ test_that("the Partner SSI table does not explain a withheld reference bound
   expect_true("The reference dataset withholds this column." %in%
                 fn[names(fn) == "pooled_ref"])
   expect_equal(length(grep("cannot be estimated", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+})
+
+test_that("the Partner SSI table keeps a sparse reference row's own note
+           where the display drops the withheld bound's interval", {
+  # The overall reference row is sparse and holds a real interval; a keyed
+  # mark of its lower bound withholds that bound. With the reference
+  # interval shown, the withheld note notes its cell alone and the sparse
+  # note steps aside; with no reference interval shown, the marked bound
+  # withholds a figure the reader never sees, so the row keeps its own
+  # sparse note — the one note it would otherwise carry.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "ci_lower",
+    keys = c(row_kind = "overall", level = NA_character_,
+             parent_group = NA_character_))
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures")
+  ref_notes <- cell_footnotes(tbl, "pooled_ref")
+  ref1 <- paste(as.character(ref_notes[names(ref_notes) == "1"]),
+                collapse = " | ")
+  expect_match(ref1, "the rate is uncertain.", fixed = TRUE)
+  expect_equal(length(grep("withholds this figure",
+                           as.character(ref_notes[names(ref_notes) == "1"]),
+                           fixed = TRUE)), 0L)
+
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures")
+  ref_notes <- cell_footnotes(tbl, "pooled_ref")
+  expect_identical(as.character(ref_notes[names(ref_notes) == "1"]),
+                   "The reference dataset withholds this figure.")
+  expect_equal(length(grep("equivalent of fewer than",
+                           as.character(ref_notes[names(ref_notes) == "1"]),
                            fixed = TRUE)), 0L)
 })
 

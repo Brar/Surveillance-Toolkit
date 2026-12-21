@@ -215,20 +215,30 @@ if (!is.null(tbl_data)) {
   # withholds it, not because the interval cannot be estimated; a row
   # with any bound the index marks stands out of the no-interval
   # reading, and only the rows whose bounds are absent of their own
-  # keep the no-interval note.
-  no_interval_rows <-
+  # keep the no-interval note. A bound the index marks steps aside from
+  # the sparse note only where the display prints the interval: there
+  # the bound's own withheld note, at the cell, row, or column the mark
+  # reaches, already speaks for the row, and the sparse note adds
+  # nothing; with none shown a marked bound withholds a figure the
+  # reader never sees, and the row keeps its own sparse note.
+  bound_withheld <-
     if (all(c("ci_lower", "ci_upper") %in% names(rows_data))) {
-      bound_withheld <- withheld_reference_measure(
+      withheld_reference_measure(
           reference_data, "ssi_rate_table", "ci_lower", ssi_key_values) |
         withheld_reference_measure(
           reference_data, "ssi_rate_table", "ci_upper", ssi_key_values)
+    } else {
+      rep(FALSE, nrow(rows_data))
+    }
+  no_interval_rows <-
+    if (all(c("ci_lower", "ci_upper") %in% names(rows_data))) {
       rate_rows & (is.na(rows_data$ci_lower) | is.na(rows_data$ci_upper)) &
         !bound_withheld
     } else {
       rep(FALSE, nrow(rows_data))
     }
   sparse_rows <- stored_flag(rows_data, "sparse_data") & rate_rows &
-    !no_interval_rows
+    !no_interval_rows & !(bound_withheld & include_pooled_ci)
   if (any(sparse_rows)) {
     fn_text <- if (include_pooled_ci) {
       sR$sparse_data_footnote
@@ -301,9 +311,13 @@ if (!is.null(tbl_data)) {
   for (ssi_column in names(ssi_measure_groups)) {
     group_parts <- ssi_measure_groups[[ssi_column]]
     group_parts <- group_parts[ssi_parts_keep[group_parts]]
-    if (!ssi_column %in% names(gt_tbl$`_data`) ||
-        length(group_parts) == 0L ||
-        any(ssi_withheld_columns[group_parts])) next
+    if (!ssi_column %in% names(gt_tbl$`_data`) || length(group_parts) == 0L)
+      next
+    # A part wholly withheld adds no cell note here — its column's label
+    # note speaks for every one of its cells — but it leaves the other
+    # parts' marks to stand noted on their own cells.
+    group_parts <- group_parts[!ssi_withheld_columns[group_parts]]
+    if (length(group_parts) == 0L) next
     group_measure_rows <- Reduce(`|`, lapply(
       group_parts, function(part) {
         withheld_reference_measure(

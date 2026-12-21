@@ -143,7 +143,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   do; the Reference Report's own table notes a withheld row on every figure that row blanks — the
   rate, its interval and each count in the column that prints it — and a wholly withheld measure at its
   column's label, so no blanked figure stands unexplained. A confidence bound the index withholds
-  stands withheld, never explained away as an interval the data cannot estimate.
+  stands withheld, never explained away as an interval the data cannot estimate; where that interval
+  prints, the bound's own withheld note, at the cell, row, or column the mark reaches, speaks for it
+  and the sparse-figure note steps aside, and where the table prints no interval a sparse row keeps
+  its own sparse note.
 - The Partner and Reference Report headers state the selected surveillance end dates, the range of
   surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
   shows what its caller selects and "All surveillance end dates" where its caller selects none; a

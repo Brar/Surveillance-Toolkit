@@ -204,14 +204,14 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
 
   # The reference dataset took part in the benchmark but was stored before
   # this table existed: the join only ever carries a side's slot when that
-  # dataset holds it (R/calc-api.R:1269-1280 and :2303-2306 at the engine's
-  # commit), and the note beneath the table names the absence — the
-  # edition's reason where the dataset records a birth-weight or
-  # gestational-age range in its stored options and the bare absence
-  # otherwise, as the other benchmarked Partner tables do. The refused join
-  # keeps its reference
-  # columns and speaks in its own callout below, so it stands unnoted
-  # here, and a benchmark holding no reference dataset says nothing.
+  # dataset holds it (R/calc-api.R:1269-1280 and :2303-2306 at the neoipcr
+  # commit the SSI fixtures' header names), and the note beneath the table
+  # names the absence — the edition's reason where the dataset records a
+  # birth-weight or gestational-age range in its stored options and the
+  # bare absence otherwise, as the other benchmarked Partner tables do.
+  # The refused join keeps its reference columns and speaks in its own
+  # callout below, so it stands unnoted here, and a benchmark holding no
+  # reference dataset says nothing.
   if (!ssi_ref && "ref" %in% benchmark_data$dataset_names &&
       !not_comparable_here("ssi_rate_table", not_comparable_tables))
     gt_tbl <- gt_tbl |>
@@ -298,22 +298,36 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
     # because the reference withholds it, not because the interval cannot
     # be estimated; the withheld readings below note that cell instead.
     ref_figure <- !is.na(rows_data$pooled_ref)
-    ref_no_interval <-
+    ref_bound_withheld <-
       if (all(c("ci_lower_ref", "ci_upper_ref") %in% names(rows_data))) {
-        ref_bound_withheld <- withheld_reference_measure(
+        withheld_reference_measure(
             benchmark_data$withheld, "ssi_rate_table", "ci_lower",
             ssi_key_values, dataset_name = "ref") |
           withheld_reference_measure(
             benchmark_data$withheld, "ssi_rate_table", "ci_upper",
             ssi_key_values, dataset_name = "ref")
+      } else {
+        rep(FALSE, nrow(rows_data))
+      }
+    ref_no_interval <-
+      if (all(c("ci_lower_ref", "ci_upper_ref") %in% names(rows_data))) {
         ref_figure & (is.na(rows_data$ci_lower_ref) |
                         is.na(rows_data$ci_upper_ref)) &
           !ref_bound_withheld
       } else {
         rep(FALSE, nrow(rows_data))
       }
+    # The sparse wording explains the interval the reader sees, so a row
+    # whose bounds are absent of their own keeps no sparse note: its rate
+    # prints without an interval, and the no-interval note speaks for it.
+    # A bound the index marks steps aside from the sparse note only where
+    # the interval prints, since there the bound's own withheld note, at
+    # the cell, row, or column the mark reaches, already speaks for the
+    # row; where the display shows no interval, a marked bound withholds
+    # a figure the reader never sees, and the row keeps its own sparse note.
     sparse_ref <- stored_flag(rows_data, "sparse_data_ref") &
-      ref_figure & !ref_no_interval
+      ref_figure & !ref_no_interval &
+      !(ref_bound_withheld & include_pooled_ci)
     if (any(sparse_ref)) {
       ref_fn_text <- interpolate_translation(
         if (include_pooled_ci) sR$sparse_data_footnote
@@ -379,13 +393,17 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
 
   # A mark of one measure on one row blanks exactly that figure, which
   # neither the row nor the column reading answers: its cell stands noted,
-  # except where the standing row or column note already speaks for it.
+  # except where the standing row or column note already speaks for it. A
+  # part wholly withheld adds nothing here — its column's label note speaks
+  # for every one of its cells — but it leaves the other parts' marks to
+  # stand noted on their own cells.
   if (ssi_ref) {
     ssi_printed_parts <- ssi_ref_parts[ssi_parts_keep[ssi_ref_parts]]
-    if (length(ssi_printed_parts) > 0L &&
-        !any(ssi_ref_withheld_columns[ssi_printed_parts])) {
+    ssi_cell_parts <-
+      ssi_printed_parts[!ssi_ref_withheld_columns[ssi_printed_parts]]
+    if (length(ssi_cell_parts) > 0L) {
       ssi_measure_rows <- Reduce(`|`, lapply(
-        ssi_printed_parts, function(part) {
+        ssi_cell_parts, function(part) {
           withheld_reference_measure(
             benchmark_data$withheld, "ssi_rate_table", part,
             ssi_key_values, dataset_name = "ref")
