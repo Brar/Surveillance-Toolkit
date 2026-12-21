@@ -212,8 +212,10 @@ if (!is.null(tbl_data)) {
   # interval-flags.R and gets no such note, since nothing here tells an
   # unestimable interval from a format that stored none.
   # A bound the withheld index names is absent because this report
-  # withholds it, not because the interval cannot be estimated; the row
-  # is unestimable only where the bounds are absent of their own.
+  # withholds it, not because the interval cannot be estimated; a row
+  # with any bound the index marks stands out of the no-interval
+  # reading, and only the rows whose bounds are absent of their own
+  # keep the no-interval note.
   no_interval_rows <-
     if (all(c("ci_lower", "ci_upper") %in% names(rows_data))) {
       bound_withheld <- withheld_reference_measure(
