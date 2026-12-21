@@ -1306,7 +1306,13 @@ tbl-ssi-rate-per-100-procedures:
   # Translators: the placeholder {members} is replaced by the names of the
   # groups pooled into the row of §13.10.2 item 3, already translated and
   # separated by commas; keep it as written.
-  pooled: "Pooled: {members}"
+  # Folded over two lines on purpose: po4a's YAML module (tools/po4a) refuses
+  # any line where a colon, a space, and a brace or bracket stand together,
+  # reading them as an inline structure its parser would lose. This layout
+  # gives both it and the reports' R reader the same one string.
+  pooled: >-
+    Pooled:
+    {members}
   ssis: "SSIs"
   procedures: "Procedures"
   present: "SSIs present at surgery"

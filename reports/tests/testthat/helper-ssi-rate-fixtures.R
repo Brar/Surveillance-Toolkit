@@ -447,3 +447,25 @@ fixture_ssi_rate_not_comparable_record <- function() {
   structure(list(table = "ssi_rate_table", dataset = "ref"), row.names = c(NA,
   -1L), class = c("tbl_df", "tbl", "data.frame"))
 }
+
+# The withheld index the reference builder recorded for the pooled import
+# above, `dput()`ed in the same capture run as its table: four whole-row
+# marks naming the abdominal and inguinal procedure groups and their
+# remainders by the row's public triple, the figures of exactly those rows
+# blanked in the table. It is the shape both reports' withheld readings
+# consume: as the reference dataset's own `withheld` slot, and under the
+# joined benchmark's `withheld` entry for its reference side.
+fixture_ssi_rate_withheld_index <- function() {
+  structure(list(cell = c(1L, 1L, 1L, 2L, 2L, 2L, 3L, 3L, 3L, 4L,
+  4L, 4L), table = c("ssi_rate_table", "ssi_rate_table", "ssi_rate_table",
+  "ssi_rate_table", "ssi_rate_table", "ssi_rate_table", "ssi_rate_table",
+  "ssi_rate_table", "ssi_rate_table", "ssi_rate_table", "ssi_rate_table",
+  "ssi_rate_table"), part = c("", "", "", "", "", "", "", "", "",
+  "", "", ""), key_column = c("row_kind", "level", "parent_group",
+  "row_kind", "level", "parent_group", "row_kind", "level", "parent_group",
+  "row_kind", "level", "parent_group"), key_value = c("group",
+  "abdominal_surgery", NA, "remainder", NA, "abdominal_surgery",
+  "group", "inguinal_umbilical_hernia_repair", NA, "remainder",
+  NA, "inguinal_umbilical_hernia_repair")), row.names = c(NA, -12L
+  ), class = c("tbl_df", "tbl", "data.frame"))
+}

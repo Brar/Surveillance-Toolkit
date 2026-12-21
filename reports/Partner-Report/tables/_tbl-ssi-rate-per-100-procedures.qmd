@@ -73,6 +73,39 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   if (ssi_ref)
     tbl <- tbl |> dplyr::mutate(pooled_ref = rows_data$pooled_ref)
 
+  # Rows the reference dataset withholds as whole rows, told by the withheld
+  # index alone, over the rows this view prints; the key columns are the
+  # row's public triple the engine registers for the slot at
+  # `.withheld_key_columns` (R/calc-api.R:3016 at the neoipcr commit the SSI
+  # fixtures' header names).
+  ssi_key_values <- list(
+    row_kind = as.character(rows_data$row_kind),
+    level = as.character(rows_data$level),
+    parent_group = as.character(rows_data$parent_group))
+  ssi_ref_withheld_rows <- if (ssi_ref) {
+    withheld_reference_rows(benchmark_data$withheld, "ssi_rate_table",
+                            ssi_key_values, dataset_name = "ref")
+  } else {
+    rep(FALSE, nrow(rows_data))
+  }
+  # Whole reference columns the same index withholds by marks over no row:
+  # such a mark blanks the reference's rate in every printed row. The parts
+  # are the measures of the reference's slot table; the interval of the rate
+  # belongs to the column it prints under.
+  ssi_ref_parts <- c("pooled", "ci_lower", "ci_upper")
+  ssi_ref_withheld_columns <- if (ssi_ref) {
+    withheld_reference_columns(benchmark_data$withheld, "ssi_rate_table",
+                               ssi_ref_parts, dataset_name = "ref")
+  } else {
+    stats::setNames(rep(FALSE, length(ssi_ref_parts)), ssi_ref_parts)
+  }
+  # A mark of a part the current configuration does not print withholds a
+  # figure no cell shows, so it stands unnoted; the readings answer only
+  # the parts whose columns the table now carries.
+  ssi_parts_keep <- withheld_printed_parts(
+    ssi_ref_parts, rows_data, suffix = "_ref",
+    pooled_ci = include_pooled_ci)
+
   cw <- compute_col_widths(rows_data, stub_min = 30, has_reference = ssi_ref)
   data_w <- (100 - cw$stub) / (if (ssi_ref) 5 else 4)
 
@@ -284,6 +317,61 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
         footnote = ssi_s$remainder_note,
         locations = cells_stub(rows = remainder_rows),
         placement = "right")
+  }
+
+  # The reference's withheld rows stand noted on their blanked figures, in
+  # the reference's rate column alone: the department's own block stands
+  # unnoted, since the reference withheld, not the department.
+  if (ssi_ref && any(ssi_ref_withheld_rows)) {
+    gt_tbl <- gt_tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_row_withheld_note,
+        locations = cells_body(
+          columns = tidyselect::all_of("pooled_ref"),
+          rows = ssi_ref_withheld_rows),
+        placement = "right")
+  }
+
+  # A whole withheld reference column stands noted at its label, the way the
+  # withheld row stands noted on its figures; a mark of an interval the
+  # display dropped withholds no figure the reader sees.
+  ssi_ref_withheld_column <- if (any(ssi_ref_withheld_columns &
+                                     ssi_parts_keep)) "pooled_ref"
+                             else character(0)
+  ssi_ref_withheld_column <-
+    ssi_ref_withheld_column[ssi_ref_withheld_column %in% names(gt_tbl$`_data`)]
+  if (length(ssi_ref_withheld_column) > 0L)
+    gt_tbl <- gt_tbl |>
+      gt::tab_footnote(
+        footnote = sR$reference_column_withheld_note,
+        locations = cells_column_labels(
+          columns = tidyselect::all_of(ssi_ref_withheld_column)),
+        placement = "right")
+
+  # A mark of one measure on one row blanks exactly that figure, which
+  # neither the row nor the column reading answers: its cell stands noted,
+  # except where the standing row or column note already speaks for it.
+  if (ssi_ref) {
+    ssi_printed_parts <- ssi_ref_parts[ssi_parts_keep[ssi_ref_parts]]
+    if (length(ssi_printed_parts) > 0L &&
+        !any(ssi_ref_withheld_columns[ssi_printed_parts])) {
+      ssi_measure_rows <- Reduce(`|`, lapply(
+        ssi_printed_parts, function(part) {
+          withheld_reference_measure(
+            benchmark_data$withheld, "ssi_rate_table", part,
+            ssi_key_values, dataset_name = "ref")
+        }))
+      ssi_measure_rows <- ssi_measure_rows & !ssi_ref_withheld_rows
+      if (any(ssi_measure_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = sR$reference_cell_withheld_note,
+            locations = cells_body(
+              columns = tidyselect::all_of("pooled_ref"),
+              rows = ssi_measure_rows),
+            placement = "right")
+      }
+    }
   }
 
   # The build above leaves no engine workings in the table; this call

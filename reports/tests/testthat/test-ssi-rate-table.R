@@ -6,7 +6,9 @@
 # an interval taking the no-interval note in their place, all four strata
 # labelled by their §13.10.2 names, the department's figures beside the
 # reference's in the Partner Report, its department-only and refused-join
-# variants, and the no-data note where a dataset carries no SSI slot at all.
+# variants, the withheld marks of the dataset telling a blanked row from a
+# group that was never operated, and the no-data note where a dataset carries
+# no SSI slot at all.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -465,6 +467,291 @@ test_that("the Reference SSI table prints its no-data note for a stored
   expect_match(paste(printed, collapse = "\n"),
                "No surgical site infection data available for these report settings.",
                fixed = TRUE)
+})
+
+# The withheld readings' keys of this slot are the row's public triple, as
+# `.withheld_key_columns` registers them (R/calc-api.R:3016 at the commit
+# the fixture header names). The whole-row cases below stand on the index
+# the engine recorded for the pooled import, beside the table it blanked.
+
+test_that("the Reference SSI table notes the rows its dataset withholds,
+           and leaves the groups it never operated unnoted", {
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = fixture_ssi_rate_withheld_index()),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  # The four marked rows stand blanked and noted: the two thin procedure
+  # groups of §13.10.2 item 3 and their remainders.
+  note <- "This report withholds this row."
+  fn <- cell_footnotes(tbl, "Rate")
+  expect_equal(names(fn[fn == note]), c("10", "11", "13", "14"))
+  expect_equal(unname(body_cells(tbl, "Rate")[c(10, 11, 13, 14)]),
+               rep("\u2014", 4L))
+
+  # No figure note stands in this column: the cell reading skips the rows
+  # a row note already speaks for, and the fixture marks no other row.
+  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
+                     "This report withholds this figure."), 0L)
+
+  # The cardiac, abdominal-wall, head-and-neck, and skin groups stand blank
+  # too, but were never marked: the network does not operate them, and their
+  # dashes carry no withheld note — the index alone tells the two states
+  # apart. The neurosurgery group prints its figures, unnoted as well.
+  expect_equal(sum(fn == note), 4L)
+  own <- cell_footnotes(tbl, "SSIs")
+  expect_equal(length(grep("withholds this row", own, fixed = TRUE)), 0L)
+
+  # The default view prints the overall row and the depths alone: none of
+  # the marked rows stands there, and nothing claims a withheld row.
+  plain <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = fixture_ssi_rate_withheld_index()),
+    label = "tbl-ssi-rate-per-100-procedures")
+  expect_equal(length(grep("withholds this row",
+                           plain$`_footnotes`$footnotes, fixed = TRUE)), 0L)
+})
+
+test_that("the Reference SSI table notes a wholly withheld rate column at
+           its label, keeps the interval marks to the display, and answers a
+           whole-table mark over every printed row", {
+  # The engine's reference builder withholds whole rows of this slot alone
+  # (R/calc-api.R:389-394 at the commit the fixture header names); the
+  # keyless part marks here are matcher cases vouched by
+  # `test-withheld-matcher.R`, coordinates the format allows rather than
+  # cells withheld from a captured dataset.
+  note <- "This report withholds this column."
+  index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                               "ssi_rate_table", part = "pooled")
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  fn <- column_footnotes(tbl)
+  expect_true(note %in% fn[names(fn) == "Rate"])
+  expect_equal(length(grep("withholds this column", fn, fixed = TRUE)), 1L)
+  # A keyless part mark answers no row: no row note stands anywhere.
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+
+  # The bounds the display drops: the mark withholds no figure the reader
+  # sees, and the column prints unnoted.
+  ci_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                  "ssi_rate_table", part = "ci_lower")
+  tbl <- render_case("Reference-Report", "none", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = ci_index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  expect_equal(length(grep("withholds this column",
+                           column_footnotes(tbl), fixed = TRUE)), 0L)
+
+  # A whole-table mark reads as every cell withheld: the note stands at the
+  # column and on every printed row, each row once — no cell adds a second
+  # note where the row note already speaks.
+  table_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                     "ssi_rate_table")
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = table_index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  row_note <- "This report withholds this row."
+  fn <- cell_footnotes(tbl, "Rate")
+  expect_equal(names(fn[fn == row_note]),
+               as.character(seq_len(nrow(tbl$`_data`))))
+  tfn <- column_footnotes(tbl)
+  expect_true(note %in% tfn[names(tfn) == "Rate"])
+  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
+                     "This report withholds this figure."), 0L)
+})
+
+test_that("the Reference SSI table notes a single withheld figure, not the
+           row it stands in", {
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group",
+             level = "cardiac_great_vessel_surgery",
+             parent_group = NA_character_))
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  note <- "This report withholds this figure."
+  fn <- cell_footnotes(tbl, "Rate")
+  expect_equal(names(fn[fn == note]), "7")
+  expect_equal(sum(fn == note), 1L)
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+  expect_equal(length(grep("withholds this column",
+                           column_footnotes(tbl), fixed = TRUE)), 0L)
+})
+
+test_that("the Reference SSI table keeps the column note alone where the
+           measure stands withheld wholly and on one row", {
+  # The two marks are matcher cases the format allows, as in the two tests
+  # above. Their combination is where the reading that skips the cell
+  # reading of a wholly withheld column decides: the keyed mark names a
+  # printed row, and without that skip its cell would take a figure note
+  # into a column the label note already speaks for.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group",
+             level = "cardiac_great_vessel_surgery",
+             parent_group = NA_character_))
+  index <- withheld_mark_cells(index, "ssi_rate_table", part = "pooled")
+  tbl <- render_case("Reference-Report", "all", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+    withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  fn <- column_footnotes(tbl)
+  expect_true("This report withholds this column." %in% fn[names(fn) == "Rate"])
+  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
+                     "This report withholds this figure."), 0L)
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+})
+
+test_that("the Partner SSI table notes the reference rows the benchmark
+           withholds, on the reference's rate alone", {
+  bm <- list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = fixture_ssi_rate_withheld_index()))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", bm,
+                     "tbl-ssi-rate-per-100-procedures",
+                     extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  note <- "The reference dataset withholds this row."
+  fn <- cell_footnotes(tbl, "pooled_ref")
+  expect_equal(names(fn[fn == note]), c("10", "11", "13", "14"))
+  expect_equal(unname(body_cells(tbl, "Rate", nth = 2L)[c(10, 11, 13, 14)]),
+               rep("\u2014", 4L))
+  expect_equal(sum(fn == note), 4L)
+
+  # No figure note stands in this column: the cell reading skips the rows
+  # a row note already speaks for, and the fixture marks no other row.
+  expect_equal(sum(cell_footnotes(tbl, "pooled_ref") ==
+                     "The reference dataset withholds this figure."), 0L)
+
+  # The department's own block stands unnoted: the reference withheld, not
+  # the department. The groups the reference simply does not operate print
+  # their dashes without this note.
+  own <- cell_footnotes(tbl, header_en$rate)
+  expect_equal(length(grep("withholds", own, fixed = TRUE)), 0L)
+
+  # The default view prints none of the marked rows, and the reading covers
+  # the printed rows only: no note claims a row that is not there.
+  plain <- render_case("Partner-Report", "all", "benchmark_data", bm,
+                       label = "tbl-ssi-rate-per-100-procedures")
+  expect_equal(length(grep("withholds this row",
+                           plain$`_footnotes`$footnotes, fixed = TRUE)), 0L)
+})
+
+test_that("the Partner SSI table notes a wholly withheld reference column
+           at its label, keeps the interval marks to the display, and
+           answers a whole-table mark over every printed row", {
+  note <- "The reference dataset withholds this column."
+
+  # Keyless part marks, as in the Reference case above: matcher cases the
+  # format allows, vouched by `test-withheld-matcher.R`.
+  index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                               "ssi_rate_table", part = "pooled")
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  fn <- column_footnotes(tbl)
+  expect_true(note %in% fn[names(fn) == "pooled_ref"])
+  expect_equal(length(grep("withholds this column", fn, fixed = TRUE)), 1L)
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+
+  # The dropped pooled interval: a mark of it withholds bounds no cell
+  # shows, and the column prints unnoted.
+  ci_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                  "ssi_rate_table", part = "ci_lower")
+  tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = ci_index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  expect_equal(length(grep("withholds this column",
+                           column_footnotes(tbl), fixed = TRUE)), 0L)
+
+  # A whole-table mark reads as every cell withheld: the note stands at the
+  # column and on every printed row, each row once — no cell adds a second
+  # note where the row note already speaks.
+  table_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
+                                     "ssi_rate_table")
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = table_index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  row_note <- "The reference dataset withholds this row."
+  fn <- cell_footnotes(tbl, "pooled_ref")
+  expect_equal(names(fn[fn == row_note]),
+               as.character(seq_len(nrow(tbl$`_data`))))
+  tfn <- column_footnotes(tbl)
+  expect_true(note %in% tfn[names(tfn) == "pooled_ref"])
+  expect_equal(sum(cell_footnotes(tbl, "pooled_ref") ==
+                     "The reference dataset withholds this figure."), 0L)
+})
+
+test_that("the Partner SSI table notes a single withheld reference figure,
+           not the row it stands in", {
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group",
+             level = "cardiac_great_vessel_surgery",
+             parent_group = NA_character_))
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  note <- "The reference dataset withholds this figure."
+  fn <- cell_footnotes(tbl, "pooled_ref")
+  expect_equal(names(fn[fn == note]), "7")
+  expect_equal(sum(fn == note), 1L)
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
+  expect_equal(length(grep("withholds this column",
+                           column_footnotes(tbl), fixed = TRUE)), 0L)
+})
+
+test_that("the Partner SSI table keeps the column note alone where the
+           reference measure stands withheld wholly and on one row", {
+  # The combination that decides the skip of the cell reading for a wholly
+  # withheld reference column: without that skip, the keyed mark's row would
+  # take a figure note into a column its label note already speaks for.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "pooled",
+    keys = c(row_kind = "group",
+             level = "cardiac_great_vessel_surgery",
+             parent_group = NA_character_))
+  index <- withheld_mark_cells(index, "ssi_rate_table", part = "pooled")
+  tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+
+  fn <- column_footnotes(tbl)
+  expect_true("The reference dataset withholds this column." %in%
+                fn[names(fn) == "pooled_ref"])
+  expect_equal(sum(cell_footnotes(tbl, "pooled_ref") ==
+                     "The reference dataset withholds this figure."), 0L)
+  expect_equal(length(grep("withholds this row", tbl$`_footnotes`$footnotes,
+                           fixed = TRUE)), 0L)
 })
 
 test_that("the surgical section shows when either of its tables prints", {
