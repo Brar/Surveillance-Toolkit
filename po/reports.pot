@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-19 13:26+0100\n"
+"POT-Creation-Date: 2026-12-20 10:06+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1534,7 +1534,7 @@ msgstr ""
 #. type: Hash Value: sourcesAttributions translationCatalogue
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The infectious-agent names of this edition were translated from English through Weblate and are published under the terms of the translation catalogue (CC BY 4.0)."
+msgid "The infectious-agent names of this edition were translated from English through Weblate and are published under the terms of the translation catalogue ({licence})."
 msgstr ""
 
 #. type: Hash Value: sparse_data_footnote

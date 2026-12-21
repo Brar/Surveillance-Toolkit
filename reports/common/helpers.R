@@ -355,12 +355,17 @@ include_localised <- function(file_name) {
   )
 }
 
-# Knit a report's shared file from reports/common/ by its path relative to the report
-# directory. get_localised_path() reaches only a report's own content.<language>[/
-# _<territory>] and content/, so a file shared by all reports, whose prose comes from
-# the string resources and so needs no localized copies, cannot go through
-# include_localised(). Each report sits one level under reports/, so "../common/"
-# resolves the same way from every report's directory.
+#' Knit a report's shared file from reports/common/ by its path relative to the
+#' report directory
+#'
+#' get_localised_path() reaches only a report's own content.<language>[/
+#' _<territory>] and content/, so a file shared by all reports, whose prose comes from
+#' the string resources and so needs no localized copies, cannot go through
+#' include_localised(). Each report sits one level under reports/, so "../common/"
+#' resolves the same way from every report's directory.
+#'
+#' @param file_name The file's name as it stands in reports/common/
+#' @return Nothing; the knitted file is written to the output.
 include_shared <- function(file_name) {
   cat(
     sep = "\n",
@@ -370,10 +375,14 @@ include_shared <- function(file_name) {
   )
 }
 
-# The shared source note under each infectious-agent table, naming the closing section
-# in words so a reader finds the sources' terms wherever the list's content is
-# reproduced. The section name is filled from the report's own heading string, so the
-# note and the heading stay in step through translation.
+#' The shared source note under each infectious-agent table
+#'
+#' Names the closing section in words so a reader finds the sources' terms wherever
+#' the list's content is reproduced. The section name is filled from the report's own
+#' heading string, so the note and the heading stay in step through translation.
+#'
+#' @param gt_tbl The table the note goes under.
+#' @return The table with the note added.
 add_infectious_agents_source_note <- function(gt_tbl) {
   gt::tab_source_note(
     gt_tbl,

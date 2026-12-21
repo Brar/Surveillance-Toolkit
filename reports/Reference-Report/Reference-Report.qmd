@@ -17,6 +17,11 @@ params:
   # @type character
   citationDoi: NULL
 
+  # This edition's label, printed after the title in the citation of the overall
+  # edition; NULL leaves it out.
+  # @type character
+  citationEdition: NULL
+
   # Start of the reporting period (inclusive).
   # @type Date
   reportingPeriodFrom: NULL

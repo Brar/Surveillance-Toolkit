@@ -105,6 +105,11 @@
     gives it — the maintainer reserves it before that render, so the PDF prints its own DOI — and a test
     render leaves it out, where the citation prints without the DOI clause.
 
+.PARAMETER CitationEdition
+    The edition's label, as in "December 2026", printed after the report title in the citation of the
+    overall edition. A range-narrowed edition already carries its narrowed ranges after the title, so the
+    label joins the citation only there. Omitted, the citation keeps what it had without it.
+
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
     Without it, the build reports itself on the console only.
@@ -220,6 +225,10 @@ param(
     # gives it, a test render leaves it out and the citation prints without the DOI.
     [Parameter()]
     [string]$CitationDoi,
+    # The edition's label ("December 2026"), printed after the report title in the
+    # citation of the overall edition; a range-narrowed edition keeps its ranges there.
+    [Parameter()]
+    [string]$CitationEdition,
     [Parameter()]
     [ValidateSet('all', 'none', 'pooled', 'quartiles')]
     [string[]]$ConfidenceIntervals,
@@ -478,10 +487,10 @@ $qmdParams.defaultPatientFilter = (-not $IncludeNonCorePatients)
 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false names the
 # parameter explicitly and must lift a preset's false, so the call wins in both directions.
 if ($hideIntroductionTextsRequested) {
-    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { 'false' } else { 'true' }
+    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { $false } else { $true }
 }
 if ($hideMethodsTextsRequested) {
-    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { 'false' } else { 'true' }
+    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { $false } else { $true }
 }
 # Parameter binding is not case-sensitive, the report setup's comparison
 # is: forward the lower-cased value it takes.
@@ -489,6 +498,9 @@ if ($InfectiousAgentRows) { $qmdParams['infectiousAgentRows'] = $InfectiousAgent
 # The edition's DOI, the same in every locale; the report's citation prints it when
 # present and omits the DOI clause when not.
 if ($CitationDoi) { $qmdParams['citationDoi'] = $CitationDoi }
+# The edition's label, likewise the same in every locale; it joins the citation's
+# title only in the overall edition, which the report's setup decides.
+if ($CitationEdition) { $qmdParams['citationEdition'] = $CitationEdition }
 # Parameter binding is not case-sensitive, the report setup's comparison is:
 # forward the lower-cased values it takes.
 if ($ConfidenceIntervals) {
@@ -606,6 +618,14 @@ try {
     $outputDirRelative = [System.IO.Path]::GetRelativePath($reportDirPath, $outputDirPath)
     $quartoArgsCommon += @('--output-dir', $outputDirRelative)
 
+    # The fallback render's title file, written the first time a locale needs it and
+    # removed in the finally below; every fallback locale takes the same English
+    # title, so one file serves the whole build. $titleWriteDecided latches the ask
+    # for its write: whether to write it is the caller's decision once for the
+    # build, not once per fallback locale.
+    $titleMetadataPath = $null
+    $titleWriteDecided = $false
+
     Push-Location -LiteralPath $reportDirPath
     try {
         foreach ($locale in $OutputLocales) {
@@ -617,16 +637,58 @@ try {
             # The citation names the report by its own title, which lives only in the
             # Quarto profile this render uses (no documented route reaches a profile's
             # merged front matter from an R chunk), so the title is read here and handed
-            # to the render. The profile is the title's one source, translated through
-            # the po4a path it already has. powershell-yaml parses it, the module the
-            # toolchain reads YAML with; its absence stops the build rather than leaving
-            # the citation silently out of the report.
+            # to the render. Profiles come from the po4a path, and po4a writes none for a
+            # locale still holding every string untranslated; such a locale renders its
+            # strings in English anyway, but its document title lived in the absent
+            # profile alone, so the fallback render is handed the English profile's title
+            # as document title and citation title both, with a warning naming the locale.
+            # The English profile is checked into the repository as the title's source,
+            # and a checkout without it is broken: the build stops there rather than
+            # leaving the citation silently out.
+            # powershell-yaml parses the profile, the module the toolchain reads YAML with.
             Import-Module powershell-yaml -ErrorAction Stop
             $profileYamlPath = Join-Path $reportDirPath "_quarto-$profileName.yml"
+            $titleFromEnglishProfile = $false
             if (-not (Test-Path -LiteralPath $profileYamlPath)) {
-                throw "The Quarto profile '$profileYamlPath' for locale '$locale' does not exist; the citation needs its title."
+                Write-Warning ("The Quarto language profile '_quarto-{0}.yml' for locale '{1}' does not exist, so its document title and its citation take the English profile's title." -f $profileName, $locale)
+                $titleFromEnglishProfile = $true
+                $profileYamlPath = Join-Path $reportDirPath '_quarto-en.yml'
+                if (-not (Test-Path -LiteralPath $profileYamlPath)) {
+                    throw "The English Quarto profile '$profileYamlPath' does not exist; the citation needs its title."
+                }
             }
-            $qmdParams['citationTitle'] = (Get-Content -LiteralPath $profileYamlPath -Raw | ConvertFrom-Yaml)['title']
+            $profileTitle = (Get-Content -LiteralPath $profileYamlPath -Raw | ConvertFrom-Yaml)['title']
+            $qmdParams['citationTitle'] = $profileTitle
+
+            # The document title cannot reach the fallback render through a --metadata
+            # pair: Quarto keeps a metadata name it does not consume itself out of its
+            # own metadata and hands the pair to pandoc raw, so the title block and the
+            # PDF take it but the HTML page title, which Quarto builds from its own
+            # metadata, stays the input file's name. A metadata file joins Quarto's own
+            # metadata the way a profile's own title: entry does, and all three titles
+            # come out as the English render's. powershell-yaml quotes a value carrying ": " so
+            # the YAML read keeps it one string, and the file is written LF, UTF-8
+            # without a mark: ConvertTo-Yaml ends its lines with CRLF on Windows, where
+            # every writer here is LF.
+            if ($titleFromEnglishProfile -and -not $titleWriteDecided) {
+                $titleWriteDecided = $true
+                if ($PSCmdlet.ShouldProcess('the render title metadata file', 'Write')) {
+                    $titleMetadataPath = Join-Path ([System.IO.Path]::GetTempPath()) ('neoipc-reference-title-{0}.yml' -f [guid]::NewGuid())
+                    $titleYaml = (ConvertTo-Yaml ([ordered]@{ title = $profileTitle })) -replace "`r`n", "`n"
+                    [System.IO.File]::WriteAllText($titleMetadataPath, $titleYaml, (New-Object System.Text.UTF8Encoding $false))
+                }
+            }
+            if ($titleFromEnglishProfile -and -not $titleMetadataPath -and -not $WhatIfPreference) {
+                # The caller declined the write, and this locale's document title lives
+                # only in the profile po4a never wrote: rendering now would print the
+                # report without a document title, the silent loss the file exists to
+                # prevent. -WhatIf is exempt because the preview declines every write
+                # and performs no render. Only an interactive build reaches this line:
+                # a non-interactive one is never prompted, so ShouldProcess either
+                # writes (no -Confirm) or declines every write alike (-Confirm).
+                Write-Warning ("Skipping the render for locale '{0}': the render title metadata file was not written, so the report would print without its document title." -f $locale)
+                continue
+            }
 
             # Set LC_ALL so R picks up the full locale (territory-specific resources)
             if ($localeParts.Territory) {
@@ -644,21 +706,35 @@ try {
                 $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report.${locale}.${format}"
                 $outFilePath = Join-Path $outputDirPath $outFileName
                 $quartoArgs = @('render', $qmdFileName, '--profile', $profileName, '--to', $format, '-o', $outFileName)
+                if ($titleFromEnglishProfile -and $titleMetadataPath) {
+                    # Quarto skips a --profile whose file does not exist without a word,
+                    # and this locale's document title lived only there, so the fallback
+                    # would render titleless without the title file written above; a
+                    # locale that has its own profile takes its title from that file.
+                    $quartoArgs += @('--metadata-file', $titleMetadataPath)
+                }
                 # All parameters via -P (R reads params$, conditional
                 # blocks use cat() + when-meta="alwaysTrue" wrappers)
+                # Quarto parses a -P value as YAML, so each value goes as its JSON
+                # encoding: a translated title carrying ": " would otherwise arrive as
+                # a mapping, and one carrying " #" would be cut at a comment. JSON's
+                # scalars are YAML's, so every value survives whole and keeps its type.
+                # -InputObject encodes the value itself: piping would serialise an
+                # array element by element and the subexpression would join the
+                # pieces into one unreadable argument.
                 foreach ($kvp in $qmdParams.GetEnumerator()) {
                     if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
-                        $quartoArgs += @('-P', "$($kvp.Key):$($kvp.Value)")
+                        $quartoArgs += @('-P', "$($kvp.Key):$(ConvertTo-Json -InputObject $kvp.Value -Compress -Depth 100)")
                     }
                 }
                 if ($needsJson -or $isDataFileMode) {
-                    $quartoArgs += @('-P', "referenceDataFile:$jsonFilePath")
+                    $quartoArgs += @('-P', "referenceDataFile:$(ConvertTo-Json -InputObject $jsonFilePath -Compress -Depth 100)")
                 }
                 if (-not $isDataFileMode) {
-                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$Dhis2Scheme") }
-                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$Dhis2Hostname") }
-                    if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$Dhis2Port") }
-                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$Dhis2Path") }
+                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$(ConvertTo-Json -InputObject $Dhis2Scheme -Compress -Depth 100)") }
+                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$(ConvertTo-Json -InputObject $Dhis2Hostname -Compress -Depth 100)") }
+                    if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$(ConvertTo-Json -InputObject $Dhis2Port -Compress -Depth 100)") }
+                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$(ConvertTo-Json -InputObject $Dhis2Path -Compress -Depth 100)") }
                 }
                 $quartoArgs += $quartoArgsCommon
                 if ($PSCmdlet.ShouldProcess($outFilePath, "Render $format for $locale")) {
@@ -676,6 +752,9 @@ try {
     }
     finally {
         Pop-Location
+        if ($titleMetadataPath -and (Test-Path -LiteralPath $titleMetadataPath)) {
+            Remove-Item -LiteralPath $titleMetadataPath -Force
+        }
     }
 
     $buildCompleted = $true

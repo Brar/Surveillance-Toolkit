@@ -1,9 +1,10 @@
 # The Reference Report's citation: the page-1 imprint's citation row, set in
 # the AMA Manual of Style's form — no period after the DOI, the year of the
 # analysis period's end (the current year where the dataset names no end), the
-# narrowed ranges after the title in the header's own words — and the citation
-# left out when the build handed in no usable title, a title or DOI that is
-# not one non-empty string being refused. The citation's assembly sits in a
+# narrowed ranges after the title in the header's own words, the edition label
+# there in the overall edition — and the citation left out when the build
+# handed in no usable title, a title, DOI, or edition label that is not one
+# string refused as a mangled -P value. The citation's assembly sits in a
 # chunk of `_setup.qmd` whose value is assigned inside an `if`, so the
 # harness's reader of one top-level assignment reads only the `NULL` line;
 # these cases evaluate the chunk's region as the render evaluates it, then the
@@ -184,41 +185,158 @@ test_that("no title from the build leaves the citation out of the imprint", {
   expect_false(any(grepl("NeoIPC Surveillance Network.", out, fixed = TRUE)))
 })
 
-test_that("a title that is not one string is refused, and the citation stays out", {
+test_that("a title that is not one string is refused, naming the value", {
   # A Quarto -P value is YAML-parsed, so a translated title containing ": "
-  # arrives as a mapping rather than one string; a title that is not a single
-  # string must read as no title rather than error or print a mangled citation.
-  out <- run_citation_case(list(citationTitle = c(citation_title, "second"),
-                                citationDoi = citation_doi))
-  sR <- citation_strings_en$sR
-  expect_false(any(out == citation_strings_en$env$term_label(
-    sR$headerList$citeAs, sR)))
-  out_map <- run_citation_case(list(citationTitle = list(a = citation_title),
-                                    citationDoi = citation_doi))
-  expect_identical(out_map, out)
+  # arrives as a mapping rather than one string; the builder JSON-encodes the
+  # value so this cannot reach a real render, and what arrives here anyway is
+  # a mangled value the render must refuse, not one it prints around.
+  err <- expect_error(
+    run_citation_case(list(citationTitle = c(citation_title, "second"),
+                           citationDoi = citation_doi)),
+    class = "neoipcr_citation_param_not_a_string")
+  msg <- conditionMessage(err)
+  expect_match(msg, "citationTitle", fixed = TRUE,
+               label = "the refusal names the parameter it refuses")
+  expect_match(msg, '"second"', fixed = TRUE,
+               label = "the refusal prints what arrived")
+  err <- expect_error(
+    run_citation_case(list(citationTitle = list(a = citation_title),
+                           citationDoi = citation_doi)),
+    class = "neoipcr_citation_param_not_a_string")
+  expect_match(conditionMessage(err), "List of 1", fixed = TRUE,
+               label = "the refusal prints the mapping that arrived")
+  err <- expect_error(
+    run_citation_case(list(citationTitle = NA_character_,
+                           citationDoi = citation_doi)),
+    class = "neoipcr_citation_param_not_a_string")
+  expect_match(conditionMessage(err), " chr NA", fixed = TRUE,
+               label = "the refusal prints the character NA that arrived")
 })
 
-test_that("a DOI that is not one non-empty string is refused, and the citation prints without it", {
-  # A -P citationDoi is YAML-parsed too, so a mapping or a bracketed list can
-  # reach it beside a good title; each must read as no DOI, giving the very
-  # imprint the absent DOI prints.
+test_that("a DOI that is not one string is refused, and an empty one reads as no DOI", {
+  # The DOI carries the same guard as the title: a mapping or a bracketed list
+  # is a mangled value and the render refuses it, while an empty string is the
+  # deliberate absence of a DOI and prints the very imprint the absent DOI
+  # prints.
   baseline <- run_citation_case(list(citationTitle = citation_title),
                                 narrowed = TRUE)
-  out_vector <- run_citation_case(list(citationTitle = citation_title,
-                                       citationDoi = c(citation_doi, "second")),
-                                  narrowed = TRUE)
-  expect_identical(out_vector, baseline)
-  out_map <- run_citation_case(list(citationTitle = citation_title,
-                                    citationDoi = list(a = citation_doi)),
-                               narrowed = TRUE)
-  expect_identical(out_map, baseline)
+  expect_error(
+    run_citation_case(list(citationTitle = citation_title,
+                           citationDoi = c(citation_doi, "second")),
+                      narrowed = TRUE),
+    class = "neoipcr_citation_param_not_a_string")
+  expect_error(
+    run_citation_case(list(citationTitle = citation_title,
+                           citationDoi = list(a = citation_doi)),
+                      narrowed = TRUE),
+    class = "neoipcr_citation_param_not_a_string")
   out_empty <- run_citation_case(list(citationTitle = citation_title,
-                                      citationDoi = ""),
-                                 narrowed = TRUE)
+                                       citationDoi = ""),
+                                  narrowed = TRUE)
   expect_identical(out_empty, baseline)
 })
 
-test_that("an empty title is refused, and the citation stays out of the imprint", {
+test_that("an edition label that is not one string is refused, naming the value", {
+  # The edition label reaches the same guard as the title and the DOI, so a
+  # bracketed list, a mapping, or an NA (which nzchar lets through) is a
+  # mangled value the render refuses rather than prints around.
+  err <- expect_error(
+    run_citation_case(list(citationTitle = citation_title,
+                           citationDoi = citation_doi,
+                           citationEdition = c("December 2026", "second"))),
+    class = "neoipcr_citation_param_not_a_string")
+  msg <- conditionMessage(err)
+  expect_match(msg, "citationEdition", fixed = TRUE,
+               label = "the refusal names the parameter it refuses")
+  expect_match(msg, '"second"', fixed = TRUE,
+               label = "the refusal prints what arrived")
+  err <- expect_error(
+    run_citation_case(list(citationTitle = citation_title,
+                           citationDoi = citation_doi,
+                           citationEdition = list(a = "December 2026"))),
+    class = "neoipcr_citation_param_not_a_string")
+  expect_match(conditionMessage(err), "List of 1", fixed = TRUE,
+               label = "the refusal prints the mapping that arrived")
+  err <- expect_error(
+    run_citation_case(list(citationTitle = citation_title,
+                           citationDoi = citation_doi,
+                           citationEdition = NA_character_)),
+    class = "neoipcr_citation_param_not_a_string")
+  expect_match(conditionMessage(err), " chr NA", fixed = TRUE,
+               label = "the refusal prints the character NA that arrived")
+})
+
+test_that("a title carrying a colon and a DOI carrying a space-hash print whole in the citation", {
+  # The render's side of the builder's JSON contract: ConvertTo-Json wraps each
+  # -P value so Quarto's YAML parse hands back one string (pinned by the builder
+  # tests' ConvertFrom-Yaml cases). Given that one string, the citation prints a
+  # title holding a colon and a space and a DOI holding " #" whole.
+  out <- run_citation_case(
+    list(citationTitle = "NeoIPC Surveillance Report: high-risk neonates",
+         citationDoi = "10.5281/neoipc.2026 #41"))
+  expected <- paste0(":   NeoIPC Surveillance Network. *",
+                     "NeoIPC Surveillance Report: high-risk neonates",
+                     "*. NeoIPC Surveillance Network; 2024. doi:",
+                     "10.5281/neoipc.2026 #41")
+  expect_identical(sum(out == expected), 1L)
+})
+
+test_that("the overall edition's citation carries its edition label", {
+  # The build knows the edition and hands the label it gives the citation; the
+  # overall edition's citation reads "<title>: <edition label>" with the DOI
+  # behind the year.
+  out <- run_citation_case(list(citationTitle = citation_title,
+                                citationDoi = citation_doi,
+                                citationEdition = "December 2026"))
+  expected <- paste0(":   NeoIPC Surveillance Network. *", citation_title,
+                     ": December 2026*. NeoIPC Surveillance Network; 2024. doi:",
+                     citation_doi)
+  expect_identical(sum(out == expected), 1L)
+})
+
+test_that("a whitespace-only title, DOI, or edition label stands as absent", {
+  # A value of nothing but spaces prints nothing; standing it beside the real
+  # values would hang a dangling ": " edition label or "doi:" clause off the
+  # citation, so the guard treats it as the empty value it stands for.
+  out <- run_citation_case(list(citationTitle = citation_title,
+                                citationDoi = citation_doi,
+                                citationEdition = " "))
+  expected <- paste0(":   NeoIPC Surveillance Network. *", citation_title,
+                     "*. NeoIPC Surveillance Network; 2024. doi:",
+                     citation_doi)
+  expect_identical(sum(out == expected), 1L,
+                   label = "a blank edition label stands where none was given")
+  out <- run_citation_case(list(citationTitle = citation_title,
+                                citationDoi = " "))
+  expect_identical(sum(out == paste0(":   NeoIPC Surveillance Network. *",
+                                     citation_title,
+                                     "*. NeoIPC Surveillance Network; 2024.")),
+                   1L,
+                   label = "a blank DOI leaves the citation at the year")
+  out <- run_citation_case(list(citationTitle = " ",
+                                citationDoi = citation_doi))
+  sR <- citation_strings_en$sR
+  expect_false(any(out == citation_strings_en$env$term_label(
+    sR$headerList$citeAs, sR)),
+    label = "a blank title keeps the citation out of the header")
+})
+
+test_that("a narrowed edition keeps its ranges where the edition label would stand", {
+  # The narrowed ranges already stand after the title in a narrowed edition;
+  # the label joins the citation only in the overall edition.
+  out <- run_citation_case(list(citationTitle = citation_title,
+                                citationDoi = citation_doi,
+                                citationEdition = "December 2026"),
+                           narrowed = TRUE)
+  expected <- paste0(
+    ":   NeoIPC Surveillance Network. *", citation_title, ": ",
+    citation_dR()$birthweightFilter, citation_strings_en$sR$headerList$and,
+    citation_dR()$gestationalAgeFilter,
+    "*. NeoIPC Surveillance Network; 2024. doi:", citation_doi)
+  expect_identical(sum(out == expected), 1L)
+})
+
+test_that("an empty title is the deliberate absence of a title, and the citation stays out", {
   out <- run_citation_case(list(citationTitle = "",
                                 citationDoi = citation_doi),
                            narrowed = TRUE)

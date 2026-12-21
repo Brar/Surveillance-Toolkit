@@ -1683,9 +1683,12 @@ sourcesAttributions:
   antibioticSources: Sources of the Antibiotic Classification
   # Shown only in a translated edition. The citations and licence notices stand in
   # their original wording; what a reader reads here was translated from English.
+  # Translators: the {licence} placeholder is filled with the licence's own
+  # designation, CC BY 4.0, linked to the licence text; do not translate those
+  # letters.
   translationCatalogue: >-
     The infectious-agent names of this edition were translated from English through
-    Weblate and are published under the terms of the translation catalogue (CC BY 4.0).
+    Weblate and are published under the terms of the translation catalogue ({licence}).
 vre_label: "Vancomycin-resistant Enterococcus (VRE)"
 # Translators: the abbreviation of "week" a table or figure prints after a
 # count ("28 wk"); running text spells the word out. It is never

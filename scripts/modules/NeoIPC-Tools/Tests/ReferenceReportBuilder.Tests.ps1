@@ -62,6 +62,47 @@ BeforeAll {
         }
     }
 
+    # A call the native -File argument list cannot express, like -OutputLocales with more
+    # than one value: -File binds its arguments one token at a time, so an array value
+    # cannot cross — a comma token arrives as one string, a second bare token is taken as
+    # positional, and repeating the parameter name is refused. The runner script carries
+    # the call as PowerShell code, so every argument binds as if typed. Same stub PATH
+    # and fake-* environment as $InvokeBuilder, same return shape.
+    $script:InvokeBuilderScript = {
+        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $RunnerText)
+        $runnerPath = Join-Path $StubsDir 'runner.ps1'
+        [System.IO.File]::WriteAllText($runnerPath, $RunnerText, (New-Object System.Text.UTF8Encoding $false))
+        $savedPath = $env:PATH
+        $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
+        $savedRscriptLog = ${env:NEOIPC_FAKE_RSCRIPT_LOG}
+        $savedDataset = ${env:NEOIPC_FAKE_RSCRIPT_DATASET}
+        $savedRealRscript = ${env:NEOIPC_FAKE_RSCRIPT_REAL}
+        try {
+            $env:PATH = "$StubsDir$([System.IO.Path]::PathSeparator)$savedPath"
+            ${env:NEOIPC_FAKE_QUARTO_LOG} = $QuartoLog
+            ${env:NEOIPC_FAKE_RSCRIPT_LOG} = $RscriptLog
+            ${env:NEOIPC_FAKE_RSCRIPT_REAL} = $RealRscript
+            if ($DatasetForRscript) { ${env:NEOIPC_FAKE_RSCRIPT_DATASET} = $DatasetForRscript }
+            else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_DATASET', [NullString]::Value, 'Process') }
+            $stdout = & $PwshPath -NoProfile -NonInteractive -File $runnerPath 2>&1
+            [pscustomobject]@{
+                Exit  = $LASTEXITCODE
+                Lines = @($stdout | ForEach-Object { "$_" })
+            }
+        }
+        finally {
+            $env:PATH = $savedPath
+            $restore = @{ NEOIPC_FAKE_QUARTO_LOG = $savedQuartoLog; NEOIPC_FAKE_RSCRIPT_LOG = $savedRscriptLog; NEOIPC_FAKE_RSCRIPT_DATASET = $savedDataset; NEOIPC_FAKE_RSCRIPT_REAL = $savedRealRscript }
+            foreach ($name in $restore.Keys) {
+                if ($null -eq $restore[$name]) { [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process') }
+                else { [Environment]::SetEnvironmentVariable($name, $restore[$name], 'Process') }
+            }
+        }
+    }
+
+    # A path or word quoted for the runner script's PowerShell code.
+    $script:Quote = { param($s) "'" + ($s -replace "'", "''") + "'" }
+
     $script:ReadBuildReport = {
         param($OutputDir)
         $file = Get-ChildItem -LiteralPath $OutputDir -Filter '*_NeoIPC-Surveillance-Reference-Report-Build.json' |
@@ -77,6 +118,26 @@ BeforeAll {
         $lines = Get-Content -LiteralPath $QuartoLog
         for ($i = 0; $i -lt $lines.Count - 1; $i++) {
             if ($lines[$i] -eq '-P') { $lines[$i + 1] }
+        }
+    }
+
+    # The --metadata argument pairs a stubbed quarto recorded, as 'key:value' strings.
+    $script:QuartoMetadata = {
+        param($QuartoLog)
+        if (-not (Test-Path -LiteralPath $QuartoLog)) { return @() }
+        $lines = Get-Content -LiteralPath $QuartoLog
+        for ($i = 0; $i -lt $lines.Count - 1; $i++) {
+            if ($lines[$i] -eq '--metadata') { $lines[$i + 1] }
+        }
+    }
+
+    # The --metadata-file argument paths a stubbed quarto recorded, one per render.
+    $script:QuartoMetadataFiles = {
+        param($QuartoLog)
+        if (-not (Test-Path -LiteralPath $QuartoLog)) { return @() }
+        $lines = Get-Content -LiteralPath $QuartoLog
+        for ($i = 0; $i -lt $lines.Count - 1; $i++) {
+            if ($lines[$i] -eq '--metadata-file') { $lines[$i + 1] }
         }
     }
 
@@ -115,6 +176,12 @@ Describe 'The builder edition surface: render decisions' -Skip:(-not $script:Rsc
 #!/usr/bin/env pwsh
 #Requires -Version 7.6
 Add-Content -LiteralPath ${env:NEOIPC_FAKE_QUARTO_LOG} -Value $args
+# A fallback title reaches Quarto in a file that exists only during the render, so
+# the stub copies it beside the log for the tests to read.
+$metaIndex = [Array]::IndexOf($args, '--metadata-file')
+if ($metaIndex -ge 0 -and $metaIndex + 1 -lt $args.Count) {
+    Copy-Item -LiteralPath $args[$metaIndex + 1] -Destination "${env:NEOIPC_FAKE_QUARTO_LOG}.metafile" -Force
+}
 exit 0
 '@ | Set-Content -LiteralPath (Join-Path $StubsDir 'quarto.ps1') -Encoding utf8NoBOM
         @'
@@ -167,8 +234,8 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'hands the preset parameters to the render' {
             $params = & $QuartoParams $QuartoLog
-            $params | Should -Contain 'includeMethodsTexts:False'
-            $params | Should -Contain 'includeConfidenceIntervals:none'
+            $params | Should -Contain 'includeMethodsTexts:false'
+            $params | Should -Contain 'includeConfidenceIntervals:"none"'
         }
 
         It 'still renders' {
@@ -187,12 +254,12 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'lets the command line win and does not pass the preset value as well' {
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) | Should -BeExactly 'includeConfidenceIntervals:pooled'
+            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) | Should -BeExactly 'includeConfidenceIntervals:"pooled"'
         }
 
         It 'still applies the preset parameters nobody overrode' {
             $params = & $QuartoParams $QuartoLog
-            $params | Should -Contain 'includeMethodsTexts:False'
+            $params | Should -Contain 'includeMethodsTexts:false'
         }
     }
 
@@ -226,7 +293,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # comparison does not: what reaches the render must be lower case.
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'infectiousAgentRows:*' }) |
-                Should -BeExactly 'infectiousAgentRows:ontology'
+                Should -BeExactly 'infectiousAgentRows:"ontology"'
         }
     }
 
@@ -245,7 +312,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # silently renders no interval.
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
-                Should -BeExactly 'includeConfidenceIntervals:all'
+                Should -BeExactly 'includeConfidenceIntervals:"all"'
         }
     }
 
@@ -278,8 +345,8 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
 
         It 'warns about the department count' {
-            # Match the message body, not the prefix: Write-Warning localizes the word
-            # 'WARNING' to the host's language.
+            # The host writes the warning as its own prefix beside the body;
+            # the body carries our text, so the match reads the body.
             @($Result.Lines | Where-Object { $_ -match 'departments contribute' }) | Should -Not -BeNullOrEmpty
         }
 
@@ -316,14 +383,21 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
             $script:Out = Join-Path $TestDrive 'out-citation'
             $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
-                '-DataFile', $Dataset5, '-OutputDir', $Out, '-CitationDoi', '10.5281/neoipc.1234567'
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-CitationDoi', '10.5281/neoipc.1234567',
+                '-CitationEdition', 'December 2026'
             )
         }
 
         It 'forwards the DOI the edition reserved for its release render' {
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'citationDoi:*' }) |
-                Should -BeExactly 'citationDoi:10.5281/neoipc.1234567'
+                Should -BeExactly ('citationDoi:' + ('10.5281/neoipc.1234567' | ConvertTo-Json -Compress -Depth 100))
+        }
+
+        It 'forwards the edition label the release names the edition by' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'citationEdition:*' }) |
+                Should -BeExactly ('citationEdition:' + ('December 2026' | ConvertTo-Json -Compress -Depth 100))
         }
 
         It 'forwards the title the render''s own Quarto profile carries' {
@@ -332,7 +406,226 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # build reads it and hands it down.
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'citationTitle:*' }) |
-                Should -BeExactly "citationTitle:$QuartoProfileTitle"
+                Should -BeExactly ('citationTitle:' + ($QuartoProfileTitle | ConvertTo-Json -Compress -Depth 100))
+        }
+    }
+
+    Context 'A -P value carrying a colon and a space reaches the render whole' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-citation-colon'
+            $script:ColonDoi = '10.5281/neoipc.2026: release edition'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-CitationDoi', $ColonDoi
+            )
+        }
+
+        It 'forwards the DOI so that Quarto''s YAML parse reads the whole string' {
+            # Quarto hands a -P value to its YAML parser: a bare "10.5281/neoipc.2026: release
+            # edition" arrives as a mapping, not the DOI, and the render's guard then drops the
+            # citation without a message. The forwarded value must therefore parse back to the
+            # string the caller gave.
+            $params = & $QuartoParams $QuartoLog
+            $line = @($params | Where-Object { $_ -like 'citationDoi:*' })
+            $line.Count | Should -Be 1
+            $value = $line[0].Substring('citationDoi:'.Length)
+            (ConvertFrom-Yaml $value) | Should -BeExactly $ColonDoi
+        }
+    }
+
+    Context 'A -P value carrying a space and a hash reaches the render whole' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-citation-hash'
+            $script:HashDoi = '10.5281/neoipc.2026 #release'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-CitationDoi', $HashDoi
+            )
+        }
+
+        It 'forwards the DOI so that Quarto''s YAML parse keeps the part after " #"' {
+            # A YAML plain scalar ends at " #", so a bare value carrying one reaches the
+            # render cut short. JSON quotes it, and the quoted scalar survives whole.
+            $params = & $QuartoParams $QuartoLog
+            $line = @($params | Where-Object { $_ -like 'citationDoi:*' })
+            $line.Count | Should -Be 1
+            $value = $line[0].Substring('citationDoi:'.Length)
+            (ConvertFrom-Yaml $value) | Should -BeExactly $HashDoi
+        }
+    }
+
+    Context 'A locale whose Quarto profile po4a never wrote falls back to the English title' -Skip:(
+        # The fallback's premise is the profile's absence; a machine where po4a has since
+        # written it has nothing to fall back from.
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-el.yml'))
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$QuartoLog.metafile" -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-elprofile'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-OutputLocales', 'el'
+            )
+        }
+
+        It 'warns naming the missing profile and the locale instead of refusing the build' {
+            # The match reads the body, not the host's prefix. The name is the
+            # file the builder looked for, language part without
+            # territory, so the warning carries it beside the requested locale.
+            @($Result.Lines | Where-Object {
+                $_ -match 'language profile ._quarto-el\.yml. for locale .el. does not exist'
+            }) | Should -Not -BeNullOrEmpty
+        }
+
+        It 'names the document title beside the citation in that warning' {
+            # The fallback's labels must match what the render holds: the warning
+            # promises the English title, and the render then carries one.
+            @($Result.Lines | Where-Object {
+                $_ -match 'does not exist, so its document title and its citation take the English profile'
+            }) | Should -Not -BeNullOrEmpty
+        }
+
+        It 'renders with the English profile title as the citation title' {
+            $Result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'citationTitle:*' }) |
+                Should -BeExactly ('citationTitle:' + ($QuartoProfileTitle | ConvertTo-Json -Compress -Depth 100))
+            @((Get-Content -LiteralPath $QuartoLog) | Where-Object { $_ -eq 'Reference-Report.el.qmd' }) |
+                Should -Not -BeNullOrEmpty -Because 'the Greek render itself must have run'
+        }
+
+        It 'hands the render the English profile title in a metadata file of its own' {
+            # The document title lives only in the profile this locale has no file
+            # for, and Quarto skips a --profile whose file is absent without a word,
+            # so a fallback render handed no title prints without one. A --metadata
+            # pair would not carry it either: Quarto hands a metadata name it does
+            # not consume itself to pandoc raw and keeps it out of its own metadata,
+            # which the HTML page title is built from. A metadata file joins that
+            # metadata the way a profile's own title: entry does, so the page title,
+            # the title block, and the PDF title all come out as the English render's.
+            $paths = @(& $QuartoMetadataFiles $QuartoLog | Select-Object -Unique)
+            $paths.Count | Should -Be 1 -Because 'the fallback render must be handed its document title in a metadata file'
+            [System.IO.Path]::IsPathRooted($paths[0]) | Should -BeTrue -Because 'the render runs in the report directory, so the path must not depend on it'
+        }
+
+        It 'writes the title into the metadata file with LF endings and no byte-order mark' {
+            # The stub copies the file it was handed; ConvertTo-Yaml ends its lines
+            # with CRLF on Windows, and every text writer here is LF, UTF-8 without
+            # a mark, so both are asserted on what Quarto read.
+            $metaCopy = "$QuartoLog.metafile"
+            Test-Path -LiteralPath $metaCopy | Should -BeTrue -Because 'the fallback render must have been handed a file to read'
+            $bytes = [System.IO.File]::ReadAllBytes($metaCopy)
+            ($bytes.Length -ge 3 -and $bytes[0] -eq 239 -and $bytes[1] -eq 187 -and $bytes[2] -eq 191) |
+                Should -BeFalse -Because 'a byte-order mark hides a character from every reader of the file'
+            @($bytes | Where-Object { $_ -eq 13 }).Count | Should -Be 0 -Because 'the file is written on a platform whose writers end lines with CRLF'
+            $written = (Get-Content -LiteralPath $metaCopy -Raw | ConvertFrom-Yaml)['title']
+            $written | Should -BeExactly $QuartoProfileTitle
+        }
+
+        It 'removes the title metadata file once the renders returned' {
+            # The file is render scaffolding, not a build output: what the build
+            # directory keeps is what the build delivered.
+            $paths = @(& $QuartoMetadataFiles $QuartoLog | Select-Object -Unique)
+            $paths.Count | Should -Be 1 -Because 'the removal is asserted on the path the render was handed'
+            foreach ($path in $paths) {
+                Test-Path -LiteralPath $path | Should -BeFalse
+            }
+        }
+    }
+
+    Context '-WhatIf with a locale whose Quarto profile po4a never wrote' -Skip:(
+        # The fallback's premise is the profile's absence; a machine where po4a has since
+        # written it has nothing to fall back from.
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-el.yml'))
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-elwhatif'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-OutputLocales', 'el', '-WhatIf'
+            )
+        }
+
+        It 'previews without throwing and renders nothing' {
+            # The citation title's profile read runs before ShouldProcess, so it may read
+            # and warn but must not throw: a preview asked for nothing but the preview.
+            $Result.Exit | Should -Be 0
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+        }
+
+        It 'does not warn about skipping the render' {
+            # The builder skips a fallback render when the write of its title metadata
+            # file was declined, so it never prints without a document title. Under
+            # -WhatIf every write is declined and nothing renders anyway, so the same
+            # decline must not read to the operator as a skipped render.
+            @($Result.Lines | Where-Object { $_ -match 'Skipping the render' }) | Should -BeNullOrEmpty
+        }
+    }
+
+    Context '-WhatIf with two locales whose Quarto profiles po4a never wrote' -Skip:(
+        # The title file serves every fallback locale of a build, so the ask and its
+        # preview must appear once however many locales take the fallback; the premise
+        # again is these two profiles' absence.
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-el.yml')) -or
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-et.yml'))
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-elwhatif2'
+            # The two locales ride through $InvokeBuilderScript: -OutputLocales with more
+            # than one value cannot cross a native -File argument list.
+            $script:Result = & $InvokeBuilderScript $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('el', 'et') -WhatIf`nexit `$LASTEXITCODE"
+            )
+        }
+
+        It 'previews the title metadata file''s write once for the whole build' {
+            # Both locales take the same English title, so one file serves the build.
+            # The decision whether to write it is asked once: a second preview line
+            # would mean a second prompt in the interactive build this previews.
+            $Result.Exit | Should -Be 0
+            @($Result.Lines | Where-Object {
+                $_ -like '*What if: Performing the operation "Write" on target "the render title metadata file"*'
+            }).Count | Should -Be 1
+        }
+    }
+
+    Context 'A build of a fallback locale and a locale whose Quarto profile exists' -Skip:(
+        # The pin is on which render is handed the title file; its premise is the
+        # fallback locale's profile being the absent one, as on every checkout where
+        # po4a has not written it.
+        (Test-Path (Join-Path $PSScriptRoot '..' '..' '..' '..' 'reports/Reference-Report/_quarto-et.yml'))
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$QuartoLog.metafile" -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-mixedlocales'
+            # As in the two-locale -WhatIf context: the array parameter needs the runner
+            # script, and the et locale renders first so the file is already written when
+            # the English render comes round.
+            $script:Result = & $InvokeBuilderScript $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('et', 'en')`nexit `$LASTEXITCODE"
+            )
+        }
+
+        It 'hands the title metadata file to the fallback render and not to the locale with its own profile' {
+            # The title file stands in for the title the absent profile would have
+            # carried; the locale whose profile exists takes its title from that file,
+            # where its translators maintain it, and a builder-supplied title would
+            # override profile edits. The per-locale gate matters once the file
+            # exists for the build: the English render comes round with the path
+            # already set and must still not be handed it.
+            $Result.Exit | Should -Be 0
+            $lines = @(Get-Content -LiteralPath $QuartoLog)
+            $renderStarts = 0..($lines.Count - 1) | Where-Object { $lines[$_] -eq 'render' }
+            $renderStarts.Count | Should -Be 2 -Because 'one render per locale'
+            $firstChunk = $lines[$renderStarts[0]..($renderStarts[1] - 1)]
+            $secondChunk = $lines[$renderStarts[1]..($lines.Count - 1)]
+            ($firstChunk -contains 'Reference-Report.et.qmd') | Should -BeTrue -Because 'the fallback locale renders first'
+            ($secondChunk -contains 'Reference-Report.qmd') | Should -BeTrue -Because 'the English locale renders the base entry point, the only locale without a wrapper of its own'
+            ($firstChunk -contains '--metadata-file') | Should -BeTrue
+            ($secondChunk -contains '--metadata-file') | Should -BeFalse -Because 'the English profile carries its own title'
+            @(& $QuartoMetadataFiles $QuartoLog | Select-Object -Unique).Count | Should -Be 1 -Because 'this build writes one title file in total, for its one fallback locale'
         }
     }
 
@@ -348,10 +641,20 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'forwards the title it was given and omits only the DOI' {
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'citationTitle:*' }) |
-                Should -BeExactly "citationTitle:$QuartoProfileTitle"
+                Should -BeExactly ('citationTitle:' + ($QuartoProfileTitle | ConvertTo-Json -Compress -Depth 100))
             @($params | Where-Object { $_ -like 'citationDoi:*' }).Count | Should -Be 0 -Because (
                 'a test render has no reserved DOI, so the citation must print without the DOI ' +
                 'clause rather than with an empty one')
+            @($params | Where-Object { $_ -like 'citationEdition:*' }).Count | Should -Be 0 -Because (
+                'a build that names no edition must hand the render no edition label')
+        }
+
+        It 'hands no title metadata to a render whose own profile carries the title' {
+            $metadata = & $QuartoMetadata $QuartoLog
+            @($metadata | Where-Object { $_ -like 'title:*' }).Count | Should -Be 0 -Because (
+                'a locale with its own profile takes the document title from that ' +
+                'profile, and a builder-supplied title would override profile edits')
+            @(& $QuartoMetadataFiles $QuartoLog).Count | Should -Be 0 -Because 'the metadata file is the fallback route alone'
         }
     }
 
