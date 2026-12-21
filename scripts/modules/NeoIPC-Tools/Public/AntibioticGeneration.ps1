@@ -71,7 +71,10 @@ function New-NeoIPCAntimicrobialOptionSet {
     )
 
     $substances = @(Get-NeoIPCAntibioticSubstance -Path $Path)
-    $byCode = [ordered]@{}
+    # Ordinal: getByCode applies a bare equality to the code (HibernateIdentifiableObjectStore.java:358, on the
+    # store HibernateOptionStore extends), so a deployed code differing from a source code only in case is a
+    # second option; the no-silent-drop check below must miss it and name it, not resolve it through a fold.
+    $byCode = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     foreach ($s in $substances) { $byCode[$s.Id] = $s }   # uniqueness already enforced by the reader
 
     # Identity is from source (the option set's -OptionSetUid + each substance's `uid`). The export, when supplied, is

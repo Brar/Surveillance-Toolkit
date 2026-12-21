@@ -182,7 +182,6 @@ Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|awMembers|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroupSet|obj|shape
-Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|byCode|deferred
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|opt|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|optionSet|shape
 Public/BuildReport.ps1|Get-NeoIPCParameterSnapshot|snapshot|shape
@@ -191,7 +190,6 @@ Public/DataElements.ps1|Get-NeoIPCDataElementCodes|getParams|query
 Public/Generation.ps1|New-NeoIPCPathogenDataElement|de|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|action|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|rule|shape
-Public/Generation.ps1|New-NeoIPCPathogenOptionSet|byCode|deferred
 Public/Generation.ps1|New-NeoIPCPathogenOptionSet|opt|shape
 Public/Generation.ps1|New-NeoIPCPathogenOptionSet|optionSet|shape
 Public/Generation.ps1|New-NeoIPCPathogenRule|action|shape
