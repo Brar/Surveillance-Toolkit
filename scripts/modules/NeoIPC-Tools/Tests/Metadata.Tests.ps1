@@ -5722,6 +5722,17 @@ Hierarchies:
         It 'option set: fails loud when the set is absent from the package' {
             { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage ([ordered]@{ optionSets = @(); options = @() }) } | Should -Throw '*was not found*'
         }
+        It 'option set: fails loud when a deployed code differs from a source code only in case' {
+            # DHIS2 keeps option codes case-exactly (the import's duplicate check compares them with
+            # String.equals), so the deployed 'j01aa01' is a second option the source does not carry; the
+            # no-silent-drop check must name it, and a case-insensitive index resolves it to 'J01AA01'
+            # through the fold instead, dropping the deployed option in silence.
+            $pkg = New-AbxExport
+            $pkg['options'] = @($pkg['options']) + @([ordered]@{ id = 'OptTwins001'; code = 'j01aa01'; optionSet = [ordered]@{ id = 'OptSetAbx01' } })
+            $message = { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -Match 'Regeneration would drop 1 deployed option code'
+            $message | Should -MatchExactly 'j01aa01'
+        }
         It 'option set: localizes option names from the antibiotic catalogue (property NAME)' {
             $poDir = Join-Path $TestDrive 'abxpo'; New-Item -ItemType Directory -Path $poDir -Force | Out-Null
             @('msgid ""', 'msgstr ""', '', 'msgid "Amikacin"', 'msgstr "Amikacin DE"') | Set-TestFileContent -LiteralPath (Join-Path $poDir 'antibiotics.de.po') -Encoding utf8NoBOM
