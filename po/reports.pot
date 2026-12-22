@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-19 13:11+0100\n"
+"POT-Creation-Date: 2026-12-22 08:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -211,6 +211,12 @@ msgstr ""
 msgid "at least 50 {units}"
 msgstr ""
 
+#. type: Hash Value: contributors inclusionSurgeryShare
+#: reports/common.yaml:1
+#, no-wrap
+msgid "at least 5 patients and a surgical procedure in the period"
+msgstr ""
+
 #. type: Hash Value: contributors joinLabelCount
 #: reports/common.yaml:1
 #, no-wrap
@@ -245,6 +251,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "for {measure}, {quartile_departments} department with {inclusion_rule}"
+msgstr ""
+
+#. type: Hash Value: contributors measureSurgeryOperations
+#: reports/common.yaml:1
+#, no-wrap
+msgid "the operations per patient operated on"
 msgstr ""
 
 #. type: Hash Value: contributors perRow
@@ -587,6 +599,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "patients given an antibiotic"
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates counted_operations
+#: reports/common.yaml:1
+#, no-wrap
+msgid "patients operated on in the group"
 msgstr ""
 
 #. type: Hash Value: contributors unitsTestedInfectionsWithAgent
@@ -2651,18 +2669,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "all patients"
-msgstr ""
-
-#. type: Hash Value: tbl-surgical-procedure-rates contributors_footnote
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Quartiles: for the share, the {departments} departments that operated in the period with at least 5 patients; for the operations per patient operated on, those with at least 5 patients operated on in the group, at least 5 departments wherever quartiles show."
-msgstr ""
-
-#. type: Hash Value: tbl-surgical-procedure-rates counted_operations
-#: reports/common.yaml:1
-#, no-wrap
-msgid "patients operated on in the group"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates counted_share
