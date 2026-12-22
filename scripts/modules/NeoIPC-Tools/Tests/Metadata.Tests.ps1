@@ -3598,14 +3598,16 @@ InModuleScope 'NeoIPC-Tools' {
         }
         It 'names BOTH colliding UIDs when they differ only in case' {
             # The thrown detail must name every colliding object, and two UIDs differing only in case name two
-            # distinct objects (DHIS2 keeps UIDs case-exactly); the detail's UID deduplication is case-SENSITIVE, so
-            # neither UID is dropped from the report.
+            # distinct objects (DHIS2 keeps UIDs case-exactly); the detail's UID de-duplication is ORDINAL
+            # (case-exact, culture-free), so neither UID is dropped and the report reads the same on every machine,
+            # not by the running culture (da-DK orders the twins the other way round).
             $pkg = [ordered]@{ organisationUnitGroups = @(
                     [ordered]@{ id = 'OGdupTwins1'; code = 'DUP'; name = 'A' }
                     [ordered]@{ id = 'OGDUPTWINS1'; code = 'DUP'; name = 'B' } ) }
             $message = { Get-NeoIPCMetadataTranslationUnit -Package $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
             $message | Should -MatchExactly 'OGdupTwins1'
             $message | Should -MatchExactly 'OGDUPTWINS1'
+            $message | Should -MatchExactly 'OGDUPTWINS1 \+ OGdupTwins1'
         }
         It 'excludes the domain option sets (pathogens / substances) from extraction' {
             $pkg = [ordered]@{
@@ -5810,6 +5812,24 @@ Hierarchies:
             $lower.Count | Should -Be 1
             @($upper[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn01', 'OptAbxTwn03')
             @($lower[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn02')
+        }
+        It 'option groups: fails loud when a substance atc_group matches no group row case-exactly' {
+            # Under the ordinal membership map a substance whose atc_group differs from a group row's code only in
+            # letter case matches no group and stands in no ATC group in silence — the group-side throw only sees
+            # empty groups, and a case-insensitive map folds such a substance into its group without a word. The
+            # substance side carries the same drift check: a substance no group row names case-exactly is drift,
+            # not something to drop silently.
+            $csv = Join-Path $TestDrive 'abx-orphan.csv'
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Demeclocycline,J01AA,Watch,OptAbxOrp01',
+                'J01AA03,J01AA03,Chlortetracycline,J01AA,Reserve,OptAbxOrp02',
+                'J01AA08,J01AA08,Minocycline,J01Aa,Access,OptAbxOrp03') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $grpCsv = Join-Path $TestDrive 'abx-orphan-groups.csv'
+            @('code,name,shortName,description,uid',
+                'J01AA,Tetracyclines,Tetracyclines,Tetracycline antibacterials.,GrpOrp0001') | Set-TestFileContent -LiteralPath $grpCsv -Encoding utf8NoBOM
+            $os = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            $message = { New-NeoIPCAntibioticOptionGroup -OptionSet $os -SubstancePath $csv -GroupPath $grpCsv } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -MatchExactly 'atc_group ''J01Aa'''
         }
         It 'option groups: each option in <=1 group per group-set (the pivot_wider invariant)' {
             $os = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage (New-AbxExport)

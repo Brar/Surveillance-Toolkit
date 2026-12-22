@@ -184,8 +184,9 @@ function New-NeoIPCAntibioticOptionGroup {
         -PoDirectory each group's full translatable surface (name/shortName/description) gets localized translations[]
         from the antibiotic catalogue.
 
-        Fail-loud: an ATC group with no member options throws (the source and the group list have drifted), as does a
-        UID collision across the generated groups. Returns { optionGroups }.
+        Fail-loud cases: (1) a group with no member options, (2) a substance atc_group that no group row names
+        case-exactly, (3) a UID collision across the generated groups — cases 1 and 2 mean the substance table and
+        the group list have drifted. Returns { optionGroups }.
     .PARAMETER OptionSet
         The fragment from New-NeoIPCAntimicrobialOptionSet ({ optionSets; options }), supplying the option set UID
         and the option-code -> UID map for membership.
@@ -283,6 +284,16 @@ function New-NeoIPCAntibioticOptionGroup {
         if ($dep) { $obj = Add-NeoIPCAntibioticGroupSharing -Group $obj -Deployed $dep }
         $obj = Add-NeoIPCAntibioticTranslations -Object $obj -EnglishValue $fields -LocaleMaps $localeMaps
         $groups.Add($obj)
+    }
+
+    # Substance-side drift check: the empty-group throws in the ATC and AWaRe group loops only fire when a group
+    # ends without members. A substance whose atc_group matches no group row case-exactly — a letter-case twin of
+    # a group code included — keys no group and stands in no ATC group in silence; only a case-insensitive map
+    # would hide that by folding it into the group's entry.
+    $atcRowCodes = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($g in $atcGroups) { [void]$atcRowCodes.Add($g.Code) }
+    foreach ($key in $atcMembers.Keys) {
+        if (-not $atcRowCodes.Contains($key)) { throw "No ATC group row matches substance atc_group '$key' — the substance table and the group list have drifted." }
     }
 
     # AWaRe groups: name/shortName/description + UID come from NeoIPC-Antibiotic-AWaRe-Groups.csv (an abstract
