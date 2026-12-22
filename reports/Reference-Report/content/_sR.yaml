@@ -98,3 +98,11 @@ tbl-antibiotic-utilization:
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
   n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+# These three notes mark what the report's own dataset withholds, at the
+# three distances the withheld index tells apart.
+# Translators: this note marks one cell — one measure of a printed row whose
+# figure the dataset withholds — while the row note marks a whole row and
+# the column note a measure withheld in every row at once.
+withheld_cell_note: This report withholds this figure.
+withheld_column_note: This report withholds this column.
+withheld_row_note: This report withholds this row.
