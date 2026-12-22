@@ -17,12 +17,16 @@ include_localised("_fig-intro-gestational-age.Rmd")
 
 ```{r}
 #| label: fig-ga
-#| fig-alt: !expr 'sR$`fig-alt`$`fig-ga`[[case_mix_figure_panels(benchmark_data$gestational_age_figure, benchmark_data$dataset_names)$panel]]'
+#| fig-alt: !expr 'sR$`fig-alt`$`fig-ga`[[case_mix_figure_panels(benchmark_data$gestational_age_figure, if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own")$panel]]'
 #| results: asis
-#| fig-cap: !expr '{p <- case_mix_figure_panels(benchmark_data$gestational_age_figure, benchmark_data$dataset_names); paste(c(list(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(benchmark_data$gestational_age_figure, "own"))), interpolate_translation(if (p$panel == "bnch") sR$`fig-cap`$panels$bnch else if (p$panel == "bnch-no-curve") sR$`fig-cap`$panels$`bnch-no-curve` else if (p$panel == "no-bnch") sR$`fig-cap`$panels$`no-bnch` else if (p$panel == "bars-and-bnch") sR$`fig-cap`$panels$`bars-and-bnch` else if (p$panel == "bars-and-bnch-no-curve") sR$`fig-cap`$panels$`bars-and-bnch-no-curve` else sR$`fig-cap`$panels$`bars-only`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))), if (is.null(p$markers)) list() else list(interpolate_translation(if (p$markers == "bnch") sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))), collapse = " ")}'
+#| fig-cap: !expr '{p <- case_mix_figure_panels(benchmark_data$gestational_age_figure, if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own"); paste(c(list(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(benchmark_data$gestational_age_figure, "own"))), interpolate_translation(if (p$panel == "bnch") sR$`fig-cap`$panels$bnch else if (p$panel == "bnch-no-curve") sR$`fig-cap`$panels$`bnch-no-curve` else if (p$panel == "no-bnch") sR$`fig-cap`$panels$`no-bnch` else if (p$panel == "bars-and-bnch") sR$`fig-cap`$panels$`bars-and-bnch` else if (p$panel == "bars-and-bnch-no-curve") sR$`fig-cap`$panels$`bars-and-bnch-no-curve` else sR$`fig-cap`$panels$`bars-only`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))), if (is.null(p$markers)) list() else list(interpolate_translation(if (p$markers == "bnch") sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))), collapse = " ")}'
 
-marks <- case_mix_figure_marks(benchmark_data$gestational_age_figure,
-                               benchmark_data$dataset_names)
+# The reference side joins the figure's marks and panels only where its
+# reading is "shown": a withheld, refused or absent reference prints no part
+# of the figure, whatever rows and counts the join stores.
+marks <- case_mix_figure_marks(
+  benchmark_data$gestational_age_figure,
+  if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own")
 check_figure_interpretation <- marks$own && marks$ref
 
 if (!marks$bars) {
@@ -34,10 +38,13 @@ if (!marks$bars) {
     ":::",
     sep = "\n")
 } else {
+  # A withheld reference figure leaves its scale ends blank, as the engine
+  # blanks every figure part that is not a shared axis; the axis range then
+  # belongs to the figures that stand.
   ga_scale_min <- benchmark_data$gestational_age_figure$scale$min |>
-    min()
+    min(na.rm = TRUE)
   ga_scale_max <- benchmark_data$gestational_age_figure$scale$max |>
-    max()
+    max(na.rm = TRUE)
 
   histogram_data <- benchmark_data$gestational_age_figure$frequency |>
     dplyr::filter(dataset == "own")
@@ -74,7 +81,8 @@ if (!marks$bars) {
   density_data <- benchmark_data$gestational_age_figure$density |>
     dplyr::filter(dataset == "own")
 
-  density_data_ref <- if ("ref" %in% benchmark_data$dataset_names) {
+  density_data_ref <- if (gestational_age_figure_ref_state == "shown" &&
+                         "ref" %in% benchmark_data$dataset_names) {
     benchmark_data$gestational_age_figure$density |>
       dplyr::filter(dataset == "ref")
   } else {
@@ -109,8 +117,8 @@ if (!marks$bars) {
   # height, so scaling it by the department's count and a completed week over
   # the spacing of its own stored points stands each point at the count a
   # completed week would carry at that age; its area falls short of the
-  # bars' by the mass outside the span it kept. Where no curve was stored,
-  # none is drawn.
+  # bars' by the mass outside the span it kept. Where the reference stands no
+  # curve, none is drawn.
   if (draw_ref_curve) {
     density_factor_ref <- own_n * 7 /
       ((max(density_data_ref$gestational_age) -
@@ -192,6 +200,16 @@ if (!marks$bars) {
 
     A_plot / B_plot
   }
+}
+```
+
+```{r}
+#| output: asis
+# The sentence under the figure, only where the figure printed at all: the
+# reading of the reference side says what the figure left out, not the
+# missing own data.
+if (marks$bars && nzchar(ga_reference_note)) {
+  cat("\n", ga_reference_note, "\n", sep = "")
 }
 ```
 

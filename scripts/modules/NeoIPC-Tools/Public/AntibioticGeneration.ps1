@@ -71,7 +71,12 @@ function New-NeoIPCAntimicrobialOptionSet {
     )
 
     $substances = @(Get-NeoIPCAntibioticSubstance -Path $Path)
-    $byCode = [ordered]@{}
+    # Ordinal, like DHIS2: codes are stored and matched case-exactly (the import's duplicate check
+    # OptionObjectBundleHook.checkDuplicateOption uses String.equals, backed by the unique
+    # (optionsetid, code) constraint from 2.41 on; getByCode matches a code by bare equality), so a
+    # deployed code differing from a source code only in case is a second option. The index must not
+    # find it, so that the no-silent-drop check below names it instead of resolving it through a fold.
+    $byCode = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     foreach ($s in $substances) { $byCode[$s.Id] = $s }   # uniqueness already enforced by the reader
 
     # Identity is from source (the option set's -OptionSetUid + each substance's `uid`). The export, when supplied, is
