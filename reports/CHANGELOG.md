@@ -397,6 +397,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- `Build-PatientDataReport.ps1`, `Build-PartnerCertificate.ps1`, and
+  `Build-ValidationReport.ps1` format the timestamps they write — in the file
+  names and in the build-report JSON — with the invariant culture, the same defect
+  the wrapper entry under *Changed* describes for the two report wrappers: under a culture of the
+  Buddhist calendar, a file name was written with that calendar's year.
 - The Validation Report leaves the Solutions section out when nothing stands under it:
   some problem details cite no solution, and a report raised on nothing but those ended
   with the Solutions heading and its lead-in over an empty section.
