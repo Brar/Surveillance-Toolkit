@@ -308,40 +308,44 @@ test_that("the Partner surgery note's operations clause names each printed
     # reads 0, so quartiles and counts are both overwritten here: a join over
     # a reference whose departments enter the operations quartiles stands
     # them the same way. The
-   # clause lists every row that carries a count, printed rows and rows the
-   # engine stores a count for alike — only a blanked count drops its row,
-   # as cell withholding blanks it — so the overall row leaves the list and
-   # the eight groups that remain stand in the printed order, each naming
-   # its own count. The labels are the displayed ones, so a misaligned
-   # count or label fails this whole-note match.
-   pool <- surgery_engine_fixtures$reference$mixed_quartiles
-   table <- surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table
-   rows <- as.character(table$pro_cat)
-   q1 <- rep(NA_real_, nrow(table))
-   q1[rows %in% c("overall", "abdominal_surgery",
-                   "inguinal_umbilical_hernia_repair")] <- 0
-   table$q1_operations_ref <- q1
-   table$q2_operations_ref <- q1
-   table$q3_operations_ref <- q1
-   counts <- rep(1L, nrow(table))
-   counts[rows == "overall"] <- NA
-   counts[rows == "abdominal_surgery"] <- 4L
-   counts[rows == "inguinal_umbilical_hernia_repair"] <- 2L
-   table$quartile_departments_operations_ref <- counts
-   case <- render_partner_case("all", table,
-                               contributors = ref_benchmark_contributors_entry(pool))
-   source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
-   expect_identical(source, paste0(
-     "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
-     "those with at least 5 patients and a surgical procedure in the period; ",
-     "for the operations per patient operated on, for each row, the ",
-     "departments with at least 5 patients operated on in the group: ",
-     "Neurosurgery 1, Cardiac and great-vessel surgery 1, ",
-     "Non-cardiac thoracic surgery 1, Abdominal surgery 4, Abdominal wall ",
-     "surgery 1, Inguinal and umbilical hernia repair 2, Head, neck, and ",
-     "upper airway surgery 1, Skin, soft tissue, perineal, and urogenital ",
-     "surgery 1."))
- })
+    # clause lists every row that carries a count, printed rows and rows the
+    # engine stores a count for alike — only a blanked count drops its row,
+    # as cell withholding blanks it — so the overall row leaves the list and
+    # the eight groups that remain stand in the printed order, each naming
+    # its own count. The overall row's share count stands blanked with it,
+    # as every figure of a withheld row goes together; the share clause then
+    # reads the pooled count from the first row that still carries one. The
+    # labels are the displayed ones, so a misaligned
+    # count or label fails this whole-note match.
+    pool <- surgery_engine_fixtures$reference$mixed_quartiles
+    table <- surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table
+    rows <- as.character(table$pro_cat)
+    q1 <- rep(NA_real_, nrow(table))
+    q1[rows %in% c("overall", "abdominal_surgery",
+                    "inguinal_umbilical_hernia_repair")] <- 0
+    table$q1_operations_ref <- q1
+    table$q2_operations_ref <- q1
+    table$q3_operations_ref <- q1
+    counts <- rep(1L, nrow(table))
+    counts[rows == "overall"] <- NA
+    counts[rows == "abdominal_surgery"] <- 4L
+    counts[rows == "inguinal_umbilical_hernia_repair"] <- 2L
+    table$quartile_departments_operations_ref <- counts
+    table$quartile_departments_share_ref[rows == "overall"] <- NA
+    case <- render_partner_case("all", table,
+                                contributors = ref_benchmark_contributors_entry(pool))
+    source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
+    expect_identical(source, paste0(
+      "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
+      "those with at least 5 patients and a surgical procedure in the period; ",
+      "for the operations per patient operated on, for each row, the ",
+      "departments with at least 5 patients operated on in the group: ",
+      "Neurosurgery 1, Cardiac and great-vessel surgery 1, ",
+      "Non-cardiac thoracic surgery 1, Abdominal surgery 4, Abdominal wall ",
+      "surgery 1, Inguinal and umbilical hernia repair 2, Head, neck, and ",
+      "upper airway surgery 1, Skin, soft tissue, perineal, and urogenital ",
+      "surgery 1."))
+  })
 
 test_that("the Partner surgery table renders the department-only join without
            any reference block or outlier note", {
