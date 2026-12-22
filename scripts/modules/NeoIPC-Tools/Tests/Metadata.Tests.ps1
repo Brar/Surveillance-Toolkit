@@ -1505,6 +1505,14 @@ InModuleScope 'NeoIPC-Tools' {
             @($r.Package['dataElements'] | ForEach-Object { $_['id'] }) | Should -Not -Contain 'deOrphan001'
             @($r.Package['dataElements'] | ForEach-Object { $_['id'] }) | Should -Contain 'deUsed00001'
         }
+        It 'fails loud when the seed entry''s code differs from the seed code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548): the twin
+            # is a different program, so the seed is not found — a case-folded lookup would close over the wrong
+            # program's dependency tree in silence.
+            $pkg = New-ClosureFixture
+            $pkg['programs'][0]['code'] = 'neoipc_core'
+            { Get-NeoIPCMetadataClosure -Package $pkg } | Should -Throw "*Closure seed not found*"
+        }
         It 'reaches program rules / indicators by the reverse-by-program edge' {
             $r = Get-Closure
             $r.IncludedIds.Contains('prRule00001') | Should -BeTrue
@@ -3851,6 +3859,27 @@ Hierarchies:
             }
             { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } | Should -Throw '*9999*'
         }
+        It 'fails loud when the export option set code differs from the target code only in case' {
+            # A code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548): the twin set is a
+            # different object, so the supplied package carries no deployed set and the lookup must fail loud,
+            # not reconcile against the twin's sharing.
+            $existing = @{
+                optionSets = @([ordered]@{ id = 'osPathogn01'; code = 'neoipc_pathogens'; name = 'old'; sharing = @{ public = 'rw------' } })
+                options    = @([ordered]@{ id = 'optExist001'; code = '11'; name = 'old'; optionSet = [ordered]@{ id = 'osPathogn01' } })
+            }
+            { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } |
+                Should -Throw '*was not found in the supplied*'
+        }
+        It 'does not fold an option owned by a case twin of the option set UID into the deployed code set' {
+            # The owner reference decides ownership by UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548); the ghost option belongs to another set and must
+            # stay out of this set's deployed-code accounting, not fail it with a drop.
+            $existing = @{
+                optionSets = @([ordered]@{ id = 'osPathogn01'; code = 'NEOIPC_PATHOGENS'; name = 'old' })
+                options    = @([ordered]@{ id = 'optGhost002'; code = '9998'; name = 'ghost'; optionSet = [ordered]@{ id = 'ospathogn01' } })
+            }
+            { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } | Should -Not -Throw
+        }
         It 'fails loud on a duplicate Id in the ontology' {
             # In a directory of its own, so that no sidecar lies beside it for the generator to read first.
             $dupDirectory = Join-Path $TestDrive 'onto-duplicate'
@@ -4366,6 +4395,12 @@ Hierarchies:
             $pkg = @{ programs = @(); dataElements = $script:PrvPackage['dataElements']; programRuleVariables = @() }
             { New-NeoIPCPathogenVariable -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every reference against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); dataElements = $script:PrvPackage['dataElements']; programRuleVariables = @() }
+            { New-NeoIPCPathogenVariable -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'fails loud when a base data element is absent from the package' {
             $pkg = @{
                 programs             = $script:PrvPackage['programs']
@@ -4611,6 +4646,12 @@ Hierarchies:
             $pkg = @{ programs = @(); programStages = $script:RulePkg['programStages']; dataElements = $script:RulePkg['dataElements']; programRules = @(); programRuleActions = @() }
             { New-NeoIPCPathogenRule -Path $script:RuleYaml -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:RulePkg['programStages']; dataElements = $script:RulePkg['dataElements']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenRule -Path $script:RuleYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
     }
 
     Describe 'Substance cluster generation (surveillance-end)' {
@@ -4815,6 +4856,35 @@ Hierarchies:
             $act['programRuleActionType'] | Should -BeExactly 'SETMANDATORYFIELD'
             $act['dataElement']['id'] | Should -BeExactly (& $script:SubDeId 'NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS')
         }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = $script:SubPkg.Clone()
+            $pkg['programs'] = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' })
+            { New-NeoIPCSubstanceRule -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
+        It 'rule generator: does not reuse a deployed action whose data element UID differs from the target only in case' {
+            # The deployed action's dataElement reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): the twin-targeted action belongs to another data
+            # element; taking its UID would silently bind the generated action to a UID that is not it on the
+            # instance. The action must be minted from its natural key instead.
+            $pkg = $script:SubPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC Surveillance end Antibiotic substance 01 days - require'; id = 'SubRuleTwn1' })
+            $pkg['programRuleActions'] = @([ordered]@{
+                id = 'SubActTwn01'; programRule = [ordered]@{ id = 'SubRuleTwn1' }; programRuleActionType = 'SETMANDATORYFIELD'
+                dataElement = [ordered]@{ id = (& $script:SubDeId 'NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS').ToLowerInvariant() } })
+            $frag = New-NeoIPCSubstanceRule -ExistingPackage $pkg
+            $rules = @{}; foreach ($r in @($frag['programRules'])) { $rules[[string]$r['name']] = $r }
+            $acts = @{}; foreach ($a in @($frag['programRuleActions'])) { $acts[[string]$a['id']] = $a }
+            $dr = $rules['NeoIPC Surveillance end Antibiotic substance 01 days - require']
+            @($dr['programRuleActions'])[0]['id'] |
+                Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC Surveillance end Antibiotic substance 01 days - require|SETMANDATORYFIELD|NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS')
+        }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); dataElements = $script:SubPkg['dataElements']; programRuleVariables = @() }
+            { New-NeoIPCSubstanceVariable -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'PRV generator: fail-loud paths (program / base DE absent; invalid id re-mints)' {
             $noProg = @{ programs = @(); dataElements = $script:SubPkg['dataElements']; programRuleVariables = @() }
             { New-NeoIPCSubstanceVariable -ExistingPackage $noProg } | Should -Throw '*NEOIPC_CORE*'
@@ -5011,6 +5081,11 @@ Hierarchies:
         It 'variable generator: fails loud when the program is absent' {
             { New-NeoIPCPathogenVirusVariable -ExistingPackage @{ programs = @(); programRuleVariables = @() } } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            { New-NeoIPCPathogenVirusVariable -ExistingPackage @{ programs = @([ordered]@{ id = 'progCore001'; code = 'neoipc_core' }); programRuleVariables = @() } } |
+                Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
 
         # ---- rule generator ----------------------------------------------------------------------------------------
         It 'rule generator: one HAP rule (condition true, priority 0) with one positive-membership ASSIGN per slot' {
@@ -5040,8 +5115,26 @@ Hierarchies:
             @($frag['programRules'])[0]['description'] | Should -BeExactly 'Deployed virus rule description (preserved verbatim).'
             (@($frag['programRuleActions'] | Where-Object { $_['content'] -eq '#{NeoIPC HAP Pathogen 2 is virus}' })[0])['id'] | Should -BeExactly 'virActP2AAA'
         }
+        It 'rule generator: does not take another rule''s actions — an owning rule UID differing only in case is not the deployed rule' {
+            # The action's programRule reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): those actions belong to another rule, their UIDs
+            # must not be reused here — the action is minted from its natural key instead.
+            $pkg = $script:VirusPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC HAP - set virus'; id = 'virRuleAAAA' })
+            $pkg['programRuleActions'] = @([ordered]@{ id = 'virActTwn01'; programRuleActionType = 'ASSIGN'; content = '#{NeoIPC HAP Pathogen 2 is virus}'; programRule = [ordered]@{ id = 'virRuleAAAA'.ToUpperInvariant() } })
+            $frag = New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $pkg
+            $a2 = @($frag['programRuleActions'] | Where-Object { $_['content'] -eq '#{NeoIPC HAP Pathogen 2 is virus}' })[0]
+            $a2['id'] | Should -Not -BeExactly 'virActTwn01'
+            $a2['id'] | Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC HAP - set virus|ASSIGN|#{NeoIPC HAP Pathogen 2 is virus}')
+        }
         It 'rule generator: PathogenCount drives slot expansion (1 -> a single ASSIGN)' {
             @((New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $script:VirusPkg -PathogenCount 1)['programRuleActions']).Count | Should -Be 1
+        }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit the rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:VirusPkg['programStages']; programRuleVariables = $script:VirusPkg['programRuleVariables']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
         }
         It 'rule generator: fails loud when the HAP stage anchor is unresolvable' {
             $noStage = $script:VirusPkg.Clone(); $noStage['programStages'] = @()
@@ -5265,6 +5358,11 @@ Hierarchies:
             $byName['NeoIPC BSI Pathogen 2 is recognized pathogen']['id'] |
                 Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleVariables' -NaturalKey 'NeoIPC BSI Pathogen 2 is recognized pathogen')
         }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            { New-NeoIPCPathogenFieldGatingVariable -ExistingPackage @{ programs = @([ordered]@{ id = 'progCore001'; code = 'neoipc_core' }); programRuleVariables = @() } } |
+                Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'variable generator: fail-loud paths (program absent; invalid id re-mints; duplicate name; UID collision)' {
             { New-NeoIPCPathogenFieldGatingVariable -ExistingPackage @{ programs = @(); programRuleVariables = @() } } | Should -Throw '*NEOIPC_CORE*'
             $badId = $script:FgPkg.Clone()
@@ -5375,6 +5473,21 @@ Hierarchies:
             @($minted['programRuleActions'])[0]['id'] |
                 Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC BSI Pathogen 1 - when not listed|SETMANDATORYFIELD|NEOIPC_BSI_PATHOGEN_1_NAME')
         }
+        It 'rule generator: does not reuse a deployed action whose data element UID differs from the target only in case' {
+            # The deployed action's dataElement reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): the twin-targeted action belongs to another data
+            # element; taking its UID would silently bind the generated action to a UID that is not it on the
+            # instance. The action must be minted from its natural key instead.
+            $pkg = $script:FgPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC BSI Pathogen 1 - when set'; id = 'RULEseed001' })
+            $pkg['programRuleActions'] = @([ordered]@{
+                id = 'ACTseedTwn1'; programRule = [ordered]@{ id = 'RULEseed001' }; programRuleActionType = 'SETMANDATORYFIELD'
+                dataElement = [ordered]@{ id = (New-NeoIPCMetadataUid -Type 'dataElements' -NaturalKey 'NEOIPC_BSI_PATHOGEN_1_SOURCE').ToLowerInvariant() } })
+            $frag = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg
+            $rules = @{}; foreach ($r in @($frag['programRules'])) { $rules[[string]$r['name']] = $r }
+            @($rules['NeoIPC BSI Pathogen 1 - when set']['programRuleActions'])[0]['id'] |
+                Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC BSI Pathogen 1 - when set|SETMANDATORYFIELD|NEOIPC_BSI_PATHOGEN_1_SOURCE')
+        }
         It 'rule generator: mints deterministically across runs' {
             $a = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $script:FgPkg
             $b = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $script:FgPkg
@@ -5384,6 +5497,12 @@ Hierarchies:
         It 'rule generator: fails loud when the program is absent' {
             $pkg = @{ programs = @(); programStages = $script:FgPkg['programStages']; dataElements = $script:FgPkg['dataElements']; programRules = @(); programRuleActions = @() }
             { New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
+        }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:FgPkg['programStages']; dataElements = $script:FgPkg['dataElements']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
         }
         It 'rule generator: fails loud when a program stage is absent (stage unresolvable)' {
             $pkg = $script:FgPkg.Clone()
@@ -5746,6 +5865,25 @@ Hierarchies:
             $message | Should -Match 'Regeneration would drop 1 deployed option code'
             $message | Should -MatchExactly 'j01aa01'
         }
+        It 'option set: fails loud when the export carries only an option set whose code differs from the target only in case' {
+            # DHIS2 compares an option set's code case-exactly (typedEquals, BaseIdentifiableObject.java:547-548),
+            # so the case-twin set is a different object and the package carries no deployed set to reconcile
+            # against. A case-insensitive comparison resolves the twin, takes its valueType and validates against
+            # the wrong set instead of failing.
+            $pkg = New-AbxExport
+            $pkg['optionSets'][0]['code'] = 'neoipc_antimicrobial_substances'
+            { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg } |
+                Should -Throw '*was not found in the supplied*'
+        }
+        It 'option set: an option whose optionSet reference names a case twin of the deployed set UID is not the deployed set''s option' {
+            # The reference carries a UID, so an option owned by 'optsetabx01' belongs to another object (DHIS2
+            # resolves the reference case-exactly); it must not enter this set's deployed-code accounting and
+            # block regeneration with a drop warning for a code that was never this set's.
+            $pkg = New-AbxExport
+            $pkg['options'] = @($pkg['options']) + @([ordered]@{ id = 'GhostTwinn1'; code = 'J01ZZ99'; optionSet = [ordered]@{ id = 'optsetabx01' } })
+            $f = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg
+            @($f['options']).Count | Should -Be 5
+        }
         It 'option set: localizes option names from the antibiotic catalogue (property NAME)' {
             $poDir = Join-Path $TestDrive 'abxpo'; New-Item -ItemType Directory -Path $poDir -Force | Out-Null
             @('msgid ""', 'msgstr ""', '', 'msgid "Amikacin"', 'msgstr "Amikacin DE"') | Set-TestFileContent -LiteralPath (Join-Path $poDir 'antibiotics.de.po') -Encoding utf8NoBOM
@@ -6025,6 +6163,24 @@ Hierarchies:
             (HasC 'optionGroups' 'Changed' 'GroupMembership') | Should -BeGreaterThan 0
             (HasC 'optionGroupSets' 'Changed' 'GroupSetNormalisation') | Should -BeGreaterThan 0
             @($r | Where-Object { $_.Class -eq 'Unclassified' }).Count | Should -Be 0
+        }
+        It 'classifies a generated option by its option set UID case-exactly (pathogen twin of the antibiotic set is no antibiotic option)' {
+            # Which generated set owns an option is a UID question (typedEquals,
+            # BaseIdentifiableObject.java:547-548): a pathogen set whose UID differs from the antibiotic set's
+            # only in case is a different set, so a name change on its option is the pathogen rename bucket, not
+            # the antibiotic one. A case-insensitive comparison of the generated option's owner to the antibiotic
+            # set id files it under the wrong bucket and the gate reads the diff through the wrong rules.
+            Mock New-NeoIPCPathogenOptionSet { [ordered]@{
+                    optionSets = @([ordered]@{ id = 'optsetabx01'; code = 'NEOIPC_PATHOGENS'; valueType = 'INTEGER_ZERO_OR_POSITIVE' })
+                    options    = @([ordered]@{ id = 'PathTwinn01'; code = '77'; name = 'Twin-set organism'; sortOrder = 1; optionSet = [ordered]@{ id = 'optsetabx01' } }) } }
+            $dep = New-AbxDiffDeployed
+            $dep['optionSets'] = @($dep['optionSets']) + @([ordered]@{ id = 'optsetabx01'; code = 'NEOIPC_PATHOGENS'; valueType = 'INTEGER_ZERO_OR_POSITIVE' })
+            $dep['options'] = @($dep['options']) + @([ordered]@{ id = 'PathTwinn01'; code = '77'; name = 'Original name'; sortOrder = 1; optionSet = [ordered]@{ id = 'optsetabx01' } })
+            $genResult = Compare-NeoIPCGeneratedMetadata -ExistingPackage $dep
+            $r = @($genResult)
+            $e = @($r | Where-Object { $_.Type -eq 'options' -and $_.Id -eq 'PathTwinn01' })
+            $e.Count | Should -Be 1
+            $e[0].Class | Should -BeExactly 'TaxonomicNaming'
         }
         It 'flags an UNDOCUMENTED antibiotic code change as Unclassified (not a benign SubstanceCodeMigration)' {
             Mock New-NeoIPCAntimicrobialOptionSet { [ordered]@{

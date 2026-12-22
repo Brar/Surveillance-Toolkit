@@ -88,7 +88,7 @@ function New-NeoIPCAntimicrobialOptionSet {
     if ($ExistingPackage) {
         $existingOsUid = $null
         foreach ($os in @($ExistingPackage['optionSets'])) {
-            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -eq $OptionSetCode) {
+            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -ceq $OptionSetCode) {
                 $existingOsUid = [string]$os['id']
                 if ($os.Contains('sharing')) { $existingSharing = Convert-NeoIPCSharing $os['sharing'] }
                 if ($os['valueType']) { $existingValueType = [string]$os['valueType'] }
@@ -101,7 +101,7 @@ function New-NeoIPCAntimicrobialOptionSet {
         foreach ($opt in @($ExistingPackage['options'])) {
             if ($opt -isnot [System.Collections.IDictionary]) { continue }
             $osRef = $opt['optionSet']
-            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -eq $existingOsUid) {
+            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -ceq $existingOsUid) {
                 [void]$existingCodes.Add((ConvertTo-NeoIPCAntibioticCanonicalCode -Code ([string]$opt['code'])))
             }
         }
