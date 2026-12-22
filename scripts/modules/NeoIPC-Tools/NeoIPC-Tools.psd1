@@ -71,6 +71,10 @@
         'Read-UserInfo'
         # UserRoleMigration
         'Update-NeoIPCUserRoleAssignment'
+        # RecordedOptionCodes
+        'Find-NeoIPCUnresolvedOptionValue'
+        'Update-NeoIPCRecordedOptionCode'
+        'Remove-NeoIPCUnlistedOption'
         # Tracker
         'Read-PatientInfo'
         'Read-EnrolmentInfo'

@@ -40,6 +40,18 @@ fails on any row. Record separately, with counts, the values carrying:
 2. the five options that no set lists on the instance, which carry their names as codes: `Doxycilin`, `Metacylin`,
    `Piperacillin`, `AEN` and `ACI`.
 
+The audit is NeoIPC-Tools' `Find-NeoIPCUnresolvedOptionValue`, run as a superuser (`$auth` from
+`Resolve-NeoIPCAuth`, `$hostname` naming production) with the codes of both lists to count:
+
+```powershell
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname $hostname -CountCode 'J01AA08', 'J01XX01', 'Cefoselis',
+  'Micronomicin', 'Doxycilin', 'Metacylin', 'Piperacillin', 'AEN', 'ACI'
+```
+
+It returns one record per element and distinct value that resolves to no current option, and one per element and
+recorded value equal to a counted code, resolving or not; its summary on the host gives the records holding each
+counted code; and it ends with the error `NeoIPCUnresolvedOptionValueFound` when any value resolves to nothing.
+
 A value can carry a code of list 1 only if it was entered before the deployment renames its option's code; it
 resolves until then, and step 5 rewrites it. A value can carry an option of list 2 only if it was entered while a set
 listed the option, which no committed export records, and the anti-join fails on it: **list 2 stops the migration**
@@ -66,7 +78,8 @@ database as [metadata-deployment.md §6](metadata-deployment.md#6-deploying-to-p
 backup predates the rehearsal and the entry that ran until the forms closed, so it is no recovery point for the
 window, and every correction below must have its original behind a backup. Then, the rehearsal of step 2 behind it
 and before the deployment of step 4, correct or remove every value step 1 recorded a decision for. Then re-run the
-audit of step 1. It must find no unresolved value, and must record the values carrying the codes of list 1 with their
+audit of step 1, the same `Find-NeoIPCUnresolvedOptionValue` call with the same codes to count. It must find no
+unresolved value, and must record the values carrying the codes of list 1 with their
 counts — entry ran until the forms closed and those codes stay recordable until the deployment renames them, so the
 counts may have grown since step 1, and step 5 rewrites every value that then still carries an old code. A value
 whose decision is not recorded yet stops the deployment, to be corrected or removed on a recorded decision like any
@@ -83,13 +96,13 @@ In the maintenance window, the dry run's plan, hazards and live-only objects dec
    it. The dry run's plan therefore lists the rule as **changed**, not among the objects present only on the
    instance. Its deletion is **not** in this deployment; it goes in the later one of step 7, once clients have
    synchronized.
- 2. **Other objects present only on the instance** go on `-Delete` per type — those not in a still-generated family,
-    and only where the deployment can delete the type: `Deploy-NeoIPCMetadata`'s `-Delete` states the types it
-    accepts, and refuses any other before its first write. The deployment lists these objects by type and count, not
-    by ownership, so name in `-Delete` only objects confirmed one by one as seed-lineage objects this release
-    supersedes: absence from the package is not in itself authority to delete, and an object whose supersession is
-    not established stays on the instance. Objects of a refused type are deleted outside the deployment on the same
-    confirmation, once nothing refers to them.
+2. **Other objects present only on the instance** go on `-Delete` per type — those not in a still-generated family,
+   and only where the deployment can delete the type: `Deploy-NeoIPCMetadata`'s `-Delete` states the types it
+   accepts, and refuses any other before its first write. The deployment lists these objects by type and count, not
+   by ownership, so name in `-Delete` only objects confirmed one by one as seed-lineage objects this release
+   supersedes: absence from the package is not in itself authority to delete, and an object whose supersession is
+   not established stays on the instance. Objects of a refused type are deleted outside the deployment on the same
+   confirmation, once nothing refers to them.
 3. **`OptionNameChange` hazards** are acknowledged only after each listed option is known to keep its meaning under
    its new name — the comparison is against **the package actually deployed**, code by code, checking that each
    renamed option is the same substance or taxon under its new display name (expect the bracketed concept type, rank
@@ -104,33 +117,33 @@ In the maintenance window, the dry run's plan, hazards and live-only objects dec
    renames of *options*, not of option *groups* or group *sets*, so the groups whose names the 2026 ATC/DDD index now
    supplies (`J04AB` "Antibiotics", `P01AB` "Nitroimidazole derivatives") and the three AWaRe groups and the
    `WHO_AWARE` group set with their re-summarized descriptions deploy as ordinary changed writes. Nothing refers to
-    them by name — every consumer filters on their codes — and the deployment drops live translations of the changed
-    properties, which these strings never had; read the plan's `optionGroups changed` count against the package,
-    confirm no other option group on the instance already carries either new name, and read the
-    `DroppedTranslations` list against this expectation.
- 6. **The list's moving of option `J01CR03` into the `Watch` group likewise carries no hazard line**: the hazard
-    table knows renames of *options*, not changes of a group's membership, so the option group that adds
-    `J01CR03` to `Watch` deploys as an ordinary changed write. The plan counts option groups by type and names none,
-    so verify the membership change by comparing the instance's live `Watch` group with the package's directly,
-    beside the live export check of step 6.6; recorded `J01CR03` values reclassify to `Watch` in the antibiotic
-    tables from the deployment on.
- 7. **The roles, groups, and sharing** deploy by UID: each successor role and each renamed group is written in place,
-    its members kept, and the new ones are added. DHIS2 marks the sessions of the members of every role whose
-    authorities change as expired, which takes effect at a member's next page request, while an app already open goes
-    on with the old authorities until then; the restart after the migration of users (step 6, item 3) ends every
-    session. The package gives its objects public metadata read and no more, and
-    the rest to the groups `NEOIPC_ACCESS`, `NEOIPC_DATA_CAPTURE`, and `NEOIPC_ADMIN`; the deployment compares the
-    sharing grant by grant, so every object that loses a permission is a `SharingGrantRemoval` hazard line. Against
-    the earlier package's sharing, each line is one of four losses: (1) public write; (2) the read grant of
-    `NEOIPC_ACCESS` (formerly `NEOIPC`) on an object that now grants public read instead (the patient attributes, the
-    organisation-unit attributes and groups, and four program indicators); (3) `NEOIPC_TESTERS`' read on `TEST_UNITS`,
-    which public read replaces as well; and (4) every grant on the group `NEOIPC_INFECTIOUS_AGENT_CURATORS` and on the
-    placeholder validation rule, which only superusers read from then on. Read them, confirm that each is one of the
-    four and that no grant of `NEOIPC_DATA_CAPTURE` is among them, compare their count with the rehearsal's, and only
-    then pass `-AllowHazard SharingGrantRemoval`. The retired roles and groups appear among
-    the objects present only on the instance and stay off `-Delete`, which refuses their types; step 6.3 removes them.
-    DHIS2's own Superuser role is not reported there. Run the deployment as a superuser: once the public write is
-    narrowed, another account can no longer write the objects it does not own.
+   them by name — every consumer filters on their codes — and the deployment drops live translations of the changed
+   properties, which these strings never had; read the plan's `optionGroups changed` count against the package,
+   confirm no other option group on the instance already carries either new name, and read the
+   `DroppedTranslations` list against this expectation.
+6. **The list's moving of option `J01CR03` into the `Watch` group likewise carries no hazard line**: the hazard
+   table knows renames of *options*, not changes of a group's membership, so the option group that adds
+   `J01CR03` to `Watch` deploys as an ordinary changed write. The plan counts option groups by type and names none,
+   so verify the membership change by comparing the instance's live `Watch` group with the package's directly,
+   beside the live export check of step 6.6; recorded `J01CR03` values reclassify to `Watch` in the antibiotic
+   tables from the deployment on.
+7. **The roles, groups, and sharing** deploy by UID: each successor role and each renamed group is written in place,
+   its members kept, and the new ones are added. DHIS2 marks the sessions of the members of every role whose
+   authorities change as expired, which takes effect at a member's next page request, while an app already open goes
+   on with the old authorities until then; the restart after the migration of users (step 6, item 3) ends every
+   session. The package gives its objects public metadata read and no more, and
+   the rest to the groups `NEOIPC_ACCESS`, `NEOIPC_DATA_CAPTURE`, and `NEOIPC_ADMIN`; the deployment compares the
+   sharing grant by grant, so every object that loses a permission is a `SharingGrantRemoval` hazard line. Against
+   the earlier package's sharing, each line is one of four losses: (1) public write; (2) the read grant of
+   `NEOIPC_ACCESS` (formerly `NEOIPC`) on an object that now grants public read instead (the patient attributes, the
+   organisation-unit attributes and groups, and four program indicators); (3) `NEOIPC_TESTERS`' read on `TEST_UNITS`,
+   which public read replaces as well; and (4) every grant on the group `NEOIPC_INFECTIOUS_AGENT_CURATORS` and on the
+   placeholder validation rule, which only superusers read from then on. Read them, confirm that each is one of the
+   four and that no grant of `NEOIPC_DATA_CAPTURE` is among them, compare their count with the rehearsal's, and only
+   then pass `-AllowHazard SharingGrantRemoval`. The retired roles and groups appear among
+   the objects present only on the instance and stay off `-Delete`, which refuses their types; step 6.3 removes them.
+   DHIS2's own Superuser role is not reported there. Run the deployment as a superuser: once the public write is
+   narrowed, another account can no longer write the objects it does not own.
 
 ## Step 5 — Rewrite the four antibiotic codes in the collected data
 
@@ -145,9 +158,45 @@ substance slots `01` to `09` — still carrying an old code, update it to its ne
   which keeps their AWaRe category — production's option groups already counted `J01XX01` as Reserve;
 - `Cefoselis` → `tmp_002` and `Micronomicin` → `tmp_001`, the codes of substances without a systemic ATC code.
 
+The data fix is NeoIPC-Tools' `Update-NeoIPCRecordedOptionCode`, run as a superuser, first with `-WhatIf`, which
+returns the plan of changes after DHIS2 has validated each without writing it, then without, which asks once and
+reads every event it writes back:
+
+```powershell
+$slots = 1..9 | ForEach-Object { 'NEOIPC_SURVEILLANCE_END_AB_SUBST_{0:d2}' -f $_ }
+$map = @{ 'J01AA08' = 'J01AA08_P'; 'J01XX01' = 'J01XX01_P'; 'Cefoselis' = 'tmp_002'; 'Micronomicin' = 'tmp_001' }
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -DataElementCode $slots -WhatIf
+```
+
+It refuses to run while an old code is still a current option code of a slot's option set or a new code is not one
+yet, so it cannot run before the metadata write. It is verified, by a reading of DHIS2's source, on 2.40.12 and the
+later patches of the 2.40 line only: DHIS2 2.41.10, 2.42.6, 2.43.1, and the later releases of their lines refuse to
+update a completed event in a stage that blocks its entry form after completion (E1326), which every `NEOIPC_CORE`
+stage does.
+
+DHIS2's validation, the program rules' checks included, runs on every event before any write, and a rule's error
+refuses it, under `-WhatIf` too; a rule's warning is shown, naming the event, and the run goes on, except E1308, which
+announces a value an `ASSIGN` rule would set and which the write, running no rule, does not set. In the validation
+DHIS2 adds such a value to the event and validates it, so a refusal may name a data element the rewrite does not send,
+such as the patient days of a Surveillance-End event dated before its enrolment; such an event needs a correction by
+hand. The write skips the program rules (`skipRuleEngine`), so that no rule changes a value: DHIS2 2.40.12 would
+otherwise write the values its `ASSIGN` rules compute, such as the patient days of every completed Surveillance-End
+event, each without the user who stored it. DHIS2 writes only the changed values. An event that an update would change
+beyond its values stops the call before any import request (`POST api/tracker`), so before any validation or write,
+naming each such event: one stored as `VISITED`, which DHIS2 would store as `ACTIVE`, and one that is not completed
+but holds a completion date or user, both of which DHIS2 would clear. Directly before each write request the call
+reads that request's events again and stops, writing nothing of it, when anything read before has changed; an edit in
+the moment between that read and the write is still set back, which the read-back after the write cannot see, so the
+call runs only while the forms are closed. A stop after a write names how many values were rewritten and what it
+found, which needs a look by hand; a later run of the same command reads afresh and rewrites the rest. Each rewritten
+event also sets its patient's (tracked entity's) `lastUpdated` and `lastUpdatedBy` to the run's time and account, as
+2.40.12 does for the patient of every event it updates, and DHIS2's change log of tracker data, which 2.40.12 keeps by
+default, records each changed value with the run's account.
+
 The rewrite is not optional and cannot be deferred past the window: neoipcr and the reports join recorded codes to
 options with an inner join, so a value under an old code drops out of every antibiotic table **without a warning**,
-under-counting antibiotic exposure at every level. Finish with the anti-join of step 1, at zero unresolved.
+under-counting antibiotic exposure at every level. Finish with the anti-join of step 1
+(`Find-NeoIPCUnresolvedOptionValue`), at zero unresolved.
 
 ## Step 6 — Verify and reopen
 
@@ -203,7 +252,18 @@ under-counting antibiotic exposure at every level. Finish with the anti-join of 
       file drops them, so check after every restart of the stack that they stay stopped.
 5. **Delete the five options no set lists** — `Doxycilin`, `Metacylin`, `Piperacillin`, `AEN` and `ACI` — outside
    any deployment, since the deployment refuses single options in `-Delete`. The clean re-run of step 3 is the
-   precondition: this runs only after step 3 has corrected or removed the last value that carried one of them.
+   precondition: this runs only after step 3 has corrected or removed the last value that carried one of them. Run
+   NeoIPC-Tools' `Remove-NeoIPCUnlistedOption` as a superuser, first with `-WhatIf`, then without:
+
+   ```powershell
+   Remove-NeoIPCUnlistedOption -Auth $auth -Hostname $hostname -Code 'Doxycilin', 'Metacylin', 'Piperacillin', 'AEN', 'ACI' -WhatIf
+   Remove-NeoIPCUnlistedOption -Auth $auth -Hostname $hostname -Code 'Doxycilin', 'Metacylin', 'Piperacillin', 'AEN', 'ACI'
+   ```
+
+   Before any delete it refuses, naming each, a code that is the code of no option or of more than one, and an option
+   that an option set, an option group, or a program rule action names or whose code a recorded value carries,
+   compared ignoring case, so it checks the precondition again; then it asks once, deletes the options one by one,
+   and reads each back as gone.
 6. **After item 5, read a fresh production export against the released package** in the sense the deployment uses
    to prove its result — the properties and nested fields the type maps describe, under the normalizations of
    [metadata-deployment.md §2.10](metadata-deployment.md#210-what-reads-back-differently), not literal equality —
@@ -217,7 +277,8 @@ under-counting antibiotic exposure at every level. Finish with the anti-join of 
    package no longer carries the rule, lists it in `-Delete` (a deployment refuses an entry its package still
    carries), after it reads inert on the instance (an `ActiveRuleDelete` hazard otherwise). That deployment, having
    deleted a rule, carries the deployment doc's cache-clearing check for Tracker Capture.
-2. Re-run the stored-code anti-join after it, still zero unresolved.
+2. Re-run the stored-code anti-join after it (`Find-NeoIPCUnresolvedOptionValue`, as in step 1), still zero
+   unresolved.
 3. **Give `NEOIPC_USER_MANAGER` to no one before the instance runs DHIS2 2.41.10.1 or a later 2.41 release**
    (2.42.7.1 or later in the 2.42 line, 2.43.2.1 or later in the 2.43 line): earlier releases let a user manager grant
    roles beyond its own authorities (advisory GHSA-358v-xm7h-p6h3).

@@ -264,6 +264,9 @@ Public/PlayData.ps1|Export-NeoIPCPlayDataCsv|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|query|query
 Public/PlayData.ps1|New-NeoIPCPlayDataPackage|endpoint|splat
+Public/RecordedOptionCodes.ps1|Find-NeoIPCUnresolvedOptionValue|endpoint|splat
+Public/RecordedOptionCodes.ps1|Remove-NeoIPCUnlistedOption|endpoint|splat
+Public/RecordedOptionCodes.ps1|Update-NeoIPCRecordedOptionCode|endpoint|splat
 Public/Regeneration.ps1|Update-NeoIPCGeneratedMetadataDirectory|genArgs|splat
 Public/ReportEdition.ps1|Get-NeoIPCReportPreset|parameters|shape
 Public/ReportHelpers.ps1|Invoke-WithNeoIPCAuth|saved|handle

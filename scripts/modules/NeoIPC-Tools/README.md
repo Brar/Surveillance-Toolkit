@@ -50,6 +50,7 @@ principles, the capability matrix, and the verification gates — lives in
 | `Public/MetadataCountry.ps1` + `Private/MetadataCountry.ps1` | **Add a country to the org-unit scaffold** (`Add-NeoIPCMetadataCountry`): a random UID, the English name .NET gives the region, a World Bank income-class membership for each fiscal year the groups cover (the World Bank's API, and its historical classification workbook, read with `DocumentFormat.OpenXml`), and the country's test units in the play package |
 | `Public/UserRoleMigration.ps1` | **Move users to the current roles** (`Update-NeoIPCUserRoleAssignment`): after a deployment that carries the roles of `metadata/common/README.md`, take the retired roles from every user in one update of the user, which marks its sessions as expired, adding the reopen role to the delete role's holders when asked to, disable instead an account they would leave without a role, and delete the retired roles and groups, asking once, after DHIS2 has validated each role change without writing it ([Moving Users to the Current Roles](#moving-users-to-the-current-roles)) |
 | `Public/PatientRemoval.ps1` + `Private/PatientRemoval.ps1` | **Remove patients** entered in error (`Remove-NeoIPCPatient`): select them by department and patient ID or by UID, refuse what a deletion would take with it unseen, preview with DHIS2's own dry run, confirm once, delete one patient per request, and prove each deletion by reading it back; the planning half is free of I/O ([Removing Patients](#removing-patients)) |
+| `Public/RecordedOptionCodes.ps1` + `Private/RecordedOptionCodes.ps1` + `NeoIPC-Tools.format.ps1xml` | **Check and correct recorded option codes** (`Find-NeoIPCUnresolvedOptionValue`, `Update-NeoIPCRecordedOptionCode`, `Remove-NeoIPCUnlistedOption`): every value recorded under an option-set data element or attribute of `NEOIPC_CORE` that resolves to no current option of its set, read as a superuser in every org unit, in pages or by UID, and proven complete against an inventory of the records' UIDs; the rewrite of event values from old codes to new ones, validated by DHIS2 before one confirmation, written in requests of 100 events, and read back; and the delete of options no set lists, refused while a set, an option group, a program rule action, or a recorded value names them, and read back; the reader, the metadata scope, the tally of recorded values, the event-update payload, the reading of DHIS2's import report, and the reads of options and what names them live in the private half ([Checking and Correcting Recorded Option Codes](#checking-and-correcting-recorded-option-codes)) |
 | `Public/ReportHelpers.ps1` | Report-build helpers — scoped auth env vars, Quarto/Rscript invocation, locale resolution, build summaries |
 | `Public/BuildReport.ps1` | The build report every report wrapper writes (`Write-NeoIPCBuildReport`), its steps, and the parameters it records, with the report's JSON schema owned in one place |
 | `Public/ReportEdition.ps1` | The report edition surface: the render parameters of one preset in a report's `presets.json` (`Get-NeoIPCReportPreset`), and the number of departments a serialized reference dataset was built from (`Get-NeoIPCReferenceDatasetDepartmentCount`), which R decodes with `jsonlite::unserializeJSON` and which `Build-ReferenceReport.ps1` gates its floor of contributing departments on |
@@ -726,6 +727,238 @@ verified; any other release is refused before a patient is read, unless
 unverified as well: should its answer report any patient as deleted, the run
 ends at once, though what the dry run did cannot be undone.
 
+## Checking and Correcting Recorded Option Codes
+
+The reports join a recorded value to its option by the option's code, exactly,
+so a value that no current option of its element's option set carries drops out
+of their tables. Such a value is left behind when an option's code changes, and
+DHIS2's import lets one in that matches a code only ignoring case.
+
+`Find-NeoIPCUnresolvedOptionValue` lists them. It reads every value recorded
+under an option-set data element of `NEOIPC_CORE`'s stages and under an
+option-set attribute of the program, and returns one
+`NeoIPC.RecordedOptionValue` per element and distinct value that resolves to
+no current option, with the number of records holding it under that element.
+It writes nothing.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+
+# Every recorded value that resolves to no current option; one error at the end when there is any.
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org
+
+# Count the records holding given codes as well, and end a script when any value resolves to nothing.
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org `
+  -CountCode 'Doxycilin', 'Metacylin' -ErrorAction Stop
+```
+
+**What it returns.** A record carries `Source` (`Event` or `Attribute`),
+`Element` and `OptionSet` (codes), `Value`, `Count` (records holding it under
+the element), `Resolves`, `IgnoringCase`, and `Counted`:
+
+1. a value that is no current option code of the set, compared exactly, does
+   not resolve; one that matches a code only ignoring case names that code in
+   `IgnoringCase`;
+2. with `-CountCode`, every element and recorded value equal to a code given
+   is returned too, with `Counted` set, whether it resolves or not.
+
+After the records it writes a summary to the host (the records read, the values
+checked, the distinct values resolving to nothing and the records holding one
+or more of them, and the records holding each counted code, none included) and,
+when any value resolves to nothing, one error,
+`NeoIPCUnresolvedOptionValueFound`, so that `-ErrorAction Stop` ends a script
+there. A value counts once however many elements record it, and a record once
+however many of its values count, so these figures are not the sums of the
+records' `Count`.
+
+**What it reads.** The account must be a superuser (`ALL`): the run stops
+before any other read otherwise. The reads take the org-unit mode `ALL`, since
+DHIS2 2.40 to 2.42 read a `CLOSED` program's records under `ACCESSIBLE` only
+within the account's data-capture org units, even for a superuser. They read
+every event of each stage that holds an option-set data element, and every
+patient with a `NEOIPC_CORE` record, in pages or by UID, so that no response
+holds the whole instance, and prove each read complete:
+
+1. against an inventory of the records' UIDs, reading any inventoried record a
+   page missed by its UID;
+2. for the patients, against the patients of the events read as well.
+
+A record that cannot be read again, one DHIS2 returns although the read did
+not ask for it, and one that lacks the list of its values (an event's
+`dataValues`, a patient's `attributes`) or, being an event or an enrolment, its
+patient, all of which DHIS2 writes for every such record, stop the run.
+Soft-deleted records are not read. From 2.41 a read of `NEOIPC_CORE`'s records
+reaches only patients with a program-owner record for it, which DHIS2 writes
+with each enrolment; on 2.40 the patients are found through their enrolments,
+which need one too. From 2.41, a read of the patients outside the account's
+data-capture org units stops with DHIS2's `maxteicountreached` when
+`NEOIPC_CORE`'s `maxTeiCountToReturn` is above zero and the patients outnumber
+it, and with "At least N attributes should be mentioned in the search
+criteria." when its `minAttributesRequiredToSearch` is above zero; and the
+paged read of the patients' inventory stops with "Invalid page size: 5000. It
+must not exceed the system limit of KeyTrackedEntityMaxLimit N." when that
+system setting is above zero and below the inventory's page size of 5000. On
+2.40 none of these applies, since the patients are inventoried through their
+enrolments and read by UID without the program.
+
+**Verified releases.** The reads rely on DHIS2 behaviour read in the source of
+2.40.12, 2.41.11, 2.42.7, and 2.43.3; no run against a live instance has
+confirmed it yet. A later patch of one of these lines counts as verified; any
+other release stops the run before a record is read, unless
+`-AllowUnverifiedVersion` is given.
+
+### Rewriting Old Codes in the Events
+
+`Update-NeoIPCRecordedOptionCode` corrects such values after a deployment that
+changed option codes in place: every value of the data elements given, in every
+non-deleted `NEOIPC_CORE` event, that equals an old code of `-CodeMap`, compared
+exactly, is set to its new code. A value that matches an old code only ignoring
+case is left as it is, for the audit to report.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+$slots = 1..9 | ForEach-Object { 'NEOIPC_SURVEILLANCE_END_AB_SUBST_{0:d2}' -f $_ }
+$map = @{ 'J01AA08' = 'J01AA08_P'; 'J01XX01' = 'J01XX01_P'; 'Cefoselis' = 'tmp_002'; 'Micronomicin' = 'tmp_001' }
+
+# The plan, which DHIS2 has validated, without writing.
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname neoipc.example.org -CodeMap $map -DataElementCode $slots -WhatIf
+
+# The rewrite, after one confirmation; then the audit, which must find nothing.
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname neoipc.example.org -CodeMap $map -DataElementCode $slots
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org -ErrorAction Stop
+```
+
+**What is refused before any write.** The run stops, naming every problem:
+
+1. before any request, when the map is empty, holds a blank code, maps a code
+   to itself, or maps a code to one that is an old code as well;
+2. before any other read, when the account is no superuser (`ALL`);
+3. on a release it is not verified on (below);
+4. when a data element given is no data element with an option set in
+   `NEOIPC_CORE`'s stages, a new code is no current option code of its set, or
+   an old code still is one: the deployment has then not changed it yet;
+5. before any import request (`POST api/tracker`), so before any validation or
+   write, under `-WhatIf` too, naming each event, when an event to rewrite is
+   stored as `VISITED`, which DHIS2 turns into `ACTIVE` on any update, or is not
+   completed but holds a completion date (`completedAt`) or user
+   (`completedBy`), both of which DHIS2 clears on any update of an event that
+   is not completed;
+6. when DHIS2's validation (`importMode=VALIDATE`) refuses any change, a
+   program rule's error included, under `-WhatIf` too, or answers without an
+   import report of its own. In the validation DHIS2 adds the value an `ASSIGN`
+   rule computes to the event and validates it against its data element, so a
+   refusal such as E1302 may name a data element the rewrite does not send and
+   that the writes, running no rule, would not refuse; such an event, such as a
+   Surveillance-End event dated before its enrolment, whose computed patient
+   days are negative, needs a correction by hand.
+
+**How it writes.** It reads the events as the audit does, then each event that
+holds an old code by itself, with every field DHIS2 stores for it. DHIS2's
+validation, the program rules' checks included, runs on every event before any
+write, and a rule's error refuses it; the rules check the whole event, its
+stored data values merged with the changed ones. A warning of the validation,
+such as a program rule's, is shown as a PowerShell warning naming the event,
+its code, and DHIS2's message, under `-WhatIf` too, and the run goes on;
+E1308, which announces a value a program rule would assign, is passed over,
+since the writes run no program rule. The writes skip the program rules
+(`skipRuleEngine`), so that no rule changes a value: DHIS2 2.40.12 would
+otherwise write the values its `ASSIGN` rules compute, such as the patient days
+of a completed Surveillance-End event, each without the user who stored it.
+DHIS2 then writes only the changed values. Each request carries 100 events at
+most, as an atomic update (`atomicMode=ALL`) that also skips DHIS2's side
+effects of an import (`skipSideEffects`), such as the notifications of its
+program rules. An event's update sends the fields DHIS2 2.40.12 overwrites on
+an update whatever the request holds, as read, and only the values that
+change, each with the user it was stored by; DHIS2 keeps every value a request
+leaves out. Beyond the event's values and its own last update, each rewrite
+sets the `lastUpdated` and `lastUpdatedBy` of the event's patient (tracked
+entity) to the run's time and account, as 2.40.12 does for the patient of every
+event it updates, whatever `skipSideEffects` says; and DHIS2's change log of
+tracker data, which 2.40.12 keeps by default, records each changed value with
+the run's account. It asks once, listing the number of values per old and new
+code. Directly before each request it reads the request's events again and
+stops, writing nothing of that request, when any field or value read before
+has changed; after each request it reads its events back and checks that every
+changed value holds its new code and that everything else read before is
+unchanged.
+
+**Outcomes.** One `NeoIPC.RecordedOptionCodeChange` per value: `Event`,
+`OrgUnit`, `DataElement`, `OldCode`, `NewCode`, and `Done`, which `-WhatIf` and
+a No answer leave false. A request that fails, a write whose report carries any
+warning, or a read-back that differs stops the run, naming how many values were
+rewritten and read back before it; a later run reads the instance afresh and
+rewrites only what still carries an old code. Run it while no one enters data:
+an edit since the first read of an event stops the run before the event's
+request, but an edit in the moment between the read before a request and the
+write is still set back to what the first read found, and the read-back, which
+compares with that read, cannot see it. A host that cannot ask ends the run with
+`NeoIPCConfirmationUnavailable` before any write; `-Confirm:$false` writes
+without asking.
+
+**Verified releases.** The update relies on DHIS2 behaviour read in the source
+of 2.40.12; no run against a live instance has confirmed it yet. A later patch
+of the 2.40 line counts as verified; any other release stops the run before an
+event is read, unless `-AllowUnverifiedVersion` is given. DHIS2 2.41.10,
+2.42.6, 2.43.1, and the later releases of their lines refuse to update an event
+that is completed and stays completed in a stage that blocks its entry form
+after completion (E1326), which every `NEOIPC_CORE` stage does; their
+validation names every such event.
+
+### Deleting Options No Set Lists
+
+`Remove-NeoIPCUnlistedOption` deletes options by their codes, each an option
+that no option set lists any more: a deployment does not delete single options
+(`Deploy-NeoIPCMetadata` refuses them in `-Delete`), and an option its set drops
+stays behind. It deletes an option only when nothing would change with it but
+the option itself.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+$codes = 'Doxycilin', 'Metacylin', 'Piperacillin', 'AEN', 'ACI'
+
+# Every check, and the options it would delete, without deleting one.
+Remove-NeoIPCUnlistedOption -Auth $auth -Hostname neoipc.example.org -Code $codes -WhatIf
+
+# The deletes, after one confirmation, each read back as gone.
+Remove-NeoIPCUnlistedOption -Auth $auth -Hostname neoipc.example.org -Code $codes
+```
+
+**What is refused before any delete.** The run stops, naming every problem:
+
+1. before any other read, when the account is no superuser (`ALL`);
+2. on a release it is not verified on (below);
+3. when a code is the code of no option, compared exactly, or of more than one;
+4. when an option belongs to an option set, by its own reference to the set or
+   in the set's list of options;
+5. when a program rule action names an option: DHIS2's database refuses the
+   delete then (`fk_programruleaction_option`);
+6. when an option group lists an option: DHIS2 would drop the option from the
+   group without a word, changing a group a deployment may own;
+7. when a value recorded under an option-set data element or attribute of
+   `NEOIPC_CORE`, read as the audit reads them, carries a code, compared
+   ignoring case, since DHIS2's import took such a value for the option while a
+   set listed it.
+
+**How it deletes.** It writes the options to the host, asks once, and deletes
+them one by one (`DELETE api/options/{id}`), reading each back, which must
+answer HTTP 404: DHIS2 runs the delete as a metadata import and answers HTTP 200
+also when the import deleted nothing.
+
+**Outcomes.** One `NeoIPC.UnlistedOptionRemoval` per code: `Code`, `Option`
+(its UID), `Name`, and `Outcome`, which is `Deleted`, `WouldDelete` under
+`-WhatIf`, or `Declined` after a No answer. A delete that fails, or that the
+read-back still finds, stops the run, naming the options deleted before it; a
+code whose option is gone is the code of no option and stops a later run, so
+run it again with the codes not deleted yet. A host that cannot ask ends the
+run with `NeoIPCConfirmationUnavailable` before any delete; `-Confirm:$false`
+deletes without asking.
+
+**Verified releases.** The checks and the delete rely on DHIS2 behaviour read
+in the source of 2.40.12 and 2.41.11; no run against a live instance has
+confirmed it yet. A later patch of one of these lines counts as verified; any
+other release stops the run before an option is read, unless
+`-AllowUnverifiedVersion` is given.
+
 ## Personal Access Token Lifecycle Management
 
 `Read-DHIS2PersonalAccessToken` lists your own tokens: DHIS2 lists every
@@ -960,6 +1193,7 @@ runs `msgfmt -c` (via WSL on Windows) when gettext is available.
 | OrgUnits | `Get-NeoIPCDepartments`, `Get-NeoIPCServerKey`, `Read-OrgUnitInfo` |
 | Onboarding | `New-NeoIPCHospitalCode`, `Resolve-NeoIPCHospitalCode`, `Get-NeoIPCMapCoordinates`, `Add-NeoIPCPartnerSite`, `Add-NeoIPCMetadataCountry` |
 | Tracker | `Read-PatientInfo`, `Read-EnrolmentInfo`, `Read-EventInfo`, `Remove-NeoIPCPatient` |
+| Recorded option codes | `Find-NeoIPCUnresolvedOptionValue`, `Update-NeoIPCRecordedOptionCode`, `Remove-NeoIPCUnlistedOption` |
 | DataElements | `Get-NeoIPCDataElementCodes` |
 | PAT | `Read-DHIS2PersonalAccessToken`, `Remove-DHIS2PersonalAccessToken`, `Clear-DHIS2PersonalAccessTokens` |
 | User | `Read-UserInfo`, `Update-NeoIPCUserRoleAssignment` |
