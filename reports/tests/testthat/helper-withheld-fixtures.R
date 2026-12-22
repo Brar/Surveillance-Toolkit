@@ -432,3 +432,58 @@ withheld_reference_lacking <- function(base, table) {
   }
   lacking
 }
+
+# One case-mix figure with the department's own records raised to at least
+# `count`: the last of the department's frequency rows carries the
+# difference and its location-parameter row is raised to `count`, never
+# lowered, the counterpart of the cut in
+# test-partner-case-mix-figures.R's `with_own_records()`. A figure whose own
+# frequency counts a missing number is refused: its total is unknown. The
+# reference rows and the scale parts stand as stored, so the figure keeps
+# the reference's curve, box, and axis bounds and only answers the ten-record
+# floor the drawn pieces ask: the stored bases hold five own records, too few
+# to draw the comparison a withheld or join-state case renders. A figure with
+# no own records is returned unchanged — it must still draw the no-figure
+# note.
+withheld_figure_own_records_at <- function(figure, count = 10L) {
+  fr <- figure$frequency
+  own_fr <- if (is.null(fr)) NULL else which(fr$dataset == "own")
+  lp <- figure$location_parameters
+  own_lp <- if (is.null(lp)) integer() else which(lp$dataset == "own")
+  if (length(own_fr) == 0L && length(own_lp) == 0L) {
+    return(figure)
+  }
+  if (length(own_fr) > 0L) {
+    if (anyNA(fr$n[own_fr])) {
+      rlang::abort(
+        paste0("cannot raise a figure's own records while its frequency ",
+               "counts a missing number."),
+        class = "neoipc_withheld_fixture")
+    }
+    total <- sum(fr$n[own_fr])
+    if (total < count) {
+      last_own <- own_fr[length(own_fr)]
+      fr$n[last_own] <- as.integer(fr$n[last_own] + (count - total))
+      figure$frequency <- fr
+    }
+  }
+  if (length(own_lp) > 0L) {
+    raise <- own_lp[is.na(lp$n[own_lp]) | lp$n[own_lp] < count]
+    lp$n[raise] <- as.integer(count)
+    figure$location_parameters <- lp
+  }
+  figure
+}
+
+# Both case-mix figure slots of a joined benchmark, each raised as above; a
+# benchmark standing in for the marked join of one slot carries the other
+# figure too, and a figure it does not carry is skipped.
+withheld_benchmark_figures_at <- function(benchmark, count = 10L) {
+  for (slot in c("birth_weight_figure", "gestational_age_figure")) {
+    if (!is.null(benchmark[[slot]])) {
+      benchmark[[slot]] <- withheld_figure_own_records_at(benchmark[[slot]],
+                                                          count)
+    }
+  }
+  benchmark
+}

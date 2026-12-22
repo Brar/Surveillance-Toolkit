@@ -311,7 +311,13 @@ function Get-NeoIPCMetadataTranslationUnit {
     }
     $collisions = @($byCtx.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 })
     if ($collisions.Count -gt 0) {
-        $detail = ($collisions | ForEach-Object { "'{0}' on {1}" -f $_.Key, ((@($_.Value) | Sort-Object -Unique) -join ' + ') }) -join '; '
+        # De-duplicate and order the colliding UIDs ORDINALLY (case-exactly, culture-free — a culture sort orders
+        # case twins differently per machine, da-DK the other way round), so the report reads the same everywhere.
+        $detail = ($collisions | ForEach-Object {
+            $uids = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
+            foreach ($v in $_.Value) { [void]$uids.Add($v) }
+            "'{0}' on {1}" -f $_.Key, ($uids -join ' + ')
+        }) -join '; '
         throw "Duplicate translation msgctxt (would produce a gettext-invalid PO): $detail. Two metadata objects map to the same key."
     }
     return , $units

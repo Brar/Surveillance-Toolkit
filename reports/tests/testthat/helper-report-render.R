@@ -222,10 +222,11 @@ build_figure_chunk <- function(report, label) {
 
 # The region of a figure file's purled form that cats the sentence under the
 # figure: the plain chunk whose condition tests the reference-side note,
-# evaluated as the render evaluates it after the figure chunk, with the
-# chunk's own gate for the figure having printed standing in for the data
-# reading above it. The printed sentence comes back.
-run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
+# evaluated as the render evaluates it after the figure chunk. The harness
+# stands in for the data reading above the sentence with the one marks field
+# the sentence chunk reads, `marks$bars`; the marks a real figure chunk
+# assigns hold more fields. The printed sentence comes back.
+run_figure_sentence <- function(file, note_name, figure_printed) {
   purled <- knitr::purl(report_path("Partner-Report", "figures", file),
                         quiet = TRUE, output = tempfile(fileext = ".R"))
   lines <- readLines(purled, warn = FALSE)
@@ -235,7 +236,7 @@ run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
     paste0("nzchar(", note_name, ")"),
     lines[(sep[i] + 1L):(ends[i] - 1L)], fixed = TRUE)), logical(1)))
   expect_length(region, 1L)
-  assign(gate_name, figure_printed, envir = globalenv())
+  assign("marks", list(bars = figure_printed), envir = globalenv())
   paste(capture.output(suppressWarnings(suppressMessages(
     eval(parse(text = paste(lines[(sep[region] + 1L):(ends[region] - 1L)],
                             collapse = "\n")), envir = globalenv())))),
