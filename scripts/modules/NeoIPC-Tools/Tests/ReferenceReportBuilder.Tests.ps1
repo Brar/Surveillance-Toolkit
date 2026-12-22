@@ -174,7 +174,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'hands the preset parameters to the render' {
             $params = & $QuartoParams $QuartoLog
-            $params | Should -Contain 'includeMethodsTexts:False'
+            $params | Should -Contain 'includeMethodsTexts:false'
             $params | Should -Contain 'includeConfidenceIntervals:''none'''
         }
 
@@ -204,7 +204,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # string "False", which is not false.
             $pair = @($params | Where-Object { $_ -clike 'includeMethodsTexts:*' })
             $pair | Should -HaveCount 1
-            $pair[0] | Should -BeExactly 'includeMethodsTexts:False'
+            $pair[0] | Should -BeExactly 'includeMethodsTexts:false'
             (& $ReadQuartoParamValue $pair[0]) | Should -BeOfType ([bool])
             (& $ReadQuartoParamValue $pair[0]) | Should -BeFalse
         }
@@ -226,7 +226,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # pins what Quarto receives, the typed read-back what it reads.
             $pair = @($params | Where-Object { $_ -clike 'includeIntroductionTexts:*' })
             $pair | Should -HaveCount 1
-            $pair[0] | Should -BeExactly 'includeIntroductionTexts:True'
+            $pair[0] | Should -BeExactly 'includeIntroductionTexts:true'
             (& $ReadQuartoParamValue $pair[0]) | Should -BeOfType ([bool])
             (& $ReadQuartoParamValue $pair[0]) | Should -BeTrue
         }
@@ -281,7 +281,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'hands the render the visibility flag the table file reads' {
             $Result.Exit | Should -Be 0
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:True'
+            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:true'
         }
     }
 
@@ -297,12 +297,12 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'turns off the procedure-rates table' {
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeSurgicalProcedureRateTable:*' }) |
-                Should -BeExactly 'includeSurgicalProcedureRateTable:False'
+                Should -BeExactly 'includeSurgicalProcedureRateTable:false'
         }
 
         It 'turns off the surgical-site infection rate table with it' {
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:False'
+            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:false'
         }
     }
 

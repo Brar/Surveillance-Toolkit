@@ -145,7 +145,7 @@ Describe 'Build-QmdParamPairs' {
     It 'keeps a Boolean plain, which the reports'' isTRUE() checks need' {
         $pair = Build-QmdParamPairs -Values @{ includeTestData = $true }
         $pair[0] | Should -BeExactly '-P'
-        $pair[1] | Should -BeExactly 'includeTestData:True'
+        $pair[1] | Should -BeExactly 'includeTestData:true'
     }
 
     It 'keeps a number plain, which the reports read as a number' {
@@ -2300,14 +2300,14 @@ Describe 'the Partner Report hands its Boolean toggles to Quarto as plain YAML b
             -Quiet -OutputDir (Join-Path $TestDrive 'out') -WarningAction SilentlyContinue 6>$null
         # The regression this guards is a toggle reaching the render as quoted text, which the
         # report's isTRUE() then reads as false. Both faces of that are pinned: the exact wire
-        # text PowerShell's booleans produce, and the type the read-back gives each value half
-        # the way Quarto does — a pair that came out quoted would fail both.
+        # text, the lowercase words YAML reads as booleans, and the type the read-back gives
+        # each value half the way Quarto does — a pair that came out quoted would fail both.
         $testData = @($global:SentQuartoArgs | Where-Object { $_ -clike 'includeTestData:*' })
         $intro = @($global:SentQuartoArgs | Where-Object { $_ -clike 'includeIntroductionTexts:*' })
         $testData | Should -HaveCount 1 -Because 'the wrapper sends one -P pair per toggle'
         $intro | Should -HaveCount 1 -Because 'the wrapper sends one -P pair per toggle'
-        $testData[0] | Should -BeExactly 'includeTestData:True'
-        $intro[0] | Should -BeExactly 'includeIntroductionTexts:False'
+        $testData[0] | Should -BeExactly 'includeTestData:true'
+        $intro[0] | Should -BeExactly 'includeIntroductionTexts:false'
         $testDataValue = (& $script:ReadQuartoParamValue $testData[0]).Value
         $introValue = (& $script:ReadQuartoParamValue $intro[0]).Value
         $testDataValue | Should -BeOfType ([bool]) -Because 'the includeTestData toggle must reach the render as a boolean'

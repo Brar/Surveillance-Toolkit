@@ -486,7 +486,7 @@ if ($hideMethodsTextsRequested) {
     $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { $false } else { $true }
 }
 if ($includeSsiRateGroupsAndStrataRequested) {
-    $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
+    $qmdParams['includeSsiRateGroupsAndStrata'] = [bool]$IncludeSsiRateGroupsAndStrata
 }
 # Parameter binding is not case-sensitive, the report setup's comparison
 # is: forward the lower-cased value it takes.
