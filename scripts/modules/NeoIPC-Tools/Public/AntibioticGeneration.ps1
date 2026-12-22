@@ -244,8 +244,12 @@ function New-NeoIPCAntibioticOptionGroup {
         $u
     }
 
-    # membership: ATC group code -> [option codes]; AWaRe category -> [option codes]
-    $atcMembers = @{}; $awMembers = @{}
+    # membership: ATC group code -> [option codes]; AWaRe category -> [option codes]. The ATC map is keyed
+    # ORDINALLY like every other code index in this module: a case-insensitive map folds two source codes that
+    # differ only in case ('J01AA' / 'j01AA') into one entry, silently giving each ATC group the other's
+    # substances.
+    $atcMembers = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+    $awMembers = @{}
     foreach ($s in $substances) {
         if ($s.AtcGroup) {
             if (-not $atcMembers.ContainsKey($s.AtcGroup)) { $atcMembers[$s.AtcGroup] = [System.Collections.Generic.List[string]]::new() }

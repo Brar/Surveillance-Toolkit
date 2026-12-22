@@ -311,7 +311,7 @@ function Get-NeoIPCMetadataTranslationUnit {
     }
     $collisions = @($byCtx.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 })
     if ($collisions.Count -gt 0) {
-        $detail = ($collisions | ForEach-Object { "'{0}' on {1}" -f $_.Key, ((@($_.Value) | Sort-Object -Unique) -join ' + ') }) -join '; '
+        $detail = ($collisions | ForEach-Object { "'{0}' on {1}" -f $_.Key, ((@($_.Value) | Sort-Object -Unique -CaseSensitive) -join ' + ') }) -join '; '
         throw "Duplicate translation msgctxt (would produce a gettext-invalid PO): $detail. Two metadata objects map to the same key."
     }
     return , $units

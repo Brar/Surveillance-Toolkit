@@ -3596,6 +3596,17 @@ InModuleScope 'NeoIPC-Tools' {
                     [ordered]@{ id = 'OGaaaaaaaa2'; code = 'DUP'; name = 'B' } ) }
             { Get-NeoIPCMetadataTranslationUnit -Package $pkg } | Should -Throw '*Duplicate translation msgctxt*'
         }
+        It 'names BOTH colliding UIDs when they differ only in case' {
+            # The thrown detail must name every colliding object, and two UIDs differing only in case name two
+            # distinct objects (DHIS2 keeps UIDs case-exactly); the detail's UID deduplication is case-SENSITIVE, so
+            # neither UID is dropped from the report.
+            $pkg = [ordered]@{ organisationUnitGroups = @(
+                    [ordered]@{ id = 'OGdupTwins1'; code = 'DUP'; name = 'A' }
+                    [ordered]@{ id = 'OGDUPTWINS1'; code = 'DUP'; name = 'B' } ) }
+            $message = { Get-NeoIPCMetadataTranslationUnit -Package $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -MatchExactly 'OGdupTwins1'
+            $message | Should -MatchExactly 'OGDUPTWINS1'
+        }
         It 'excludes the domain option sets (pathogens / substances) from extraction' {
             $pkg = [ordered]@{
                 optionSets = @( [ordered]@{ id = 'OSdomain001'; code = 'NEOIPC_PATHOGENS'; name = 'Pathogens' } )
@@ -5774,6 +5785,31 @@ Hierarchies:
             }
             # the real failure mode: a single-member group must serialize as "options":[ ... ], not "options":{ ... }
             (@($singles)[0] | ConvertTo-Json -Depth 6) | Should -Match '"options":\s*\['
+        }
+        It 'option groups: ATC group codes differing only in case keep distinct memberships (ordinal key)' {
+            # A source can carry two ATC group rows whose codes differ only in case ('J01AA' / 'j01AA'); the
+            # membership map is keyed ORDINALLY like every other code index in this module, so each group
+            # resolves to its own substances. A case-insensitive map (a plain @{ }) folds the two keys into one
+            # merged list and hands each group the other's substances in silence. The case-twin codes are a
+            # synthetic source condition — real ATC codes are case-fixed.
+            $csv = Join-Path $TestDrive 'abx-twins.csv'
+            # one substance per AWaRe category (the generator always builds all three AWaRe groups)
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Demeclocycline,J01AA,Watch,OptAbxTwn01',
+                'J01AA03,J01AA03,Chlortetracycline,J01AA,Reserve,OptAbxTwn03',
+                'J01AA08,J01AA08,Minocycline,j01AA,Access,OptAbxTwn02') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $grpCsv = Join-Path $TestDrive 'abx-twins-groups.csv'
+            @('code,name,shortName,description,uid',
+                'J01AA,Tetracyclines,Tetracyclines,Tetracycline antibacterials.,GrpAtcTwn01',
+                'j01AA,Tetracyclines twin,Tetracyclines t,Case-twin group shell.,GrpAtcTwn02') | Set-TestFileContent -LiteralPath $grpCsv -Encoding utf8NoBOM
+            $os = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            $og = New-NeoIPCAntibioticOptionGroup -OptionSet $os -SubstancePath $csv -GroupPath $grpCsv
+            $upper = @($og['optionGroups'] | Where-Object { [string]$_['code'] -ceq 'J01AA' })
+            $lower = @($og['optionGroups'] | Where-Object { [string]$_['code'] -ceq 'j01AA' })
+            $upper.Count | Should -Be 1
+            $lower.Count | Should -Be 1
+            @($upper[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn01', 'OptAbxTwn03')
+            @($lower[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn02')
         }
         It 'option groups: each option in <=1 group per group-set (the pivot_wider invariant)' {
             $os = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage (New-AbxExport)
