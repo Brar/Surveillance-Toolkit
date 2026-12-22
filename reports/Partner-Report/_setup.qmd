@@ -2358,8 +2358,8 @@ gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &
 # (R/calc-api.R:527-528, 781-795 at the pinned commit), "absent" where the
 # figure holds the department's rows but no reference rows in any part,
 # because the reference dataset holds no such figure or stores one wholly
-# empty, and "none" where no reference
-# dataset stands or the figure holds no rows at all. Refusal is checked
+# empty, and "none" where no reference dataset stands or the figure holds no
+# rows of its own, whatever its reference parts hold. Refusal is checked
 # before the withheld verdict: the engine blanks a withheld figure's pieces
 # as it joins (R/calc-api.R:755-759), and a refused figure takes no rows at
 # all, so the record of the refusal is what a reader of the join sees. The
@@ -2370,12 +2370,9 @@ gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &
 # data on its own but for the withheld verdict, which the harness must
 # therefore read before each state.
 birth_weight_figure_ref_state <- local({
-  # Whether one dataset's rows stand in any part of the joined figure. The
-  # join binds every part a joined dataset stores, so a part stored empty
-  # adds no rows while the figure's other parts join
-  # (R/calc-api.R:786-795 at the pinned commit); no part's rows can stand
-  # in for another's. A figure of a single dataset carries no dataset
-  # column and answers FALSE here, as it must: only a joined figure asks.
+  # Whether one dataset's rows stand in any part of the joined figure. A
+  # figure of a single dataset carries no dataset column and answers FALSE
+  # here, as it must: only a joined figure asks.
   holds_dataset <- function(dataset_name) {
     any(vapply(benchmark_data$birth_weight_figure, function(part) {
       is.data.frame(part) && any(part$dataset == dataset_name)
@@ -2396,7 +2393,7 @@ birth_weight_figure_ref_state <- local({
   }
 })
 gestational_age_figure_ref_state <- local({
-  # The parts probe of the birth-weight state above, for the same reason.
+  # The same parts probe as in the birth-weight state above.
   holds_dataset <- function(dataset_name) {
     any(vapply(benchmark_data$gestational_age_figure, function(part) {
       is.data.frame(part) && any(part$dataset == dataset_name)
