@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-19 11:56+0100\n"
+"POT-Creation-Date: 2026-12-23 00:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -673,28 +673,100 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
+#. type: Hash Value: fig-alt fig-bw bars-and-bnch
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-bw bars-and-bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-bw bars-only
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
+msgstr ""
+
 #. type: Hash Value: fig-alt fig-bw bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-bw bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-bw reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-bw reference-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of birth weight, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga bars-and-bnch
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga bars-and-bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga bars-only
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt fig-ga reference-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-cap fig-bw
@@ -712,13 +784,31 @@ msgstr ""
 #. type: Hash Value: fig-cap markers bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
+msgid "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
 msgstr ""
 
 #. type: Hash Value: fig-cap markers no-bnch
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
+msgid "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels bars-and-bnch
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot of the reference data; your own department’s data have no density curve, since a curve needs at least ten records and over fewer would peak at each one’s value."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels bars-and-bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A is a histogram in {step} steps without a density curve, since your own department holds fewer than the ten records a curve needs and the reference’s records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels bars-only
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A is a histogram in {step} steps without a density curve, and there is no boxplot: no dataset the figure draws has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels bnch
@@ -727,16 +817,52 @@ msgstr ""
 msgid "A is a histogram in {step} steps with a density curve of your own department’s data and a density curve of the reference data and B are two boxplots, one of your own department’s data and one of the reference data."
 msgstr ""
 
+#. type: Hash Value: fig-cap panels bnch-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
+msgstr ""
+
 #. type: Hash Value: fig-cap panels no-bnch
 #: reports/common.yaml:1
 #, no-wrap
 msgid "A is a histogram in {step} steps with a density curve and B is a boxplot."
 msgstr ""
 
+#. type: Hash Value: fig-cap panels reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A is a smoothed density curve of the reference data across its records, and B is a boxplot."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels reference-no-curve
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A shows no density curve of the reference data, whose records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot."
+msgstr ""
+
+#. type: Hash Value: fig_no_records
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Your filter settings must include at least one patient with this measurement for the figure to display."
+msgstr ""
+
+#. type: Hash Value: fig_not_enough_data
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Not enough data."
+msgstr ""
+
 #. type: Hash Value: fig_sample_size
 #: reports/common.yaml:1
 #, no-wrap
 msgid "(N = {count} patients)"
+msgstr ""
+
+#. type: Hash Value: fig_ten_records_needed
+#: reports/common.yaml:1
+#, no-wrap
+msgid "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 msgstr ""
 
 #. type: Hash Value: gramm_abbreviation
@@ -1021,6 +1147,12 @@ msgstr ""
 msgid "Severe Neonatal Infections and Necrotizing Enterocolitis\n"
 msgstr ""
 
+#. type: Hash Value: headings ssi_rate
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Site Infections"
+msgstr ""
+
 #. type: Hash Value: infection_type_figures_omitted
 #: reports/common.yaml:1
 #, no-wrap
@@ -1198,7 +1330,7 @@ msgstr ""
 #. type: Hash Value: methods patient_population
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Birth weight and gestational age are the primary case-mix descriptors in neonatal surveillance. Lower birth weight and earlier gestational age are associated with increased vulnerability to healthcare-associated infections. The figures show both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles and pooled arithmetic mean)."
+msgid "Birth weight and gestational age are the primary case-mix descriptors in neonatal surveillance. Lower birth weight and earlier gestational age are associated with increased vulnerability to healthcare-associated infections. The figures show the distribution as a density curve and the summary statistics (boxplot with quartiles and pooled arithmetic mean); the Partner Report draws the department's counts per bin as bars beneath its curve."
 msgstr ""
 
 #. type: Hash Value: methods pooled_rate
@@ -2689,6 +2821,132 @@ msgstr ""
 msgid "infections with follow-up for secondary BSI"
 msgstr ""
 
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths deep_incisional
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Deep incisional"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths organ_space
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Organ/space"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures depths superficial_incisional
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Superficial incisional"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures n_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The surgical site infections attributed to the procedures of this row."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures no_data
+#: reports/common.yaml:1
+#, no-wrap
+msgid "No surgical site infection data available for these report settings."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates overall
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Overall"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures pooled
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pooled: {members}"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures pooled_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The Surgical Site Infection Rate calculated across all infants from all departments."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures present
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSIs present at surgery"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures present_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Procedures"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: The surgical procedures of this row; the rate stands per 100 of them."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures rate_name
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Site Infection Rate"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures remainder
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Remaining procedures"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures remainder_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Procedures in its group that stand in none of its strata."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures ssis
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSIs"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean_contaminated
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean-contaminated"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata clean_with_implant
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Clean with an implant"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures strata contaminated_or_dirty
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Contaminated or dirty"
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures tbl-cap
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical Site Infections per 100 Surgical Procedures"
+msgstr ""
+
 #. type: Hash Value: tbl-surgical-procedure-rates all_patients
 #: reports/common.yaml:1
 #, no-wrap
@@ -2753,12 +3011,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The operations per patient operated on in the row's group, calculated across all departments in the reference data."
-msgstr ""
-
-#. type: Hash Value: tbl-surgical-procedure-rates overall
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Overall"
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates patients_operated_on
@@ -3097,6 +3349,36 @@ msgstr ""
 msgid "Your department shows a wider distribution (larger interquartile range), indicating more heterogeneous patient characteristics compared to the reference population.\n"
 msgstr ""
 
+#. type: Hash Value: figure_reference_absent_birth_weight
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset holds no distribution of birth weights"
+msgstr ""
+
+#. type: Hash Value: figure_reference_absent_gestational_age
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset holds no distribution of gestational ages"
+msgstr ""
+
+#. type: Hash Value: figure_reference_not_comparable
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference data for this figure were calculated under other rate definitions than the department's data, so the two cannot be compared here. The figure shows the department's distribution only"
+msgstr ""
+
+#. type: Hash Value: figure_reference_withheld_birth_weight
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset withholds its distribution of birth weights"
+msgstr ""
+
+#. type: Hash Value: figure_reference_withheld_gestational_age
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset withholds its distribution of gestational ages"
+msgstr ""
+
 #. type: Hash Value: headerList benchmarkComparabilityHeader
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -3175,6 +3457,12 @@ msgstr ""
 msgid "Presence of Risk and Protective Factors in Your Department"
 msgstr ""
 
+#. type: Hash Value: nosocomial_patients_withheld_clause
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ", but the reference dataset withholds its patient figures"
+msgstr ""
+
 #. type: Hash Value: nosocomial_reference_infections
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -3185,6 +3473,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "In the reference data, {infection_count} severe infection was recorded"
+msgstr ""
+
+#. type: Hash Value: nosocomial_reference_infections_withheld
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No figures can be given for the reference data, because the reference dataset withholds its severe-infection figures"
+msgstr ""
+
+#. type: Hash Value: nosocomial_reference_not_comparable
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset's severe-infection figures were calculated under other rate definitions than the department's data, so they cannot be compared here"
 msgstr ""
 
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
@@ -3413,6 +3713,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid ". Reference quartiles for {paired_label}{paired_ref} are not yet available"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_reference_refused
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". The reference quartiles for {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_reference_withheld
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". Reference quartiles for {paired_label}{paired_ref} are withheld by the reference dataset"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_within_iqr
@@ -4177,10 +4489,40 @@ msgstr ""
 msgid "Own department"
 msgstr ""
 
+#. type: Hash Value: reference_cell_withheld_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset withholds this figure."
+msgstr ""
+
+#. type: Hash Value: reference_column_withheld_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset withholds this column."
+msgstr ""
+
 #. type: Hash Value: reference_data
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Reference data"
+msgstr ""
+
+#. type: Hash Value: reference_lacking_dataset_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset does not carry this table."
+msgstr ""
+
+#. type: Hash Value: reference_lacking_table_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset carries only the tables its report printed, and this table is not one of them."
+msgstr ""
+
+#. type: Hash Value: reference_row_withheld_note
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The reference dataset withholds this row."
 msgstr ""
 
 #. type: Hash Value: tbl-abr-infection-rate ast_table_note
@@ -4433,6 +4775,24 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{column}: The Secondary Bloodstream Infection Rate for your department (percentage of infections with secondary BSI)."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures n_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: The surgical site infections attributed to your department's procedures of this row."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures rate_footnote
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{column}: The Surgical Site Infection Rate for your department."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates operations_rate_footnote
@@ -5116,6 +5476,66 @@ msgstr ""
 msgid "The incidence densities of primary sepsis/BSI, pneumonia and necrotizing enterocolitis, as well as the composite endpoint 'severe infection', are displayed in {reference}."
 msgstr ""
 
+#. type: Hash Value: nosocomial_opening_overall
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Overall, {clauses}."
+msgstr ""
+
+#. type: Hash Value: nosocomial_severe_infections_withheld_clause
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{patient_count} patients were included, but this report withholds its severe-infection figures"
+msgstr ""
+
+#. type: Hash Value: nosocomial_severe_infections_withheld_clause_one
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{patient_count} patient was included, but this report withholds its severe-infection figures"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_last_join
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ", and "
+msgstr ""
+
+#. type: Hash Value: overview_withheld_lead
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds {names}, so that no department's figures can be worked out from them."
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names meanSurveillanceTime
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the mean surveillance time per admission"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfAdmissions
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of patient admissions"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfDepartments
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of departments"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names numberOfPatients
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the number of patient records"
+msgstr ""
+
+#. type: Hash Value: overview_withheld_names sumOfPatientDays
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "the sum of patient days"
+msgstr ""
+
 #. type: Hash Value: rates_denominators
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5144,6 +5564,24 @@ msgstr ""
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+msgstr ""
+
+#. type: Hash Value: withheld_cell_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds this figure."
+msgstr ""
+
+#. type: Hash Value: withheld_column_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds this column."
+msgstr ""
+
+#. type: Hash Value: withheld_row_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds this row."
 msgstr ""
 
 #. type: Plain text
@@ -5191,9 +5629,9 @@ msgid "As the process, although supported by various tools, relies on the collec
 msgstr ""
 
 #. type: Plain text
-#: reports/Reference-Report/content/_nosocomial_infections.Rmd:1
+#: reports/Reference-Report/content/_nosocomial_infections.Rmd:2
 #, markdown-text, no-wrap
-msgid "Nosocomial infections are the focus of the NeoIPC Surveillance. Overall, `r nosocomial_severe_infections_clause``r nosocomial_patients_clause`.\n"
+msgid "Nosocomial infections are the focus of the NeoIPC Surveillance.`r if (nzchar(nosocomial_overall_sentence)) paste0(\" \", nosocomial_overall_sentence)`\n"
 msgstr ""
 
 #. type: Plain text
