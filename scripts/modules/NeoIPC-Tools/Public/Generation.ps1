@@ -95,7 +95,10 @@ function New-NeoIPCPathogenOptionSet {
     $uidByCode = Get-NeoIPCPathogenUidMap -Path $UidSidecarPath
 
     # Index by code (= Id, as a string) and fail loud on a duplicate Id — option codes must be unique.
-    $byCode = [ordered]@{}
+    # Ordinal: the keys are the infectious-agent list's integer Ids, which the concept reader enforces
+    # (Get-NeoIPCInfectiousAgentConcept throws on a blank or non-integer Id), and DHIS2's getByCode
+    # matches a code by bare equality.
+    $byCode = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     foreach ($c in $concepts) {
         $code = [string]$c['Id']
         if ($byCode.Contains($code)) {
