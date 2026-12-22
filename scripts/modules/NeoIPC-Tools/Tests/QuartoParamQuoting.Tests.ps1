@@ -2296,30 +2296,38 @@ Describe 'the Partner Report hands its Boolean toggles to Quarto as plain YAML b
     It 'hands the toggles to the reader as booleans, not as quoted text' {
         $partnerReport = Join-Path $script:ScriptsDir 'Build-PartnerReport.ps1'
         $global:LASTEXITCODE = 0
-        & $partnerReport '^DEPT_A1$' -Dhis2Hostname 'dhis2.example.org' -IncludeTestData -HideIntroductionTexts `
-            -Quiet -OutputDir (Join-Path $TestDrive 'out') -WarningAction SilentlyContinue 6>$null
+        & $partnerReport '^DEPT_A1$' -Dhis2Hostname 'dhis2.example.org' -IncludeTestData -IncludeNonCorePatients `
+            -HideIntroductionTexts -Quiet -OutputDir (Join-Path $TestDrive 'out') -WarningAction SilentlyContinue 6>$null
         # The regression this guards is a toggle reaching the render as quoted text, which the
         # report's isTRUE() then reads as false. Both faces of that are pinned: the exact wire
         # text, the lowercase words YAML reads as booleans, and the type the read-back gives
         # each value half the way Quarto does — a pair that came out quoted would fail both.
         $testData = @($global:SentQuartoArgs | Where-Object { $_ -clike 'includeTestData:*' })
         $intro = @($global:SentQuartoArgs | Where-Object { $_ -clike 'includeIntroductionTexts:*' })
+        $nonCore = @($global:SentQuartoArgs | Where-Object { $_ -clike 'includeNonCorePatients:*' })
         $testData | Should -HaveCount 1 -Because 'the wrapper sends one -P pair per toggle'
         $intro | Should -HaveCount 1 -Because 'the wrapper sends one -P pair per toggle'
+        $nonCore | Should -HaveCount 1 -Because 'the wrapper sends one -P pair per toggle'
         $testData[0] | Should -BeExactly 'includeTestData:true'
         $intro[0] | Should -BeExactly 'includeIntroductionTexts:false'
+        $nonCore[0] | Should -BeExactly 'includeNonCorePatients:true'
         $testDataValue = (& $script:ReadQuartoParamValue $testData[0]).Value
         $introValue = (& $script:ReadQuartoParamValue $intro[0]).Value
+        $nonCoreValue = (& $script:ReadQuartoParamValue $nonCore[0]).Value
         $testDataValue | Should -BeOfType ([bool]) -Because 'the includeTestData toggle must reach the render as a boolean'
         $testDataValue | Should -BeTrue
         $introValue | Should -BeOfType ([bool]) -Because 'the includeIntroductionTexts toggle must reach the render as a boolean'
         $introValue | Should -BeFalse
-        # Both toggles leave in one render call, not split across two. The filter matches the
-        # pair keys; the read-backs above already type the value spellings.
+        $nonCoreValue | Should -BeOfType ([bool]) -Because 'the includeNonCorePatients toggle must reach the render as a boolean'
+        $nonCoreValue | Should -BeTrue
+        # All three toggles leave in one render call, not split across two. The filter matches
+        # the pair keys; the read-backs above already type the value spellings.
         Should -Invoke quarto -Times 1 -Exactly -ParameterFilter {
             @($Arguments | Where-Object { $_ -clike 'includeTestData:*' }).Count -eq 1 -and
-            @($Arguments | Where-Object { $_ -clike 'includeTestData:*' -or $_ -clike 'includeIntroductionTexts:*' }).Count -eq 2
-        } -Because 'both toggles belong to the one render call the wrapper makes'
+            @($Arguments | Where-Object {
+                $_ -clike 'includeTestData:*' -or $_ -clike 'includeIntroductionTexts:*' -or $_ -clike 'includeNonCorePatients:*'
+            }).Count -eq 3
+        } -Because 'all three toggles belong to the one render call the wrapper makes'
     }
 }
 
