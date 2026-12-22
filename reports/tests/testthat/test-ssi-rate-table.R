@@ -883,6 +883,28 @@ test_that("the Reference SSI table keeps a sparse row's own note where the
   expect_equal(length(grep("equivalent of fewer than",
                            as.character(ssi_notes[names(ssi_notes) == "1"]),
                            fixed = TRUE)), 0L)
+
+  # The rate view of the row whose bounds are absent of their own and whose
+  # one bound the index marks: there the marked bound must not read as
+  # unestimable either. Its SSIs cell keeps the single sparse note and its
+  # Rate cell claims nothing. A narrower exclusion, dropping the marked
+  # bound from the no-interval reading only where the interval prints, would
+  # print the unestimable note on this row instead.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "ci_lower",
+    keys = c(row_kind = "depth", level = "deep_incisional",
+             parent_group = NA_character_))
+  tbl <- render_case("Reference-Report", "rate", "reference_data", list(
+    ssi_rate_table = fixture_ssi_rate_reference_pooled(), withheld = index),
+    "tbl-ssi-rate-per-100-procedures",
+    extras = list(includeSsiRateGroupsAndStrata = TRUE))
+  ssi_notes <- cell_footnotes(tbl, "SSIs")
+  expect_match(as.character(ssi_notes[names(ssi_notes) == "3"]),
+               "the rate is uncertain.", fixed = TRUE)
+  rate_notes <- cell_footnotes(tbl, "Rate")
+  expect_equal(length(grep("cannot be estimated",
+                           as.character(rate_notes[names(rate_notes) == "3"]),
+                           fixed = TRUE)), 0L)
 })
 
 test_that("the Partner SSI table notes the reference rows the benchmark
@@ -1122,6 +1144,25 @@ test_that("the Partner SSI table keeps a sparse reference row's own note
   expect_equal(length(grep("equivalent of fewer than",
                            as.character(ref_notes[names(ref_notes) == "1"]),
                            fixed = TRUE)), 0L)
+
+  # The rate view of the row whose reference bounds are absent of their own
+  # and whose one bound the index marks: there the marked bound must not
+  # read as unestimable either. Its cell keeps the single sparse note and
+  # claims nothing. A narrower exclusion, dropping the marked bound from the
+  # no-interval reading only where the interval prints, would print the
+  # unestimable note on this row instead.
+  index <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "ssi_rate_table", part = "ci_lower",
+    keys = c(row_kind = "depth", level = "deep_incisional",
+             parent_group = NA_character_))
+  tbl <- render_case("Partner-Report", "rate", "benchmark_data", list(
+    ssi_rate_table = fixture_ssi_rate_benchmark_pooled(),
+    withheld = list(ref = index)),
+    "tbl-ssi-rate-per-100-procedures")
+  ref_notes <- cell_footnotes(tbl, "pooled_ref")
+  ref3 <- as.character(ref_notes[names(ref_notes) == "3"])
+  expect_match(ref3, "the rate is uncertain.", fixed = TRUE)
+  expect_equal(length(grep("cannot be estimated", ref3, fixed = TRUE)), 0L)
 })
 
 test_that("the surgical section shows when either of its tables prints", {
