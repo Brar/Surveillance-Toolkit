@@ -32,6 +32,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   beside the patients, admissions and patient-days already there. A line
   stands only where the display rule prints the quartiles; the list otherwise
   ends where it does now.
+- A new table, "Surgical Site Infections per 100 Surgical Procedures", stands
+  in the Partner and Reference Reports: the overall rate per 100 procedures
+  with its gamma interval, split into its three depths: superficial
+  incisional, deep incisional, and organ/space. Beside the rate stand the SSIs and the
+  procedures, and the SSIs present at surgery, which leave the rate together
+  with their procedures. The parameter `includeSsiRateGroupsAndStrata` adds
+  the eight procedure groups, the four infection-risk strata within them, and
+  the remainder of procedures that stand in no stratum; the
+  `class-range-edition` preset leaves the table out, which reports of a
+  birth-weight class or gestational-age range do not print. In the Partner
+  Report the department's figures stand beside the reference's rate; a dataset
+  calculated before the engine carried the table prints a brief note in its
+  place.
 - A new table, "Patients Exposed to Risk and Protective Factors and Their
   Days of Exposure", stands beside the risk-factor table in the Partner and
   Reference Reports: for each of the eight factors, the share of infants with
@@ -44,6 +57,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
   preset that leaves out the parts a report of a birth-weight class or gestational-age
   range does not print.
+- Both report builders take `SurgicalSiteInfectionRates` in `-EnableElements` and
+  `-DisableElements`, forcing the SSI rate table's visibility flag, and a new
+  `-IncludeSsiRateGroupsAndStrata` switch asks for the groups, strata and remainder rows
+  of that table. In `Build-ReferenceReport.ps1` the `Surgery` element covers both surgery
+  tables, so a build that turns the section off hides the rate table with the
+  procedure-rates table.
 - The three infectious-agent tables — the infections per detected infectious agent, the infection
   rate with resistant infectious agents, and the infectious-agent resistance rate — render the
   classification tables of the released infectious-agent list as neoipcr's engine returns them.
@@ -116,8 +135,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   sentence under the figure names which of the three it is; caption, alt text, legend and the
   interpretation callout speak of the figure that prints. The Partner Report's opening says the same
   of its nosocomial comparison when the reference withholds the patient or the severe-infection
-  figures. The Reference Report's opening and the
-  note under its overview list name the counts its dataset withholds.
+  figures. The Reference Report's opening and the note under its overview list name the counts its
+  dataset withholds. The SSI rate table of both reports now takes part in this: the Partner Report
+  notes its withheld reference rows on every figure they blank, a withheld reference column at its
+  label and a single withheld figure on its cell, and says beneath the table when a reference dataset
+  that took part in the benchmark does not carry this table at all, as its sibling benchmarked tables
+  do; the Reference Report's own table notes a withheld row on every figure that row blanks — the
+  rate, its interval and each count in the column that prints it — and a wholly withheld measure at its
+  column's label, so no blanked figure stands unexplained. A confidence bound the index withholds
+  stands withheld, never explained away as an interval the data cannot estimate; where that interval
+  prints, the bound's own withheld note, at the cell, row, or column the mark reaches, speaks for it
+  and the sparse-figure note steps aside, and where the table prints no interval a sparse row keeps
+  its own sparse note.
 - The Partner and Reference Report headers state the selected surveillance end dates, the range of
   surveillance-end dates the build bounded its dataset to, both ends included. The Partner Report
   shows what its caller selects and "All surveillance end dates" where its caller selects none; a
@@ -140,6 +169,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
   call now finds no function and halts the render rather than silently running the package.
+- The report builders read their switches by the value bound to them, not by
+  their presence: an explicit `-Switch:$false` now turns the switch off rather
+  than reading as an omission, and the value the switch holds is what reaches
+  the render. The two patient-selection switches of `Generate-PartnerData.R`,
+  `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
+  `<true|false>` value and stand true when the flag is given alone.
 - The report headers state the reporting period the build passed, its two
   dates joined by an en dash, beside the instant the import finished; a build
   that passed no period states none.

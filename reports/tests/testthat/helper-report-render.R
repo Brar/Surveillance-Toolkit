@@ -5,9 +5,9 @@
 # order, which columns a spanner covers, one body column's rendered text,
 # the footnotes on a column's cells and at its label, and the widths
 # `cols_width()` declared. The tests that use it are the resistance,
-# microbiological-testing, secondary-BSI, exposed-patients, and surgery
-# table tests, and the printed-columns and withheld-notes tests that read
-# the footnotes at labels; each keeps only its own assertions and the
+# microbiological-testing, secondary-BSI, exposed-patients, surgery, and SSI
+# rate table tests, and the printed-columns and withheld-notes tests that
+# read the footnotes at labels; each keeps only its own assertions and the
 # readers specific to its table.
 
 report_path <- function(...) {
