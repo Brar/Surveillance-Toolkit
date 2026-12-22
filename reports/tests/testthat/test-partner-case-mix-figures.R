@@ -24,9 +24,17 @@ if (!requireNamespace("ggplot2", quietly = TRUE) ||
 }
 
 # The report's own definitions the figure chunks read beyond the packages
-# the runner attaches and what install_render_setup gives.
+# the runner attaches and what install_render_setup gives. Each reference-side
+# verdict stands before the state that reads it, and both after the data: the
+# states compute from the case's joined data and ask the verdicts (the
+# comment above the state definitions in _setup.qmd says the harness must
+# read the verdicts first).
 figure_setup_names <- c("NeoIPC_pallette", "pal", "figure_record_count",
-                        "case_mix_figure_marks", "case_mix_figure_panels")
+                        "case_mix_figure_marks", "case_mix_figure_panels",
+                        "birth_weight_figure_ref_withheld",
+                        "gestational_age_figure_ref_withheld",
+                        "birth_weight_figure_ref_state",
+                        "gestational_age_figure_ref_state")
 
 # One case of the benchmark join, as the engine would have delivered it with
 # so many department records: the department's frequency rows cut down to

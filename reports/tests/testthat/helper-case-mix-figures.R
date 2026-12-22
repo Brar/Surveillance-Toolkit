@@ -20,8 +20,11 @@ case_mix_fixtures <- function() {
 # per line. The line is located by its key; the option value is read by the
 # YAML parser, which returns the `!expr` tag's scalar as the code string
 # without evaluating it, and that code is then evaluated as the render
-# evaluates the option.
-figure_option <- function(lines, key) {
+# evaluates the option. Named beyond the plain `figure_option` because
+# helper-report-render.R defines a `figure_option` of its own, over a figure
+# file's name: testthat runs the helpers in file-name order, and the later
+# file's definition would silently replace this one.
+case_mix_figure_option <- function(lines, key) {
   hit <- grep(paste0("^#\\|[[:space:]]*", key,
                      ":[[:space:]]*!expr[[:space:]]"), lines, value = TRUE)
   if (length(hit) != 1L) {
@@ -62,8 +65,12 @@ run_figure_case <- function(report, file, label, data_name, data_value,
   })
   install_render_setup(report, "none")
   suppressMessages(for (pkg in attached) library(pkg, character.only = TRUE))
-  for (name in setup_names) setup_definition(report, name)
   assign(data_name, data_value, envir = globalenv())
+  # The data stands before the definitions are read: the reference-side
+  # verdicts and states the merged figure chunks request compute from the
+  # joined data, and the render reads those definitions the same way, after
+  # its join has built the data.
+  for (name in setup_names) setup_definition(report, name)
   purled <- knitr::purl(report_path(report, "figures", file), quiet = TRUE,
                         output = tempfile(fileext = ".R"))
   lines <- readLines(purled, warn = FALSE)
@@ -112,8 +119,19 @@ run_figure_case <- function(report, file, label, data_name, data_value,
     built = built,
     text = text,
     check = get0("check_figure_interpretation", envir = globalenv()),
-    alt = figure_option(region_lines, "fig-alt"),
-    cap = figure_option(region_lines, "fig-cap"))
+    alt = case_mix_figure_option(region_lines, "fig-alt"),
+    cap = case_mix_figure_option(region_lines, "fig-cap"))
+}
+
+# The figure helpers the Partner Report's figure chunks and their `!expr`
+# options call, read out of its own _setup.qmd: a test that runs a figure
+# chunk or evaluates one of its options installs these, as
+# install_render_setup gives the prose helpers but not the figures'.
+install_case_mix_figure_definitions <- function() {
+  for (name in c("figure_record_count", "case_mix_figure_marks",
+                 "case_mix_figure_panels")) {
+    setup_definition("Partner-Report", name)
+  }
 }
 
 # Whether a built panel draws a legend: the table keeps all five guide-box

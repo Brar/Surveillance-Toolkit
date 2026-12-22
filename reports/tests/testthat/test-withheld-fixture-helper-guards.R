@@ -39,3 +39,28 @@ test_that("withheld_reference_lacking derives the state the engine's join emits"
     expect_identical(withheld_reference_lacking(base, slot), derived)
   }
 })
+
+# The own-records raise promises a raise: a stored figure already holding
+# more records than the count must keep them — a caption counted from the
+# location parameters over bars summing higher would lie — and a figure
+# whose own frequency counts a missing number has an unknown total, so the
+# raise stops instead of guessing.
+test_that("withheld_figure_own_records_at raises but never lowers", {
+  base <- withheld_base()
+  figure <- base$benchmark$birth_weight_figure
+  own_fr <- figure$frequency$dataset == "own"
+  own_lp <- figure$location_parameters$dataset == "own"
+  expect_equal(sum(figure$frequency$n[own_fr]), 5L)
+  raised <- withheld_figure_own_records_at(figure, count = 3L)
+  expect_equal(sum(raised$frequency$n[own_fr]), 5L)
+  expect_equal(raised$location_parameters$n[own_lp], 5L)
+})
+
+test_that("withheld_figure_own_records_at aborts on a missing own count", {
+  base <- withheld_base()
+  figure <- base$benchmark$birth_weight_figure
+  first_own <- which(figure$frequency$dataset == "own")[[1]]
+  figure$frequency$n[first_own] <- NA_integer_
+  expect_error(withheld_figure_own_records_at(figure),
+               class = "neoipc_withheld_fixture")
+})
