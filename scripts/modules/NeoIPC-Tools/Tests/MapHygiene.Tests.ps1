@@ -197,7 +197,6 @@ Private/YamlPortability.ps1|(top-level)|script:NeoIPCRYamlResolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml11Resolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml12Resolution|handle
 Private/YamlPortability.ps1|Get-NeoIPCYamlPortabilityFinding|lastBlock|shape
-Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|atcMembers|deferred
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|awMembers|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
