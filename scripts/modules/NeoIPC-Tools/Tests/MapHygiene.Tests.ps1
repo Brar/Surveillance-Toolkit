@@ -53,8 +53,6 @@ Describe 'Case-insensitive map hygiene' {
         #           splat    = a table splatted into a cmdlet call (its keys are parameter names)
         #           path     = file paths
         #           locale   = locale codes
-        #           deferred = keyed by DHIS2 ids, codes or usernames (case-sensitive strings); the fold is a
-        #                      known open defect on that map, recorded here so it is neither hidden nor restated
         $script:Registry = @'
 Private/AntibioticGeneration.ps1|(top-level)|script:NeoIPCAntibioticGroupSet|handle
 Private/AntibioticGeneration.ps1|Get-NeoIPCAntibioticTranslatableValues|m|shape
@@ -349,7 +347,7 @@ Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
         foreach ($line in $script:Registry) {
             $p = $line -split '\|'
             if ($p.Count -ne 4) { throw "Registry line is malformed (want file|function|variable|keys-are): '$line'" }
-            if ($p[3] -notin @('shape', 'typename', 'handle', 'name', 'query', 'splat', 'path', 'locale', 'deferred')) {
+            if ($p[3] -notin @('shape', 'typename', 'handle', 'name', 'query', 'splat', 'path', 'locale')) {
                 throw "Registry line carries an unknown keys-are category: '$line'"
             }
             $k = $p[0] + '|' + $p[1] + '|' + $p[2]
@@ -369,9 +367,7 @@ Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
 a case-folding @{ } or [ordered]@{ } map assigned to a variable must either be built with an explicit
 StringComparer (ids and codes: Ordinal; names that fold by DHIS2's own rule: OrdinalIgnoreCase) or stand
 registered in this test with what its keys are — the count registered must equal the count observed, so
-converting one literal of a repeated site takes its registry line with it. Registered maps whose keys ARE
-ids or codes carry the 'deferred' category, which records their fold as a known open defect rather than
-hiding it.
+converting one literal of a repeated site takes its registry line with it.
 '@.Trim() -replace "`r`n|`n", ' ')
     }
 
