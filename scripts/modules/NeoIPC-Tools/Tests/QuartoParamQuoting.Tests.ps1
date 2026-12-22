@@ -393,7 +393,9 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
         # one can become the next missed case. Resolution follows the alias table through each
         # alias's definition and reads the name after the backslash of a module-qualified
         # spelling; it matches names and never resolves modules, so a qualified spelling no
-        # module exports is refused too, which errs safe. The match is with the command alone,
+        # module exports is refused too, which errs safe. The table is seeded with the aliases
+        # PowerShell on Windows binds to these commands (SeededWriterAliases), so a host that
+        # defines fewer reads the same file the same way. The match is with the command alone,
         # never the parameters it is given.
         # Command names themselves take no prefix abbreviation: the command resolver binds an
         # unknown prefix to no command (observed: Set-Va and Get-Co fail as
@@ -410,9 +412,36 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
             'new-alias' = 'aliasdef'
             'import-alias' = 'aliasdef'
         }
+        # The aliases PowerShell on Windows binds to these commands, held so the read resolves
+        # these names the same wherever it runs: pwsh on Linux binds no rm and no rmdir, while
+        # the same wrapper text deletes the pair through them on Windows.
+        $script:SeededWriterAliases = @{
+            'set' = 'set-variable'
+            'sv' = 'set-variable'
+            'nv' = 'new-variable'
+            'rv' = 'remove-variable'
+            'clv' = 'clear-variable'
+            'si' = 'set-item'
+            'ni' = 'new-item'
+            'ri' = 'remove-item'
+            'rm' = 'remove-item'
+            'del' = 'remove-item'
+            'erase' = 'remove-item'
+            'rd' = 'remove-item'
+            'rmdir' = 'remove-item'
+            'sal' = 'set-alias'
+            'nal' = 'new-alias'
+            'ipal' = 'import-alias'
+        }
         $script:AliasHops = @{}
         foreach ($alias in Get-Alias) {
             $script:AliasHops[$alias.Name.ToLowerInvariant()] = $alias.Definition.ToLowerInvariant()
+        }
+        # The seed overwrites a host alias of the same name: a profile that rebinds one of
+        # these elsewhere must not make one file read green on that machine and red on
+        # another.
+        foreach ($seed in $script:SeededWriterAliases.GetEnumerator()) {
+            $script:AliasHops[$seed.Key] = $seed.Value
         }
         # 'variable' for a name resolving to a variable-writing command, 'item' for one
         # resolving to an item command, $null for every other command — including a name the
@@ -1430,6 +1459,14 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
             Writes = 'item command ''rm'' on the variable, alias, or function drive'
         }
         @{
+            Name = 'the rmdir alias deletes a variable-drive pair'
+            Code = 'param([string]$Value)' + "`n" +
+                '$pair = "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $Value)"' + "`n" +
+                'rmdir variable:pair' + "`n" +
+                '$quartoArgs = @(''render'', ''x.qmd'', ''-P'', $pair)'
+            Writes = 'item command ''rmdir'' on the variable, alias, or function drive'
+        }
+        @{
             Name = 'a computed Set-Variable name rewrites the traced pair'
             Code = 'param([string]$Value)' + "`n" +
                 '$pair = "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $Value)"' + "`n" +
@@ -1952,8 +1989,10 @@ Describe 'the report wrappers pass every -P pair typed or through the helper' {
     }
 
     It 'accepts Clear and Set-Location, commands whose names touch the writers'' names' {
-        # Clear resolves to Clear-Host and Set-Location writes a location, not a variable:
-        # matching the resolved command must not sweep these into the refusal.
+        # Where its host defines it, Clear resolves to Clear-Host; where none does, the read
+        # resolves it to no command: neither way is it a variable writer. Set-Location writes
+        # a location, not a variable: matching the resolved command must not sweep these into
+        # the refusal.
         $code = @(
             'param([string]$Url)'
             'Set-Location -LiteralPath $Url'
