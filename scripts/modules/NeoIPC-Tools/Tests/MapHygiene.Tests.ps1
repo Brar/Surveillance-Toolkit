@@ -33,6 +33,26 @@
     assignment ($a = $b = @{ }) is observed, attributed to the inner target ($b), which keeps the scan
     fail-safe.
 
+    A second registry governs the other side of the same defect: comparisons. The same AST walk reports every
+    -eq, -ne, -in, -notin, -contains or -notcontains (the case-insensitive and the case-exact form alike) that
+    compares a variable whose name ends in Code, Uid or Id. PowerShell's -eq/-ne/-in/-contains fold case; a
+    DHIS2 UID or code is case-exact (typedEquals, BaseIdentifiableObject.java:547-548), so a comparison on a
+    key folds two distinct keys onto one match. Each observed comparison stands registered below,
+    file | enclosing function | variable | nature; nature: key    = the other operand is a DHIS2 UID or code,
+    the comparison MUST use the case-exact -c form (-ceq, -cne, -cin, -cnotin, -ccontains, -cnotcontains);
+    null  = a comparison with a literal $null operand, a null test in which no key is involved;
+    number = the variable holds a number (an HTTP or process exit status, a CompareOrdinal result) — the name
+    ends in Code by sound, not by key. Which nature a site carries is the judgement of whoever registers it,
+    made once against the legend; the gate checks only that the line names one of the natures there. An
+    unregistered comparison fails, a stale entry fails, and a key site comparing with the case-insensitive
+    form fails, so converting a comparison or reverting it cannot skip the review. The scan reaches a
+    comparison only where a key-named variable stands as an operand: a key held in a differently named
+    variable, or compared as a property access or expression alone, escapes it — the naming heuristic is the
+    scan's floor, not its ceiling. It also sees only the operators named above: a key matched with -like or
+    -match, by a switch case label or the ordering operators, in the simplified Where-Object comparison
+    syntax, or through case-insensitive collection membership (ContainsKey, Contains) is outside what this
+    registry governs.
+
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/MapHygiene.Tests.ps1
 #>
@@ -53,8 +73,6 @@ Describe 'Case-insensitive map hygiene' {
         #           splat    = a table splatted into a cmdlet call (its keys are parameter names)
         #           path     = file paths
         #           locale   = locale codes
-        #           deferred = keyed by DHIS2 ids, codes or usernames (case-sensitive strings); the fold is a
-        #                      known open defect on that map, recorded here so it is neither hidden nor restated
         $script:Registry = @'
 Private/AntibioticGeneration.ps1|(top-level)|script:NeoIPCAntibioticGroupSet|handle
 Private/AntibioticGeneration.ps1|Get-NeoIPCAntibioticTranslatableValues|m|shape
@@ -63,6 +81,7 @@ Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryAboutRow|pairs|shape
 Private/DHIS2Http.ps1|Get-NeoIPCDhis2StatusCode|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Delete|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Get|invokeParams|splat
+Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Patch|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Post|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Put|invokeParams|splat
 Private/InfectiousAgentReportingGroupValidation.ps1|(top-level)|script:NeoIPCReportingGroupPlaceKeys|handle
@@ -100,18 +119,10 @@ Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedMetadata|ontologyArgs|splat
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedMetadata|salvaged|shape
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedOptionMetadata|ontologyArgs|splat
 Private/MetadataAssembly.ps1|Add-NeoIPCGeneratedOptionMetadata|splices|typename
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|idByCode|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|memberSet|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership|membership|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserCsv|seen|deferred
 Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserCsv|u|shape
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|idByUsername|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|memberSet|deferred
-Private/MetadataAuthoring.ps1|ConvertFrom-NeoIPCAuthoredUserGroupMembership|membership|deferred
-Private/MetadataAuthoring.ps1|Group-NeoIPCAuthoredAssignment|byUser|deferred
-Private/MetadataAuthoring.ps1|Set-NeoIPCGroupMembership|byCode|deferred
 Private/MetadataClosure.ps1|(top-level)|script:NeoIPCMetadataMembershipFields|typename
 Private/MetadataClosure.ps1|Get-NeoIPCMetadataClosure|pruned|typename
+Private/MetadataClosure.ps1|Get-NeoIPCMetadataScopedConfig|retired|typename
 Private/MetadataClosure.ps1|Merge-NeoIPCMetadataPackage|merged|typename
 Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|apiClass|handle
 Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|paths|path
@@ -184,12 +195,10 @@ Private/YamlPortability.ps1|(top-level)|script:NeoIPCRYamlResolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml11Resolution|handle
 Private/YamlPortability.ps1|(top-level)|script:NeoIPCYaml12Resolution|handle
 Private/YamlPortability.ps1|Get-NeoIPCYamlPortabilityFinding|lastBlock|shape
-Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|atcMembers|deferred
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|awMembers|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroupSet|obj|shape
-Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|byCode|deferred
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|opt|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|optionSet|shape
 Public/BuildReport.ps1|Get-NeoIPCParameterSnapshot|snapshot|shape
@@ -198,7 +207,6 @@ Public/DataElements.ps1|Get-NeoIPCDataElementCodes|getParams|query
 Public/Generation.ps1|New-NeoIPCPathogenDataElement|de|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|action|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|rule|shape
-Public/Generation.ps1|New-NeoIPCPathogenOptionSet|byCode|deferred
 Public/Generation.ps1|New-NeoIPCPathogenOptionSet|opt|shape
 Public/Generation.ps1|New-NeoIPCPathogenOptionSet|optionSet|shape
 Public/Generation.ps1|New-NeoIPCPathogenRule|action|shape
@@ -217,9 +225,6 @@ Public/GenerationDiff.ps1|Compare-NeoIPCGeneratedMetadata|ontologyArgs|splat
 Public/InfectiousAgents.ps1|Get-NeoIPCInfectiousAgentCodeSet|categories|handle
 Public/Metadata.ps1|Import-NeoIPCMetadata|postArgs|splat
 Public/Metadata.ps1|Import-NeoIPCMetadata|query|query
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|ougMembership|deferred
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|roleUid|name
-Public/Metadata.ps1|New-NeoIPCMetadataPackage|ugMembership|deferred
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|userArgs|splat
 Public/Metadata.ps1|New-NeoIPCMetadataPackage|withManifest|typename
 Public/Metadata.ps1|Read-NeoIPCMetadataDirectoryPackage|rows|shape
@@ -295,6 +300,8 @@ Public/Tracker.ps1|Read-PatientInfo|given|shape
 Public/Tracker.ps1|Read-PatientInfo|patient|shape
 Public/Tracker.ps1|Read-PatientInfo|query|query
 Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
+Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|endpoint|splat
+Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
 '@ -split "`n" | Where-Object { $_ -and $_ -notmatch '^\s*#' }
         $script:Registry = @($script:Registry | ForEach-Object { $_.Trim() })
 
@@ -351,6 +358,114 @@ Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
                 $script:Observed.Add(($rel + '|' + $fn + '|' + $target))
             }
         }
+
+        # One line per observed comparison site: file | enclosing function | key-named variable | nature.
+        # See the legend in the .DESCRIPTION above.
+        $script:ComparisonRegistry = @'
+Private/DataDictionary.ps1|Get-NeoIPCSectionName|DataElementId|key
+Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryProgramStage|programId|key
+Private/DHIS2Http.ps1|Get-NeoIPCDhis2TokenHint|StatusCode|number
+Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCReportingGroupStructureFinding|conceptId|null
+Private/InfectiousAgentValidation.ps1|Get-NeoIPCInfectiousAgentUidFinding|script:NeoIPCPathogenOptionSetUid|key
+Private/Metadata.ps1|Get-NeoIPCRetiredRuleShape|DeployedUid|key
+Private/MetadataClosure.ps1|Get-NeoIPCMetadataClosure|SeedCode|key
+Private/MetadataCountry.ps1|Read-NeoIPCWorldBankIncomeHistory|Code|key
+Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|Code|key
+Private/MetadataCountry.ps1|Get-NeoIPCMetadataCountryPlan|Code|key
+Private/MetadataTranslation.ps1|Test-NeoIPCAntibioticTranslationExcluded|Code|key
+Private/MetadataTranslation.ps1|Test-NeoIPCAntibioticTranslationExcluded|Code|key
+Private/OrgUnits.ps1|Get-NeoIPCOrgUnitGroupCode|GroupSetCode|key
+Private/OrgUnits.ps1|Find-NeoIPCOrgUnitAncestor|GroupCode|key
+Private/PatientRemoval.ps1|ConvertTo-NeoIPCPatientRecord|PatientIdAttributeId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|TrackedEntityTypeId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|ProgramId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|ProgramId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
+Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
+Private/PatientRemoval.ps1|ConvertFrom-NeoIPCTrackerImportResponse|StatusCode|null
+Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|TrackedEntityTypeId|key
+Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key
+Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key
+Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|AttributeId|key
+Private/TrackerRead.ps1|Get-NeoIPCCoreOwner|ProgramId|key
+Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|OptionSetCode|key
+Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|existingOsUid|key
+Public/Generation.ps1|New-NeoIPCPathogenOptionSet|OptionSetCode|key
+Public/Generation.ps1|New-NeoIPCPathogenOptionSet|existingOsUid|key
+Public/Generation.ps1|New-NeoIPCPathogenVariable|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenRule|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenFieldGatingVariable|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|targetId|key
+Public/Generation.ps1|New-NeoIPCPathogenVirusVariable|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenVirusRule|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCPathogenVirusRule|deployedRuleId|key
+Public/Generation.ps1|New-NeoIPCSubstanceVariable|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCSubstanceRule|ProgramCode|key
+Public/Generation.ps1|New-NeoIPCSubstanceRule|targetId|key
+Public/GenerationDiff.ps1|Test-NeoIPCDiffAbxOption|genAbxOsId|key
+Public/GenerationDiff.ps1|Compare-NeoIPCGeneratedMetadata|genCode|key
+Public/Metadata.ps1|Read-NeoIPCMetadataDirectoryPackage|expectedUid|key
+Public/Metadata.ps1|Read-NeoIPCMetadataDirectoryPackage|retiredRuleId|key
+Public/Metadata.ps1|New-NeoIPCMetadataPackage|script:NeoIPCDhis2SuperuserRoleUid|key
+Public/Metadata.ps1|New-NeoIPCMetadataPackage|rId|key
+Public/Metadata.ps1|New-NeoIPCMetadataPackage|rId|key
+Public/MetadataDeploy.ps1|Test-RefusedStatus|Code|null
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|HospitalCode|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|CountryCode|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|CountryCode|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|countryId|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|groupCode|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|groupCode|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|countryId|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|programId|key
+Public/OnboardingOrgUnits.ps1|Add-NeoIPCPartnerSite|countryId|key
+Public/OrgUnits.ps1|Read-OrgUnitInfo|CountryCode|key
+Public/OrgUnits.ps1|Read-OrgUnitInfo|byCode|number
+Public/PAT.ps1|Read-DHIS2PersonalAccessToken|meId|key
+Public/PatientRemoval.ps1|Remove-NeoIPCPatient|OrgUnitCode|key
+Public/PatientRemoval.ps1|Remove-NeoIPCPatient|statedId|key
+Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
+Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
+Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
+Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
+Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
+Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
+Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
+Public/ReportHelpers.ps1|Invoke-Rscript|exitCode|number
+Public/ReportHelpers.ps1|Invoke-Rscript|exitCode|number
+Public/Tracker.ps1|Read-PatientInfo|programId|key
+Public/Tracker.ps1|Read-PatientInfo|programId|key
+Public/Tracker.ps1|Read-PatientInfo|programId|key
+Public/Tracker.ps1|Read-EnrolmentInfo|programId|key
+Public/Tracker.ps1|Read-EnrolmentInfo|programId|key
+Public/Tracker.ps1|Read-EventInfo|programId|key
+'@ -split "`n" | Where-Object { $_ -and $_ -notmatch '^\s*#' }
+        $script:ComparisonRegistry = @($script:ComparisonRegistry | ForEach-Object { $_.Trim() })
+
+        # The parser reports -eq as Ieq and -ceq as Ceq (measured on PowerShell 7.7); both forms are observed,
+        # so reverting one case-exact comparison to its folding form lands back on a registered site.
+        $script:ComparisonOperators = @('Ieq', 'Ine', 'Iin', 'Inotin', 'Icontains', 'Inotcontains',
+                                        'Ceq', 'Cne', 'Cin', 'Cnotin', 'Ccontains', 'Cnotcontains')
+        $script:ComparisonObserved = [System.Collections.Generic.List[string]]::new()
+        foreach ($f in $files) {
+            $tokens = $null; $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors)
+            $rel = ($f.FullName.Substring($ModuleRoot.Length + 1)) -replace '\\', '/'
+            foreach ($bin in $ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.BinaryExpressionAst] }, $true)) {
+                if ($script:ComparisonOperators -notcontains [string]$bin.Operator) { continue }
+                $var = $null
+                foreach ($side in @($bin.Right, $bin.Left)) {
+                    if ($side -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $side.VariablePath.UserPath -cmatch '(Uid|Id|Code)$') { $var = $side.VariablePath.UserPath; break }
+                }
+                if ($null -eq $var) { continue }
+                $fn = & $script:GetEnclosingFunction -Node $bin
+                $script:ComparisonObserved.Add(($rel + '|' + $fn + '|' + $var + '|' + [string]$bin.Operator))
+            }
+        }
     }
 
     It 'registers every case-folding hashtable literal assigned to a variable in Private/ and Public/' {
@@ -360,7 +475,7 @@ Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
         foreach ($line in $script:Registry) {
             $p = $line -split '\|'
             if ($p.Count -ne 4) { throw "Registry line is malformed (want file|function|variable|keys-are): '$line'" }
-            if ($p[3] -notin @('shape', 'typename', 'handle', 'name', 'query', 'splat', 'path', 'locale', 'deferred')) {
+            if ($p[3] -notin @('shape', 'typename', 'handle', 'name', 'query', 'splat', 'path', 'locale')) {
                 throw "Registry line carries an unknown keys-are category: '$line'"
             }
             $k = $p[0] + '|' + $p[1] + '|' + $p[2]
@@ -380,9 +495,7 @@ Public/UserInfo.ps1|Read-UserInfo|endpoint|splat
 a case-folding @{ } or [ordered]@{ } map assigned to a variable must either be built with an explicit
 StringComparer (ids and codes: Ordinal; names that fold by DHIS2's own rule: OrdinalIgnoreCase) or stand
 registered in this test with what its keys are — the count registered must equal the count observed, so
-converting one literal of a repeated site takes its registry line with it. Registered maps whose keys ARE
-ids or codes carry the 'deferred' category, which records their fold as a known open defect rather than
-hiding it.
+converting one literal of a repeated site takes its registry line with it.
 '@.Trim() -replace "`r`n|`n", ' ')
     }
 
@@ -400,6 +513,69 @@ hiding it.
         }
         # A stale entry means the map became an explicit-comparer construction or was deleted: the entry
         # leaves the registry in the same commit, so the review a conversion deserves cannot be skipped.
+        @($stale) | Should -Be @()
+    }
+
+    It 'registers every comparison the scan sees on a key-named variable and keeps each case-exact' {
+        $registryKeys = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+        $keyGroups = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        foreach ($line in $script:ComparisonRegistry) {
+            $p = $line -split '\|'
+            if ($p.Count -ne 4) { throw "Comparison registry line is malformed (want file|function|variable|nature): '$line'" }
+            if ($p[3] -notin @('key', 'null', 'number')) {
+                throw "Comparison registry line carries an unknown nature: '$line'"
+            }
+            $k = $p[0] + '|' + $p[1] + '|' + $p[2]
+            if (-not $registryKeys.ContainsKey($k)) { $registryKeys[$k] = 0 }
+            $registryKeys[$k]++
+            if ($p[3] -eq 'key') { [void]$keyGroups.Add($k) }
+        }
+        $observedKeys = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+        $observedSites = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+        foreach ($entry in $script:ComparisonObserved) {
+            $p = $entry -split '\|'
+            $k = $p[0] + '|' + $p[1] + '|' + $p[2]
+            if (-not $observedKeys.ContainsKey($k)) {
+                $observedKeys[$k] = 0
+                $observedSites[$k] = [System.Collections.Generic.List[string]]::new()
+            }
+            $observedKeys[$k]++
+            $observedSites[$k].Add($p[3])
+        }
+        $failures = foreach ($k in $observedKeys.Keys) {
+            $have = if ($registryKeys.ContainsKey($k)) { $registryKeys[$k] } else { 0 }
+            if ($observedKeys[$k] -ne $have) { "$k ($($observedKeys[$k]) comparison(s), $($have) registered)" }
+        }
+        # Every registered key group demands the case-exact form for its comparisons: any case-insensitive
+        # observation at such a group is a violation, wherever else that group's lines registered.
+        $foldedFailures = foreach ($k in $keyGroups) {
+            $ops = if ($observedSites.ContainsKey($k)) { $observedSites[$k] } else { @() }
+            if (@(@($ops) | Where-Object { $_ -clike 'I*' }).Count -gt 0) {
+                "$k (comparison uses the case-insensitive form; a DHIS2 UID or code is case-exact)"
+            }
+        }
+        @(@($failures) + @($foldedFailures)) | Should -Be @() -Because (@'
+a comparison of a variable whose name ends in Code, Uid or Id must stand registered with what its other
+operand is; where that operand is a DHIS2 UID or code (nature key), the comparison must use the case-exact
+-c form, because DHIS2 compares UIDs and codes case-sensitively (typedEquals,
+BaseIdentifiableObject.java:547-548) and the case-insensitive form folds two distinct keys onto one match.
+'@.Trim() -replace "`r`n|`n", ' ')
+    }
+
+    It 'drops the comparison registry entry when a comparison goes away' {
+        $observedKeys = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+        foreach ($entry in $script:ComparisonObserved) {
+            $p = $entry -split '\|'
+            $k = $p[0] + '|' + $p[1] + '|' + $p[2]
+            if (-not $observedKeys.ContainsKey($k)) { $observedKeys[$k] = 0 }
+            $observedKeys[$k]++
+        }
+        $stale = foreach ($line in $script:ComparisonRegistry) {
+            $p = $line -split '\|'
+            $k = $p[0] + '|' + $p[1] + '|' + $p[2]
+            $have = if ($observedKeys.ContainsKey($k)) { $observedKeys[$k] } else { 0 }
+            if ($have -lt 1) { $line }
+        }
         @($stale) | Should -Be @()
     }
 
