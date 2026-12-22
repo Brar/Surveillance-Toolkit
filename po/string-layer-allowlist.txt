@@ -57,6 +57,12 @@ common:tbl-secondary-bsi-rates.followup_share_units
 common:headerList.licenceLabel
 common:sourceLabels.licence
 
+# The overall row's label of the SSI rate table and the surgical-procedure
+# table's: two tables' row labels with the same word, kept separate so
+# either table can change it on its own.
+common:tbl-ssi-rate-per-100-procedures.overall
+common:tbl-surgical-procedure-rates.overall
+
 # The ", " list separator under two keys: the contributors' note joins its
 # run of department names, and the header's name list joins its own, each with
 # its own key. Two list positions are two keys, so an inflected language can

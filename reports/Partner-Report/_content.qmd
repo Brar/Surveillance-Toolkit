@@ -473,6 +473,18 @@ include_localised("_surgery.Rmd")
 .end()
 ```
 
+```{r}
+#| output: asis
+.show(params$includeSsiRateTable)
+```
+
+{{< include tables/_tbl-ssi-rate-per-100-procedures.qmd >}}
+
+```{r}
+#| output: asis
+.end()
+```
+
 ## `{r} sR$headings$sources_and_attributions`
 
 ```{r}
