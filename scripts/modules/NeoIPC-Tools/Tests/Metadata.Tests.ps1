@@ -2391,6 +2391,29 @@ InModuleScope 'NeoIPC-Tools' {
             @('username,organisationUnit', 'play.x,DeptA') | Set-TestFileContent -LiteralPath $uo -Encoding utf8
             { ConvertFrom-NeoIPCAuthoredUserCsv -UserPath $shortName -RoleAssignmentPath $ur -OrgUnitAssignmentPath $uo -RoleUid $script:roleUid -OrgUnitUid $script:ouUid } | Should -Throw '*at least 2 characters*'
         }
+        It 'compiles two usernames that differ only in case as two users with their own assignments' {
+            # DHIS2's default username lookup is a bare equality: DefaultUserService.java:214 delegates
+            # with ignoreCase = false, and only that branch's query omits lower()
+            # (HibernateUserStore.java:434-437). The compiler must not fold two users.csv rows whose
+            # usernames differ only in case into one account, whatever the instance's database does.
+            $twins = Join-Path $TestDrive 'users-twins.csv'
+            @('username,firstName,surname', 'play.twin,Play,Twin', 'Play.Twin,Play,Other') | Set-TestFileContent -LiteralPath $twins -Encoding utf8
+            $tr = Join-Path $TestDrive 'ur-twins.csv'
+            @('username,role', 'play.twin,NEOIPC_REPORTS', 'Play.Twin,Superuser') | Set-TestFileContent -LiteralPath $tr -Encoding utf8
+            $to = Join-Path $TestDrive 'uo-twins.csv'
+            @('username,organisationUnit', 'play.twin,DeptA', 'Play.Twin,ROOT') | Set-TestFileContent -LiteralPath $to -Encoding utf8
+            $u = ConvertFrom-NeoIPCAuthoredUserCsv -UserPath $twins -RoleAssignmentPath $tr -OrgUnitAssignmentPath $to -RoleUid $script:roleUid -OrgUnitUid $script:ouUid
+            $lower = @($u | Where-Object { [string]$_.username -ceq 'play.twin' })
+            $upper = @($u | Where-Object { [string]$_.username -ceq 'Play.Twin' })
+            $lower.Count | Should -Be 1
+            $upper.Count | Should -Be 1
+            $lower[0].id | Should -BeExactly (New-NeoIPCMetadataUid -Type 'users' -NaturalKey 'play.twin')
+            $upper[0].id | Should -BeExactly (New-NeoIPCMetadataUid -Type 'users' -NaturalKey 'Play.Twin')
+            $lower[0].userRoles[0].id | Should -BeExactly 'roleBase001'   # its own rows, not the case-twin's
+            $upper[0].userRoles[0].id | Should -BeExactly 'roleSuper01'
+            $lower[0].organisationUnits[0].id | Should -BeExactly 'ouDeptA0001'
+            $upper[0].organisationUnits[0].id | Should -BeExactly 'ouRoot00001'
+        }
     }
 
     Describe 'Authored group memberships (overlays applied group-side)' {
@@ -2422,6 +2445,21 @@ InModuleScope 'NeoIPC-Tools' {
             @($m['HOSPITAL']) | Should -Be @($script:gmIdByCode['CtryA_TEST'])
             @($m['NEO_DEPARTMENT']) | Should -Be @($script:gmIdByCode['CtryA_TEST_TEST'])
             @($m['HOSPITAL']) | Should -Not -Contain $script:gmIdByCode['CtryA_TEST_TEST']   # the department is NOT also a hospital
+        }
+        It 'keeps a level-2 unit whose code differs from TEST_UNITS only in case in COUNTRY' {
+            # The container exclusion must compare exactly: DHIS2's getByCode applies a bare equality to
+            # the code, so 'test_units' is a second level-2 unit, not the container, and joins COUNTRY.
+            $ou = Join-Path $TestDrive 'gm-case-ou.csv'
+            @('id,code,name,shortName,openingDate,closedDate,level,parent,image,sharing',
+              'ouNEOIPC001,NEOIPC,Root,Root,2023-01-01,,1,,,',
+              'ouTESTU0001,TEST_UNITS,Explore,Explore,2023-01-01,,2,ouNEOIPC001,,',
+              'outestu0002,test_units,Unit T,Unit T,2023-01-01,,2,ouNEOIPC001,,') | Set-TestFileContent -LiteralPath $ou -Encoding utf8
+            $units = Read-NeoIPCAuthoredOrgUnit -Path $ou
+            $idByCode = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)   # the fixture must not fold the case-twin pair it tests
+            $units | ForEach-Object { $idByCode[$_.code] = $_.id }
+            $m = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $units
+            @($m['COUNTRY']) | Should -Contain $idByCode['test_units']
+            @($m['COUNTRY']) | Should -Not -Contain $idByCode['TEST_UNITS']
         }
         It 'merges authored domain memberships, resolving org-unit code to its minted UID' {
             $dom = Join-Path $TestDrive 'gm-domain.csv'
@@ -2494,6 +2532,83 @@ InModuleScope 'NeoIPC-Tools' {
         It 'throws when a membership names a group absent from the package' {
             $m = [ordered]@{ 'NOPE_GROUP' = @('x') }
             { Set-NeoIPCGroupMembership -Group @([ordered]@{ id = 'g000000001'; code = 'HOSPITAL' }) -Membership $m -MemberProperty 'organisationUnits' } | Should -Throw '*not present*'
+        }
+        It 'keeps org-unit and group codes that differ only in case apart' {
+            # Read-NeoIPCAuthoredOrgUnit already keeps codes case-exact (its Ordinal seenCode), and the
+            # membership resolver it feeds must do the same: a folded map binds a code to the UID
+            # written last.
+            $ou = Join-Path $TestDrive 'twins-ou.csv'
+            @('id,code,name,shortName,openingDate,closedDate,level,parent,image,sharing',
+              'ouNEOIPC001,NEOIPC,Root,Root,2023-01-01,,1,,,',
+              'ouWardA0001,WardA,Ward A,WardA,2023-01-01,,4,ouNEOIPC001,,',
+              'ouwardA0001,wardA,Ward a,Ward a,2023-01-01,,4,ouNEOIPC001,,') | Set-TestFileContent -LiteralPath $ou -Encoding utf8
+            $units = Read-NeoIPCAuthoredOrgUnit -Path $ou
+            $dom = Join-Path $TestDrive 'twins-domain.csv'
+            @('organisationUnitGroup,organisationUnit',
+              'ClassX,WardA',
+              'classx,wardA') | Set-TestFileContent -LiteralPath $dom -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $units -MembershipPath $dom
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey.Keys.Count | Should -Be 2                                          # 'ClassX' and 'classx' stay two groups
+            $byKey['ClassX'] | Should -BeExactly @('ouWardA0001')                    # each row resolved to its exact-case org unit (-Be is case-insensitive)
+            $byKey['classx'] | Should -BeExactly @('ouwardA0001')
+        }
+        It 'binds user-group membership by exact username and exact group code' {
+            $twinUsers = @(
+                [ordered]@{ id = 'uTwinLower1'; username = 'twin.one' },
+                [ordered]@{ id = 'uTwinUpper1'; username = 'Twin.One' }
+            )
+            $ug = Join-Path $TestDrive 'twins-ug.csv'
+            @('userGroup,username',
+              'NurseGroup,twin.one',
+              'nurseGroup,Twin.One') | Set-TestFileContent -LiteralPath $ug -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ug -User $twinUsers
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey.Keys.Count | Should -Be 2                                          # a case-insensitive map would fold the two group codes into one
+            $byKey['NurseGroup'] | Should -Be @('uTwinLower1')
+            $byKey['nurseGroup'] | Should -Be @('uTwinUpper1')
+            $groups = @([ordered]@{ id = 'ugTwinL0001'; code = 'NurseGroup'; name = 'Nurses' },
+                        [ordered]@{ id = 'ugTwinU0001'; code = 'nurseGroup'; name = 'Nurses (case-twin code)' })
+            Set-NeoIPCGroupMembership -Group $groups -Membership $m -MemberProperty 'users' | Should -Be 2
+            @($groups[0].users) | ForEach-Object { $_.id } | Should -Be @('uTwinLower1')   # the case-twin group got its own member
+            @($groups[1].users) | ForEach-Object { $_.id } | Should -Be @('uTwinUpper1')
+        }
+        It 'keeps each case-twin org-unit group its own members once through the de-dup index' {
+            $ou = Join-Path $TestDrive 'twinsets-ou.csv'
+            @('id,code,name,shortName,openingDate,closedDate,level,parent,image,sharing',
+              'ouNEOIPC001,NEOIPC,Root,Root,2023-01-01,,1,,,',
+              'ouWardA0001,WardA,Ward A,WardA,2023-01-01,,4,ouNEOIPC001,,',
+              'ouWardB0001,WardB,Ward B,WardB,2023-01-01,,4,ouNEOIPC001,,') | Set-TestFileContent -LiteralPath $ou -Encoding utf8
+            $units = Read-NeoIPCAuthoredOrgUnit -Path $ou
+            $dom = Join-Path $TestDrive 'twinsets-domain.csv'
+            @('organisationUnitGroup,organisationUnit',
+              'ClassX,WardA',
+              'classx,WardB',
+              'ClassX,WardA') | Set-TestFileContent -LiteralPath $dom -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $units -MembershipPath $dom
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey['ClassX'] | Should -BeExactly @('ouWardA0001')    # the repeated row dedups inside the twin's own index
+            $byKey['classx'] | Should -BeExactly @('ouWardB0001')
+        }
+        It 'keeps each case-twin user group its own members once through the de-dup index' {
+            $twoUsers = @(
+                [ordered]@{ id = 'uMemOne0001'; username = 'member.one' },
+                [ordered]@{ id = 'uMemTwo0001'; username = 'member.two' }
+            )
+            $ug = Join-Path $TestDrive 'twinsets-ug.csv'
+            @('userGroup,username',
+              'NurseGroup,member.one',
+              'nurseGroup,member.one',
+              'NurseGroup,member.two',
+              'nurseGroup,member.two') | Set-TestFileContent -LiteralPath $ug -Encoding utf8
+            $m = ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ug -User $twoUsers
+            $byKey = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+            foreach ($k in $m.Keys) { $byKey[[string]$k] = @($m[$k]) }
+            $byKey['NurseGroup'] | Should -BeExactly @('uMemOne0001', 'uMemTwo0001')
+            $byKey['nurseGroup'] | Should -BeExactly @('uMemOne0001', 'uMemTwo0001')
         }
     }
 
@@ -5606,6 +5721,17 @@ Hierarchies:
         }
         It 'option set: fails loud when the set is absent from the package' {
             { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage ([ordered]@{ optionSets = @(); options = @() }) } | Should -Throw '*was not found*'
+        }
+        It 'option set: fails loud when a deployed code differs from a source code only in case' {
+            # DHIS2 keeps option codes case-exactly (the import's duplicate check compares them with
+            # String.equals), so the deployed 'j01aa01' is a second option the source does not carry; the
+            # no-silent-drop check must name it, and a case-insensitive index resolves it to 'J01AA01'
+            # through the fold instead, dropping the deployed option in silence.
+            $pkg = New-AbxExport
+            $pkg['options'] = @($pkg['options']) + @([ordered]@{ id = 'OptTwins001'; code = 'j01aa01'; optionSet = [ordered]@{ id = 'OptSetAbx01' } })
+            $message = { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -Match 'Regeneration would drop 1 deployed option code'
+            $message | Should -MatchExactly 'j01aa01'
         }
         It 'option set: localizes option names from the antibiotic catalogue (property NAME)' {
             $poDir = Join-Path $TestDrive 'abxpo'; New-Item -ItemType Directory -Path $poDir -Force | Out-Null

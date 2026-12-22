@@ -295,13 +295,14 @@ Describe 'The Reference Report edition preset' {
         # The editions print the overview, the case-mix figures, the incidence densities,
         # the device-associated rates, and the risk densities, and leave out the validation
         # summary, the agent-per-infection and infectious-agent-detection rates, and the
-        # surgery table. The antibiotic utilisation, resistance, and secondary-BSI tables
-        # are off in the document defaults, so the preset sets only the four parts it
-        # withholds.
+        # surgery and SSI rate tables. The antibiotic utilisation, resistance, and
+        # secondary-BSI tables are off in the document defaults, so the preset sets only
+        # the five parts it withholds.
         $edition.includeValidationSummaryTable | Should -BeFalse
         $edition.includeAgentPerInfectionRateTable | Should -BeFalse
         $edition.includeInfectiousAgentDetectionRateTable | Should -BeFalse
         $edition.includeSurgicalProcedureRateTable | Should -BeFalse
+        $edition.includeSsiRateTable | Should -BeFalse
     }
 
     It 'lists no parameter that the Reference Report document does not declare' -Skip:(-not (Get-Module -ListAvailable powershell-yaml)) {
