@@ -133,9 +133,11 @@ test_that("the join's stored threshold names the Partner notes", {
 # at another, and the report would have no data to render. This test drives
 # the report's own data step over a stored reference: `referenceDataFile`
 # reaches it through `_setup.qmd`'s real read of the file, and the only
-# stand-in is `import_dhis2` at the import boundary, returning the raw
-# dataset the engine's import would have returned — the calculations and the
-# join are the engine's own, and the fixture stands in the engine's shape
+# stand-in is `import_dhis2` at the import boundary, replaced inside
+# neoipcr's namespace so the setup's qualified call reaches it too and the
+# binding comes back when the test ends, returning the raw dataset the
+# engine's import would have returned — the calculations and the join are
+# the engine's own, and the fixture stands in the engine's shape
 # (helper-import-dataset-fixtures.R). The join carries the reference's
 # threshold, and the rendered footnotes name it.
 test_that("the Partner Report calculates its department data at the reference's threshold", {
@@ -148,7 +150,8 @@ test_that("the Partner Report calculates its department data at the reference's 
   install_render_setup("Partner-Report", "all")
   suppressPackageStartupMessages(library(neoipcr))
   raw <- fixture_import_exposure_patients()
-  assign("import_dhis2", function(...) raw, envir = globalenv())
+  testthat::local_mocked_bindings(
+    import_dhis2 = function(...) raw, .package = "neoipcr")
   stored <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
   reference_file <- tempfile(fileext = ".json")
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)

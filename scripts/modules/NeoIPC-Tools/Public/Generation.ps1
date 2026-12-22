@@ -95,7 +95,10 @@ function New-NeoIPCPathogenOptionSet {
     $uidByCode = Get-NeoIPCPathogenUidMap -Path $UidSidecarPath
 
     # Index by code (= Id, as a string) and fail loud on a duplicate Id — option codes must be unique.
-    $byCode = [ordered]@{}
+    # Ordinal: the keys are the infectious-agent list's integer Ids, which the concept reader enforces
+    # (Get-NeoIPCInfectiousAgentConcept throws on a blank or non-integer Id), and DHIS2's getByCode
+    # matches a code by bare equality.
+    $byCode = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     foreach ($c in $concepts) {
         $code = [string]$c['Id']
         if ($byCode.Contains($code)) {
@@ -111,7 +114,7 @@ function New-NeoIPCPathogenOptionSet {
     if ($ExistingPackage) {
         $existingOsUid = $null
         foreach ($os in @($ExistingPackage['optionSets'])) {
-            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -eq $OptionSetCode) {
+            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -ceq $OptionSetCode) {
                 $existingOsUid = [string]$os['id']
                 # Normalize on capture (strip owner/external/displayName/empty-grant noise) and detach from the
                 # input package — mirrors ConvertTo-NeoIPCMetadataRow / Initialize-NeoIPCSharingProfileFromPackage.
@@ -127,7 +130,7 @@ function New-NeoIPCPathogenOptionSet {
         foreach ($opt in @($ExistingPackage['options'])) {
             if ($opt -isnot [System.Collections.IDictionary]) { continue }
             $osRef = $opt['optionSet']
-            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -eq $existingOsUid) {
+            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -ceq $existingOsUid) {
                 [void]$existingCodes.Add([string]$opt['code'])
             }
         }
@@ -373,7 +376,7 @@ function New-NeoIPCPathogenVariable {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -485,7 +488,7 @@ function New-NeoIPCPathogenRule {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -636,7 +639,7 @@ function New-NeoIPCPathogenFieldGatingVariable {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -728,7 +731,7 @@ function New-NeoIPCPathogenFieldGatingRule {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -817,7 +820,7 @@ function New-NeoIPCPathogenFieldGatingRule {
                 if ([string]$da['programRuleActionType'] -ne $type) { continue }
                 if ($targetId) {
                     $deTgt = if ($da['dataElement'] -is [System.Collections.IDictionary]) { [string]$da['dataElement']['id'] } else { $null }
-                    if ($deTgt -ne $targetId) { continue }
+                    if ($deTgt -cne $targetId) { continue }
                 }
                 if (Test-NeoIPCMetadataUid -Id ([string]$da['id'])) { $actionId = [string]$da['id']; break }
             }
@@ -886,7 +889,7 @@ function New-NeoIPCPathogenVirusVariable {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -974,7 +977,7 @@ function New-NeoIPCPathogenVirusRule {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -1022,7 +1025,7 @@ function New-NeoIPCPathogenVirusRule {
             foreach ($a in @($ExistingPackage['programRuleActions'])) {
                 if ($a -isnot [System.Collections.IDictionary]) { continue }
                 $pr = $a['programRule']
-                if ($pr -is [System.Collections.IDictionary] -and [string]$pr['id'] -eq $deployedRuleId) { $deployedActions.Add($a) }
+                if ($pr -is [System.Collections.IDictionary] -and [string]$pr['id'] -ceq $deployedRuleId) { $deployedActions.Add($a) }
             }
         }
 
@@ -1227,7 +1230,7 @@ function New-NeoIPCSubstanceVariable {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -1313,7 +1316,7 @@ function New-NeoIPCSubstanceRule {
 
     $programId = $null
     foreach ($p in @($ExistingPackage['programs'])) {
-        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -eq $ProgramCode) { $programId = [string]$p['id']; break }
+        if ($p -is [System.Collections.IDictionary] -and [string]$p['code'] -ceq $ProgramCode) { $programId = [string]$p['id']; break }
     }
     if (-not $programId) { throw "Program '$ProgramCode' not found in the package." }
 
@@ -1392,7 +1395,7 @@ function New-NeoIPCSubstanceRule {
             foreach ($da in $deployedActions) {
                 if ([string]$da['programRuleActionType'] -ne $type) { continue }
                 $deTgt = if ($da['dataElement'] -is [System.Collections.IDictionary]) { [string]$da['dataElement']['id'] } else { $null }
-                if ($deTgt -eq $targetId -and (Test-NeoIPCMetadataUid -Id ([string]$da['id']))) { $actionId = [string]$da['id']; break }
+                if ($deTgt -ceq $targetId -and (Test-NeoIPCMetadataUid -Id ([string]$da['id']))) { $actionId = [string]$da['id']; break }
             }
             if (-not $actionId) { $actionId = New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey ('{0}|{1}|{2}' -f $name, $type, $targetCode) }
             if (-not $actionsSeen.Add($actionId)) { throw "UID collision for an action of program rule '$name' (uid '$actionId')." }

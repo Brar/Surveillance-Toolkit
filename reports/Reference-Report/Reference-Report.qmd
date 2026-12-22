@@ -149,10 +149,27 @@ params:
   # @type logical
   includeSurgicalProcedureRateTable: true
 
+  # Include the surgical-site-infection rate table.
+  # @type logical
+  includeSsiRateTable: true
+
+  # Add the procedure groups, their infection-risk strata, and their
+  # remainders to the surgical-site-infection rate table, which otherwise
+  # shows the overall row and its three infection-type depths.
+  # @type logical
+  includeSsiRateGroupsAndStrata: false
+
   # Include the secondary-BSI rate table.
   # @type logical
   includeSecondaryBsiRateTable: false
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Make sure the locale is initialised correctly
