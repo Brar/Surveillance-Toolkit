@@ -173,7 +173,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   render, asks before the write under `-Confirm`, and skips the locale with its reason recorded
   where the write is declined, rather than print the report without its document title. A render
   declined at the prompt is recorded the same way. The build report carries `skippedLocales`,
-  which lists every render the build skipped together with the reason and stands empty when the
+  which lists every render the build skipped together with its format and the reason, an entry
+  whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
 

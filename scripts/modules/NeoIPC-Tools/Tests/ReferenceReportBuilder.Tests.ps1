@@ -828,6 +828,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $Report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
             @($Report.skippedLocales).Count | Should -Be 1 -Because 'the operator declined the only locale this build asked for'
             $Report.skippedLocales[0].locale | Should -BeExactly 'el'
+            $Report.skippedLocales[0].format | Should -BeExactly '' -Because 'a declined title write stands for every format of the locale, so its entry names none'
             $Report.skippedLocales[0].reason | Should -BeExactly 'the render title metadata file was not written, so the report would print without its document title'
         }
 
@@ -866,6 +867,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $Report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
             @($Report.skippedLocales).Count | Should -Be 1 -Because 'the operator declined the only render this build asked for'
             $Report.skippedLocales[0].locale | Should -BeExactly 'en'
+            $Report.skippedLocales[0].format | Should -BeExactly 'pdf' -Because 'a declined render stands for the one format the entry records'
             $Report.skippedLocales[0].reason | Should -BeExactly 'the pdf render was declined at the prompt, so no file was written'
         }
 

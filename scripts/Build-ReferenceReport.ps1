@@ -118,8 +118,9 @@
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
     Without it, the build reports itself on the console only. The report carries skippedLocales, listing every
-    render the build skipped together with its reason and standing empty when the build skipped nothing, so a
-    reader of the report can tell why fewer files exist than the build was asked to write.
+    render the build skipped together with its format and reason, an entry whose format is empty standing for
+    every format of its locale, and standing empty when the build skipped nothing, so a reader of the report
+    can tell why fewer files exist than the build was asked to write.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -707,7 +708,7 @@ try {
                 # at the prompt; a host that cannot prompt throws inside ShouldProcess
                 # instead, and that build is reported as failed by the catch.
                 $reason = 'the render title metadata file was not written, so the report would print without its document title'
-                $skippedLocales += [ordered]@{ locale = $locale; reason = $reason }
+                $skippedLocales += [ordered]@{ locale = $locale; format = ''; reason = $reason }
                 Write-Warning ("Skipping the render for locale '{0}': {1}." -f $locale, $reason)
                 continue
             }
@@ -773,7 +774,7 @@ try {
                     # build has only the report to tell why: the decline is recorded as
                     # a skipped render. -WhatIf is exempt because the preview declines
                     # every render as its own manner, which is no skip.
-                    $skippedLocales += [ordered]@{ locale = $locale; reason = "the $format render was declined at the prompt, so no file was written" }
+                    $skippedLocales += [ordered]@{ locale = $locale; format = $format; reason = "the $format render was declined at the prompt, so no file was written" }
                 }
             }
         }
