@@ -113,8 +113,8 @@
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
     Without it, the build reports itself on the console only. The report carries skippedLocales, listing every
-    locale whose render the build skipped together with its reason and standing empty when the build skipped
-    nothing, so a reader of the report can tell why fewer files exist than locales were asked for.
+    render the build skipped together with its reason and standing empty when the build skipped nothing, so a
+    reader of the report can tell why fewer files exist than the build was asked to write.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -752,6 +752,12 @@ try {
                     }
                     $outputFiles += $outFilePath
                     Write-Verbose "Generated output: $outFilePath"
+                } elseif (-not $WhatIfPreference) {
+                    # A declined render leaves no file, and the reader of a scheduled
+                    # build has only the report to tell why: the decline is recorded as
+                    # a skipped render. -WhatIf is exempt because the preview declines
+                    # every render as its own manner, which is no skip.
+                    $skippedLocales += [ordered]@{ locale = $locale; reason = "the $format render was declined at the prompt, so no file was written" }
                 }
             }
         }

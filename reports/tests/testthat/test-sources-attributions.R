@@ -92,15 +92,32 @@ test_that("each report's closing section prints every source the directory names
   }
 })
 
+# The rule by which a `licence:` designation counts as Creative Commons, for
+# the link requirement below: a CC form at the start, spaced ("CC BY 4.0") or
+# hyphenated ("CC-BY 4.0") alike, "CC0" on its own, or the name spelled out. A
+# bare letter pair beyond these does not.
+cc_licence_pattern <- "^CC[ -]|^CC0|^Creative Commons"
+
+test_that("the Creative Commons recognition covers the designations that exist", {
+  # Catalogue entries spell the licences with a space, with a hyphen, or with
+  # the name out; every such form must fall under the link requirement, and a
+  # licence that is not Creative Commons must stay out of it.
+  expect_true(all(grepl(cc_licence_pattern,
+                        c("CC BY 4.0", "CC-BY 4.0", "CC-BY-SA 4.0",
+                          "CC0 1.0", "Creative Commons Zero 1.0"),
+                        ignore.case = TRUE)))
+  expect_false(any(grepl(cc_licence_pattern,
+                         c("MIT", "Apache 2.0", "ODbL 1.0"),
+                         ignore.case = TRUE)))
+})
+
 test_that("every source with a Creative Commons licence carries the link to the licence text", {
   # The directory's header states the rule: a `licence:` naming a Creative
   # Commons licence carries a `licence_url:` beside it, because the licence
-  # asks for its own text to be linked. A designation counts as Creative
-  # Commons when it opens with a CC form ("CC BY 4.0", "CC0 1.0") or spells
-  # the name out; a bare letter pair beyond those does not.
+  # asks for its own text to be linked.
   src <- yaml::read_yaml(sources_yaml_path)
   for (s in src$sources) {
-    if (!is.null(s$licence) && grepl("^CC |^CC0|^Creative Commons", s$licence, ignore.case = TRUE)) {
+    if (!is.null(s$licence) && grepl(cc_licence_pattern, s$licence, ignore.case = TRUE)) {
       expect_false(is.null(s$licence_url),
                    label = paste0("source `", s$id, "` names a Creative Commons licence and must carry its link"))
     }

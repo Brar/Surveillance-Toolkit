@@ -126,6 +126,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
+  that locale from the English profile's title: it writes the title into a metadata file for the
+  render, asks before the write under `-Confirm`, and skips the locale with its reason recorded
+  where the write is declined, rather than print the report without its document title. A render
+  declined at the prompt is recorded the same way. The build report carries `skippedLocales`,
+  which lists every render the build skipped together with the reason and stands empty when the
+  build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
+  write.
 
 ### Changed
 

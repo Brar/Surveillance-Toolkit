@@ -120,11 +120,13 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using System.Management.Automation;
 using System.Management.Automation.Host;
 using System.Security;
 public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public readonly List<string> Prompts = new List<string>();
+    public readonly List<string> DeclineContains = new List<string>();
     public override PSHostRawUserInterface RawUI => null;
     public override string ReadLine() => "";
     public override SecureString ReadLineAsSecureString() => new SecureString();
@@ -140,7 +142,7 @@ public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public override PSCredential PromptForCredential(string c, string m, string u, string t) => throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t, PSCredentialTypes a, PSCredentialUIOptions o) => throw new NotSupportedException();
     public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice) {
-        bool decline = message != null && message.Contains("the render title metadata file", StringComparison.Ordinal);
+        bool decline = message != null && DeclineContains.Any(d => message.Contains(d, StringComparison.Ordinal));
         int choice;
         string answer;
         if (decline) {
@@ -176,17 +178,19 @@ public sealed class PromptChoiceAnswerHost : PSHost {
 '@
 
     # Runs the builder in a runspace of that host — same stub PATH and fake-*
-    # environment as $InvokeBuilder — answering no where a prompt names the title
-    # metadata file and yes at every other ask. Returns what the operator saw: the
-    # thrown error, the error and warning streams, and the prompt records.
+    # environment as $InvokeBuilder — answering no at every prompt whose message
+    # carries one of $DeclineContains and yes at every other ask. Returns what the
+    # operator saw: the thrown error, the error and warning streams, and the
+    # prompt records.
     $script:InvokeBuilderAnsweredHost = {
-        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText)
+        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText, $DeclineContains)
         $savedPath = $env:PATH
         $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
         $savedRscriptLog = ${env:NEOIPC_FAKE_RSCRIPT_LOG}
         $savedDataset = ${env:NEOIPC_FAKE_RSCRIPT_DATASET}
         $savedRealRscript = ${env:NEOIPC_FAKE_RSCRIPT_REAL}
         $h = [PromptChoiceAnswerHost]::new()
+        foreach ($needle in $DeclineContains) { $h.AnswerUserInterface.DeclineContains.Add($needle) }
         $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($h)
         $rs.Open()
         $ps = $null
@@ -723,7 +727,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $script:Out = Join-Path $TestDrive 'out-elconfirm'
             $script:Result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $null (
                 "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales el -Confirm -JsonReport"
-            )
+            ) @('the render title metadata file')
             $script:Report = & $ReadBuildReport $Out
         }
 
@@ -755,6 +759,66 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'renders nothing for the declined locale' {
             Test-Path -LiteralPath $QuartoLog | Should -BeFalse -Because 'the decline skips the locale before Quarto is ever called'
+        }
+    }
+
+    Context 'A build under -Confirm with the render prompt declined' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-renderdecline'
+            # 'en' owns its Quarto profile, so no title ask comes into this build and
+            # the render prompt is the only ask of its own it can decline; the decline
+            # names the render's own action words, which ShouldProcess shows verbatim
+            # whatever language the host answers in.
+            $script:Result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales en -Confirm -JsonReport"
+            ) @('Render pdf for')
+            $script:Report = & $ReadBuildReport $Out
+        }
+
+        It 'answers no to the render ask alone' {
+            $Result.Thrown | Should -BeNullOrEmpty
+            $render = @($Result.Prompts | Where-Object { $_ -like '*Render pdf for*' })
+            $render.Count | Should -Be 1 -Because 'the default build renders the one format of the one locale it asked for'
+            $render[0] | Should -BeLike 'no msg:*'
+            @($Result.Prompts | Where-Object { $_ -notin $render -and $_ -notlike 'yes msg:*' }).Count | Should -Be 0 -Because 'every other ask — the output directory creation included — is answered yes'
+            @($Result.Prompts | Where-Object { $_ -like 'unshaped*' }).Count | Should -Be 0 -Because 'the host met only the choice shapes whose No position is known'
+        }
+
+        It 'records the declined render and its reason in the build report' {
+            # A declined render leaves no file exactly as a declined title write does,
+            # and the reader of a scheduled build sees only this file: the decline
+            # is what fills the field for it.
+            $Report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
+            @($Report.skippedLocales).Count | Should -Be 1 -Because 'the operator declined the only render this build asked for'
+            $Report.skippedLocales[0].locale | Should -BeExactly 'en'
+            $Report.skippedLocales[0].reason | Should -BeExactly 'the pdf render was declined at the prompt, so no file was written'
+        }
+
+        It 'completes the build without the declined render' {
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse -Because 'the decline skips the render before Quarto is ever called'
+            $Result.Errors | Should -BeNullOrEmpty
+            $Report.status | Should -BeExactly 'success' -Because 'a render the operator declined is a decision, not a failed build'
+        }
+    }
+
+    Context 'A -WhatIf build of a locale owning its Quarto profile' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-whatif-en'
+            # The build report writer gates no write of its own, so the preview's
+            # report stands and the field is observable here: what the preview
+            # declines is its manner, not a skipped render.
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-OutputLocales', 'en', '-WhatIf', '-JsonReport'
+            )
+            $script:Report = & $ReadBuildReport $Out
+        }
+
+        It 'records no skipped render for the preview' {
+            $Result.Exit | Should -Be 0
+            $Report.PSObject.Properties.Name | Should -Contain 'skippedLocales'
+            @($Report.skippedLocales).Count | Should -Be 0 -Because 'the preview declines every write and render as its own manner, which is no skip to record'
         }
     }
 
