@@ -6,8 +6,6 @@
 # "NA". refuse_reversed_dates then refuses a pair whose start is
 # later than its end, which would build an empty dataset in silence.
 
-source(file.path(report_common, "parse-args.R"), local = TRUE)
-
 test_that("a missing value in a date argument is refused, naming argument and value", {
   expect_error(as_date_or_null(NA, "surveillance_end_from"),
                'surveillance_end_from" must be a date')
@@ -21,6 +19,7 @@ test_that("a date string arrives as the date the report prints", {
 
 test_that("empty and null-like values stay open bounds", {
   expect_null(as_date_or_null(NULL, "surveillance_end_from"))
+  expect_null(as_date_or_null(character(0), "surveillance_end_from"))
   expect_null(as_date_or_null("", "surveillance_end_from"))
   expect_null(as_date_or_null("na", "surveillance_end_from"))
 })
