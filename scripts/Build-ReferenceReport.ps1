@@ -480,13 +480,13 @@ $qmdParams.defaultPatientFilter = (-not $IncludeNonCorePatients)
 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false names the
 # parameter explicitly and must lift a preset's false, so the call wins in both directions.
 if ($hideIntroductionTextsRequested) {
-    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { 'false' } else { 'true' }
+    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { $false } else { $true }
 }
 if ($hideMethodsTextsRequested) {
-    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { 'false' } else { 'true' }
+    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { $false } else { $true }
 }
 if ($includeSsiRateGroupsAndStrataRequested) {
-    $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
+    $qmdParams['includeSsiRateGroupsAndStrata'] = [bool]$IncludeSsiRateGroupsAndStrata
 }
 # Parameter binding is not case-sensitive, the report setup's comparison
 # is: forward the lower-cased value it takes.
@@ -563,7 +563,7 @@ try {
             $rArgs = @('--vanilla', (Join-Path $reportDirPath 'Generate-ReferenceData.R'), '--file', $jsonFilePath)
             $rArgs += $rscriptVerbosityArgs
             foreach ($kvp in $qmdParams.GetEnumerator()) {
-                if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$kvp.Value)) {
                     $rArgs += @("--$($kvp.Key)", "$($kvp.Value)")
                 }
             }
@@ -634,21 +634,19 @@ try {
                 $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report.${locale}.${format}"
                 $outFilePath = Join-Path $outputDirPath $outFileName
                 $quartoArgs = @('render', $qmdFileName, '--profile', $profileName, '--to', $format, '-o', $outFileName)
-                # All parameters via -P (R reads params$, conditional
-                # blocks use cat() + when-meta="alwaysTrue" wrappers)
-                foreach ($kvp in $qmdParams.GetEnumerator()) {
-                    if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
-                        $quartoArgs += @('-P', "$($kvp.Key):$($kvp.Value)")
-                    }
-                }
+                # All parameters via -P; Build-QmdParamPairs hands over a value only when
+                # it is neither null, empty, nor whitespace, the rule the JSON data step
+                # above applies unchanged, so both steps pass the same set (R reads params$,
+                # conditional blocks use cat() + when-meta="alwaysTrue" wrappers)
+                $quartoArgs += Build-QmdParamPairs -Values $qmdParams
                 if ($needsJson -or $isDataFileMode) {
-                    $quartoArgs += @('-P', "referenceDataFile:$jsonFilePath")
+                    $quartoArgs += @('-P', "referenceDataFile:$(Format-QmdParamValue -Name referenceDataFile -Value $jsonFilePath)")
                 }
                 if (-not $isDataFileMode) {
-                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$Dhis2Scheme") }
-                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$Dhis2Hostname") }
+                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$(Format-QmdParamValue -Name dhis2Scheme -Value $Dhis2Scheme)") }
+                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$(Format-QmdParamValue -Name dhis2Hostname -Value $Dhis2Hostname)") }
                     if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$Dhis2Port") }
-                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$Dhis2Path") }
+                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$(Format-QmdParamValue -Name dhis2Path -Value $Dhis2Path)") }
                 }
                 $quartoArgs += $quartoArgsCommon
                 if ($PSCmdlet.ShouldProcess($outFilePath, "Render $format for $locale")) {

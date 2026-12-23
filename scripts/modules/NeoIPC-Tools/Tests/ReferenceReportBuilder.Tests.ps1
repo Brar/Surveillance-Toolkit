@@ -18,9 +18,23 @@
 #>
 
 BeforeAll {
+    Import-Module powershell-yaml -ErrorAction Stop
     $script:ScriptsDir = Join-Path $PSScriptRoot '..' '..' '..'
     $script:BuilderPath = (Resolve-Path (Join-Path $ScriptsDir 'Build-ReferenceReport.ps1')).Path
     $script:PwshPath = (Get-Command pwsh).Source
+    # What the YAML reader makes of a -P pair: Quarto splits the argument at the first ':' or
+    # '=' and reads only what follows as YAML (parseMetadataFlagValue() in quarto-cli's
+    # src/command/render/flags.ts); parsing the value half the same way is what the render
+    # receives, which is how the Boolean sites below pin the YAML type rather than the spelling.
+    # The return is the read value itself, or $null for a pair whose text Quarto would drop;
+    # the read-back in QuartoParamQuoting.Tests.ps1 is a different closure returning an object
+    # with a Dropped flag, and the call sites of each follow that closure's shape.
+    $script:ReadQuartoParamValue = {
+        param([string]$Pair)
+        $match = [regex]::Match($Pair, '^([^=:]+)[=:](.*)$')
+        if (-not $match.Success) { return $null }
+        ConvertFrom-Yaml $match.Groups[2].Value
+    }
     # Shape-valid version-2 personal access token, per Test-DHIS2PersonalAccessToken; the checksum
     # is DHIS2's to verify and nothing is ever sent, so this synthetic value names no credential.
     $script:SyntheticToken = 'd2p_' + ('a' * 44) + 'ABC123'
@@ -160,8 +174,8 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'hands the preset parameters to the render' {
             $params = & $QuartoParams $QuartoLog
-            $params | Should -Contain 'includeMethodsTexts:False'
-            $params | Should -Contain 'includeConfidenceIntervals:none'
+            $params | Should -Contain 'includeMethodsTexts:false'
+            $params | Should -Contain 'includeConfidenceIntervals:''none'''
         }
 
         It 'still renders' {
@@ -180,12 +194,19 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
 
         It 'lets the command line win and does not pass the preset value as well' {
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) | Should -BeExactly 'includeConfidenceIntervals:pooled'
+            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) | Should -BeExactly 'includeConfidenceIntervals:''pooled'''
         }
 
         It 'still applies the preset parameters nobody overrode' {
             $params = & $QuartoParams $QuartoLog
-            $params | Should -Contain 'includeMethodsTexts:False'
+            # The exact wire text and the type it reads as: the quoting of a Boolean is a
+            # contract with the render, and a pair that came out quoted would arrive as the
+            # string "False", which is not false.
+            $pair = @($params | Where-Object { $_ -clike 'includeMethodsTexts:*' })
+            $pair | Should -HaveCount 1
+            $pair[0] | Should -BeExactly 'includeMethodsTexts:false'
+            (& $ReadQuartoParamValue $pair[0]) | Should -BeOfType ([bool])
+            (& $ReadQuartoParamValue $pair[0]) | Should -BeFalse
         }
     }
 
@@ -201,7 +222,13 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'renders the introduction texts the preset turned off' {
             $Result.Exit | Should -Be 0
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeIntroductionTexts:*' }) | Should -BeExactly 'includeIntroductionTexts:true'
+            # The lifted preset must reach the render as an unquoted true: the exact wire text
+            # pins what Quarto receives, the typed read-back what it reads.
+            $pair = @($params | Where-Object { $_ -clike 'includeIntroductionTexts:*' })
+            $pair | Should -HaveCount 1
+            $pair[0] | Should -BeExactly 'includeIntroductionTexts:true'
+            (& $ReadQuartoParamValue $pair[0]) | Should -BeOfType ([bool])
+            (& $ReadQuartoParamValue $pair[0]) | Should -BeTrue
         }
     }
 
@@ -219,7 +246,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # comparison does not: what reaches the render must be lower case.
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'infectiousAgentRows:*' }) |
-                Should -BeExactly 'infectiousAgentRows:ontology'
+                Should -BeExactly 'infectiousAgentRows:''ontology'''
         }
     }
 
@@ -238,7 +265,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             # silently renders no interval.
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
-                Should -BeExactly 'includeConfidenceIntervals:all'
+                Should -BeExactly 'includeConfidenceIntervals:''all'''
         }
     }
 
@@ -254,7 +281,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'hands the render the visibility flag the table file reads' {
             $Result.Exit | Should -Be 0
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:True'
+            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:true'
         }
     }
 
@@ -270,12 +297,12 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'turns off the procedure-rates table' {
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeSurgicalProcedureRateTable:*' }) |
-                Should -BeExactly 'includeSurgicalProcedureRateTable:False'
+                Should -BeExactly 'includeSurgicalProcedureRateTable:false'
         }
 
         It 'turns off the surgical-site infection rate table with it' {
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:False'
+            @($params | Where-Object { $_ -like 'includeSsiRateTable:*' }) | Should -BeExactly 'includeSsiRateTable:false'
         }
     }
 
@@ -406,6 +433,37 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'removes the intermediate dataset once the build completed' {
             $report = & $ReadBuildReport $Out
             Test-Path -LiteralPath $report.generatedDataFile.filePath | Should -BeFalse
+        }
+    }
+
+    Context 'The data steps skip a whitespace-only parameter value' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-whitespace'
+            # A value of spaces is a caller's silence, not a file name: the data step hands
+            # each -P parameter to the R script as --<key> <value>, and R's own truthiness
+            # reads '   ' as a value present, which would switch on a feature the caller
+            # never asked for.
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-OutputDir', $Out,
+                '-ReportingPeriodFrom', '2024-01-01', '-ReportingPeriodTo', '2026-10-31',
+                '-ValidationExceptionFile', '   '
+            )
+        }
+
+        It 'gives the R data step no validationExceptionFile argument' {
+            Test-Path -LiteralPath $RscriptLog | Should -BeTrue
+            $lines = Get-Content -LiteralPath $RscriptLog
+            @($lines | Where-Object { $_ -ceq '--validationExceptionFile' }) | Should -BeNullOrEmpty -Because 'a whitespace-only value must not reach the R script, where R would read it as a named exception file'
+        }
+
+        It 'gives the render no validationExceptionFile pair' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -clike 'validationExceptionFile:*' }) | Should -BeNullOrEmpty
+        }
+
+        It 'still renders' {
+            $Result.Exit | Should -Be 0
         }
     }
 

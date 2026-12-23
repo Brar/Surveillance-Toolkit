@@ -104,7 +104,7 @@ writeLines(jsonlite::serializeJSON(structure(
             $params = & $QuartoParams $QuartoLog
             # Read one forwarded unconditionally in DataFile mode first, so the
             # absence assertions below cannot hold on a render that never ran.
-            @($params | Where-Object { $_ -like 'unitCodes:*' }) | Should -BeExactly 'unitCodes:NEO_TEST_A'
+            @($params | Where-Object { $_ -like 'unitCodes:*' }) | Should -BeExactly "unitCodes:'NEO_TEST_A'"
             @($params | Where-Object { $_ -like 'includeIntroductionTexts:*' }) | Should -BeNullOrEmpty
             @($params | Where-Object { $_ -like 'includeSsiRateGroupsAndStrata:*' }) | Should -BeNullOrEmpty
         }

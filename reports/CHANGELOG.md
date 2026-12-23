@@ -26,7 +26,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   gives the one count they share. The note names
   the denominator it speaks of, patient-days in the period or a device's
   days among them, so the pooled figures and their bases stay legible on a
-  printed page.
+  printed page. The surgery procedure-rates table gains this note in both
+  reports, where it printed none before: in the Partner Report it speaks of
+  the joined reference's pooled figures, as the table's reference columns
+  are what it pools. The note stands only where the stored dataset carries
+  the table's contributors entry, which the engine
+  writes, so a report rendered on an engine that carries the surgery table
+  without that entry prints the table without the note.
 - The Reference Report's introductory list prints the distribution across the
   departments of its patient records and of its patient-days as quartiles,
   beside the patients, admissions and patient-days already there. A line
@@ -165,6 +171,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
+  the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
+  in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once
+  arrived as a number rather than as text. A value Quarto cannot read at all — one with a line break, or
+  with a control character its reader refuses — is now refused by the builder before the render, naming
+  the parameter, instead of dropping the parameter without a warning or failing with the value printed.
+  A value that is empty or only whitespace counts as not given: the data step is called without it and
+  no pair reaches the render.
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
   The reference dataset stores no counts, so the Reference Report draws a density curve over
   its marks instead of a histogram and counts its records from the marks; its marks may stand
