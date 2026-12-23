@@ -82,9 +82,9 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 try:
     import requests
@@ -117,6 +117,9 @@ CHECK_TIMEOUT_SECONDS = 3600
 # and then no wait helps, so the component is not kept locked for as long as builds may take.
 CHECK_APPEARANCE_SECONDS = 900
 CHECK_POLL_SECONDS = 20
+# How long a wait goes on asking a forge that does not answer. A wait of up to an hour is likely to meet a
+# short outage, and nothing is lost by asking once more; a longer one ends the drain and frees the component.
+OUTAGE_SECONDS = 600
 # How long to wait for a person to approve the pull request the drain opened. The component stays locked
 # for this, so the timeout is what bounds how long a drain nobody is watching can block its translators;
 # expiring fails the drain, which releases the lock on the way out.
@@ -133,6 +136,7 @@ DEFAULT_PRIORITY = 100
 # One component record as the API returns it. Kept as the raw mapping rather than a model because the
 # client's Component omits fields the endpoint sends -- push_branch among them.
 Record = dict[str, Any]
+Answer = TypeVar("Answer")
 
 # How a component's checks stand, as a token rather than a sentence, so the report can render it as an
 # icon where that works and as words where it does not.
@@ -441,6 +445,26 @@ def gh_json(args: Sequence[str]) -> object:
     """
     output = run(["gh", *args])
     return json.loads(output) if output else None
+
+
+def through_an_outage(read: Callable[[], Answer]) -> Answer:
+    """Ask the forge again when it does not answer, for as long as a short outage lasts.
+
+    Only for the reads of a wait, which are repeated anyway and change nothing however often they are sent.
+    Whatever still fails after that raises, so an outage is never read as an answer.
+    """
+    failing_since: float | None = None
+    while True:
+        try:
+            return read()
+        except DrainError as error:
+            if failing_since is None:
+                failing_since = time.monotonic()
+                print(f"  the forge does not answer, asking again for up to {OUTAGE_SECONDS}s: {error}",
+                      file=sys.stderr)
+            elif time.monotonic() - failing_since > OUTAGE_SECONDS:
+                raise
+            time.sleep(CHECK_POLL_SECONDS)
 
 
 def weblate_tip(record: Record) -> str:
@@ -791,7 +815,8 @@ def wait_for_checks(branch: str, repo: str) -> None:
     # and what the drain acts on cannot diverge for one rollup.
     good = {"SUCCESS", "NEUTRAL", "SKIPPED"}
     while True:
-        data = gh_json(["pr", "view", "--repo", repo, branch, "--json", "statusCheckRollup"])
+        data = through_an_outage(
+            lambda: gh_json(["pr", "view", "--repo", repo, branch, "--json", "statusCheckRollup"]))
         nodes = (data or {}).get("statusCheckRollup") or []
         # An empty rollup is not "everything passed" -- it is the forge not having reported anything
         # yet, or having reported nothing at all. Merging on it waives the gate silently, so it is only
@@ -860,7 +885,7 @@ def wait_for_approval(state: ComponentState) -> None:
           f"component stays locked until this returns")
     deadline = time.monotonic() + APPROVAL_TIMEOUT_SECONDS
     while True:
-        pull_request = open_pull_request(state.push_branch, state.forge_repo)
+        pull_request = through_an_outage(lambda: open_pull_request(state.push_branch, state.forge_repo))
         if pull_request is None:
             raise DrainError(f"the pull request for {state.push_branch} closed while its approval was "
                              f"outstanding; run the drain again")

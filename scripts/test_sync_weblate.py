@@ -977,6 +977,59 @@ class TestMergeGate:
         ]
 
 
+class TestOutage:
+    """A wait outlives a forge that is away for a moment, and never takes silence for an answer."""
+
+    def forge(self, monkeypatch: pytest.MonkeyPatch, answers: list) -> None:
+        """Answer each request with the next entry, raising those that are errors, on a clock that sleeping moves."""
+        clock = [0.0]
+        remaining = iter(answers)
+
+        def answer(_command):
+            given = next(remaining)
+            if isinstance(given, Exception):
+                raise given
+            return given
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+
+        monkeypatch.setattr(sync_weblate, "gh_json", answer)
+        monkeypatch.setattr(sync_weblate.time, "monotonic", lambda: clock[0])
+        monkeypatch.setattr(sync_weblate.time, "sleep", sleep)
+
+    away = sync_weblate.DrainError("error connecting to api.github.com")
+    green = {"statusCheckRollup": [{"name": "build", "status": "COMPLETED", "conclusion": "SUCCESS"}]}
+
+    def test_the_wait_for_checks_goes_on_after_a_short_outage(self, monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture[str]):
+        self.forge(monkeypatch, [self.away, self.away, self.green])
+        sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
+        written = capsys.readouterr()
+        assert "1 green" in written.out
+        assert written.err.count("does not answer") == 1 and "api.github.com" in written.err
+
+    def test_the_wait_for_an_approval_goes_on_after_a_short_outage(self, monkeypatch: pytest.MonkeyPatch,
+                                                                   capsys: pytest.CaptureFixture[str]):
+        approved = [{"number": 133, "statusCheckRollup": [], "reviewDecision": "APPROVED"}]
+        self.forge(monkeypatch, [self.away, approved])
+        sync_weblate.wait_for_approval(state(branch_tip="a" * 40, open_pull_request=133))
+        assert "approved" in capsys.readouterr().out
+
+    def test_a_long_outage_ends_the_wait_with_its_error(self, monkeypatch: pytest.MonkeyPatch):
+        enough = sync_weblate.OUTAGE_SECONDS // sync_weblate.CHECK_POLL_SECONDS + 5
+        self.forge(monkeypatch, [self.away] * enough)
+        with pytest.raises(sync_weblate.DrainError) as refusal:
+            sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
+        assert refusal.value is self.away
+
+    def test_two_short_outages_do_not_add_up(self, monkeypatch: pytest.MonkeyPatch):
+        short = sync_weblate.OUTAGE_SECONDS // sync_weblate.CHECK_POLL_SECONDS - 5
+        running = {"statusCheckRollup": [{"name": "build", "status": "IN_PROGRESS", "conclusion": None}]}
+        self.forge(monkeypatch, [*[self.away] * short, running, *[self.away] * short, self.green])
+        sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
+
+
 class TestSingleCommitRefusal:
     """One commit is what makes a squash patch-identical, and it is a remote setting rather than a law."""
 
