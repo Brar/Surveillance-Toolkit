@@ -94,18 +94,30 @@ Two consequences follow, both deliberate:
 If the licence question is ever resolved in favour of a free licence, the component can be registered on Weblate and
 both consequences above reversed.
 
-### The Ukrainian Names and Their Sources
+### WHO's Disclaimer
 
-`po/antibiotics.uk.po` is an unofficial translation by artificial intelligence (machine translation), and no expert has
-reviewed it yet. Only the English text is authoritative. The catalogue translates the descriptions of the AWaRe
-categories, so this section carries the disclaimer that WHO asks of a translation of its classification, whose citation
-is under [Attribution](#attribution):
+The German and the Ukrainian catalogue translate the descriptions of the AWaRe categories, so this section carries the
+disclaimer that WHO asks of a translation of its classification, whose citation is under [Attribution](#attribution):
 
 > This translation was not created by the World Health Organization (WHO). WHO is not responsible for the content or
 > accuracy of this translation. The original English edition shall be the binding and authentic edition.
 >
+> Diese Übersetzung wurde nicht von der Weltgesundheitsorganisation (WHO) erstellt. Die WHO ist nicht für den Inhalt oder
+> die Richtigkeit dieser Übersetzung verantwortlich. Verbindlich und maßgeblich ist die englische Originalausgabe.
+>
 > Цей переклад не створений Всесвітньою організацією охорони здоровʼя (ВООЗ). ВООЗ не несе відповідальності за зміст або
 > точність цього перекладу. Обовʼязковим і автентичним є оригінальне видання англійською мовою.
+
+### The German Names
+
+The substances have their German International Nonproprietary Names. The names of the ATC groups are ordinary German
+class names in NeoIPC's own wording: the official German ATC index has names of its own, but forbids reprinting any part
+of it without permission. The AWaRe categories keep their English names, Access, Watch, and Reserve.
+
+### The Ukrainian Names and Their Sources
+
+`po/antibiotics.uk.po` is an unofficial translation by artificial intelligence (machine translation), and no expert has
+reviewed it yet. Only the English text is authoritative.
 
 **Substances** take the names that the Ministry of Health of Ukraine uses in its lists by AWaRe category, from the first
 of these two orders that names the substance:
