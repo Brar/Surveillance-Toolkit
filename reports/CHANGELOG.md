@@ -211,6 +211,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   utilization chunks omitted the option that passes such a sentence through
   as it is, and a rendered page showed the Pandoc div markers and a raw
   LaTeX longtable where the reader should have found the sentence.
+- The Surgical Site Infections rate table prints its no-data sentence as prose
+  in both reports: its table chunk carried the caption options but not the one
+  that passes such a sentence through as it is, so a department without
+  surgical site infection data saw the Pandoc div markers and a raw LaTeX
+  longtable in place of the sentence.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
