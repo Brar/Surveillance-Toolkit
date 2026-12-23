@@ -110,8 +110,12 @@ IDENTITIES_REPO = "NeoIPC/Surveillance-Toolkit"
 _GITHUB_REPO = re.compile(r"github\.com[:/](?P<owner>[^/]+?)/(?P<name>[^/]+?)(?:\.git)?/?$")
 
 # How long to wait for the forge to finish running checks on a freshly pushed branch, and how often to
-# ask. A drain is interactive and rare, so a slow poll costs nothing and a rate limit costs a retry.
-CHECK_TIMEOUT_SECONDS = 900
+# ask. The slowest of 80 builds took 44 minutes, half of them more than 18, so an hour leaves a margin. A
+# drain is interactive and rare, so a slow poll costs nothing and a rate limit costs a retry.
+CHECK_TIMEOUT_SECONDS = 3600
+# How long to wait for the forge to report the first check. It takes seconds unless no workflow has started,
+# and then no wait helps, so the component is not kept locked for as long as builds may take.
+CHECK_APPEARANCE_SECONDS = 900
 CHECK_POLL_SECONDS = 20
 # How long to wait for a person to approve the pull request the drain opened. The component stays locked
 # for this, so the timeout is what bounds how long a drain nobody is watching can block its translators;
@@ -772,8 +776,14 @@ def check_outcome(node: Record) -> tuple[str, str]:
 
 
 def wait_for_checks(branch: str, repo: str) -> None:
-    """Block until every check on the branch's pull request has settled, then fail on a red one."""
-    deadline = time.monotonic() + CHECK_TIMEOUT_SECONDS
+    """Block until every check on the branch's pull request has settled, or fail on the first red one.
+
+    A red one settles the drain's outcome, so waiting on for the others would only keep the component
+    locked. What is still waited for is named each time it changes: builds take long enough for a silent
+    wait to look like a hang.
+    """
+    started = time.monotonic()
+    named: list[str] | None = None
     # An allow-list rather than a list of the conclusions known to be bad, because this is the
     # aggregation the merge is gated on: a conclusion nobody anticipated -- one the forge adds later, or
     # the value check_outcome falls back to -- has to read as not-green, and under a deny-list it reads
@@ -787,17 +797,23 @@ def wait_for_checks(branch: str, repo: str) -> None:
         # yet, or having reported nothing at all. Merging on it waives the gate silently, so it is only
         # tolerated while there is still time for checks to appear, and is an error once there is not.
         outcomes = [check_outcome(n) for n in nodes]
-        pending = [name for name, state in outcomes if state == "PENDING"]
+        # Sorted, since the forge may give the same checks in another order from one answer to the next.
+        pending = sorted(name for name, state in outcomes if state == "PENDING")
+        failed = [name for name, state in outcomes if state not in good and state != "PENDING"]
+        if failed:
+            raise DrainError(f"checks failed on {branch}: {', '.join(failed)}")
         if nodes and not pending:
-            failed = [name for name, state in outcomes if state not in good]
-            if failed:
-                raise DrainError(f"checks failed on {branch}: {', '.join(failed)}")
             print(f"  checks settled, {len(outcomes)} green")
             return
-        if time.monotonic() > deadline:
-            if not nodes:
-                raise DrainError(f"no checks were reported for {branch} within "
-                                 f"{CHECK_TIMEOUT_SECONDS}s; refusing to merge an ungated branch")
+        if pending != named:
+            print(f"  waiting for {len(pending)} of {len(outcomes)} checks: {', '.join(pending)}" if nodes
+                  else "  waiting for the first check to be reported")
+            named = pending
+        waited = time.monotonic() - started
+        if not nodes and waited > CHECK_APPEARANCE_SECONDS:
+            raise DrainError(f"no checks were reported for {branch} within "
+                             f"{CHECK_APPEARANCE_SECONDS}s; refusing to merge an ungated branch")
+        if waited > CHECK_TIMEOUT_SECONDS:
             raise DrainError(f"checks on {branch} still running after {CHECK_TIMEOUT_SECONDS}s: "
                              f"{', '.join(pending)}")
         time.sleep(CHECK_POLL_SECONDS)
