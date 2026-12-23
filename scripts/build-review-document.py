@@ -38,9 +38,9 @@ A .pdf is compiled by Typst with this repository's fonts as PDF/A-2a and PDF/UA-
 sheets. The row map is written beside the document as <document>.rows.tsv.
 
 Exit status is non-zero when the document cannot be built whole: an entry asked for is missing, has no
-translation, or has one that needs editing, which may belong to an earlier English text; or a character is
-in none of the fonts. A gap in the document would read as a text that needs no review. A run that fails
-leaves the document and the row map of an earlier run as they were.
+translation, or has one that needs editing, which may belong to an earlier English text; or, for a .pdf, a
+character is in none of the fonts, which only Typst finds out. A gap in the document would read as a text
+that needs no review. A run that fails leaves the document and the row map of an earlier run as they were.
 """
 
 from __future__ import annotations
@@ -63,17 +63,24 @@ except ImportError:  # pragma: no cover - dependency is declared in CI and in th
 
 try:
     from ruamel.yaml import YAML
+    from ruamel.yaml.error import YAMLError
 except ImportError:  # pragma: no cover
     sys.exit("ruamel.yaml is required: python -m pip install 'ruamel.yaml>=0.18'")
 
 FONTS = Path(__file__).resolve().parents[1] / "common" / "fonts"
 FAMILIES = ("Noto Sans", "Noto Sans Devanagari", "Noto Sans Hebrew", "Noto Sans Math", "Noto Sans Symbols 2")
-RIGHT_TO_LEFT = {"ar", "fa", "he", "ur"}
 LABELS = {"number": "No.", "source": "English", "translation": "Translation", "remark": "Correction or comment",
           "former": "Formerly"}
-KEYS = {"title": True, "language": True, "sections": True, "document-language": False, "introduction": False, "labels": False,
-        "kinds": False}
-SECTION_KEYS = {"heading": True, "catalogue": True, "contexts": False, "references": False, "former": False}
+
+# What a key's value has to be. YAML reads 2026 as a number and 2026-12-28 as a date, which are no longer what somebody wrote.
+TEXT = "a text, in quotes where it is a number or a date"
+TEXTS = "a list of texts, each in quotes where it is a number or a date"
+NAMED_TEXTS = "keys with a text each, in quotes where it is a number or a date"
+SECTIONS = "a list of sections"
+KEYS = {"title": TEXT, "language": TEXT, "sections": SECTIONS, "document-language": TEXT, "introduction": TEXT, "labels": NAMED_TEXTS,
+        "kinds": NAMED_TEXTS}
+SECTION_KEYS = {"heading": TEXT, "catalogue": TEXT, "contexts": TEXTS, "references": TEXTS, "former": TEXT}
+REQUIRED = ("title", "language", "sections", "heading", "catalogue")
 
 # Typst cuts a cell that may not break and is taller than the page, without a word. So a row is measured first, in the columns it
 # will be set in, and stays whole only up to a part of the page's height.
@@ -119,20 +126,40 @@ class Section:
     rows: list[Row]
 
 
-def check_keys(given: object, known: dict[str, bool], where: str) -> None:
-    """Refuse a key that means nothing, since what it was meant to say would be left out without a word."""
+def _is(value: object, form: str) -> bool:
+    if form == NAMED_TEXTS:
+        return isinstance(value, dict) and all(isinstance(text, str) for pair in value.items() for text in pair)
+    if form == TEXTS:
+        return isinstance(value, list) and all(isinstance(text, str) for text in value)
+    return isinstance(value, list if form == SECTIONS else str)
+
+
+def check_keys(given: object, known: dict[str, str], where: str) -> None:
+    """Refuse a key that means nothing, and a value its key cannot take: what they were meant to say would be left out without a word."""
     if not isinstance(given, dict):
         raise ReviewError(f"{where}: is no list of keys and values")
     if unknown := [str(key) for key in given if key not in known]:
         raise ReviewError(f"{where}: unknown key(s) {', '.join(unknown)}; known are {', '.join(known)}")
-    if missing := [key for key, required in known.items() if required and not given.get(key)]:
+    if missing := [key for key in known if key in REQUIRED and not given.get(key)]:
         raise ReviewError(f"{where}: has no {', '.join(missing)}")
+    if wrong := [f"{key} has to be {known[key]}" for key, value in given.items() if not _is(value, known[key])]:
+        raise ReviewError(f"{where}: {'; '.join(wrong)}")
+
+
+def read_specification(path: Path) -> object:
+    try:
+        return YAML(typ="safe").load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, YAMLError) as error:
+        raise ReviewError(f"cannot read {path}: {error}") from error
 
 
 def read_catalogue(path: Path, where: str) -> polib.POFile:
     if not path.is_file():
         raise ReviewError(f"{where}: there is no catalogue {path}")
-    return polib.pofile(str(path), encoding="utf-8")
+    try:
+        return polib.pofile(str(path), encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ReviewError(f"{where}: cannot read the catalogue {path}: {error}") from error
 
 
 def _entries(catalogue: polib.POFile, section: dict, where: str) -> list[polib.POEntry]:
@@ -202,10 +229,10 @@ def read_sections(specification: dict, base: Path) -> list[Section]:
     the row map names every entry it stands for.
     """
     check_keys(specification, KEYS, "the file")
-    check_keys(specification.get("labels") or {}, dict.fromkeys(LABELS, False), "labels")
+    check_keys(specification.get("labels", {}), dict.fromkeys(LABELS, TEXT), "labels")
     number = 0
     sections = []
-    kinds = specification.get("kinds") or {}
+    kinds = specification.get("kinds", {})
     for position, asked in enumerate(specification["sections"], 1):
         check_keys(asked, SECTION_KEYS, f"section {position}")
         where = f"section '{asked['heading']}'"
@@ -238,14 +265,13 @@ def quoted(text: str) -> str:
 
 
 def language_of(tag: str) -> str:
-    """The arguments by which Typst knows a language, and with it the direction it is written in."""
+    """The arguments by which Typst knows a language, from which it derives the direction it is written in."""
     primary, _, region = tag.replace("-", "_").partition("_")
-    return (f"lang: {quoted(primary)}, region: {quoted(region) if region else 'none'}, "
-            f"dir: {'rtl' if primary in RIGHT_TO_LEFT else 'ltr'}")
+    return f"lang: {quoted(primary)}, region: {quoted(region) if region else 'none'}"
 
 
 def typst_document(specification: dict, sections: Iterable[Section]) -> str:
-    given = specification.get("labels") or {}
+    given = specification.get("labels", {})
     families = ", ".join(quoted(family) for family in FAMILIES)
 
     def label(key: str) -> str:
@@ -267,7 +293,7 @@ def typst_document(specification: dict, sections: Iterable[Section]) -> str:
         TABLE,
         "#title()",
     ]
-    for paragraph in (specification.get("introduction") or "").strip().split("\n\n"):
+    for paragraph in specification.get("introduction", "").strip().split("\n\n"):
         if paragraph:
             lines += [f"#par({quoted(' '.join(paragraph.split()))})", ""]
     for section in sections:
@@ -296,8 +322,11 @@ def write_row_map(path: Path, sections: Iterable[Section]) -> None:
 
 
 def compile_pdf(source: Path, target: Path) -> None:
-    done = subprocess.run(["typst", "compile", "--font-path", str(FONTS), "--ignore-system-fonts", "--pdf-standard", "a-2a,ua-1",
-                           str(source), str(target)], capture_output=True, text=True, encoding="utf-8", check=False)
+    try:
+        done = subprocess.run(["typst", "compile", "--font-path", str(FONTS), "--ignore-system-fonts", "--pdf-standard", "a-2a,ua-1",
+                               str(source), str(target)], capture_output=True, text=True, encoding="utf-8", check=False)
+    except FileNotFoundError as error:
+        raise ReviewError("a .pdf is compiled by Typst, which is not on the PATH") from error
     if done.returncode or "warning:" in done.stderr:
         raise ReviewError(f"Typst did not compile the document cleanly:\n{done.stderr.strip()}")
 
@@ -324,8 +353,11 @@ def replace_together(made: dict[Path, Path], keep: Path) -> None:
 
 def build(specification: dict, base: Path, out: Path) -> list[Section]:
     sections = read_sections(specification, base)
+    folder = out.resolve().parent
+    if not folder.is_dir():
+        raise ReviewError(f"there is no folder {folder} to write the document to")
     # Beside the target, since a file can be moved into its place only on the same drive.
-    with tempfile.TemporaryDirectory(dir=out.resolve().parent) as directory:
+    with tempfile.TemporaryDirectory(dir=folder) as directory:
         work = Path(directory)
         source, document, row_map = work / "review.typ", work / f"made{out.suffix}", work / "made.tsv"
         source.write_text(typst_document(specification, sections), encoding="utf-8", newline="\n")
@@ -346,8 +378,7 @@ def main(argv: list[str] | None = None) -> int:
     if options.out.suffix not in (".typ", ".pdf"):
         parser.error("--out takes a .typ or a .pdf file")
     try:
-        specification = YAML(typ="safe").load(options.specification.read_text(encoding="utf-8"))
-        sections = build(specification, options.specification.parent, options.out)
+        sections = build(read_specification(options.specification), options.specification.parent, options.out)
     except ReviewError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

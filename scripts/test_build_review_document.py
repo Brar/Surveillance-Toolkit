@@ -49,6 +49,13 @@ def build(directory: Path, specification: dict, out: str = "review.typ") -> tupl
     return tool.main([str(path), "--out", str(directory / out)]), directory / out
 
 
+def run(directory: Path, specification: str, out: str = "review.typ") -> int:
+    """Build from a file as somebody writes it by hand."""
+    path = directory / "review.yaml"
+    path.write_text(f"{specification}\n", encoding="utf-8", newline="\n")
+    return tool.main([str(path), "--out", str(directory / out)])
+
+
 def one_section(**section: object) -> dict:
     return {"sections": [{"heading": "A", "catalogue": "a.po", **section}]}
 
@@ -169,6 +176,69 @@ def test_an_unknown_key_of_the_file_is_refused(tmp_path: Path, capsys: pytest.Ca
     assert "introducton" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(("lines", "named"), [
+    ("title: 2026", "title has to be a text"),
+    ("title: 2026-12-28", "title has to be a text"),
+    ("title: T\nintroduction:", "introduction has to be a text"),
+    ("title: T\nlabels: {remark: 1}", "labels has to be"),
+    ("title: T\nkinds: [NAME, Label]", "kinds has to be"),
+    ("title: T\nkinds: {1: Label}", "kinds has to be"),
+], ids=["a number as the title", "a date as the title", "an introduction without a value", "a number as a label", "kinds as a list",
+        "a number as a kind"])
+def test_a_value_that_is_not_what_its_key_needs_is_refused(
+        tmp_path: Path, capsys: pytest.CaptureFixture, lines: str, named: str) -> None:
+    catalogue(tmp_path / "a.po", ("x/1", "One", "Один"))
+    assert run(tmp_path, f"{lines}\nlanguage: uk\nsections: [{{heading: A, catalogue: a.po}}]") == 1
+    assert named in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("lines", "named"), [
+    ("contexts:", "contexts has to be a list"),
+    ("contexts: x/1", "contexts has to be a list"),
+    ("contexts: [x/1, 2]", "contexts has to be a list"),
+    ("references:", "references has to be a list"),
+    ("former:", "former has to be a text"),
+], ids=["contexts without a value", "one context that is no list", "a number as a context", "references without a value",
+        "a former catalogue without a value"])
+def test_a_value_of_a_section_that_is_not_what_its_key_needs_is_refused(
+        tmp_path: Path, capsys: pytest.CaptureFixture, lines: str, named: str) -> None:
+    catalogue(tmp_path / "a.po", ("x/1", "One", "Один"))
+    assert run(tmp_path, f"title: T\nlanguage: uk\nsections:\n  - heading: A\n    catalogue: a.po\n    {lines}") == 1
+    assert f"section 1: {named}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("text", "named"), [
+    ("title: [T", "review.yaml"),
+    ("title: T\ntitle: U", "review.yaml"),
+    ("", "the file"),
+    ("- title: T", "the file"),
+    ("title: T\nlanguage: uk\nsections: {heading: A, catalogue: a.po}", "sections has to be a list"),
+    ("title: T\nlanguage: uk\nsections: [A]", "section 1"),
+], ids=["a bracket left open", "a key given twice", "an empty file", "a list", "sections that are no list", "a section that is a text"])
+def test_a_file_that_describes_no_document_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture, text: str, named: str) -> None:
+    assert run(tmp_path, text) == 1
+    assert named in capsys.readouterr().err
+
+
+def test_files_that_cannot_be_read_or_written_are_named(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
+    asked = "title: T\nlanguage: uk\nsections: [{heading: A, catalogue: a.po}]"
+    assert tool.main([str(tmp_path / "none.yaml"), "--out", str(tmp_path / "review.typ")]) == 1
+    assert "none.yaml" in capsys.readouterr().err
+    (tmp_path / "a.po").write_text("no catalogue\n", encoding="utf-8", newline="\n")
+    assert run(tmp_path, asked) == 1
+    assert "a.po" in capsys.readouterr().err
+    catalogue(tmp_path / "a.po", ("x/1", "One", "Один"))
+    assert run(tmp_path, asked, "none/review.typ") == 1
+    assert f"no folder {(tmp_path / 'none').resolve()}" in capsys.readouterr().err
+
+
+def test_a_pdf_without_typst_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    catalogue(tmp_path / "a.po", ("x/1", "One", "Один"))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert build(tmp_path, one_section(), "review.pdf")[0] == 1
+    assert "Typst" in capsys.readouterr().err
+
+
 def test_a_translation_that_needs_editing_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     catalogue(tmp_path / "a.po", ("x/1", "Less than 7 days", "Менше 5 днів"), flags=("fuzzy",))
     assert build(tmp_path, one_section())[0] == 1
@@ -236,29 +306,39 @@ def test_a_former_context_that_several_entries_share_is_matched_by_the_english(t
     ("uk", "uk", ("uk", "ltr"), ("uk", "ltr")),
     ("he", None, ("en", "ltr"), ("he", "rtl")),
     ("he", "he", ("he", "rtl"), ("he", "rtl")),
-], ids=["Ukrainian in an English document", "Ukrainian", "Hebrew in an English document", "Hebrew"])
+    ("yi", None, ("en", "ltr"), ("yi", "rtl")),
+    ("yi", "yi", ("yi", "rtl"), ("yi", "rtl")),
+], ids=["Ukrainian in an English document", "Ukrainian", "Hebrew in an English document", "Hebrew", "Yiddish in an English document",
+        "Yiddish"])
 def test_every_text_carries_its_own_language_and_direction(
         tmp_path: Path, language: str, document_language: str | None, of_document: tuple, of_translation: tuple) -> None:
     catalogue(tmp_path / "a.po", ("x/1", "One", "@"))
     asked = {"language": language, **({"document-language": document_language} if document_language else {}), "labels": {"translation": "%"}}
     code, out = build(tmp_path, {**asked, **one_section()})
     assert code == 0
-    # Marks set beside the texts read the language that is in force there.
+    # A mark before and one after each text say which language is in force there and, by where they land, how the text runs.
     source = out.read_text(encoding="utf-8")
-    probe = "#context [#metadata((text.lang, repr(text.dir))) <language>]"
-    source = source.replace("#title()", f"#title()\n{probe}")
+    source = source.replace("#title()", "#title()\n#context [#metadata(text.lang) <document>]")
     for function in ("en", "tr"):
         start = source.index(f"#let {function}(s) = ")
         end = source.index("\n", start)
         line = source[start:end]
-        source = source.replace(line, line.replace(", s)", f", s + context [#metadata((text.lang, repr(text.dir))) <{function}>])"))
+        mark = f"box(context [#metadata(text.lang) <{function}>])"
+        source = source.replace(line, line.replace(", s)", f", {mark} + s + {mark})"))
     out.write_text(source, encoding="utf-8", newline="\n")
-    assert tuple(query(out, "query(<language>).first().value")) == of_document
-    assert tuple(query(out, "query(<tr>).first().value")) == of_translation
-    english = query(out, "query(<en>).map(m => m.value)")
-    assert english and {tuple(value) for value in english} == {("en", "ltr")}
+
+    def language_and_direction(function: str) -> list[tuple[str, str]]:
+        marks = query(out, f"query(<{function}>).map(m => (m.value, m.location().position().x / 1pt))")
+        assert all(before[0] == after[0] and before[1] != after[1] for before, after in zip(marks[::2], marks[1::2]))
+        return [(before[0], "ltr" if before[1] < after[1] else "rtl") for before, after in zip(marks[::2], marks[1::2])]
+
+    # The document runs as its columns do: the number's comes first, the English text's after it.
+    number, *_, text = query(out, "query(<en>).map(m => m.location().position().x / 1pt)")[::2]
+    assert (query(out, "query(<document>).first().value"), "ltr" if number < text else "rtl") == of_document
+    assert language_and_direction("tr") == [of_translation]
     # The source text, and the labels that nobody has given, which are English whatever the document's language is.
-    assert len(english) == 4, "the English text and the three English labels are not all marked as English"
+    assert language_and_direction("en") == [("en", "ltr")] * 4, (
+        "the English text and the three English labels are not all marked as English")
 
 
 # ── Whole pages ─────────────────────────────────────────────────────────────────────────────────────
