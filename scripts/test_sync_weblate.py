@@ -935,7 +935,8 @@ class TestMergeGate:
     def test_an_empty_rollup_is_not_a_pass(self, monkeypatch: pytest.MonkeyPatch):
         # Tolerated while checks may still appear, refused once they cannot: merging on an empty rollup
         # waives the gate entirely, and does it without saying anything.
-        monkeypatch.setattr(sync_weblate, "CHECK_TIMEOUT_SECONDS", -1)
+        # Its limit is its own, shorter than the one for builds, for which this one stays as it is.
+        monkeypatch.setattr(sync_weblate, "CHECK_APPEARANCE_SECONDS", -1)
         self.rollup(monkeypatch)
         with pytest.raises(sync_weblate.DrainError) as refusal:
             sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
@@ -947,6 +948,33 @@ class TestMergeGate:
         with pytest.raises(sync_weblate.DrainError) as refusal:
             sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
         assert "build" in str(refusal.value)
+
+    def test_a_failed_check_ends_the_wait_for_the_others(self, monkeypatch: pytest.MonkeyPatch):
+        # The component stays locked for as long as this waits, and nothing the others say can help.
+        def slept(_seconds: float) -> None:
+            raise AssertionError("it waited on")
+
+        monkeypatch.setattr(sync_weblate.time, "sleep", slept)
+        self.rollup(monkeypatch, self.check("translated-code", "FAILURE"),
+                    {"name": "build", "status": "IN_PROGRESS", "conclusion": None})
+        with pytest.raises(sync_weblate.DrainError) as refusal:
+            sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
+        assert "translated-code" in str(refusal.value)
+
+    def test_what_is_waited_for_is_named_when_it_changes(self, monkeypatch: pytest.MonkeyPatch,
+                                                        capsys: pytest.CaptureFixture[str]):
+        running = [{"name": name, "status": "IN_PROGRESS", "conclusion": None} for name in ("docs", "metadata")]
+        done = [self.check(name, "SUCCESS") for name in ("docs", "metadata")]
+        answers = iter([[], [], running, running[::-1], [done[0], running[1]], done])
+        monkeypatch.setattr(sync_weblate, "gh_json", lambda command: {"statusCheckRollup": next(answers)})
+        monkeypatch.setattr(sync_weblate.time, "sleep", lambda _seconds: None)
+        sync_weblate.wait_for_checks("weblate-glossary", "NeoIPC/x")
+        assert capsys.readouterr().out.splitlines() == [
+            "  waiting for the first check to be reported",
+            "  waiting for 2 of 2 checks: docs, metadata",
+            "  waiting for 1 of 2 checks: metadata",
+            "  checks settled, 2 green",
+        ]
 
 
 class TestSingleCommitRefusal:

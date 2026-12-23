@@ -214,7 +214,16 @@ whose source string has since changed goes one of two ways, and `wlc` mentions n
    repeats many of its texts under several contexts, so an entry whose context is gone can overwrite a
    different field.
 
-Check a prepared file against the live catalogue before sending it, by `msgctxt` and `msgid` together.
+Check a prepared file against the live catalogue before sending it, by `msgctxt` and `msgid` together, and hold it
+to its English, so that no code, markup, or address comes in that the English does not hold:
+
+```sh
+python scripts/check-translated-code.py draft.po --template po/metadata.pot
+```
+
+Read what it lists as well as what it refuses: it only lists a finding in an entry that the file marks as needing
+editing. An upload leaves such an entry out, without a word, unless `--fuzzy process` takes it as needing editing or
+`--fuzzy approve` as translated.
 
 ## What a change of renderer, or of source format, would do to all this
 

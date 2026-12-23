@@ -112,6 +112,16 @@ not.
 
 **In the glossary** — nothing. Plain terms.
 
+**Add none of your own, in any catalogue**: no link, address, macro, tag, or placeholder, no code, and no line break
+that the English does not have. The repository refuses a translation that adds one, and the whole catalogue waits until
+it is taken out. Take care with text that you paste from another program: it can bring characters that nobody sees, and
+the repository refuses those too.
+
+A remark in parentheses is always fine. One in square brackets, as in *früh auftretende [early-onset] Infektionen*, is
+fine inside a sentence, as long as every bracket has its partner. Use parentheses where a line would begin and end with
+a square bracket, since the whole line can then vanish, and where a colon, another bracket, or a mark of emphasis would
+follow directly, since the brackets are then read as markup.
+
 ## The Checks, and What They Are Telling You
 
 Weblate will flag some translations as *failing checks*. They are advisory — nothing stops you saving —
