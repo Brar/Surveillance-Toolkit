@@ -102,8 +102,9 @@
     omitted, the table renders the overall row and its depths only.
 
 .PARAMETER ConfidenceIntervals
-    Which confidence intervals the report shows: all, none, or the families pooled and quartiles, one or
-    more. Passed to the report as a comma-joined display mode; omitted, the report keeps its own default.
+    Which confidence intervals the report shows: all, none, or the families rate, pooled and quartiles,
+    one or more. "rate" is the interval of the pooled rate, the report's only rate column. Passed to
+    the report as a comma-joined display mode; omitted, the report keeps its own default.
 
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
@@ -220,7 +221,7 @@ param(
     [ValidateSet('groups', 'ontology')]
     [string]$InfectiousAgentRows,
     [Parameter()]
-    [ValidateSet('all', 'none', 'pooled', 'quartiles')]
+    [ValidateSet('all', 'none', 'rate', 'pooled', 'quartiles')]
     [string[]]$ConfidenceIntervals,
     [Parameter()]
     [switch]$JsonReport,

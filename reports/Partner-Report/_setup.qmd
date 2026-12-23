@@ -1445,21 +1445,20 @@ infectious_agent_rows <- if (identical(params$infectiousAgentRows, "ontology"))
   "ontology" else "groups"
 
 # ── Confidence interval display ─────────────────────────────────────
-# Composable CI components: "rate", "pooled", "quartiles".
+# Composable CI components: "rate" (the department's own rate), "pooled",
+# "quartiles".
 # Pass individually or combined (comma-separated).
 # Convenience values: "all" (= rate,pooled,quartiles), "none" (= empty).
+# A part the report does not know stops the render, naming it and the
+# accepted values; resolve_ci_components() checks that.
 # Default: "rate" (Partner Report shows own-rate CI only).
 ci_config <- params$includeConfidenceIntervals
 if (is.null(ci_config)) ci_config <- "rate"
 
-# Expand convenience values and split comma-separated components
-ci_components <- if (identical(ci_config, "all")) {
-  c("rate", "pooled", "quartiles")
-} else if (identical(ci_config, "none")) {
-  character(0)
-} else {
-  trimws(unlist(strsplit(as.character(ci_config), ",")))
-}
+ci_components <- resolve_ci_components(
+  ci_config,
+  accepted = c("rate", "pooled", "quartiles")
+)
 
 include_rate_ci     <- "rate" %in% ci_components
 include_pooled_ci   <- "pooled" %in% ci_components

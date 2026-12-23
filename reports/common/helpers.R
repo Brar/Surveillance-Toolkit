@@ -3109,3 +3109,80 @@ no_data_table <- function(message = sR$no_data) {
     sep = "\n"
   )
 }
+
+# Expand a confidence-interval parameter into a report's components; both
+# report setups call this. `accepted` names the report's own components
+# ("pooled" and "quartiles" in the Reference Report, where "rate" arrives as
+# an alias because its only rate column IS the pooled rate; "rate", "pooled"
+# and "quartiles" in the Partner Report, where "rate" is the department's own
+# rate). "all" is every accepted component, "none" is none, anything else
+# splits at commas, and each part — spaces trimmed — must name a component
+# or an alias. An alias name wins over an accepted component it equals. The
+# setting is one string: `NULL`, `NA`, and multi-element values are no reader's
+# setting but a caller's mistake, and are refused outright.
+# A part the report does not know stops the render here with a
+# message naming the part and the accepted values: dropped in silence it
+# renders fewer intervals than the reader asked for, and an empty part, from
+# an empty value or a doubled, leading, or trailing comma, used to read as
+# "none". Returns the components without duplicates: an alias beside its own
+# component names that component once.
+resolve_ci_components <- function(config, accepted, aliases = NULL) {
+  quoted <- function(x) paste0('"', x, '"')
+  known <- c(accepted, names(aliases))
+  accepted_text <- paste(quoted(known), collapse = ", ")
+  if (!is.character(config) || length(config) != 1L || anyNA(config)) {
+    stop(
+      'Confidence-interval setting must be a single comma-separated string, got a ',
+      class(config)[[1]], ' of length ', length(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.',
+      call. = FALSE
+    )
+  }
+  if (identical(config, "all")) return(accepted)
+  if (identical(config, "none")) return(character(0))
+  # strsplit of the empty string yields no part at all, so the empty value —
+  # spaces included — is refused on the trimmed setting, before the split.
+  trimmed <- trimws(config)
+  if (identical(trimmed, "")) {
+    stop(
+      'Confidence-interval value ', quoted(config), ' names no component. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.',
+      call. = FALSE
+    )
+  }
+  # strsplit drops a trailing empty field without leaving a part to check, so
+  # the trailing comma is refused here, before the split.
+  if (grepl(",$", trimmed)) {
+    stop(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.',
+      call. = FALSE
+    )
+  }
+  parts <- trimws(unlist(strsplit(trimmed, ",")))
+  unknown <- parts[!parts %in% known]
+  if (length(unknown) > 0L) {
+    if (identical(unknown[[1]], "")) {
+      stop(
+        'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+        'Accepted values are "all", "none", and the components ', accepted_text,
+        ', combined with commas.',
+        call. = FALSE
+      )
+    }
+    stop(
+      'Unknown confidence-interval part ', quoted(unknown[[1]]),
+      ' in value ', quoted(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.',
+      call. = FALSE
+    )
+  }
+  mapped <- parts
+  aliased <- parts %in% names(aliases)
+  mapped[aliased] <- unname(aliases[parts[aliased]])
+  unique(mapped)
+}

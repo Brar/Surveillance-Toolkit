@@ -269,6 +269,26 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'The rate interval mode reaches the render' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-cirate'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-ConfidenceIntervals', 'rate'
+            )
+        }
+
+        It 'the build accepts rate' {
+            $Result.Exit | Should -Be 0
+        }
+
+        It 'hands the render rate, which the setup reads as the pooled rate''s interval' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
+                Should -BeExactly 'includeConfidenceIntervals:''rate'''
+        }
+    }
+
     Context 'An element override forces the surgical-site infection rate table' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue

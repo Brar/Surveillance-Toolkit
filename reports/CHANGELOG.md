@@ -440,6 +440,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical procedure of the group and the operations per patient operated on, in place of the
   earlier single rate per 100 patients; the risk-factor methods name the 2025 edition of the
   WHO AWaRe classification.
+- An interval setting value a report does not know — a misspelling, an empty value, or an empty
+  part left by a doubled, leading, or trailing comma — now stops the render with a message
+  naming the part and the accepted values. Both setups had taken such a value in silence: the
+  part fell away and the report printed fewer intervals than the reader asked for. Every value
+  in use stands: the reports' own defaults, the presets, and the values the build scripts and
+  the NeoIPC apps pass.
 - Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
   gestational age, and siblings: their render and data generation steps named the patient's id,
   sex, and delivery mode as well, which nothing in either report reads — the engine joins the
@@ -455,6 +461,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Reference Report's interval setting `rate` now prints the interval of the
+  pooled rate, the report's only rate column: through this version it named no
+  component the report knew, so a reader who chose "rate" got a report with no
+  interval at all, exactly as with "none", and nothing said so. Every value in
+  use stands: the reports' own defaults, the presets, and the values the build
+  scripts and the NeoIPC apps pass.
 - The Partner Report's note standing in a case-mix figure without records no longer asks for
   "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
   age measurements" in the gestational-age one: it states the condition that holds, that the
