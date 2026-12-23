@@ -311,3 +311,47 @@ did not find it, and it names the languages held below the threshold on every ru
 because this failed silently for seven months: po4a moved its output into subdirectories, the builder kept
 globbing the flat name nothing writes any more, and a build that renders one culture exits exactly like
 one that renders ten.
+
+## Translating the text Quarto generates itself
+
+The reports have a second generator of boilerplate: **Quarto itself**. The cross-reference prefixes
+("Table 1"), the table-of-contents title and the callout titles are not strings in any report file and
+never reach the entries above; Quarto embeds them at render time from its own bundled language files,
+picked by the document's `lang`. It ships these files for most languages it supports but nothing usable
+for Afrikaans, Estonian, Nepali or Ukrainian, and its Ukrainian strings sit in `_language-ua.yml`, which a
+`lang: uk` document never applies — a variation is merged only where its name follows a `lang` subtag,
+and `ua` is a country, not a language. Those four languages therefore print English interface text while
+declaring another
+language.
+
+The repository holds the English source of every one of these strings in `reports/common/_language.yml`,
+values as Quarto's own base file has them, and an entry in `po/reports.po4a.cfg` runs it through the same
+pipeline: po4a writes one generated sibling `_language-<lang>.yml` per language that `[po4a_langs]` names,
+dash-suffixed because
+that is how Quarto resolves siblings of the file named by a `language:` key. `Build-LocaleReportSources.ps1`
+wires the wrapper front matter to `../common/_language.yml` — for the languages in its `$QuartoLanguageGap`
+and **only** for those.
+
+Wiring only the languages Quarto lacks is not conservatism, it is the merge order. Quarto merges the named
+file's values **over its own translations** for the document's language, and the file's top-level values
+are English; the sibling can only recover a key its catalogue has translated, and po4a writes a sibling at
+all only above the keep threshold. Wiring German today would trade Quarto's existing translation for
+English on every key the German catalogue does not yet carry. So `de`, `el`, `es`, `it` and `tr` keep
+Quarto's strings — the accessibility labels that arrived with Quarto 1.11.9 stay English there until Quarto
+translates them, and a language joins the wiring when its catalogue carries these keys complete, which is
+the point at which wiring stops losing anything.
+
+The gap list and reality are asserted, not observed. `QuartoInterfaceTexts.Tests.ps1` compares
+`$QuartoLanguageGap` against the language files of the installed Quarto — visibly skipped on a machine
+without one — so a language Quarto adds later must leave the list, where a kept wiring would beat Quarto's
+new translation with English; a language Quarto drops must enter it. The same gate compares the po4a
+entry's key list with the file's own keys, which is what po4a's YAML module extracts, since
+`Update-Po4aYamlKeys.ps1` keeps that list for `[type: yaml]` masters and nothing else would for this
+entry. A wired wrapper whose sibling po4a has withheld stays renderable — the file whose absence breaks a
+render is the one named by `language:`, and that one is tracked; the wrapper simply renders English until
+its sibling exists, which needs the language both in `[po4a_langs]` and above the keep threshold.
+Ukrainian is named in the entry as the wiring for its future edition but stands outside `[po4a_langs]`,
+so po4a never attempts its sibling; a wired Ukrainian wrapper renders English until its edition joins the
+translated languages, which is why the gate fails only if a **committed** wrapper wires a language
+`[po4a_langs]` omits — a gap language with no wrapper, like Ukrainian today, is the entry's pre-wiring
+and is inert, not broken.
