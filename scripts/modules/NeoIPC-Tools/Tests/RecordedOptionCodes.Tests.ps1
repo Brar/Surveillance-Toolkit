@@ -32,8 +32,10 @@
 
     For the rewrite it models 2.40.12's read of one event and its synchronous tracker import of event updates: the
     bare import report, HTTP 409 when its status is ERROR and 200 otherwise; the preprocessing that turns a payload's
-    status VISITED into ACTIVE (EventStatusPreProcessor); a validation that lists no object report; the program rules,
-    which run in a validation and in a commit alike unless the request sends skipRuleEngine=true; and a commit that
+    status VISITED into ACTIVE (EventStatusPreProcessor); a validation that lists no object report; program rules as its
+    source has them, which run in a validation and in a commit alike unless the request sends skipRuleEngine=true,
+    although 2.40.12 evaluates none of NEOIPC_CORE's own, so that these tests alone show what the rewrite does where
+    rules are evaluated; and a commit that
     sets an event's fields from the payload, clearing one the payload leaves out, setting the status ACTIVE when it is
     missing, and clearing the completion date and user of an event whose status is not COMPLETED
     (EventTrackerConverterService.from), and sets only the payload's values with the payload's storedBy. Its program
@@ -1063,9 +1065,9 @@ InModuleScope 'NeoIPC-Tools' {
                 $e.CreatedAtClient | Should -BeExactly '2024-03-01T09:15:00.000'
             }
 
-            # The rule of NEOIPC_CORE that assigns the patient days on completion runs in the validation, which warns
-            # E1308 for each completed Surveillance-End event, and must not run in the commit, whose write would store
-            # the rule's value without the user who entered it.
+            # Where DHIS2 evaluates it, the rule of NEOIPC_CORE that assigns the patient days on completion runs in the
+            # validation, which warns E1308 for each completed Surveillance-End event, and must not run in the commit,
+            # whose write would store the rule's value without the user who entered it.
             It 'leaves a value that a program rule assigns on completion as it was, without a warning, when the rule''s result is <Case> it' -ForEach @(
                 @{ Case = 'equal to'; Assigned = '30' }
                 @{ Case = 'equal as a number but not as text to'; Assigned = '30.0' }
@@ -1085,7 +1087,7 @@ InModuleScope 'NeoIPC-Tools' {
                 foreach ($uid in 'EvEnd000002', 'EvEnd000005') {
                     $e = Get-FakeEvent $uid
                     $e.Values['DeSubst0001'] | Should -BeExactly 'DOX'
-                    $e.Values['DePatDays01'] | Should -BeExactly '30' -Because 'a value the user entered changes only with the maintainer''s approval'
+                    $e.Values['DePatDays01'] | Should -BeExactly '30' -Because 'the rewrite changes no value but the old codes'
                     $e.StoredBy['DePatDays01'] | Should -BeExactly 'entry.user'
                 }
             }

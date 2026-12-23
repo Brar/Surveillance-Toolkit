@@ -169,27 +169,27 @@ Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -D
 ```
 
 It refuses to run while an old code is still a current option code of a slot's option set or a new code is not one
-yet, so it cannot run before the metadata write. It is verified, by a reading of DHIS2's source, on 2.40.12 and the
-later patches of the 2.40 line only: DHIS2 2.41.10, 2.42.6, 2.43.1, and the later releases of their lines refuse to
-update a completed event in a stage that blocks its entry form after completion (E1326), which every `NEOIPC_CORE`
-stage does.
+yet, so it cannot run before the metadata write. It is verified on 2.40.12, by a reading of DHIS2's source and by a run
+against a local instance with synthetic records, and takes the later patches of the 2.40 line only: DHIS2 2.41.10,
+2.42.6, 2.43.1, and the later releases of their lines refuse to update a completed event in a stage that blocks its
+entry form after completion (E1326), which every `NEOIPC_CORE` stage does.
 
-DHIS2's validation, the program rules' checks included, runs on every event before any write, and a rule's error
-refuses it, under `-WhatIf` too; a rule's warning is shown, naming the event, and the run goes on, except E1308, which
-announces a value an `ASSIGN` rule would set and which the write, running no rule, does not set. In the validation
-DHIS2 adds such a value to the event and validates it, so a refusal may name a data element the rewrite does not send,
-such as the patient days of a Surveillance-End event dated before its enrolment; such an event needs a correction by
-hand. The write skips the program rules (`skipRuleEngine`), so that no rule changes a value: DHIS2 2.40.12 would
-otherwise write the values its `ASSIGN` rules compute, such as the patient days of every completed Surveillance-End
-event, each without the user who stored it. DHIS2 writes only the changed values. An event that an update would change
-beyond its values stops the call before any import request (`POST api/tracker`), so before any validation or write,
-naming each such event: one stored as `VISITED`, which DHIS2 would store as `ACTIVE`, and one that is not completed
-but holds a completion date or user, both of which DHIS2 would clear. Directly before each write request the call
-reads that request's events again and stops, writing nothing of it, when anything read before has changed; an edit in
-the moment between that read and the write is still set back, which the read-back after the write cannot see, so the
-call runs only while the forms are closed. A stop after a write names how many values were rewritten and what it
-found, which needs a look by hand; a later run of the same command reads afresh and rewrites the rest. Each rewritten
-event also sets its patient's (tracked entity's) `lastUpdated` and `lastUpdatedBy` to the run's time and account, as
+DHIS2 validates every change before any write, under `-WhatIf` too, and a refusal of any event stops the call before it
+writes. The program rules take no part in this: DHIS2 2.40.12 evaluates none of `NEOIPC_CORE`'s rules in an import, and
+its answer does not say so. An event that breaks a rule is therefore rewritten like any other and named nowhere, and
+what it breaks stays as it was entered. The write asks DHIS2 to skip the rules as well (`skipRuleEngine`), so that no
+rule can change a value.
+
+DHIS2 writes only the changed values. An event that an update would change beyond its values stops the call before any
+import request (`POST api/tracker`), so before any validation or write, naming each such event: one stored as
+`VISITED`, which DHIS2 would store as `ACTIVE`, and one that is not completed but holds a completion date or user, both
+of which DHIS2 would clear.
+
+Directly before each write request the call reads that request's events again and stops, writing nothing of it, when
+anything read before has changed; an edit in the moment between that read and the write is still set back, which the
+read-back after the write cannot see, so the call runs only while the forms are closed. A stop after a write names how
+many values were rewritten and what it found, which needs a look by hand; a later run of the same command reads afresh
+and rewrites the rest. Each rewritten event also sets its patient's (tracked entity's) `lastUpdated` and `lastUpdatedBy` to the run's time and account, as
 2.40.12 does for the patient of every event it updates, and DHIS2's change log of tracker data, which 2.40.12 keeps by
 default, records each changed value with the run's account.
 

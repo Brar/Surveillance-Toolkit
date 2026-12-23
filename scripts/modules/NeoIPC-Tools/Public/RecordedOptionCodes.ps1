@@ -69,8 +69,9 @@ under any element, none included.
 
 .PARAMETER AllowUnverifiedVersion
 Reads a DHIS2 release the cmdlet is not verified on, after a warning. The reads rely on DHIS2 behaviour read in the
-source of 2.40.12, 2.41.11, 2.42.7, and 2.43.3, which no run against a live instance has confirmed yet; a later patch
-of one of these lines counts as verified, and any other release stops the run before a record is read.
+source of 2.40.12, 2.41.11, 2.42.7, and 2.43.3; on 2.40.12 and 2.41.11, runs against local instances with synthetic
+records also returned exactly the values planted there. A later patch of one of these lines counts as verified, and any
+other release stops the run before a record is read.
 
 .OUTPUTS
 NeoIPC.RecordedOptionValue. One record per element and distinct recorded value that resolves to no current option of
@@ -237,15 +238,10 @@ A run:
      which DHIS2 turns into ACTIVE on any update, or is not completed but holds a completion date (completedAt) or
      user (completedBy), both of which DHIS2 clears on any update of an event that is not completed; and returns
      nothing, after a line to the host, when there is nothing to rewrite;
-  6. has DHIS2 validate every change without writing it (importMode=VALIDATE), 100 events per request, with its
-     program rules, and stops, naming every refusal of every request, a program rule's error included, before any
-     write; it shows every warning of the validation, such as a program rule's, as a PowerShell warning naming the
-     event, its code, and DHIS2's message, and goes on, but passes over E1308, which announces a value a program rule
-     would assign, since the writes run no program rule. In the validation DHIS2 adds the value an ASSIGN rule
-     computes to the event and validates it against its data element, so a refusal such as E1302 may name a data
-     element the rewrite does not send and that the writes, running no rule, would not refuse; the run stops all the
-     same, and such an event needs a correction by hand, such as a Surveillance-End event dated before its
-     enrolment, whose computed patient days are negative;
+  6. has DHIS2 validate every change without writing it (importMode=VALIDATE), 100 events per request, and stops,
+     naming every refusal of every request, before any write; it shows every warning of the validation as a PowerShell
+     warning naming the event, its code, and DHIS2's message, and goes on, but passes over E1308, which announces a
+     value a program rule would assign, since the writes run no program rule;
   7. asks once, listing the number of values per old and new code, its impact being High;
   8. writes the changes, 100 events per request (importMode=COMMIT, atomicMode=ALL, so that DHIS2 writes all of a
      request's events or none), without the program rules (skipRuleEngine); directly before each request it reads the
@@ -254,11 +250,21 @@ A run:
      events back and checks that every value changed holds its new code and that every other value and field read in
      step 5 is as it was.
 
-DHIS2's validation, the program rules' checks included, runs on every event before any write, and a rule's error
-refuses it; the rules check the whole event, its stored data values merged with the changed ones. The writes skip the
-program rules, so that no rule changes a value: DHIS2 2.40.12 would otherwise write the values its ASSIGN rules
-compute, such as the patient days of a completed Surveillance-End event, each without the user who stored it. DHIS2
-then writes only the changed values: each request sends of an event the fields DHIS2 2.40.12 overwrites on an update
+DHIS2 2.40.12 evaluates none of NEOIPC_CORE's program rules in an import, and its answer does not say so. So the
+validation finds no event that breaks a rule, and such an event is rewritten like any other; what it breaks stays as it
+was entered. The entry forms, which evaluate the rules themselves, are not affected.
+
+The validation leaves the program rules on all the same. By DHIS2's source, a release whose import evaluates them checks
+the whole event, its stored data values merged with the changed ones, and a rule's error then refuses the event before
+any write. Such a release also adds the value an ASSIGN rule computes to the event and validates it against its data
+element, so a refusal such as E1302 may name a data element the rewrite does not send. An example is a Surveillance-End
+event dated before its enrolment, whose computed patient days are negative; it needs a correction by hand.
+
+The writes skip the program rules, so that no rule can change a value: where DHIS2 evaluates them, it would write the
+values its ASSIGN rules compute, such as the patient days of a completed Surveillance-End event, each without the user
+who stored it.
+
+DHIS2 writes only the changed values: each request sends of an event the fields DHIS2 2.40.12 overwrites on an update
 whatever the request holds, as read in step 5, and only the values that change, each with the user it was stored by,
 and DHIS2 keeps every value a request leaves out. The requests also skip DHIS2's side effects of an import
 (skipSideEffects), such as the notifications of its program rules. Beyond the event's values and its own last update,
@@ -300,11 +306,12 @@ NEOIPC_CORE, such as NEOIPC_SURVEILLANCE_END_AB_SUBST_01 to NEOIPC_SURVEILLANCE_
 
 .PARAMETER AllowUnverifiedVersion
 Writes on a DHIS2 release the cmdlet is not verified on, after a warning. The update relies on DHIS2 behaviour read in
-the source of 2.40.12, which no run against a live instance has confirmed yet; a later patch of the 2.40 line counts
-as verified, and any other release stops the run before an event is read. DHIS2 2.41.10, 2.42.6, 2.43.1, and the
-later releases of their lines refuse to update an event that is completed and stays completed in a stage that blocks
-its entry form after completion (E1326), which every NEOIPC_CORE stage does; step 6's validation then names every such
-event.
+the source of 2.40.12; a run against a local instance of it with synthetic records also rewrote every old code and
+changed nothing else of the events. A later patch of the 2.40 line counts as verified, and any other release stops the
+run before an event is read. DHIS2 2.41.10, 2.42.6, 2.43.1, and the later releases of their lines refuse to update an
+event that is completed and stays completed in a stage that blocks its entry form after completion (E1326), which every
+NEOIPC_CORE stage does; step 6's validation then names every such event, as it did in a run on 2.41.11, which wrote
+nothing.
 
 .PARAMETER WhatIf
 Reads the instance, has DHIS2 validate every change without writing it, shows the validation's warnings as a run does,
@@ -470,12 +477,14 @@ function Update-NeoIPCRecordedOptionCode {
         for ($i = 0; $i -lt $plan.Count; $i += $size) { $chunks.Add($plan.GetRange($i, [Math]::Min($size, $plan.Count - $i)).ToArray()) }
         # UPDATE refuses an event that does not exist rather than creating it (E1032). skipSideEffects leaves out what an
         # import triggers after its commit, such as the notifications of program rules (2.40.12
-        # DefaultTrackerImportService.commitBundle:241-249). The validation runs the program rules, so that a rule's
-        # error refuses an event before any write; they check the whole event, since the rule engine and both mandatory
-        # checks merge the stored data values into the payload's (EventTrackerConverterService.fromForRuleEngine;
-        # ValidationUtils.validateMandatoryDataValue, which DataValuesValidator and SetMandatoryFieldExecutor call).
+        # DefaultTrackerImportService.commitBundle:241-249). The validation leaves the program rules on, so that where
+        # DHIS2 evaluates them, a rule's error refuses an event before any write; they then check the whole event, since
+        # the rule engine and both mandatory checks merge the stored data values into the payload's
+        # (EventTrackerConverterService.fromForRuleEngine; ValidationUtils.validateMandatoryDataValue, which
+        # DataValuesValidator and SetMandatoryFieldExecutor call). 2.40.12 evaluates none of NEOIPC_CORE's rules, in a
+        # validation or a commit, whether or not a request asks it to skip them.
         # The commit skips them (skipRuleEngine, RequestParams:74; DefaultTrackerImportService.validate:145), since an
-        # ASSIGN rule's value would be written beside the changed ones, without the user who stored the value
+        # ASSIGN rule's value would otherwise be written beside the changed ones, without the user who stored the value
         # (AssignDataValueExecutor), such as the patient days of every completed Surveillance-End event. Never
         # validationMode: a superuser's SKIP would bypass every check DHIS2 makes.
         $newQuery = {
@@ -673,8 +682,9 @@ The codes of the options to delete, compared exactly, each the code of one optio
 
 .PARAMETER AllowUnverifiedVersion
 Deletes on a DHIS2 release the cmdlet is not verified on, after a warning. The checks and the delete rely on DHIS2
-behaviour read in the source of 2.40.12 and 2.41.11, which no run against a live instance has confirmed yet; a later
-patch of one of these lines counts as verified, and any other release stops the run before an option is read.
+behaviour read in the source of 2.40.12 and 2.41.11; on both, runs against local instances with synthetic records also
+deleted an option, and refused one that a set lists, one that a group lists, and one whose code a record carries. A
+later patch of one of these lines counts as verified, and any other release stops the run before an option is read.
 
 .PARAMETER WhatIf
 Reads the instance and runs every check, and returns every option as WouldDelete without deleting one. When a check

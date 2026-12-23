@@ -802,9 +802,10 @@ system setting is above zero and below the inventory's page size of 5000. On
 enrolments and read by UID without the program.
 
 **Verified releases.** The reads rely on DHIS2 behaviour read in the source of
-2.40.12, 2.41.11, 2.42.7, and 2.43.3; no run against a live instance has
-confirmed it yet. A later patch of one of these lines counts as verified; any
-other release stops the run before a record is read, unless
+2.40.12, 2.41.11, 2.42.7, and 2.43.3. On 2.40.12 and 2.41.11, runs against local
+instances with synthetic records also returned exactly the values planted there;
+2.42.7 and 2.43.3 had no such run. A later patch of one of these lines counts as
+verified; any other release stops the run before a record is read, unless
 `-AllowUnverifiedVersion` is given.
 
 ### Rewriting Old Codes in the Events
@@ -843,27 +844,35 @@ Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org -Error
    completed but holds a completion date (`completedAt`) or user
    (`completedBy`), both of which DHIS2 clears on any update of an event that
    is not completed;
-6. when DHIS2's validation (`importMode=VALIDATE`) refuses any change, a
-   program rule's error included, under `-WhatIf` too, or answers without an
-   import report of its own. In the validation DHIS2 adds the value an `ASSIGN`
-   rule computes to the event and validates it against its data element, so a
-   refusal such as E1302 may name a data element the rewrite does not send and
-   that the writes, running no rule, would not refuse; such an event, such as a
-   Surveillance-End event dated before its enrolment, whose computed patient
-   days are negative, needs a correction by hand.
+6. when DHIS2's validation (`importMode=VALIDATE`) refuses any change, under
+   `-WhatIf` too, or answers without an import report of its own.
+
+**Program rules.** DHIS2 2.40.12 evaluates none of `NEOIPC_CORE`'s program rules
+in an import, and its answer does not say so. So the validation finds no event
+that breaks a rule, and such an event is rewritten like any other; what it
+breaks stays as it was entered. The entry forms, which evaluate the rules
+themselves, are not affected.
+
+The validation leaves the rules on all the same. By DHIS2's source, a release
+whose import evaluates them checks the whole event, its stored data values
+merged with the changed ones, and a rule's error then refuses the event before
+any write. Such a release also adds the value an `ASSIGN` rule computes to the
+event and validates it against its data element, so a refusal such as E1302 may
+name a data element the rewrite does not send. An example is a Surveillance-End
+event dated before its enrolment, whose computed patient days are negative; it
+needs a correction by hand.
+
+The writes skip the rules (`skipRuleEngine`), so that no rule can change a
+value: where DHIS2 evaluates them, it would write the values its `ASSIGN` rules
+compute, such as the patient days of a completed Surveillance-End event, each
+without the user who stored it.
 
 **How it writes.** It reads the events as the audit does, then each event that
-holds an old code by itself, with every field DHIS2 stores for it. DHIS2's
-validation, the program rules' checks included, runs on every event before any
-write, and a rule's error refuses it; the rules check the whole event, its
-stored data values merged with the changed ones. A warning of the validation,
-such as a program rule's, is shown as a PowerShell warning naming the event,
-its code, and DHIS2's message, under `-WhatIf` too, and the run goes on;
-E1308, which announces a value a program rule would assign, is passed over,
-since the writes run no program rule. The writes skip the program rules
-(`skipRuleEngine`), so that no rule changes a value: DHIS2 2.40.12 would
-otherwise write the values its `ASSIGN` rules compute, such as the patient days
-of a completed Surveillance-End event, each without the user who stored it.
+holds an old code by itself, with every field DHIS2 stores for it. DHIS2 then
+validates every change before any write. A warning of the validation is shown as
+a PowerShell warning naming the event, its code, and DHIS2's message, under
+`-WhatIf` too, and the run goes on; E1308, which announces a value a program
+rule would assign, is passed over, since the writes run no program rule.
 DHIS2 then writes only the changed values. Each request carries 100 events at
 most, as an atomic update (`atomicMode=ALL`) that also skips DHIS2's side
 effects of an import (`skipSideEffects`), such as the notifications of its
@@ -896,13 +905,15 @@ compares with that read, cannot see it. A host that cannot ask ends the run with
 without asking.
 
 **Verified releases.** The update relies on DHIS2 behaviour read in the source
-of 2.40.12; no run against a live instance has confirmed it yet. A later patch
-of the 2.40 line counts as verified; any other release stops the run before an
+of 2.40.12; a run against a local instance of it with synthetic records also
+rewrote every old code and changed nothing else of the events. A later patch of
+the 2.40 line counts as verified; any other release stops the run before an
 event is read, unless `-AllowUnverifiedVersion` is given. DHIS2 2.41.10,
 2.42.6, 2.43.1, and the later releases of their lines refuse to update an event
 that is completed and stays completed in a stage that blocks its entry form
 after completion (E1326), which every `NEOIPC_CORE` stage does; their
-validation names every such event.
+validation names every such event, as it did in a run on 2.41.11, which wrote
+nothing.
 
 ### Deleting Options No Set Lists
 
@@ -954,10 +965,11 @@ run with `NeoIPCConfirmationUnavailable` before any delete; `-Confirm:$false`
 deletes without asking.
 
 **Verified releases.** The checks and the delete rely on DHIS2 behaviour read
-in the source of 2.40.12 and 2.41.11; no run against a live instance has
-confirmed it yet. A later patch of one of these lines counts as verified; any
-other release stops the run before an option is read, unless
-`-AllowUnverifiedVersion` is given.
+in the source of 2.40.12 and 2.41.11. On both, runs against local instances with
+synthetic records also deleted an option, and refused one that a set lists, one
+that a group lists, and one whose code a record carries. A later patch of one of
+these lines counts as verified; any other release stops the run before an option
+is read, unless `-AllowUnverifiedVersion` is given.
 
 ## Personal Access Token Lifecycle Management
 

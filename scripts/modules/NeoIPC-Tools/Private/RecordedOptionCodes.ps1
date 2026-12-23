@@ -6,20 +6,22 @@
 # and the reading of DHIS2's import report), and the reads that tell whether an option may be deleted: the options a
 # code names and what in the metadata names them.
 
-# The releases whose source Find-NeoIPCUnresolvedOptionValue's reads were read in; a later patch of one of their lines
-# counts as verified (Test-NeoIPCVerifiedDhis2Version).
+# The releases whose source Find-NeoIPCUnresolvedOptionValue's reads were read in; it also ran against live instances of
+# 2.40.12 and 2.41.11. A later patch of one of their lines counts as verified (Test-NeoIPCVerifiedDhis2Version).
 $script:NeoIPCOptionValueAuditVerifiedReleases = @([version]'2.40.12', [version]'2.41.11', [version]'2.42.7', [version]'2.43.3')
 
-# The releases whose source Update-NeoIPCRecordedOptionCode's writes were read in. 2.41.10, 2.42.6, 2.43.1, and the
-# later releases of their lines refuse an update that keeps a completed event completed in a stage that blocks its
-# entry form (E1326, BlockEntryFormAfterCompletionValidator), which every NEOIPC_CORE stage does.
+# The releases whose source Update-NeoIPCRecordedOptionCode's writes were read in and on which it ran against a live
+# instance. 2.41.10, 2.42.6, 2.43.1, and the later releases of their lines refuse an update that keeps a completed event
+# completed in a stage that blocks its entry form (E1326, BlockEntryFormAfterCompletionValidator), which every
+# NEOIPC_CORE stage does.
 $script:NeoIPCRecordedOptionCodeUpdateVerifiedReleases = @([version]'2.40.12')
 
-# The releases whose source Remove-NeoIPCUnlistedOption's checks and deletes were read in. DHIS2 runs an option's
-# DELETE as a metadata import with importStrategy DELETE (AbstractCrudController.deleteObject); no deletion handler
-# vetoes an option, the option-group handler drops it from every group that lists it (OptionGroupDeletionHandler:43),
-# and a program rule action that names it fails the delete in the database (ProgramRuleAction.hbm.xml:46-47,
-# fk_programruleaction_option). Its reads of recorded values are Find-NeoIPCUnresolvedOptionValue's.
+# The releases whose source Remove-NeoIPCUnlistedOption's checks and deletes were read in and on which it ran against a
+# live instance. DHIS2 runs an option's DELETE as a metadata import with importStrategy DELETE
+# (AbstractCrudController.deleteObject); no deletion handler vetoes an option, the option-group handler drops it from
+# every group that lists it (OptionGroupDeletionHandler:43), and a program rule action that names it fails the delete in
+# the database (ProgramRuleAction.hbm.xml:46-47, fk_programruleaction_option). Its reads of recorded values are
+# Find-NeoIPCUnresolvedOptionValue's.
 $script:NeoIPCUnlistedOptionRemovalVerifiedReleases = @([version]'2.40.12', [version]'2.41.11')
 
 # The events one import request of Update-NeoIPCRecordedOptionCode carries, to bound the request's size.
