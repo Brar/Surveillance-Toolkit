@@ -250,12 +250,12 @@ function Get-NeoIPCPathogenSlotBaseCode {
 }
 
 function Get-NeoIPCGeneratedCode {
-    # Map a GENERATED object's DE-code-scheme semantic key (the key the translation-key index builds, e.g.
-    # NEOIPC_BSI_PATHOGEN_1_SET_3GCR, NEOIPC_SURVEILLANCE_END_AB_SUBST_07_HIDE) to its authored `code`, applying the
-    # finalized NeoIPC rule/variable-code VOCABULARY. Both halves that must agree call this ONE function — the
-    # generators (minting `code` onto each object) and Get-NeoIPCMetadataGeneratedTranslationKeyIndex (the msgctxt) —
-    # so `code == msgctxt` by construction. Literal replacements, applied in order (longest phrase first, so
-    # WHEN_EMPTY_OR_LISTED wins over WHEN_EMPTY):
+    # Map a GENERATED object's DE-code-scheme semantic key (e.g. NEOIPC_BSI_PATHOGEN_1_SET_3GCR,
+    # NEOIPC_SURVEILLANCE_END_AB_SUBST_07_HIDE) to its authored `code`, applying the finalized NeoIPC
+    # rule/variable-code VOCABULARY. Both halves that must agree call this ONE function — the generators (minting
+    # `code` onto each object) and Get-NeoIPCMetadataGeneratedTranslationKeyIndex (the msgctxt of a rule's actions) —
+    # so a rule's code is the first segment of its actions' msgctxt by construction. Literal replacements, applied in
+    # order (longest phrase first, so WHEN_EMPTY_OR_LISTED wins over WHEN_EMPTY):
     #   PATHOGEN -> AGENT            infectious agent (a recovered common commensal is not a pathogen, a virus is not
     #                               an organism). The DATA ELEMENTS keep their deployed PATHOGEN token, so a generated
     #                               rule/variable code diverges by design from the DE code it targets.
@@ -286,10 +286,10 @@ function Get-NeoIPCGeneratedCode {
 
 function Get-NeoIPCGeneratedObjectCode {
     # The authored `code` for a GENERATED program-rule VARIABLE or RULE, from its plan descriptor + family. Derives
-    # the DE-code-scheme semantic key (slot base code + role) EXACTLY as Get-NeoIPCMetadataGeneratedTranslationKeyIndex
-    # does, then applies the vocabulary via Get-NeoIPCGeneratedCode. Called by BOTH the generator mint points (setting
-    # `code`) and that index (the msgctxt), so an object's code and its msgctxt key are one value. programRuleActions
-    # carry no code (the documented exception), so there is no action family here.
+    # the DE-code-scheme semantic key (slot base code + role), then applies the vocabulary via Get-NeoIPCGeneratedCode.
+    # Called by BOTH the generator mint points (setting `code`) and, for the rules,
+    # Get-NeoIPCMetadataGeneratedTranslationKeyIndex, so a rule's code and the first segment of its actions' msgctxt
+    # are one value. programRuleActions carry no code (the documented exception), so there is no action family here.
     [CmdletBinding()]
     [OutputType([string])]
     param(

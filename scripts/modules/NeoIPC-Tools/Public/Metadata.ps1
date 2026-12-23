@@ -915,7 +915,10 @@ function Export-NeoIPCMetadataTranslation {
         catalogue at once, because both sides rewrite adjacent header lines in one hunk git cannot auto-merge.
         Import-NeoIPCMetadataTranslation reads them back onto a package. The two domain-authored option sets
         (NEOIPC_PATHOGENS, NEOIPC_ANTIMICROBIAL_SUBSTANCES) are excluded here as everywhere — their translations
-        belong with the option generation from the canonical YAML / antibiotics CSV. No DHIS2 API calls.
+        belong with the option generation from the canonical YAML / antibiotics CSV. Program rules and program rule
+        variables are left out as well, with the actions that assign a value to a variable: only administrators see
+        these names and descriptions, and with a translated variable name Capture and Tracker Capture evaluate the
+        rules that use the variable wrongly. No DHIS2 API calls.
     .PARAMETER Path
         Path to a DHIS2 metadata export JSON to extract from.
     .PARAMETER Package

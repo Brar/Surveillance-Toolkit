@@ -49,9 +49,8 @@ the workspace `docs/dhis2-code-on-first-class-types.md`), the placeholder valida
 and most DHIS2 built-ins have none. Under `idScheme=CODE` a code-less object is skipped and
 re-created with a fresh UID, so `idScheme=CODE` is unsafe regardless of how many objects carry
 codes — UID stays the portable identity at import time, and the code is the portable identity for
-*matching* (translations, reconcile). Program rules and variables now **do** carry codes (they
-moved onto the shared identifiable base), which is what makes the code their stable msgctxt key,
-but that does not change the import scheme.
+*matching* (translations, reconcile). Program rules and variables **do** carry codes, on the
+shared identifiable base, but that does not change the import scheme.
 
 A fresh UID is minted (deterministically, `f(natural key)`) **only** for an object that has no
 production UID yet: a generated one other than an infectious-agent option, and a genuinely new
@@ -159,8 +158,8 @@ key model, priorities, and the "source = the assembled package, not the director
 the README's *Metadata translations* section; the one durable principle worth restating here:
 a translation unit is matched by its **context (`msgctxt`)**, so that context must be a
 **stable semantic identity** — code-based where a code exists, a DE-code-scheme key for the
-generated code-less families, UID only as the last-resort fallback. A volatile context
-(e.g. keying a generated rule on its minted UID) orphans the translation in Weblate the moment
+code-less actions of generated rules, UID only as the last-resort fallback. A volatile context
+(e.g. keying such an action on its minted UID) orphans the translation in Weblate the moment
 the generator is tweaked.
 
 ## 8. Diffability Is a Design Goal, Not a Nicety

@@ -142,9 +142,10 @@ a feature (a translation that adds a cross-reference is a defect) but it means e
 placeholders:r"[#AV]\{[^}]+\}"
 ```
 
-A different regex from the reports one, so this cannot be a project-level flag. Covers 177 of 2820 strings
-(267 tokens). The character class is minimal by measurement rather than guesswork: a census of the
-character before every `{` in the catalogue returns exactly `#`, `V` and `A`.
+A different regex from the reports one, so this cannot be a project-level flag. It covers the notification
+messages, the only strings of the catalogue that hold such tokens. The character class is minimal by
+measurement rather than guesswork: a census of the character before every `{` in the catalogue returns
+exactly `#`, `V` and `A`.
 
 ### `c-format` — not on the reports, whose `placeholders` flag covers it
 
