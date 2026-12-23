@@ -77,6 +77,7 @@ principles, the capability matrix, and the verification gates — lives in
 | `Private/MetadataAuthoring.ps1` | Read the UID-keyed directory's authored content — org units, users (+ role/org-unit assignments), org-unit-group + user-group memberships |
 | `Private/MetadataAssembly.ps1` | Stitch closure config + authored content into the final package (`Join-NeoIPCMetadataPackage`) |
 | `Private/MetadataTranslation.ps1` | The gettext-PO subsystem — translation-unit extraction, PO emit/parse/merge, inject `translations[]` |
+| `Private/MetadataPackageLanguage.ps1` | The languages a package carries — the list in `metadata/package-languages.yml`, the catalogues each needs, and the texts without a finished translation |
 | `Private/PoHeader.ps1` | The one definition of a NeoIPC gettext catalogue's header (`Write-NeoIPCPoHeader`), its languages' names, and the check that a credit names no non-human identity |
 | `Private/MetadataGeneration.ps1` | The generation **plans** — pathogen/substance/field-gating DE+PRV+rule plans, resistance + common-commensal + **virus** effective-flag/code-set computation, the per-slot capability matrix |
 | `Public/DataDictionary.ps1` + `Private/DataDictionary.ps1` | The **data-dictionary** generator (`Export-NeoIPCDataDictionary`) — flattens the assembled package into a technology-agnostic spreadsheet (patient attributes, per-stage data elements, the event dates, and every code list in full) as CSV + a multi-tab `.xlsx` (via `DocumentFormat.OpenXml`, provisioned under `lib/`) |
@@ -828,12 +829,20 @@ $step = $step | Complete-NeoIPCBuildStep -Result $renderResult
 ### Quarto Parameter Pairs
 
 ```powershell
-# Convert a hashtable to -P key:value pairs for quarto render
+# Convert a hashtable to -P key:value pairs for quarto render. Strings are
+# quoted as single-quoted YAML scalars, so a value with a colon, a hash sign, or
+# a leading space reaches the render as the text given; booleans and numbers go
+# plain, so they arrive as a boolean and a number rather than as text. A value
+# that is null, empty, or only whitespace is skipped: no pair is emitted for it.
 $pairs = Build-QmdParamPairs -Values @{
     unitCodes = 'NEO_DE_01'
     reportingPeriodFrom = '2025-01-01'
 }
-# @('-P', 'unitCodes:NEO_DE_01', '-P', 'reportingPeriodFrom:2025-01-01')
+# @('-P', "unitCodes:'NEO_DE_01'", '-P', "reportingPeriodFrom:'2025-01-01'")
+
+# The quoting Build-QmdParamPairs applies to every string value, on its own for
+# a pair a wrapper builds by hand
+Format-QmdParamValue -Name hospitalName -Value 'St Mary: neonatal intensive care unit'   # 'St Mary: neonatal intensive care unit'
 ```
 
 ### Report Editions and the Department Floor
@@ -885,26 +894,38 @@ msgstr  = the translated value (empty in the .pot)
 ```
 
 The msgctxt is code-based where a code exists (so it survives UID regeneration and
-never orphans a translation in Weblate). The ontology/matrix-**generated** code-less
-families (resistance / field-gating / substance program-rule variables, rules and their
-actions) key on a **stable semantic key** mirroring the DE code scheme
-(`NEOIPC_BSI_PATHOGEN_1_SET_3GCR`, …; actions `<ruleKey>/<TYPE>[/<targetDEcode>]`), derived
+never orphans a translation in Weblate). The actions of the ontology/matrix-**generated**
+program rules (resistance / field-gating / substance), which carry no code, key on a
+**stable semantic key** `<ruleKey>/<TYPE>[/<targetDEcode>]` mirroring the DE code scheme
+(`NEOIPC_SURV_END_AB_SUBST_DAYS_VR/SHOWERROR/NEOIPC_SURVEILLANCE_END_AB_DAYS`), derived
 from the generator plans and independent of both the UID and the display name — so a
 generator reword or slot-add yields a *local* `.pot` diff. Any **other** code-less object
-(program stages / sections, validation rules, hand-authored rules — whose names are not
-unique) falls back to the object UID, so its msgctxt is not regeneration-stable and the
+(the action of a hand-authored rule, a validation rule) falls back to the object UID, so
+its msgctxt is not regeneration-stable and the
 English msgid carries the readable meaning. The two
 domain-authored option sets
 (`NEOIPC_PATHOGENS`, `NEOIPC_ANTIMICROBIAL_SUBSTANCES`) are excluded — their
 translations belong with the option generation from the canonical YAML /
 antibiotics CSV.
 
-DHIS2 marks `name` translatable on every object, so the **full** surface is large
-and mostly internal labels. Nothing is dropped; instead each string gets a Weblate
+**Program rules and program rule variables are not translated**
+(`$NeoIPCMetadataUntranslatedTypes`). Only administrators see their names and
+descriptions, in DHIS2's maintenance app, while the messages of a rule, which the person
+entering data sees, are its actions' `content` and are translated. A variable's name must
+stay as it is in any case: a rule's expression refers to it in English, but Capture and
+Tracker Capture look it up by its `displayName`, the translated name, and do not find it.
+A rule that needs the variable's value then has no effect, and one that asks whether the
+variable is empty (`!d2:hasValue`) always has: it hides its fields, and Tracker Capture
+clears what was entered in them. For the same reason, an action that assigns
+a value is left out: its `content` is the name of the variable it writes to. Putting a
+catalogue onto a package removes any translation that the package carries of these.
+
+DHIS2 marks `name` translatable on every object, so the surface is large even so, and
+much of it is internal labels. Each string gets a Weblate
 **priority** (`#, priority:NNN`) from `$NeoIPCMetadataTranslationPriorities`, so
 translators clear the user-facing strings first: form-entry labels (`200`) > option
 values / notifications (`150`) > user-facing titles (`100`, the default) > the internal
-remainder (program-rule / data-element names, `10`). Org units are not in the catalogue
+remainder (such as data-element names, `10`). Org units are not in the catalogue
 at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never reach it. Retune
 that table as needs change. The flag goes in the template and nowhere else: Weblate
 treats `po/metadata.pot` as this bilingual component's source translation, reads the
@@ -923,7 +944,7 @@ takes either `-Package` (a parsed package) or `-Path` (a raw export). The commit
 component must be regenerated from **`New-NeoIPCMetadataPackage`'s output**, because the
 `metadata/` directory is *not* a complete translation source on its own: the
 ontology/matrix-generated families (the per-slot pathogen / substance data elements and
-their rules / variables) and the antibiotic domain are deliberately absent from it (the
+the messages of their rules) and the antibiotic domain are deliberately absent from it (the
 generators and `po/antibiotics.*` own them). The assembler regenerates those families
 with their corrected names, so feeding its package is what carries the fixed strings into
 the `.pot`; a raw `-Path ./metadata.json` extract would instead capture the *stale deployed*
@@ -935,18 +956,42 @@ objects), so re-running the refresh produces a minimal, reviewable diff.
 
 ```powershell
 # Canonical refresh of the committed component, from the assembled package (the install base; -Play serves as well).
-$pkg = (New-NeoIPCMetadataPackage -MetadataDirectory ./metadata -PassThru).Package
+# The template holds English alone, so the package needs no language.
+$pkg = (New-NeoIPCMetadataPackage -MetadataDirectory ./metadata -Language @{} -PassThru).Package
 Export-NeoIPCMetadataTranslation -Package $pkg -PoDirectory ./po -Validate   # regenerates po/metadata.pot only
 
 # Quick ad-hoc extract from a raw export (NOT for the committed component — stale family names):
 Export-NeoIPCMetadataTranslation -Path ./metadata.json -PoDirectory ./po
 
 # Apply: every language catalogue present under -PoDirectory back onto a package as
-# translations[] (fuzzy and empty entries skipped), emitting the importable JSON. Which
+# translations[], emitting the importable JSON. Fuzzy and empty entries are skipped, and so
+# is one that translates an earlier English than the package's. Which
 # languages exist is Weblate's decision, so they are discovered rather than listed; pass
-# -Locale to narrow to a subset.
+# -Locale to narrow to a subset. Each is written under its catalogue's own name (uk), which
+# DHIS2 may be unable to offer; a package build writes the locale it is given (uk_UA).
 Import-NeoIPCMetadataTranslation -Path ./metadata.json -PoDirectory ./po -OutputPath ./metadata.translated.json
 ```
+
+**A package names its languages.** `New-NeoIPCMetadataPackage` does not take every language
+that has a catalogue but those that `metadata/package-languages.yml` lists (or `-Language`
+names), and for them all three catalogues: `metadata`, `antibiotics`, and `infectious_agents`.
+It writes each language under the DHIS2 locale the list gives it, and refuses a locale that no
+DHIS2 release up to 2.41 can register: `uk` is one, `uk_UA` is not.
+
+Two things in a package's translations draw a warning, and with `-RequireCompleteTranslation`,
+with which CI builds a release, stop the build:
+
+1. A text without a finished translation, which stays English. The finding counts these texts by
+   reason (absent, empty, in need of editing, or made for another English text) and names the
+   first of each catalogue. What counts are the package's texts, not the templates' entries: a
+   text that no template has taken in yet counts too, and an entry that no package shows, such as
+   a column heading of the printed antibiotic list, does not. A translation that reads like its
+   English, such as a Latin name, is finished.
+2. Two options of one option set that show the same name in a language. Tracker Capture finds an
+   option by the name it shows and takes the first, so it would store one for the other.
+
+The names of the two generated option sets and of the org units have no catalogue and stay
+English.
 
 PO emit, parse and inject are pure PowerShell (Pester-tested), mirroring how
 the reports' glossary PO is managed in `scripts/update-glossary-po.py`. `-Validate`
@@ -963,7 +1008,7 @@ runs `msgfmt -c` (via WSL on Windows) when gettext is available.
 | DataElements | `Get-NeoIPCDataElementCodes` |
 | PAT | `Read-DHIS2PersonalAccessToken`, `Remove-DHIS2PersonalAccessToken`, `Clear-DHIS2PersonalAccessTokens` |
 | User | `Read-UserInfo`, `Update-NeoIPCUserRoleAssignment` |
-| Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd` |
+| Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Format-QmdParamValue`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd` |
 | InfectiousAgents | `Find-NextFreeInfectiousAgentId`, `Add-NeoIPCInfectiousAgentUid`, `Get-NeoIPCInfectiousAgentCodeSet`, `Export-NeoIPCInfectiousAgentCodeSet` |
 | Metadata pipeline | `ConvertFrom-NeoIPCMetadataJson`, `ConvertTo-NeoIPCMetadataJson`, `Compare-NeoIPCMetadata`, `Test-NeoIPCMetadataRoundTrip`, `Merge-NeoIPCMetadataJson`, `Select-NeoIPCMetadataClosure`, `Test-NeoIPCMetadataExpression`, `Update-NeoIPCMetadata`, `New-NeoIPCMetadataPackage`, `Export-NeoIPCMetadataTranslation`, `Import-NeoIPCMetadataTranslation`, `Update-NeoIPCMetadataDirectory` |
 | Metadata deployment | `Deploy-NeoIPCMetadata`, `Import-NeoIPCMetadata`, `Test-NeoIPCMetadataImport`, `Test-NeoIPCProgramRuleActionServed` |

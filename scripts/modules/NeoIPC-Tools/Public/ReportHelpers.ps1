@@ -587,7 +587,60 @@ function Test-QuartoInstallation {
 
 <#
 .SYNOPSIS
+Format a value for a Quarto -P parameter as a single-quoted YAML scalar.
+
+.DESCRIPTION
+Quarto reads each -P value as YAML, and a value that stands there plain can arrive as something other than the text given: everything after a space and a hash sign falls away, a colon and a space turn the value into a mapping, surrounding spaces are lost, and the words null, true, and false or a number-like word arrive as no value, a boolean, or a number. Within a single-quoted scalar every character reaches the render as given, except those the refusal below stops before they can, and only the quote itself is written doubled inside.
+
+Two classes of character are refused, with no quoting as alternative. A value holding a line feed, a carriage return, or the separators U+2028 and U+2029: Quarto splits the pair at the first colon or equals sign with a pattern whose value half stops at exactly those four characters, and a pair it does not match it drops without a word, so the value would be gone from the render in silence. A value holding any other C0 control character, NUL included: the YAML reader behind -P refuses a NUL anywhere in its input before it parses anything, and rejects every other control character but a tab inside a single-quoted scalar; the error with which it fails the render prints the offending line, so such a value would end the build and write its content into the log.
+
+.PARAMETER Value
+The string to format. The empty string formats to a pair of quotes; whether an empty value is passed to the render is the caller's decision, not this function's.
+
+.PARAMETER Name
+The parameter the value belongs to, which a refused value is named by in the error message. The message names no value, since parameter values can carry patient data.
+
+.OUTPUTS
+The value as a single-quoted YAML scalar.
+#>
+function Format-QmdParamValue {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyString()]
+        [string]$Value,
+
+        [Parameter()]
+        [string]$Name
+    )
+
+    # parseMetadataFlagValue (quarto-cli) pairs each -P argument with
+    # /^([^=:]+)[=:](.*)$/ and drops one that does not match; the dot excludes
+    # line feed, carriage return, U+2028, and U+2029. What survives that reads
+    # through js-yaml 4.1.1, which quarto-cli's import map pins from Skypack:
+    # it refuses a NUL anywhere in its input before parsing anything, with
+    # 'null byte is not allowed in input', and a single-quoted scalar segment
+    # holding any other C0 control besides a tab throws 'expected valid JSON
+    # character'. Both throws stand in quarto-cli's bundled copy of the same
+    # reader, js-yaml 4.1.0, at js-yaml.js:2395-2398 and :1138; the :1138 throw
+    # is reached from readSingleQuotedScalar at :1422. Either error fails the
+    # render with the offending line printed.
+    if ($Value -match '[\u0000-\u0008\u000A-\u001F\u2028\u2029]') {
+        $located = if ($Name) { "The value of the $Name parameter" } else { 'A parameter value' }
+        throw "$located contains a character the Quarto -P reading cannot take: a line break or separator drops the whole parameter without a warning, and any other C0 control character fails the render with the value in the error."
+    }
+
+    # YAML 1.2, section 6.9: the single quote is the only character that needs
+    # doubling inside a single-quoted scalar.
+    "'" + $Value.Replace("'", "''") + "'"
+}
+
+<#
+.SYNOPSIS
 Convert a hashtable of parameter values into Quarto -P key:value argument pairs.
+
+.DESCRIPTION
+String values go through Format-QmdParamValue, so each reaches the render as the text given. Booleans are written as the lowercase words true and false, which Quarto's YAML reader takes as booleans. Values of the other types go plain: the reports keep their numeric parameters as numbers, and a quoted value arrives as text whatever it looked like — text is neither the boolean nor the number the report expects. A value that is null, empty, or only whitespace is skipped: no pair is emitted for it, which is how the builders read such a value as not given.
 
 .PARAMETER Values
 Hashtable of parameter names and values.
@@ -607,7 +660,7 @@ function Build-QmdParamPairs {
         $v = $Values[$k]
         if ($null -ne $v -and -not ([string]::IsNullOrWhiteSpace([string]$v))) {
             $pairs += '-P'
-            $pairs += "${k}:$v"
+            $pairs += if ($v -is [string]) { "${k}:$(Format-QmdParamValue -Name $k -Value $v)" } elseif ($v -is [bool]) { "${k}:$($v.ToString().ToLowerInvariant())" } else { "${k}:$v" }
         }
     }
     return $pairs

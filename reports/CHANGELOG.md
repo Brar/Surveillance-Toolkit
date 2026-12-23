@@ -15,6 +15,21 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The Partner Report and the Reference Report now carry their licence. The
+  Reference Report's first page names the copyright holder and states that the
+  report's own text stands under CC BY 4.0 while the report as a whole, which
+  reproduces third-party content licensed for non-commercial use, may be used
+  only for non-commercial purposes, beside the edition's citation and its DOI
+  where the render was given one. A closing section, "Sources and Attributions",
+  lists every source the reports' classifications, names, and figures draw on,
+  each with the terms it gives — the infectious-agent catalogues, the AWaRe
+  classification, and the ATC/DDD index among them — and the two documents
+  behind the Access share's targets; a translated edition notes there that its
+  infectious-agent names come from the
+  list's translation catalogue. The three infectious-agent tables of both
+  reports say where the names they print come from. The Reference Report's
+  licence also reaches its PDF's own metadata, as a rights statement that
+  declares its own language and without a licence URL.
 - A note beneath each table of the Partner and Reference Reports that pools
   departments says what its pooled column pools: how many departments the
   pooled figures come from and how many patients stand behind them, and,
@@ -26,7 +41,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   gives the one count they share. The note names
   the denominator it speaks of, patient-days in the period or a device's
   days among them, so the pooled figures and their bases stay legible on a
-  printed page.
+  printed page. The surgery procedure-rates table gains this note in both
+  reports, where it printed none before: in the Partner Report it speaks of
+  the joined reference's pooled figures, as the table's reference columns
+  are what it pools. The note stands only where the stored dataset carries
+  the table's contributors entry, which the engine
+  writes, so a report rendered on an engine that carries the surgery table
+  without that entry prints the table without the note.
 - The Reference Report's introductory list prints the distribution across the
   departments of its patient records and of its patient-days as quartiles,
   beside the patients, admissions and patient-days already there. A line
@@ -153,9 +174,35 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
+  that locale from the English profile's title: it writes the title into a metadata file for the
+  render, asks before the write under `-Confirm`, and skips the locale with its reason recorded
+  where the write is declined, rather than print the report without its document title. A render
+  declined at the prompt is recorded the same way. The build report carries `skippedLocales`,
+  which lists every render the build skipped together with its format and the reason, an entry
+  whose format is empty standing for every format of its locale, and stands empty when the
+  build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
+  write.
+- The methods of both reports state how the reports of the birth-weight classes and
+  gestational-age ranges keep a department's figures private and what the edition accepts of
+  a read-back of them, what comparing a department with patients like its own costs in
+  statistical power, which classes hold no reference of their own, and how many actively
+  participating departments a report needs before it is published; they describe how a
+  figure whose uncertainty cannot be estimated prints, without an interval and with a note
+  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
+  Protocol's stratified comparison and its standardized infection rate are not yet
+  implemented.
 
 ### Changed
 
+- The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
+  the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
+  in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once
+  arrived as a number rather than as text. A value Quarto cannot read at all — one with a line break, or
+  with a control character its reader refuses — is now refused by the builder before the render, naming
+  the parameter, instead of dropping the parameter without a warning or failing with the value printed.
+  A value that is empty or only whitespace counts as not given: the data step is called without it and
+  no pair reaches the render.
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
   The reference dataset stores no counts, so the Reference Report draws a density curve over
   its marks instead of a histogram and counts its records from the marks; its marks may stand
@@ -429,6 +476,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the report 543 years off and a file name was written with that calendar's year. The Reference
   Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
   accepts them as ISO dates whatever the session's culture.
+- The surgery methods give the table's two measures, the share of patients with at least one
+  surgical procedure of the group and the operations per patient operated on, in place of the
+  earlier single rate per 100 patients; the risk-factor methods name the 2025 edition of the
+  WHO AWaRe classification.
 - Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
   gestational age, and siblings: their render and data generation steps named the patient's id,
   sex, and delivery mode as well, which nothing in either report reads — the engine joins the

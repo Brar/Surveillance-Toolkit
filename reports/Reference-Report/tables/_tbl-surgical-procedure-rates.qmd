@@ -47,6 +47,20 @@ if (!surgery_table_printed) {
     dplyr::arrange(.data$pro_cat) |>
     dplyr::pull("quartile_departments_share")
   n_quartile_departments <- n_quartile_departments[!is.na(n_quartile_departments)][1]
+  # The departments behind the operations quartiles, one count per row. Unlike
+  # the share's, this count differs by group: a department enters the operations
+  # quartiles on the patients it operated on within a group, so each row names
+  # its own count. The engine co-writes this count with the operations measure,
+  # never one without the other (neoipcr pull request 74, squash dce4e0b), and
+  # the `surgery_table_printed` gate in `_setup.qmd` already requires the operations
+  # quartiles: where the table carries the measure it carries the count, so the
+  # count's column needs no separate check. Cell withholding can blank a row's
+  # count with that row, and that row then names no count and stands out of the
+  # clause's list. Read in the `pro_cat` order the table prints, so the counts
+  # stay aligned with the rows' displayed labels.
+  n_quartile_departments_operations <- sr_data |>
+    dplyr::arrange(.data$pro_cat) |>
+    dplyr::pull("quartile_departments_operations")
 
   tbl_data <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
@@ -247,17 +261,38 @@ if (!surgery_table_printed) {
       footnote = sR$`tbl-surgical-procedure-rates`$procedure_counting_footnote,
       locations = NULL, placement = "right")
 
-  # The engine leaves a row that meets no display test with em-dashed
-  # quartiles; the source note explains shown quartiles over the departments
-  # behind them, so it stands only where some row shows its quartiles of
-  # either measure and cell withholding has not blanked the department count
-  # everywhere.
-  if (!is.na(n_quartile_departments) &&
-      (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations)))) {
-    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = interpolate_translation(
-      sR$`tbl-surgical-procedure-rates`$contributors_footnote,
-      departments = n_quartile_departments))
-  }
+  # The contributors' statement for the two measures, read from the whole
+  # reference dataset. The note always states the pooled figures the entry
+  # carries for the table, so it stands over any table with rows and its entry;
+  # an empty table prints no figures, and a contributors statement describes
+  # the figures the table it stands under shows, so none stands there. The two
+  # gates that decide a measure's Quartiles clause below still key on the
+  # displayed first-quartile cells, not the stored department counts, because a
+  # stored count above 0 does not mean a quartile shows: the engine stores a
+  # measure's entering-department count on every row even where that measure
+  # prints no first quartile, so the count can stand above 0 on rows that print
+  # no quartile of it. Only a shown first-quartile cell earns a clause. Two
+  # cases leave a clause out, while the note stands on its pooled sentence:
+  # condition 1, a measure whose quartiles show nowhere contributes no clause;
+  # condition 2, cell withholding can blank the department count in every row
+  # while quartiles still show on some, and a clause that could name no
+  # department behind a quartile is none.
+  share_shown <- any(!is.na(tbl_data$q1))
+  operations_shown <- any(!is.na(tbl_data$q1_operations))
+  share_quartile_departments <-
+    if (share_shown) n_quartile_departments else NA_real_
+  contrib <- contributors_note(
+    reference_data, "surgery_rate_table", sR,
+    measures = list(
+      list(rule = "inclusionSurgeryShare",
+           counts = share_quartile_departments),
+      list(measure = sR$contributors$measureSurgeryOperations, rule = "count",
+           units = sR$contributors$unitsPatientsOperatedInGroup,
+           labels = tbl_data$pro_cat,
+           counts = if (operations_shown)
+             n_quartile_departments_operations else rep(NA_real_, nrow(tbl_data)))))
+  if (length(contrib) && nrow(tbl_data) > 0)
+    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = contrib)
 
   # The sparse-data note under a flagged measure's pooled figure. The
   # operations flag tests events and takes the shared event note, bare

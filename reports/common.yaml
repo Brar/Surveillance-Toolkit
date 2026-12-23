@@ -265,6 +265,7 @@ headings:
   secondary_bsi: Secondary Bloodstream Infections
   severe_infections_and_nec: >
     Severe Neonatal Infections and Necrotizing Enterocolitis
+  sources_and_attributions: Sources and Attributions
   ssi_rate: Surgical Site Infections
 headerList:
   allBirthweights: "All eligible birth weights"
@@ -329,6 +330,25 @@ headerList:
   specialAnalysisHint: "This is a special analysis that"
   admissionsExceedRecordsNote: "Admissions may exceed records when a patient had more than one admission episode during the surveillance period"
   sumOfPatientDays: Sum of patient days
+  # Page-1 imprint. The licence, the copyright holder, and the citation stand with
+  # the dataset facts above; each is a label whose value the header sets — the
+  # citation's title from the build and its DOI from the edition's render
+  # parameter. The licence reads in three parts: this text CC BY 4.0 and, as the
+  # third-party content it reproduces is non-commercial, the report as a whole
+  # non-commercial only; and that the third-party content keeps its own terms.
+  citeAs: "Cite as"
+  copyrightHolderLabel: "Copyright holder"
+  licenceLabel: "Licence"
+  licenceText: >-
+    The report's own text is licensed under the Creative Commons Attribution 4.0
+    International (CC BY 4.0) licence; as the third-party content it reproduces is
+    licensed for non-commercial use, the report as a whole may be used only for
+    non-commercial purposes.
+  # Translators: the {section} placeholder names the report's closing section, whose
+  # own heading is "Sources and Attributions"; the code fills it from that heading, so
+  # the note names the section by its translated title. Keep {section} as written.
+  thirdPartyTermsNote: >-
+    Third-party content is reproduced under its own terms, listed under {section}.
 contributors:
   # Translators:
   # The statement beneath each table naming how many departments and patients
@@ -577,6 +597,13 @@ contributors:
   inclusionDays: "at least 50 {units}"
   inclusionCount: "at least 5 {units}"
   # Translators:
+  # The surgery share's own inclusion rule. A department enters the share's
+  # quartiles on its patients in the period together with a procedure it
+  # performed, so the rule names both, not a bare count; the clause reads it
+  # after "those with". It takes no {units} placeholder.
+  inclusionSurgeryShare: >-
+    at least 5 patients and a surgical procedure in the period
+  # Translators:
   # The name of a row's denominator in the quartiles' inclusion rule. The
   # sentences that divide by patient-days name the period in their body.
   # A name stands in both shapes of the rule: in the shared-count sentence,
@@ -610,6 +637,11 @@ contributors:
   # The antibiotic table's second measure counts the patients given an
   # antibiotic.
   unitsPatientsGivenAntibiotic: "patients given an antibiotic"
+  # Translators:
+  # The surgery operations measure counts the patients operated on within the
+  # group its row names. The Quartiles sentence reads this name after
+  # "at least 5", in the rule the operations clause carries.
+  unitsPatientsOperatedInGroup: "patients operated on in the group"
   unitsExposedPatients: "exposed patients"
   # Translators:
   # As `pooledPatients`, but the table's rows differ in the departments
@@ -707,6 +739,11 @@ contributors:
   # Names the antibiotic table's measure of the patients receiving each
   # substance.
   measureReceiving: "the patients receiving a substance"
+  # Translators:
+  # Names the surgery table's second measure — the operations per patient
+  # operated on — in the shared Quartiles sentence, lowercased to read inside
+  # the sentence.
+  measureSurgeryOperations: "the operations per patient operated on"
   # Translators:
   # As `pooledPatients`, followed by one clause per measure of a table
   # pooling two, the clauses joined with a semicolon.
@@ -849,6 +886,16 @@ not_comparable_note: >-
 residual_above_genus_footnote: >-
   Above the genus, a row marked n.o.s. counts the infectious agents recorded
   at its node that no row beneath it counts.
+# The source note printed under each infectious-agent table, in both reports, naming
+# the closing section in words so a reader can find the sources' terms. Shared because
+# both reports reproduce the list's content and the CDC requirements apply wherever
+# NHSN-derived content is reproduced.
+# Translators: the {section} placeholder names the report's closing section, whose own
+# heading is "Sources and Attributions"; the code fills it from that heading, so the note
+# names the section by its translated title. Keep {section} as written.
+infectious_agents_source_note: >-
+  The infectious agents' names and groups come from the NeoIPC list of infectious
+  agents, whose sources and their terms are listed under {section}.
 # The footnotes of the intervals and flags the analysis package stores beside
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator — the
@@ -1548,13 +1595,6 @@ tbl-surgical-procedure-rates:
     operation unknown. A procedure none of whose codes a group takes, such as
     one holding only a malformed code, is left out of this table and of the SSI
     rate until its codes are corrected.
-  # Beneath the table: which departments enter each measure's quartiles.
-  # Translators: the count {departments} is the number of departments.
-  contributors_footnote: >-
-    Quartiles: for the share, the {departments} departments that
-    operated in the period with at least 5 patients; for the operations
-    per patient operated on, those with at least 5 patients operated on in
-    the group, at least 5 departments wherever quartiles show.
 tbl-validation-summary:
   tbl-cap: "Records Flagged by the Validation Rules"
   # Translators:
@@ -1687,6 +1727,11 @@ methods:
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
     flagged accordingly.
+  no_interval_rule: >-
+    Where the uncertainty of a figure cannot be estimated from the data, the
+    figure prints without a confidence interval and its row carries a note
+    that says so. Where a table prints no interval, the flags on small counts
+    call the figure uncertain without reference to an interval.
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are
@@ -1695,6 +1740,47 @@ methods:
     statistics (boxplot with quartiles and pooled arithmetic mean); the
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
+  crude_rates: >-
+    The rates of this edition are crude: they carry no adjustment for the
+    differences in case mix between the departments they compare. The NeoIPC
+    Core Protocol's stratified comparison and its standardized infection rate
+    (version 1.2, pp. 43 and 46) are not yet implemented.
+  class_reports_protection: >-
+    The reports of the birth-weight classes and gestational-age ranges, the
+    overall report among them, protect this: no reader, a participating
+    department included with its own figures subtracted, can work out from the
+    edition's reports together a single department's events, days, or patients
+    in a class or range, or attribute a row's events there to one department.
+    Two limits belong to the edition: where only two departments contribute to
+    a span of birth weights or gestational ages, either can work out from the
+    case-mix figures how many of the other's infants fall in each bin of it,
+    and where one alone contributes, anyone can work out how many of its
+    infants do. In neither case can a reader tell, from the reports alone,
+    which department it is. The overall report protects only how its own rows
+    divide among the classes and ranges: the SSI rate's minimum cell aside,
+    it prints its rows in every case, a row that every report of a division
+    withholds included, flagged where the figure is small.
+  class_reports_read_back: >-
+    Where only one or two departments contribute to a case-mix figure, the
+    overall report's figures give that figure's counts per bin back, and a
+    report of a range gives its patient records back as the overall sum. The
+    edition accepts this, because no figure singles out the individual infant
+    closer than its bin.
+  class_reference_price: >-
+    Comparing a department with patients like its own comes at a price in
+    statistical power: with fewer departments and patients, its intervals
+    widen, more quartiles fail the display test, and more rows carry a flag or
+    are withheld.
+  classes_without_report: >-
+    The protocol's birth-weight classes below 500 g and of 1500 g or more hold
+    too few patients for a reference of their own, so no report is published
+    for them. A department in one of these classes compares with the overall
+    reference.
+  report_floor_departments: >-
+    No Reference Report is published unless at least five actively
+    participating departments contribute patient records with a stay ending in
+    the period to what it covers; where a report is not published, its
+    reference dataset is not uploaded either.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
@@ -1827,12 +1913,36 @@ methods:
     calendar day. Antibiotic days are counted from the first dose to the last
     dose of a therapy inclusive, including days where doses were skipped, but not
     days after the last dose. Antibiotic exposure is recorded per individual
-    substance. For reporting, substance-days are aggregated into WHO AWaRe
-    categories (Access, Watch, and Reserve); combination therapy means a single
-    patient-day may contribute substance-days to multiple categories.
+    substance. For reporting, substance-days are aggregated into the 2025 WHO
+    AWaRe categories (Access, Watch, and Reserve); combination therapy means a
+    single patient-day may contribute substance-days to multiple categories.
   surgical_procedures: >-
-    Surgical procedure rates are calculated per 100 patients, not per 1,000
-    patient-days. One patient may contribute multiple procedures.
+    The table gives the share of patients with at least one surgical procedure
+    of the group and the operations per patient operated on, by procedure
+    group.
+sourceLabels:
+  # The only translatable word in the closing section's per-source entries. Each
+  # source's citation, URL, licence designation, and terms live in
+  # reports/common/_sources.yaml, which no translation pipeline reads; that file holds
+  # each source's own wording, or the report's own reproduction statement where a
+  # source states no quotable terms of its own.
+  licence: Licence
+sourcesAttributions:
+  intro: >-
+    The classifications, names, and figures this report presents draw on the sources
+    named below. The report attributes every source it draws on and reproduces each
+    source's material under the terms that source sets; those terms stay the source's
+    own.
+  infectiousAgentSources: Sources of the Infectious-Agent Classification
+  antibioticSources: Sources of the Antibiotic Classification
+  # Shown only in a translated edition. The citations and licence notices stand in
+  # their original wording; what a reader reads here was translated from English.
+  # Translators: the {licence} placeholder is filled with the licence's own
+  # designation, CC BY 4.0, linked to the licence text; do not translate those
+  # letters.
+  translationCatalogue: >-
+    The infectious-agent names of this edition were translated from English through
+    Weblate and are published under the terms of the translation catalogue ({licence}).
 vre_label: "Vancomycin-resistant Enterococcus (VRE)"
 # Translators: the abbreviation of "week" a table or figure prints after a
 # count ("28 wk"); running text spells the word out. It is never

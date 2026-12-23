@@ -44,7 +44,7 @@ $script:NeoIPCAntibioticGroupSet = [ordered]@{
                 '• Access antibiotics that have activity against a wide range of commonly encountered susceptible infectious agents and a lower resistance potential than antibiotics in the other groups; selected Access antibiotics are essential first or second choice empiric treatment options for common infectious syndromes.'
                 '• Watch antibiotics that have higher resistance potential, including most of the highest priority agents among the Critically Important Antimicrobials for Human Medicine, and are key targets of stewardship programmes and monitoring.'
                 '• Reserve antibiotics that are reserved for confirmed or suspected infections due to multidrug-resistant infectious agents and should be treated as last resort options.'
-                'This classification can be used to give an indirect indication of the appropriateness of antibiotic use. The World Health Organization (WHO) has defined a target that at least 70% of global antibiotic consumption at the national level should be from the Access group.'
+                'This classification can be used to give an indirect indication of the appropriateness of antibiotic use. The United Nations General Assembly''s political declaration on antimicrobial resistance of 2024 aims for at least 70% of human antibiotic use worldwide to come from the Access group by 2030.'
             ) -join "`n") }
 }
 
@@ -105,8 +105,10 @@ function Get-NeoIPCAntibioticLocaleMap {
     # Load each locale's english->localized map from the bilingual antibiotic catalogues ($PoBaseName.<locale>.po
     # under $PoDirectory), skipping locales whose catalogue carries no real translation. Returns a List of
     # { Locale; Map } (empty when no -PoDirectory or none found). Shared by the option-set and group generators.
+    # -Language, a table of each language and its DHIS2 locale, keeps the named languages' catalogues, compared
+    # case-exactly, under these locales; an empty table keeps none, and $null all, under the catalogues' own spelling.
     [CmdletBinding()]
-    param([AllowNull()][string]$PoDirectory, [string]$PoBaseName = 'antibiotics')
+    param([AllowNull()][string]$PoDirectory, [string]$PoBaseName = 'antibiotics', [AllowNull()][System.Collections.IDictionary]$Language)
     $maps = [System.Collections.Generic.List[object]]::new()
     if (-not $PoDirectory) { return , $maps }
     $resolvedPo = Resolve-Path -LiteralPath $PoDirectory -ErrorAction SilentlyContinue
@@ -115,8 +117,13 @@ function Get-NeoIPCAntibioticLocaleMap {
     foreach ($f in @(Get-ChildItem -LiteralPath $resolvedPo.Path -Filter "$PoBaseName.*.po" -File -ErrorAction SilentlyContinue | Sort-Object Name)) {
         $m = $localeRe.Match($f.Name)
         if (-not $m.Success) { continue }
+        $locale = $m.Groups['loc'].Value
+        if ($null -ne $Language) {
+            if (@($Language.Keys) -cnotcontains $locale) { continue }
+            $locale = [string]$Language[$locale]
+        }
         $map = Get-NeoIPCPoTranslationMap -Path $f.FullName
-        if ($map.Count -gt 0) { $maps.Add([pscustomobject]@{ Locale = $m.Groups['loc'].Value; Map = $map }) }
+        if ($map.Count -gt 0) { $maps.Add([pscustomobject]@{ Locale = $locale; Map = $map }) }
     }
     , $maps
 }
