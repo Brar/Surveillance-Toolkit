@@ -754,7 +754,7 @@ msgstr ""
 msgid "Penicillins with extended spectrum"
 msgstr ""
 
-msgid "Extended spectrum Penicillins "
+msgid "Extended-spectrum penicillins"
 msgstr ""
 
 msgid "Beta-lactamase sensitive penicillins"
