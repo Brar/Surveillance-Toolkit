@@ -187,9 +187,10 @@ test_that("no title from the build leaves the citation out of the imprint", {
 
 test_that("a title that is not one string is refused, naming the value", {
   # A Quarto -P value is YAML-parsed, so a translated title containing ": "
-  # arrives as a mapping rather than one string; the builder JSON-encodes the
-  # value so this cannot reach a real render, and what arrives here anyway is
-  # a mangled value the render must refuse, not one it prints around.
+  # arrives as a mapping rather than one string; the builder hands string values
+  # as single-quoted YAML scalars so this cannot reach a real render, and what
+  # arrives here anyway is a mangled value the render must refuse, not one it
+  # prints around.
   err <- expect_error(
     run_citation_case(list(citationTitle = c(citation_title, "second"),
                            citationDoi = citation_doi)),
@@ -267,9 +268,10 @@ test_that("an edition label that is not one string is refused, naming the value"
 })
 
 test_that("a title carrying a colon and a DOI carrying a space-hash print whole in the citation", {
-  # The render's side of the builder's JSON contract: ConvertTo-Json wraps each
-  # -P value so Quarto's YAML parse hands back one string (pinned by the builder
-  # tests' ConvertFrom-Yaml cases). Given that one string, the citation prints a
+  # The render's side of the quoting the builder applies: Format-QmdParamValue
+  # hands each -P string value as a single-quoted YAML scalar so Quarto's YAML
+  # parse hands back one string (pinned by the builder tests' ConvertFrom-Yaml
+  # cases). Given that one string, the citation prints a
   # title holding a colon and a space and a DOI holding " #" whole.
   out <- run_citation_case(
     list(citationTitle = "NeoIPC Surveillance Report: high-risk neonates",

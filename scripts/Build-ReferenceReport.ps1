@@ -507,7 +507,7 @@ if ($hideMethodsTextsRequested) {
     $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { $false } else { $true }
 }
 if ($includeSsiRateGroupsAndStrataRequested) {
-    $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
+    $qmdParams['includeSsiRateGroupsAndStrata'] = [bool]$IncludeSsiRateGroupsAndStrata
 }
 # Parameter binding is not case-sensitive, the report setup's comparison
 # is: forward the lower-cased value it takes.
@@ -592,7 +592,7 @@ try {
             $rArgs = @('--vanilla', (Join-Path $reportDirPath 'Generate-ReferenceData.R'), '--file', $jsonFilePath)
             $rArgs += $rscriptVerbosityArgs
             foreach ($kvp in $qmdParams.GetEnumerator()) {
-                if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$kvp.Value)) {
                     $rArgs += @("--$($kvp.Key)", "$($kvp.Value)")
                 }
             }
@@ -736,28 +736,19 @@ try {
                     # locale that has its own profile takes its title from that file.
                     $quartoArgs += @('--metadata-file', $titleMetadataPath)
                 }
-                # All parameters via -P (R reads params$, conditional
-                # blocks use cat() + when-meta="alwaysTrue" wrappers)
-                # Quarto parses a -P value as YAML, so each value goes as its JSON
-                # encoding: a translated title carrying ": " would otherwise arrive as
-                # a mapping, and one carrying " #" would be cut at a comment. JSON's
-                # scalars are YAML's, so every value survives whole and keeps its type.
-                # -InputObject encodes the value itself: piping would serialise an
-                # array element by element and the subexpression would join the
-                # pieces into one unreadable argument.
-                foreach ($kvp in $qmdParams.GetEnumerator()) {
-                    if ($null -ne $kvp.Value -and '' -ne $kvp.Value) {
-                        $quartoArgs += @('-P', "$($kvp.Key):$(ConvertTo-Json -InputObject $kvp.Value -Compress -Depth 100)")
-                    }
-                }
+                # All parameters via -P; Build-QmdParamPairs hands over a value only when
+                # it is neither null, empty, nor whitespace, the rule the JSON data step
+                # above applies unchanged, so both steps pass the same set (R reads params$,
+                # conditional blocks use cat() + when-meta="alwaysTrue" wrappers)
+                $quartoArgs += Build-QmdParamPairs -Values $qmdParams
                 if ($needsJson -or $isDataFileMode) {
-                    $quartoArgs += @('-P', "referenceDataFile:$(ConvertTo-Json -InputObject $jsonFilePath -Compress -Depth 100)")
+                    $quartoArgs += @('-P', "referenceDataFile:$(Format-QmdParamValue -Name referenceDataFile -Value $jsonFilePath)")
                 }
                 if (-not $isDataFileMode) {
-                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$(ConvertTo-Json -InputObject $Dhis2Scheme -Compress -Depth 100)") }
-                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$(ConvertTo-Json -InputObject $Dhis2Hostname -Compress -Depth 100)") }
-                    if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$(ConvertTo-Json -InputObject $Dhis2Port -Compress -Depth 100)") }
-                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$(ConvertTo-Json -InputObject $Dhis2Path -Compress -Depth 100)") }
+                    if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$(Format-QmdParamValue -Name dhis2Scheme -Value $Dhis2Scheme)") }
+                    if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$(Format-QmdParamValue -Name dhis2Hostname -Value $Dhis2Hostname)") }
+                    if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$Dhis2Port") }
+                    if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$(Format-QmdParamValue -Name dhis2Path -Value $Dhis2Path)") }
                 }
                 $quartoArgs += $quartoArgsCommon
                 if ($PSCmdlet.ShouldProcess($outFilePath, "Render $format for $locale")) {

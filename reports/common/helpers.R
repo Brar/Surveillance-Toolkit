@@ -1793,8 +1793,8 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #' the departments that reach the quartiles' minimum. Where the table's rows
 #' differ in the departments entering their quartiles, the statement gives
 #' the rule and each row's count, the rows named as the table prints them;
-#' where the table pools two measures whose counts differ between them, it
-#' gives one clause per measure. Every count agrees with the noun after it:
+#' where the table pools measures whose entering departments differ between
+#' them, it gives one clause per measure. Every count agrees with the noun after it:
 #' English takes the singular where a stored count is exactly one number
 #' equal to one, zero and a count that is not one number taking the plural,
 #' and the Quartiles half of one entering department reads "1 department
@@ -1805,7 +1805,7 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #' patients out of the sentence, the form a report of a class or range takes
 #' where its division's joint rule withholds the counts. A withheld or
 #' missing patient count takes that departments-only form wherever it falls,
-#' so on a table pooling two measures the sentence loses the measures'
+#' so on a table pooling measures the sentence loses the measures'
 #' clauses along with the patients.
 #' @param contrib The dataset's contributors slot, NULL where it has none.
 #' @param table The slot of the table the statement stands beneath.
@@ -1823,10 +1823,19 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #'   table's rows each own their denominator, and "share" in the share
 #'   table. The per-row list reads it as "for each row" or "for each
 #'   share".
-#' @param measures NULL, or a list of per-measure inclusions for a table
-#'   pooling two measures whose counts differ between them, each as
-#'   `inclusion` with a `measure` naming it in words and the measure's
-#'   `labels` and `counts`. It then carries the statement's Quartiles half.
+#' @param measures NULL, or a list of per-measure inclusions for a table that
+#'   pools measures whose entering departments differ between them. Each item
+#'   carries a `rule` and its `counts`, and is otherwise as `inclusion`
+#'   carries it: a `measure` names the clause in words where the measures
+#'   must be told apart, and `labels` stand with the per-row `counts` of a
+#'   measure whose printed rows differ, named as the table prints them. A
+#'   measure with one shared count needs no `labels`, and the pooled figure a
+#'   single entry stands for needs no `measure` name. The shared `"days"` and
+#'   `"count"` rules interpolate the measure's `units`; a `rule` that is
+#'   neither is a key naming a template of its own in the `sR` contributors
+#'   block, which words the rule and needs no `units` — the surgery share's
+#'   `inclusionSurgeryShare` among them. The list then carries the
+#'   statement's Quartiles half.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_statement <- function(contrib, table, patients_withheld, sR,
                                    abr = NULL, row = NULL,
@@ -2170,7 +2179,7 @@ contributors_row_counts <- function(sR, labels, counts) {
         collapse = sR$contributors$separatorList)
 }
 
-#' The per-measure clauses of a two-measure table's statement
+#' The per-measure clauses of a table pooling measures
 #'
 #' A measure whose named rows share one count names that count, a measure
 #' whose named rows differ names each named row's count at nought included,
@@ -2178,7 +2187,11 @@ contributors_row_counts <- function(sR, labels, counts) {
 #' row the wiring left unnamed enters none of it, though its count still
 #' stands in the pooled figures. A measure given no `measure` word — the
 #' table's own measure — needs none, as its clause is the first.
-#' @param measures The list the wiring gave `contributors_statement()`.
+#' @param measures The list the wiring gave `contributors_statement()`. Each
+#'   measure's `rule` is either the shared `"days"` or `"count"`, interpolated
+#'   over that measure's `units`, or a key naming a template of its own in the
+#'   `sR` contributors block, which words the rule and carries no `{units}`
+#'   placeholder — the surgery share's `inclusionSurgeryShare` among them.
 #' @param sR The string resources.
 #' @return The clauses, empty where no measure has quartiles.
 contributors_measure_clauses <- function(measures, sR) {
@@ -2190,9 +2203,16 @@ contributors_measure_clauses <- function(measures, sR) {
     if (length(present) == 0L) {
       next
     }
-    rule <- interpolate_translation(
-      if (identical(m$rule, "days")) sR$contributors$inclusionDays
-      else sR$contributors$inclusionCount, units = m$units)
+    rule <- if (identical(m$rule, "days") || identical(m$rule, "count")) {
+      interpolate_translation(
+        if (identical(m$rule, "days")) sR$contributors$inclusionDays
+        else sR$contributors$inclusionCount, units = m$units)
+    } else {
+      # A rule that is neither "days" nor "count" names a key of its own. Its
+      # wording is inside the template, which carries no placeholder to fill, so
+      # this branch hands the interpolation no units.
+      interpolate_translation(sR$contributors[[m$rule]])
+    }
     entered <- unique(present)
     # A measure-less clause takes no `measure` argument at all:
     # interpolate_translation() rejects a zero-length argument outright,
@@ -2277,7 +2297,7 @@ contributors_entry <- function(dataset) {
 #' @param abr,row The category and row of a per-row entry.
 #' @param row_labels The rows' labels as the table prints them, where its
 #'   rows can differ in their entering departments.
-#' @param measures The per-measure inclusions of a table pooling two, as
+#' @param measures The per-measure inclusions of a table pooling measures, as
 #'   `contributors_statement()` takes them.
 #' @param scope How the Quartiles half opens, with `rule` and `units`, as
 #'   `contributors_inclusion()` takes it.
@@ -2403,7 +2423,7 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #' Where the table has an inclusion rule, the same statement carries a
 #' Quartiles half per row, "Quartiles, per row: …, those with …", naming each
 #' row its own entering departments; it is the one statement beneath the table,
-#' not a second. A table pooling two measures carries the Quartiles half once per
+#' not a second. A table pooling measures carries the Quartiles half once per
 #' measure instead, worded as [contributors_note()] words it for such a table, so
 #' neither measure's entering departments drop from the report. At the wiring a
 #' table whose dataset carries per-row entries prints this statement in place of
@@ -2437,15 +2457,19 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #'   that is neither one shared number nor one number per row aborts the render.
 #'   NULL, or a rule of NULL, gives the statement its counts half alone, which is
 #'   also the form a table without quartiles takes. Ignored where `measures`
-#'   carries a table pooling two, which then words the Quartiles half.
+#'   carries a table pooling measures, which then words the Quartiles half.
 #' @param measures NULL, or a list of per-measure inclusions for a table pooling
-#'   two measures, each as `inclusion` carries it but with a `measure` naming it
-#'   in words and the measure's own `labels` and `counts`, exactly as
-#'   [contributors_statement()] takes them. Where it is non-empty the statement
-#'   gives one Quartiles clause per measure — worded as the whole-table statement
-#'   of such a table words it, through [contributors_measure_clauses()] — beside
-#'   the per-row counts; the counts half stays measure-agnostic, since the slot
-#'   carries one entry per row. `inclusion` stands aside for this case.
+#'   measures, each as `inclusion` carries it — a `rule` and its `counts`, with a
+#'   `measure` naming a clause where the measures must be told apart and
+#'   `labels` with the per-row `counts` of a measure whose rows differ —
+#'   exactly as [contributors_statement()] takes them, where a measure's `rule`
+#'   may be a key naming a template of its own in the `sR` contributors block
+#'   rather than the shared `"days"` or `"count"`. Where it is non-empty the
+#'   statement gives one Quartiles clause per measure — worded as the
+#'   whole-table statement of such a table words it, through
+#'   [contributors_measure_clauses()] — beside the per-row counts; the counts
+#'   half stays measure-agnostic, since the slot carries one entry per row.
+#'   `inclusion` stands aside for this case.
 #' @return The statement, or `character(0)` where the slot carries no per-row
 #'   entries for the table.
 contributors_per_row_statement <- function(contrib, table, sR, row_ids,
@@ -2527,7 +2551,7 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
   # Every printed row listed a clause or aborted, so the list is never empty
   # here.
   rows <- paste(clauses, collapse = sR$contributors$separatorClauses)
-  # A table pooling two measures words its Quartiles half once per measure,
+  # A table pooling measures words its Quartiles half once per measure,
   # exactly as the whole-table statement of such a table words it; the counts
   # half above already carries each row its own departments and patients. Where
   # it pools none, a single `inclusion` rule gives the per-row Quartiles half,
@@ -2570,7 +2594,7 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
 #'   [contributors_per_row_statement()] takes them. The wiring builds
 #'   `inclusion` from the table's own `quartile_departments` column, aligned to
 #'   the printed `row_ids`, and gives NULL where the table prints no quartiles;
-#'   a table pooling two measures passes them as `measures`, as
+#'   a table pooling measures passes them as `measures`, as
 #'   [contributors_note()] does today.
 #' @return The statement, or `character(0)` where the dataset has no
 #'   contributors or the slot carries no per-row entries for the table.
