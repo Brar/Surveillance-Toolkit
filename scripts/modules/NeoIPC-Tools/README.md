@@ -893,26 +893,38 @@ msgstr  = the translated value (empty in the .pot)
 ```
 
 The msgctxt is code-based where a code exists (so it survives UID regeneration and
-never orphans a translation in Weblate). The ontology/matrix-**generated** code-less
-families (resistance / field-gating / substance program-rule variables, rules and their
-actions) key on a **stable semantic key** mirroring the DE code scheme
-(`NEOIPC_BSI_PATHOGEN_1_SET_3GCR`, …; actions `<ruleKey>/<TYPE>[/<targetDEcode>]`), derived
+never orphans a translation in Weblate). The actions of the ontology/matrix-**generated**
+program rules (resistance / field-gating / substance), which carry no code, key on a
+**stable semantic key** `<ruleKey>/<TYPE>[/<targetDEcode>]` mirroring the DE code scheme
+(`NEOIPC_SURV_END_AB_SUBST_DAYS_VR/SHOWERROR/NEOIPC_SURVEILLANCE_END_AB_DAYS`), derived
 from the generator plans and independent of both the UID and the display name — so a
 generator reword or slot-add yields a *local* `.pot` diff. Any **other** code-less object
-(program stages / sections, validation rules, hand-authored rules — whose names are not
-unique) falls back to the object UID, so its msgctxt is not regeneration-stable and the
+(the action of a hand-authored rule, a validation rule) falls back to the object UID, so
+its msgctxt is not regeneration-stable and the
 English msgid carries the readable meaning. The two
 domain-authored option sets
 (`NEOIPC_PATHOGENS`, `NEOIPC_ANTIMICROBIAL_SUBSTANCES`) are excluded — their
 translations belong with the option generation from the canonical YAML /
 antibiotics CSV.
 
-DHIS2 marks `name` translatable on every object, so the **full** surface is large
-and mostly internal labels. Nothing is dropped; instead each string gets a Weblate
+**Program rules and program rule variables are not translated**
+(`$NeoIPCMetadataUntranslatedTypes`). Only administrators see their names and
+descriptions, in DHIS2's maintenance app, while the messages of a rule, which the person
+entering data sees, are its actions' `content` and are translated. A variable's name must
+stay as it is in any case: a rule's expression refers to it in English, but Capture and
+Tracker Capture look it up by its `displayName`, the translated name, and do not find it.
+A rule that needs the variable's value then has no effect, and one that asks whether the
+variable is empty (`!d2:hasValue`) always has: it hides its fields, and Tracker Capture
+clears what was entered in them. For the same reason, an action that assigns
+a value is left out: its `content` is the name of the variable it writes to. Putting a
+catalogue onto a package removes any translation that the package carries of these.
+
+DHIS2 marks `name` translatable on every object, so the surface is large even so, and
+much of it is internal labels. Each string gets a Weblate
 **priority** (`#, priority:NNN`) from `$NeoIPCMetadataTranslationPriorities`, so
 translators clear the user-facing strings first: form-entry labels (`200`) > option
 values / notifications (`150`) > user-facing titles (`100`, the default) > the internal
-remainder (program-rule / data-element names, `10`). Org units are not in the catalogue
+remainder (such as data-element names, `10`). Org units are not in the catalogue
 at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never reach it. Retune
 that table as needs change. The flag goes in the template and nowhere else: Weblate
 treats `po/metadata.pot` as this bilingual component's source translation, reads the
@@ -931,7 +943,7 @@ takes either `-Package` (a parsed package) or `-Path` (a raw export). The commit
 component must be regenerated from **`New-NeoIPCMetadataPackage`'s output**, because the
 `metadata/` directory is *not* a complete translation source on its own: the
 ontology/matrix-generated families (the per-slot pathogen / substance data elements and
-their rules / variables) and the antibiotic domain are deliberately absent from it (the
+the messages of their rules) and the antibiotic domain are deliberately absent from it (the
 generators and `po/antibiotics.*` own them). The assembler regenerates those families
 with their corrected names, so feeding its package is what carries the fixed strings into
 the `.pot`; a raw `-Path ./metadata.json` extract would instead capture the *stale deployed*

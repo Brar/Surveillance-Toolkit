@@ -160,6 +160,14 @@ def test_a_string_that_needs_editing_is_checked_too(check, tmp_path):
     assert result.code == 1, result.all
 
 
+def test_an_obsolete_entry_is_passed_over(check, tmp_path):
+    path = catalogue(tmp_path, "мʼяч")
+    with path.open("a", encoding="utf-8", newline="\n") as file:
+        file.write('\n#~ msgid "retired"\n#~ msgstr "м\'яч"\n')
+    result = check(path)
+    assert result.code == 0, result.all
+
+
 def test_every_plural_form_is_checked(check, tmp_path):
     path = tmp_path / "plural.po"
     path.write_text("\n".join([

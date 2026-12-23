@@ -105,11 +105,10 @@ source, even where it looks like a word.
   report string carries a positional `%s` any more; where an earlier translation still has one, put the
   name the English source uses in its place.
 
-**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and
-`#{NeoIPC HAP Virus detected}`. All three are identifiers; keep them verbatim, braces included. The last
-form is the one to watch, and it is common: the text inside those braces is an English phrase naming a
-field, not a phrase for the reader, so it looks translatable and is not. Translating it does not produce
-an awkward sentence — it stops the rule from finding the field at all.
+**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and `#{S7Dulo4dt8O}`, in the
+messages that DHIS2 sends. All three are identifiers, for which DHIS2 puts in a name, a date, or a value when
+it sends the message; keep them verbatim, braces included. The words inside `V{…}` look translatable and are
+not.
 
 **In the glossary** — nothing. Plain terms.
 
