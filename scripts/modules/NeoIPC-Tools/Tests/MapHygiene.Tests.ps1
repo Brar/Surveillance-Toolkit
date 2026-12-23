@@ -388,6 +388,12 @@ Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|ProgramId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|ConvertFrom-NeoIPCTrackerImportResponse|StatusCode|null
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramId|key
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramStageId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCEventSnapshot|ProgramId|key
+Private/RecordedOptionCodes.ps1|ConvertFrom-NeoIPCTrackerEventImportResponse|StatusCode|null
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|TrackedEntityTypeId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key

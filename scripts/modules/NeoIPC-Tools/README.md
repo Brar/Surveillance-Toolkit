@@ -773,7 +773,7 @@ records' `Count`.
 
 **What it reads.** The account must be a superuser (`ALL`): the run stops
 before any other read otherwise. The reads take the org-unit mode `ALL`, since
-DHIS2 2.40 to 2.42 read a `CLOSED` program's records under `ACCESSIBLE` only
+DHIS2 2.40 to 2.42 read a `CLOSED` program's events under `ACCESSIBLE` only
 within the account's data-capture org units, even for a superuser. They read
 every event of each stage that holds an option-set data element, and every
 patient with a `NEOIPC_CORE` record, in pages or by UID, so that no response

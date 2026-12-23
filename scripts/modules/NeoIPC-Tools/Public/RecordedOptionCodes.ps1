@@ -39,7 +39,7 @@ It writes nothing to the instance. Soft-deleted records are not read, and their 
 update a deleted event (E1082). A value is compared as a whole. Every read is checked against its request, since DHIS2
 ignores a request parameter it does not know and widens the read instead of refusing it.
 
-The reads take the org-unit mode ALL. With ACCESSIBLE, DHIS2 2.40 to 2.42 read a CLOSED program's records, such as
+The reads take the org-unit mode ALL. With ACCESSIBLE, DHIS2 2.40 to 2.42 read a CLOSED program's events, such as
 NEOIPC_CORE's, only within the account's data-capture org units, even for a superuser. From 2.41 a read of NEOIPC_CORE's
 records reaches only patients with a program-owner record for it, which DHIS2 writes with each enrolment; on 2.40 the
 patients are found through their enrolments, which need one too. From 2.41, a read of the patients outside the
