@@ -26,7 +26,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   gives the one count they share. The note names
   the denominator it speaks of, patient-days in the period or a device's
   days among them, so the pooled figures and their bases stay legible on a
-  printed page.
+  printed page. The surgery procedure-rates table gains this note in both
+  reports, where it printed none before: in the Partner Report it speaks of
+  the joined reference's pooled figures, as the table's reference columns
+  are what it pools. The note stands only where the stored dataset carries
+  the table's contributors entry, which the engine
+  writes, so a report rendered on an engine that carries the surgery table
+  without that entry prints the table without the note.
 - The Reference Report's introductory list prints the distribution across the
   departments of its patient records and of its patient-days as quartiles,
   beside the patients, admissions and patient-days already there. A line

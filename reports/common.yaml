@@ -577,6 +577,13 @@ contributors:
   inclusionDays: "at least 50 {units}"
   inclusionCount: "at least 5 {units}"
   # Translators:
+  # The surgery share's own inclusion rule. A department enters the share's
+  # quartiles on its patients in the period together with a procedure it
+  # performed, so the rule names both, not a bare count; the clause reads it
+  # after "those with". It takes no {units} placeholder.
+  inclusionSurgeryShare: >-
+    at least 5 patients and a surgical procedure in the period
+  # Translators:
   # The name of a row's denominator in the quartiles' inclusion rule. The
   # sentences that divide by patient-days name the period in their body.
   # A name stands in both shapes of the rule: in the shared-count sentence,
@@ -610,6 +617,11 @@ contributors:
   # The antibiotic table's second measure counts the patients given an
   # antibiotic.
   unitsPatientsGivenAntibiotic: "patients given an antibiotic"
+  # Translators:
+  # The surgery operations measure counts the patients operated on within the
+  # group its row names. The Quartiles sentence reads this name after
+  # "at least 5", in the rule the operations clause carries.
+  unitsPatientsOperatedInGroup: "patients operated on in the group"
   unitsExposedPatients: "exposed patients"
   # Translators:
   # As `pooledPatients`, but the table's rows differ in the departments
@@ -707,6 +719,11 @@ contributors:
   # Names the antibiotic table's measure of the patients receiving each
   # substance.
   measureReceiving: "the patients receiving a substance"
+  # Translators:
+  # Names the surgery table's second measure — the operations per patient
+  # operated on — in the shared Quartiles sentence, lowercased to read inside
+  # the sentence.
+  measureSurgeryOperations: "the operations per patient operated on"
   # Translators:
   # As `pooledPatients`, followed by one clause per measure of a table
   # pooling two, the clauses joined with a semicolon.
@@ -1548,13 +1565,6 @@ tbl-surgical-procedure-rates:
     operation unknown. A procedure none of whose codes a group takes, such as
     one holding only a malformed code, is left out of this table and of the SSI
     rate until its codes are corrected.
-  # Beneath the table: which departments enter each measure's quartiles.
-  # Translators: the count {departments} is the number of departments.
-  contributors_footnote: >-
-    Quartiles: for the share, the {departments} departments that
-    operated in the period with at least 5 patients; for the operations
-    per patient operated on, those with at least 5 patients operated on in
-    the group, at least 5 departments wherever quartiles show.
 tbl-validation-summary:
   tbl-cap: "Records Flagged by the Validation Rules"
   # Translators:

@@ -540,3 +540,75 @@ test_that("a printed row without an entry halts the render", {
       "no entry", class = UNSTATED)
   })
 })
+
+test_that("a measure that names its own rule takes that rule's own text", {
+  with_english_resources({
+    cS <- sR$contributors
+    # A table whose measure carries an inclusion rule that is neither the shared
+    # "days" nor the shared "count", but a key of its own in the contributors
+    # block (the surgery share's "at least 5 patients and a surgical procedure
+    # in the period"): the clause carries that rule, resolved from the resources
+    # by the name the wiring gives, not the generic "at least 5" count rule.
+    # The rule text is pinned as a literal here, independent of the resources,
+    # so the clause fails if the wiring's key resolves to anything but its own
+    # rule, rather than the expectation and the builder moving together.
+    contrib <- data.frame(
+      table = rep("surgery_rate_table", 2L),
+      abr = rep(NA_character_, 2L),
+      row = c("group_a", "group_b"),
+      n_departments = c(9L, 7L),
+      n_patients = c(247L, 198L),
+      stringsAsFactors = FALSE)
+    ids <- c("group_a", "group_b")
+    labs <- c("General surgery", "Orthopaedics")
+    rows_txt <- paste(
+      c(interpolate_translation(cS$clauseRow, row = labs[1],
+                                departments = "9", patients = "247"),
+        interpolate_translation(cS$clauseRow, row = labs[2],
+                                departments = "7", patients = "198")),
+      collapse = cS$separatorClauses)
+    measures <- list(list(
+      measure = "the operations per patient operated on",
+      rule = "inclusionSurgeryShare", counts = 3L))
+    # The one measure's clause, its rule carried as the literal the resources
+    # must hold, so an expectation composed from that literal and the builder's
+    # own key lookup agree only when the key stands for exactly this rule.
+    clause <- as.character(interpolate_translation(
+      cS$measureShared, measure = "the operations per patient operated on",
+      quartile_departments = "3",
+      inclusion_rule = "at least 5 patients and a surgical procedure in the period"))
+
+    expect_identical(
+      contributors_per_row_statement(contrib, "surgery_rate_table", sR,
+                                     row_ids = ids, row_labels = labs,
+                                     measures = measures),
+      interpolate_translation(cS$perRowMeasures, rows = rows_txt,
+                              clauses = clause))
+  })
+})
+
+test_that("the clause composer builds the surgery table's two measures from the wiring's keys", {
+  with_english_resources({
+    cS <- sR$contributors
+    # The whole-table surgery note passes contributors_measure_clauses() two
+    # measures: the share, a measure-less clause carrying its own rule by that
+    # key, and the operations, a named measure on the shared count branch with
+    # its patients-operated unit by key. Driving the composer with exactly these
+    # arguments pins the two strings the surgery chunk composes; the render proves
+    # the chunk passes them. A clause composed through the composer's own key
+    # lookup would move with the resources and prove nothing, so each clause is
+    # pinned to an independent literal.
+    measures <- list(
+      list(rule = "inclusionSurgeryShare", counts = 7L),
+      list(measure = cS$measureSurgeryOperations, rule = "count",
+           units = cS$unitsPatientsOperatedInGroup, counts = 6L))
+    clauses <- as.character(contributors_measure_clauses(measures, sR))
+    # The share's own rule, not the generic count; and the operations' rule
+    # filled with its group's patients-operated unit. A wrong rule key or a
+    # dropped measure name fails these literals.
+    expect_identical(
+      clauses,
+      c("7 departments, those with at least 5 patients and a surgical procedure in the period",
+        "for the operations per patient operated on, 6 departments, those with at least 5 patients operated on in the group"))
+  })
+})
