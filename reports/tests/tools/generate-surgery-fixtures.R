@@ -52,16 +52,32 @@
 #      empty.
 #   7. benchmark.with_operations_outliers — the reference dataset of six
 #      departments of eighteen infants, seventeen of them operated on and each
-#      group's procedures leaving five operated infants per group: every group
-#      shows its operations quartiles, the hernia and cardiac rows three
-#      distinct points — 2.5, 3.0 and 3.5 — and the wall and head-neck rows
-#      uniform 3.0. Its benchmark partner, the department dataset of two
-#      departments of eight infants, operates one infant per department on
+#      group's procedures leaving five operated infants per group: the overall
+#      row and four groups show their operations quartiles, the hernia and
+#      cardiac rows three distinct points — 2.5, 3.0 and 3.5 — and the wall and
+#      head-neck rows uniform 3.0. Its benchmark partner, the department dataset
+#      of two departments of eight infants, operates one infant per department on
 #      eight procedures of the hernia group — eight per patient operated on —
 #      and two on eight of the wall group — four — both above the third
 #      quartile, and one infant on one procedure of the head-neck and of the
 #      cardiac group each, one procedure per operated infant, below the first:
 #      both operations outlier notes render, each naming two groups.
+#   8. reference.operations_quartiles — the reference dataset of scenario 7,
+#      saved on its own so a render reads the reference edition, not a joined
+#      benchmark: its overall row and four groups show their operations
+#      quartiles, the same rows showing their share quartiles, so the surgery
+#      table's contributors' statement names both measures in one note. This is
+#      the scenario the contributors' two-clause render reads; nothing about it is
+#      shaped by hand, it is scenario 7's reference dataset as the pipeline
+#      returns it.
+#   9. reference.differing_measure_counts — a reference dataset of ten
+#      departments of twenty infants, department d operating on d of them
+#      (one to ten): the overall row shows both measures' quartiles, but its
+#      two entering-department counts differ, ten departments clearing the
+#      share's five-patient minimum while six clear the operations' five
+#      operated. The contributors' note then words the operations clause over a
+#      count the share clause does not share, so a wiring that read the share's
+#      count for the operations clause prints ten where the engine gives six.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -514,12 +530,71 @@ if (length(failed_checks) > 0L) {
                class = "reports_fixture_generation")
 }
 
+# The reference edition scenario 7 saves on its own as `operations_quartiles`,
+# checked the way the surgery render's contributors' gate reads it. Some row
+# shows share quartiles and some shows operations quartiles, and the two
+# department counts the gate takes both stand: the share count the first row that
+# carries it gives, and the operations count the overall row gives. This is the
+# one reference scenario whose note names both measures; scenarios 2 and 3 show
+# only the share's quartiles or none, so they carry a one-clause note or none.
+ref_ops_tbl <- ref_ops_ds$surgery_rate_table
+overall_row <- ref_ops_tbl$pro_cat == "overall"
+contributor_checks <- list(
+  ops_ref_share_shown = any(!is.na(ref_ops_tbl$q1_share)),
+  ops_ref_operations_shown = any(!is.na(ref_ops_tbl$q1_operations)),
+  ops_ref_share_count_present =
+    any(!is.na(ref_ops_tbl$quartile_departments_share)),
+  ops_ref_overall_operations_count_present =
+    any(overall_row & !is.na(ref_ops_tbl$quartile_departments_operations)),
+  ops_ref_overall_operations_count_positive =
+    any(overall_row & !is.na(ref_ops_tbl$quartile_departments_operations) &
+          ref_ops_tbl$quartile_departments_operations > 0))
+# Scenario 9: a reference whose overall row shows both measures' quartiles with
+# the two entering-department counts differing. A department enters the share's
+# quartiles on its patients in the period and the operations' on its patients
+# operated on (get_ref_surgery_rate_table); ten departments of twenty infants
+# all clear the share's five-patient minimum, but department d operated on d of
+# them, so only the six with d >= 5 enter the operations'. The operations clause's
+# count thus differs from the share's, which a scenario whose two counts coincide
+# cannot tell apart.
+cat("Calculating the differing-counts reference dataset\n")
+ref_differing_ds <- calculate_reference_data(
+  make_surgery_import(
+    dept_pats = rep(20L, 10L),
+    dept_operated = seq_len(10L),
+    dept_ops = seq_len(10L)),
+  use_cache = FALSE)
+# The scenario-9 state, as the contributors' gate reads it: the overall row
+# shows both measures' quartiles, and the two entering-department counts stand
+# different — the state a wrong-column read of the operations count overwrites.
+diff_tbl <- ref_differing_ds$surgery_rate_table
+diff_overall <- diff_tbl$pro_cat == "overall"
+contributor_checks <- c(contributor_checks, list(
+  diff_share_shown = any(!is.na(diff_tbl$q1_share)),
+  diff_operations_shown = any(!is.na(diff_tbl$q1_operations)),
+  diff_overall_share_count_present =
+    any(diff_overall & !is.na(diff_tbl$quartile_departments_share)),
+  diff_overall_operations_count_present =
+    any(diff_overall & !is.na(diff_tbl$quartile_departments_operations)),
+  diff_counts_differ = any(diff_overall &
+    !is.na(diff_tbl$quartile_departments_share) &
+    !is.na(diff_tbl$quartile_departments_operations) &
+    diff_tbl$quartile_departments_share != diff_tbl$quartile_departments_operations)))
+failed_checks <- names(contributor_checks)[!vapply(contributor_checks, isTRUE, logical(1))]
+if (length(failed_checks) > 0L) {
+  rlang::abort(paste0("fixture contributors checks failed: ",
+                     paste(failed_checks, collapse = ", "), "."),
+               class = "reports_fixture_generation")
+}
+
 fixtures <- list(
   department = list(
     operations_in_some_groups = own_ds),
   reference = list(
     mixed_quartiles = ref_mixed_ds,
-    no_quartiles = ref_none_ds),
+    no_quartiles = ref_none_ds,
+    operations_quartiles = ref_ops_ds,
+    differing_measure_counts = ref_differing_ds),
   benchmark = list(
     with_reference = bnch_with,
     without_reference = bnch_without,

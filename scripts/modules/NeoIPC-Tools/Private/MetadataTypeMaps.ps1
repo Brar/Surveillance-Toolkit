@@ -400,29 +400,45 @@ $script:NeoIPCMetadataTranslatableProperties = [ordered]@{
 
 # (type -> tokens) deliberately NOT carried as translatable, even though the type's translations[] may contain
 # them: a translations[] entry on one of these is dropped from the PO WITHOUT the usual "token the type map
-# does not carry" warning, because the drop is intentional, not drift. Only FORM_NAME on the three nameable
-# config types (programs / programStages / trackedEntityTypes): in the live export their base `formName` is
-# empty and their FORM_NAME translation merely duplicates the NAME translation. DHIS2's getDisplayFormName()
-# falls back to the NAME translation when the base formName is empty (BaseNameableObject.getFormNameFallback ->
-# getDisplayName), so the displayed form name is identical with or without the FORM_NAME entry — carrying it
-# would only add a PO string duplicating NAME. (dataElements / trackedEntityAttributes DO carry a non-empty
-# base formName, so FORM_NAME stays translatable there and is not listed here.)
+# does not carry" warning, because the drop is intentional, not drift. Two cases:
+#   1. FORM_NAME on the three nameable config types (programs / programStages / trackedEntityTypes): in the live
+#      export their base `formName` is empty and their FORM_NAME translation merely duplicates the NAME translation.
+#      DHIS2's getDisplayFormName() falls back to the NAME translation when the base formName is empty
+#      (BaseNameableObject.getFormNameFallback -> getDisplayName), so the displayed form name is identical with or
+#      without the FORM_NAME entry — carrying it would only add a PO string duplicating NAME. (dataElements /
+#      trackedEntityAttributes DO carry a non-empty base formName, so FORM_NAME stays translatable there and is not
+#      listed here.)
+#   2. DESCRIPTION on userRoles, which DHIS2 never shows translated: UserRole declares its description itself, without
+#      @Translatable, and inherits only the translatable name (BaseIdentifiableObject; read at 2.40.12, 2.41.11,
+#      2.42.7, and 2.43.3).
 $script:NeoIPCMetadataTranslationIgnoredTokens = @{
     programs           = @('FORM_NAME')
     programStages      = @('FORM_NAME')
     trackedEntityTypes = @('FORM_NAME')
+    userRoles          = @('DESCRIPTION')
 }
 
-# Per-string Weblate PRIORITY for the metadata PO. The converter exports the FULL @Translatable surface (DHIS2
-# marks `name` @Translatable on every object — BaseIdentifiableObject.getDisplayName — so nothing is dropped),
-# but the thousands of strings on metadata/common are dominated by internal labels no end-user sees (program-rule and
-# program-rule-variable names — #{var} expression identifiers — raw data-element / category / userRole names). So
+# Types whose texts are not translated at all, although DHIS2 marks them @Translatable. Only administrators see the
+# name and the description of a program rule and of a program rule variable, in DHIS2's maintenance app; the messages
+# a rule shows to the person entering data are the `content` of its ACTIONS, which stay translatable but for the
+# actions that assign a value (Test-NeoIPCMetadataVariableAssignment).
+#
+# A variable's name must not be translated in any case. Rule expressions refer to it by its English name (#{...}),
+# but Capture and Tracker Capture look the variable up by its displayName, which is the translated name, so that the
+# rule does not find it for a user whose database language has a translation (capture-app VariableService.ts,
+# tracker-capture-app d2-tracker/dhis2.angular.services.js). A rule that needs the variable's value then has no
+# effect, and one that asks whether the variable is empty (!d2:hasValue) always has: it hides its fields, and
+# Tracker Capture clears what was entered in them.
+$script:NeoIPCMetadataUntranslatedTypes = @('programRules', 'programRuleVariables')
+
+# Per-string Weblate PRIORITY for the metadata PO. The converter exports the @Translatable surface of every type but
+# those above (DHIS2 marks `name` @Translatable on every object — BaseIdentifiableObject.getDisplayName), and much of
+# it is internal labels no end-user sees (raw data-element / category / userRole names). So
 # every (type, TOKEN) listed below is ELEVATED to the given Weblate priority (higher = translated first); every
 # (type, TOKEN) NOT listed is DEPRIORITIZED to $NeoIPCMetadataLowTranslationPriority so translators clear the
-# user-facing strings first and the internal ones sink to the bottom of the queue (nothing is excluded — the
-# whole surface stays translatable). The bands: form-entry labels (200) > option values / notifications (150) >
-# user-facing titles + descriptions (100, the Weblate default — no flag emitted) > the unlisted internal remainder
-# (low). Retune as translation needs change.
+# user-facing strings first and the internal ones sink to the bottom of the queue. The bands: form-entry labels
+# (200) > option values / notifications (150) > user-facing titles + descriptions (100, the Weblate default — no
+# flag emitted) > the unlisted internal remainder (low). Retune as translation needs change.
 $script:NeoIPCMetadataLowTranslationPriority = 10
 $script:NeoIPCMetadataTranslationPriorities = [ordered]@{
     dataElements                 = [ordered]@{ FORM_NAME = 200 }                                                   # data-entry field labels

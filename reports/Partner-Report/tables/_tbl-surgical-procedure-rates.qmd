@@ -166,6 +166,26 @@ if (has_data) {
       q3_ref_operations = "q3_operations_ref")
     tbl_data <- tbl_data |>
       dplyr::rename(!!!rename_ref[rename_ref %in% names(tbl_data)])
+
+    # The departments behind the reference's quartiles, read before the
+    # column order drops them. The engine stores the share's count the same
+    # in every row — a department enters the share's quartiles on its
+    # patients in the period — and cell withholding blanks it with any row
+    # it blanks, so the first row that carries it speaks. The operations'
+    # counts are one per row, read in the order the table prints. The engine
+    # co-writes each count with its measure's quartiles, never one without
+    # the other (neoipcr pull request 74, squash dce4e0b); the gate above
+    # already requires the reference side's share quartiles, which a side
+    # stored before that shape does not carry; and the benchmark join keeps a
+    # withheld reference row figureless, its counts blanked with it
+    # (neoipcr R/calc-api.R:1770-1781, at the pinned commit). So a reference
+    # standing here carries both count columns, and neither needs a presence
+    # check of its own.
+    ref_share_counts <- surgery_data$quartile_departments_share_ref
+    ref_quartile_departments_share <-
+      ref_share_counts[!is.na(ref_share_counts)][1]
+    ref_quartile_departments_operations <-
+      surgery_data$quartile_departments_operations_ref
   }
 
   cols_to_drop <- character(0)
@@ -625,6 +645,36 @@ if (has_data) {
         if (reference_records_range_bound(benchmark_data, "ref"))
           sR$reference_lacking_table_note else
           sR$reference_lacking_dataset_note)
+
+  # The contributors' statement of the joined reference, worded as the
+  # Reference Report words the same entry under its own surgery table: the
+  # pooled sentence from the benchmark's stored entry, then the two
+  # measures' clauses over the departments entering the quartiles the
+  # reference columns print. A measure whose quartiles show nowhere
+  # contributes no clause, as its gate reads the printed cells; a row whose
+  # figures stand withheld names no count in the operations clause, as cell
+  # withholding blanks its entering count with the row. A department-only
+  # table prints no pooled reference figure to speak of, and a benchmark
+  # stored without the entry prints no note.
+  if (has_reference) {
+    share_shown <- any(!is.na(tbl_data$q1))
+    operations_shown <- any(!is.na(tbl_data$q1_ref_operations))
+    contrib <- contributors_note(
+      benchmark_data, "surgery_rate_table", sR,
+      measures = list(
+        list(rule = "inclusionSurgeryShare",
+             counts = if (share_shown)
+               ref_quartile_departments_share else NA_real_),
+        list(measure = sR$contributors$measureSurgeryOperations,
+             rule = "count",
+             units = sR$contributors$unitsPatientsOperatedInGroup,
+             labels = tbl_data$pro_cat,
+             counts = if (operations_shown)
+               ref_quartile_departments_operations
+             else rep(NA_real_, nrow(tbl_data)))))
+    if (length(contrib))
+      tbl <- tbl |> gt::tab_source_note(source_note = contrib)
+  }
 
   tbl
 } else if (older_stored) {
