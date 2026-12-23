@@ -296,7 +296,7 @@ msgid "Cefodizime"
 msgstr "Cefodizim"
 
 msgid "Cefetamet-pivoxil"
-msgstr "Cefetamet-Pivoxil"
+msgstr "Cefetametpivoxil"
 
 msgid "Cefpiramide"
 msgstr "Cefpiramid"
@@ -305,7 +305,7 @@ msgid "Cefoperazone"
 msgstr "Cefoperazon"
 
 msgid "Cefpodoxime-proxetil"
-msgstr "Cefpodoxim-Proxetil"
+msgstr "Cefpodoximproxetil"
 
 msgid "Ceftibuten"
 msgstr "Ceftibuten"
@@ -314,13 +314,13 @@ msgid "Cefdinir"
 msgstr "Cefdinir"
 
 msgid "Cefditoren-pivoxil"
-msgstr "Cefditoren-Pivoxil"
+msgstr "Cefditorenpivoxil"
 
 msgid "Cefcapene-pivoxil"
-msgstr "Cefcapen-Pivoxil"
+msgstr "Cefcapenpivoxil"
 
 msgid "Cefteram-pivoxil"
-msgstr "Cefteram-Pivoxil"
+msgstr "Cefterampivoxil"
 
 msgid "Ceftazidime/Avibactam"
 msgstr "Ceftazidim/Avibactam"
@@ -368,10 +368,10 @@ msgid "Imipenem/Cilastatin/Relebactam"
 msgstr "Imipenem/Cilastatin/Relebactam"
 
 msgid "Ceftobiprole-medocaril"
-msgstr "Ceftobiprol-Medocaril"
+msgstr "Ceftobiprolmedocaril"
 
 msgid "Ceftaroline-fosamil"
-msgstr "Ceftarolin-Fosamil"
+msgstr "Ceftarolinfosamil"
 
 msgid "Faropenem"
 msgstr "Faropenem"
@@ -848,7 +848,7 @@ msgid "Other quinolones"
 msgstr "Andere Chinolone"
 
 msgid "Glycopeptide antibacterials"
-msgstr "Glykopeptid-Antibiotika"
+msgstr "Antibakterielle Glykopeptide"
 
 msgid "Glycopeptides"
 msgstr "Glykopeptide"
@@ -857,7 +857,7 @@ msgid "Polymyxins"
 msgstr "Polymyxine"
 
 msgid "Steroid antibacterials"
-msgstr "Steroid-Antibiotika"
+msgstr "Steroidale antibakterielle Mittel"
 
 msgid "Imidazole derivatives"
 msgstr "Imidazolderivate"
@@ -869,7 +869,7 @@ msgid "Nitrofuran derivatives"
 msgstr "Nitrofuranderivate"
 
 msgid "Other antibacterials"
-msgstr "Andere Antibiotika"
+msgstr "Andere antibakterielle Mittel"
 
 msgid "Other"
 msgstr "Andere"

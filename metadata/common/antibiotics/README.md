@@ -110,9 +110,10 @@ disclaimer that WHO asks of a translation of its classification, whose citation 
 
 ### The German Names
 
-The substances have their German International Nonproprietary Names. The names of the ATC groups are ordinary German
-class names in NeoIPC's own wording: the official German ATC index has names of its own, but forbids reprinting any part
-of it without permission. The AWaRe categories keep their English names, Access, Watch, and Reserve.
+The substances have their German International Nonproprietary Names, an ester's in one word, and combinations take a
+solidus as in the English list. The names of the ATC groups are chosen by NeoIPC and not taken from the official German
+ATC index, which forbids reprinting any part of it without permission. Where a class has only one usual German name, such
+as "Carbapeneme", the two are the same. The AWaRe categories keep their English names, Access, Watch, and Reserve.
 
 ### The Ukrainian Names and Their Sources
 
