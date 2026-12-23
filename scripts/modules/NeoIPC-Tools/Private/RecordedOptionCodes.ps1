@@ -42,8 +42,11 @@ $script:NeoIPCEventUpdateFields = @('event', 'program', 'programStage', 'enrollm
     'scheduledAt', 'createdAtClient', 'updatedAtClient', 'attributeOptionCombo', 'geometry')
 
 # What an update reads of an event, before the update to build it and after it to check what DHIS2 stored: the echoed
-# fields, the event's other stored fields an update must leave as they are, and every data value with the fields
-# DHIS2 stores for it. The event's updatedAt and updatedBy are not read, since every update changes them.
+# fields, the event's other stored fields an update must leave as they are, and every data value. The event's updatedAt
+# and updatedBy are not read, since every update changes them. Nor are the users DHIS2 stores as the creator of the
+# event (createdBy) and as the creator and last editor of each value (createdBy and updatedBy), which an update leaves
+# as they are by the source of 2.40.12 (EventTrackerConverterService.from, EventPersister.handleDataValues), so the
+# comparison does not cover them.
 # 2.40.12's list read of events leaves createdAtClient and updatedAtClient out (dxf2 JdbcEventStore.getEvents sets
 # neither), while its read of one event fills them (dxf2 AbstractEventService.getEvent:582-585), so an event is read
 # one by one.
@@ -330,10 +333,14 @@ function Get-NeoIPCCompleteEventList {
 }
 
 function Get-NeoIPCCompleteTrackedEntityList {
-    # Every tracked entity that is not deleted and whose NEOIPC_CORE record has a program owner, in every org unit, with
-    # -Fields (trackedEntity is always read), each once, together with the ones -TrackedEntityId names, such as the
-    # patients of the events Get-NeoIPCCompleteEventList read, which proves the inventory against the events. In two
-    # steps:
+    # Every tracked entity that is not deleted and has an enrolment in NEOIPC_CORE that is not deleted and has a program
+    # owner, in every org unit, with -Fields (trackedEntity is always read), each once, together with the ones
+    # -TrackedEntityId names, such as the patients of the events Get-NeoIPCCompleteEventList read. A patient whose only
+    # such enrolment was deleted is not read, although DHIS2 keeps the patient; and of an attribute that belongs to no
+    # tracked-entity type and no program, DHIS2 returns no value (2.40.12 TrackedEntityInstanceAggregate and 2.41.11
+    # TrackedEntityAggregate, filterAttributes). Where the inventory lacks a tracked entity that -TrackedEntityId names,
+    # a warning gives their number, or, with -StopOnGap, an error ends the read, since one that it lacks and that has no
+    # event stays unread. In two steps:
     #   1. an inventory of their UIDs, read in pages of -InventoryPageSize: on 2.41 and later the tracked entities of
     #      NEOIPC_CORE, ordered by their primary key unless told otherwise (DEFAULT_ORDER 'trackedentityid desc'); on
     #      2.40 the patients of NEOIPC_CORE's enrolments, ordered by the enrolment's UID, since its default order is none
@@ -365,6 +372,7 @@ function Get-NeoIPCCompleteTrackedEntityList {
         [Parameter(Mandatory)][string]$ProgramId,
         [AllowEmptyCollection()][string[]]$Fields = @('attributes[attribute,value]'),
         [AllowEmptyCollection()][string[]]$TrackedEntityId = @(),
+        [switch]$StopOnGap,
         [ValidateRange(1, 50000)][int]$InventoryPageSize = 5000,
         [ValidateRange(1, 100)][int]$ChunkSize = 100
     )
@@ -401,7 +409,15 @@ function Get-NeoIPCCompleteTrackedEntityList {
             $ids.Add([string]$te['trackedEntity'])
         }
     }
-    $ids.AddRange([string[]]@($TrackedEntityId))
+    $inventoried = [System.Collections.Generic.HashSet[string]]::new([string[]]$ids.ToArray(), $ordinal)
+    $missed = @(foreach ($id in (Get-NeoIPCDistinctValue -Value $TrackedEntityId)) { if (-not $inventoried.Contains($id)) { $id } })
+    if ($missed.Count -gt 0) {
+        $gap = "DHIS2's list of NEOIPC_CORE's patients lacks $($missed.Count) $(if ($missed.Count -eq 1) { 'patient' } else { 'patients' }) of the events read ($($missed[0])$(if ($missed.Count -gt 1) { ', ...' }))"
+        $unseen = 'The list has a gap, then, and a patient missing from it who has no event is not read, and is named nowhere.'
+        if ($StopOnGap) { throw (New-NeoIPCTrackerReadError -ErrorId 'Incomplete' -Category InvalidResult -TargetObject $missed -Message "$gap. $unseen") }
+        Write-Warning "$gap, which are read all the same. $unseen"
+    }
+    $ids.AddRange([string[]]$missed)
     $wanted = Get-NeoIPCDistinctValue -Value $ids
     foreach ($id in $wanted) { if (-not (Test-NeoIPCMetadataUid -Id $id)) { throw "'$id' is no DHIS2 UID, so no tracked entity can be read by it." } }
 
@@ -441,14 +457,16 @@ function Measure-NeoIPCRecordedOptionValue {
     # entity's as the element's Source says), so that a caller can count the records holding a value under any element
     # once. Values compare exactly, or ignoring case with -IgnoreCase, a row then showing the spelling met first. An
     # empty value is no recorded value. An event's values are its dataValues, a tracked entity's its attributes, the
-    # first value of an attribute counting. Rows come in the order first met.
+    # first value of an attribute counting. Rows come in the order first met. With -EveryElement, the values under every
+    # other data element and attribute count as well, each such element with its Source and Id and no Code.
     [CmdletBinding()]
     [OutputType([pscustomobject[]])]
     param(
         [Parameter(Mandatory)][pscustomobject]$Scope,
         [AllowEmptyCollection()][object[]]$EventRecord = @(),
         [AllowEmptyCollection()][object[]]$TrackedEntityRecord = @(),
-        [switch]$IgnoreCase
+        [switch]$IgnoreCase,
+        [switch]$EveryElement
     )
     $valueComparer = if ($IgnoreCase) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
     $byElement = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
@@ -465,6 +483,11 @@ function Measure-NeoIPCRecordedOptionValue {
         $values[$Value].Count++
         $null = $values[$Value].Records.Add($Record)
     }
+    $elementOf = {
+        param([string]$Source, $Listed, [string]$Id)
+        if ($Listed.ContainsKey($Id)) { $Listed[$Id] }
+        elseif ($EveryElement) { [pscustomobject]@{ Source = $Source; Id = $Id; Code = $null } }
+    }
     foreach ($e in $EventRecord) {
         if ($e -isnot [System.Collections.IDictionary]) { continue }
         $held = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
@@ -472,8 +495,9 @@ function Measure-NeoIPCRecordedOptionValue {
             if ($dv -isnot [System.Collections.IDictionary]) { continue }
             $id = [string]$dv['dataElement']
             $value = [string]$dv['value']
-            if ([string]::IsNullOrEmpty($value) -or -not $Scope.DataElements.ContainsKey($id) -or -not $held.Add($id)) { continue }
-            & $tally $Scope.DataElements[$id] $value ([string]$e['event'])
+            $element = & $elementOf 'Event' $Scope.DataElements $id
+            if ([string]::IsNullOrEmpty($value) -or $null -eq $element -or -not $held.Add($id)) { continue }
+            & $tally $element $value ([string]$e['event'])
         }
     }
     foreach ($te in $TrackedEntityRecord) {
@@ -483,8 +507,9 @@ function Measure-NeoIPCRecordedOptionValue {
             if ($av -isnot [System.Collections.IDictionary]) { continue }
             $id = [string]$av['attribute']
             $value = [string]$av['value']
-            if ([string]::IsNullOrEmpty($value) -or -not $Scope.Attributes.ContainsKey($id) -or -not $held.Add($id)) { continue }
-            & $tally $Scope.Attributes[$id] $value ([string]$te['trackedEntity'])
+            $element = & $elementOf 'Attribute' $Scope.Attributes $id
+            if ([string]::IsNullOrEmpty($value) -or $null -eq $element -or -not $held.Add($id)) { continue }
+            & $tally $element $value ([string]$te['trackedEntity'])
         }
     }
     , $rows.ToArray()

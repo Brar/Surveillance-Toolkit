@@ -21,10 +21,11 @@ Every earlier package lacks one of the three; production deploys exactly one pac
    inner join, so it would drop the unknown codes from its detection counts silently. Check it in the deployed image:
    the `infectious_agents` element of `neoipcr_supported_versions()` names the list release the bundled
    classification is built from, and must read `0.2.0-alpha`.
-2. The migration runs on a DHIS2 release the deployment is verified on — the releases its behaviour was observed on
-   are listed in [metadata-deployment.md](metadata-deployment.md) — and it **precedes any upgrade to a line the
-   deployed metadata fails on**. The canonical package replaces the rules that fail there, so migrating first ends
-   the exposure.
+2. The migration runs **on DHIS2 2.40.12 or a later patch of 2.40**, and the instance stays on that line until step 5 is
+   finished, for two reasons. The rewrite of step 5 works on no other line: DHIS2 2.41.10, 2.42.6, 2.43.1, and the later
+   releases of their lines refuse it, and the deployment, which they do take, has renamed the codes by then. And the
+   deployed metadata fails on the later lines, where the canonical package replaces the rules that fail, so migrating
+   first ends the exposure.
 3. The migration completes **before the data cut-off of the reports that read the recorded antimicrobials**, so
    their antibiotic tables read the canonical codes; such a table drops a recorded value whose code matches no
    option.
@@ -52,6 +53,18 @@ It returns one record per element and distinct value that resolves to no current
 recorded value equal to a counted code, resolving or not; its summary on the host gives the records holding each
 counted code; and it ends with the error `NeoIPCUnresolvedOptionValueFound` when any value resolves to nothing.
 
+It covers the values recorded under the option-set data elements of `NEOIPC_CORE`'s stages and the option-set attributes
+of the program. Four kinds of values stay out of it, and out of step 5:
+
+1. those of soft-deleted records, which DHIS2 refuses to update;
+2. those of a patient whose every enrolment was deleted;
+3. those under an attribute that belongs to no tracked-entity type and no program, which DHIS2 does not return;
+4. those under a data element that has left its stage or lost its option set, which step 6.5 checks once more for the
+   five options it deletes.
+
+A warning that DHIS2's list of the patients lacks patients of the events read means that a patient without an event may
+be missing from the audit as well: find out why before going on.
+
 A value can carry a code of list 1 only if it was entered before the deployment renames its option's code; it
 resolves until then, and step 5 rewrites it. A value can carry an option of list 2 only if it was entered while a set
 listed the option, which no committed export records, and the anti-join fails on it: **list 2 stops the migration**
@@ -71,19 +84,53 @@ a rehearsal on a restore of that backup, on the same DHIS2 version, with the sam
 rehearsal exercises the whole window, including the corrections of step 3, the data fix of step 5, and their
 assertions.
 
-## Step 3 — Apply the recorded corrections
+## Step 3 — Close the forms, and apply the recorded corrections
+
+**Close the forms first**: from now until step 6.7, the front proxy answers everyone but the operator with a maintenance
+page. Check it from another computer, where neither the sign-in page nor `api/ping` may appear. An announcement alone
+does not close them, and the window depends on it twice: an entry made while step 5 writes can be set back unseen, and a
+form opened between steps 4 and 5 can erase recorded values (step 5).
 
 Once the forms are closed for the window and before anything else in it, take a fresh verified backup of the live
 database as [metadata-deployment.md §6](metadata-deployment.md#6-deploying-to-production) item 1 defines it: step 2's
 backup predates the rehearsal and the entry that ran until the forms closed, so it is no recovery point for the
 window, and every correction below must have its original behind a backup. Then, the rehearsal of step 2 behind it
-and before the deployment of step 4, correct or remove every value step 1 recorded a decision for. Then re-run the
-audit of step 1, the same `Find-NeoIPCUnresolvedOptionValue` call with the same codes to count. It must find no
-unresolved value, and must record the values carrying the codes of list 1 with their
-counts — entry ran until the forms closed and those codes stay recordable until the deployment renames them, so the
-counts may have grown since step 1, and step 5 rewrites every value that then still carries an old code. A value
-whose decision is not recorded yet stops the deployment, to be corrected or removed on a recorded decision like any
-other.
+and before the deployment of step 4, correct or remove every value step 1 recorded a decision for.
+
+A value in a substance slot whose decision is another code of the set, such as `Doxycilin` recorded where the set
+carries doxycycline as `J01AA02`, is corrected with the command of step 5, which works before the deployment as well,
+since no option of the set carries the old code and one carries the new. It changes every value that holds the old code
+in the data elements named, so it is no way to correct some of them:
+
+```powershell
+$slots = 1..9 | ForEach-Object { 'NEOIPC_SURVEILLANCE_END_AB_SUBST_{0:d2}' -f $_ }
+$map = @{ 'Doxycilin' = 'J01AA02' }
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -DataElementCode $slots -WhatIf
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -DataElementCode $slots
+```
+
+No command removes a value, corrects some of the values that hold a code, or changes a patient's attribute. Each of
+these is made by hand in Tracker Capture by a superuser, one record at a time. **In a substance slot this can erase
+other recorded values**, by Tracker Capture's source:
+
+1. a code that no option of the set carries appears as an empty field;
+2. the program rules hide every slot after an empty one, and Tracker Capture blanks a hidden field that holds a value,
+   and saves that, as soon as the rules run, which they do when a form opens for entry.
+
+So a value to remove, or to correct by hand, first gets a current code of the set with the command above, before its
+form is opened. Then no slot is emptied while a filled one follows it: it is overwritten, substance and days, with the
+last filled slot, which is emptied afterwards. To replace a substance, the new one is picked without emptying the field
+first.
+
+The form of a completed event, and every form of a completed enrolment, is locked. Reopen the enrolment first where it
+is completed, then the event, and complete both again afterwards, which stores a new completion date and user. The
+rehearsal makes the same corrections in the same way, so that their number and duration are known before the window.
+
+Then re-run the audit of step 1, the same `Find-NeoIPCUnresolvedOptionValue` call with the same codes to count. It must
+find no unresolved value, and must record the values carrying the codes of list 1 with their counts — entry ran until
+the forms closed and those codes stay recordable until the deployment renames them, so the counts may have grown since
+step 1, and step 5 rewrites every value that then still carries an old code. A value whose decision is not recorded yet
+stops the deployment, to be corrected or removed on a recorded decision like any other.
 
 ## Step 4 — Deploy, with the delete-list
 
@@ -113,6 +160,12 @@ In the maintenance window, the dry run's plan, hazards and live-only objects dec
    list — and record, option by option, how a reopened form will read under them.
 4. **`OptionCodeChange` hazards** are the four antibiotic codes of step 1; the deployment proceeds knowing step 5's
    data fix follows in the same window, before forms reopen for entry against the renamed options.
+   **`OptionSetMembership` hazards** are expected for two sets, and each line says only that the set gains options
+   before existing ones: `NEOIPC_ANTIMICROBIAL_SUBSTANCES`, ordered by name, gains two, Fosfomycin (oral) and
+   Minocycline (oral), and `NEOIPC_PATHOGENS` gains the list's new infectious agents, 184 against the metadata deployed
+   in July 2026. An option added there moves the later ones down in the list users pick from and changes no recorded
+   value. A line that says a set **loses** options, or gives some to another set, is not expected: stop, since the
+   values recorded with them would resolve to nothing.
 5. **The ATC option-group renames and the AWaRe description rewrites carry no hazard line**: the hazard table knows
    renames of *options*, not of option *groups* or group *sets*, so the groups whose names the 2026 ATC/DDD index now
    supplies (`J04AB` "Antibiotics", `P01AB` "Nitroimidazole derivatives") and the three AWaRe groups and the
@@ -150,8 +203,14 @@ In the maintenance window, the dry run's plan, hazards and live-only objects dec
 Run as a DHIS2 data fix through the tracker API, separate from the metadata deployment, **after** the metadata write
 — the deployment creates none of the four options but renames the codes of the existing ones on their deployed UIDs,
 so the new codes exist only once that write is done — and before the maintenance window closes.
-For every event value under the substance family — `NEOIPC_SURVEILLANCE_END_AB_SUBST_nn` for each of the nine
-substance slots `01` to `09` — still carrying an old code, update it to its new code:
+
+**Until the rewrite is finished, nobody opens a Surveillance-End form in Tracker Capture, the operator included.** The
+deployment has taken the old codes out of the set, so a slot that holds one appears empty, and opening the form of an
+event that is not completed, or reopening one that is, erases the substance and days of the slot after it, and of
+further slots with every further run of the rules (step 3).
+
+For every value of an event that is not deleted under the substance family — `NEOIPC_SURVEILLANCE_END_AB_SUBST_nn` for
+each of the nine substance slots `01` to `09` — still carrying an old code, update it to its new code:
 
 - `J01AA08` → `J01AA08_P` (Minocycline, parenteral);
 - `J01XX01` → `J01XX01_P` (Fosfomycin): the recorded fosfomycin values are parenteral, so they move to `J01XX01_P`,
@@ -166,6 +225,7 @@ reads every event it writes back:
 $slots = 1..9 | ForEach-Object { 'NEOIPC_SURVEILLANCE_END_AB_SUBST_{0:d2}' -f $_ }
 $map = @{ 'J01AA08' = 'J01AA08_P'; 'J01XX01' = 'J01XX01_P'; 'Cefoselis' = 'tmp_002'; 'Micronomicin' = 'tmp_001' }
 Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -DataElementCode $slots -WhatIf
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname $hostname -CodeMap $map -DataElementCode $slots
 ```
 
 It refuses to run while an old code is still a current option code of a slot's option set or a new code is not one
@@ -185,18 +245,32 @@ import request (`POST api/tracker`), so before any validation or write, naming e
 `VISITED`, which DHIS2 would store as `ACTIVE`, and one that is not completed but holds a completion date or user, both
 of which DHIS2 would clear.
 
+**An event that stops the call is settled in step 3**, while its code is still one of the set's and its form can be
+opened: the rehearsal's step 5 names these events, and each needs a recorded decision before the window. One that stops
+the call only in the window, entered since the rehearsal, cannot be corrected in its form any more. Unless its cause
+goes away without opening it, go back to the backup, as the end of this step says.
+
 Directly before each write request the call reads that request's events again and stops, writing nothing of it, when
 anything read before has changed; an edit in the moment between that read and the write is still set back, which the
 read-back after the write cannot see, so the call runs only while the forms are closed. A stop after a write names how
-many values were rewritten and what it found, which needs a look by hand; a later run of the same command reads afresh
-and rewrites the rest. Each rewritten event also sets its patient's (tracked entity's) `lastUpdated` and `lastUpdatedBy` to the run's time and account, as
-2.40.12 does for the patient of every event it updates, and DHIS2's change log of tracker data, which 2.40.12 keeps by
-default, records each changed value with the run's account.
+many values were rewritten and read back, and a later run of the same command reads afresh and rewrites the rest. Before
+that run, look by hand at what the stop names, since no later run checks or undoes it: what a read-back found changed
+beside the codes, a warning of DHIS2's, or, where DHIS2 wrote or may have written a request's events and they could not
+be read back, every event of that request. Look at them through the API (`api/tracker/events/<UID>`), not in their
+forms.
+
+Each rewritten event also sets its patient's (tracked entity's) `lastUpdated` and `lastUpdatedBy` to the run's time and
+account, as 2.40.12 does for the patient of every event it updates, and DHIS2's change log of tracker data, which
+2.40.12 keeps by default, records each changed value with the run's account.
 
 The rewrite is not optional and cannot be deferred past the window: neoipcr and the reports join recorded codes to
 options with an inner join, so a value under an old code drops out of every antibiotic table **without a warning**,
-under-counting antibiotic exposure at every level. Finish with the anti-join of step 1
-(`Find-NeoIPCUnresolvedOptionValue`), at zero unresolved.
+under-counting antibiotic exposure at every level; and the next user who opens such an event erases values with it.
+Finish with the anti-join of step 1 (`Find-NeoIPCUnresolvedOptionValue`), at zero unresolved.
+
+**Going back.** The forms open again only with that audit at zero. When the window ends before it is, restore the backup
+of step 3 and open the forms on the state before the migration. Nothing is lost by it, since nobody has entered anything
+in between, and the migration gets a new window once the cause is settled.
 
 ## Step 6 — Verify and reopen
 
@@ -263,13 +337,16 @@ under-counting antibiotic exposure at every level. Finish with the anti-join of 
    Before any delete it refuses, naming each, a code that is the code of no option or of more than one, and an option
    that an option set, an option group, or a program rule action names or whose code a recorded value carries,
    compared ignoring case, so it checks the precondition again; then it asks once, deletes the options one by one,
-   and reads each back as gone.
+   and reads each back as gone. It checks every recorded value, also those the audit leaves out for their data element.
+   An option it refuses on such a value stays, which does no harm: note why, and run the call with the other codes.
 6. **After item 5, read a fresh production export against the released package** in the sense the deployment uses
    to prove its result — the properties and nested fields the type maps describe, under the normalizations of
    [metadata-deployment.md §2.10](metadata-deployment.md#210-what-reads-back-differently), not literal equality —
    and read the still-generated families against what the generators build for the list. Instance-owned state is
    not in the package and is no difference against it: properties the deployment preserved across writes, and the
    objects retained under step 4.2, are confirmed one by one against the dry run, before the forms reopen for entry.
+7. **Open the forms again**, once items 1 to 6 are done: take the maintenance page away, and check from another computer
+   that a user without administrative rights signs in and opens a form.
 
 ## Step 7 — Later deployments
 

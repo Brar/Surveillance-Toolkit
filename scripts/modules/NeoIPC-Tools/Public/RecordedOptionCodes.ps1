@@ -22,9 +22,10 @@ A run:
   3. reads NEOIPC_CORE by its code, with its stages' data elements and its attributes that have an option set, and the
      current options of each set;
   4. reads every event of each stage that holds such a data element, and every patient with a NEOIPC_CORE record, in
-     every org unit, in pages, so that no response holds the whole instance; proves each read complete against an
-     inventory of the records' UIDs, reading any inventoried record a page missed by its UID, and the patients'
-     inventory against the patients of the events read; and stops when a record cannot be read again, DHIS2 returns a
+     every org unit, in pages, so that no response holds the whole instance; checks each read against an inventory of
+     the records' UIDs, reading any inventoried record a page missed by its UID; reads the patients of the events read
+     as well, and warns, with their number, when the patients' inventory lacks any of them, since a patient it lacks
+     who has no event would stay unread; and stops when a record cannot be read again, DHIS2 returns a
      record the read did not ask for, or a record lacks the list of its values (an event's dataValues, a patient's
      attributes) or, being an event or an enrolment, its patient, all of which DHIS2 writes for every such record;
   5. returns the records that .OUTPUTS describes, writes a summary to the host (the records read, the values checked,
@@ -36,8 +37,9 @@ A run:
      Count.
 
 It writes nothing to the instance. Soft-deleted records are not read, and their values are left out: DHIS2 refuses to
-update a deleted event (E1082). A value is compared as a whole. Every read is checked against its request, since DHIS2
-ignores a request parameter it does not know and widens the read instead of refusing it.
+update a deleted event (E1082). Nor is a patient whose every NEOIPC_CORE enrolment was deleted, although DHIS2 keeps the
+patient and the patient's attributes. A value is compared as a whole. Every read is checked against its request, since
+DHIS2 ignores a request parameter it does not know and widens the read instead of refusing it.
 
 The reads take the org-unit mode ALL. With ACCESSIBLE, DHIS2 2.40 to 2.42 read a CLOSED program's events, such as
 NEOIPC_CORE's, only within the account's data-capture org units, even for a superuser. From 2.41 a read of NEOIPC_CORE's
@@ -219,7 +221,9 @@ Rewrite option codes recorded in a DHIS2 instance's NeoIPC Surveillance events f
 Run after a deployment that changed the codes of options in place, on the data elements whose recorded values still
 carry the old codes: every value of one of the data elements given, in every non-deleted NEOIPC_CORE event, that
 equals an old code of -CodeMap, compared exactly, is set to its new code. A value that matches an old code only
-ignoring case is left as it is; Find-NeoIPCUnresolvedOptionValue reports it.
+ignoring case is left as it is; Find-NeoIPCUnresolvedOptionValue reports it. It corrects a recorded code that no option
+of the set carries, such as that of an option its set has dropped, in the same way and at any time. It changes no
+patient's attribute, and removes no value.
 
 A run:
 
@@ -233,7 +237,9 @@ A run:
      since the deployment has then not changed it yet and the rewrite would come too early;
   5. reads every event of the stages that hold the data elements, in every org unit, completely, as
      Find-NeoIPCUnresolvedOptionValue reads them, then each event that holds an old code once more by itself, with
-     every field DHIS2 stores for it; plans one change per value to rewrite; stops before any import request (POST
+     every field DHIS2 stores for it but the times and users that every update sets and the users it holds as the
+     creator of the event and as the creator and last editor of each value (createdBy, updatedBy), which an update
+     leaves as they are by DHIS2's source; plans one change per value to rewrite; stops before any import request (POST
      api/tracker), naming each event and what DHIS2 would change, when an event to rewrite is stored as VISITED,
      which DHIS2 turns into ACTIVE on any update, or is not completed but holds a completion date (completedAt) or
      user (completedBy), both of which DHIS2 clears on any update of an event that is not completed; and returns
@@ -274,8 +280,12 @@ log of tracker data, which 2.40.12 keeps by default, records each changed value 
 
 A run stops at the first request that fails, naming how many values were rewritten and read back before it. A later
 run reads the instance afresh and rewrites only the values that still carry an old code, so a stopped run is completed
-by running it again; a stop after a write whose read-back differs, or whose report carries a warning, names what it
-found, which a later run does not undo.
+by running it again. Two stops need a look by hand first, since a later run neither checks nor undoes what they name:
+
+  a. a write whose read-back differs, or whose report carries a warning, names what it found;
+  b. a write that DHIS2 made, or may have made, without a read-back (no answer to the request or to a read of its
+     events, a report that does not list exactly the events sent, or an error that carries no error report, which DHIS2
+     can also give after its commit) names every event of the request.
 
 Run it while no one enters data. Directly before each request the call reads its events again and stops, writing
 nothing of that request, when anything read in step 5 has changed. An edit in the moment between that read and the
@@ -584,6 +594,14 @@ function Update-NeoIPCRecordedOptionCode {
                 & $stop 'WriteFailed' "${before}, since reading its events again before it found what changed since step 5's read, which the write would set back:`n$($edited -join "`n")`nRun the call again once no one enters data; it reads the instance afresh." InvalidResult
             }
             $failure = $null
+            # Whether DHIS2 wrote the request's events, as far as its answers tell, while the read-back has not shown
+            # that the rest of them stayed as it was; $null once it has, or once DHIS2 refused the whole request. Only
+            # an error report proves a refusal: 2.40.12 answers an exception with the status ERROR and a message alone
+            # (ImportReport.withError), and the one it throws while it updates the patients' lastUpdated comes after the
+            # events' own transaction has committed (DefaultTrackerImportService.importTracker: commit, then
+            # postCommit). A later run reads only events that still hold an old code, so it would not find what went
+            # unchecked here.
+            $unchecked = 'DHIS2 may have written its events'
             try {
                 $answer = Invoke-NeoIPCDhis2Post @endpoint -Path 'api/tracker' -Body (& $newBody $chunk) -QueryParameters (& $newQuery 'COMMIT') -Confirm:$false
                 $report = ConvertFrom-NeoIPCTrackerEventImportResponse -StatusCode $answer.StatusCode -Body $answer.Body -EventId $ids
@@ -592,12 +610,16 @@ function Update-NeoIPCRecordedOptionCode {
                     "DHIS2 answered HTTP $($report.HttpStatusCode) with no import report of its own$(if ($report.Message) { " ($($report.Message))" })"
                 }
                 elseif ($report.Foreign.Count -gt 0) { "DHIS2's report names events the request did not carry ($($report.Foreign -join ', '))" }
-                elseif ($report.Status -cne 'OK' -or $report.Errors.Count -gt 0) {
+                elseif ($report.Errors.Count -gt 0) {
+                    $unchecked = $null
                     "DHIS2 refused the request: $(@(@($report.Errors | ForEach-Object { "$($_.Uid) $($_.Message) ($($_.ErrorCode))" }) + @($report.Message) | Where-Object { $_ }) -join '; ')"
                 }
+                elseif ($report.Status -cne 'OK') { "DHIS2 ended the request with the status $($report.Status) and no error report$(if ($report.Message) { " ($($report.Message))" })" }
                 elseif ($written.Count -ne $ids.Count) { "DHIS2's report lists $($written.Count) of the $($ids.Count) events as written" }
                 if (-not $failure) {
+                    $unchecked = 'DHIS2 wrote its events'
                     $after = Get-NeoIPCEventSnapshot -Endpoint $endpoint -ProgramId $scope.ProgramId -EventId $ids
+                    $unchecked = $null
                     $differences = @(foreach ($entry in $chunk) {
                             foreach ($d in (Compare-NeoIPCEventSnapshot -Before $entry.Snapshot -After $after[$entry.Id] -NewValue $entry.NewValue)) { "  $($entry.Id): $d" }
                         })
@@ -613,6 +635,9 @@ function Update-NeoIPCRecordedOptionCode {
                 }
             }
             catch { $failure = $_.Exception.Message }
+            if ($failure -and $unchecked) {
+                & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back before the request for $(& $describe $chunk). $unchecked, and no read-back shows what they hold now: $failure`nLook at each of them by hand, since no later run checks them: $($ids -join ', '). Then run the call again to rewrite the rest, which it reads afresh." InvalidResult
+            }
             if ($failure) {
                 & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back before the request for $(& $describe $chunk) failed; run the call again to rewrite the rest, which it reads afresh: $failure" InvalidResult
             }
@@ -642,9 +667,11 @@ A run:
   2. stops on a DHIS2 release it is not verified on, unless -AllowUnverifiedVersion is given;
   3. reads the options whose code equals each code given, compared exactly, and every option set, option group, and
      program rule action;
-  4. reads every value recorded under an option-set data element of NEOIPC_CORE's stages in its events, and under an
-     option-set attribute of the program in its patients, in every org unit, completely, as
-     Find-NeoIPCUnresolvedOptionValue reads them;
+  4. reads every value recorded in the events of every NEOIPC_CORE stage and in the program's patients, in every org
+     unit, as Find-NeoIPCUnresolvedOptionValue reads them, whatever its data element or attribute: one that has left its
+     stage or lost its option set keeps the codes recorded under it. Where the audit only warns that DHIS2's list of the
+     patients has a gap, it stops. DHIS2 returns no value of an attribute that belongs to no tracked-entity type and no
+     program, so such a value is not seen;
   5. stops before any delete, naming every problem, when:
        a. a code is the code of no option, or of more than one;
        b. an option belongs to an option set, by its own reference to the set or in the set's list of options;
@@ -653,16 +680,21 @@ A run:
        d. an option group lists an option, since DHIS2 would drop the option from the group without a word, changing
           a group a deployment may own;
        e. a recorded value carries a code, compared ignoring case: DHIS2's import compares option codes ignoring case
-          (E1125), so it took such a value for the option while a set listed it;
+          (E1125), so it took such a value for the option while a set listed it. A value that equals the code by chance
+          counts as well, such as a number under a data element that never had an option set, since nothing tells the
+          two apart;
   6. writes the options to the host and asks once, its impact being High;
   7. deletes the options one by one (DELETE api/options/{id}) and reads each back, which must answer HTTP 404: DHIS2
      runs the delete as a metadata import and answers HTTP 200 also when the import deleted nothing.
 
 -WhatIf runs steps 1 to 5 and returns every option as WouldDelete. A run stops at the first delete that fails or that
-the read-back still finds, naming the options deleted before it; a code whose option is gone is the code of no option
-and stops a later run, so run it again with the codes not deleted yet.
+the read-back does not show as gone, naming the options deleted before it; a code whose option is gone is the code of no
+option and stops a later run, so run it again with the codes it names as not deleted yet. The read-back decides also
+when the delete itself drew no answer. Where it tells nothing either (another status than 200 or 404, or no answer), the
+code is left out of them, and the error says where to look.
 
-Soft-deleted records are not read, and a value only they carry does not stop a delete.
+Soft-deleted records are not read, nor is a patient whose every NEOIPC_CORE enrolment was deleted, and a value only they
+carry does not stop a delete.
 
 .PARAMETER Auth
 Credentials, as returned by Resolve-NeoIPCAuth, of a superuser.
@@ -750,23 +782,24 @@ function Remove-NeoIPCUnlistedOption {
         $references = Get-NeoIPCOptionReference -Endpoint $endpoint -OptionId @(foreach ($c in $codes) { foreach ($o in $byCode[$c]) { [string]$o['id'] } })
 
         # ---- 4. the recorded values ----------------------------------------------------------------------------------
+        # Every value of every stage, not only those of the option-set elements: a data element that has left its stage or
+        # lost its option set keeps the codes recorded under it.
         $scope = Get-NeoIPCOptionValueScope -Endpoint $endpoint
-        $stages = @($scope.StageIds | Where-Object { $id = $_; @($scope.DataElements.Values | Where-Object { $_.StageIds -ccontains $id }).Count -gt 0 })
-        $events = Get-NeoIPCCompleteEventList -Endpoint $endpoint -Version $version -ProgramId $scope.ProgramId -ProgramStageId $stages
-        $patients = @()
-        if ($scope.Attributes.Count -gt 0) {
-            $patients = Get-NeoIPCCompleteTrackedEntityList -Endpoint $endpoint -Version $version -ProgramId $scope.ProgramId `
-                -TrackedEntityId @($events | ForEach-Object { [string]$_['trackedEntity'] })
-        }
+        $events = Get-NeoIPCCompleteEventList -Endpoint $endpoint -Version $version -ProgramId $scope.ProgramId -ProgramStageId $scope.StageIds
+        $patients = Get-NeoIPCCompleteTrackedEntityList -Endpoint $endpoint -Version $version -ProgramId $scope.ProgramId `
+            -TrackedEntityId @($events | ForEach-Object { [string]$_['trackedEntity'] }) -StopOnGap
         $carried = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
         foreach ($c in $codes) { $carried[$c] = [System.Collections.Generic.List[string]]::new() }
         $checked = 0
-        foreach ($row in (Measure-NeoIPCRecordedOptionValue -Scope $scope -EventRecord $events -TrackedEntityRecord $patients -IgnoreCase)) {
+        foreach ($row in (Measure-NeoIPCRecordedOptionValue -Scope $scope -EventRecord $events -TrackedEntityRecord $patients -IgnoreCase -EveryElement)) {
             $checked += $row.Count
             foreach ($c in $codes) {
                 if ([string]::Equals($row.Value, $c, [System.StringComparison]::OrdinalIgnoreCase)) {
-                    $what = if ($row.Element.Source -eq 'Event') { 'data element' } else { 'attribute' }
-                    $carried[$c].Add("$($row.Count) $(if ($row.Count -eq 1) { 'record carries' } else { 'records carry' }) it under the $what $($row.Element.Code), compared ignoring case")
+                    $what = if ($row.Element.Source -ceq 'Event') { 'data element' } else { 'attribute' }
+                    $which = if ($row.Element.Code) { $row.Element.Code }
+                    elseif ($row.Element.Source -ceq 'Event') { "$($row.Element.Id), which is no option-set data element of NEOIPC_CORE's stages" }
+                    else { "$($row.Element.Id), which is no option-set attribute of NEOIPC_CORE" }
+                    $carried[$c].Add("$($row.Count) $(if ($row.Count -eq 1) { 'record carries' } else { 'records carry' }) it under the $what $which, compared ignoring case")
                 }
             }
         }
@@ -830,17 +863,26 @@ function Remove-NeoIPCUnlistedOption {
         $deleted = [System.Collections.Generic.List[string]]::new()
         foreach ($r in $removals) {
             $path = "api/options/$($r.Option)"
-            $failure = $null
-            try {
-                Assert-NeoIPCDhis2WriteOk -Response (Invoke-NeoIPCDhis2Delete @endpoint -Path $path -AllowUnencrypted -AsResponse -Confirm:$false) -Path $path -Auth $Auth -Method 'DELETE'
-                $status = Get-NeoIPCDhis2StatusCode @endpoint -Path $path
-                $failure = if ($status -ge 200 -and $status -lt 300) { 'DHIS2 answered the delete with success, but reading the option back still finds it' }
-                elseif ($status -ne 404) { "reading the option back answered HTTP $status, which proves neither that it is gone nor that it is there" }
-            }
-            catch { $failure = $_.Exception.Message }
+            # The option is read back whatever came of the delete, since an answer that never arrived says nothing of what
+            # DHIS2 did. An option that is gone is deleted; only one that is still there goes into the next run, which a
+            # code that names no option would stop before it deletes any of the rest.
+            $refusal = $null
+            try { Assert-NeoIPCDhis2WriteOk -Response (Invoke-NeoIPCDhis2Delete @endpoint -Path $path -AllowUnencrypted -AsResponse -Confirm:$false) -Path $path -Auth $Auth -Method 'DELETE' }
+            catch { $refusal = $_.Exception.Message }
+            $status = $null
+            $unread = $null
+            try { $status = Get-NeoIPCDhis2StatusCode @endpoint -Path $path }
+            catch { $unread = "could not be done ($($_.Exception.Message))" }
+            if ($null -eq $unread -and $status -ne 404 -and -not ($status -ge 200 -and $status -lt 300)) { $unread = "answered HTTP $status" }
+            $failure = if ($unread) { "$(if ($refusal) { "$refusal; and " })reading the option back $unread, which proves neither that it is gone nor that it is there" }
+            elseif ($status -ne 404) { if ($refusal) { $refusal } else { 'DHIS2 answered the delete with success, but reading the option back still finds it' } }
             if ($failure) {
-                $left = @($removals | Where-Object { -not $deleted.Contains($_.Code) } | ForEach-Object { "'$($_.Code)'" }) -join ', '
-                & $stop 'DeleteFailed' "On ${target}, $($deleted.Count) of $summary $(if ($deleted.Count -eq 1) { 'was' } else { 'were' }) deleted and read back as gone$(if ($deleted.Count -gt 0) { " ($($deleted -join ', '))" }) before the delete of the option '$($r.Code)' ($($r.Option)) failed: $failure. Run the call again with the codes not deleted yet ($left), which it checks afresh." InvalidResult
+                $left = @($removals | Where-Object { -not $deleted.Contains($_.Code) -and -not ($unread -and $_.Code -ceq $r.Code) } | ForEach-Object { "'$($_.Code)'" }) -join ', '
+                $next = @(
+                    if ($unread) { "$(if ($refusal) { 'The option may be gone' } else { 'DHIS2 answered the delete with success, so the option is probably gone' }). Look at $path, which answers HTTP 404 when it is, before you name its code again." }
+                    if ($left) { "Run the call again with the codes not deleted yet ($left), which it checks afresh." }
+                ) -join ' '
+                & $stop 'DeleteFailed' "On ${target}, $($deleted.Count) of $summary $(if ($deleted.Count -eq 1) { 'was' } else { 'were' }) deleted and read back as gone$(if ($deleted.Count -gt 0) { " ($($deleted -join ', '))" }) before the delete of the option '$($r.Code)' ($($r.Option)) failed: $failure. $next" InvalidResult
             }
             $r.Outcome = 'Deleted'
             $deleted.Add($r.Code)

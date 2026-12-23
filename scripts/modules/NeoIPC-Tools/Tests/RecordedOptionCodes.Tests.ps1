@@ -144,14 +144,38 @@ InModuleScope 'NeoIPC-Tools' {
                 KeepValueOnCommit = [System.Collections.Generic.HashSet[string]]::new($ordinal)
                 AlterOnCommit     = $null
                 EditOnValidate    = [System.Collections.Generic.Dictionary[string, scriptblock]]::new($ordinal)
+                # What else an import does or answers: the changes a commit makes to a stored event beyond the payload
+                # (UID to a script block given the stored event); a commit whose answer never arrives, although it
+                # wrote; the events, by UID, whose read by itself fails once a commit was made; an answer to a
+                # validation that is an ERROR without an error report; the events a report on a validation or a commit
+                # names although the request did not carry them, or, on a validation, that it wrote; the events a commit
+                # writes without its report listing them; the events a commit refuses although the validation took them
+                # (UID to error code); and whether a commit is answered with a text rather than an import report.
+                EditOnCommit      = [System.Collections.Generic.Dictionary[string, scriptblock]]::new($ordinal)
+                LoseCommitAnswer  = $false
+                FailReadAfterCommit = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+                ValidateThrows    = $false
+                ForeignOnValidate = @()
+                WrittenOnValidate = @()
+                ForeignOnCommit   = @()
+                UnlistedOnCommit  = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+                RefuseCommit      = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
+                CommitText        = $false
+                # The largest page a list read answers with, whatever page size it asks for, or none.
+                MaximumPageSize   = $null
+                # The event a read of one event answers with instead of the one asked for (UID to UID).
+                AnswerWithEvent   = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
+                # Where each request went: scheme, host, and port as the helpers were given them.
+                Endpoints         = [System.Collections.Generic.List[string]]::new()
                 Assign            = $null
                 RuleError         = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
                 RuleWarning       = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
                 # The metadata of the option deletes: every option (those of the program's sets, each with its set,
                 # and five that no set lists), every option set, option group, and program rule action; the
                 # deletes made; the options whose delete DHIS2 answers with success while keeping them, or refuses
-                # with HTTP 409; the options whose read-back answers another status (UID to status); and whether a
-                # read of options by code ignores its filter.
+                # with HTTP 409; the answer to an option's delete as it stands (UID to answer), which deletes nothing;
+                # the options whose read-back answers another status (UID to status); and whether a read of options by
+                # code ignores its filter.
                 Options           = [System.Collections.Generic.List[object]]::new()
                 OptionSets        = [System.Collections.Generic.List[object]]::new()
                 OptionGroups      = [System.Collections.Generic.List[object]]::new()
@@ -159,6 +183,10 @@ InModuleScope 'NeoIPC-Tools' {
                 Deletes           = [System.Collections.Generic.List[string]]::new()
                 KeepOnDelete      = [System.Collections.Generic.HashSet[string]]::new($ordinal)
                 RefuseDelete      = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+                AnswerDelete      = [System.Collections.Generic.Dictionary[string, object]]::new($ordinal)
+                # The options whose delete, or whose read-back, draws no answer; the delete is made all the same.
+                LoseDeleteAnswer  = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+                LoseReadBack      = [System.Collections.Generic.HashSet[string]]::new($ordinal)
                 ReadBackStatus    = [System.Collections.Generic.Dictionary[string, int]]::new($ordinal)
                 IgnoreOptionFilter = $false
             }
@@ -200,7 +228,10 @@ InModuleScope 'NeoIPC-Tools' {
                     OrgUnit = $p.OrgUnit; Values = $Values; Deleted = [bool]$Deleted
                     Status = 'COMPLETED'; OccurredAt = '2024-03-01T00:00:00.000'; ScheduledAt = '2024-03-01T00:00:00.000'; CreatedAtClient = '2024-03-01T09:15:00.000'
                     UpdatedAtClient = '2024-03-02T09:15:00.000'; AttributeOptionCombo = 'HllvX50cXC0'; Geometry = [ordered]@{ type = 'Point'; coordinates = @(13.4, 52.5) }
-                    CompletedAt = '2024-03-02T09:16:00.000'; CompletedBy = 'entry.user'; StoredBy = $storedBy; UpdatedAt = '2024-03-02T09:16:00.000' })
+                    CompletedAt = '2024-03-02T09:16:00.000'; CompletedBy = 'entry.user'; StoredBy = $storedBy; UpdatedAt = '2024-03-02T09:16:00.000'
+                    # Fields of the event, and of its values by data element, that differ from what
+                    # ConvertTo-FakeEventItem gives every event.
+                    Other = @{}; OtherOfValue = @{} })
         }
 
         function Get-FakePatient([string]$Uid) { @($script:Fake.Patients | Where-Object { $_.Uid -ceq $Uid })[0] }
@@ -216,10 +247,12 @@ InModuleScope 'NeoIPC-Tools' {
                 dataValues = @(foreach ($k in $E.Values.Keys) {
                         $dv = [ordered]@{ dataElement = $k; value = $E.Values[$k]; storedBy = $E.StoredBy[$k]; providedElsewhere = $false; createdAt = '2024-03-01T09:15:01.000'
                             updatedAt = '2024-03-01T09:15:01.000' }
+                        if ($E.OtherOfValue.ContainsKey($k)) { foreach ($name in $E.OtherOfValue[$k].Keys) { $dv[$name] = $E.OtherOfValue[$k][$name] } }
                         foreach ($name in @($dv.Keys)) { if ($null -eq $dv[$name]) { $dv.Remove($name) } }
                         $dv
                     })
             }
+            foreach ($name in $E.Other.Keys) { $item[$name] = $E.Other[$name] }
             foreach ($name in @($item.Keys)) { if ($null -eq $item[$name]) { $item.Remove($name) } }
             $item
         }
@@ -303,6 +336,7 @@ InModuleScope 'NeoIPC-Tools' {
         function Select-FakePage([object[]]$Rows, $Query, $PageSize) {
             if ($null -eq $PageSize -or $script:Fake.IgnorePageSize) { return , $Rows }
             $page = if ($script:Fake.IgnorePage -or -not $Query.ContainsKey('page')) { 1 } else { [int]$Query['page'] }
+            if ($null -ne $script:Fake.MaximumPageSize) { $PageSize = [Math]::Min($PageSize, $script:Fake.MaximumPageSize) }
             , @($Rows | Select-Object -Skip (($page - 1) * $PageSize) -First $PageSize)
         }
 
@@ -436,7 +470,13 @@ InModuleScope 'NeoIPC-Tools' {
                     return & $answer 409 @{ httpStatus = 'Conflict'; httpStatusCode = 409; status = 'ERROR'; message = 'The request was refused.' }
                 }
                 if ($script:Fake.ValidateAnswer -ceq 'Text') { return [pscustomobject]@{ StatusCode = 502; Body = '<html><body>Bad Gateway</body></html>' } }
+                # An import that throws, in a validation too, reports its message with an empty validation report
+                # (ImportReport.withError).
+                if ($script:Fake.ValidateThrows) {
+                    return & $answer 409 @{ status = 'ERROR'; validationReport = @{ errorReports = @(); warningReports = @() }; message = 'Exception:could not read' }
+                }
             }
+            $listed = { param([string[]]$Uids) @(foreach ($uid in $Uids) { @{ trackerType = 'EVENT'; uid = $uid; index = 0; errorReports = @() } }) }
             # What DHIS2 imports, apart from what the request sent, which the post records.
             $events = @(($Body | ConvertFrom-Json -AsHashtable -DateKind String)['events'])
             foreach ($p in $events) { if ($p['status'] -ceq 'VISITED') { $p['status'] = 'ACTIVE' } }
@@ -447,7 +487,10 @@ InModuleScope 'NeoIPC-Tools' {
             $warnings = [System.Collections.Generic.List[object]]::new()
             foreach ($p in $events) {
                 $uid = [string]$p['event']
+                # A refusal under the key '' names no event.
+                if ($errors.Count -eq 0 -and $script:Fake.Refuse.ContainsKey('')) { $errors.Add(@{ errorCode = $script:Fake.Refuse['']; message = 'The request is refused.' }) }
                 if ($script:Fake.Refuse.ContainsKey($uid)) { $errors.Add(@{ uid = $uid; errorCode = $script:Fake.Refuse[$uid]; message = "Event $uid is refused."; trackerType = 'EVENT' }) }
+                if ($mode -ceq 'COMMIT' -and $script:Fake.RefuseCommit.ContainsKey($uid)) { $errors.Add(@{ uid = $uid; errorCode = $script:Fake.RefuseCommit[$uid]; message = "Event $uid is refused."; trackerType = 'EVENT' }) }
                 if ($rulesRun -and $null -ne $rule -and $p['programStage'] -ceq $rule.Stage -and $p['status'] -ceq 'COMPLETED') {
                     $null = $assigned.Add($uid)
                     $warnings.Add(@{ uid = $uid; warningCode = 'E1308'; message = "Generated by program rule (``PrlPatDays1``) - DataElement ``$($rule.DataElement)`` is being replaced in event ``$uid``"; trackerType = 'EVENT' })
@@ -482,7 +525,9 @@ InModuleScope 'NeoIPC-Tools' {
                 return & $answer 409 @{ status = 'ERROR'; validationReport = @{ errorReports = $errors.ToArray(); warningReports = $warnings.ToArray() }; stats = @{ created = 0; updated = 0; deleted = 0; ignored = $events.Count; total = $events.Count } }
             }
             if ($mode -ceq 'VALIDATE') {
-                return & $answer 200 @{ status = 'OK'; validationReport = $noErrors; stats = @{ created = 0; updated = 0; deleted = 0; ignored = 0; total = 0 }; bundleReport = @{ typeReportMap = @{} } }
+                $named = @($script:Fake.ForeignOnValidate) + @($script:Fake.WrittenOnValidate)
+                $types = if ($named.Count -gt 0) { @{ EVENT = @{ trackerType = 'EVENT'; objectReports = & $listed $named } } } else { @{} }
+                return & $answer 200 @{ status = 'OK'; validationReport = $noErrors; stats = @{ created = 0; updated = 0; deleted = 0; ignored = 0; total = 0 }; bundleReport = @{ typeReportMap = $types } }
             }
             # A commit that throws reports its message with an empty validation report (ImportReport.withError).
             if (@($script:Fake.Posts | Where-Object Mode -CEQ 'COMMIT').Count -eq $script:Fake.FailCommit) {
@@ -509,10 +554,14 @@ InModuleScope 'NeoIPC-Tools' {
                 if ($assigned.Contains($e.Uid)) { $e.Values[$rule.DataElement] = $rule.Value; $e.StoredBy[$rule.DataElement] = $null }
                 $e.UpdatedAt = '2026-12-22T10:00:00.000'
                 if ($script:Fake.AlterOnCommit -ceq $e.Uid) { $e.OccurredAt = '2024-02-29T00:00:00.000' }
+                $edit = $null
+                if ($script:Fake.EditOnCommit.TryGetValue($e.Uid, [ref]$edit)) { & $edit $e }
             }
+            if ($script:Fake.LoseCommitAnswer) { throw 'The response ended prematurely.' }
+            if ($script:Fake.CommitText) { return [pscustomobject]@{ StatusCode = 502; Body = '<html><body>Bad Gateway</body></html>' } }
             $stats = @{ created = 0; updated = $events.Count; deleted = 0; ignored = 0; total = $events.Count }
-            & $answer 200 @{ status = 'OK'; validationReport = $noErrors; stats = $stats; bundleReport = @{ typeReportMap = @{ EVENT = @{ trackerType = 'EVENT'; stats = $stats
-                            objectReports = @(foreach ($p in $events) { @{ trackerType = 'EVENT'; uid = [string]$p['event']; index = 0; errorReports = @() } }) } } } }
+            $named = @($events | ForEach-Object { [string]$_['event'] } | Where-Object { -not $script:Fake.UnlistedOnCommit.Contains($_) }) + @($script:Fake.ForeignOnCommit)
+            & $answer 200 @{ status = 'OK'; validationReport = $noErrors; stats = $stats; bundleReport = @{ typeReportMap = @{ EVENT = @{ trackerType = 'EVENT'; stats = $stats; objectReports = & $listed $named } } } }
         }
 
         function Set-FakeOptionMock {
@@ -522,9 +571,13 @@ InModuleScope 'NeoIPC-Tools' {
                 if ($WhatIfPreference) { return }
                 $q = if ($QueryParameters) { $QueryParameters } else { @{} }
                 $script:Fake.Requests.Add([pscustomobject]@{ Path = $Path; Query = $q; Fields = @($Fields); Filter = @($Filter); PageSize = $PageSize; Hostname = $Hostname })
+                $script:Fake.Endpoints.Add("${Scheme}://${Hostname}:$Port")
                 if ($Path -cmatch '^api/tracker/events/(?<uid>[A-Za-z0-9]{11})$') {
-                    $e = @($script:Fake.Events | Where-Object { $_.Uid -ceq $Matches['uid'] -and -not $_.Deleted })
-                    if ($e.Count -eq 0) { throw "HTTP 404: Event with id $($Matches['uid']) could not be found." }
+                    $uid = $Matches['uid']
+                    if ($script:Fake.FailReadAfterCommit.Contains($uid) -and @($script:Fake.Posts | Where-Object Mode -CEQ 'COMMIT').Count -gt 0) { throw 'HTTP 503: Service Unavailable' }
+                    if ($script:Fake.AnswerWithEvent.ContainsKey($uid)) { $uid = $script:Fake.AnswerWithEvent[$uid] }
+                    $e = @($script:Fake.Events | Where-Object { $_.Uid -ceq $uid -and -not $_.Deleted })
+                    if ($e.Count -eq 0) { throw "HTTP 404: Event with id $uid could not be found." }
                     return Select-FakeField (ConvertTo-FakeEventItem $e[0]) $Fields
                 }
                 switch -CaseSensitive ($Path) {
@@ -542,11 +595,11 @@ InModuleScope 'NeoIPC-Tools' {
                         if (@($Filter).Count -ne 1 -or $Filter[0] -cnotmatch '^code:eq:(?<code>.+)$') { throw "HTTP 400: the fake does not model the filter '$Filter'." }
                         $wanted = $Matches['code']
                         $options = @($script:Fake.Options | Where-Object { $script:Fake.IgnoreOptionFilter -or $_.code -ceq $wanted })
-                        return @{ options = @($options | ForEach-Object { Select-FakeMetadataField $_ $Fields }) }
+                        return @{ options = @(Select-FakePage $options $q $PageSize | ForEach-Object { $_ } | ForEach-Object { Select-FakeMetadataField $_ $Fields }) }
                     }
-                    'api/optionSets' { return @{ optionSets = @($script:Fake.OptionSets | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
-                    'api/optionGroups' { return @{ optionGroups = @($script:Fake.OptionGroups | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
-                    'api/programRuleActions' { return @{ programRuleActions = @($script:Fake.RuleActions | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
+                    'api/optionSets' { return @{ optionSets = @(Select-FakePage $script:Fake.OptionSets.ToArray() $q $PageSize | ForEach-Object { $_ } | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
+                    'api/optionGroups' { return @{ optionGroups = @(Select-FakePage $script:Fake.OptionGroups.ToArray() $q $PageSize | ForEach-Object { $_ } | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
+                    'api/programRuleActions' { return @{ programRuleActions = @(Select-FakePage $script:Fake.RuleActions.ToArray() $q $PageSize | ForEach-Object { $_ } | ForEach-Object { Select-FakeMetadataField $_ $Fields }) } }
                 }
                 throw "Unexpected GET $Path"
             }
@@ -556,22 +609,28 @@ InModuleScope 'NeoIPC-Tools' {
                 if ($WhatIfPreference) { return }
                 if ($Path -cnotmatch '^api/options/(?<uid>[A-Za-z0-9]{11})$') { throw "Unexpected DELETE $Path" }
                 $uid = $Matches['uid']
+                $script:Fake.Endpoints.Add("${Scheme}://${Hostname}:$Port")
                 $script:Fake.Deletes.Add($uid)
+                if ($script:Fake.AnswerDelete.ContainsKey($uid)) { return $script:Fake.AnswerDelete[$uid] }
                 if ($script:Fake.RefuseDelete.Contains($uid)) { throw "HTTP 409: DELETE '$Path' failed: One or more errors occurred, please see full details in import report." }
                 if (-not $script:Fake.KeepOnDelete.Contains($uid)) {
                     foreach ($o in @($script:Fake.Options | Where-Object { $_.id -ceq $uid })) { $null = $script:Fake.Options.Remove($o) }
                 }
+                if ($script:Fake.LoseDeleteAnswer.Contains($uid)) { throw 'The delete drew no answer.' }
                 [pscustomobject]@{ StatusCode = 200; Body = [pscustomobject]@{ httpStatus = 'OK'; httpStatusCode = 200; status = 'OK'; response = [pscustomobject]@{ uid = $uid; klass = 'org.hisp.dhis.option.Option' } } }
             }
             Mock Get-NeoIPCDhis2StatusCode {
                 if ($Path -cnotmatch '^api/options/(?<uid>[A-Za-z0-9]{11})$') { throw "Unexpected status read of $Path" }
                 $uid = $Matches['uid']
+                $script:Fake.Endpoints.Add("${Scheme}://${Hostname}:$Port")
+                if ($script:Fake.LoseReadBack.Contains($uid)) { throw 'The read-back drew no answer.' }
                 if ($script:Fake.ReadBackStatus.ContainsKey($uid)) { return $script:Fake.ReadBackStatus[$uid] }
                 if (@($script:Fake.Options | Where-Object { $_.id -ceq $uid }).Count -gt 0) { 200 } else { 404 }
             }
             Mock Invoke-NeoIPCDhis2Post {
                 if ($WhatIfPreference) { return }
                 if ($Path -cne 'api/tracker') { throw "Unexpected POST $Path" }
+                $script:Fake.Endpoints.Add("${Scheme}://${Hostname}:$Port")
                 Invoke-FakeTrackerImport $QueryParameters $Body
             }
         }
@@ -814,6 +873,31 @@ InModuleScope 'NeoIPC-Tools' {
                 $null = $script:Fake.HideFromInventory.Add('TePat000002')
                 $run = Invoke-Find
                 @($run.Results | Where-Object { $_.Value -ceq 'm' }).Count | Should -Be 1
+                # A patient with the same gap and no event would stay unread, so the gap is said.
+                @($run.Warnings | ForEach-Object { "$_" }) | Should -BeLike "*1 patient*TePat000002*a patient missing from it who has no event is not read*"
+            }
+
+            It 'warns of no gap in the inventory of patients when it holds the patient of every event, on <Version>' -ForEach $versions {
+                New-FakeOptionInstance $Version
+                (Invoke-Find).Warnings.Count | Should -Be 0
+            }
+
+            It 'stops when the read by UID of an event a page missed returns it without its values' {
+                $null = $script:Fake.HideFromPagedRead.Add('EvEnd000002')
+                $null = $script:Fake.OmitValueField.Add('EvEnd000002')
+                $run = Invoke-Find -AllowStop
+                $run.Stop.Exception.Message | Should -BeLike "*EvEnd000002*dataValues*"
+            }
+
+            It 'names NEOIPC_CORE in every list read of events, on <Version>' -ForEach $versions {
+                New-FakeOptionInstance $Version
+                $null = Invoke-Find
+                foreach ($r in @(Get-FakeTrackerRequest | Where-Object Path -CEQ 'api/tracker/events')) { $r.Query['program'] | Should -BeExactly 'PrgCore0001' }
+            }
+
+            It 'sends every request to the scheme, host, and port it was given' {
+                $null = Invoke-Find @{ Scheme = 'http'; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
             }
 
             It 'stops when an inventoried event cannot be read again' {
@@ -1144,6 +1228,55 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.Posts.Count | Should -Be 0
                 $run.Host[-1] | Should -BeLike '*holds an old code of the map, so there is nothing to rewrite.'
             }
+
+            # The shape of a deployment that renames several codes: a map of several, several data elements in more than
+            # one stage, and an event that holds more than one of the old codes.
+            It 'rewrites each old code to its own new code, in every data element, stage, and value of an event' {
+                $set = $script:Fake.OptionSets[0]
+                $script:Fake.Program.programStages[2].programStageDataElements += @{ dataElement = @{ id = 'DeSubst0002'; code = 'NEOIPC_SURVEILLANCE_END_AB_SUBST_02'; optionSet = $set } }
+                $script:Fake.Program.programStages[1].programStageDataElements += @{ dataElement = @{ id = 'DeSubst0003'; code = 'NEOIPC_BSI_SUBST'; optionSet = $set } }
+                Add-FakeEvent 'EvEnd000007' 'StgEnd00001' 'TePat000002' @{ DeSubst0001 = 'Metacylin'; DeSubst0002 = 'Doxycilin'; DeDays00001 = '5' }
+                Add-FakeEvent 'EvBsi000003' 'StgBsi00001' 'TePat000001' @{ DePath00001 = 'STAAUR'; DeSubst0003 = 'Metacylin' }
+                $run = Invoke-Update @{ CodeMap = [ordered]@{ Doxycilin = 'DOX'; Metacylin = 'AMK' }
+                    DataElementCode = 'NEOIPC_SURVEILLANCE_END_AB_SUBST_01', 'NEOIPC_SURVEILLANCE_END_AB_SUBST_02', 'NEOIPC_BSI_SUBST' }
+                @($run.Results | ForEach-Object { '{0}|{1}|{2}|{3}|{4}' -f $_.Event, $_.DataElement, $_.OldCode, $_.NewCode, $_.Done } | Sort-Object) | Should -Be @(
+                    'EvBsi000003|NEOIPC_BSI_SUBST|Metacylin|AMK|True'
+                    'EvEnd000002|NEOIPC_SURVEILLANCE_END_AB_SUBST_01|Doxycilin|DOX|True'
+                    'EvEnd000005|NEOIPC_SURVEILLANCE_END_AB_SUBST_01|Doxycilin|DOX|True'
+                    'EvEnd000007|NEOIPC_SURVEILLANCE_END_AB_SUBST_01|Metacylin|AMK|True'
+                    'EvEnd000007|NEOIPC_SURVEILLANCE_END_AB_SUBST_02|Doxycilin|DOX|True'
+                )
+                $both = (Get-FakeEvent 'EvEnd000007').Values
+                "$($both['DeSubst0001']) $($both['DeSubst0002']) $($both['DeDays00001'])" | Should -BeExactly 'AMK DOX 5'
+                $bsi = (Get-FakeEvent 'EvBsi000003').Values
+                "$($bsi['DeSubst0003']) $($bsi['DePath00001'])" | Should -BeExactly 'AMK STAAUR'
+                (Get-FakeEvent 'EvEnd000002').Values['DeSubst0001'] | Should -BeExactly 'DOX'
+            }
+
+            It 'rewrites a code whose new code differs from it in letter case alone' {
+                $run = Invoke-Update @{ CodeMap = @{ amk = 'AMK' } }
+                @($run.Results | ForEach-Object { "$($_.Event) $($_.Done)" }) | Should -Be @('EvEnd000003 True')
+                (Get-FakeEvent 'EvEnd000003').Values['DeSubst0001'] | Should -BeExactly 'AMK'
+            }
+
+            It 'sends a value''s providedElsewhere back as read' {
+                (Get-FakeEvent 'EvEnd000005').OtherOfValue['DeSubst0001'] = @{ providedElsewhere = $true }
+                $null = Invoke-Update
+                $sent = @((Get-FakePost 'COMMIT')[0].Events | Where-Object { $_['event'] -ceq 'EvEnd000005' })[0]
+                @($sent['dataValues'])[0]['providedElsewhere'] | Should -BeTrue
+            }
+
+            It 'leaves an event alone that DHIS2 marks as deleted when it is read by itself' {
+                (Get-FakeEvent 'EvEnd000005').Other['deleted'] = $true
+                $run = Invoke-Update
+                @($run.Results | ForEach-Object Event) | Should -Be @('EvEnd000002')
+                (Get-FakeEvent 'EvEnd000005').Values['DeSubst0001'] | Should -BeExactly 'Doxycilin'
+            }
+
+            It 'sends every request to the scheme, host, and port it was given' {
+                $null = Invoke-Update @{ Scheme = 'http'; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
+            }
         }
 
         Context 'the question' {
@@ -1353,19 +1486,119 @@ InModuleScope 'NeoIPC-Tools' {
                 $run.Stop.Exception.Message | Should -BeLike '*no import report of its own*nothing was written*'
                 (Get-FakePost 'COMMIT').Count | Should -Be 0
             }
+
+            It 'stops before any write when a validation ends in an error that names no reason but its message, under -WhatIf <WhatIf>' -ForEach @(@{ WhatIf = $false }, @{ WhatIf = $true }) {
+                $script:Fake.ValidateThrows = $true
+                $run = Invoke-Update @{ WhatIf = $WhatIf } -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeRefused*'
+                $run.Stop.Exception.Message | Should -BeLike '*refuses the changes of 2 events, so nothing was written*the 2 events from EvEnd000002: Exception:could not read*'
+                $run.Results.Count | Should -Be 0
+                (Get-FakePost 'COMMIT').Count | Should -Be 0
+            }
+
+            It 'counts every event of a request that a refusal without an event refuses' {
+                $script:Fake.Refuse[''] = 'E9999'
+                $run = Invoke-Update -AllowStop
+                $run.Stop.Exception.Message | Should -BeLike '*refuses the changes of 2 events, so nothing was written*the 2 events from EvEnd000002: *(E9999)*'
+                (Get-FakePost 'COMMIT').Count | Should -Be 0
+            }
+
+            It 'stops before any write when the report on a validation <Case>' -ForEach @(
+                @{ Case = 'names an event the request did not carry'; Knob = 'ForeignOnValidate'; Uid = 'EvOther0001' }
+                @{ Case = 'lists an event as written'; Knob = 'WrittenOnValidate'; Uid = 'EvEnd000002' }
+            ) {
+                $script:Fake.$Knob = @($Uid)
+                $run = Invoke-Update -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeValidationFailed*'
+                $run.Stop.Exception.Message | Should -BeLike "*names events as written or names events the request did not carry ($Uid)*"
+                (Get-FakePost 'COMMIT').Count | Should -Be 0
+            }
+
+            It 'stops when DHIS2 answers the read of one event with another' {
+                $script:Fake.AnswerWithEvent['EvEnd000002'] = 'EvEnd000005'
+                $run = Invoke-Update -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCTrackerReadUnexpectedItem*'
+                $script:Fake.Posts.Count | Should -Be 0
+            }
+
+            It 'takes the code of a data element in its own letter case alone' {
+                $run = Invoke-Update @{ DataElementCode = 'neoipc_surveillance_end_ab_subst_01' } -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodePrecondition*'
+                $script:Fake.Posts.Count | Should -Be 0
+            }
         }
 
         Context 'what stops it after a write' {
-            It 'names the values done when a request fails, leaving the rest to a later run' {
-                $script:NeoIPCRecordedOptionCodeUpdateChunkSize = 1
-                $script:Fake.FailCommit = 2
+            # DHIS2 has written the request's events, or may have, and nothing has shown that the rest of them stayed as it
+            # was. A later run reads only events that still hold an old code, so nothing would say so again.
+            It 'names every event of a request it could not check, when <Case>' -ForEach @(
+                @{ Case = 'one of them cannot be read back'; Written = 'DHIS2 wrote its events'; Why = 'HTTP 503: Service Unavailable' }
+                @{ Case = 'the answer to the write does not arrive'; Written = 'DHIS2 may have written its events'; Why = 'The response ended prematurely.' }
+                @{ Case = 'the report lists fewer events than the request carried'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2''s report lists 1 of the 2 events as written' }
+                @{ Case = 'the report names an event the request did not carry'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2''s report names events the request did not carry (EvOther0001)' }
+                @{ Case = 'the answer to the write is no import report'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2 answered HTTP 502 with no import report of its own' }
+                # DHIS2 gives this answer for an exception before its commit and for one after it alike.
+                @{ Case = 'the write ends in an error without an error report'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2 ended the request with the status ERROR and no error report (Exception:could not execute statement)' }
+            ) {
+                switch ($Case) {
+                    'the answer to the write is no import report' { $script:Fake.CommitText = $true }
+                    'the write ends in an error without an error report' { $script:Fake.FailCommit = 1 }
+                    'one of them cannot be read back' { $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005') }
+                    'the answer to the write does not arrive' { $script:Fake.LoseCommitAnswer = $true }
+                    'the report lists fewer events than the request carried' { $null = $script:Fake.UnlistedOnCommit.Add('EvEnd000005') }
+                    'the report names an event the request did not carry' { $script:Fake.ForeignOnCommit = @('EvOther0001') }
+                }
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values were rewritten and read back before the request for the 1 event from EvEnd000005 failed; run the call again*Exception:could not execute statement*'
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike "*0 of 2 values were rewritten and read back*$Written*"
+                $message.Contains($Why) | Should -BeTrue -Because "the message says why: $message"
+                $message | Should -BeLike '*no later run checks them*EvEnd000002, EvEnd000005*'
+                $message | Should -Not -BeLike '*request for the 2 events from EvEnd000002 failed*' -Because 'the events may be written'
+                $run.Results.Count | Should -Be 0
+            }
+
+            It 'stops naming what a write changed beside the values: <Field>' -ForEach @(
+                @{ Field = 'its status'; Uid = 'EvEnd000005'; FromTo = '"COMPLETED" to "ACTIVE"'; Edit = { param($E) $E.Status = 'ACTIVE' } }
+                @{ Field = 'its completedAt'; Uid = 'EvEnd000005'; FromTo = '"2024-03-02T09:16:00.000" to none'; Edit = { param($E) $E.CompletedAt = $null } }
+                @{ Field = 'its completedBy'; Uid = 'EvEnd000005'; FromTo = '"entry.user" to "admin"'; Edit = { param($E) $E.CompletedBy = 'admin' } }
+                @{ Field = 'its orgUnit'; Uid = 'EvEnd000005'; FromTo = '"OuDeptA0001" to "OuDeptB0001"'; Edit = { param($E) $E.OrgUnit = 'OuDeptB0001' } }
+                @{ Field = 'its scheduledAt'; Uid = 'EvEnd000005'; FromTo = '"2024-03-01T00:00:00.000" to none'; Edit = { param($E) $E.ScheduledAt = $null } }
+                @{ Field = 'its geometry'; Uid = 'EvEnd000005'; FromTo = '{"type":"Point","coordinates":[13.4,52.5]} to none'; Edit = { param($E) $E.Geometry = $null } }
+                @{ Field = 'its trackedEntity'; Uid = 'EvEnd000005'; FromTo = '"TePat000001" to "TePat000002"'; Edit = { param($E) $E.Other['trackedEntity'] = 'TePat000002' } }
+                @{ Field = 'its deleted'; Uid = 'EvEnd000005'; FromTo = 'false to true'; Edit = { param($E) $E.Other['deleted'] = $true } }
+                @{ Field = 'its storedBy'; Uid = 'EvEnd000005'; FromTo = '"entry.user" to "Entry.User"'; Edit = { param($E) $E.Other['storedBy'] = 'Entry.User' } }
+                @{ Field = 'its createdAt'; Uid = 'EvEnd000005'; FromTo = '"2024-03-01T09:15:01.000" to "2026-12-22T10:00:00.000"'; Edit = { param($E) $E.Other['createdAt'] = '2026-12-22T10:00:00.000' } }
+                @{ Field = 'its attributeCategoryOptions'; Uid = 'EvEnd000005'; FromTo = 'none to "xYerKDKCefk"'; Edit = { param($E) $E.Other['attributeCategoryOptions'] = 'xYerKDKCefk' } }
+                @{ Field = 'its assignedUser'; Uid = 'EvEnd000005'; FromTo = 'none to "admin"'; Edit = { param($E) $E.Other['assignedUser'] = 'admin' } }
+                @{ Field = 'the value of the data element DeDays00001: value'; Uid = 'EvEnd000002'; FromTo = 'none to "9"'; Edit = { param($E) $E.Values['DeDays00001'] = '9' } }
+                @{ Field = 'the value of the data element DeDays00001: createdAt'; Uid = 'EvEnd000005'; FromTo = '"2024-03-01T09:15:01.000" to "2026-12-22T10:00:00.000"'; Edit = { param($E) $E.OtherOfValue['DeDays00001'] = @{ createdAt = '2026-12-22T10:00:00.000' } } }
+                @{ Field = 'the value of the data element DeDays00001: providedElsewhere'; Uid = 'EvEnd000005'; FromTo = 'false to true'; Edit = { param($E) $E.OtherOfValue['DeDays00001'] = @{ providedElsewhere = $true } } }
+            ) {
+                $script:Fake.EditOnCommit[$Uid] = $Edit
+                $run = Invoke-Update -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
+                $run.Stop.Exception.Message.Contains("${Uid}: $Field changed from $FromTo") | Should -BeTrue -Because "the read-back shows it: $($run.Stop.Exception.Message)"
+                $run.Results.Count | Should -Be 0
+            }
+
+            It 'stops when DHIS2 keeps a value whose new code differs from it in letter case alone' {
+                $null = $script:Fake.KeepValueOnCommit.Add('EvEnd000003')
+                $run = Invoke-Update @{ CodeMap = @{ amk = 'AMK' } } -AllowStop
+                $run.Stop.Exception.Message | Should -BeLike '*EvEnd000003: the value of the data element DeSubst0001 is "amk", not the new code "AMK"*'
+            }
+
+            It 'names the values done when DHIS2 refuses a request, leaving the rest to a later run' {
+                $script:NeoIPCRecordedOptionCodeUpdateChunkSize = 1
+                $script:Fake.RefuseCommit['EvEnd000005'] = 'E1083'
+                $run = Invoke-Update -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
+                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values were rewritten and read back before the request for the 1 event from EvEnd000005 failed; run the call again*DHIS2 refused the request: EvEnd000005 Event EvEnd000005 is refused. (E1083)*'
+                $run.Stop.Exception.Message | Should -Not -BeLike '*written its events*' -Because 'an error report proves that DHIS2 wrote nothing'
                 (Get-FakeEvent 'EvEnd000002').Values['DeSubst0001'] | Should -BeExactly 'DOX'
                 (Get-FakeEvent 'EvEnd000005').Values['DeSubst0001'] | Should -BeExactly 'Doxycilin'
 
-                $script:Fake.FailCommit = 0
+                $script:Fake.RefuseCommit.Clear()
                 $rerun = Invoke-Update
                 @($rerun.Results | ForEach-Object Event) | Should -Be @('EvEnd000005') -Because 'a later run reads afresh and finds only what is left'
                 (Get-FakeEvent 'EvEnd000005').Values['DeSubst0001'] | Should -BeExactly 'DOX'
@@ -1514,9 +1747,14 @@ InModuleScope 'NeoIPC-Tools' {
                 foreach ($r in $tracker) { $r.Query['ouMode'] | Should -BeExactly 'ALL' }
             }
 
+            It 'sends every request to the scheme, host, and port it was given' {
+                $null = Invoke-Remove @{ Scheme = 'http'; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
+            }
+
             It 'writes the options to the host before it asks' {
                 $run = Invoke-Remove
-                $run.Host[0] | Should -BeLike "On https://dhis2.example.org, no option set, option group, or program rule action names these 4 options, and none of the 8 recorded values read in 5 events and 3 patients carries their codes:`n  Metacylin (OpMetac0001) Unlisted Metacylin`n*"
+                $run.Host[0] | Should -BeLike "On https://dhis2.example.org, no option set, option group, or program rule action names these 4 options, and none of the 12 recorded values read in 6 events and 3 patients carries their codes:`n  Metacylin (OpMetac0001) Unlisted Metacylin`n*"
             }
         }
 
@@ -1587,6 +1825,37 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.Deletes.Count | Should -Be 0
             }
 
+            # A data element that has left its stage, or lost its option set, keeps the values recorded under it.
+            It 'refuses a code that a recorded value carries under an element without an option set or on no stage' {
+                (Get-FakeEvent 'EvEnd000001').Values['DeGone00001'] = 'aen'
+                (Get-FakeEvent 'EvAdm000001').Values['DeWeight001'] = 'ACI'
+                (Get-FakePatient 'TePat000003').Attributes['AtPatId0001'] = 'Piperacillin'
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionRefused*'
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike "*'AEN' is carried by recorded values: 1 record carries it under the data element DeGone00001, which is no option-set data element of NEOIPC_CORE's stages, compared ignoring case*"
+                $message | Should -BeLike "*'ACI' is carried by recorded values: 1 record carries it under the data element DeWeight001, *"
+                $message | Should -BeLike "*'Piperacillin' is carried by recorded values: 1 record carries it under the attribute AtPatId0001, *"
+                $script:Fake.Deletes.Count | Should -Be 0
+            }
+
+            # The audit only warns of such a gap; a delete cannot be taken back.
+            It 'stops when the inventory of patients lacks the patient of an event' {
+                $null = $script:Fake.HideFromInventory.Add('TePat000002')
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCTrackerReadIncomplete*'
+                $run.Stop.Exception.Message | Should -BeLike '*lacks 1 patient of the events read (TePat000002)*a patient missing from it who has no event is not read*'
+                $script:Fake.Deletes.Count | Should -Be 0
+            }
+
+            It 'reads the patients of a program without an option-set attribute as well' {
+                $script:Fake.Program.programTrackedEntityAttributes = @(@{ trackedEntityAttribute = @{ id = 'AtPatId0001'; code = 'NEOIPC_PATIENT_ID' } })
+                (Get-FakePatient 'TePat000003').Attributes['AtPatId0001'] = 'ACI'
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.Exception.Message | Should -BeLike "*'ACI' is carried by recorded values: 1 record carries it under the attribute AtPatId0001, *"
+                $script:Fake.Deletes.Count | Should -Be 0
+            }
+
             It 'stops before any other read when the account is no superuser' {
                 $script:Fake.Authorities = @('F_OPTIONSET_DELETE')
                 $run = Invoke-Remove -AllowStop
@@ -1641,6 +1910,41 @@ InModuleScope 'NeoIPC-Tools' {
                     "reading the option back answered HTTP $Status, which proves neither that it is gone nor that it is there.*")
                 $script:Fake.Deletes | Should -Be @('OpMetac0001', 'OpPiper0001') -Because 'the options after it are not deleted'
                 $run.Results.Count | Should -Be 0
+                # DHIS2 answered the delete with success, so a run with its code would be refused, and none of the rest
+                # deleted.
+                $run.Stop.Exception.Message | Should -BeLike "*Look at api/options/OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
+                $rest = Invoke-Remove @{ Code = 'AEN', 'ACI' }
+                @($rest.Results | Where-Object Outcome -CEQ 'Deleted').Count | Should -Be 2
+            }
+
+            It 'goes on when the answer to a delete does not arrive and the read-back shows the option gone' {
+                $null = $script:Fake.LoseDeleteAnswer.Add('OpPiper0001')
+                $run = Invoke-Remove
+                @($run.Results | ForEach-Object { "$($_.Code) $($_.Outcome)" }) | Should -Be @('Metacylin Deleted', 'Piperacillin Deleted', 'AEN Deleted', 'ACI Deleted')
+            }
+
+            It 'leaves a code out of the next run when neither the delete nor the read-back draws an answer' {
+                $null = $script:Fake.LoseDeleteAnswer.Add('OpPiper0001')
+                $null = $script:Fake.LoseReadBack.Add('OpPiper0001')
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionDeleteFailed*'
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike "*The delete drew no answer.; and reading the option back could not be done (The read-back drew no answer.), which proves neither*"
+                $message | Should -BeLike "*The option may be gone. Look at api/options/OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
+            }
+
+            It 'advises no further run when no code is left' {
+                $null = $script:Fake.LoseReadBack.Add('OpAci000001')
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.Exception.Message | Should -BeLike '*DHIS2 answered the delete with success, so the option is probably gone. Look at api/options/OpAci000001*'
+                $run.Stop.Exception.Message | Should -Not -BeLike '*Run the call again*'
+            }
+
+            It 'names DHIS2''s own reason when it answers a delete with a refusal in its body' {
+                $script:Fake.AnswerDelete['OpMetac0001'] = [pscustomobject]@{ StatusCode = 409; Body = [pscustomobject]@{ httpStatus = 'Conflict'; httpStatusCode = 409; status = 'ERROR'; message = 'It is in use.' } }
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionDeleteFailed*'
+                $run.Stop.Exception.Message | Should -BeLike "*It is in use.*('Metacylin', 'Piperacillin', 'AEN', 'ACI')*"
             }
 
             It 'stops when DHIS2 refuses a delete' {
@@ -1674,6 +1978,7 @@ InModuleScope 'NeoIPC-Tools' {
             @{ Code = 409; Body = [pscustomobject]@{ httpStatusCode = 409; status = 'ERROR'; message = 'm'; response = [pscustomobject]@{ stats = @{} } } }
             @{ Code = 502; Body = 'Bad Gateway' }
             @{ Code = 200; Body = [pscustomobject]@{ status = 'ERROR'; validationReport = [pscustomobject]@{ errorReports = @() } } }
+            @{ Code = 500; Body = [pscustomobject]@{ status = 'ERROR'; validationReport = [pscustomobject]@{ errorReports = @() } } }
             @{ Code = 409; Body = [pscustomobject]@{ status = 'OK'; stats = [pscustomobject]@{ updated = 0 } } }
         ) {
             (ConvertFrom-NeoIPCTrackerEventImportResponse -StatusCode $Code -Body $Body -EventId 'EvEnd000002').IsReport | Should -BeFalse
@@ -1757,6 +2062,26 @@ InModuleScope 'NeoIPC-Tools' {
             try { $null = & $read } catch { $stop = $_ }
             $stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCTrackerReadUnexpectedItem*'
             $stop.Exception.Message | Should -BeLike "The events read returned the event 'EvOther0001', which belongs to another program than NEOIPC_CORE.*"
+        }
+
+        It 'reads every event from a server that answers with smaller pages than asked for' {
+            $script:Fake.MaximumPageSize = 1
+            $events = Get-NeoIPCCompleteEventList -Endpoint $script:Endpoint -Version '2.43.3' -ProgramId 'PrgCore0001' -ProgramStageId 'StgEnd00001', 'StgBsi00001' -PageSize 2 -InventoryPageSize 2
+            @($events | ForEach-Object { [string]$_['event'] } | Sort-Object) | Should -Be @('EvBsi000001', 'EvBsi000002', 'EvEnd000001', 'EvEnd000002', 'EvEnd000003')
+            @(Get-FakeTrackerRequest | Where-Object { $_.Query['programStage'] -ceq 'StgEnd00001' -and @($_.Fields | Where-Object { $_ -like 'dataValues*' }).Count -gt 0 -and [int]$_.Query['page'] -gt 2 }).Count |
+                Should -BeGreaterThan 0 -Because 'the pages are turned until one is empty, not until one is short'
+        }
+
+        It 'reads no event of another program by itself' {
+            Add-FakeEvent 'EvOther0001' 'StgOther001' 'TePat000001' -Program 'PrgOther001'
+            { Get-NeoIPCEventSnapshot -Endpoint $script:Endpoint -ProgramId 'PrgCore0001' -EventId 'EvOther0001' } | Should -Throw '*belongs to another program than NEOIPC_CORE*'
+        }
+
+        It 'takes no option whose code differs from the one asked for in letter case' {
+            $script:Fake.Options.Clear()
+            $script:Fake.Options.Add([ordered]@{ id = 'OpAen000003'; code = 'aen'; name = 'Lower' })
+            $script:Fake.IgnoreOptionFilter = $true
+            { Get-NeoIPCOptionByCode -Endpoint $script:Endpoint -Code 'AEN' } | Should -Throw "*whose code is 'aen'*"
         }
 
         It 'refuses a page larger than asked for' {
@@ -1940,7 +2265,7 @@ $global:OcValue = 'Doxycilin'
 Describe 'Remove-NeoIPCUnlistedOption when PowerShell asks' {
     BeforeAll {
         # A runspace of the scripted host, as for the rewrite above: a DHIS2 2.40.12 instance whose NEOIPC_CORE has one
-        # stage with an option-set data element and no events, an option 'Doxycilin' that nothing names, and deletes
+        # stage with an option-set data element and no records, an option 'Doxycilin' that nothing names, and deletes
         # that are recorded and remove the option.
         . (Join-Path $PSScriptRoot 'ScriptedHost.ps1')
         $script:UoHost = [NeoIPCTests.ScriptedHost]::new()
@@ -1967,6 +2292,7 @@ $global:UoDeletes = [System.Collections.Generic.List[string]]::new()
                                                 optionSet = @{ id = 'OsSubst0001'; code = 'NEOIPC_ANTIMICROBIAL_SUBSTANCES'; options = @(@{ id = 'OpDox000001'; code = 'DOX' }) } } }) }) }) }
             }
             'api/tracker/events' { return @{ instances = @() } }
+            'api/tracker/enrollments' { return @{ instances = @() } }
             'api/options' {
                 if ($Filter -ceq 'code:eq:Doxycilin' -and $global:UoDeletes.Count -eq 0) { return @{ options = @(@{ id = 'OpDoxyc0001'; code = 'Doxycilin'; name = 'Doxycilin' }) } }
                 return @{ options = @() }
