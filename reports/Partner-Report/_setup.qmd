@@ -2441,6 +2441,27 @@ pal <- c(NeoIPC_pallette[5],NeoIPC_pallette[2],NeoIPC_pallette[6])
 ```{r Case-mix figure records}
 #| include: false
 
+# The value-axis labels of the two case-mix figures. A figure's `!expr`
+# options evaluate before its chunk body, and its description states the
+# values under the very labels its axis prints, so the two labels stand here
+# and the figure chunks read them beside their own breaks.
+label_bw <- function(x) {
+  paste(
+    format(x),
+    sR$gramm_abbreviation,
+    sep = sR$unit_separator)
+}
+
+week_labels <- function(x) {
+  paste(
+    format(
+      as.integer(x / 7),
+      big.mark = sR$digit_group_separator
+    ),
+    sR$week_abbreviation,
+    sep = sR$unit_separator)
+}
+
 # The number of patient records a case-mix figure's dataset holds. A figure
 # joined for the Partner Report carries one dataset per row, named in the
 # dataset column, which both tables of the figure share; a figure of a single
@@ -2510,6 +2531,86 @@ case_mix_figure_panels <- function(figure, dataset_names) {
     "no-bnch"
   }
   list(panel = panel, markers = markers)
+}
+
+# The screen-reader description of a case-mix figure: the construction
+# sentence naming what draws, then the values the figure shows of it — the
+# patient count wherever the figure prints, a dataset's quartiles and mean
+# wherever its box plot prints, and its drawn span wherever its curve
+# prints. The caller hands out the dataset names only where the reference
+# reading is "shown", so a withheld, refused, or absent reference never
+# reaches the description, and a withheld reference and no reference at all
+# render identically. A figure too small to draw stands a note in its place,
+# and a note states no values. The numbers are the figure's own stored
+# numbers read under its axis labels: gestational ages in completed weeks,
+# birth weights rounded to whole grams first, since the ends of a trimmed
+# density and a mean are seldom whole while the axis only ever shows its
+# whole breaks.
+case_mix_figure_description <- function(figure, dataset_names, label,
+                                        x_column, figure_key, round_values) {
+  marks <- case_mix_figure_marks(figure, dataset_names)
+  panels <- case_mix_figure_panels(figure, dataset_names)
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panels$panel]])
+  if (!marks$bars) {
+    return(chunk_option_text(sentences[[1]]))
+  }
+  data <- sR$`fig-alt`$data
+  value <- function(x) {
+    label(if (round_values) round(x) else x)
+  }
+  density_split <- function(dataset) {
+    rows <- figure$density
+    if (is.null(rows) || !("dataset" %in% names(rows))) {
+      return(rows)
+    }
+    rows[rows$dataset == dataset, , drop = FALSE]
+  }
+  marks_rows <- function(dataset) {
+    rows <- figure$location_parameters
+    if (!is.null(rows) && "dataset" %in% names(rows)) {
+      rows <- rows[rows$dataset == dataset, , drop = FALSE]
+    }
+    rows[1, , drop = FALSE]
+  }
+  own_records <- figure_record_count(figure, "own")
+  sentences <- c(sentences, list(interpolate_translation(
+    if (own_records == 1L) data[["count-department_one"]]
+    else data[["count-department"]],
+    count = format_integer(own_records))))
+  if (marks$own) {
+    own_row <- marks_rows("own")
+    sentences <- c(sentences, list(interpolate_translation(
+      data[["values-department"]],
+      q1 = value(own_row$q1), q2 = value(own_row$q2),
+      q3 = value(own_row$q3), mean = value(own_row$mean))))
+    own_density <- density_split("own")
+    if (NROW(own_density) > 1L) {
+      sentences <- c(sentences, list(interpolate_translation(
+        data[["curve-department"]],
+        from = value(min(own_density[[x_column]])),
+        to = value(max(own_density[[x_column]])))))
+    }
+  }
+  if (marks$ref) {
+    ref_records <- figure_record_count(figure, "ref")
+    sentences <- c(sentences, list(interpolate_translation(
+      if (ref_records == 1L) data[["count-reference_one"]]
+      else data[["count-reference"]],
+      count = format_integer(ref_records))))
+    ref_row <- marks_rows("ref")
+    sentences <- c(sentences, list(interpolate_translation(
+      data[["values-reference"]],
+      q1 = value(ref_row$q1), q2 = value(ref_row$q2),
+      q3 = value(ref_row$q3), mean = value(ref_row$mean))))
+    ref_density <- density_split("ref")
+    if (NROW(ref_density) > 1L) {
+      sentences <- c(sentences, list(interpolate_translation(
+        data[["curve-reference"]],
+        from = value(min(ref_density[[x_column]])),
+        to = value(max(ref_density[[x_column]])))))
+    }
+  }
+  chunk_option_text(paste(sentences, collapse = " "))
 }
 
 ```

@@ -15,6 +15,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The birth-weight and gestational-age case-mix figures of the Partner and
+  Reference Reports describe their values to a screen reader, not just their
+  construction. Where a figure prints, its description states the patient
+  count of the dataset it draws, that dataset's quartiles and mean as its own
+  axis labels show them, and, wherever its density curve draws, the span that
+  curve covers. A joined reference is described by its own sentences beside
+  the department's, and a reference that is withheld, refused, or absent adds
+  no word, so the withheld figure and the one without a reference read alike.
+  A figure too small to draw stands a note in its place, and that note states
+  no values. A count of one patient reads in the singular.
 - A note beneath each table of the Partner and Reference Reports that pools
   departments says what its pooled column pools: how many departments the
   pooled figures come from and how many patients stand behind them, and,
