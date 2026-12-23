@@ -3,7 +3,7 @@
 #| warning: false
 #| include: false
 source("../common/load-neoipcr.R")
-load_neoipcr(dev_pkg_path = "../../../neoipcr")
+load_neoipcr()
 library(tidyverse, warn.conflicts = FALSE, quietly = TRUE)
 library(smplot2, warn.conflicts = FALSE, quietly = TRUE)
 library(scales, warn.conflicts = FALSE, quietly = TRUE)

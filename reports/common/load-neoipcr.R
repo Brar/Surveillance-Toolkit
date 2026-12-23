@@ -1,8 +1,14 @@
-load_neoipcr <- function(dev_pkg_path = NULL) {
-  env_path <- Sys.getenv("NEOIPCR_DEV_PATH", unset = "")
-  effective_path <- if (nzchar(env_path)) env_path else dev_pkg_path
-  is_dev <- !is.null(effective_path) &&
-    file.exists(file.path(effective_path, "DESCRIPTION"))
+# Load neoipcr for a render. The variable NEOIPCR_DEV_PATH is the one lever to a source
+# checkout: the reporting image's service sets it for its R processes in workspace mode, a
+# workspace render must set it on purpose, and a standalone checkout leaves it unset and loads the
+# installed package. Callers pass no path — a committed default reaching a sibling repository
+# would decide the branch by where a checkout happens to sit, and the Pester gate
+# scripts/modules/NeoIPC-Tools/Tests/ReportNeoipcrSourcePaths.Tests.ps1 holds that rule over
+# the reports' sources.
+load_neoipcr <- function() {
+  dev_path <- Sys.getenv("NEOIPCR_DEV_PATH", unset = "")
+  is_dev <- nzchar(dev_path) &&
+    file.exists(file.path(dev_path, "DESCRIPTION"))
   # The reports never attach neoipcr: every call the reports make is qualified `neoipcr::`, so
   # the package needs only to be loaded, not put on the search path. Loaded but not attached, a
   # call that omits `neoipcr::` finds no function on the search path at render time — not even
@@ -11,7 +17,7 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
   # checker of the same rule (scripts/Test-ReportNeoipcrCallSurface.ps1) is exercised on fixtures in
   # the NeoIPC-Tools test suite, and run over the reports in the tree by hand.
   if (is_dev) {
-    resolved <- normalizePath(effective_path, mustWork = FALSE)
+    resolved <- normalizePath(dev_path, mustWork = FALSE)
     cat(sprintf("Loading neoipcr from source: %s\n", resolved), file = stderr())
     if (!requireNamespace("pkgload", quietly = TRUE)) {
       cat("Installing pkgload (needed to load neoipcr from local source)...\n",
@@ -21,8 +27,9 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
     # pkgload::load_all is where `attach` is defined (devtools wraps this and forwards it).
     # attach = FALSE loads the namespace and registers it for `neoipcr::` without putting
     # neoipcr on the search path. attach_testthat = FALSE is needed too: pkgload 1.5.3's load_all
-    # attaches testthat whenever the package uses the testthat harness (its attach_testthat defaults
-    # to uses_testthat(), TRUE for neoipcr), which loadNamespace below never does, and a testthat on
+    # attaches testthat when the package uses the testthat harness and testthat is installed (its
+    # attach_testthat defaults to uses_testthat(), which needs both, and is TRUE for neoipcr with
+    # testthat present), which loadNamespace below never does, and a testthat on
     # the search path is the bare name the render relies on staying clear of. What still differs from
     # loadNamespace below: load_all builds the namespace from the source tree, where loadNamespace loads
     # the installed one, and load_all still puts the pkgload compatibility shims (`devtools_shims`) on
@@ -30,11 +37,11 @@ load_neoipcr <- function(dev_pkg_path = NULL) {
     # neoipcr itself on the search path.
     pkgload::load_all(resolved, attach = FALSE, attach_testthat = FALSE)
   } else {
-    if (!is.null(effective_path)) {
+    if (nzchar(dev_path)) {
       checked <- normalizePath(
-        file.path(effective_path, "DESCRIPTION"), mustWork = FALSE)
+        file.path(dev_path, "DESCRIPTION"), mustWork = FALSE)
       cat(sprintf(
-        "Dev path specified but DESCRIPTION not found at %s. Falling back to the installed neoipcr.\n",
+        "NEOIPCR_DEV_PATH names no package at %s. Falling back to the installed neoipcr.\n",
         checked), file = stderr())
     }
     # loadNamespace loads neoipcr and registers it for `neoipcr::` without attaching it to the

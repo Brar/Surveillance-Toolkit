@@ -7,6 +7,14 @@
 # nothing. It is red while the loader attaches the package, or returns the namespace visibly.
 # The package's files are written with `write_lf` (helper-report-common.R), which ends each line LF
 # on every platform; R's own writeLines would write CRLF on Windows.
+# The loader's one lever to a source checkout is NEOIPCR_DEV_PATH: it takes no path from its
+# caller, so no committed default can decide the branch by where a checkout happens to sit.
+
+test_that("load_neoipcr() takes no argument from its caller", {
+  source(report_path("common", "load-neoipcr.R"), local = TRUE)
+  expect_false("dev_pkg_path" %in% names(formals(load_neoipcr)))
+  expect_length(formals(load_neoipcr), 0)
+})
 
 test_that("load_neoipcr() loads the source package without attaching it", {
   src <- tempfile("loaderfake")
@@ -32,8 +40,8 @@ test_that("load_neoipcr() loads the source package without attaching it", {
   if ("package:loaderfake" %in% search())
     try(detach("package:loaderfake", character.only = TRUE), silent = TRUE)
 
-  # The loader prefers NEOIPCR_DEV_PATH over its argument; pin it to the synthetic package so the
-  # test drives that package whatever the ambient environment sets, and restore it after.
+  # NEOIPCR_DEV_PATH is the loader's only lever to the source branch, and the harness may run
+  # under any ambient value; pin it to the synthetic package and restore it after.
   prev_env <- Sys.getenv("NEOIPCR_DEV_PATH", unset = NA)
   Sys.setenv(NEOIPCR_DEV_PATH = src)
   on.exit({
@@ -41,8 +49,8 @@ test_that("load_neoipcr() loads the source package without attaching it", {
     else Sys.setenv(NEOIPCR_DEV_PATH = prev_env)
   }, add = TRUE)
 
-  source(report_path("common", "load-neoipcr.R"))
-  res <- withVisible(suppressWarnings(suppressMessages(load_neoipcr(dev_pkg_path = src))))
+  source(report_path("common", "load-neoipcr.R"), local = TRUE)
+  res <- withVisible(suppressWarnings(suppressMessages(load_neoipcr())))
 
   # The source branch, like the installed one, must return invisibly: it is called bare at a
   # chunk's top level, so a visible namespace value would typeset the namespace into the report.
@@ -100,20 +108,53 @@ test_that("load_neoipcr() loads the installed package without attaching it or pr
     else Sys.setenv(NEOIPCR_DEV_PATH = prev_env)
   }, add = TRUE)
 
-  source(report_path("common", "load-neoipcr.R"))
+  source(report_path("common", "load-neoipcr.R"), local = TRUE)
 
   # The installed branch must return invisibly: a visible namespace value at a chunk's top level
   # typesets it into the report, the defect this test pins.
-  res <- withVisible(suppressWarnings(suppressMessages(load_neoipcr(dev_pkg_path = NULL))))
+  res <- withVisible(suppressWarnings(suppressMessages(load_neoipcr())))
   expect_false(res$visible)
   expect_true(isNamespaceLoaded("neoipcr"))
   expect_true(is.function(neoipcr::neoipcr_exported))
   expect_false("package:neoipcr" %in% search())
 })
 
+# A variable naming a path with no package there must fall back to the installed branch with a
+# message that names the variable: a developer who set NEOIPCR_DEV_PATH needs to learn the
+# variable, not only the path, since it is the variable the render goes on honouring. The pair of
+# outcomes is also the proof of the route — the source branch would raise pkgload on the
+# directory instead. The assertion runs in a child process whose stderr stands in a file, since
+# the loader writes its messages to stderr, where no in-process capture of R's output or message
+# stream reaches them. Red while the message names only the path.
+test_that("the installed fallback names NEOIPCR_DEV_PATH in its message", {
+  not_a_package <- tempfile("not-a-checkout")
+  dir.create(not_a_package, recursive = TRUE)
+  err <- tempfile("fallback-stderr")
+  on.exit(unlink(c(not_a_package, err), recursive = TRUE), add = TRUE)
+
+  # Forward slashes keep the Windows paths valid inside the child's R string literals. The child
+  # may exit non-zero where no neoipcr is installed either — the message is written before the
+  # load either way, so only its text is read.
+  loader_fwd <- normalizePath(report_path("common", "load-neoipcr.R"),
+                              winslash = "/", mustWork = TRUE)
+  child <- paste(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")',
+            normalizePath(not_a_package, winslash = "/", mustWork = TRUE)),
+    sprintf('source("%s")', loader_fwd),
+    "suppressWarnings(suppressMessages(load_neoipcr()))"
+  ), collapse = "; ")
+  r_bin <- file.path(R.home("bin"),
+    if (identical(.Platform$OS.type, "windows")) "Rscript.exe" else "Rscript")
+  suppressWarnings(system2(r_bin, c("--vanilla", "-e", shQuote(child)),
+    stdout = FALSE, stderr = err))
+  said <- paste(readLines(err, warn = FALSE), collapse = "\n")
+  expect_match(said, "NEOIPCR_DEV_PATH", fixed = TRUE)
+  expect_match(said, "Falling back to the installed neoipcr", fixed = TRUE)
+})
+
 # The source branch must also leave testthat off the search path. pkgload 1.5.3's load_all attaches
-# testthat whenever the package uses the testthat harness (attach_testthat defaults to uses_testthat(),
-# which is TRUE for a package that has a tests/testthat/ directory, as neoipcr has), and a testthat on the
+# testthat when the package uses the testthat harness and testthat is installed (attach_testthat
+# defaults to uses_testthat(), which needs both, and is TRUE for neoipcr), and a testthat on the
 # search path is the bare name the render relies on not finding — the loader's whole point. The assertion
 # runs in a fresh Rscript session because testthat is already on the search path inside this testthat run,
 # so only a clean child shows what the load itself adds. The fake package holds a tests/testthat/ directory,
