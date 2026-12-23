@@ -112,6 +112,7 @@ test_that("the withheld reference figure chunk prints the department's own witho
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     # The chunk ends by composing its two panels with `/`, whose method
     # patchwork registers. The harness loads patchwork as the report's
     # setup does, so the composition runs here as the render runs it and a
@@ -128,14 +129,14 @@ test_that("the withheld reference figure chunk prints the department's own witho
       # own parts.
       base <- withheld_base()
       if (!reference_withheld) {
-        return(base$benchmark)
+        return(withheld_benchmark_figures_at(base$benchmark))
       }
       ds <- withheld_dataset_with_marks(
         list(birth_weight_figure = withheld_reference_slot(
           base, "birth_weight_figure")),
         list(list(table = "birth_weight_figure")))
       ds$withheld <- list(ref = ds$withheld)
-      ds
+      withheld_benchmark_figures_at(ds)
     }
     benchmark_data <<- bw_figure_benchmark(TRUE)
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
@@ -187,6 +188,7 @@ test_that("the withheld reference gestational-age figure loses its reference
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     # The composition of the panels runs as the render runs it, patchwork
     # loaded by the harness as the report's setup loads it.
     run_fig_ga <- function() build_figure_chunk("Partner-Report", "fig-ga")
@@ -196,14 +198,14 @@ test_that("the withheld reference gestational-age figure loses its reference
       # the whole-figure mark of the gestational-age figure.
       base <- withheld_base()
       if (!reference_withheld) {
-        return(base$benchmark)
+        return(withheld_benchmark_figures_at(base$benchmark))
       }
       ds <- withheld_dataset_with_marks(
         list(gestational_age_figure = withheld_reference_slot(
           base, "gestational_age_figure")),
         list(list(table = "gestational_age_figure")))
       ds$withheld <- list(ref = ds$withheld)
-      ds
+      withheld_benchmark_figures_at(ds)
     }
     ref_layer_present <- function(plot) {
       any(vapply(plot$layers, function(layer) {
@@ -260,11 +262,11 @@ test_that("the sentence under each case-mix figure prints exactly when the
     })
     install_render_setup("Partner-Report", "none")
     sentence_cases <- list(
-      list(file = "_fig-bw.qmd", gate = "has_bw", slot = "birth_weight_figure",
+      list(file = "_fig-bw.qmd", slot = "birth_weight_figure",
            verdict = "birth_weight_figure_ref_withheld",
            state = "birth_weight_figure_ref_state",
            note = "bw_reference_note"),
-      list(file = "_fig-ga.qmd", gate = "has_ga", slot = "gestational_age_figure",
+      list(file = "_fig-ga.qmd", slot = "gestational_age_figure",
            verdict = "gestational_age_figure_ref_withheld",
            state = "gestational_age_figure_ref_state",
            note = "ga_reference_note"))
@@ -285,7 +287,7 @@ test_that("the sentence under each case-mix figure prints exactly when the
         setup_definition("Partner-Report", case$verdict)
         setup_definition("Partner-Report", case$state)
         setup_definition("Partner-Report", case$note)
-        printed <- run_figure_sentence(case$file, case$gate, case$note, TRUE)
+        printed <- run_figure_sentence(case$file, case$note, TRUE)
         if (state == "withheld") {
           expect_match(printed, get(case$note), fixed = TRUE,
                        info = paste(case$slot, state))
@@ -294,7 +296,7 @@ test_that("the sentence under each case-mix figure prints exactly when the
           # its newlines, which no trimming may hide.
           expect_equal(printed, "", info = paste(case$slot, state))
         }
-        printed <- run_figure_sentence(case$file, case$gate, case$note, FALSE)
+        printed <- run_figure_sentence(case$file, case$note, FALSE)
         expect_equal(printed, "", info = paste(case$slot, "figure absent"))
       }
     }
@@ -317,6 +319,7 @@ test_that("the captions and alt texts of the case-mix figures describe the
       if (length(added) > 0L) rm(list = added, envir = globalenv())
     })
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     cap_cases <- list(
       list(file = "_fig-bw.qmd", figure = "fig-bw", slot = "birth_weight_figure",
            verdict = "birth_weight_figure_ref_withheld",
@@ -329,6 +332,9 @@ test_that("the captions and alt texts of the case-mix figures describe the
            state_name = "gestational_age_figure_ref_state",
            step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)))
     base <- withheld_base()
+    # The options below read the record count, whose drawn-piece floor the
+    # stored base's five own records do not reach.
+    base$benchmark <- withheld_benchmark_figures_at(base$benchmark)
     for (case in cap_cases) {
       for (state in c("withheld", "no-reference")) {
         index <- if (state == "withheld") {
@@ -397,6 +403,7 @@ test_that("a reference mark on one drawn piece of a case-mix figure gets the fig
       if (length(added) > 0L) rm(list = added, envir = globalenv())
     })
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     piece_cases <- list(
       list(file = "_fig-bw.qmd", figure = "fig-bw", slot = "birth_weight_figure",
            verdict = "birth_weight_figure_ref_withheld",
@@ -423,7 +430,7 @@ test_that("a reference mark on one drawn piece of a case-mix figure gets the fig
         # `benchmark_data[[slot]] <-` inside this function would shadow it.
         bd <- list(dataset_names = c("own", "ref"),
                    withheld = list(ref = ds$withheld))
-        bd[[case$slot]] <- ds[[case$slot]]
+        bd[[case$slot]] <- withheld_figure_own_records_at(ds[[case$slot]])
         benchmark_data <<- bd
         setup_definition("Partner-Report", case$verdict)
         expect_true(get(case$verdict),
@@ -465,6 +472,7 @@ test_that("a withheld reference scale prints the figure on the department's own 
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     # The composition of the panels runs as the render runs it, patchwork
     # loaded by the harness as the report's setup loads it.
     run_fig <- function(name) build_figure_chunk("Partner-Report", name)
@@ -502,7 +510,7 @@ test_that("a withheld reference scale prints the figure on the department's own 
       # marked figure.
       bd <- list(dataset_names = c("own", "ref"),
                  withheld = list(ref = ds$withheld))
-      bd[[case$slot]] <- ds[[case$slot]]
+      bd[[case$slot]] <- withheld_figure_own_records_at(ds[[case$slot]])
       benchmark_data <<- bd
       setup_definition("Partner-Report", case$verdict)
       expect_true(get(case$verdict), info = case$slot)
@@ -513,7 +521,7 @@ test_that("a withheld reference scale prints the figure on the department's own 
                        info = case$slot)
       expect_true(inherits(run_fig(case$name), "patchwork"),
                   info = case$name)
-      expect_true(get(paste0("has_", if (case$name == "fig-bw") "bw" else "ga")),
+      expect_true(get("marks")$bars,
                   info = paste(case$slot, "figure still prints"))
       # The bounds stand at the department's own ends — the range the
       # whole-figure case of each file pins — with the reference row blank.
