@@ -123,10 +123,10 @@ property was twice looked for in the wrong file and the wrong language.
 | Approval state, comments, suggestions, votes | Weblate's database only | not represented in gettext at all |
 | Which languages a component has | Weblate's database only | yes, but nothing here can restore or assert it |
 
-**The language set is the one of those with no representation in this repository at all, and it drifted.**
-A component's languages are added one component at a time and do not propagate, so the six components had
-settled into three different sets: `he` and `uk` in the metadata component and the two glossaries only,
-`es` and `it` in everything *except* metadata. Nothing in git could have shown that, and no gate here can
+**The language set is the one of those with no representation in this repository at all, so it can drift
+unseen.** Every component carries the same eleven target languages: `af`, `de`, `el`, `es`, `et`, `fr`,
+`he`, `it`, `ne`, `tr`, and `uk`. A component's languages are added one component at a time and do not
+propagate, so the sets can part again. Nothing in git would show that, and no gate here can
 check it — which is the argument for the **Add missing languages** add-on
 ([`weblate.consistency.languages`](https://docs.weblate.org/en/latest/admin/addons.html#addon-weblate-consistency-languages))
 rather than for remembering to add each language six times. Unlike most add-ons it is scoped to the whole
@@ -170,7 +170,7 @@ value, untouched. Clearing `extra_flags` reverted all three. `needs_commit` was 
 field is Weblate's database, so it produces nothing for the repository to commit.
 
 Attempting the same on the *target* unit is refused outright — *"Source strings properties can be set only
-on source strings"* — so there is no per-language flag at all. One write per string covers all nine.
+on source strings"* — so there is no per-language flag at all. One write per string covers every language.
 
 | Route | Reaches the target? |
 |---|---|
