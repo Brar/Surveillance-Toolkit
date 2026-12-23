@@ -51,15 +51,40 @@
 # casing variants of a key that was also present, so a third of the file duplicated itself in the
 # sidebar wherever it matched. Neither hit was wrong — both said the same thing — which is precisely
 # why it was worth removing rather than fixing: it cost translator attention and taught nothing.
+#
+# WHERE A LANGUAGE'S TERM COMES FROM stands in the term's note, in a sentence that opens with the
+# language's name and quotes the source's wording, so that a reviewer can weigh a term against its
+# source, and a translator of another language sees which question was settled there, and how. A term
+# without a source says so. The Ukrainian terms come from these documents of Ukraine's Ministry of Health,
+# which the notes cite by number and year:
+#   order No. 905 of 28 December 2015, criteria that define a case of an infectious or parasitic disease
+#     subject to registration, as amended by order No. 1447 of 15 July 2021
+#   order No. 870 of 5 May 2021, protocol on the enteral nutrition of preterm infants
+#   order No. 873 of 5 May 2021, protocol on respiratory distress syndrome in preterm infants, with its
+#     clinical guideline (2021)
+#   order No. 1614 of 3 August 2021, on infection prevention and control in health care facilities and
+#     social care institutions, with its procedure for epidemiological surveillance
+#   order No. 182 of 28 January 2022, protocol on necrotizing enterocolitis in preterm infants, with its
+#     clinical guideline (2022)
+#   order No. 650 of 18 April 2022, protocol on the parenteral nutrition of newborn infants, of which the
+#     clinical guideline (2021) is cited
+#   order No. 1513 of 23 August 2023 and order No. 1328 of 9 September 2026, standards on the rational use
+#     of antimicrobial medicines
 
 # Resistance category: third-generation cephalosporin resistance.
+# Ukrainian: no form of its own found; order No. 1513 (2023) of Ukraine's Ministry of Health prints codes
+# of this kind, such as «CRE» and «MRSA», in Latin script.
 # flags: terminology
 3gcr: "3GCR"
 # WHO AWaRe antibiotic category. The official WHO translation is normative: Spanish "Acceso", per the
 # WHO AWaRe antibiotic book. Do not invent a local rendering.
+# Ukrainian: «Доступ», orders No. 1513 (2023) and No. 1328 (2026) of Ukraine's Ministry of Health.
 # flags: terminology
 access: "Access"
+# Ukrainian: «госпіталізація», orders No. 905 (2015) and No. 182 (2022) of Ukraine's Ministry of Health,
+# rather than «поступлення», which its order No. 1614 (2021) has.
 admission: admission
+# Ukrainian: «антибіотики», order No. 1513 (2023) of Ukraine's Ministry of Health.
 antibiotics: antibiotics
 # Physical status classification of the American Society of Anesthesiologists, printed on the surgical
 # procedure sheet with its Roman-numeral classes.
@@ -70,80 +95,120 @@ antibiotics: antibiotics
 # only, and whether a Nepali or Hebrew reader wants "ASA" or a transliteration is a fact about clinical
 # practice in that language, which the reviewer knows and this file does not. The terms that DO carry
 # ignore-same carry it because a decision was recorded first.
+#
+# Ukrainian: «ASA», order No. 1614 (2021) of Ukraine's Ministry of Health («клас ASA»).
 # flags: terminology
 asa: "ASA"
 # AWaRe is a WHO acronym (Access, Watch, Reserve) — not translatable
+# Ukrainian: «AWaRe», order No. 1513 (2023) of Ukraine's Ministry of Health.
 # flags: read-only, terminology
 aware: "AWaRe"
 # Bloodstream infection.
+# Ukrainian: «інфекція кровотоку», order No. 905 (2015) of Ukraine's Ministry of Health; written out, since
+# no source was found to abbreviate it («КАІК» is the catheter-associated infection alone).
 # flags: terminology
 bsi: "BSI"
 # Birth weight.
+# Ukrainian: «МТН» (маса тіла при народженні), clinical guideline on necrotizing enterocolitis (2022) of
+# Ukraine's Ministry of Health.
 # flags: terminology
 bw: "BW"
 # Resistance category: carbapenem resistance.
+# Ukrainian: no form of its own found; «CRE» in order No. 1513 (2023) of Ukraine's Ministry of Health is
+# narrower, since it means Enterobacteriaceae alone.
 # flags: terminology
 carbr: "CARBR"
 # Resistance category: colistin resistance.
+# Ukrainian: no form of its own found.
 # flags: terminology
 colr: "COLR"
 # Continuous Positive Airway Pressure, a mode of non-invasive ventilatory support.
+# Ukrainian: «CPAP», orders No. 873 (2021) and No. 182 (2022) of Ukraine's Ministry of Health.
 # flags: terminology
 cpap: "CPAP"
 # C-reactive protein, an inflammatory marker the sepsis and pneumonia sheets ask about.
+# Ukrainian: «СРБ», orders No. 873 (2021) and No. 182 (2022) of Ukraine's Ministry of Health.
 # flags: terminology
 crp: "CRP"
 # Central Venous Catheter.
+# Ukrainian: «ЦВК», order No. 905 (2015) of Ukraine's Ministry of Health.
 # flags: terminology
 cvc: CVC
 # Resistance mechanism: extended-spectrum beta-lactamase. Underlies 3GCR rather than being a category
 # of its own.
+# Ukrainian: «ESBL», order No. 1513 (2023) of Ukraine's Ministry of Health.
 # flags: terminology
 esbl: ESBL
 # Gestational age.
+# Ukrainian: «ГВ» (гестаційний вік), orders No. 870 (2021) and No. 182 (2022) of Ukraine's Ministry of
+# Health.
 # flags: terminology
 ga: "GA"
+# Ukrainian: own wording, with the programme's name as in the title of Ukraine's Law No. 604-VIII (2015).
 h2020_funding_statement: >-
   This project has received funding from the European Union's Horizon 2020
   research and innovation programme under grant agreement No 965328.
 # Hospital-acquired pneumonia.
+# Ukrainian: «госпітальна пневмонія», order No. 1328 (2026) of Ukraine's Ministry of Health; written out,
+# since no source was found to abbreviate it. The ventilator-associated one is included here.
 # flags: terminology
 hap: HAP
 # High-Flow Nasal Cannula, a mode of non-invasive ventilatory support.
+# Ukrainian: «НКВП» (носові канюлі з високим потоком), order No. 873 (2021) of Ukraine's Ministry of
+# Health, whose guideline has «HFNC» instead.
 # flags: terminology
 hfnc: "HFNC"
+# Ukrainian: «грудне молоко», order No. 870 (2021) of Ukraine's Ministry of Health; it covers donor milk, as
+# «материнське молоко» does not.
 human_milk: "human milk"
 # Ratio of immature to total neutrophils. Written as the bare abbreviation rather than "I/T ratio" so
 # that it matches the token as it appears in a label, which is what puts it in a translator's sidebar.
+# Ukrainian: «I/T», order No. 182 (2022) of Ukraine's Ministry of Health.
 # flags: terminology
 i_t: "I/T"
 # International Classification of Health Interventions, the WHO classification the surgical procedure
 # codes come from.
+# Ukrainian: no edition of the classification found.
 # flags: terminology
 ichi: "ICHI"
 # Interleukin, an inflammatory marker; the sepsis sheet asks about IL-6 and IL-8.
+# Ukrainian: «IL», clinical guidelines on parenteral nutrition (2021) and on necrotizing enterocolitis (2022)
+# of Ukraine's Ministry of Health.
 # flags: terminology
 il: "IL"
 # Invasive Ventilation.
+# Ukrainian: «інвазивна штучна вентиляція легень», order No. 1614 (2021) of Ukraine's Ministry of Health,
+# with the «ШВЛ» of its order No. 873 (2021), which alone would cover the non-invasive kind as well.
 # flags: terminology
 inv: INV
+# Ukrainian: «виходжування за методом Кенгуру», orders No. 870 (2021) and No. 182 (2022) of Ukraine's
+# Ministry of Health.
 kangaroo_care: "kangaroo care"
 # Laboratory-confirmed bloodstream infection.
+# Ukrainian: «лабораторно підтверджена інфекція кровотоку», order No. 905 (2015) of Ukraine's Ministry of
+# Health; written out, since no source was found to abbreviate it.
 # flags: terminology
 lcbsi: "LCBSI"
 # Resistance category: methicillin-resistant Staphylococcus aureus.
+# Ukrainian: «MRSA», order No. 1513 (2023) of Ukraine's Ministry of Health.
 # flags: terminology
 mrsa: "MRSA"
 # Necrotizing Enterocolitis. An initialism, so most languages keep it verbatim; suppress the
 # unchanged-translation check rather than have every language answer it. Declared here because a flag
 # set on a catalogue does not survive msgmerge — gettext models no custom flags, so only the template's
 # are restored.
+# Ukrainian: «НЕК», order No. 182 (2022) of Ukraine's Ministry of Health.
 # flags: ignore-same, terminology
 nec: NEC
+# Ukrainian: «некротизуючий ентероколіт», orders No. 905 (2015) and No. 182 (2022) of Ukraine's Ministry of
+# Health.
 necrotizing_enterocolitis: "necrotizing enterocolitis"
 # flags: ignore-same
 neoipc_surveillance: "NeoIPC Surveillance"
 # Non-invasive Ventilation.
+# Ukrainian: «НДП» (неінвазивна дихальна підтримка), clinical guideline on respiratory distress syndrome
+# (2021) of Ukraine's Ministry of Health; it covers CPAP and the high-flow nasal cannula, as the protocol's
+# non-invasive ventilation does.
 # flags: terminology
 niv: NIV
 # The AWaRe value of a substance the WHO AWaRe classification gives no category
@@ -156,32 +221,51 @@ niv: NIV
 # table of antibiotic use and in the table of risk and protective factors.
 # Translate it as a plain label and keep it sentence case,
 # since it names the state, not a category proper.
+# Ukrainian: own wording.
 # flags: terminology
 not_classified: "Not classified"
+# Ukrainian: «пневмонія», order No. 905 (2015) of Ukraine's Ministry of Health.
 pneumonia: pneumonia
+# Ukrainian: put together from «сепсис» and «інфекція кровотоку» in order No. 905 (2015) of Ukraine's
+# Ministry of Health; the adjective stands twice, since it agrees with each noun.
 primary_sepsis_bsi: "primary sepsis/BSI"
+# Ukrainian: «пробіотики», order No. 182 (2022) of Ukraine's Ministry of Health.
 probiotics: probiotics
 # Peripheral Venous Catheter.
+# Ukrainian: «ПВК», order No. 905 (2015) of Ukraine's Ministry of Health.
 # flags: terminology
 pvc: PVC
 # WHO AWaRe antibiotic category. The official WHO translation is normative: Spanish "Reserva", per the
 # WHO AWaRe antibiotic book.
+# Ukrainian: «Резерв», orders No. 1513 (2023) and No. 1328 (2026) of Ukraine's Ministry of Health.
 # flags: terminology
 reserve: "Reserve"
 # Surgical Site Infection.
+# Ukrainian: «ІОХВ», orders No. 905 (2015) and No. 1614 (2021) of Ukraine's Ministry of Health.
 # flags: terminology
 ssi: SSI
+# Ukrainian: «хірургічне втручання», order No. 1614 (2021) of Ukraine's Ministry of Health.
 surgical_procedure: "surgical procedure"
+# Ukrainian: «інфекція області хірургічного втручання», orders No. 905 (2015) and No. 1614 (2021) of
+# Ukraine's Ministry of Health.
 surgical_site_infection: "surgical site infection"
+# Ukrainian: «епідеміологічний нагляд», order No. 1614 (2021) of Ukraine's Ministry of Health; never
+# «спостереження», which is the AWaRe category Watch.
 surveillance: surveillance
+# Ukrainian: own wording with the «епідеміологічний нагляд» of the term "surveillance"; «завершення
+# епіднагляду» where space is short.
 surveillance_end: "surveillance end"
 # Very Low Birth Weight. One of the two criteria that make an infant eligible, so it heads every sheet.
+# Ukrainian: «ДММТ», order No. 182 (2022) of Ukraine's Ministry of Health.
 # flags: terminology
 vlbw: "VLBW"
 # Very Preterm. The other eligibility criterion, and the reason both appear together on every heading.
+# Ukrainian: no abbreviation found; written out, «значно недоношені», order No. 870 (2021) of Ukraine's
+# Ministry of Health.
 # flags: terminology
 vpt: "VPT"
 # Resistance category: vancomycin-resistant Enterococcus.
+# Ukrainian: «VRE», order No. 1513 (2023) of Ukraine's Ministry of Health.
 # flags: terminology
 vre: "VRE"
 # WHO AWaRe antibiotic category. The official WHO translation is normative: Spanish "Precaución", per
@@ -189,5 +273,6 @@ vre: "VRE"
 # would therefore collide, and not the bare verb "Ver". Italian is deliberately left untranslated
 # rather than inheriting "Sorveglianza" from the reports catalogue, which has the same collision; it
 # needs the WHO Italian edition rather than a guess.
+# Ukrainian: «Спостереження», orders No. 1513 (2023) and No. 1328 (2026) of Ukraine's Ministry of Health.
 # flags: terminology
 watch: "Watch"
