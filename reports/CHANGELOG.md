@@ -479,6 +479,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Reference Report now prints the antibiotic utilization table of a dataset
+  serialized before neoipcr renamed that field to the -ize spelling: its stored
+  mode read the dataset as saved, without the rename, so a table held under the
+  old name was silently absent and the report printed its "no data" text over a
+  dataset that holds one. Both reports and the Partner Report's data generator
+  now read their stored datasets through the rename in
+  `common/legacy-dataset.R`, where the permanent-compatibility reasoning
+  stands for all three.
 - The Partner Report's note standing in a case-mix figure without records no longer asks for
   "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
   age measurements" in the gestational-age one: it states the condition that holds, that the
