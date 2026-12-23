@@ -228,7 +228,7 @@ function Get-NeoIPCSectionName {
     if (-not $Index.SectionsByStageId.ContainsKey($StageId)) { return '' }
     foreach ($sec in $Index.SectionsByStageId[$StageId]) {
         foreach ($ref in @($sec['dataElements'])) {
-            if ((Get-NeoIPCMetadataRefId $ref) -eq $DataElementId) { return [string]$sec['name'] }
+            if ((Get-NeoIPCMetadataRefId $ref) -ceq $DataElementId) { return [string]$sec['name'] }
         }
     }
     return ''
@@ -338,7 +338,7 @@ function Get-NeoIPCDataDictionaryProgramStage {
     [OutputType([object[]])]
     param([Parameter(Mandatory)][System.Collections.IDictionary]$Program, [Parameter(Mandatory)][hashtable]$Index)
     $programId = [string]$Program['id']
-    $stages = @($Index.StageById.Values | Where-Object { (Get-NeoIPCMetadataRefId $_['program']) -eq $programId })
+    $stages = @($Index.StageById.Values | Where-Object { (Get-NeoIPCMetadataRefId $_['program']) -ceq $programId })
     return Get-NeoIPCDataDictionarySorted -Item $stages -KeyOf {
         param($s) (Get-NeoIPCDataDictionaryIntKey $s['sortOrder']) + '|' + [string]$s['name']
     }

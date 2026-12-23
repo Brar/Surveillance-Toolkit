@@ -112,7 +112,7 @@ function Compare-NeoIPCGeneratedMetadata {
         if ($type -eq 'optionGroupSets') { $c = [string]$o['code']; return (($c -ceq 'ATC5') -or ($c -ceq 'WHO_AWARE')) }
         $false
     }
-    function Test-NeoIPCDiffAbxOption($o) { $os = $o['optionSet']; return ($os -is [System.Collections.IDictionary] -and [string]$os['id'] -eq $genAbxOsId) }
+    function Test-NeoIPCDiffAbxOption($o) { $os = $o['optionSet']; return ($os -is [System.Collections.IDictionary] -and [string]$os['id'] -ceq $genAbxOsId) }
     function Get-NeoIPCDiffStripped($o) {
         $c = Remove-NeoIPCMetadataNoise -Object $o
         if ($c -is [System.Collections.IDictionary] -and $c.Contains('translations')) { $c.Remove('translations') }

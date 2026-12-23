@@ -64,13 +64,23 @@ common:tbl-surgical-procedure-rates.overall
 common:contributors.separatorList
 common:headerList.listSeparator
 
-# "patients" as the counted unit under three keys: the contributors' note
-# counts patients operated on, the patients-exposed table's sparse-data note
-# counts exposed patients, and the surgical table's note counts patients
-# operated on — one note mechanism, three notes, so each note's unit is its
-# own key and the surrounding wording can differ per table. The three values
-# read the same now, and po4a keys gettext by the message, so it gives them
-# the one catalogue entry.
+# "patients" as the counted unit under three keys, each named by its own use:
+# the patients-exposed table's contributors-clause unit for its exposed-patients
+# count (rule "count"), the patients-exposed table's sparse-data footnote
+# denominator, and the surgery share's sparse-data footnote denominator — one
+# note mechanism across these three notes, so each note's unit is its own key
+# and the surrounding wording can differ per table. The three values read the
+# same now, and po4a keys gettext by the message, so it gives them the one
+# catalogue entry.
 common:contributors.unitsPatients
 common:tbl-patients-exposed.sparse_units
 common:tbl-surgical-procedure-rates.patients
+
+# "patients operated on in the group" under two keys of the surgery table: its
+# contributors-clause unit for the operations measure, and the counted-operations
+# term of the operations-formula footnote — one table's note and one of its
+# columns carry the same phrase. The keys stay separate so the note and the
+# column can reword on their own; while both read the same text, po4a keys
+# gettext by the message, so it gives the two keys the one catalogue entry.
+common:contributors.unitsPatientsOperatedInGroup
+common:tbl-surgical-procedure-rates.counted_operations

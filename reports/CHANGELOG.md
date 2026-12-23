@@ -26,7 +26,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   gives the one count they share. The note names
   the denominator it speaks of, patient-days in the period or a device's
   days among them, so the pooled figures and their bases stay legible on a
-  printed page.
+  printed page. The surgery procedure-rates table gains this note in both
+  reports, where it printed none before: in the Partner Report it speaks of
+  the joined reference's pooled figures, as the table's reference columns
+  are what it pools. The note stands only where the stored dataset carries
+  the table's contributors entry, which the engine
+  writes, so a report rendered on an engine that carries the surgery table
+  without that entry prints the table without the note.
 - The Reference Report's introductory list prints the distribution across the
   departments of its patient records and of its patient-days as quartiles,
   beside the patients, admissions and patient-days already there. A line
@@ -153,9 +159,57 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- The methods of both reports state how the reports of the birth-weight classes and
+  gestational-age ranges keep a department's figures private and what the edition accepts of
+  a read-back of them, what comparing a department with patients like its own costs in
+  statistical power, which classes hold no reference of their own, and how many actively
+  participating departments a report needs before it is published; they describe how a
+  figure whose uncertainty cannot be estimated prints, without an interval and with a note
+  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
+  Protocol's stratified comparison and its standardized infection rate are not yet
+  implemented.
 
 ### Changed
 
+- The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
+  the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
+  in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once
+  arrived as a number rather than as text. A value Quarto cannot read at all — one with a line break, or
+  with a control character its reader refuses — is now refused by the builder before the render, naming
+  the parameter, instead of dropping the parameter without a warning or failing with the value printed.
+  A value that is empty or only whitespace counts as not given: the data step is called without it and
+  no pair reaches the render.
+- The case-mix distribution figures read the case-mix figures as the engine now returns them.
+  The reference dataset stores no counts, so the Reference Report draws a density curve over
+  its marks instead of a histogram and counts its records from the marks; its marks may stand
+  at the centres of the bins the engine rounds them to. A reference curve, which the engine
+  stores only across a span where each tail still holds records of at least
+  three departments, none of them holding more than half and those besides the two
+  largest together at least a tenth of the largest one's part, now stands, point by point,
+  at the height a bin of the report's own count would carry, while its area covers only
+  the span it kept, short of the department's bars in the Partner Report and of a full
+  histogram in the Reference Report, by the share of the distribution outside that span;
+  a reference dataset that admits no such span renders with no reference curve at all,
+  and the alternative text and the caption then name only what is drawn, while the box
+  plots still show both datasets. The Partner Report's gestational-age axis breaks follow
+  the department's bars: the middles of the completed weeks in a dataset the engine stores
+  now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth
+  weight and of the median gestational age now weighs the department's
+  median against the bin the reference median stands in, since a reference median may stand
+  at its bin's centre rather than at the exact quantile. The sentence comparing the spread of
+  the two distributions now speaks only where the interquartile ranges differ by more than
+  one bin and by more than a fifth of the reference's, the most that rounding can move the
+  reference's stored range, and two stored zero ranges no longer stop the render. A dataset's
+  marks and density curve print only where its figure counts at least ten patient records
+  with the measurement, and
+  the department's bars print wherever the figure prints; the caption and the alternative
+  text name the panels that stand, a Partner figure without a single department record and a
+  Reference figure below ten records print a note in place of the figure, and both reports
+  read the record count from the marks, falling back to an older stored figure's frequency
+  table wherever the marks carry no count — including in a figure that joins an older
+  dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
+  now says what each report draws: the distribution as a density curve, with the Partner
+  Report's department counts per bin as bars beneath it.
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that
@@ -382,6 +436,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the report 543 years off and a file name was written with that calendar's year. The Reference
   Report wrapper now takes the bounds as dates, as its Partner counterpart already does, and
   accepts them as ISO dates whatever the session's culture.
+- The surgery methods give the table's two measures, the share of patients with at least one
+  surgical procedure of the group and the operations per patient operated on, in place of the
+  earlier single rate per 100 patients; the risk-factor methods name the 2025 edition of the
+  WHO AWaRe classification.
 - Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
   gestational age, and siblings: their render and data generation steps named the patient's id,
   sex, and delivery mode as well, which nothing in either report reads — the engine joins the
@@ -397,6 +455,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's note standing in a case-mix figure without records no longer asks for
+  "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
+  age measurements" in the gestational-age one: it states the condition that holds, that the
+  filter settings include at least one patient with the measurement, since one record already
+  lets the department's bars print. The note leads with its finding and carries the condition as
+  the figure's caption, as it did before. The reports' case-mix figures now take this note,
+  like everything else they say, from the string resource, so it reaches the translations.
 - `Build-PatientDataReport.ps1`, `Build-PartnerCertificate.ps1`, and
   `Build-ValidationReport.ps1` format the timestamps they write — in the file
   names and in the build-report JSON — with the invariant culture, the same defect

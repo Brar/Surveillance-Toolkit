@@ -176,19 +176,27 @@ that rejection locks the component against translators.
 
 ## Uploading a catalogue
 
-Occasionally a catalogue needs a mechanical correction that no translator should have to make by hand —
-an identifier embedded in translated text that a source change renamed, for instance. Upload it to
-Weblate rather than committing it; committing is what the ownership rule forbids, and Weblate would
-overwrite it regardless.
+Two things reach Weblate as a file: a mechanical correction that no translator should have to make by hand,
+such as an identifier embedded in translated text that a source change renamed, and the machine drafts of a
+language that has no translators yet. Upload them to Weblate rather than committing them; committing is what
+the ownership rule forbids, and Weblate would overwrite it regardless.
 
 Choose the method by what is being asserted:
 
-- **`--method translate`** marks the entries translated. Use it only where the translation is a prior
-  human decision being carried across a mechanical change, not where anything about the wording is new.
-- **`--method fuzzy`** updates the text and leaves the entry needing review. Use it wherever the
-  correction is mechanical but the language has not been reviewed — for example correcting a catalogue in
-  a language nobody available can vouch for. It changes nothing about the review state, so it asserts
-  nothing.
+- **`--method translate`** marks the entries translated, so every output renders them. Two uses are right:
+  1. a prior human decision being carried across a mechanical change, with nothing new about the wording;
+  2. a machine draft made against recorded sources, for a language whose outputs say on their face that
+     they are unofficial machine translations.
+- **`--method fuzzy`** updates the text and leaves the entry needing review, so no output renders it. Use it
+  wherever the correction is mechanical but the language has not been reviewed, and nothing its outputs print
+  says so — for example correcting a catalogue in a language nobody available can vouch for. It changes
+  nothing about the review state, so it asserts nothing.
+- **`--method approve`** is never right for a file. An approval records that a person has read the string.
+
+Then choose what happens to what is already there:
+
+- **`--conflicts ignore`** keeps every translated and every approved entry. It does **not** keep an entry that
+  needs editing: that one is replaced. Download the catalogue first where such drafts may be worth keeping.
 - **`--conflicts replace-translated`** replaces translated entries but not approved ones. Prefer it to a
   blanket overwrite.
 
@@ -196,10 +204,17 @@ Choose the method by what is being asserted:
 landed. Verify by downloading the catalogue back and comparing entries, and by reading the per-language
 statistics before and after — the counts should move by exactly the number of entries sent.
 
-An upload matches on `msgid`, so an entry whose source string has since changed matches nothing and is
-silently dropped. Check a prepared file against the live catalogue before sending it: two entries in one
-73-entry upload here targeted msgids that a spelling fix had already retired, and would have vanished
-without a word.
+An upload matches an entry on its `msgctxt` and `msgid`, and failing that on the `msgid` alone. So an entry
+whose source string has since changed goes one of two ways, and `wlc` mentions neither:
+
+1. it matches nothing and is dropped. Two entries in one 73-entry upload here targeted msgids that a spelling
+   fix had already retired, and would have vanished without a word. Weblate's own answer counts such entries,
+   as `not_found`, but `wlc` does not print it;
+2. it lands on another string that has the same text, which nothing reports. The DHIS2 metadata catalogue
+   repeats many of its texts under several contexts, so an entry whose context is gone can overwrite a
+   different field.
+
+Check a prepared file against the live catalogue before sending it, by `msgctxt` and `msgid` together.
 
 ## What a change of renderer, or of source format, would do to all this
 
@@ -243,9 +258,9 @@ So the answer differs **by content type**, along a line this project has already
 | document prose — the protocol | worse, unless something segments it: a po4a module for the format, prose kept in a format po4a already reads, or a conversion step |
 
 One incidental gain worth recording, because it closes a gap this repository currently carries: Typst
-ships translations of its own generated text for **af, el, et and tr**, and for **he and ar** — three of
-the four target languages for which upstream Asciidoctor has no `attributes-<lang>.adoc` at all. The
-76-string caption gap noted above would shrink to at most Nepali.
+ships translations of its own generated text for **af, el, et and tr**, and for **he and ar** — four of
+the five target languages for which upstream Asciidoctor has no `attributes-<lang>.adoc` at all. The
+caption gap described below would shrink to at most Nepali.
 
 ## Rendering a translated document
 
@@ -282,7 +297,7 @@ Two consequences that are not obvious from the switches:
   whole German build fails on a missing include. Withholding a fragment protects nobody — it only decides
   whether the reader gets that paragraph in English or gets no document at all.
 
-### The captions are translated outside this pipeline, and four languages have nobody to translate them
+### The captions are translated outside this pipeline, and five languages have nobody to translate them
 
 `doc/locale/attributes-<lang>.adoc` holds the 19 attributes Asciidoctor emits as generated text — *Figure*,
 *Table*, *Note*, *Caution*, *Appendix*, *Table of Contents* and the rest. Asciidoctor's own documentation is
@@ -291,10 +306,10 @@ but requires manual configuration for HTML/PDF output", which is why the selecto
 
 Two things about that set are worth knowing before a language is switched on.
 
-**They are vendored, not authored.** All five files here — `de`, `en`, `es`, `it`, `tr` — are byte-identical to
-Asciidoctor's own, so nothing has been translated locally and nothing needs reviewing. Of the five target
-languages with no file, **`fr` exists upstream** and is a copy away. **`af`, `el`, `et` and `ne` do not exist
-upstream at all**, so 19 strings each — 76 in total — have to be translated by someone, and they sit in no
+**They are vendored, not authored.** Every file here — `de`, `en`, `es`, `it`, `tr`, `uk` — is byte-identical to
+Asciidoctor's own, so nothing has been translated locally and nothing needs reviewing. Of the target
+languages with no file, **`fr` exists upstream** and is a copy away. **`af`, `el`, `et`, `he` and `ne` do not
+exist upstream at all**, so 19 strings each — 95 in total — have to be translated by someone, and they sit in no
 catalogue, no component and no gate. They are part of the translation surface that nothing currently counts.
 
 **A missing file fails the build rather than falling back.** The selector is
