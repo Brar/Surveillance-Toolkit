@@ -13,6 +13,180 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#. type: Hash Value: appendix-attribution-bibtex
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "BibTeX citation:"
+msgstr ""
+
+#. type: Hash Value: appendix-attribution-cite-as
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "For attribution, please cite this work as:"
+msgstr ""
+
+#. type: Hash Value: appendix-view-license
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "View License"
+msgstr ""
+
+#. type: Hash Value: callout-caution-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Caution"
+msgstr ""
+
+#. type: Hash Value: callout-important-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Important"
+msgstr ""
+
+#. type: Hash Value: callout-note-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Note"
+msgstr ""
+
+#. type: Hash Value: callout-tip-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Tip"
+msgstr ""
+
+#. type: Hash Value: callout-warning-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Warning"
+msgstr ""
+
+#. type: Hash Value: crossref-apx-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Appendix"
+msgstr ""
+
+#. type: Hash Value: crossref-eq-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Equation"
+msgstr ""
+
+#. type: Hash Value: crossref-fig-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Figure"
+msgstr ""
+
+#. type: Hash Value: crossref-sec-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Section"
+msgstr ""
+
+#. type: Hash Value: crossref-tbl-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Table"
+msgstr ""
+
+#. type: Hash Value: link-external-newwindow-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. type: Hash Value: related-formats-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Other Formats"
+msgstr ""
+
+#. type: Hash Value: scrollable-code-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Scrollable code"
+msgstr ""
+
+#. type: Hash Value: scrollable-output-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Scrollable output"
+msgstr ""
+
+#. type: Hash Value: section-title-appendices
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Appendices"
+msgstr ""
+
+#. type: Hash Value: section-title-footnotes
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Footnotes"
+msgstr ""
+
+#. type: Hash Value: section-title-references
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "References"
+msgstr ""
+
+#. type: Hash Value: skip-to-content
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Skip to main content"
+msgstr ""
+
+#. type: Hash Value: title-block-affiliation-plural
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Affiliations"
+msgstr ""
+
+#. type: Hash Value: title-block-affiliation-single
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Affiliation"
+msgstr ""
+
+#. type: Hash Value: title-block-author-plural
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Authors"
+msgstr ""
+
+#. type: Hash Value: title-block-author-single
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Author"
+msgstr ""
+
+#. type: Hash Value: title-block-keywords
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Keywords"
+msgstr ""
+
+#. type: Hash Value: title-block-modified
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Modified"
+msgstr ""
+
+#. type: Hash Value: title-block-published
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Published"
+msgstr ""
+
+#. type: Hash Value: toc-title-document
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Table of contents"
+msgstr ""
+
 #. type: Hash Value: 3gcr_label
 #: reports/common.yaml:1
 #, no-wrap

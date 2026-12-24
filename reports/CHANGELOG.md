@@ -40,6 +40,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   reports say where the names they print come from. The Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
+- The text Quarto generates when a report renders — the contents
+  title, figure and table captions, the equation, section, and
+  appendix prefixes, the callout titles, the title-block labels, and
+  the labels a screen reader announces — can now follow the report's
+  language. These strings travel through the same translation
+  catalogues as a report's own text and switch to the report's
+  language as translations arrive; a string not yet translated prints
+  in English, as it does today. They stood fixed in English wherever
+  Quarto carries no translation of its own.
 - A note beneath each table of the Partner and Reference Reports that pools
   departments says what its pooled column pools: how many departments the
   pooled figures come from and how many patients stand behind them, and,
