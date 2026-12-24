@@ -112,7 +112,9 @@ not_comparable_here <- function(slot, not_comparable) {
 # label the reports keyed it by before the engine tables arrived: whichever of
 # the two the table was built with is present, the other is not, and the
 # interpretation reads the one that is. The state map folds its keys with
-# `ia_fold_identifier()`, so the lookup folds the candidate keys alike.
+# `ia_fold_identifier()`, so the lookup folds the candidate keys alike. A
+# table that the reference dataset lacks has an empty state map, which holds
+# none of its rows.
 first_state <- function(state_map, keys) {
   folded <- ia_fold_identifier(keys)
   hit <- folded[folded %in% names(state_map)]

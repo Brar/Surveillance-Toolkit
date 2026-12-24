@@ -151,13 +151,13 @@ is_pooled_state <- function(state) {
 # reference range or, for a state judged by it, the pooled rate.
 compose_opening <- function(metric_state, metric_label, sR) {
   templates <- sR$outlier$composed
-  template <- if (coarse_state(metric_state) == "high") {
-    if (is_pooled_state(metric_state)) templates$opening_above_pooled else
-      templates$opening_above
-  } else {
-    if (is_pooled_state(metric_state)) templates$opening_below_pooled else
-      templates$opening_below
-  }
+  pooled <- is_pooled_state(metric_state)
+  template <- switch(coarse_state(metric_state),
+    high = if (pooled) templates$opening_above_pooled else
+      templates$opening_above,
+    low = if (pooled) templates$opening_below_pooled else
+      templates$opening_below,
+    mid = templates$opening_within)
   as.character(interpolate_translation(template,
     metric_label = metric_label, .open = "{", .close = "}"))
 }
@@ -253,8 +253,9 @@ interpret_antibiotic_rates <- function(state_map, sR, registry = NULL) {
   }
   if (any(cs == "high"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_review_resistance"))
-  # Direction-aware Watch interpretation
-  if (isTRUE(cs["w"] == "low"))
+  # Direction-aware Watch interpretation. Little use of the Watch group speaks
+  # for the Access group only where that one is not used little as well.
+  if (isTRUE(cs["w"] == "low") && !isTRUE(cs["a"] == "low"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_low"))
   if (isTRUE(cs["w"] == "high"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_high"))
@@ -356,29 +357,39 @@ interpret_ventilatory_support <- function(state_map, sR, registry = NULL) {
   Filter(Negate(is.null), parts)
 }
 
-# The one state that stands for the two catheter-associated rates beside the
-# primary sepsis/BSI rate, whose text names them together. A catheter that the
-# department did not use has no rate and says nothing. Where a reason keeps
-# one of them from its comparison, the reason stands for the pair, the refusal
-# before the withholding because it explains the wider loss. Otherwise one
-# rate on the sepsis rate's side explains it, one within the reference range
-# leaves it open, and only rates that all stand on the other side contradict
-# it.
-catheter_pair_state <- function(bsi_state, cvc_state, pvc_state) {
-  pair <- c(as.character(cvc_state), as.character(pvc_state))
-  pair[is.na(pair)] <- "no_benchmark"
-  if (all(pair == "na")) return("na")
-  pair <- pair[pair != "na"]
+# The states of the catheter-associated rates, by the rows of the device
+# table. A catheter that the department did not use has no rate and says
+# nothing.
+catheter_states <- function(dev_ass) {
+  states <- unlist(lapply(c(cvc = "cvc", pvc = "pvc"), function(catheter)
+    as.character(first_state(dev_ass, catheter))))
+  states[is.na(states)] <- "no_benchmark"
+  states[states != "na"]
+}
+
+# Those of the `catheters` that the text on the primary sepsis/BSI rate speaks
+# of, which are those that its one clause is true of.
+#
+# A rate above its range speaks first, whatever the sepsis/BSI rate does, so
+# that no text passes over it. One on the sepsis/BSI rate's side follows, then
+# one within its range, and last one that contradicts it. Of two that stand on
+# one side, one judged by the reference range speaks before one judged by the
+# pooled rate, whose clause carries a reservation. What keeps a rate from its
+# comparison is said only where no catheter has one, the refusal before the
+# withholding because it explains the wider loss.
+speaking_catheters <- function(bsi_state, catheters) {
+  sides <- coarse_state(catheters)
+  turns <- if (coarse_state(bsi_state) == "high") c("high", "mid", "low") else
+    c("high", "low", "mid")
+  for (side in turns) {
+    speaking <- catheters[sides %in% side]
+    pooled <- vapply(speaking, is_pooled_state, logical(1))
+    if (length(speaking) > 0L)
+      return(if (all(pooled)) speaking else speaking[!pooled])
+  }
   for (reason in c("reference_refused", "reference_withheld", "no_benchmark"))
-    if (reason %in% pair) return(reason)
-  # A state judged by the reference range speaks before one judged by the
-  # pooled rate, whose clause carries a reservation.
-  pair <- pair[order(vapply(pair, is_pooled_state, logical(1)))]
-  sides <- coarse_state(pair)
-  on_side <- pair[sides == coarse_state(as.character(bsi_state))]
-  if (length(on_side) > 0) return(on_side[[1]])
-  if ("mid" %in% sides) return(pair[sides == "mid"][[1]])
-  pair[[1]]
+    if (reason %in% catheters) return(catheters[catheters == reason])
+  character(0)
 }
 
 interpret_severe_infection <- function(state_map, sR, registry = NULL) {
@@ -386,33 +397,42 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   dev_ass <- registry$dev_ass_incidence_density_rate_table
 
   # Definition 1: Severe infection (unpaired — directs to components)
-  si_state <- state_map[["si"]]
+  si_state <- first_state(state_map, "si")
   if (!is.null(si_state)) {
     si_text <- compose_interpretation(
       si_state, sR$outlier$pairing_severe_infection, NULL, sR)
     if (!is.null(si_text)) parts <- c(parts, si_text)
   }
 
-  # Definition 2: Primary sepsis/BSI ↔ device-associated BSI (composite)
-  bsi_state <- state_map[["bsi"]]
+  # Definition 2: Primary sepsis/BSI ↔ the catheter-associated rates of the
+  # device-associated table (tbl-device-associated-incidence-density-rates)
+  bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
-    # Composite resolution: check CVC BSI and PVC BSI from the
-    # device-associated table (tbl-device-associated-incidence-density-rates)
-    paired_state <- if (!is.null(dev_ass))
-      catheter_pair_state(bsi_state, dev_ass[["cvc"]], dev_ass[["pvc"]])
+    pairing <- sR$outlier$pairing_bsi
+    catheters <- catheter_states(dev_ass)
+    speaking <- speaking_catheters(bsi_state, catheters)
+    # One catheter takes its own name, and both together that of the pair.
+    if (length(speaking) == 1L)
+      pairing$paired_label <- sR$outlier[[
+        paste0("pairing_dev_ass_", names(speaking))]]$metric_label
+    # That a high rate may come from infections without a device is said only
+    # where the rate of every catheter in use is known and contradicts it.
+    if (!all(coarse_state(catheters) %in% "low"))
+      pairing$action_elevated_narrowed <- NULL
     bsi_text <- compose_interpretation(
-      bsi_state, sR$outlier$pairing_bsi, paired_state, sR)
+      bsi_state, pairing, if (length(speaking) > 0L) speaking[[1L]], sR)
     if (!is.null(bsi_text)) parts <- c(parts, bsi_text)
   }
 
   # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
   # support (primary) + use of ventilatory support (fallback)
-  hap_state <- state_map[["hap"]]
+  hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
     pairing <- sR$outlier$pairing_hap
-    vs_dev_state <- if (!is.null(dev_ass)) dev_ass[["vs"]] else NULL
-    usage <- registry$usage_density_rate_table
-    vs_util_state <- if (!is.null(usage)) usage[["vs"]] else NULL
+    # The rate it is compared with takes the name that its own text gives it.
+    pairing$primary_paired_label <- sR$outlier$pairing_dev_ass_vs$metric_label
+    vs_dev_state <- first_state(dev_ass, "vs")
+    vs_util_state <- first_state(registry$usage_density_rate_table, "vs")
     paired_with <- function(label, ref) {
       modifyList(pairing, list(paired_label = pairing[[label]],
                                paired_ref = pairing[[ref]]))
@@ -524,7 +544,8 @@ interpret_intestinal_microbiome <- function(state_map, sR, registry = NULL) {
 }
 
 interpret_nec <- function(state_map, sR, registry = NULL) {
-  nec_state <- state_map[["nec"]]
+  nec_state <- first_state(state_map, "nec")
+  if (is.null(nec_state)) return(character(0))
   nec_coarse <- coarse_state(nec_state)
   if (is.na(nec_coarse) || nec_coarse == "mid") return(character(0))
 
@@ -532,61 +553,50 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
   if (is.null(pairing)) return(character(0))
   usage <- registry$usage_density_rate_table
 
-  hm_state <- if (!is.null(usage)) usage[["human_milk"]] else NULL
-  pro_state <- if (!is.null(usage)) usage[["probiotic"]] else NULL
-  hm_coarse <- if (!is.null(hm_state)) coarse_state(hm_state) else NA
-  pro_coarse <- if (!is.null(pro_state)) coarse_state(pro_state) else NA
-
+  # Each partner with where it stands and how it compares with the rate.
+  partner <- function(row, label, ref) {
+    state <- first_state(usage, row) %||% "no_benchmark"
+    list(state = state, paired_label = pairing[[label]],
+         paired_ref = pairing[[ref]],
+         concordance = classify_concordance(
+           nec_state, state, pairing$above_is_concerning))
+  }
+  milk <- partner("human_milk", "primary_paired_label", "primary_paired_ref")
+  probiotics <- partner("probiotic", "secondary_paired_label",
+                        "secondary_paired_ref")
+  clause_of <- function(partner)
+    select_clause(partner$concordance, coarse_state(partner$state), partner, sR,
+                  paired_is_pooled = is_pooled_state(partner$state))
   opening <- compose_opening(nec_state, pairing$metric_label, sR)
 
-  # Priority resolution: human milk (primary), then probiotics (secondary)
-  # Step 1: Check primary (human milk)
-  primary_pairing <- list(
-    paired_label = pairing$primary_paired_label,
-    paired_ref = pairing$primary_paired_ref,
-    above_is_concerning = pairing$above_is_concerning)
+  # A partner that explains the rate goes before one that contradicts it, and
+  # human milk before probiotics.
+  by_probiotics <- milk$concordance != "concordant" && (
+    probiotics$concordance == "concordant" ||
+      (probiotics$concordance == "discordant" &&
+         milk$concordance != "discordant"))
+  if (!by_probiotics) return(assemble_interpretation(
+    opening, clause_of(milk),
+    select_action(nec_coarse, milk$concordance, pairing)))
 
-  hm_concordance <- if (!is.null(hm_state))
-    classify_concordance(nec_state, hm_state, pairing$above_is_concerning)
-  else "no_quartiles"
-  hm_clause <- select_clause(hm_concordance, hm_coarse, primary_pairing, sR,
-                             paired_is_pooled = is_pooled_state(hm_state))
-
-  if (hm_concordance %in% c("concordant", "discordant")) {
-    # Primary explains or contradicts — use it
-    action <- select_action(nec_coarse, hm_concordance, pairing)
-    return(assemble_interpretation(opening, hm_clause, action))
-  }
-
-  # Step 2: HM is within IQR or no quartiles — check secondary (probiotics)
-  if (!is.na(pro_coarse) && pro_coarse != "mid") {
-    secondary_pairing <- list(
-      paired_label = pairing$secondary_paired_label,
-      paired_ref = pairing$secondary_paired_ref,
-      above_is_concerning = pairing$above_is_concerning)
-    pro_concordance <- classify_concordance(
-      nec_state, pro_state, pairing$above_is_concerning)
-    # The probiotics' clause stands beside the opening it compares with; the
-    # human milk's, which only tells where it stands, follows it.
-    clause <- paste0(
-      select_clause(pro_concordance, pro_coarse, secondary_pairing, sR,
-                    paired_is_pooled = is_pooled_state(pro_state)),
-      hm_clause)
-    # Use secondary action if NEC is elevated and probiotics are concordant (low)
-    action <- if (nec_coarse == "high" && pro_concordance == "concordant")
-      pairing$action_elevated_secondary %||% pairing$action_elevated
-    else
-      select_action(nec_coarse, pro_concordance, pairing)
-    return(assemble_interpretation(opening, clause, action))
-  }
-
-  # Step 3: Neither explains — use primary with its concordance
-  action <- select_action(nec_coarse, hm_concordance, pairing)
-  assemble_interpretation(opening, hm_clause, action)
+  # The human milk, with which the sentence does not compare, is told in a
+  # sentence of its own.
+  milk_stands <- if (is.na(coarse_state(milk$state))) clause_of(milk) else
+    paste0(". ", compose_opening(milk$state, milk$paired_label, sR),
+           milk$paired_ref)
+  # Much use of probiotics gives no reason to pass over lactation support:
+  # that needs the human milk itself to be known as given much.
+  action <- if (nec_coarse == "low") pairing$action_low else
+    if (probiotics$concordance == "concordant")
+      pairing$action_elevated_secondary else pairing$action_elevated
+  assemble_interpretation(opening, paste0(clause_of(probiotics), milk_stands),
+                          action)
 }
 
 interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
-  cs <- coarse_state(state_map[["kangaroo_care"]])
+  state <- first_state(state_map, "kangaroo_care")
+  if (is.null(state)) return(character(0))
+  cs <- coarse_state(state)
   if (is.na(cs)) return(character(0))
   if (cs == "low")
     return(Filter(Negate(is.null), interp(sR, "kangaroo_care_interpretation_low")))
@@ -609,7 +619,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
                                     sR, registry, pairing_prefix) {
   usage <- registry$usage_density_rate_table
   coarse_states <- sapply(devices, function(d) {
-    s <- state_map[[d]]
+    s <- first_state(state_map, d)
     if (is.null(s)) NA_character_ else coarse_state(s)
   })
   outlier_devs <- names(coarse_states[
@@ -622,7 +632,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
       character(1), USE.NAMES = FALSE), sR)
   }
   comparison <- function(d) {
-    use <- if (!is.null(usage)) usage[[d]]
+    use <- first_state(usage, d)
     paste(coarse_states[[d]], is_pooled_state(state_map[[d]]),
           if (is.null(use)) "no_quartiles" else classify_concordance(
             state_map[[d]], use,
@@ -652,9 +662,9 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
         extended_pairing <- pairing
       }
 
-      paired_state <- if (!is.null(usage)) usage[[total_device]] else NULL
       text <- compose_interpretation(
-        state_map[[total_device]], extended_pairing, paired_state, sR)
+        state_map[[total_device]], extended_pairing,
+        first_state(usage, total_device), sR)
       if (!is.null(text)) parts <- c(parts, text)
     }
 
@@ -662,8 +672,8 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
     for (dev in setdiff(components, alike)) {
       pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
       if (is.null(pairing)) next
-      paired_state <- if (!is.null(usage)) usage[[dev]] else NULL
-      text <- compose_interpretation(state_map[[dev]], pairing, paired_state, sR)
+      text <- compose_interpretation(
+        state_map[[dev]], pairing, first_state(usage, dev), sR)
       if (!is.null(text)) parts <- c(parts, text)
     }
     return(parts)
@@ -677,9 +687,8 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
       rest_devs <- outlier_devs[-1]
       pairing <- sR$outlier[[paste0(pairing_prefix, first_dev)]]
       if (!is.null(pairing)) {
-        paired_state <- if (!is.null(usage)) usage[[first_dev]] else NULL
         text <- compose_interpretation(
-          state_map[[first_dev]], pairing, paired_state, sR)
+          state_map[[first_dev]], pairing, first_state(usage, first_dev), sR)
         if (!is.null(text))
           parts <- c(parts, paste(text, as.character(interpolate_translation(
             sR$outlier$composed$similar_pattern,
@@ -694,8 +703,8 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
   for (dev in outlier_devs) {
     pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
     if (is.null(pairing)) next
-    paired_state <- if (!is.null(usage)) usage[[dev]] else NULL
-    text <- compose_interpretation(state_map[[dev]], pairing, paired_state, sR)
+    text <- compose_interpretation(
+      state_map[[dev]], pairing, first_state(usage, dev), sR)
     if (!is.null(text)) parts <- c(parts, text)
   }
   parts

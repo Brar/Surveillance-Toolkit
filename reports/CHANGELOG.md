@@ -500,25 +500,39 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the department used it little, not where its use is ordinary or unknown. Devices share one text
   only where the use of each tells the same about its rate, the total of ventilatory support and
   its two kinds included.
-- The Partner Report's text on primary sepsis/BSI says so where the catheter-associated rates
-  contradict it: with both of them on the other side of the reference, it called them "within the
-  reference range". A rate judged by the pooled rate, for want of quartiles, is no longer said to
-  stand above or below a "reference range" in the texts on necrotizing enterocolitis and pneumonia,
-  and a measure for which the department has no figure of its own, such as the rate of a device it
-  did not use, is no longer said to lack reference quartiles.
+- The Partner Report's text on primary sepsis/BSI names the catheter whose rate it compares with,
+  and both together only where they stand alike. One stood for the other before: beside a low
+  sepsis/BSI rate, a CVC-associated rate above the reference range and a PVC-associated one below it
+  read "low device-associated sepsis/BSI rates", followed by a sentence on effective prevention. A
+  rate above its range now speaks first, and no such sentence follows it. Rates that contradict the
+  sepsis/BSI rate are said to do so, where the text called them "within the reference range", and
+  that a high sepsis/BSI rate may come from infections without a device is said only where the rate
+  of every catheter in use is known and contradicts it.
+- The Partner Report's text on necrotizing enterocolitis names the partner that explains the rate
+  before one that contradicts it, so little use of probiotics no longer goes unmentioned beside much
+  human milk, and it passes over lactation support only where the human milk is known to be given
+  much, or where little use of probiotics explains the rate.
+- A reference dataset without the table of device use, or without the one of device-associated
+  infections, no longer stops the Partner Report where a rate that is compared with it stands
+  outside its range.
+- The Partner Report's texts on necrotizing enterocolitis and pneumonia no longer say of a rate
+  judged by the pooled rate, for want of quartiles, that it stands above or below a "reference
+  range", and a measure for which the department has no figure of its own, such as the rate of a
+  device it did not use, is no longer said to lack reference quartiles.
 - The Partner Report's text on pneumonia names the rate it reads, the one associated with any
   ventilatory support, where it spoke of "ventilator-associated pneumonia". The texts on a gradient
   between the AWaRe groups say what they compare, where each group stands against its own reference
   range, and print only where the Watch and Reserve groups both stand higher, or both lower, than
-  the Access group. The text on primary sepsis/BSI names the device-associated sepsis/BSI rates in full, the
-  one on the shares of the antibiotic groups can no longer be read as speaking of infants given
-  every group, and much human milk or kangaroo care "may reflect" strong implementation rather
-  than proving it.
+  the Access group. Little use of the Watch group is no longer said to favour the Access group where
+  that one is used little as well. The text on the shares of the antibiotic groups can no longer be
+  read as speaking of infants given every group, and much human milk or kangaroo care "may reflect"
+  strong implementation rather than proving it.
 - The Partner Report's composed interpretation texts hold no English words of the code's own any
   more, which every translation printed as they were: the position of the measure that stands in
   for one without quartiles, the words that name a measure's parts or a second device, and the
   "and" of a list. The sentence on the partner that lies within the reference range is part of the
-  sentence before it, and a listed measure begins with a capital in every script that has one.
+  sentence before it unless that one compares another partner, and a listed measure begins with a
+  capital in every script that has one.
 - The rows of the two risk-factor tables in the Partner and Reference Reports begin with a
   capital in a language that writes a device's name out instead of abbreviating it.
 - The Reference Report now prints the antibiotic utilization table of a dataset

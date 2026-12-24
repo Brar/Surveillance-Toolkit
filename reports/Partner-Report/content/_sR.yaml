@@ -261,58 +261,63 @@ outlier:
     to limited sample size.
   # ── Composable interpretation framework ───────────────────────
   composed:
-    clause_concordant_high: ", consistent with elevated {paired_label}{paired_ref}"
-    clause_concordant_low: ", consistent with low {paired_label}{paired_ref}"
-    clause_discordant_high: " despite elevated {paired_label}{paired_ref}"
-    clause_discordant_low: " despite low {paired_label}{paired_ref}"
+    # Translators: in every clause, {paired_label} is the name of a measure:
+    # one without a plural, as in "CVC utilization", one rate, as in
+    # "CVC-associated sepsis/BSI rate", or several rates, as in
+    # "device-associated sepsis/BSI rates". {paired_ref} is empty or a table
+    # in brackets with a space before it, " (Table 8)".
+    clause_concordant_high: ", consistent with the elevated {paired_label}{paired_ref}"
+    clause_concordant_low: ", consistent with the low {paired_label}{paired_ref}"
+    clause_discordant_high: " despite the elevated {paired_label}{paired_ref}"
+    clause_discordant_low: " despite the low {paired_label}{paired_ref}"
     # Translators: the three clauses that follow print where the first measure
     # has no reference quartiles and a second one stands in for it. The two
     # labels are the names of the measures, as in "ventilatory support
     # utilization"; each reference is empty or a table in brackets with a
     # space before it, " (Table 8)".
     clause_fallback_above: >-
-      . Reference quartiles for
+      . Reference quartiles for the
       {primary_paired_label}{primary_paired_ref} are not yet available,
-      while {fallback_paired_label} is above the reference
+      while the {fallback_paired_label} is above the reference
       range{fallback_paired_ref}
     clause_fallback_below: >-
-      . Reference quartiles for
+      . Reference quartiles for the
       {primary_paired_label}{primary_paired_ref} are not yet available,
-      while {fallback_paired_label} is below the reference
+      while the {fallback_paired_label} is below the reference
       range{fallback_paired_ref}
     clause_fallback_within: >-
-      . Reference quartiles for
+      . Reference quartiles for the
       {primary_paired_label}{primary_paired_ref} are not yet available,
-      while {fallback_paired_label} is within the reference
+      while the {fallback_paired_label} is within the reference
       range{fallback_paired_ref}
     clause_no_quartiles: >-
-      . Reference quartiles for {paired_label}{paired_ref} are
+      . Reference quartiles for the {paired_label}{paired_ref} are
       not yet available
     # Withheld and refused quartiles are the dataset's decision, not a
     # delivery that has not happened: the table's own note carries which
     # row or measure the dataset withholds; a translation should match
     # the wording of that note.
     clause_reference_withheld: >-
-      . Reference quartiles for {paired_label}{paired_ref} are
+      . Reference quartiles for the {paired_label}{paired_ref} are
       withheld by the reference dataset
     clause_reference_refused: >-
-      . The reference quartiles for {paired_label}{paired_ref}
+      . The reference quartiles for the {paired_label}{paired_ref}
       were calculated under other rate definitions and cannot be
       compared here
     clause_concordant_high_pooled: >-
-      , consistent with elevated {paired_label}{paired_ref},
+      , consistent with the elevated {paired_label}{paired_ref},
       noting that reference quartiles for this metric are not
       yet available
     clause_concordant_low_pooled: >-
-      , consistent with low {paired_label}{paired_ref},
+      , consistent with the low {paired_label}{paired_ref},
       noting that reference quartiles for this metric are not
       yet available
-    clause_discordant_high_pooled: " despite elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
-    clause_discordant_low_pooled: " despite low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
-    # Translators: follows an opening, or an opening and a clause, in one
-    # sentence: "The necrotizing enterocolitis rate is above the reference
-    # range, with human milk exposure within the reference range (Table 8)".
-    clause_within_iqr: ", with {paired_label} within the reference range{paired_ref}"
+    clause_discordant_high_pooled: " despite the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+    clause_discordant_low_pooled: " despite the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+    # Translators: follows an opening in one sentence: "The necrotizing
+    # enterocolitis rate is above the reference range, with the human milk
+    # exposure within the reference range (Table 8)".
+    clause_within_iqr: ", with the {paired_label} within the reference range{paired_ref}"
     # Translators: the name of a measure with the measures it is made of, put
     # where {metric_label} stands in an opening. {component_labels} is one
     # name or several joined as your language joins them.
@@ -321,6 +326,10 @@ outlier:
     opening_above_pooled: "The {metric_label} is above the pooled reference rate"
     opening_below: "The {metric_label} is below the reference range"
     opening_below_pooled: "The {metric_label} is below the pooled reference rate"
+    # Translators: stands after the comparison of another measure and may be
+    # followed by a table in brackets: "The human milk exposure is within the
+    # reference range (Table 8)".
+    opening_within: "The {metric_label} is within the reference range"
     # Translators: a sentence after the text on one measure. {metric_labels}
     # is the name of another measure, or several joined as your language joins
     # them, of which the text holds as well.
@@ -488,7 +497,9 @@ outlier:
     human milk feeding or probiotic use is below it.
     Microbiome-supportive strategies may be a relevant consideration.
 
-  # Definition 2: Primary sepsis/BSI ↔ CVC BSI + PVC BSI (composite)
+  # Definition 2: Primary sepsis/BSI ↔ CVC BSI + PVC BSI. `paired_label` names
+  # both catheters together; one that speaks alone takes the `metric_label` of
+  # its own pairing.
   pairing_bsi:
     above_is_concerning: true
     action_elevated: >-
@@ -604,7 +615,8 @@ outlier:
     metric_label: "ventilatory support-associated pneumonia rate"
     paired_label: "ventilatory support utilization"
   # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
-  # support (primary) + use of ventilatory support (fallback)
+  # support (primary, named by the `metric_label` of its own pairing) + use of
+  # ventilatory support (fallback)
   pairing_hap:
     above_is_concerning: true
     action_elevated: >-
@@ -623,7 +635,6 @@ outlier:
       may warrant review.
     fallback_paired_label: "ventilatory support utilization"
     metric_label: "pneumonia rate"
-    primary_paired_label: "ventilatory support-associated pneumonia rates"
 
   # Definition 4: NEC ↔ human milk (primary) + probiotics (secondary)
   pairing_nec:

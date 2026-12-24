@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 02:34+0100\n"
+"POT-Creation-Date: 2026-12-24 04:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3730,91 +3730,91 @@ msgstr ""
 #. type: Hash Value: outlier composed clause_concordant_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with elevated {paired_label}{paired_ref}"
+msgid ", consistent with the elevated {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with low {paired_label}{paired_ref}"
+msgid ", consistent with the low {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite elevated {paired_label}{paired_ref}"
+msgid " despite the elevated {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite low {paired_label}{paired_ref}"
+msgid " despite the low {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {primary_paired_label}{primary_paired_ref} are not yet available, while {fallback_paired_label} is above the reference range{fallback_paired_ref}"
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is above the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {primary_paired_label}{primary_paired_ref} are not yet available, while {fallback_paired_label} is below the reference range{fallback_paired_ref}"
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is below the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_within
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {primary_paired_label}{primary_paired_ref} are not yet available, while {fallback_paired_label} is within the reference range{fallback_paired_ref}"
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is within the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_no_quartiles
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {paired_label}{paired_ref} are not yet available"
+msgid ". Reference quartiles for the {paired_label}{paired_ref} are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_reference_refused
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". The reference quartiles for {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
+msgid ". The reference quartiles for the {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_reference_withheld
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {paired_label}{paired_ref} are withheld by the reference dataset"
+msgid ". Reference quartiles for the {paired_label}{paired_ref} are withheld by the reference dataset"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_within_iqr
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", with {paired_label} within the reference range{paired_ref}"
+msgid ", with the {paired_label} within the reference range{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed label_including
@@ -3845,6 +3845,12 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The {metric_label} is below the pooled reference rate"
+msgstr ""
+
+#. type: Hash Value: outlier composed opening_within
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The {metric_label} is within the reference range"
 msgstr ""
 
 #. type: Hash Value: outlier composed similar_pattern
@@ -4301,12 +4307,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "pneumonia rate"
-msgstr ""
-
-#. type: Hash Value: outlier pairing_hap primary_paired_label
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "ventilatory support-associated pneumonia rates"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec action_elevated
