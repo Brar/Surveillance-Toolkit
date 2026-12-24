@@ -8,7 +8,9 @@
 # the chunks compute the displayed details and the closed solutions
 # themselves, over the real catalogues.
 
-validation_section <- function(problem_ids) {
+# Runs `code` in the report's directory with the mapping's catalogues and
+# functions in place, and leaves the global environment as it was.
+with_mapping <- function(code) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -33,6 +35,10 @@ validation_section <- function(problem_ids) {
   warning_rule_ids <<- integer()
   suppressWarnings(suppressMessages(
     eval(parse(mapping, encoding = "UTF-8"), envir = globalenv())))
+  code(content)
+}
+
+validation_section <- function(problem_ids) with_mapping(function(content) {
   problems <<- dplyr::tibble(rule_id = as.integer(problem_ids))
   report_problems <<- sort(unique(problems$rule_id))
   lines <- readLines(content, warn = FALSE)
@@ -55,7 +61,23 @@ validation_section <- function(problem_ids) {
     eval(parse(text = paste(region_of("Write problem details"),
                             collapse = "\n")), envir = globalenv())
   })))
-}
+})
+
+test_that("a problem prints the solutions its text leads to and no other", {
+  # The mapping lists by hand what the texts cite. A solution listed beyond
+  # that, the deletion of a patient record at worst, prints beside a problem
+  # that nothing solves by it.
+  with_mapping(function(content) {
+    for (id in problem_detail_info$id) {
+      text <- readr::read_file(sprintf("en/_problem_detail_%04d.Rmd", id))
+      cited <- regmatches(text, gregexpr("@sec-solution-[0-9]+", text))[[1L]]
+      listed <- problem_detail_info$usedSolutions[[match(id, problem_detail_info$id)]]
+      expect_setequal(
+        close_solutions(listed),
+        close_solutions(as.integer(sub("@sec-solution-", "", cited, fixed = TRUE))))
+    }
+  })
+})
 
 test_that("a raised problem whose detail cites no solution prints no Solutions heading", {
   section <- validation_section(20L)

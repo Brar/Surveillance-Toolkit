@@ -488,6 +488,30 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The formula under a rate table stays on its page. A formula does not wrap by itself, so the one
+  under the table of infectious agents ran over the edge of the page in English, and further in a
+  language with longer words; a long numerator or denominator now stands in several lines.
+- The Partner and Reference Reports say what "open" means where a quartile's confidence interval
+  prints it for its upper limit, as in "3.2 (2.5–open)": too few departments enter the quartile to
+  give a limit.
+- The Partner Report explains the uncertain width of a department's own interval by its infants,
+  who are few or contribute very unequally. A row whose estimate rests on few degrees of freedom
+  carried the note on the pooled figure instead, which speaks of few departments.
+- The Total of the infectious-agent tables, and of the outlier texts that quote them, takes the
+  name the report's own language gives it, where every edition printed the English word.
+- Footnotes and texts that said something wrong or unclear: the count of the resistance-test table
+  is of the infectious agents tested, not of the resistant ones among them; "n.o.s." is explained
+  for a genus and for a group within it, such as the coagulase-negative staphylococci; "Tested" says
+  which test it means for a pneumonia and which for an SSI; and a single-country report speaks of its
+  country, not of "the individual countries".
+- The Validation Report's instructions lead where they should. A completed enrolment without a
+  Surveillance End form is opened, reopened, and completed again; the text sent the reader to the
+  instructions for deleting a patient record. The instructions for adding a form say that a
+  completed enrolment has to be reopened first. The red button that deletes a patient record is told
+  from the red button of the enrolment, and the buttons and dates are named as Tracker Capture and
+  the forms show them, the admission date among them, which the list of unused exceptions called
+  the enrolment date. The note on warnings names the rules that remove an infection alone, and the
+  five reasons of rule 72 and the five messages on antibiotic substances are numbered.
 - The Partner Report's interpretation texts compare a department's rates with their partners the
   right way round. Every release through `reports-v0.3.0-alpha` took much use of a device for a
   protection and much human milk or probiotics for a burden, so a high rate of necrotizing

@@ -391,6 +391,33 @@ add_infectious_agents_source_note <- function(gt_tbl) {
       section = sR$headings$sources_and_attributions))
 }
 
+#' The formula of a rate, as a table's footnote prints it
+#'
+#' "name = numerator / denominator × factor". A formula never wraps by itself,
+#' so a long one runs over the edge of the page. A numerator or a denominator
+#' that would make the formula longer than a line of a portrait page therefore
+#' stands in lines of its own, broken where the language allows it.
+#'
+#' @param name,numerator,denominator The formula's words, as translated.
+#' @param factor The number the fraction is multiplied by, as printed.
+#' @return The formula as Markdown, for `gt::tab_footnote()`.
+rate_formula <- function(name, numerator, denominator, factor) {
+  # A portrait page's text is 160 mm wide. In the footnotes' type, a line of
+  # 110 characters takes up to 135 mm in Latin script and up to 150 mm in
+  # Cyrillic, the equals sign and the factor included.
+  width <- max(40L, 110L - nchar(name, type = "width"))
+  in_lines <- function(text) {
+    lines <- strsplit(stringr::str_wrap(text, width), "\n", fixed = TRUE)[[1L]]
+    lines <- paste0("\\text{", lines, "}")
+    if (length(lines) == 1L) return(lines)
+    paste0("\\begin{gathered}", paste(lines, collapse = "\\\\"),
+           "\\end{gathered}")
+  }
+  gt::md(paste0(
+    "$$\\text{", name, "} = \\frac{", in_lines(numerator), "}{",
+    in_lines(denominator), "} \\times ", factor, "$$"))
+}
+
 # The World Bank income classes' codes, as neoipcr reads them, and the keys their
 # labels carry in the string resources.
 world_bank_class_keys <- c(

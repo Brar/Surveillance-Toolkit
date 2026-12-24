@@ -32,6 +32,17 @@ stored_flag <- function(data, column) {
   ifelse(is.na(flag), TRUE, as.logical(flag))
 }
 
+# The rows of a department's own figures whose interval has an uncertain width
+# itself: few infants carry the figure, or they contribute so unequally that
+# its design effect rests on few degrees of freedom. The engine flags the two
+# apart; for a department, whose clusters are its infants, both mean what
+# `few_patients_footnote` says, while `df_low_footnote` speaks of departments
+# and belongs to a pooled figure alone.
+few_infants_rows <- function(data, prefix = "", suffix = "_own") {
+  stored_flag(data, paste0(prefix, "few_patients", suffix)) |
+    stored_flag(data, paste0(prefix, "df_low", suffix))
+}
+
 # The sparse-data threshold the data's rows were flagged against, which the
 # sparse footnotes name: `calculate_reference_data()` and
 # `calculate_department_data()` store it in the dataset's metadata, and
@@ -137,6 +148,25 @@ interval_display <- function(lower, upper, lower_open, upper_open, minimum,
       paste0(lo, "–", up)
     }
   }, character(1))
+}
+
+# The note that says what an open upper limit means, beneath a table that
+# prints one. A merged cell alone shows its interval's text, so the merges
+# decide and not the columns behind them, which a setting can leave unprinted.
+open_limit_note <- function(gt_tbl, sR) {
+  ending <- paste0("–", sR$interval_open)
+  prints_open <- function(merge) {
+    any(vapply(merge$vars[-1L], function(column) {
+      any(endsWith(as.character(gt_tbl$`_data`[[column]][merge$rows]), ending),
+          na.rm = TRUE)
+    }, logical(1)))
+  }
+  if (!any(vapply(gt_tbl$`_col_merge`, prints_open, logical(1)))) {
+    return(gt_tbl)
+  }
+  gt_tbl |>
+    gt::tab_source_note(source_note = interpolate_translation(
+      sR$interval_open_note, open = sR$interval_open))
 }
 
 # The columns the interval engine stores beside the figures — the effective
@@ -375,15 +405,15 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
 }
 
 # The department's own flags, on its count cell (sparse data) and its figure
-# cell (no interval, few degrees of freedom, few infants). `figure` is the
-# non-null own figure; `raw` is the raw count that chose the sparse note
-# before the engine stored flags, or NULL for a table whose own figure never
-# carried a sparse note. `count_column` and `value_column` name the two
-# columns the notes mark. `prefix` names a second share's flags, as the
-# tested share's `tested_*`; `sparse_text_flag` replaces the sparse wording
-# where the flags decide, for a table whose denominator is named by its own
-# footnote; `sparse_text_fallback` is the wording where the raw count decides,
-# on a table stored with the tested columns but before the engine flags
+# cell (no interval, few infants). `figure` is the non-null own figure; `raw`
+# is the raw count that chose the sparse note before the engine stored flags,
+# or NULL for a table whose own figure never carried a sparse note.
+# `count_column` and `value_column` name the two columns the notes mark.
+# `prefix` names a second share's flags, as the tested share's `tested_*`;
+# `sparse_text_flag` replaces the sparse wording where the flags decide, for a
+# table whose denominator is named by its own footnote; `sparse_text_fallback`
+# is the wording where the raw count decides, on a table stored with the
+# tested columns but before the engine flags
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
 partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_rate_ci, figure, count_column,
@@ -398,23 +428,10 @@ partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  own_df_low <- if (use_flags &&
-                    paste0(prefix, "df_low_own") %in% names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "df_low_own")) & figure &
-      !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
-  own_few_patients <- if (use_flags &&
-                          paste0(prefix, "few_patients_own") %in%
-                            names(tbl_data)) {
-    # The note speaks of the width of the interval, so a row the engine
-    # stored without one carries the no-interval note alone.
-    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure &
-      !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
+  # The note speaks of the width of the interval, so a row the engine stored
+  # without one carries the no-interval note alone.
+  own_few_infants <- few_infants_rows(tbl_data, prefix) & figure &
+    !own_no_interval
   own_sparse <- if (use_flags) {
     stored_flag(tbl_data, paste0(prefix, "sparse_data_own")) & figure
   } else if (!is.null(raw)) {
@@ -449,20 +466,12 @@ partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
           columns = value_column, rows = own_no_interval),
         placement = "right")
   }
-  if (include_rate_ci && any(own_df_low)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = value_column, rows = own_df_low),
-        placement = "right")
-  }
-  if (include_rate_ci && any(own_few_patients)) {
+  if (include_rate_ci && any(own_few_infants)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sR$few_patients_footnote,
         locations = cells_body(
-          columns = value_column, rows = own_few_patients),
+          columns = value_column, rows = own_few_infants),
         placement = "right")
   }
   tbl

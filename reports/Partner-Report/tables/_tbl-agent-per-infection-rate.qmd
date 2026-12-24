@@ -177,6 +177,7 @@ if (!is.null(tbl_data) &&
     dplyr::select(-tidyselect::any_of(c(
       "n_ref", ".ontology_path", ".ontology_path_own"))) |>
     dplyr::mutate(
+      group = ia_printed_names(tbl_data, sR$total),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -476,20 +477,15 @@ if (!is.null(tbl_data) &&
   # Formula footnote shown in all variants (GAP-04)
   tbl <- tbl |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          sR$`tbl-agent-per-infection-rate`$rate_name,
-          "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_numerator,
-          "}}{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_denominator,
-          "}} \\times ",
-          format_integer(100),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = sR$`tbl-agent-per-infection-rate`$rate_name,
+        numerator = if (ia_engine)
+          sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
+          sR$`tbl-agent-per-infection-rate`$rate_numerator,
+        denominator = if (ia_engine)
+          sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
+          sR$`tbl-agent-per-infection-rate`$rate_denominator,
+        factor = format_integer(100)),
       locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
       placement = "right"
     )
@@ -515,12 +511,10 @@ if (!is.null(tbl_data) &&
     ia_sparse_total <- ia_flag_fig & tbl_data$level == 0 & ia_sparse_total_own
     ia_no_interval <- ia_flag_fig &
       stored_flag(tbl_data, "no_interval_own")
-    ia_df_low <- ia_flag_fig & stored_flag(tbl_data, "df_low_own") &
-      !ia_no_interval
     # The note speaks of the width of the interval, so a row the engine
     # stored without one carries the no-interval note alone.
-    ia_few_patients <- ia_flag_fig &
-      stored_flag(tbl_data, "few_patients_own") & !ia_no_interval
+    ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
+      !ia_no_interval
     if (any(ia_sparse_share, na.rm = TRUE) ||
         any(ia_sparse_total, na.rm = TRUE)) {
       # A group or agent row prints a share over microbiologically confirmed
@@ -560,20 +554,13 @@ if (!is.null(tbl_data) &&
           locations = cells_body(
             columns = sR$table_headers$rate, rows = ia_no_interval),
           placement = "right")
-    if (include_rate_ci && any(ia_df_low, na.rm = TRUE))
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = sR$df_low_footnote,
-          locations = cells_body(
-            columns = sR$table_headers$rate, rows = ia_df_low),
-          placement = "right")
-    if (include_rate_ci && any(ia_few_patients, na.rm = TRUE))
+    if (include_rate_ci && any(ia_few_infants, na.rm = TRUE))
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = sR$few_patients_footnote,
           locations = cells_body(
             columns = sR$table_headers$rate,
-            rows = ia_few_patients),
+            rows = ia_few_infants),
           placement = "right")
 
     # The Total's infectious agents that no row counts, from the engine's
@@ -750,7 +737,8 @@ if (!is.null(tbl_data) &&
     tbl, suffixes = c(
       as.vector(outer(paste0("_", names(ia_types)),
                       c("_own", "_ref"), paste0)),
-      "_own", "_ref"))
+      "_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

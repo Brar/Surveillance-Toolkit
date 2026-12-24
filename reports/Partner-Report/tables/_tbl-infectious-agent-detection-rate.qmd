@@ -396,20 +396,14 @@ if (!is.null(iad_table) &&
   if (has_reference) {
     tbl <- tbl |>
       tab_footnote(
-        footnote = md(
-          paste0(
-            "$$\\text{",
-            if (iad_engine) det_sR$rate_name_engine else det_sR$rate_name,
-            "} = \\frac{\\text{",
-            if (iad_engine) det_sR$rate_numerator_engine
-              else det_sR$rate_numerator,
-            "}}{\\text{",
-            if (iad_engine) det_sR$rate_denominator_engine
-              else det_sR$rate_denominator,
-            "}} \\times ",
-            format_integer(100),
-            "$$"
-          )),
+        footnote = rate_formula(
+          name = if (iad_engine) det_sR$rate_name_engine
+            else det_sR$rate_name,
+          numerator = if (iad_engine) det_sR$rate_numerator_engine
+            else det_sR$rate_numerator,
+          denominator = if (iad_engine) det_sR$rate_denominator_engine
+            else det_sR$rate_denominator,
+          factor = format_integer(100)),
         locations = cells_column_spanners(spanners = "department_data"),
         placement = "right"
       )
@@ -632,7 +626,8 @@ if (!is.null(iad_table) &&
   # The engine's workings stand beside the figures and are never printed, the
   # tested share's under their own prefix.
   tbl <- hide_engine_columns(
-    tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref"))
+    tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {
