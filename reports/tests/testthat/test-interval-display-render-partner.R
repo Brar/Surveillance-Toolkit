@@ -156,7 +156,6 @@ test_that("the Partner Report calculates its department data at the reference's 
   reference_file <- tempfile(fileext = ".json")
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
   params <<- modifyList(params, list(referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "reference_overridden")
@@ -219,7 +218,6 @@ test_that("the Partner Report renders a stored department dataset whose
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")
@@ -274,7 +272,6 @@ test_that("the Partner Report reads a stored department dataset without a
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")

@@ -105,13 +105,22 @@ source, even where it looks like a word.
   report string carries a positional `%s` any more; where an earlier translation still has one, put the
   name the English source uses in its place.
 
-**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and
-`#{NeoIPC HAP Virus detected}`. All three are identifiers; keep them verbatim, braces included. The last
-form is the one to watch, and it is common: the text inside those braces is an English phrase naming a
-field, not a phrase for the reader, so it looks translatable and is not. Translating it does not produce
-an awkward sentence — it stops the rule from finding the field at all.
+**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and `#{S7Dulo4dt8O}`, in the
+messages that DHIS2 sends. All three are identifiers, for which DHIS2 puts in a name, a date, or a value when
+it sends the message; keep them verbatim, braces included. The words inside `V{…}` look translatable and are
+not.
 
 **In the glossary** — nothing. Plain terms.
+
+**Add none of your own, in any catalogue**: no link, address, macro, tag, or placeholder, no code, and no line break
+that the English does not have. The repository refuses a translation that adds one, and the whole catalogue waits until
+it is taken out. Take care with text that you paste from another program: it can bring characters that nobody sees, and
+the repository refuses those too.
+
+A remark in parentheses is always fine. One in square brackets, as in *früh auftretende [early-onset] Infektionen*, is
+fine inside a sentence, as long as every bracket has its partner. Use parentheses where a line would begin and end with
+a square bracket, since the whole line can then vanish, and where a colon, another bracket, or a mark of emphasis would
+follow directly, since the brackets are then read as markup.
 
 ## The Checks, and What They Are Telling You
 

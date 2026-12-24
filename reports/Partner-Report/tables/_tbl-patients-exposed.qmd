@@ -244,7 +244,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
   # The factor labels as the stub prints them; the contributors' statement
   # names its rows by the same strings.
   pe_factor_labels <- c(
-    cvc = sR$cvc, pvc = sR$pvc, inv = sR$inv, niv = sR$niv,
+    cvc = sR$cvc_sc, pvc = sR$pvc_sc, inv = sR$inv_sc, niv = sR$niv_sc,
     ab = sR$`tbl-risk-density-rates`$any_antibiotic,
     human_milk = sR$human_milk_sc, probiotic = sR$probiotics_sc,
     kangaroo_care = sR$kangaroo_care_sc)
@@ -432,12 +432,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  pe_df_low <- if (pe_flags) {
-    stored_flag(tbl_data, "df_low_own_patients_exposed") & pe_fig &
-      !pe_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
+  pe_few_infants <- few_infants_rows(
+    tbl_data, suffix = "_own_patients_exposed") & pe_fig & !pe_no_interval
   if (any(pe_sparse & !pe_no_interval, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_footnote(
@@ -459,11 +455,11 @@ if (all(pe_own_columns %in% names(pe_data))) {
         locations = cells_body(columns = rate_exp, rows = pe_no_interval),
         placement = "right")
   }
-  if (include_rate_ci && any(pe_df_low)) {
+  if (include_rate_ci && any(pe_few_infants)) {
     tbl <- tbl |>
       gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(columns = rate_exp, rows = pe_df_low),
+        footnote = sR$few_patients_footnote,
+        locations = cells_body(columns = rate_exp, rows = pe_few_infants),
         placement = "right")
   }
   if (has_reference && "sparse_data_ref_patients_exposed" %in%
@@ -598,7 +594,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
   # each measure's under its suffix.
   tbl <- hide_engine_columns(tbl, suffixes = c(
     "_own_patients_exposed", "_own_mean_days",
-    "_ref_patients_exposed", "_ref_mean_days"))
+    "_ref_patients_exposed", "_ref_mean_days")) |>
+    open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
   # beneath the table, as the benchmark carries them for this slot; a

@@ -142,9 +142,10 @@ a feature (a translation that adds a cross-reference is a defect) but it means e
 placeholders:r"[#AV]\{[^}]+\}"
 ```
 
-A different regex from the reports one, so this cannot be a project-level flag. Covers 177 of 2820 strings
-(267 tokens). The character class is minimal by measurement rather than guesswork: a census of the
-character before every `{` in the catalogue returns exactly `#`, `V` and `A`.
+A different regex from the reports one, so this cannot be a project-level flag. It covers the notification
+messages, the only strings of the catalogue that hold such tokens. The character class is minimal by
+measurement rather than guesswork: a census of the character before every `{` in the catalogue returns
+exactly `#`, `V` and `A`.
 
 ### `c-format` — not on the reports, whose `placeholders` flag covers it
 
@@ -428,6 +429,22 @@ below are fixed through Weblate. The switch waives the violation count and nothi
 no files, or a catalogue it could not parse, still fails. That is deliberate — waiving the failure with the
 workflow's own `continue-on-error` would have waived those too, and a gate reporting success having
 inspected nothing is the failure shape this repository has already been bitten by.
+
+`scripts/check-translated-code.py` asks the narrower question that has to block: whether a translation holds
+**code, markup, or an address that its English does not hold**. It runs in CI as the `translated-code` job, on
+Weblate's pull requests as on any other, and refuses the pull request that brings such a translation, so a drain
+does not merge it. Weblate's checks do not answer this: each compares one kind of markup, a translator can dismiss
+it, and a string that fails it is pushed all the same.
+
+- What it lets differ is what a reader reads: the label of a link or of a footnote, the terms of a formula, the
+  description of a figure, and emphasis. A dropped link or placeholder is no finding here; that is
+  `Test-PoPlaceholders.ps1`'s.
+- It counts the characters that begin or end code and markup, and line breaks, wherever no piece of the English
+  explains them, so that it does not depend on knowing every form that a renderer reads.
+- A pull request answers only for what it brings: a finding that the base branch already holds is listed and does
+  not refuse, since most of them only Weblate can correct.
+- A string that needs editing is listed too, since nothing published holds it. It is checked again when somebody
+  marks it as translated, by the drain that brings it.
 
 ## Fixups: no decision to make, but you must know
 

@@ -314,18 +314,11 @@ if (!is.null(sec_bsi) &&
         level = 2
       ) |>
       tab_footnote(
-        footnote = md(
-          paste0(
-            "$$\\text{",
-            sR$`tbl-secondary-bsi-rates`$rate_name,
-            "} = \\frac{\\text{",
-            sR$`tbl-secondary-bsi-rates`$rate_numerator,
-            "}}{\\text{",
-            sR$`tbl-secondary-bsi-rates`$rate_denominator,
-            "}} \\times ",
-            format_integer(100),
-            "$$"
-          )),
+        footnote = rate_formula(
+          name = sR$`tbl-secondary-bsi-rates`$rate_name,
+          numerator = sR$`tbl-secondary-bsi-rates`$rate_numerator,
+          denominator = sR$`tbl-secondary-bsi-rates`$rate_denominator,
+          factor = format_integer(100)),
         locations = cells_column_spanners(spanners = "secondary_bsi_rate"),
         placement = "right"
       ) |>
@@ -553,7 +546,8 @@ if (!is.null(sec_bsi) &&
       gt::tab_source_note(source_note = contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

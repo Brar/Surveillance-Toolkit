@@ -44,8 +44,8 @@
 
 # English language names as Weblate writes them into Language-Team, and the plural rule it writes per language.
 # Sourced from the catalogues Weblate itself produced, not from a specification, so they match byte for byte.
-# Ukrainian's rule is the exception: Weblate writes it with outer parentheses in some components and without
-# them in others, such as the glossary. The two mean the same.
+# Ukrainian's rule is the exception: Weblate writes it with outer parentheses in some catalogues and without
+# them in others. The two mean the same.
 $script:NeoIPCPoLanguageName = @{
     af = 'Afrikaans'; de = 'German'; el = 'Greek'; es = 'Spanish'; et = 'Estonian'
     fr = 'French'; it = 'Italian'; ne = 'Nepali'; tr = 'Turkish'; uk = 'Ukrainian'

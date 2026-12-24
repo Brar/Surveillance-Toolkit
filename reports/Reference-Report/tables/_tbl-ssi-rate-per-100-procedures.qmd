@@ -187,13 +187,11 @@ if (!is.null(tbl_data)) {
       )
     ) |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{", ssi_s$rate_name,
-          "} = \\frac{\\text{", ssi_s$ssis,
-          "}}{\\text{", sR$surgical_procedures,
-          "}} \\times ", format_integer(100), "$$"
-        )),
+      footnote = rate_formula(
+        name = ssi_s$rate_name,
+        numerator = ssi_s$ssis,
+        denominator = sR$surgical_procedures,
+        factor = format_integer(100)),
       locations = cells_column_labels(columns = sR$table_headers$rate),
       placement = "right") |>
     tab_footnote(
