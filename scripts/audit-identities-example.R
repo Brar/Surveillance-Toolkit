@@ -34,9 +34,9 @@
 # covers the overall edition's infants exactly once, but the class or range
 # the reports do not publish, the rest, prints no figures of its own: what
 # the withholding protects is that a reader cannot work the rest's figures
-# out from the published editions. Three kinds of identity are known to
+# out from the published editions. Four kinds of identity are known to
 # close on these editions, numbered in their own descriptions below; the
-# example carries the two identities of kind 1, the only kind these
+# example carries identities of kinds 1 and 4, the only kinds these
 # datasets give the audit, for the reason kind 2's description gives.
 #
 # Kind 1, the rest-empty sum, gives the withheld class count as the overall
@@ -84,6 +84,15 @@
 # below the bins and the audit performs no sum over the bars inside the
 # kept range.
 #
+# Kind 4, the count that a contributors' statement repeats: beneath each of
+# the four tables that the report of a class or range prints, it states how
+# many patients contribute to the table, which are all patients of the
+# edition with a patient-day. The identity has no component, since nothing
+# needs subtracting. An edition that withholds its number of patients
+# therefore withholds the patients of these statements too (neoipcr's
+# API-DESIGN.md, §13.11.2). It is declared for the same two editions as
+# kind 1, once for each table.
+#
 # No engine test pins the class sums against the overall edition; this
 # audit, not the engine, is what checks that the two published classes and
 # the unpublished rest partition the overall edition's infants.
@@ -109,3 +118,20 @@ audit_identities <- list(
            keys = character()))))
   # Kinds 2 and 3 stand described in the header without instances here, for
   # the reason each description gives.
+
+audit_identities <- c(audit_identities, unlist(
+  lapply(c("bw500-999", "ga24-27"), function(edition) {
+    lapply(c("incidence_density_rate_table",
+             "dev_ass_incidence_density_rate_table",
+             "usage_density_rate_table", "patients_exposed_table"),
+           function(table) {
+             list(
+               name = paste(edition, "contributors", table, sep = "-"),
+               target = list(edition = edition, table = "n_patients",
+                             part = "total", keys = character()),
+               total = list(edition = edition, table = "table_contributors",
+                            part = "n_patients",
+                            keys = c(table = table, abr = NA, row = NA)),
+               components = list())
+           })
+  }), recursive = FALSE))

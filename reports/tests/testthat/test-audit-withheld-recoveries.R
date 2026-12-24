@@ -2389,12 +2389,20 @@ test_that("the example file declares the identities that close on the five publi
   # identities its header describes.
   # An identity naming a rest edition could not be run on the published
   # datasets at all.
+  # Beside them, each class edition states its number of patients again in the
+  # contributors' statements of its tables, which need no subtraction.
   env <- new.env(parent = baseenv())
   source(audit_example, local = env)
   identities <- get("audit_identities", envir = env)
+  class_tables <- c("incidence_density_rate_table",
+                    "dev_ass_incidence_density_rate_table",
+                    "usage_density_rate_table", "patients_exposed_table")
   expect_identical(
     vapply(identities, function(identity) identity$name, character(1)),
-    c("bw-rest-empty-n-patients", "ga-rest-empty-n-patients"))
+    c("bw-rest-empty-n-patients", "ga-rest-empty-n-patients",
+      paste0("bw500-999-contributors-", class_tables),
+      paste0("ga24-27-contributors-", class_tables)))
+  expect_true(all(lengths(lapply(identities[-(1:2)], `[[`, "components")) == 0L))
   published <- c("overall", "bw500-999", "bw1000-1499", "ga24-27", "ga28-31")
   cited <- unlist(lapply(identities, function(identity) {
     vapply(c(list(identity$target), list(identity$total),
@@ -2519,6 +2527,46 @@ test_that("the example's identities give the withheld figures back from the five
   # printed-equal; the identities recover the two counts alone.
   expect_identical(sum(findings$status == "printed-equal"), 8L)
   expect_identical(nrow(findings), 11L)
+})
+
+test_that("a class's withheld number of patients is recovered from any contributors' statement that keeps it", {
+  env <- new.env(parent = baseenv())
+  source(audit_example, local = env)
+  identities <- get("audit_identities", envir = env)
+  # The run holds this one edition, so the identities of the others are left
+  # out, which the run would only name as unsupplied.
+  identities <- Filter(\(i) startsWith(i$name, "bw500-999-contributors-"),
+                       identities)
+  slot_keys <- c(audit_fx_slot_keys,
+                 list(table_contributors = c("table", "abr", "row")))
+  tables <- vapply(identities, \(i) i$total$keys[["table"]], character(1))
+  twin <- list(
+    n_patients = audit_fx_patients(17),
+    table_contributors = data.frame(
+      table = tables, abr = NA_character_, row = NA_character_,
+      n_departments = 5L, n_patients = 17L, stringsAsFactors = FALSE))
+  total <- audit_fx_mark("n_patients", cell = 1L)
+  # `silent` names the tables whose statement leaves its patients out.
+  found <- function(silent) {
+    marks <- c(list(total), Map(
+      \(table, cell) audit_fx_mark("table_contributors", "n_patients",
+                                   c(table = table), cell = cell),
+      silent, seq_along(silent) + 1L, USE.NAMES = FALSE))
+    findings <- audit_recoveries(
+      list("bw500-999" = audit_fx_edition(
+        "bw500-999", audit_fx_publish(twin, marks, slot_keys = slot_keys),
+        twin, do.call(audit_fx_index, marks))),
+      identities, slot_keys = slot_keys, layout_columns = audit_fx_layout,
+      figure_axis_pieces = audit_fx_axis_pieces)
+    findings[findings$table == "n_patients" & findings$measure == "total", ]
+  }
+  expect_identical(length(tables), 4L)
+  for (kept in tables) {
+    row <- found(setdiff(tables, kept))
+    expect_identical(row$status, "recovered", info = kept)
+    expect_identical(row$identity, paste0("bw500-999-contributors-", kept))
+  }
+  expect_identical(found(tables)$status, "not-given-back")
 })
 
 test_that("the class count from the overall bars answers on its own, and only on its conditions", {
