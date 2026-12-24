@@ -744,6 +744,50 @@ test_that("the contributors blank beside the minimum cell are reported as not ch
   expect_identical(unique(findings$status), "no-unwithheld-twin")
 })
 
+test_that("a flag blanked without a mark is audited like a figure", {
+  # Whether an interval rests on few degrees of freedom tells of the row too.
+  edition <- audit_fx_control_pair()
+  usage <- edition$twin$usage_density_rate_table
+  expect_type(usage$df_low, "logical")
+  edition$published$usage_density_rate_table$df_low[usage$factor == "cvc"] <- NA
+  findings <- audit_fx_run_engine(list(overall = edition))
+  flag <- findings[findings$cell == 0L &
+                     findings$table == "usage_density_rate_table", ]
+  expect_identical(flag$measure, "df_low")
+  expect_identical(flag$true_value,
+                   as.numeric(usage$df_low[usage$factor == "cvc"]))
+})
+
+test_that("a scalar count that the twin withholds too is not checked", {
+  # A mark names the one figure of a scalar by the part `n` or by none.
+  twin <- withheld_base()$ref
+  expect_length(twin$n_departments, 1L)
+  twin <- neoipcr::withhold_cells(twin, "n_departments", part = "n")
+  published <- twin
+  twin$metadata$edition_withholding <- "unwithheld"
+  findings <- audit_fx_run_engine(list(overall = audit_fx_edition(
+    "overall", published, twin, published$withheld)))
+  expect_identical(findings$measure, "n_departments")
+  expect_identical(findings$status, "not-checked")
+})
+
+test_that("a published figure that lost more rows than its marks cover is refused", {
+  twin <- list(birth_weight_figure = audit_fx_figure("1000" = 9, "1050" = 4,
+                                                     "1100" = 2))
+  published <- twin
+  published$birth_weight_figure$frequency <-
+    twin$birth_weight_figure$frequency[1, ]
+  mark <- function(bin) {
+    audit_fx_mark("birth_weight_figure", "frequency",
+                  c(birth_weight_cat = bin))
+  }
+  published$withheld <- audit_fx_index(mark("1050"), mark("1100"))
+  expect_length(audit_twin_mismatches(published, twin), 0L)
+  published$withheld <- audit_fx_index(mark("1050"))
+  expect_match(audit_twin_mismatches(published, twin), "holds 1 rows",
+               fixed = TRUE)
+})
+
 test_that("a published dataset that still holds a withheld figure is refused", {
   edition <- audit_fx_control_pair()
   nec <- edition$twin$incidence_density_rate_table$inf == "nec"
@@ -2966,10 +3010,11 @@ test_that("the entry counts the figures it could not check and those no identity
   expect_match(paste(run$output, collapse = "\n"),
                sprintf("no-identity %d", sum(findings$status == "no-identity")),
                fixed = TRUE)
+  # No identity was given, so the audit says that it weighed nothing.
   expect_match(paste(run$output, collapse = "\n"),
-               sprintf("Without an identity: %d withheld figures",
-                       sum(findings$status %in% c("no-identity",
-                                                  "printed-equal"))),
+               sprintf(paste("It weighed 0 of the %d withheld figures against",
+                             "an identity, and %d not."),
+                       nrow(findings), nrow(findings)),
                fixed = TRUE)
 })
 

@@ -30,6 +30,11 @@
 # A published dataset that still holds a figure its own index withholds is
 # refused, since no arithmetic is needed to read it.
 #
+# The audit checks the arithmetic it is given and proves nothing beyond it. Of
+# the thousands of figures that an edition withholds, the example identities
+# reach a few dozen; the others come out with the status `no-identity`, and the
+# entry script's output gives their number.
+#
 # A withheld figure is given back exactly when arithmetic a reader can perform
 # on printed figures yields its true value. The reader's arithmetic is
 # declared, never guessed: each identity names a total coordinate, the

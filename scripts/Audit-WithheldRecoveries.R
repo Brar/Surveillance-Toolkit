@@ -20,7 +20,9 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 # rate and what the engine withholds beside it, so the audit has no true value
 # for these: it counts them as not checked. A figure that no identity stands
 # for is counted apart from one that an identity does not give back, since
-# nothing was asked about it. An edition whose
+# nothing was asked about it: the audit checks the arithmetic it was given and
+# is no proof that nothing can be worked out, which its output says with the
+# number of figures it did not weigh. An edition whose
 # files cannot be read, whose published file holds a malformed withheld
 # index or still holds a figure that it withholds, or whose twin does not
 # match its published dataset, is reported
@@ -33,8 +35,10 @@ print_usage <- function() {
   cat(
     "Usage: Rscript --vanilla scripts/Audit-WithheldRecoveries.R [options]\n\n",
     "Audit the rehearsal's datasets for withheld figures the printed\n",
-    "figures give back exactly. Reads datasets as the renders read them\n",
-    "(jsonlite serialized JSON); never calls DHIS2.\n\n",
+    "figures give back exactly. Checks the arithmetic of the identities it\n",
+    "is given and is no proof that nothing can be worked out. Reads\n",
+    "datasets as the renders read them (jsonlite serialized JSON); never\n",
+    "calls DHIS2.\n\n",
     "Options:\n",
     "  --edition <name>=<published.json>[,<twin.json>]\n",
     "  --edition=<name>=<published.json>[,<twin.json>]\n",
@@ -239,15 +243,13 @@ if (nrow(findings) == 0L) {
                   recovered$identity[[row_number]]))
     }
   }
-  no_identity <- sum(findings$status %in% c("no-identity", "printed-equal") &
-                       is.na(findings$identity) & is.na(findings$candidate))
-  if (no_identity > 0L) {
-    cat(sprintf(
-      paste0("\nWithout an identity: %d withheld figures were weighed against ",
-             "no arithmetic,\nso the audit does not say whether the printed ",
-             "figures give them back.\n"),
-      no_identity))
-  }
+  withheld <- !findings$status %in% c("rounded", "unusable-edition")
+  weighed <- withheld & findings$status %in% c("recovered", "not-given-back")
+  cat(sprintf(
+    paste0("\nThis audit checks the arithmetic it was given and is no proof ",
+           "that nothing can be\nworked out. It weighed %d of the %d withheld ",
+           "figures against an identity, and %d not.\n"),
+    sum(weighed), sum(withheld), sum(withheld & !weighed)))
   rounded <- findings[findings$status == "rounded", ]
   if (nrow(rounded) > 0L) {
     cat("\nPublished at 1 decimal, since the figure in full would tell more:\n")
