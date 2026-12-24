@@ -87,13 +87,13 @@ sparse_threshold_from <- function(dataset) {
 # benchmarked against a reference stored at another; where no reference
 # stands, the calculation's own default stands.
 #
-# The reference itself goes to the calculation as well: the intervals of a
-# department's figures are at least as wide as the design effect that the
-# reference stores over all its patients makes them, since a few infants
-# alone rarely show how much their events cluster (API-DESIGN.md §13.1.4,
-# item 4). Two references hold no such effects, and the engine refuses each
-# under its own class, so that the department's figures then keep the effect
-# of its own data:
+# The reference itself goes to the calculation as well: a figure of a
+# department that too few of its infants carry to show how much their events
+# cluster takes the design effect that the reference stores over all its
+# patients, while a figure on 8 degrees of freedom or more keeps its own
+# (API-DESIGN.md §13.1.4, item 4). Two references hold no such effects, and
+# the engine refuses each under its own class, so that the department's
+# figures then keep the effect of its own data:
 #   1. The reference of a birth-weight class or a gestational-age range
 #      (`neoipcr_ref_not_whole_range`).
 #   2. A dataset calculated before the reference stored the table of the

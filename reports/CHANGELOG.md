@@ -499,17 +499,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   has no confidence interval. A reference dataset leaves the interval out there whatever the data
   would allow, since it could give a single department's counts back. A share of patients operated on
   that has no interval no longer refers to one.
-- The confidence intervals of a department's own figures in the Partner Report are at least as wide as
-  the clustering of the same events over all patients of the reference dataset makes them. The infants
-  of one department are often too few to show how much their events cluster, which left the intervals
-  too narrow. Against the reference of a birth-weight class or a gestational-age range, which holds no
-  such information, the department's own data decide as before.
+- Where a department has too few infants to show how much their events cluster, the confidence interval
+  of its own figure in the Partner Report follows the clustering of the same events over all patients
+  of the reference dataset. Those intervals were often too narrow. A figure that enough infants carry
+  keeps the interval of its own data, and so does every figure against the reference of a birth-weight
+  class or a gestational-age range, which holds no such information.
 - Both reports print the confidence limits of a reference's share from sparse data as whole percents,
   "33.3 (14–57)", since its dataset stores them so: in so small a row, a decimal would still tell
   which counts the other departments can have. A dataset that holds such limits with decimals prints
   them rounded outwards. A department's own share keeps its limits at 1 decimal.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
-  where it took 5, and why, and what a department needs to enter them.
+  where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
+  release that holds quartiles of fewer, they keep the earlier text.
 
 ### Removed
 
@@ -520,6 +521,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- Both reports say under every pooled figure of the reference when its data are sparse or its
+  confidence interval rests on few degrees of freedom. The notes were missing under the shares of
+  the infectious agents by type of infection in the Reference Report, under the share of infections
+  tested in the Partner Report, and under the rate of surgical site infections in both, and the
+  Access share had none or one that spoke of events. The Partner Report also says of a
+  department's own rate of surgical site infections when it has no interval or few infants carry it.
+- The Reference Report's table on resistance testing no longer prints an unexplained column "total".
+- The Partner Report compares a rate halfway between two decimals with the reference as its table
+  prints it.
+- The Reference Report renders with the table of secondary bloodstream infections from a dataset
+  that neoipcr 0.0.0.9008 stored, and from one that withholds every infectious agent, where it
+  stopped, and says of such a table that the report withholds it.
+- The Reference Report recommends the departments' median for a comparison only where a table prints
+  one, and points to a table only where that table prints figures.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
