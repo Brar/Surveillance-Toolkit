@@ -248,9 +248,10 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
     setup_definition(report, "not_comparable_tables")
-    # The surgery chunk reads whether its table prints from `_setup.qmd`, as
-    # the section's introduction does; the harness pulls that same reading so
-    # a surgery case built through it sees the state the render would.
+    # The surgery chunk reads whether its table prints from `_setup.qmd`
+    # (the section's prose reads the derived `surgery_prose_names_table`
+    # there); the harness pulls that same reading so a surgery case built
+    # through it sees the state the render would.
     setup_definition(report, "surgery_table_state")
   }
   stem <- if (is.null(table)) label else table
@@ -333,9 +334,10 @@ render_case <- function(report, ci, data_name, data_value, label,
   # render case gives it.
   setup_definition(report, "sparse_threshold")
   # The Reference Report's surgery chunk reads whether its table prints from
-  # `_setup.qmd`, as the section's introduction does; the harness pulls that
-  # same reading so a surgery case built through it sees the state the render
-  # would. The Partner Report's reading sits beside the `not_comparable_tables`
+  # `_setup.qmd` (the section's prose reads the derived
+  # `surgery_prose_names_table` there); the harness pulls that same reading so
+  # a surgery case built through it sees the state the render would. The
+  # Partner Report's reading sits beside the `not_comparable_tables`
   # derivation in `build_table_chunk`, which evaluates it for every Partner
   # chunk.
   if (identical(report, "Reference-Report") &&

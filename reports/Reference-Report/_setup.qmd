@@ -305,10 +305,11 @@ agent_per_infection_engine <- ia_engine_table(
       "infectious_agent_detection_rate_per_agent_ontology_table",
     "infectious_agent_detection_rate_per_agent_table"))
 
-# Whether the surgery section prints its surgery table stands here, before
-# both the section's opening sentence and the table's chunk read it: the
-# opening names the table by a cross-reference and must name it only where the
-# table prints.
+# Whether the stored slot holds a table this chunk can print stands here,
+# before the table's chunk reads it: the chunk must not abort on a stored
+# dataset that predates the two-measure shape. The section's opening names
+# the table only where that state and the table's own switch both hold, from
+# `surgery_prose_names_table` derived below this block.
 # The table stands in a slot of its own of the calculated datasets, in the
 # two-measure shape of the shared engine; the report release that reads it
 # pins the neoipcr release that computes it. A dataset without the slot, or
@@ -341,6 +342,18 @@ surgery_table_printed <- local({
     "sparse_data_share", "sparse_data_operations",
     "quartile_departments_share") %in% names(sr_data))
 })
+
+# Whether the section's prose may name this table is the switch and the
+# dataset read together: the surgery section opens on either of its two
+# tables' switches (`show_section_surgical`), while `_content.qmd` hides this
+# table's chunk by `includeSurgicalProcedureRateTable` alone. With that switch
+# off and the SSI rate table's on, the section stands and the dataset can
+# carry a printable table, so prose reading the dataset alone would name a
+# table the reader never gets. The opening sentence of `content/_surgery.Rmd`
+# prints its cross-reference from this alone; this table's chunk needs no
+# such read, as it stands inside the switch's `.show()` already.
+surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
+  surgery_table_printed
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the table's shape: the days-of-therapy shape counts days of therapy per

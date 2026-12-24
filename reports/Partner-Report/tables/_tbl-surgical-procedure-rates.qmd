@@ -37,8 +37,9 @@ include_localised("_methods-surgical-procedures.Rmd")
 #| tbl-cap-location: top
 # Whether this table prints, and whether an older release's table stands in
 # the slot, is read once from the stored dataset in the report's `_setup.qmd`
-# (`surgery_table_state`), where the section's introduction reads it too: the
-# introduction names this table only where the table prints.
+# (`surgery_table_state`); the section's prose reads the derived
+# `surgery_prose_names_table`, that state and the table's own switch together,
+# and names this table only where it stands.
 surgery_data <- benchmark_data$surgery_rate_table
 check_outlier_interpretation <- FALSE
 

@@ -1764,11 +1764,11 @@ agent_per_infection_engine <- ia_engine_table(
       "infectious_agent_detection_rate_per_agent_ontology_table",
     "infectious_agent_detection_rate_per_agent_table"))
 
-# The surgical section's introduction names the surgical procedure table by a
-# cross-reference the report prints only where that table prints, and the
-# table's chunk reads the stored slot for the same decision; one reading of
-# the slot answers both, so it stands here beside the shape checks the other
-# prose files follow, before any of them is included.
+# The surgical procedure table's chunk reads this state to choose between the
+# table and its standing sentences; the section's prose names the table only
+# where the table prints and its switch is on, from the
+# `surgery_prose_names_table` derived below. The state stands here beside the
+# shape checks the other prose files follow, before any of them is included.
 # The benchmark join appends each dataset's name to every column, so the
 # joined surgery table carries the department's `..._own` figures beside the
 # reference's `..._ref` pooled and quartile figures, both measures suffixed
@@ -1806,6 +1806,19 @@ surgery_table_state <- local({
       any(c("pooled_own", "rate_own", "pooled_share_own",
             "pooled_operations_own") %in% names(surgery_data)))
 })
+
+# Whether the section's prose may name the procedure table is the switch and
+# the dataset read together: the surgery section opens on either of its two
+# tables' switches (`show_section_surgical`), and the section's opening is
+# included outside the `.show()` div by which `_content.qmd` hides the
+# procedure table's file. With that switch off and the SSI rate table's on,
+# the section stands and the dataset can carry a printable table, so an
+# opening reading the dataset alone would name a table the reader never
+# gets. The opening and the introduction, which stands inside the div with
+# the table, print their sentences from this one fact; the table's chunk
+# needs no such read, as it stands inside the switch's `.show()` already.
+surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
+  surgery_table_state$printed
 
 # The contrast sentence of the infectious-agent resistance table's
 # introduction names the measures of both resistance tables, so it waits for

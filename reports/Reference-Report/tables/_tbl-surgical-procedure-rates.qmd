@@ -22,9 +22,10 @@ include_localised("_methods-surgical-procedures.Rmd")
 #| tbl-cap-location: top
 
 # Whether the stored slot holds a table this chunk can print is read once in
-# the report's `_setup.qmd` (`surgery_table_printed`), where the surgery
-# section's opening sentence reads it too: the opening names this table by a
-# cross-reference only where the table prints.
+# the report's `_setup.qmd` (`surgery_table_printed`); the section's opening
+# sentence reads the derived `surgery_prose_names_table`, that state and the
+# table's own switch together, and names this table by a cross-reference only
+# where it stands.
 sr_data <- reference_data$surgery_rate_table
 
 if (!surgery_table_printed) {
@@ -279,13 +280,13 @@ if (!surgery_table_printed) {
   # department behind a quartile is none.
   share_shown <- any(!is.na(tbl_data$q1))
   operations_shown <- any(!is.na(tbl_data$q1_operations))
-  share_quartile_departments <-
+  quartile_departments_share <-
     if (share_shown) n_quartile_departments else NA_real_
   contrib <- contributors_note(
     reference_data, "surgery_rate_table", sR,
     measures = list(
       list(rule = "inclusionSurgeryShare",
-           counts = share_quartile_departments),
+           counts = quartile_departments_share),
       list(measure = sR$contributors$measureSurgeryOperations, rule = "count",
            units = sR$contributors$unitsPatientsOperatedInGroup,
            labels = tbl_data$pro_cat,
