@@ -74,8 +74,14 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   # decimal: a reference stores its quartiles and limits at that precision
   # (neoipcr's API-DESIGN.md, §13.1.4, item 2), and a department's 5.04 would
   # otherwise stand above a third quartile that prints as the same 5.0. A
-  # reference that stores them in full compares alike.
-  printed <- function(x) round(x, 1)
+  # reference that stores them in full compares alike. `sprintf()` rounds as
+  # gt's number formatter does, while `round()` takes 13 of 2,000, in per cent,
+  # to 0.7 where the table prints 0.6.
+  printed <- function(x) {
+    standing <- !is.na(x)
+    x[standing] <- as.numeric(sprintf("%.1f", x[standing]))
+    x
+  }
   own_values <- table_data[[own_col_name]]
   own_printed <- printed(own_values)
   q1 <- printed(table_data$q1_ref)

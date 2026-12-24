@@ -107,6 +107,26 @@ test_that("a figure is compared with the reference as the table prints both", {
       "q2_to_q3"))
 })
 
+test_that("a figure halfway between two decimals is compared as its cell prints", {
+  # 13 days per 2,000 patient-days print as 0.6, since their binary fraction
+  # lies a hair below 0.65, and stand at a quartile of 0.6. `round()` takes
+  # them to 0.7.
+  own <- c(13, 49, 39, 91) / 2000 * 100
+  cells <- as.numeric(gt::vec_fmt_number(own, decimals = 1, use_seps = FALSE,
+                                         locale = "en"))
+  expect_false(identical(cells, round(own, 1)))
+  tbl <- tibble::tibble(
+    node_id = letters[1:4], group = LETTERS[1:4], pooled_own = own,
+    q1_ref = cells, q2_ref = cells + 1, q3_ref = cells + 2)
+  expect_identical(as.character(classify_metrics(tbl)), rep("q1_to_q2", 4L))
+  tbl <- dplyr::mutate(
+    tbl,
+    q1_ref = cells - 0.3,
+    q2_ref = cells - 0.1,
+    q3_ref = cells)
+  expect_identical(as.character(classify_metrics(tbl)), rep("q2_to_q3", 4L))
+})
+
 test_that("the interval test compares the limits as the table prints them", {
   # The reference's limits of a very small rate both stand at 0 at 1 decimal
   # (API-DESIGN.md §13.1.4, item 2), so a department's lower limit of 0.03 lies
