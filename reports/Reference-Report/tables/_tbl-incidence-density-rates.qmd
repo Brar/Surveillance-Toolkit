@@ -302,15 +302,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -331,16 +322,12 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.

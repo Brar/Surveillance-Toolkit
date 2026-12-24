@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 14:54+0100\n"
+"POT-Creation-Date: 2026-12-24 17:35+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -683,6 +683,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid " "
+msgstr ""
+
+#. type: Hash Value: few_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure, so it is given without a confidence interval."
+msgstr ""
+
+#. type: Hash Value: few_departments_note_short
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure."
 msgstr ""
 
 #. type: Hash Value: few_patients_footnote

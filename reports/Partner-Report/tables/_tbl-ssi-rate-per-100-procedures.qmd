@@ -288,12 +288,13 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   }
   if (ssi_ref) {
     # A reference row that prints its rate without an interval stores none:
-    # its uncertainty stands unestimable, which is the note it carries —
-    # not the sparse note, whose wording explains an interval the reader
-    # would look for. A stored table that carries no interval bounds at all
-    # stands by the marker at the head of interval-flags.R and gets no
-    # such note, since nothing here tells an unestimable interval from a
-    # format that stored none. A bound the withheld index names is absent
+    # too few departments contribute to it, or its uncertainty stands
+    # unestimable, and that is the note it carries — not the sparse note,
+    # whose wording explains an interval the reader would look for. A stored
+    # table that carries no interval bounds at all stands by the marker at
+    # the head of interval-flags.R and gets no such note, since nothing here
+    # tells a missing interval from a format that stored none. A bound the
+    # withheld index names is absent
     # because the reference withholds it, not because the interval cannot be
     # estimated; where the interval prints, the withheld readings below note
     # that cell, and where it does not the row keeps its sparse note.
@@ -340,15 +341,11 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
             columns = "pooled_ref", rows = sparse_ref),
           placement = "right")
     }
-    if (any(ref_no_interval)) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = if (include_pooled_ci) sR$no_interval_note
-                     else sR$no_interval_note_short,
-          locations = cells_body(
-            columns = "pooled_ref", rows = ref_no_interval),
-          placement = "right")
-    }
+    gt_tbl <- gt_tbl |>
+      no_interval_notes(
+        sR, "pooled_ref", ref_no_interval,
+        few_departments = stored_flag(rows_data, "few_departments_ref"),
+        include_ci = include_pooled_ci)
   }
 
   # The remainder of a group — its procedures in none of the strata,

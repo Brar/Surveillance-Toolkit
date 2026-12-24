@@ -437,15 +437,6 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = no_interval_rows),
-          placement = "right")
-    }
     if (any(df_low_rows)) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
@@ -466,16 +457,12 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note_short,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = no_interval_rows),
-          placement = "right")
-    }
   }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$pooled, no_interval_rows,
+      few_departments = stored_flag(tbl_data, "few_departments"),
+      include_ci = include_pooled_ci)
 
   # The share's own flags choose the share's own notes, on the share's own
   # columns: the sparse-data note stands on the share's count and names what

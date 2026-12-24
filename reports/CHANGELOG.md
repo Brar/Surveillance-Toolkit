@@ -498,6 +498,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   print, at 1 decimal, since a reference dataset stores its quartiles and confidence limits at that
   precision. A rate that prints as the third quartile does is no longer called above it, and one
   that prints as 0.0 but has an event behind it is still told apart from none recorded.
+- Both reports say of a pooled figure to which fewer than 5 departments contribute that this is why it
+  has no confidence interval. A reference dataset leaves the interval out there whatever the data
+  would allow, since it could give a single department's counts back. A share of patients operated on
+  that has no interval no longer refers to one.
 
 ### Removed
 

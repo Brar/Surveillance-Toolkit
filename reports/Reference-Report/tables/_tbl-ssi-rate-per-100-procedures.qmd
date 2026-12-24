@@ -205,12 +205,13 @@ if (!is.null(tbl_data)) {
   # The stored flag chooses the footnote, not the raw count: a flagged row
   # that prints a rate explains its own uncertainty; the empty rows of
   # groups that held no procedure print no figure to footnote. A row that
-  # prints its rate without an interval stores none — its uncertainty stands
-  # unestimable, which is the note it carries, not the sparse note explaining
-  # an interval the reader would look for. A stored table that carries no
-  # interval bounds at all stands by the marker at the head of
-  # interval-flags.R and gets no such note, since nothing here tells an
-  # unestimable interval from a format that stored none.
+  # prints its rate without an interval stores none — too few departments
+  # contribute to it, or its uncertainty stands unestimable, and that is the
+  # note it carries, not the sparse note explaining an interval the reader
+  # would look for. A stored table that carries no interval bounds at all
+  # stands by the marker at the head of interval-flags.R and gets no such
+  # note, since nothing here tells a missing interval from a format that
+  # stored none.
   # A bound the withheld index names is absent because this report
   # withholds it, not because the interval cannot be estimated; a row
   # with any bound the index marks stands out of the no-interval
@@ -253,15 +254,11 @@ if (!is.null(tbl_data)) {
           columns = ssi_s$ssis, rows = sparse_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$rate, rows = no_interval_rows),
-        placement = "right")
-  }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$rate, no_interval_rows,
+      few_departments = stored_flag(rows_data, "few_departments"),
+      include_ci = include_pooled_ci)
 
   # The remainder of a group — its procedures in none of the strata,
   # §13.10.2 item 4 — says what stands in the row.

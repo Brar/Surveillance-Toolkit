@@ -63,6 +63,18 @@ if (!surgery_table_printed) {
   n_quartile_departments_operations <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
     dplyr::pull("quartile_departments_operations")
+  # The figures printed without an interval of their own, read from the stored
+  # flags in the printed order before the flag columns are dropped, and the
+  # figures from few departments, whose sparse-data flag stands for the number
+  # of the departments. The operations never have an interval, so of their
+  # flags only the one on few departments leads to a note.
+  flags <- dplyr::arrange(sr_data, .data$pro_cat)
+  share_no_interval_rows <- stored_flag(flags, "no_interval_share") &
+    !is.na(flags$pooled_share)
+  share_few_departments <- stored_flag(flags, "few_departments_share")
+  operations_few_departments_rows <-
+    stored_flag(flags, "few_departments_operations") &
+    !is.na(flags$pooled_operations)
 
   tbl_data <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
@@ -79,6 +91,8 @@ if (!surgery_table_printed) {
       "no_interval_share", "no_interval_operations",
       "effective_value_share", "effective_value_operations",
       "ci_df_share", "ci_df_operations",
+      "design_effect_share", "design_effect_operations",
+      "few_departments_share", "few_departments_operations",
       "df_low_share", "df_low_operations",
       "few_patients_share", "few_patients_operations",
       "n_contributing_patients_share", "n_contributing_patients_operations",
@@ -112,11 +126,13 @@ if (!surgery_table_printed) {
   # The engine's sparse-data flag stands behind each measure's figure where the
   # effective count it tests falls under the threshold, design effect included;
   # the table renders the flag rather than rederive it, and leaves a row without
-  # a figure of its own unmarked.
-  sparse_share_rows <- !is.na(tbl_data$pooled) &
+  # a figure of its own unmarked. A share without an interval takes the note
+  # that says so in its place, and so do operations from few departments.
+  sparse_share_rows <- !is.na(tbl_data$pooled) & !share_no_interval_rows &
     replace(as.logical(tbl_data$sparse_data_share),
             is.na(tbl_data$sparse_data_share), FALSE)
   sparse_operations_rows <- !is.na(tbl_data$pooled_operations) &
+    !operations_few_departments_rows &
     replace(as.logical(tbl_data$sparse_data_operations),
             is.na(tbl_data$sparse_data_operations), FALSE)
   tbl_data <- tbl_data |>
@@ -317,6 +333,14 @@ if (!surgery_table_printed) {
       locations = cells_body(columns = "pooled_operations",
                              rows = sparse_operations_rows),
       placement = "right")
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, "pooled", share_no_interval_rows,
+      few_departments = share_few_departments,
+      include_ci = include_pooled_ci) |>
+    no_interval_notes(
+      sR, "pooled_operations", operations_few_departments_rows,
+      few_departments = operations_few_departments_rows, include_ci = FALSE)
 
   gt_tbl
 }

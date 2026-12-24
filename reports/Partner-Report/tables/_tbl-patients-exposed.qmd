@@ -471,15 +471,12 @@ if (all(pe_own_columns %in% names(pe_data))) {
             columns = pooled_exp, rows = ref_sparse),
           placement = "right")
     }
-    if (any(ref_no_interval)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = if (include_pooled_ci) sR$no_interval_note
-                     else sR$no_interval_note_short,
-          locations = cells_body(
-            columns = pooled_exp, rows = ref_no_interval),
-          placement = "right")
-    }
+    tbl <- tbl |>
+      no_interval_notes(
+        sR, "pooled_exp", ref_no_interval,
+        few_departments =
+          stored_flag(tbl_data, "few_departments_ref_patients_exposed"),
+        include_ci = include_pooled_ci)
     if (include_pooled_ci && any(ref_df_low)) {
       tbl <- tbl |>
         gt::tab_footnote(
@@ -522,8 +519,15 @@ if (all(pe_own_columns %in% names(pe_data))) {
   }
   if (has_reference && "sparse_data_ref_mean_days" %in% names(tbl_data)) {
     ref_mean_fig <- !is.na(tbl_data$pooled_days)
+    ref_mean_few_departments <-
+      stored_flag(tbl_data, "few_departments_ref_mean_days") & ref_mean_fig
+    tbl <- tbl |>
+      no_interval_notes(
+        sR, "pooled_days", ref_mean_few_departments,
+        few_departments = ref_mean_few_departments, include_ci = FALSE)
     ref_mean_sparse <-
-      stored_flag(tbl_data, "sparse_data_ref_mean_days") & ref_mean_fig
+      stored_flag(tbl_data, "sparse_data_ref_mean_days") & ref_mean_fig &
+      !ref_mean_few_departments
     ref_mean_with_ci <- ref_mean_sparse & include_pooled_ci &
       !stored_flag(tbl_data, "no_interval_ref_mean_days")
     if (any(ref_mean_with_ci)) {

@@ -125,7 +125,10 @@ test_that("interval_display is vectorised row by row", {
 test_that("hide_engine_columns hides the workings under prefixes and suffixes", {
   data <- tibble::tibble(
     pooled = 1, effective_value = 2, sparse_data = TRUE,
-    q1_ci_lower_open = FALSE, tested_ci_df = 3, ci_df_bsi = 4)
+    q1_ci_lower_open = FALSE, tested_ci_df = 3, ci_df_bsi = 4,
+    few_departments = TRUE, tested_few_departments = TRUE,
+    few_departments_bsi = FALSE, design_effect = 1.2,
+    tested_design_effect = 1.4, design_effect_bsi = 1)
   tbl <- hide_engine_columns(gt::gt(data),
                              prefixes = c("", "tested_"),
                              suffixes = c("", "_bsi"))
@@ -136,6 +139,46 @@ test_that("hide_engine_columns hides the workings under prefixes and suffixes", 
   # reports/common/interval-flags.R).
   plain <- hide_engine_columns(gt::gt(tibble::tibble(pooled = 1)))
   expect_equal(nrow(plain$`_data`), 1L)
+})
+
+test_that("no_interval_notes tells few departments from an unestimable uncertainty", {
+  sR <- list(
+    few_departments_note = "few, long", few_departments_note_short = "few",
+    no_interval_note = "none, long", no_interval_note_short = "none")
+  data <- tibble::tibble(
+    pooled = c(1, 2, 3, 4),
+    few_departments = c(TRUE, FALSE, FALSE, TRUE))
+  rows <- c(TRUE, TRUE, FALSE, FALSE)
+  noted <- function(tbl) {
+    notes <- tbl$`_footnotes`
+    stats::setNames(as.character(notes$footnotes), notes$rownum)
+  }
+  # A figure that prints its interval takes neither note, whatever its flag.
+  expect_identical(
+    noted(no_interval_notes(gt::gt(data), sR, "pooled", rows,
+                            few_departments = data$few_departments,
+                            include_ci = TRUE)),
+    c("1" = "few, long", "2" = "none, long"))
+  expect_identical(
+    noted(no_interval_notes(gt::gt(data), sR, "pooled", rows,
+                            few_departments = data$few_departments,
+                            include_ci = FALSE)),
+    c("1" = "few", "2" = "none"))
+  # A dataset stored before the flag tells no reason apart
+  # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+  # reports/common/interval-flags.R).
+  older <- data["pooled"]
+  expect_identical(
+    noted(no_interval_notes(gt::gt(older), sR, "pooled", rows,
+                            few_departments =
+                              stored_flag(older, "few_departments"),
+                            include_ci = TRUE)),
+    c("1" = "none, long", "2" = "none, long"))
+  expect_identical(
+    nrow(no_interval_notes(gt::gt(data), sR, "pooled", rep(FALSE, 4),
+                           few_departments = data$few_departments,
+                           include_ci = TRUE)$`_footnotes`),
+    0L)
 })
 
 # The threshold a dataset's rows were flagged against, which the sparse

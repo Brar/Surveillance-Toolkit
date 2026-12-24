@@ -290,15 +290,6 @@ if (is.null(pe_data)) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note,
-          locations = cells_body(
-            columns = pooled_exp,
-            rows = no_interval_rows),
-          placement = "right")
-    }
     if (any(df_low_rows)) {
       tbl <- tbl |>
         gt::tab_footnote(
@@ -321,24 +312,29 @@ if (is.null(pe_data)) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note_short,
-          locations = cells_body(
-            columns = pooled_exp,
-            rows = no_interval_rows),
-          placement = "right")
-    }
   }
+  tbl <- tbl |>
+    no_interval_notes(
+      sR, "pooled_exp", no_interval_rows,
+      few_departments =
+        stored_flag(tbl_data, "few_departments_patients_exposed"),
+      include_ci = include_pooled_ci)
 
   # The mean days carries its own sparse-data footnote, on its count cell:
   # its flag tests the equivalent number of exposed patients behind the mean,
   # and the text speaks of the mean, not a rate. The engine stores the mean
   # without an interval, so a stored table renders the interval-free form; the
   # interval form stands for a row whose mean prints an interval of its own.
+  mean_few_departments <-
+    stored_flag(tbl_data, "few_departments_mean_days") &
+    !is.na(tbl_data$pooled_days)
+  tbl <- tbl |>
+    no_interval_notes(
+      sR, "pooled_days", mean_few_departments,
+      few_departments = mean_few_departments, include_ci = FALSE)
   mean_sparse <- if (use_flags) {
-    stored_flag(tbl_data, "sparse_data_mean_days") & !is.na(tbl_data$pooled_days)
+    stored_flag(tbl_data, "sparse_data_mean_days") &
+      !is.na(tbl_data$pooled_days) & !mean_few_departments
   } else {
     rep(FALSE, nrow(tbl_data))
   }

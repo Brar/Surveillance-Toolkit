@@ -370,14 +370,14 @@ spanner_members <- function(gt_tbl) {
 }
 
 # The workings the interval engine stores beside the figures — effective
-# values, degrees of freedom, flags, open-side marks, zero-note marks,
+# values, degrees of freedom, design effects, flags, open-side marks, zero-note marks,
 # department counts, and the utilization table's unconsumed share columns —
 # and the interval text columns the merges consume are never printed, under
 # whatever prefix or suffix the table's naming gives them.
 engine_workings_shown <- function(gt_tbl) {
   shown <- shown_labels(gt_tbl)
   shown[grepl(
-    "effective_value|ci_df|no_interval|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
+    "effective_value|ci_df|design_effect|no_interval|few_departments|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
     shown)]
 }
 

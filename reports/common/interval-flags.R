@@ -169,16 +169,53 @@ open_limit_note <- function(gt_tbl, sR) {
       sR$interval_open_note, open = sR$interval_open))
 }
 
+# The notes of the figures a table prints without a confidence interval. The
+# engine gives a pooled figure none from fewer than 5 departments
+# (API-DESIGN.md §13.1.4, item 2), whatever the data would allow, and sets
+# `few_departments` beside it; every other figure without one lacks it because
+# its uncertainty cannot be estimated. `rows` marks the figures without an
+# interval and `few_departments` those with that flag; `column` names the
+# printed column the notes mark. `include_ci` says whether the table prints
+# intervals at all, since the clause on the absent one drops where it prints
+# none.
+#
+# A measure that has no interval whatever its data — the mean days, the
+# operations per patient — carries no such note, but from few departments its
+# sparse-data flag stands for their number and not for its counts, so a table
+# passes such rows here, as `rows` and `few_departments` alike, and keeps the
+# sparse-data note off them.
+no_interval_notes <- function(tbl, sR, column, rows, few_departments,
+                              include_ci) {
+  note <- function(tbl, rows, text) {
+    if (!any(rows)) {
+      return(tbl)
+    }
+    tbl |>
+      gt::tab_footnote(
+        footnote = text,
+        locations = gt::cells_body(columns = tidyselect::all_of(column),
+                                   rows = rows),
+        placement = "right")
+  }
+  tbl |>
+    note(rows & few_departments,
+         if (include_ci) sR$few_departments_note
+         else sR$few_departments_note_short) |>
+    note(rows & !few_departments,
+         if (include_ci) sR$no_interval_note else sR$no_interval_note_short)
+}
+
 # The columns the interval engine stores beside the figures — the effective
-# value and degrees of freedom behind each interval, the flags, the open-side
-# and zero-note marks, and the department counts behind them — are workings,
-# never printed. Each table keeps them under its own naming: the detection
-# table prefixes the per-testing-name columns with `tested_`, the agent tree
-# and the patients-exposed table suffix theirs. Names a table lacks pass, so
-# every converted table may hide the full set.
+# value and degrees of freedom behind each interval, the design effect, the
+# flags, the open-side and zero-note marks, and the department counts behind
+# them — are workings, never printed. Each table keeps them under its own
+# naming: the detection table prefixes the per-testing-name columns with
+# `tested_`, the agent tree and the patients-exposed table suffix theirs.
+# Names a table lacks pass, so every converted table may hide the full set.
 hide_engine_columns <- function(gt_tbl, prefixes = "", suffixes = "") {
   workings <- c(
-    "effective_value", "ci_df", "no_interval", "sparse_data", "df_low",
+    "effective_value", "ci_df", "design_effect", "no_interval",
+    "few_departments", "sparse_data", "df_low",
     "few_patients", "n_contributing_patients", "q1_zero_note",
     "zero_departments", "entering_departments", "quartile_departments",
     outer(paste0("q", 1:3, "_ci_"), c("lower", "upper"),
@@ -358,15 +395,12 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
           columns = column, rows = ref_sparse),
         placement = "right")
   }
-  if (any(ref_no_interval)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = column, rows = ref_no_interval),
-        placement = "right")
-  }
+  tbl <- tbl |>
+    no_interval_notes(
+      sR, column, ref_no_interval,
+      few_departments = stored_flag(tbl_data,
+                                    paste0("few_departments", suffix)),
+      include_ci = include_pooled_ci)
   if (include_pooled_ci && any(ref_df_low)) {
     tbl <- tbl |>
       gt::tab_footnote(

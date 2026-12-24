@@ -901,9 +901,10 @@ infectious_agents_source_note: >-
 # share form (whose `{units}` names the counted entity of the denominator — the
 # surgery tables pass their patients), or the mean form for its figures, and
 # the `_no_ci` form wherever it prints no interval; a row without any interval
-# of its own carries `no_interval_note` alone — in its short form wherever the
-# table prints no interval at all — and no note of its own where the figure is
-# a mean, whose stored interval is absent by the design of the measure.
+# of its own carries `few_departments_note` or `no_interval_note` alone — in
+# its short form wherever the table prints no interval at all. A figure whose
+# interval is absent by the design of its measure, as a mean's, carries only
+# the short form of `few_departments_note`, where it applies.
 # Translators: the number {threshold} gives the sparse-data threshold in whole
 # numbers; {units} names the entity the share form's denominator counts.
 # Neither placeholder is translated, and both keep their braces.
@@ -933,6 +934,18 @@ no_interval_note: "Its uncertainty cannot be estimated from the data, so it has 
 # drops when no figure carries an interval at all — as it does in the `_no_ci`
 # forms of the sparse-data notes above.
 no_interval_note_short: "Its uncertainty cannot be estimated from the data."
+# The note of a pooled figure that has no interval because of the number of its
+# departments, whatever its data would allow: together with the row's totals,
+# an interval from fewer than 5 gives the single departments' counts back to a
+# reader who is one of them (§13.1.4 of the analysis package's API-DESIGN.md).
+# Translators: this note stands under one figure of the reference data. A
+# department contributes to a figure when it recorded something that the figure
+# divides by, such as patient-days or infections, even if it recorded none of
+# the events that the figure counts. The 5 is fixed.
+few_departments_note: "Fewer than 5 departments contribute to this figure, so it is given without a confidence interval."
+# Translators: the short form of the note above, for a figure of a table that
+# prints no confidence intervals, or of a measure that never has one.
+few_departments_note_short: "Fewer than 5 departments contribute to this figure."
 # The word an open upper confidence limit prints inside the merged interval,
 # as "(2.5–open)"; the open lower limit prints the minimum of the measure
 # instead, so it needs no word.

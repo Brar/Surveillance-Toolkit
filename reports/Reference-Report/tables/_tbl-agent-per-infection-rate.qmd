@@ -406,14 +406,6 @@ if (ia_engine) {
             columns = sR$table_headers$pooled,
             rows = ia_sparse & !ia_no_interval),
           placement = "right")
-    if (any(ia_no_interval))
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = ia_no_interval),
-          placement = "right")
     if (any(ia_df_low))
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
@@ -461,15 +453,12 @@ if (ia_engine) {
             columns = sR$table_headers$count,
             rows = ia_sparse_total & !ia_no_interval),
           placement = "right")
-    if (any(ia_no_interval))
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note_short,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = ia_no_interval),
-          placement = "right")
   }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$pooled, ia_no_interval,
+      few_departments = stored_flag(tbl_data, "few_departments"),
+      include_ci = include_pooled_ci)
 
   # The Total's infectious agents that no row counts, from `n_total_only`.
   ia_total_only <- tbl_data$n_total_only[1]

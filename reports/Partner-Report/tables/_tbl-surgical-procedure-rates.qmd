@@ -192,6 +192,19 @@ if (surgery_table_state$printed) {
   sparse_operations_own <- !is.na(tbl_data$pooled_operations) &
     replace(as.logical(tbl_data$sparse_data_operations_own),
             is.na(tbl_data$sparse_data_operations_own), FALSE)
+  # The reference's figures printed without an interval of their own, from its
+  # stored flags. The operations never have an interval, so of their flags
+  # only the one on few departments leads to a note.
+  if (has_reference) {
+    ref_share_no_interval <-
+      stored_flag(tbl_data, "no_interval_share_ref") &
+      !is.na(tbl_data$pooled_ref)
+    ref_share_few_departments <-
+      stored_flag(tbl_data, "few_departments_share_ref")
+    ref_operations_few_departments <-
+      stored_flag(tbl_data, "few_departments_operations_ref") &
+      !is.na(tbl_data$pooled_ref_operations)
+  }
 
   # The eight procedure groups by the codes all of them share; the overall row
   # first, then the groups in neoipcr's fixed factor order.
@@ -444,6 +457,15 @@ if (surgery_table_state$printed) {
       locations = cells_body(columns = "count_operations",
         rows = sparse_operations_own),
       placement = "right")
+  if (has_reference)
+    tbl <- tbl |>
+      no_interval_notes(
+        sR, "pooled_ref", ref_share_no_interval,
+        few_departments = ref_share_few_departments,
+        include_ci = include_pooled_ci) |>
+      no_interval_notes(
+        sR, "pooled_ref_operations", ref_operations_few_departments,
+        few_departments = ref_operations_few_departments, include_ci = FALSE)
 
   # Each measure is classified against its own reference measure, so a
   # department that departs on one but not the other is named only for the one.

@@ -319,15 +319,11 @@ if (any(positive_sparse, na.rm = TRUE)) {
         rows = positive_sparse),
       placement = "right")
 }
-if (any(positive_no_interval))
-  gt_tbl <- gt_tbl |>
-    gt::tab_footnote(
-      footnote = if (include_pooled_ci) sR$no_interval_note
-                 else sR$no_interval_note_short,
-      locations = cells_body(
-        columns = sR$table_headers$pooled,
-        rows = positive_no_interval),
-      placement = "right")
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, positive_no_interval,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 if (include_pooled_ci && any(positive_df_low))
   gt_tbl <- gt_tbl |>
     gt::tab_footnote(
@@ -369,15 +365,11 @@ if (iad_engine && "tested_pooled" %in% names(tbl_data)) {
           columns = sR$table_headers$tested,
           rows = tested_sparse),
         placement = "right")
-  if (any(tested_no_interval))
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$tested,
-          rows = tested_no_interval),
-        placement = "right")
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$tested, tested_no_interval,
+      few_departments = stored_flag(tbl_data, "tested_few_departments"),
+      include_ci = include_pooled_ci)
   if (include_pooled_ci && any(tested_df_low))
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(

@@ -153,22 +153,33 @@ test_that("the Reference surgery table renders the two measures, each over its
     "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
   expect_false(grepl("for the operations per patient operated on", source, fixed = TRUE))
 
-  # The sparse-data notes under the flagged measures' pooled figures: every
-  # zero group's share figure and the hernia row's, seven of the nine rows,
-  # with the interval sentence in this configuration; the operations in the
-  # three rows that show an operations pooled figure at all, with the bare
-  # event wording. The share's denominator is patients, not events, so it
-  # stands on its own sentence, naming the threshold and the unit.
-  share_sparse <- cell_footnotes(tbl, "pooled")
-  expect_setequal(names(share_sparse), as.character(3:9))
-  expect_true(all(share_sparse == paste0(
+  # The notes under the flagged measures' pooled figures: the hernia row's
+  # share, whose interval stands, is sparse, with the interval sentence in this
+  # configuration; every zero group's share prints without an interval, and
+  # its note says why in place of a sentence that would point at one. Of the
+  # three rows that show an operations pooled figure at all, the overall row
+  # takes the bare event wording, while the two groups stand on fewer than 5
+  # operating departments, which is what their note says. The share's
+  # denominator is patients, not events, so it stands on its own sentence,
+  # naming the threshold and the unit.
+  share_notes <- cell_footnotes(tbl, "pooled")
+  expect_setequal(names(share_notes), as.character(3:9))
+  expect_identical(share_notes[["7"]], paste0(
     "The equivalent of fewer than 16 independent patients in the ",
     "denominator; the share is uncertain, as its confidence interval ",
-    "shows.")))
-  ops_sparse <- cell_footnotes(tbl, "pooled_operations")
-  expect_setequal(names(ops_sparse), c("1", "2", "7"))
-  expect_true(all(ops_sparse ==
-    "The equivalent of fewer than 16 independent events; the rate is uncertain."))
+    "shows."))
+  expect_identical(
+    unique(unname(share_notes[names(share_notes) != "7"])),
+    paste("Its uncertainty cannot be estimated from the data, so it has no",
+          "confidence interval."))
+  ops_notes <- cell_footnotes(tbl, "pooled_operations")
+  few_departments <- "Fewer than 5 departments contribute to this figure."
+  expect_identical(
+    ops_notes[c("1", "2", "7")],
+    c("1" = paste("The equivalent of fewer than 16 independent events;",
+                  "the rate is uncertain."),
+      "2" = few_departments, "7" = few_departments))
+  expect_length(ops_notes, 3L)
 })
 
 test_that("the Reference surgery table names both measures in its contributors
@@ -304,12 +315,15 @@ test_that("the Reference surgery table drops the interval columns the
     body_cells(none, header_en$q1, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
 
-  # The share's sparse note takes the no-interval variant once its interval
-  # leaves the table, dropping the clause that points at it.
-  share_sparse <- cell_footnotes(none, "pooled")
-  expect_setequal(names(share_sparse), as.character(3:9))
-  expect_true(all(share_sparse ==
-    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain."))
+  # Both of the share's notes take their short variants once the intervals
+  # leave the table, dropping the clause that speaks of one.
+  share_notes <- cell_footnotes(none, "pooled")
+  expect_setequal(names(share_notes), as.character(3:9))
+  expect_identical(
+    share_notes[["7"]],
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.")
+  expect_identical(unique(unname(share_notes[names(share_notes) != "7"])),
+                   "Its uncertainty cannot be estimated from the data.")
 })
 
 test_that("the Reference surgery table prints the pooled contributors sentence
