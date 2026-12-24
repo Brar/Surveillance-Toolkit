@@ -91,6 +91,25 @@ rates_denominators_engine: >-
   share: the share of the tested infections whose test recorded at least one
   infectious agent; infection rates with resistant infectious agents are
   expressed per 1000 patient-days.
+# Translators: the placeholder {department_count} stands for the departments
+# where surgical procedures were recorded, of {department_total} departments
+# in the dataset ({department_share} of them); {patient_count} are the
+# patients operated on at least once, of {patient_total} patients
+# ({patient_share} of them); {operations_per_patient} is the surgical
+# procedures per patient operated on. The totals are placeholders too, so a
+# language that agrees with the total rather than the reported count can take
+# its forms from this sentence. (@tbl-surgical-procedure-rates) is the anchor
+# of the surgical procedure rates table: leave it untranslated and whole.
+# The opening sentence of the surgery section, filled with the figures the
+# dataset resources formatted. The verb agrees with the patient count the
+# sentence gives: the code holds one singular form for one patient operated
+# on, and every other count stands plural, English taking the plural at
+# zero. The departments count has no form of its own: the catalogue holds one
+# entry for one English text, and a language whose partitive noun follows
+# that count has no entry to express it in — the row
+# docs/count-dependent-strings.md gives for this family says it.
+surgical_procedures_recorded: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) were operated on at least once, with {operations_per_patient} operations per patient operated on (@tbl-surgical-procedure-rates)."
+surgical_procedures_recorded_patients_one: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) was operated on at least once, with {operations_per_patient} operations per patient operated on (@tbl-surgical-procedure-rates)."
 tbl-antibiotic-utilization:
   n_footnote: >-
     {column}: The aggregated number of days of therapy recorded in all infants.

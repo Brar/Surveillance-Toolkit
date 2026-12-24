@@ -455,6 +455,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The reports' title tables now join a selected surveillance-end date range with an en dash,
+  the form the effective analysis period's row beside it already takes; the range printed with a
+  hyphen set off by spaces.
+- The Reference Report's surgery section opening now agrees with the patient count it reports: it
+  read "were operated on" for one patient too. The sentence moved from the content file into the
+  string layer, where a singular form stands for one patient operated on and every other count
+  reads in the plural. Figures the dataset resources leave without a value still print figureless
+  and NA still prints as NA.
 - The Partner Report's note standing in a case-mix figure without records no longer asks for
   "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
   age measurements" in the gestational-age one: it states the condition that holds, that the
