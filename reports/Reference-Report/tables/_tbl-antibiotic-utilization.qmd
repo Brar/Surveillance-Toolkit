@@ -598,7 +598,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       list(measure = sR$contributors$measureReceiving, rule = "count",
            units = sR$contributors$unitsPatientsGivenAntibiotic,
            labels = tbl$display_name,
-           counts = tbl_data$share_quartile_departments)))
+           counts = tbl_data$quartile_departments_share)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
