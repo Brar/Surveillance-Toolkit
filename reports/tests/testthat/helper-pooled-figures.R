@@ -42,7 +42,9 @@ pooled_figure_cases <- function() {
                          measure = "mean_days"))),
     list(slot = "antibiotic_utilization_table",
          label = "tbl-antibiotic-utilization",
-         figures = list(pooled_figure(pooled))),
+         figures = list(
+           pooled_figure(pooled),
+           pooled_figure("share_pooled", suffix = "_share", share = TRUE))),
     list(slot = "surgery_rate_table",
          label = "tbl-surgical-procedure-rates",
          figures = list(

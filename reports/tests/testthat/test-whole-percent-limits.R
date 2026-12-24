@@ -74,15 +74,6 @@ for (case in tested_share_cases()) {
     })
 }
 
-test_that("a sparse antibiotic share's limits print as whole percents", {
-  case <- list(slot = "antibiotic_utilization_table",
-               label = "tbl-antibiotic-utilization")
-  spec <- pooled_figure("share_pooled", suffix = "_share", share = TRUE)
-  for (report in c("Reference-Report", "Partner-Report")) {
-    expect_whole_percents(report, case, spec)
-  }
-})
-
 test_that("a sparse share by infection type prints whole percents", {
   case <- list(slot = "infectious_agent_detection_rate_per_agent_table",
                label = "tbl-agent-per-infection-rate")

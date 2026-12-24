@@ -509,15 +509,6 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
               rows = share_sparse_rows & !share_no_interval_rows),
             placement = "right")
       }
-      if (any(share_no_interval_rows)) {
-        gt_tbl <- gt_tbl |>
-          gt::tab_footnote(
-            footnote = sR$no_interval_note,
-            locations = cells_body(
-              columns = "share_pooled",
-              rows = share_no_interval_rows),
-            placement = "right")
-      }
       if (any(share_df_low_rows)) {
         gt_tbl <- gt_tbl |>
           gt::tab_footnote(
@@ -540,16 +531,12 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
               rows = share_sparse_rows & !share_no_interval_rows),
             placement = "right")
       }
-      if (any(share_no_interval_rows)) {
-        gt_tbl <- gt_tbl |>
-          gt::tab_footnote(
-            footnote = sR$no_interval_note_short,
-            locations = cells_body(
-              columns = "share_pooled",
-              rows = share_no_interval_rows),
-            placement = "right")
-      }
     }
+    gt_tbl <- gt_tbl |>
+      no_interval_notes(
+        sR, "share_pooled", share_no_interval_rows,
+        few_departments = stored_flag(tbl_data, "few_departments_share"),
+        include_ci = include_pooled_ci)
   }
 
   # The zero note explains why this Q1 interval can only start at zero; its
