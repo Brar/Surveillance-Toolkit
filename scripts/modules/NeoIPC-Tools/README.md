@@ -908,18 +908,28 @@ unchanged.
 `OrgUnit`, `DataElement`, `OldCode`, `NewCode`, and `Done`, which `-WhatIf` and
 a No answer leave false. A request that fails, a write whose report carries any
 warning, or a read-back that differs stops the run, naming how many values were
-rewritten and read back before it; a later run reads the instance afresh and
-rewrites only what still carries an old code. Two stops need a look by hand
-first, since a later run neither checks nor undoes what they name: a read-back
-that differs or a report that warns, with what it found; and a write that DHIS2
-made, or may have made, without a read-back, with every event of the request.
-Run it while no one enters data:
-an edit since the first read of an event stops the run before the event's
-request, but an edit in the moment between the read before a request and the
-write is still set back to what the first read found, and the read-back, which
-compares with that read, cannot see it. A host that cannot ask ends the run with
-`NeoIPCConfirmationUnavailable` before any write; `-Confirm:$false` writes
-without asking.
+rewritten and read back; a later run reads the instance afresh and rewrites only
+what still carries an old code. Unless DHIS2's error report proves that it wrote
+nothing, each event of the request is read back whatever DHIS2 answered. What
+the stop then lists needs a look by hand before the next run, which reads only
+events that still hold an old code:
+
+1. what a read-back found changed beside the codes, with what it was before, and
+   a warning of the report;
+2. the events that could not be read back, each with the codes it was to get, to
+   be compared with the backup;
+3. the events that still held their old codes when the request drew no answer of
+   DHIS2's own. DHIS2 may still be writing them, since it carries an import to
+   its end even when its answer reaches no one. Once the import has ended, at
+   the latest after a restart of DHIS2, a run with `-WhatIf` no longer lists
+   those that were written after all, to be compared with the backup too.
+
+Run it while no one enters data: an edit since the first read of an event stops
+the run before the event's request, but an edit in the moment between the read
+before a request and the write is still set back to what the first read found,
+and the read-back, which compares with that read, cannot see it. A host that
+cannot ask ends the run with `NeoIPCConfirmationUnavailable` before any write;
+`-Confirm:$false` writes without asking.
 
 **Verified releases.** The update relies on DHIS2 behaviour read in the source
 of 2.40.12; a run against a local instance of it with synthetic records also
@@ -972,6 +982,9 @@ Remove-NeoIPCUnlistedOption -Auth $auth -Hostname neoipc.example.org -Code $code
    that belongs to no tracked-entity type and no program does DHIS2 return no
    value;
 8. when DHIS2's list of the patients has a gap, of which the audit only warns.
+   An enrolment deleted while the run read is one cause, and the next run then
+   goes through. An enrolment without a program owner is another, and stops
+   every run; the options can stay, which does no harm.
 
 **How it deletes.** It writes the options to the host, asks once, and deletes
 them one by one (`DELETE api/options/{id}`), reading each back, which must
@@ -984,9 +997,10 @@ also when the import deleted nothing.
 read-back does not show as gone, stops the run, naming the options deleted
 before it; a code whose option is gone is the code of no option and stops a
 later run, so run it again with the codes it names as not deleted yet. The
-read-back decides also when the delete itself drew no answer; where it tells
-nothing either, the code is left out of them, and the error says where to look.
-A host that cannot ask ends the
+read-back decides also when the delete itself failed or drew no answer; a 404
+then counts only if DHIS2's list of the options lacks the option too, since a
+proxy can answer 404 as well. Where it tells nothing either, the code is left
+out of them, and the error says where to look. A host that cannot ask ends the
 run with `NeoIPCConfirmationUnavailable` before any delete; `-Confirm:$false`
 deletes without asking.
 

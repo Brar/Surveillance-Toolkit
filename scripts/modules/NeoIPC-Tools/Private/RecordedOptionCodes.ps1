@@ -414,7 +414,12 @@ function Get-NeoIPCCompleteTrackedEntityList {
     if ($missed.Count -gt 0) {
         $gap = "DHIS2's list of NEOIPC_CORE's patients lacks $($missed.Count) $(if ($missed.Count -eq 1) { 'patient' } else { 'patients' }) of the events read ($($missed[0])$(if ($missed.Count -gt 1) { ', ...' }))"
         $unseen = 'The list has a gap, then, and a patient missing from it who has no event is not read, and is named nowhere.'
-        if ($StopOnGap) { throw (New-NeoIPCTrackerReadError -ErrorId 'Incomplete' -Category InvalidResult -TargetObject $missed -Message "$gap. $unseen") }
+        if ($StopOnGap) {
+            # On 2.40.12 the read of the enrolments needs an owner row that the read of the events does without
+            # (HibernateProgramInstanceStore, JdbcEventStore), so the second cause stops every run.
+            throw (New-NeoIPCTrackerReadError -ErrorId 'Incomplete' -Category InvalidResult -TargetObject $missed -Message ("$gap. $unseen So the run stops here, and has written nothing. " +
+                    'Two causes are known: an enrolment deleted while the run read, after which a run that no one works beside goes through; and an enrolment without a program owner, which stops every run.'))
+        }
         Write-Warning "$gap, which are read all the same. $unseen"
     }
     $ids.AddRange([string[]]$missed)

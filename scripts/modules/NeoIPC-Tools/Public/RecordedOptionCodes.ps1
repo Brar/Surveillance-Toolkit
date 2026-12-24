@@ -278,14 +278,21 @@ each rewrite sets the lastUpdated and lastUpdatedBy of the event's patient (trac
 account, as 2.40.12 does for the patient of every event it updates, whatever skipSideEffects says; and DHIS2's change
 log of tracker data, which 2.40.12 keeps by default, records each changed value with the run's account.
 
-A run stops at the first request that fails, naming how many values were rewritten and read back before it. A later
-run reads the instance afresh and rewrites only the values that still carry an old code, so a stopped run is completed
-by running it again. Two stops need a look by hand first, since a later run neither checks nor undoes what they name:
+A run stops at the first request that fails, naming how many values were rewritten and read back. A later run reads the
+instance afresh and rewrites only the values that still carry an old code, so a stopped run is completed by running it
+again.
 
-  a. a write whose read-back differs, or whose report carries a warning, names what it found;
-  b. a write that DHIS2 made, or may have made, without a read-back (no answer to the request or to a read of its
-     events, a report that does not list exactly the events sent, or an error that carries no error report, which DHIS2
-     can also give after its commit) names every event of the request.
+Whatever DHIS2 answers to a request, unless its error report proves that it wrote nothing, each event of the request is
+read back: also when no answer came, when the report does not list exactly the events sent, or when an error carries no
+error report, which DHIS2 can also give after its commit. The stop then says how many events hold what they held
+before. What it lists needs a look by hand before the next run, which reads only events that still hold an old code:
+
+  a. what a read-back found changed beside the codes, with what it was before, and a warning of the report;
+  b. the events that could not be read back, each with the codes it was to get: look whether it holds the new code, and
+     compare the rest of it with the backup;
+  c. the events that still held their old codes when the request drew no answer of DHIS2's own, since DHIS2 may still be
+     writing them: make sure that the import has ended, for example by restarting DHIS2, and run the call again with
+     -WhatIf. An event it no longer lists was written after all; compare the rest of it with the backup.
 
 Run it while no one enters data. Directly before each request the call reads its events again and stops, writing
 nothing of that request, when anything read in step 5 has changed. An edit in the moment between that read and the
@@ -593,55 +600,74 @@ function Update-NeoIPCRecordedOptionCode {
             if ($edited.Count -gt 0) {
                 & $stop 'WriteFailed' "${before}, since reading its events again before it found what changed since step 5's read, which the write would set back:`n$($edited -join "`n")`nRun the call again once no one enters data; it reads the instance afresh." InvalidResult
             }
-            $failure = $null
-            # Whether DHIS2 wrote the request's events, as far as its answers tell, while the read-back has not shown
-            # that the rest of them stayed as it was; $null once it has, or once DHIS2 refused the whole request. Only
-            # an error report proves a refusal: 2.40.12 answers an exception with the status ERROR and a message alone
+            # What DHIS2's answer leaves open, $null once it reports every event as written. Only an error report proves that
+            # nothing was written: 2.40.12 answers an exception with the status ERROR and a message alone
             # (ImportReport.withError), and the one it throws while it updates the patients' lastUpdated comes after the
             # events' own transaction has committed (DefaultTrackerImportService.importTracker: commit, then
-            # postCommit). A later run reads only events that still hold an old code, so it would not find what went
-            # unchecked here.
-            $unchecked = 'DHIS2 may have written its events'
+            # postCommit).
+            $doubt = $null
+            $refused = $null
+            $warned = @()
+            # Without a report of its own, DHIS2 may still be at the request: 2.40.12 imports in the request's thread
+            # (TrackerImportController.syncPostJsonTracker), which goes on when a proxy, or this call, has given up on the
+            # answer.
+            $running = $false
             try {
                 $answer = Invoke-NeoIPCDhis2Post @endpoint -Path 'api/tracker' -Body (& $newBody $chunk) -QueryParameters (& $newQuery 'COMMIT') -Confirm:$false
                 $report = ConvertFrom-NeoIPCTrackerEventImportResponse -StatusCode $answer.StatusCode -Body $answer.Body -EventId $ids
                 $written = [System.Collections.Generic.HashSet[string]]::new([string[]]$report.Reported, $ordinal)
-                $failure = if (-not $report.IsReport) {
-                    "DHIS2 answered HTTP $($report.HttpStatusCode) with no import report of its own$(if ($report.Message) { " ($($report.Message))" })"
+                if (-not $report.IsReport) {
+                    $running = $true
+                    $doubt = "The write was answered with HTTP $($report.HttpStatusCode) and no import report of DHIS2's own$(if ($report.Message) { " ($($report.Message))" })"
                 }
-                elseif ($report.Foreign.Count -gt 0) { "DHIS2's report names events the request did not carry ($($report.Foreign -join ', '))" }
+                elseif ($report.Foreign.Count -gt 0) { $doubt = "DHIS2's report names events the request did not carry ($($report.Foreign -join ', '))" }
                 elseif ($report.Errors.Count -gt 0) {
-                    $unchecked = $null
-                    "DHIS2 refused the request: $(@(@($report.Errors | ForEach-Object { "$($_.Uid) $($_.Message) ($($_.ErrorCode))" }) + @($report.Message) | Where-Object { $_ }) -join '; ')"
+                    $refused = "DHIS2 refused the request: $(@(@($report.Errors | ForEach-Object { "$($_.Uid) $($_.Message) ($($_.ErrorCode))" }) + @($report.Message) | Where-Object { $_ }) -join '; ')"
                 }
-                elseif ($report.Status -cne 'OK') { "DHIS2 ended the request with the status $($report.Status) and no error report$(if ($report.Message) { " ($($report.Message))" })" }
-                elseif ($written.Count -ne $ids.Count) { "DHIS2's report lists $($written.Count) of the $($ids.Count) events as written" }
-                if (-not $failure) {
-                    $unchecked = 'DHIS2 wrote its events'
-                    $after = Get-NeoIPCEventSnapshot -Endpoint $endpoint -ProgramId $scope.ProgramId -EventId $ids
-                    $unchecked = $null
-                    $differences = @(foreach ($entry in $chunk) {
-                            foreach ($d in (Compare-NeoIPCEventSnapshot -Before $entry.Snapshot -After $after[$entry.Id] -NewValue $entry.NewValue)) { "  $($entry.Id): $d" }
-                        })
-                    # A commit runs no program rule, and 2.40.12 raises no other warning for these updates (E1119 is
-                    # for notes and E1120 for an assigned user, neither of which the payload carries), so any warning
-                    # is one the rewrite did not foresee; the read-back still runs, to show what DHIS2 stored.
-                    $warned = @($report.Warnings | ForEach-Object { "  $(if ($_.Uid) { $_.Uid } else { & $describe $chunk }): $($_.Message)$(if ($_.WarningCode) { " ($($_.WarningCode))" })" })
-                    $found = @(
-                        if ($warned.Count -gt 0) { "its report warned of what the rewrite did not foresee:`n$($warned -join "`n")" }
-                        if ($differences.Count -gt 0) { "reading them back found what the rewrite should have left as it was:`n$($differences -join "`n")" }
-                    )
-                    if ($found.Count -gt 0) { $failure = "DHIS2 wrote them, which needs a look by hand, since $($found -join "`nand ")" }
+                elseif ($report.Status -cne 'OK') { $doubt = "DHIS2 ended the request with the status $($report.Status) and no error report$(if ($report.Message) { " ($($report.Message))" })" }
+                elseif ($written.Count -ne $ids.Count) { $doubt = "DHIS2's report lists $($written.Count) of the $($ids.Count) events as written" }
+                # A commit runs no program rule, and 2.40.12 raises no other warning for these updates (E1119 is for notes
+                # and E1120 for an assigned user, neither of which the payload carries), so any warning is one the rewrite
+                # did not foresee.
+                $warned = @($report.Warnings | ForEach-Object { "  $(if ($_.Uid) { $_.Uid } else { & $describe $chunk }): $($_.Message)$(if ($_.WarningCode) { " ($($_.WarningCode))" })" })
+            }
+            catch {
+                $running = $true
+                $doubt = "The request drew no answer that could be read: $($_.Exception.Message)"
+            }
+            if ($refused) {
+                & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back before the request for $(& $describe $chunk) failed, of which nothing was written; run the call again to rewrite the rest, which it reads afresh: $refused" InvalidResult
+            }
+            # Every event is read back whatever DHIS2 answered, each on its own, so that a read that fails hides no other.
+            # A later run reads only events that still hold an old code, so what is not found here is found by none.
+            $differences = [System.Collections.Generic.List[string]]::new()
+            $unread = [System.Collections.Generic.List[string]]::new()
+            $pending = [System.Collections.Generic.List[string]]::new()
+            $untouched = 0
+            foreach ($entry in $chunk) {
+                $named = "  $($entry.Id) ($(@($entry.Steps | ForEach-Object { "$($_.DataElement): $($_.OldCode) to $($_.NewCode)" }) -join ', '))"
+                try { $after = (Get-NeoIPCEventSnapshot -Endpoint $endpoint -ProgramId $scope.ProgramId -EventId $entry.Id)[$entry.Id] }
+                catch { $unread.Add("${named}: $($_.Exception.Message)"); continue }
+                $differs = @(foreach ($d in (Compare-NeoIPCEventSnapshot -Before $entry.Snapshot -After $after -NewValue $entry.NewValue)) { $d })
+                if ($differs.Count -eq 0) { foreach ($s in $entry.Steps) { $s.Done = $true; $done++ } }
+                elseif ($doubt -and @(foreach ($d in (Compare-NeoIPCEventSnapshot -Before $entry.Snapshot -After $after -NewValue $unchanged)) { $d }).Count -eq 0) {
+                    if ($running) { $pending.Add($named) } else { $untouched++ }
                 }
+                else { foreach ($d in $differs) { $differences.Add("  $($entry.Id): $d") } }
             }
-            catch { $failure = $_.Exception.Message }
-            if ($failure -and $unchecked) {
-                & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back before the request for $(& $describe $chunk). $unchecked, and no read-back shows what they hold now: $failure`nLook at each of them by hand, since no later run checks them: $($ids -join ', '). Then run the call again to rewrite the rest, which it reads afresh." InvalidResult
+            $found = @(
+                if ($doubt) { $doubt }
+                if ($warned.Count -gt 0) { "DHIS2's report warned of what the rewrite did not foresee:`n$($warned -join "`n")" }
+                if ($differences.Count -gt 0) { "Reading its events back found what the rewrite should have left as it was, or did not rewrite:`n$($differences -join "`n")" }
+                if ($unread.Count -gt 0) { "DHIS2 may have written these events, and they could not be read back. Look whether each holds its new code, and compare the rest of it with the backup:`n$($unread -join "`n")" }
+                if ($pending.Count -gt 0) { "These events hold what they held before, but DHIS2 may still be writing them, since it carries an import to its end even when its answer reaches no one. Make sure that the import has ended, for example by restarting DHIS2. Then run the call again with -WhatIf: an event below that it no longer lists was written after all, so compare the rest of it with the backup:`n$($pending -join "`n")" }
+                if ($untouched -gt 0) { "$untouched of its $($ids.Count) events hold what they held before, so nothing was written of them." }
+                elseif ($doubt -and $differences.Count -eq 0 -and $unread.Count -eq 0 -and $pending.Count -eq 0) { 'Reading its events back shows each as the rewrite should have left it.' }
+            )
+            if ($found.Count -gt 0) {
+                $advice = "$(if ($warned.Count -gt 0 -or $differences.Count -gt 0 -or $unread.Count -gt 0 -or $pending.Count -gt 0) { 'Settle by hand what is listed here first, since a later run reads only events that still hold an old code. Then run' } else { 'Run' }) the call again to rewrite the rest, which it reads afresh."
+                & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back when the request for $(& $describe $chunk) stopped the run.`n$($found -join "`n")`n$advice" InvalidResult
             }
-            if ($failure) {
-                & $stop 'WriteFailed' "On ${target}, $done of $($steps.Count) values were rewritten and read back before the request for $(& $describe $chunk) failed; run the call again to rewrite the rest, which it reads afresh: $failure" InvalidResult
-            }
-            foreach ($entry in $chunk) { foreach ($s in $entry.Steps) { $s.Done = $true; $done++ } }
         }
     }
     catch { $PSCmdlet.ThrowTerminatingError($_) }
@@ -690,8 +716,9 @@ A run:
 -WhatIf runs steps 1 to 5 and returns every option as WouldDelete. A run stops at the first delete that fails or that
 the read-back does not show as gone, naming the options deleted before it; a code whose option is gone is the code of no
 option and stops a later run, so run it again with the codes it names as not deleted yet. The read-back decides also
-when the delete itself drew no answer. Where it tells nothing either (another status than 200 or 404, or no answer), the
-code is left out of them, and the error says where to look.
+when the delete itself failed or drew no answer; a 404 then counts only if DHIS2's list of the options lacks the option
+too, since a proxy can answer 404 as well. Where it tells nothing either (another status than 200 or 404, or no answer),
+the code is left out of them, and the error says where to look.
 
 Soft-deleted records are not read, nor is a patient whose every NEOIPC_CORE enrolment was deleted, and a value only they
 carry does not stop a delete.
@@ -874,12 +901,18 @@ function Remove-NeoIPCUnlistedOption {
             try { $status = Get-NeoIPCDhis2StatusCode @endpoint -Path $path }
             catch { $unread = "could not be done ($($_.Exception.Message))" }
             if ($null -eq $unread -and $status -ne 404 -and -not ($status -ge 200 -and $status -lt 300)) { $unread = "answered HTTP $status" }
+            # After a delete that failed, a 404 can also be that of a proxy, or of a server on which DHIS2 is not running, so
+            # DHIS2's own list of the options decides.
+            if ($refusal -and $status -eq 404) {
+                try { if (@((Get-NeoIPCOptionByCode -Endpoint $endpoint -Code $r.Code)[$r.Code]).Count -gt 0) { $status = 200 } }
+                catch { $unread = "answered HTTP 404, and DHIS2's list of the options could not be read ($($_.Exception.Message))" }
+            }
             $failure = if ($unread) { "$(if ($refusal) { "$refusal; and " })reading the option back $unread, which proves neither that it is gone nor that it is there" }
             elseif ($status -ne 404) { if ($refusal) { $refusal } else { 'DHIS2 answered the delete with success, but reading the option back still finds it' } }
             if ($failure) {
                 $left = @($removals | Where-Object { -not $deleted.Contains($_.Code) -and -not ($unread -and $_.Code -ceq $r.Code) } | ForEach-Object { "'$($_.Code)'" }) -join ', '
                 $next = @(
-                    if ($unread) { "$(if ($refusal) { 'The option may be gone' } else { 'DHIS2 answered the delete with success, so the option is probably gone' }). Look at $path, which answers HTTP 404 when it is, before you name its code again." }
+                    if ($unread) { "$(if ($refusal) { 'The option may be gone' } else { 'DHIS2 answered the delete with success, so the option is probably gone' }). Look whether DHIS2 still lists it, at api/options?filter=id:eq:$($r.Option), before you name its code again." }
                     if ($left) { "Run the call again with the codes not deleted yet ($left), which it checks afresh." }
                 ) -join ' '
                 & $stop 'DeleteFailed' "On ${target}, $($deleted.Count) of $summary $(if ($deleted.Count -eq 1) { 'was' } else { 'were' }) deleted and read back as gone$(if ($deleted.Count -gt 0) { " ($($deleted -join ', '))" }) before the delete of the option '$($r.Code)' ($($r.Option)) failed: $failure. $next" InvalidResult

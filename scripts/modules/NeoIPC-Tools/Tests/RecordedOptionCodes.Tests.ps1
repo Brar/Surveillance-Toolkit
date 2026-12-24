@@ -175,7 +175,7 @@ InModuleScope 'NeoIPC-Tools' {
                 # deletes made; the options whose delete DHIS2 answers with success while keeping them, or refuses
                 # with HTTP 409; the answer to an option's delete as it stands (UID to answer), which deletes nothing;
                 # the options whose read-back answers another status (UID to status); and whether a read of options by
-                # code ignores its filter.
+                # code ignores its filter, or fails once a delete was made.
                 Options           = [System.Collections.Generic.List[object]]::new()
                 OptionSets        = [System.Collections.Generic.List[object]]::new()
                 OptionGroups      = [System.Collections.Generic.List[object]]::new()
@@ -189,6 +189,7 @@ InModuleScope 'NeoIPC-Tools' {
                 LoseReadBack      = [System.Collections.Generic.HashSet[string]]::new($ordinal)
                 ReadBackStatus    = [System.Collections.Generic.Dictionary[string, int]]::new($ordinal)
                 IgnoreOptionFilter = $false
+                LoseOptionList    = $false
             }
             foreach ($set in $substances, $agents, $sex) {
                 $script:Fake.OptionSets.Add($set)
@@ -592,6 +593,7 @@ InModuleScope 'NeoIPC-Tools' {
                     'api/tracker/enrollments' { return Get-FakeEnrollmentList $q $Fields $PageSize }
                     # eq compares exactly; a filter the fake does not know fails the read, as DHIS2's query parser does.
                     'api/options' {
+                        if ($script:Fake.LoseOptionList -and $script:Fake.Deletes.Count -gt 0) { throw 'HTTP 502: Bad Gateway' }
                         if (@($Filter).Count -ne 1 -or $Filter[0] -cnotmatch '^code:eq:(?<code>.+)$') { throw "HTTP 400: the fake does not model the filter '$Filter'." }
                         $wanted = $Matches['code']
                         $options = @($script:Fake.Options | Where-Object { $script:Fake.IgnoreOptionFilter -or $_.code -ceq $wanted })
@@ -874,7 +876,12 @@ InModuleScope 'NeoIPC-Tools' {
                 $run = Invoke-Find
                 @($run.Results | Where-Object { $_.Value -ceq 'm' }).Count | Should -Be 1
                 # A patient with the same gap and no event would stay unread, so the gap is said.
-                @($run.Warnings | ForEach-Object { "$_" }) | Should -BeLike "*1 patient*TePat000002*a patient missing from it who has no event is not read*"
+                @($run.Warnings | ForEach-Object { "$_" }) | Should -BeLike "*1 patient of the events read (TePat000002), which are read all the same*a patient missing from it who has no event is not read*"
+            }
+
+            It 'gives the number of the patients that the inventory missed' {
+                foreach ($id in 'TePat000001', 'TePat000002') { $null = $script:Fake.HideFromInventory.Add($id) }
+                @((Invoke-Find).Warnings | ForEach-Object { "$_" }) | Should -BeLike '*lacks 2 patients of the events read (TePat00000*, ...)*'
             }
 
             It 'warns of no gap in the inventory of patients when it holds the patient of every event, on <Version>' -ForEach $versions {
@@ -895,9 +902,9 @@ InModuleScope 'NeoIPC-Tools' {
                 foreach ($r in @(Get-FakeTrackerRequest | Where-Object Path -CEQ 'api/tracker/events')) { $r.Query['program'] | Should -BeExactly 'PrgCore0001' }
             }
 
-            It 'sends every request to the scheme, host, and port it was given' {
-                $null = Invoke-Find @{ Scheme = 'http'; Port = 8443 }
-                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
+            It 'sends every request to the scheme, host, and port it was given, <Scheme>' -ForEach @(@{ Scheme = 'http' }, @{ Scheme = 'https' }) {
+                $null = Invoke-Find @{ Scheme = $Scheme; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @("${Scheme}://dhis2.example.org:8443")
             }
 
             It 'stops when an inventoried event cannot be read again' {
@@ -1273,9 +1280,9 @@ InModuleScope 'NeoIPC-Tools' {
                 (Get-FakeEvent 'EvEnd000005').Values['DeSubst0001'] | Should -BeExactly 'Doxycilin'
             }
 
-            It 'sends every request to the scheme, host, and port it was given' {
-                $null = Invoke-Update @{ Scheme = 'http'; Port = 8443 }
-                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
+            It 'sends every request to the scheme, host, and port it was given, <Scheme>' -ForEach @(@{ Scheme = 'http' }, @{ Scheme = 'https' }) {
+                $null = Invoke-Update @{ Scheme = $Scheme; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @("${Scheme}://dhis2.example.org:8443")
             }
         }
 
@@ -1529,21 +1536,19 @@ InModuleScope 'NeoIPC-Tools' {
         }
 
         Context 'what stops it after a write' {
-            # DHIS2 has written the request's events, or may have, and nothing has shown that the rest of them stayed as it
-            # was. A later run reads only events that still hold an old code, so nothing would say so again.
-            It 'names every event of a request it could not check, when <Case>' -ForEach @(
-                @{ Case = 'one of them cannot be read back'; Written = 'DHIS2 wrote its events'; Why = 'HTTP 503: Service Unavailable' }
-                @{ Case = 'the answer to the write does not arrive'; Written = 'DHIS2 may have written its events'; Why = 'The response ended prematurely.' }
-                @{ Case = 'the report lists fewer events than the request carried'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2''s report lists 1 of the 2 events as written' }
-                @{ Case = 'the report names an event the request did not carry'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2''s report names events the request did not carry (EvOther0001)' }
-                @{ Case = 'the answer to the write is no import report'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2 answered HTTP 502 with no import report of its own' }
-                # DHIS2 gives this answer for an exception before its commit and for one after it alike.
-                @{ Case = 'the write ends in an error without an error report'; Written = 'DHIS2 may have written its events'; Why = 'DHIS2 ended the request with the status ERROR and no error report (Exception:could not execute statement)' }
+            # Whatever DHIS2 answered, reading the events back shows what became of each. A later run reads only events that
+            # still hold an old code, so nothing would say so again.
+            It 'reads every event of a request back and says what became of them, when <Case>' -ForEach @(
+                @{ Case = 'the answer to the write does not arrive'; Done = 2; Says = 'shows each as the rewrite should have left it'; Why = 'The response ended prematurely.' }
+                @{ Case = 'the report lists fewer events than the request carried'; Done = 2; Says = 'shows each as the rewrite should have left it'; Why = 'DHIS2''s report lists 1 of the 2 events as written' }
+                @{ Case = 'the report names an event the request did not carry'; Done = 2; Says = 'shows each as the rewrite should have left it'; Why = 'DHIS2''s report names events the request did not carry (EvOther0001)' }
+                @{ Case = 'the answer to the write is no import report'; Done = 2; Says = 'shows each as the rewrite should have left it'; Why = 'The write was answered with HTTP 502 and no import report of DHIS2''s own' }
+                # DHIS2 gives this answer for an exception before its commit, as here, and for one after it alike.
+                @{ Case = 'the write ends in an error without an error report'; Done = 0; Says = '2 of its 2 events hold what they held before'; Why = 'DHIS2 ended the request with the status ERROR and no error report (Exception:could not execute statement)' }
             ) {
                 switch ($Case) {
                     'the answer to the write is no import report' { $script:Fake.CommitText = $true }
                     'the write ends in an error without an error report' { $script:Fake.FailCommit = 1 }
-                    'one of them cannot be read back' { $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005') }
                     'the answer to the write does not arrive' { $script:Fake.LoseCommitAnswer = $true }
                     'the report lists fewer events than the request carried' { $null = $script:Fake.UnlistedOnCommit.Add('EvEnd000005') }
                     'the report names an event the request did not carry' { $script:Fake.ForeignOnCommit = @('EvOther0001') }
@@ -1551,11 +1556,73 @@ InModuleScope 'NeoIPC-Tools' {
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
                 $message = $run.Stop.Exception.Message
-                $message | Should -BeLike "*0 of 2 values were rewritten and read back*$Written*"
+                $message | Should -BeLike "*$Done of 2 values were rewritten and read back when the request for the 2 events from EvEnd000002 stopped the run*$Says*Run the call again*"
                 $message.Contains($Why) | Should -BeTrue -Because "the message says why: $message"
-                $message | Should -BeLike '*no later run checks them*EvEnd000002, EvEnd000005*'
-                $message | Should -Not -BeLike '*request for the 2 events from EvEnd000002 failed*' -Because 'the events may be written'
+                $message | Should -Not -BeLike '*by hand*' -Because 'the read-back leaves nothing open'
                 $run.Results.Count | Should -Be 0
+
+                $script:Fake.FailCommit = 0
+                $script:Fake.LoseCommitAnswer = $script:Fake.CommitText = $false
+                $script:Fake.UnlistedOnCommit.Clear()
+                $script:Fake.ForeignOnCommit = @()
+                (Invoke-Update).Results.Count | Should -Be (2 - $Done) -Because 'a later run rewrites what is left, and nothing twice'
+            }
+
+            It 'names what it found changed and what it could not read back, each event for itself' {
+                $script:Fake.AlterOnCommit = 'EvEnd000002'
+                $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005')
+                $run = Invoke-Update -AllowStop
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike '*0 of 2 values were rewritten and read back*Reading its events back found*EvEnd000002: its occurredAt changed*'
+                $message | Should -BeLike '*could not be read back*compare the rest of it with the backup*EvEnd000005 (*: Doxycilin to DOX): HTTP 503: Service Unavailable*Settle by hand*'
+                $message | Should -Not -BeLike '*hold what they held before*'
+            }
+
+            # DHIS2 imports in the thread of the request, which goes on when a proxy, or the caller, has given up on the
+            # answer. An event read back as it was may therefore be written a moment later.
+            It 'calls no event unwritten while DHIS2 may still be at the request, when <Case>' -ForEach @(
+                @{ Case = 'no answer arrives'; Knob = 'LoseCommitAnswer'; Kept = @('EvEnd000002', 'EvEnd000005') }
+                @{ Case = 'a proxy answers in its place'; Knob = 'CommitText'; Kept = @('EvEnd000002', 'EvEnd000005') }
+                @{ Case = 'the write ends between two read-backs'; Knob = 'LoseCommitAnswer'; Kept = @('EvEnd000002') }
+            ) {
+                $script:Fake.$Knob = $true
+                foreach ($uid in $Kept) { $null = $script:Fake.KeepValueOnCommit.Add($uid) }
+                $run = Invoke-Update -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike "*$(2 - $Kept.Count) of 2 values were rewritten and read back*DHIS2 may still be writing them*-WhatIf*Settle by hand*Then run the call again*"
+                foreach ($uid in 'EvEnd000002', 'EvEnd000005') {
+                    $message -clike "*  $uid (*: Doxycilin to DOX)*" | Should -Be ($uid -cin $Kept) -Because "only an event that was read back as it was is open: $message"
+                }
+                $message | Should -Not -BeLike '*nothing was written of them*'
+                $message | Should -Not -BeLike '*could not be read back*'
+                $message | Should -Not -BeLike '*shows each as the rewrite should have left it*'
+            }
+
+            It 'has an event settled by hand that could not be read back, also when nothing else is open' {
+                $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005')
+                $run = Invoke-Update -AllowStop
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike '*1 of 2 values were rewritten and read back*could not be read back*EvEnd000005 (*: Doxycilin to DOX): HTTP 503: Service Unavailable*Settle by hand*'
+                $message | Should -Not -BeLike '*  EvEnd000002*' -Because 'that event was read back as it should be'
+            }
+
+            It 'does not call a request as it should be while an event of it could not be read back' {
+                $null = $script:Fake.UnlistedOnCommit.Add('EvEnd000005')
+                $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005')
+                $run = Invoke-Update -AllowStop
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike '*lists 1 of the 2 events as written*could not be read back*EvEnd000005 (*'
+                $message | Should -Not -BeLike '*shows each as the rewrite should have left it*'
+            }
+
+            It 'counts the values of the requests before, and names the events of the stopped request alone' {
+                $script:NeoIPCRecordedOptionCodeUpdateChunkSize = 1
+                $script:Fake.AlterOnCommit = 'EvEnd000005'
+                $run = Invoke-Update -AllowStop
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike '*1 of 2 values were rewritten and read back when the request for the 1 event from EvEnd000005 stopped the run*EvEnd000005: its occurredAt changed*'
+                $message | Should -Not -BeLike '*EvEnd000002*'
             }
 
             It 'stops naming what a write changed beside the values: <Field>' -ForEach @(
@@ -1569,6 +1636,10 @@ InModuleScope 'NeoIPC-Tools' {
                 @{ Field = 'its deleted'; Uid = 'EvEnd000005'; FromTo = 'false to true'; Edit = { param($E) $E.Other['deleted'] = $true } }
                 @{ Field = 'its storedBy'; Uid = 'EvEnd000005'; FromTo = '"entry.user" to "Entry.User"'; Edit = { param($E) $E.Other['storedBy'] = 'Entry.User' } }
                 @{ Field = 'its createdAt'; Uid = 'EvEnd000005'; FromTo = '"2024-03-01T09:15:01.000" to "2026-12-22T10:00:00.000"'; Edit = { param($E) $E.Other['createdAt'] = '2026-12-22T10:00:00.000' } }
+                @{ Field = 'its programStage'; Uid = 'EvEnd000005'; FromTo = '"StgEnd00001" to "StgBsi00001"'; Edit = { param($E) $E.Other['programStage'] = 'StgBsi00001' } }
+                @{ Field = 'its enrollment'; Uid = 'EvEnd000005'; FromTo = '"EnPat000001" to "EnOther0001"'; Edit = { param($E) $E.Other['enrollment'] = 'EnOther0001' } }
+                @{ Field = 'its updatedAtClient'; Uid = 'EvEnd000005'; FromTo = '"2024-03-02T09:15:00.000" to "2026-12-22T10:00:00.000"'; Edit = { param($E) $E.Other['updatedAtClient'] = '2026-12-22T10:00:00.000' } }
+                @{ Field = 'its attributeOptionCombo'; Uid = 'EvEnd000005'; FromTo = '"HllvX50cXC0" to "AocOther001"'; Edit = { param($E) $E.Other['attributeOptionCombo'] = 'AocOther001' } }
                 @{ Field = 'its attributeCategoryOptions'; Uid = 'EvEnd000005'; FromTo = 'none to "xYerKDKCefk"'; Edit = { param($E) $E.Other['attributeCategoryOptions'] = 'xYerKDKCefk' } }
                 @{ Field = 'its assignedUser'; Uid = 'EvEnd000005'; FromTo = 'none to "admin"'; Edit = { param($E) $E.Other['assignedUser'] = 'admin' } }
                 @{ Field = 'the value of the data element DeDays00001: value'; Uid = 'EvEnd000002'; FromTo = 'none to "9"'; Edit = { param($E) $E.Values['DeDays00001'] = '9' } }
@@ -1593,8 +1664,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.RefuseCommit['EvEnd000005'] = 'E1083'
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values were rewritten and read back before the request for the 1 event from EvEnd000005 failed; run the call again*DHIS2 refused the request: EvEnd000005 Event EvEnd000005 is refused. (E1083)*'
-                $run.Stop.Exception.Message | Should -Not -BeLike '*written its events*' -Because 'an error report proves that DHIS2 wrote nothing'
+                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values were rewritten and read back before the request for the 1 event from EvEnd000005 failed, of which nothing was written; run the call again*DHIS2 refused the request: EvEnd000005 Event EvEnd000005 is refused. (E1083)*'
                 (Get-FakeEvent 'EvEnd000002').Values['DeSubst0001'] | Should -BeExactly 'DOX'
                 (Get-FakeEvent 'EvEnd000005').Values['DeSubst0001'] | Should -BeExactly 'Doxycilin'
 
@@ -1611,7 +1681,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.CommitWarning['EvEnd000002'] = $Code
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike "*0 of 2 values were rewritten and read back before the request for the 1 event from EvEnd000002 failed*EvEnd000002*$Code*"
+                $run.Stop.Exception.Message | Should -BeLike "*1 of 2 values were rewritten and read back when the request for the 1 event from EvEnd000002 stopped the run*warned of what the rewrite did not foresee*EvEnd000002*$Code*Settle by hand*"
                 (Get-FakePost 'VALIDATE').Count | Should -Be 2
                 (Get-FakePost 'COMMIT').Count | Should -Be 1 -Because 'the run stops after that request'
                 $run.Results.Count | Should -Be 0
@@ -1624,7 +1694,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.AlterOnCommit = 'EvEnd000002'
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike '*warned of what the rewrite did not foresee*EvEnd000002*E1120*reading them back found*EvEnd000002: its occurredAt changed*'
+                $run.Stop.Exception.Message | Should -BeLike '*warned of what the rewrite did not foresee*EvEnd000002*E1120*Reading its events back found*EvEnd000002: its occurredAt changed*'
                 (Get-FakePost 'COMMIT').Count | Should -Be 1 -Because 'the run stops after that request'
             }
 
@@ -1632,7 +1702,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $null = $script:Fake.KeepValueOnCommit.Add('EvEnd000002')
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike '*0 of 2 values were rewritten and read back*EvEnd000002: the value of the data element DeSubst0001 is "Doxycilin", not the new code "DOX"*'
+                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values were rewritten and read back*EvEnd000002: the value of the data element DeSubst0001 is "Doxycilin", not the new code "DOX"*'
                 $run.Results.Count | Should -Be 0 -Because 'no change is returned as done'
                 (Get-FakeEvent 'EvEnd000002').Values['DeSubst0001'] | Should -BeExactly 'Doxycilin'
             }
@@ -1680,7 +1750,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.AlterOnCommit = 'EvEnd000005'
                 $run = Invoke-Update -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCRecordedOptionCodeWriteFailed*'
-                $run.Stop.Exception.Message | Should -BeLike '*0 of 2 values*reading them back found*EvEnd000005: its occurredAt changed from "2024-03-01T00:00:00.000" to "2024-02-29T00:00:00.000"*'
+                $run.Stop.Exception.Message | Should -BeLike '*1 of 2 values*Reading its events back found*EvEnd000005: its occurredAt changed from "2024-03-01T00:00:00.000" to "2024-02-29T00:00:00.000"*'
             }
 
             It 'finds a field that an update leaving it out clears' {
@@ -1747,9 +1817,9 @@ InModuleScope 'NeoIPC-Tools' {
                 foreach ($r in $tracker) { $r.Query['ouMode'] | Should -BeExactly 'ALL' }
             }
 
-            It 'sends every request to the scheme, host, and port it was given' {
-                $null = Invoke-Remove @{ Scheme = 'http'; Port = 8443 }
-                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @('http://dhis2.example.org:8443')
+            It 'sends every request to the scheme, host, and port it was given, <Scheme>' -ForEach @(@{ Scheme = 'http' }, @{ Scheme = 'https' }) {
+                $null = Invoke-Remove @{ Scheme = $Scheme; Port = 8443 }
+                @($script:Fake.Endpoints | Sort-Object -Unique) | Should -Be @("${Scheme}://dhis2.example.org:8443")
             }
 
             It 'writes the options to the host before it asks' {
@@ -1844,7 +1914,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $null = $script:Fake.HideFromInventory.Add('TePat000002')
                 $run = Invoke-Remove -AllowStop
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCTrackerReadIncomplete*'
-                $run.Stop.Exception.Message | Should -BeLike '*lacks 1 patient of the events read (TePat000002)*a patient missing from it who has no event is not read*'
+                $run.Stop.Exception.Message | Should -BeLike '*lacks 1 patient of the events read (TePat000002)*a patient missing from it who has no event is not read*has written nothing*an enrolment without a program owner, which stops every run*'
                 $script:Fake.Deletes.Count | Should -Be 0
             }
 
@@ -1852,7 +1922,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $script:Fake.Program.programTrackedEntityAttributes = @(@{ trackedEntityAttribute = @{ id = 'AtPatId0001'; code = 'NEOIPC_PATIENT_ID' } })
                 (Get-FakePatient 'TePat000003').Attributes['AtPatId0001'] = 'ACI'
                 $run = Invoke-Remove -AllowStop
-                $run.Stop.Exception.Message | Should -BeLike "*'ACI' is carried by recorded values: 1 record carries it under the attribute AtPatId0001, *"
+                $run.Stop.Exception.Message | Should -BeLike "*'ACI' is carried by recorded values: 1 record carries it under the attribute AtPatId0001, which is no option-set attribute of NEOIPC_CORE, *"
                 $script:Fake.Deletes.Count | Should -Be 0
             }
 
@@ -1912,7 +1982,7 @@ InModuleScope 'NeoIPC-Tools' {
                 $run.Results.Count | Should -Be 0
                 # DHIS2 answered the delete with success, so a run with its code would be refused, and none of the rest
                 # deleted.
-                $run.Stop.Exception.Message | Should -BeLike "*Look at api/options/OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
+                $run.Stop.Exception.Message | Should -BeLike "*Look *api/options?filter=id:eq:OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
                 $rest = Invoke-Remove @{ Code = 'AEN', 'ACI' }
                 @($rest.Results | Where-Object Outcome -CEQ 'Deleted').Count | Should -Be 2
             }
@@ -1923,6 +1993,28 @@ InModuleScope 'NeoIPC-Tools' {
                 @($run.Results | ForEach-Object { "$($_.Code) $($_.Outcome)" }) | Should -Be @('Metacylin Deleted', 'Piperacillin Deleted', 'AEN Deleted', 'ACI Deleted')
             }
 
+            # A proxy, or a server on which DHIS2 is not running, answers 404 to everything.
+            It 'takes no 404 after a failed delete for a deleted option while DHIS2 still lists it' {
+                $script:Fake.AnswerDelete['OpPiper0001'] = [pscustomobject]@{ StatusCode = 404; Body = '<html><body>Not Found</body></html>' }
+                $null = $script:Fake.KeepOnDelete.Add('OpPiper0001')
+                $script:Fake.ReadBackStatus['OpPiper0001'] = 404
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionDeleteFailed*'
+                $run.Stop.Exception.Message | Should -BeLike "*1 of 4 options was deleted and read back as gone (Metacylin) before the delete of the option 'Piperacillin'*Run the call again with the codes not deleted yet ('Piperacillin', 'AEN', 'ACI')*"
+            }
+
+            It 'takes no 404 after a failed delete for a deleted option while DHIS2''s list of the options cannot be read' {
+                $script:Fake.AnswerDelete['OpPiper0001'] = [pscustomobject]@{ StatusCode = 404; Body = '<html><body>Not Found</body></html>' }
+                $script:Fake.ReadBackStatus['OpPiper0001'] = 404
+                $script:Fake.LoseOptionList = $true
+                $run = Invoke-Remove -AllowStop
+                $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionDeleteFailed*'
+                $message = $run.Stop.Exception.Message
+                $message | Should -BeLike "*1 of 4 options was deleted and read back as gone (Metacylin) before the delete of the option 'Piperacillin'*answered HTTP 404, and DHIS2's list of the options could not be read (*HTTP 502: Bad Gateway*), which proves neither*Run the call again with the codes not deleted yet ('AEN', 'ACI')*"
+                $message | Should -BeLike '*api/options?filter=id:eq:OpPiper0001*' -Because 'the list names the option as long as it is there'
+                $message | Should -Not -BeLike '*answers HTTP 404 when it is*' -Because 'that answer proved nothing here'
+            }
+
             It 'leaves a code out of the next run when neither the delete nor the read-back draws an answer' {
                 $null = $script:Fake.LoseDeleteAnswer.Add('OpPiper0001')
                 $null = $script:Fake.LoseReadBack.Add('OpPiper0001')
@@ -1930,13 +2022,13 @@ InModuleScope 'NeoIPC-Tools' {
                 $run.Stop.FullyQualifiedErrorId | Should -BeLike 'NeoIPCUnlistedOptionDeleteFailed*'
                 $message = $run.Stop.Exception.Message
                 $message | Should -BeLike "*The delete drew no answer.; and reading the option back could not be done (The read-back drew no answer.), which proves neither*"
-                $message | Should -BeLike "*The option may be gone. Look at api/options/OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
+                $message | Should -BeLike "*The option may be gone. Look *api/options?filter=id:eq:OpPiper0001*Run the call again with the codes not deleted yet ('AEN', 'ACI'), which it checks afresh."
             }
 
             It 'advises no further run when no code is left' {
                 $null = $script:Fake.LoseReadBack.Add('OpAci000001')
                 $run = Invoke-Remove -AllowStop
-                $run.Stop.Exception.Message | Should -BeLike '*DHIS2 answered the delete with success, so the option is probably gone. Look at api/options/OpAci000001*'
+                $run.Stop.Exception.Message | Should -BeLike '*DHIS2 answered the delete with success, so the option is probably gone. Look *api/options?filter=id:eq:OpAci000001*'
                 $run.Stop.Exception.Message | Should -Not -BeLike '*Run the call again*'
             }
 
@@ -1982,6 +2074,19 @@ InModuleScope 'NeoIPC-Tools' {
             @{ Code = 409; Body = [pscustomobject]@{ status = 'OK'; stats = [pscustomobject]@{ updated = 0 } } }
         ) {
             (ConvertFrom-NeoIPCTrackerEventImportResponse -StatusCode $Code -Body $Body -EventId 'EvEnd000002').IsReport | Should -BeFalse
+        }
+
+        It 'builds no update of an event that was read without <Field>' -ForEach @('program', 'programStage', 'enrollment', 'orgUnit', 'status' | ForEach-Object { @{ Field = $_ } }) {
+            $snapshot = [ordered]@{ event = 'EvEnd000002'; program = 'PrgCore0001'; programStage = 'StgEnd00001'; enrollment = 'EnPat000001'; orgUnit = 'OuDeptA0001'; status = 'COMPLETED'
+                dataValues = @(@{ dataElement = 'DeSubst0001'; value = 'Doxycilin' }) }
+            $snapshot.Remove($Field)
+            { New-NeoIPCEventUpdatePayload -Snapshot $snapshot -NewValue @{ DeSubst0001 = 'DOX' } } | Should -Throw "*'EvEnd000002' holds no $Field*"
+        }
+
+        It 'builds no update that sets a value the event was read without' {
+            $snapshot = [ordered]@{ event = 'EvEnd000002'; program = 'PrgCore0001'; programStage = 'StgEnd00001'; enrollment = 'EnPat000001'; orgUnit = 'OuDeptA0001'; status = 'COMPLETED'
+                dataValues = @(@{ dataElement = 'DeDays00001'; value = '5' }) }
+            { New-NeoIPCEventUpdatePayload -Snapshot $snapshot -NewValue @{ DeSubst0001 = 'DOX' } } | Should -Throw "*holds no value of the data element 'DeSubst0001' to change*"
         }
 
         It 'reads the events a report names, and those the request did not carry' {
