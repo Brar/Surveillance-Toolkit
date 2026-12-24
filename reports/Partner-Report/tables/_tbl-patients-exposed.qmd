@@ -229,7 +229,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
   # The factor labels as the stub prints them; the contributors' statement
   # names its rows by the same strings.
   pe_factor_labels <- c(
-    cvc = sR$cvc, pvc = sR$pvc, inv = sR$inv, niv = sR$niv,
+    cvc = sR$cvc_sc, pvc = sR$pvc_sc, inv = sR$inv_sc, niv = sR$niv_sc,
     ab = sR$`tbl-risk-density-rates`$any_antibiotic,
     human_milk = sR$human_milk_sc, probiotic = sR$probiotics_sc,
     kangaroo_care = sR$kangaroo_care_sc)
