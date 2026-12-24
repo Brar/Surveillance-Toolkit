@@ -258,10 +258,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   call now finds no function and halts the render rather than silently running the package.
 - The surgical sections name the surgical procedure rate table only where that
   table prints. Where the stored dataset carries no surgical slot or a shape
-  the report cannot read, the reports print a short sentence in its place; the
-  Partner Report's introduction now opens directly on the case-mix prose and
-  the Reference Report's opening sentence closes without the reference, so no
-  page sends the reader to a table that was not printed.
+  the report cannot read, the reports print a short sentence in its place, and
+  where the surgical procedure rate table is switched off and the surgical site
+  infection rate table keeps the section, the Reference Report's opening leaves
+  the table's name out as well; the Partner Report's introduction now opens
+  directly on the case-mix prose and the Reference Report's opening sentence
+  closes without the reference, so no page sends the reader to a table that was
+  not printed.
 - The Reference Report prints the sentence that stands in a table it cannot
   read as prose, not as markup: its surgical procedure and antibiotic
   utilization chunks omitted the option that passes such a sentence through
