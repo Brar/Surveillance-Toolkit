@@ -324,32 +324,43 @@ and `ua` is a country, not a language. Those four languages therefore print Engl
 declaring another
 language.
 
-The repository holds the English source of every one of these strings in `reports/common/_language.yml`,
-values as Quarto's own base file has them, and an entry in `po/reports.po4a.cfg` runs it through the same
-pipeline: po4a writes one generated sibling `_language-<lang>.yml` per language that `[po4a_langs]` names,
-dash-suffixed because
+The repository holds the English source of the strings of this kind **a report can print** in
+`reports/common/_language.yml`, values as Quarto's own base file has them, and an entry in
+`po/reports.po4a.cfg` runs them through the same pipeline: po4a writes one generated sibling
+`_language-<lang>.yml` per language that `[po4a_langs]` names, dash-suffixed because
 that is how Quarto resolves siblings of the file named by a `language:` key. `Build-LocaleReportSources.ps1`
 wires the wrapper front matter to `../common/_language.yml` — for the languages in its `$QuartoLanguageGap`
-and **only** for those.
+and **only** for those. Any other key of Quarto's base file is left out of the master on purpose, since no
+report prints it and Quarto's own English stands where one appears; the gate names every omission, so a key
+Quarto adds must be triaged rather than pass unremarked.
 
 Wiring only the languages Quarto lacks is not conservatism, it is the merge order. Quarto merges the named
 file's values **over its own translations** for the document's language, and the file's top-level values
-are English; the sibling can only recover a key its catalogue has translated, and po4a writes a sibling at
-all only above the keep threshold. Wiring German today would trade Quarto's existing translation for
-English on every key the German catalogue does not yet carry. So `de`, `el`, `es`, `it` and `tr` keep
-Quarto's strings — the accessibility labels that arrived with Quarto 1.11.9 stay English there until Quarto
-translates them, and a language joins the wiring when its catalogue carries these keys complete, which is
-the point at which wiring stops losing anything.
+are English: a key the catalogue has not translated comes back as English, po4a falling back to the master.
+Wiring German today would therefore trade Quarto's existing translation for English on every key the German
+catalogue does not yet carry. The entry carries `--keep 0`, so po4a writes the sibling even at zero
+percent — an entirely untranslated sibling prints what no sibling would print, and a report of a gap
+language must not hinge on how far its translation has come. So `de`, `el`, `es`, `fr`, `it`, and `tr` keep
+Quarto's strings, and a language joins the wiring when its catalogue carries these keys complete, which is
+the point at which wiring stops losing anything. German, Spanish, French, and Italian already carry Quarto's
+own translations of `skip-to-content` and the two scrollable-region labels.
 
-The gap list and reality are asserted, not observed. `QuartoInterfaceTexts.Tests.ps1` compares
-`$QuartoLanguageGap` against the language files of the installed Quarto — visibly skipped on a machine
-without one — so a language Quarto adds later must leave the list, where a kept wiring would beat Quarto's
-new translation with English; a language Quarto drops must enter it. The same gate compares the po4a
+The gap list and reality are asserted, not observed. `QuartoInterfaceTexts.Tests.ps1` compares the file's
+keys and values against the base language file of the installed Quarto — every omission by name, so a key
+Quarto adds or rewords fails until the file or the omissions list triages it — and compares
+`$QuartoLanguageGap` against the language files of the installed Quarto, so a language Quarto adds later
+must leave the list, where a kept wiring would beat Quarto's new translation with English, and a language
+Quarto drops must enter it. Every check that needs Quarto skips, visibly, without one — the toolkit's
+build ships no Quarto, so there they always skip. The same gate compares the po4a
 entry's key list with the file's own keys, which is what po4a's YAML module extracts, since
 `Update-Po4aYamlKeys.ps1` keeps that list for `[type: yaml]` masters and nothing else would for this
-entry. A wired wrapper whose sibling po4a has withheld stays renderable — the file whose absence breaks a
-render is the one named by `language:`, and that one is tracked; the wrapper simply renders English until
-its sibling exists, which needs the language both in `[po4a_langs]` and above the keep threshold.
+entry. And one check builds for real rather than comparing files: it generates a sibling through the pinned
+po4a from this tracked master with an invented stub catalogue, and renders a small document through a real
+Quarto with it, because a generated file Quarto refuses stops every language — one bad file named by
+`language:` is read before any document builds, and po4a's YAML module writes an empty master value as a
+key without one. A wired wrapper whose sibling po4a has not yet written stays renderable — the file whose
+absence breaks a render is the one named by `language:`, and that one is tracked; the wrapper simply
+renders English until its sibling exists, which needs the language in `[po4a_langs]`.
 Ukrainian is named in the entry as the wiring for its future edition but stands outside `[po4a_langs]`,
 so po4a never attempts its sibling; a wired Ukrainian wrapper renders English until its edition joins the
 translated languages, which is why the gate fails only if a **committed** wrapper wires a language
