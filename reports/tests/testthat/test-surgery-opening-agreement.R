@@ -2,11 +2,10 @@
 # assigns, in every agreement the family selects and in the states where the
 # sentence stands blank. The counts behind the figures are hand-built as
 # format_dataset_resources leaves them — formatted figures in dR, raw counts
-# in ref_counts — so a disagreement between the two states shows here, and a
-# slot the dataset lacks or a share whose denominator left it empty prints
-# without that figure instead of failing the render: interpolate_translation
-# refuses a zero-length value, so the helper's own normalization is what
-# these last cases pin.
+# in ref_counts — so a disagreement between the two states shows here. A
+# figure the dataset lacks or a share whose denominator left it empty takes
+# the whole sentence: the public report never prints a sentence with holes,
+# and the helper's own guard is what these last cases pin.
 
 test_that("the surgery opening agrees with the counts it reports", {
   local((function() {
@@ -80,19 +79,17 @@ test_that("the surgery opening agrees with the counts it reports", {
       "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
       "least once, with 3.5 operations per patient operated on ",
       "(@tbl-surgical-procedure-rates)."))
-    # A dataset that carries no surgery counts prints the sentence with its
-    # figures left out: the slots stand absent in the resources, not zero.
+    # A dataset that carries no surgery counts leaves the sentence out
+    # altogether: the slots stand absent in the resources, and the section
+    # opens with its table instead of a sentence with holes.
     ref_counts <<- list(n_surgical_departments = NULL,
                         n_surgical_patients = NULL, n_patients = 40L)
     dR <<- list(numberOfDepartments = "5", numberOfPatients = "40")
-    expect_identical(opening(), paste0(
-      "In the period,  of the 5 departments in this dataset () recorded ",
-      "surgical procedures, and  of 40 patients () were operated on at ",
-      "least once, with  operations per patient operated on ",
-      "(@tbl-surgical-procedure-rates)."))
+    expect_identical(opening(), "")
     # A share the resources left empty because a denominator carried no
     # value — a character(0), which the interpolation refuses outright —
-    # stands figureless like an absent slot rather than losing the sentence.
+    # takes the whole sentence with it: one figureless placeholder in a
+    # public sentence is one hole too many.
     ref_counts <<- list(n_surgical_departments = 3L, n_surgical_patients = 2L,
                         n_patients = 40L)
     dR <<- list(numberOfDepartments = "5", numberOfSurgicalDepartments = "3",
@@ -100,21 +97,13 @@ test_that("the surgery opening agrees with the counts it reports", {
                 numberOfPatients = "40", numberOfSurgicalPatients = "2",
                 proportionOfOperatedPatients = "5%",
                 numberOfSurgicalProceduresPerPatient = "3.5")
-    expect_identical(opening(), paste0(
-      "In the period, 3 of the 5 departments in this dataset () recorded ",
-      "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
-      "least once, with 3.5 operations per patient operated on ",
-      "(@tbl-surgical-procedure-rates)."))
-    # A ratio the resources stand at NA prints as NA, as the inline figure
-    # printed it.
+    expect_identical(opening(), "")
+    # A ratio the resources stand at NA falls silent as well: an NA printed
+    # among the figures would read as one of them.
     dR <<- modifyList(dR, list(proportionOfSurgicalDepartments = "60%",
                                numberOfSurgicalProceduresPerPatient =
                                  NA_character_))
-    expect_identical(opening(), paste0(
-      "In the period, 3 of the 5 departments in this dataset (60%) recorded ",
-      "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
-      "least once, with NA operations per patient operated on ",
-      "(@tbl-surgical-procedure-rates)."))
+    expect_identical(opening(), "")
     # The section's own gate: no surgical table shown, no opening sentence —
     # the content file stands inside the section the flag hides, but the
     # assignment is evaluated by the render all the same.

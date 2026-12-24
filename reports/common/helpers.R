@@ -3045,19 +3045,26 @@ infectious_agents_opening <- function(agents, infections, agents_text,
 #' operated on stands singular. No form follows the departments count: the
 #' catalogue holds one entry for one English text, and this sentence is one
 #' text whatever the departments count. The setup reaches this only where the
-#' section shows its tables and the introduction texts print. A figure the
-#' dataset resources left without a value — an absent slot or a share whose
-#' denominator carried none — stands figureless in its place:
-#' interpolate_translation refuses a zero-length value, which would take the
-#' whole sentence with it. An NA prints as NA.
+#' section shows its tables and the introduction texts print. Where any
+#' figure is missing or NA — an absent slot, a share whose denominator
+#' carried none, a ratio standing at NA — the helper answers the empty
+#' string: the report is public and a sentence with holes in it is
+#' unreadable, so the section opens with its table or the table's note
+#' instead.
 #' @param patients The raw count of operated patients, as the dataset stored it.
 #' @param parts A named list of the formatted figures by placeholder name,
 #'   as the dataset resources give them.
 #' @param sR String resources; `surgical_procedures_recorded` and its
 #'   singular form give them.
-#' @return The filled sentence as a glue object, closed with its own full stop.
+#' @return The filled sentence as a glue object, closed with its own full
+#'   stop, or the empty string where a figure is missing or NA.
 surgical_section_opening <- function(patients, parts, sR) {
-  filled <- lapply(parts, function(part) if (length(part) == 0L) "" else part)
+  figures_present <- vapply(parts, function(part) {
+    length(part) == 1L && !is.na(part) && nzchar(part)
+  }, logical(1))
+  if (!all(figures_present)) {
+    return("")
+  }
   form <- if (is_count_one(patients)) {
     sR$surgical_procedures_recorded_patients_one
   } else {
@@ -3065,13 +3072,13 @@ surgical_section_opening <- function(patients, parts, sR) {
   }
   interpolate_translation(
     form,
-    department_count = filled$department_count,
-    department_total = filled$department_total,
-    department_share = filled$department_share,
-    patient_count = filled$patient_count,
-    patient_total = filled$patient_total,
-    patient_share = filled$patient_share,
-    operations_per_patient = filled$operations_per_patient)
+    department_count = parts$department_count,
+    department_total = parts$department_total,
+    department_share = parts$department_share,
+    patient_count = parts$patient_count,
+    patient_total = parts$patient_total,
+    patient_share = parts$patient_share,
+    operations_per_patient = parts$operations_per_patient)
 }
 
 #' Escape text for insertion into LaTeX as literal text
