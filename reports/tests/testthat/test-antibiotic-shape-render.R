@@ -369,10 +369,10 @@ test_that("a pooled reference figure without bounds prints alone and one with bo
   amoxicillin <- which(names == "Amoxicillin")
   expect_equal(rate_pooled[oxacillin], "1,000.0")
   expect_equal(rate_pooled[carbapenems], "0.0")
-  expect_equal(rate_pooled[j01cf], "1,000.0 (873.5–1,139.7)")
+  expect_equal(rate_pooled[j01cf], "1,000.0 (936.6–1,066.6)")
   expect_equal(share_pooled[oxacillin], "100.0")
   expect_equal(share_pooled[carbapenems], "0.0")
-  expect_equal(share_pooled[amoxicillin], "54.3 (27.1–79.7)")
+  expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
   # No cell anywhere in either pooled column carries the bound dashes.
   expect_false(any(grepl("\u2014\u2013", c(rate_pooled, share_pooled))))
 })
@@ -422,7 +422,7 @@ test_that("the Partner risk-density table prints a boundless pooled figure alone
   pooled <- body_cells(tbl, header_en$pooled, 1L)
   expect_equal(pooled[factors == "CVC"], "1,000.0")
   expect_equal(pooled[factors == "Reserve"], "0.0")
-  expect_equal(pooled[factors == "Access"], "54.3 (31.8–86.5)")
+  expect_equal(pooled[factors == "Access"], "54.3 (43.0–67.6)")
   expect_false(any(grepl("\u2014\u2013", pooled)))
 })
 
@@ -457,9 +457,9 @@ test_that("the Reference antibiotic table prints boundless pooled figures alone 
   oxacillin <- which(names == "Oxacillin")
   amoxicillin <- which(names == "Amoxicillin")
   expect_equal(rate_pooled[oxacillin], "1,000.0")
-  expect_equal(rate_pooled[amoxicillin], "542.9 (270.5–797.4)")
+  expect_equal(rate_pooled[amoxicillin], "542.9 (416.6–665.2)")
   expect_equal(share_pooled[oxacillin], "100.0")
-  expect_equal(share_pooled[amoxicillin], "54.3 (27.1–79.7)")
+  expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
   expect_false(any(grepl("\u2014\u2013", c(rate_pooled, share_pooled))))
 })
 
@@ -482,7 +482,7 @@ test_that("the Reference risk-density table prints a boundless pooled figure alo
   pooled <- body_cells(tbl, header_en$pooled, 1L)
   expect_equal(pooled[factors == "CVC"], "1,000.0")
   expect_equal(pooled[factors == "Reserve"], "0.0")
-  expect_equal(pooled[factors == "Access share"], "25.0 (14.2–38.8)")
+  expect_equal(pooled[factors == "Access share"], "25.0 (19.7–31.0)")
   expect_false(any(grepl("\u2014\u2013", pooled)))
 })
 
@@ -672,12 +672,16 @@ test_that("the Partner antibiotic-utilization table names the group of no ATC co
 # NA row_id the classifier folds its key on, never a bare "NA".
 test_that("the antibiotic outlier callout names the fixture's group of no ATC code when its share is outside the reference", {
   aut <- antibiotic_shape_benchmark()$antibiotic_utilization_table
+  # Every infant of the department received a substance of that group, and in a
+  # quarter of the reference's departments every infant did too, so its third
+  # quartile is 100, which no share exceeds. Below that, the share classifier
+  # marks the group an outlier above the reference.
+  no_atc_row <- which(aut$row_type == "atc5" & is.na(aut$row_id))
+  expect_length(no_atc_row, 1L)
+  aut$q3_share_ref[no_atc_row] <- 90
   atc5_rows <- aut[aut$row_type == "atc5", ]
-  no_atc <- atc5_rows[is.na(atc5_rows$row_id), ]
-  expect_equal(nrow(no_atc), 1L)
+  no_atc <- aut[no_atc_row, ]
   label <- as.character(no_atc$display_name)
-  # The fixture places that group's own share above the reference's third
-  # quartile, so the share classifier marks it an outlier above the reference.
   expect_gt(no_atc$pooled_share_own, no_atc$q3_share_ref)
   sections <- antibiotic_outlier_sections(
     classify_antibiotic_share(aut), atc5_rows, "above the reference", "below the reference")
@@ -981,18 +985,17 @@ test_that("the Partner antibiotic-utilization table words the share's open quart
   below <- rep(FALSE, nrow(t))
   below[[row_j]] <- TRUE
   # The fixture carries the engine's share-interval columns as the merge
-  # stores them, and the engine's Q₁ sits open below on every row here — a
-  # quartile that can only start at zero. The test words one row's upper side
-  # open and gives the other row's engine-open lower side a closed upper
-  # bound; on the side that opens, the bound stands NA, as the engine stores
-  # it.
+  # stores them, and its 21 departments leave no side of a Q₁ open. The test
+  # opens one row's upper side and the other row's lower one; on the side that
+  # opens, the bound stands NA, as the engine stores it.
   payload$antibiotic_utilization_table <- t |>
     dplyr::mutate(
       q1_share_ref = ifelse(bounds | below, 62.5, q1_share_ref),
-      q1_ci_lower_share_ref = ifelse(bounds, 55.0, q1_ci_lower_share_ref),
+      q1_ci_lower_share_ref = ifelse(below, NA_real_,
+                                ifelse(bounds, 55.0, q1_ci_lower_share_ref)),
       q1_ci_upper_share_ref = ifelse(below, 70.0,
                                 ifelse(bounds, NA_real_, q1_ci_upper_share_ref)),
-      q1_ci_lower_open_share_ref = ifelse(bounds, FALSE,
+      q1_ci_lower_open_share_ref = ifelse(bounds | below, below,
                                           q1_ci_lower_open_share_ref),
       q1_ci_upper_open_share_ref = ifelse(bounds | below, bounds,
                                           q1_ci_upper_open_share_ref))
@@ -1015,19 +1018,19 @@ test_that("the Reference antibiotic-utilization table words the share's open qua
   row_j <- setdiff(which(!is.na(t$q1_share)), row_i)[[1]]
   below <- rep(FALSE, nrow(t))
   below[[row_j]] <- TRUE
-  # The fixture carries the engine's share-interval columns as the merge
-  # stores them, and the engine's Q₁ sits open below on every row here — a
-  # quartile that can only start at zero. The test words one row's upper side
-  # open and gives the other row's engine-open lower side a closed upper
-  # bound; on the side that opens, the bound stands NA, as the engine stores
-  # it.
+  # The fixture carries the engine's share-interval columns as it stores them,
+  # and its 21 departments leave no side of a Q₁ open. The test opens one
+  # row's upper side and the other row's lower one; on the side that opens,
+  # the bound stands NA, as the engine stores it.
   payload$antibiotic_utilization_table <- t |>
     dplyr::mutate(
       q1_share = ifelse(bounds | below, 62.5, q1_share),
-      q1_ci_lower_share = ifelse(bounds, 55.0, q1_ci_lower_share),
+      q1_ci_lower_share = ifelse(below, NA_real_,
+                            ifelse(bounds, 55.0, q1_ci_lower_share)),
       q1_ci_upper_share = ifelse(below, 70.0,
                             ifelse(bounds, NA_real_, q1_ci_upper_share)),
-      q1_ci_lower_open_share = ifelse(bounds, FALSE, q1_ci_lower_open_share),
+      q1_ci_lower_open_share = ifelse(bounds | below, below,
+                                      q1_ci_lower_open_share),
       q1_ci_upper_open_share = ifelse(bounds | below, bounds,
                                       q1_ci_upper_open_share))
   tbR <- render_case("Reference-Report", "all", "reference_data", payload,

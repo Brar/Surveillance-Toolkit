@@ -421,16 +421,16 @@ test_that("the statement names each row where the rows enter differently", {
 })
 
 # The density tables of a stored dataset, driven as the render drives them:
-# `reference-dataset.json` is a stored reference dataset — a classed
-# five-department pool from the engine's own exposure builder — so the
+# `reference-dataset.json` is a stored reference dataset — a classed pool of
+# 15 departments from the engine's own exposure builder — so the
 # getter hands the chunk the table as stored. Its incidence rows and its
 # rows of infection rates with resistant infectious agents all enter on the
-# same five departments, which gives the shared clause; its device-
+# same 15 departments, which gives the shared clause; its device-
 # associated, resistance-test, detection, and secondary-BSI rows enter
 # nowhere and name their nought, so the blank quartiles print their reason.
-# The pooled half counts who contributes to the table: 15 of the 30 patients
+# The pooled half counts who contributes to the table: 45 of the 90 patients
 # have device-days, and none has an infection that the other three divide by.
-# Its exposure rows enter on five departments and its Access share on none,
+# Its exposure rows enter on 15 departments and its Access share on none,
 # so the table of risk density gives one clause per rule. A table the stored
 # dataset does not carry fails in the getter, which is what the render of a
 # dataset saved without that table shows.
@@ -444,8 +444,8 @@ test_that("a stored dataset hands its density tables' contributors to the report
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-incidence-density-rates")
     expect_identical(notes_of(gt_tbl), as.character(interpolate_translation(
-      cS$pooledPatientsQuartiles, departments = "5", patients = "30",
-      quartile_departments = "5",
+      cS$pooledPatientsQuartiles, departments = "15", patients = "90",
+      quartile_departments = "15",
       inclusion_rule = interpolate_translation(cS$inclusionDays,
                                                units = cS$unitsPatientDays))))
     # The shared-count sentence opens with the anchor the template gives
@@ -456,7 +456,7 @@ test_that("a stored dataset hands its density tables' contributors to the report
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-device-associated-incidence-density-rates")
     expect_identical(notes_of(gt_tbl), paste(
-      "Pooled: 5 departments, 15 patients. Quartiles: for each row,",
+      "Pooled: 15 departments, 45 patients. Quartiles: for each row,",
       "0 departments, those with at least 50 days of its device."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-resistance-test-rate")
@@ -482,8 +482,8 @@ test_that("a stored dataset hands its density tables' contributors to the report
     abr_notes <- unlist(gt_tbl$`_source_notes`)
     expect_identical(abr_notes[length(abr_notes)],
                      as.character(interpolate_translation(
-                       cS$pooledPatientsQuartiles, departments = "5",
-                       patients = "30", quartile_departments = "5",
+                       cS$pooledPatientsQuartiles, departments = "15",
+                       patients = "90", quartile_departments = "15",
                        inclusion_rule = interpolate_translation(
                          cS$inclusionDays,
                          units = cS$unitsPatientDays))))
@@ -494,10 +494,10 @@ test_that("a stored dataset hands its density tables' contributors to the report
     risk_notes <- unlist(gt_tbl$`_source_notes`)
     expect_identical(risk_notes[length(risk_notes)],
                      as.character(interpolate_translation(
-      cS$pooledPatientsQuartilesMeasures, departments = "5", patients = "30",
+      cS$pooledPatientsQuartilesMeasures, departments = "15", patients = "90",
       clauses = paste(c(
         interpolate_translation(
-          cS$clauseShared, quartile_departments = "5",
+          cS$clauseShared, quartile_departments = "15",
           inclusion_rule = interpolate_translation(
             cS$inclusionDays, units = cS$unitsPatientDays)),
         interpolate_translation(

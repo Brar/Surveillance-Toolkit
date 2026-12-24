@@ -85,11 +85,12 @@ source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 # milk, and kangaroo days, and one procedure per department — so every fixed
 # grid row and every data-driven row a mark may name stands in the same
 # position in own and reference alike. The reference spreads the import over
-# five departments, which is what makes its quartiles real: a row's quartiles
-# stand where at least five departments enter it with at least the smallest
-# denominator the table asks of a department (`.department_quartiles()`,
-# R/calc-rates.R:1413-1435, at the pinned commit) and the tables count a
-# detection once per infection, so the reference carries at least five
+# five departments and holds each of them three times
+# (`repeat_departments()`), which is what makes its quartiles real: a row's
+# quartiles stand where at least 15 departments enter it with at least the
+# smallest denominator the table asks of a department
+# (`.department_quartiles()` in neoipcr's R/calc-rates.R) and the tables count
+# a detection once per infection, so the reference carries at least five
 # infections naming each species in every department and five stays with
 # device days on every end form. The own side holds the primary sepsis forms
 # the reference leaves out: where a reference dataset holds none of a type,
@@ -358,7 +359,7 @@ make_rates_import <- function(own, keep_bsi = FALSE) {
   pro$event_type_key <- factor("pro", levels = levels(ds$events$event_type_key))
   ds$events <- dplyr::bind_rows(ds$events, as.data.frame(pro))
   ds$surgeryData <- make_test_surgery_data(pro$event_key)
-  ds
+  if (own) ds else repeat_departments(ds, 3L)
 }
 
 FAMILIES <- list(

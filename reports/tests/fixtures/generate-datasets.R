@@ -2,9 +2,10 @@
 # neoipcr's own test builders at the commit `neoipcr-commit` names, into
 # this directory:
 #
-#   reference-dataset.json     the five-department exposure pool, entered
-#                              quartiles and all, which the Reference
-#                              Report's density tests render;
+#   reference-dataset.json     neoipcr's exposure pool of five departments,
+#                              each three times, entered quartiles and all,
+#                              which the Reference Report's density tests
+#                              render;
 #   calc-reference-dataset.json and calc-benchmark-dataset.json
 #                              neoipcr's calc import — infection events and
 #                              substance days included, its one surgical
@@ -66,8 +67,8 @@ at_fixture_time <- function(dataset) {
   dataset
 }
 
-reference_data <- at_fixture_time(
-  calculate_reference_data(make_exposure_quartiles_test_ds()))
+reference_data <- at_fixture_time(calculate_reference_data(
+  repeat_departments(make_exposure_quartiles_test_ds(), 3L)))
 
 # The complete calc import as the reference dataset, and as the department
 # dataset of its first department: the import's tables are filtered by
