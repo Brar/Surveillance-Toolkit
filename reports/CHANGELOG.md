@@ -488,6 +488,39 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's interpretation texts compare a department's rates with their partners the
+  right way round. Every release through `reports-v0.3.0-alpha` took much use of a device for a
+  protection and much human milk or probiotics for a burden, so a high rate of necrotizing
+  enterocolitis with little human milk read "despite low human milk exposure", a high rate of
+  CVC-associated sepsis/BSI with much CVC use read "despite elevated CVC utilization", and the
+  advice that followed belonged to the opposite case. Now a high device-associated rate is
+  "consistent with" much use of the device and stands "despite" little of it, and a high rate of
+  necrotizing enterocolitis is "consistent with" little use of human milk or probiotics; the advice
+  follows the comparison. That a low rate may reflect little use of the device is said only where
+  the department used it little, not where its use is ordinary or unknown. Devices share one text
+  only where the use of each tells the same about its rate, the total of ventilatory support and
+  its two kinds included.
+- The Partner Report's text on primary sepsis/BSI says so where the catheter-associated rates
+  contradict it: with both of them on the other side of the reference, it called them "within the
+  reference range". A rate judged by the pooled rate, for want of quartiles, is no longer said to
+  stand above or below a "reference range" in the texts on necrotizing enterocolitis and pneumonia,
+  and a measure for which the department has no figure of its own, such as the rate of a device it
+  did not use, is no longer said to lack reference quartiles.
+- The Partner Report's text on pneumonia names the rate it reads, the one associated with any
+  ventilatory support, where it spoke of "ventilator-associated pneumonia". The texts on a gradient
+  between the AWaRe groups say what they compare, where each group stands against its own reference
+  range, and print only where the Watch and Reserve groups both stand higher, or both lower, than
+  the Access group. The text on primary sepsis/BSI names the device-associated sepsis/BSI rates in full, the
+  one on the shares of the antibiotic groups can no longer be read as speaking of infants given
+  every group, and much human milk or kangaroo care "may reflect" strong implementation rather
+  than proving it.
+- The Partner Report's composed interpretation texts hold no English words of the code's own any
+  more, which every translation printed as they were: the position of the measure that stands in
+  for one without quartiles, the words that name a measure's parts or a second device, and the
+  "and" of a list. The sentence on the partner that lies within the reference range is part of the
+  sentence before it, and a listed measure begins with a capital in every script that has one.
+- The rows of the two risk-factor tables in the Partner and Reference Reports begin with a
+  capital in a language that writes a device's name out instead of abbreviating it.
 - The Reference Report now prints the antibiotic utilization table of a dataset
   serialized before neoipcr renamed that field to the -ize spelling: its stored
   mode read the dataset as saved, without the rename, so a table held under the

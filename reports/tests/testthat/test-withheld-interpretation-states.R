@@ -113,8 +113,9 @@ setup_interpretation <- function() {
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
                  "select_action", "assemble_interpretation",
-                 "compose_interpretation", "interpret_severe_infection",
-                 "interpret_nec")) {
+                 "is_pooled_state", "compose_opening",
+                 "compose_interpretation", "catheter_pair_state",
+                 "interpret_severe_infection", "interpret_nec")) {
     setup_definition("Partner-Report", name)
   }
 }

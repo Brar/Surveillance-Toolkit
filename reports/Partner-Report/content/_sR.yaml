@@ -225,15 +225,18 @@ outlier:
   antibiotic_rate_interpretation_all_below: >-
     All AWaRe components are below the reference range. This may
     reflect lower treatment burden or narrower indications.
+  # Translators: the two texts compare where each group stands against its own
+  # reference range (below, within, or above it), not how much of each group
+  # is given: a department that gives mostly Access antibiotics can get either.
   antibiotic_rate_interpretation_gradient_ascending: >-
-    The AWaRe profile shows increasing exposure from Access towards
-    Watch and Reserve groups, suggesting broader-spectrum prescribing.
-    De-escalation practices and indication quality may warrant
-    attention.
+    Measured against their reference ranges, the Watch and Reserve groups
+    stand higher than the Access group, suggesting broader-spectrum
+    prescribing than in the reference population. De-escalation practices
+    and indication quality may warrant attention.
   antibiotic_rate_interpretation_gradient_descending: >-
-    The AWaRe profile follows a de-escalation gradient from Access
-    towards lower Watch and Reserve exposure, consistent with more
-    conservative spectrum use.
+    Measured against their reference ranges, the Access group stands higher
+    than the Watch and Reserve groups, consistent with more conservative
+    spectrum use than in the reference population.
   antibiotic_rate_interpretation_reserve_isolated_high: >-
     AWaRe Reserve-group exposure is elevated while other components
     are not, suggesting selective use of last-resort agents. This
@@ -262,10 +265,25 @@ outlier:
     clause_concordant_low: ", consistent with low {paired_label}{paired_ref}"
     clause_discordant_high: " despite elevated {paired_label}{paired_ref}"
     clause_discordant_low: " despite low {paired_label}{paired_ref}"
-    clause_fallback: >-
+    # Translators: the three clauses that follow print where the first measure
+    # has no reference quartiles and a second one stands in for it. The two
+    # labels are the names of the measures, as in "ventilatory support
+    # utilization"; each reference is empty or a table in brackets with a
+    # space before it, " (Table 8)".
+    clause_fallback_above: >-
       . Reference quartiles for
-      {primary_paired_label}{primary_paired_ref} are not yet available.
-      {fallback_paired_label_sc} is {fallback_position} the reference
+      {primary_paired_label}{primary_paired_ref} are not yet available,
+      while {fallback_paired_label} is above the reference
+      range{fallback_paired_ref}
+    clause_fallback_below: >-
+      . Reference quartiles for
+      {primary_paired_label}{primary_paired_ref} are not yet available,
+      while {fallback_paired_label} is below the reference
+      range{fallback_paired_ref}
+    clause_fallback_within: >-
+      . Reference quartiles for
+      {primary_paired_label}{primary_paired_ref} are not yet available,
+      while {fallback_paired_label} is within the reference
       range{fallback_paired_ref}
     clause_no_quartiles: >-
       . Reference quartiles for {paired_label}{paired_ref} are
@@ -291,11 +309,22 @@ outlier:
       yet available
     clause_discordant_high_pooled: " despite elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
     clause_discordant_low_pooled: " despite low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
-    clause_within_iqr: ". {paired_label_sc} is within the reference range{paired_ref}"
+    # Translators: follows an opening, or an opening and a clause, in one
+    # sentence: "The necrotizing enterocolitis rate is above the reference
+    # range, with human milk exposure within the reference range (Table 8)".
+    clause_within_iqr: ", with {paired_label} within the reference range{paired_ref}"
+    # Translators: the name of a measure with the measures it is made of, put
+    # where {metric_label} stands in an opening. {component_labels} is one
+    # name or several joined as your language joins them.
+    label_including: "{metric_label} (including the {component_labels})"
     opening_above: "The {metric_label} is above the reference range"
     opening_above_pooled: "The {metric_label} is above the pooled reference rate"
     opening_below: "The {metric_label} is below the reference range"
     opening_below_pooled: "The {metric_label} is below the pooled reference rate"
+    # Translators: a sentence after the text on one measure. {metric_labels}
+    # is the name of another measure, or several joined as your language joins
+    # them, of which the text holds as well.
+    similar_pattern: "A similar pattern is observed for the {metric_labels}."
 
   # ── Device-associated vascular catheter interpretation ──────────────
   dev_ass_vascular_catheter_interpretation_both_above: >-
@@ -385,13 +414,13 @@ outlier:
   # only shape that carries a share), so its outlier texts name the measure rather
   # than saying "the following metrics".
   share_framing_above_q3: >-
-    The shares of the patients given any antibiotic who were given each of the
-    following groups are above the 75th percentile of the reference
-    population:
+    For each of the following groups, the share of the patients given any
+    antibiotic who were given one of the group is above the 75th percentile
+    of the reference population:
   share_framing_below_q1: >-
-    The shares of the patients given any antibiotic who were given each of the
-    following groups are below the 25th percentile of the reference
-    population:
+    For each of the following groups, the share of the patients given any
+    antibiotic who were given one of the group is below the 25th percentile
+    of the reference population:
   generic_summary: >-
     The values for {metric_names} are notably different from the
     reference population and should be reviewed in the context of
@@ -410,7 +439,7 @@ outlier:
     microbiome-supportive strategies and may also reflect limited
     availability of approved probiotic products.
   intestinal_microbiome_interpretation_hm_high: >-
-    High human milk feeding reflects strong implementation of a
+    High human milk feeding may reflect strong implementation of a
     protective feeding strategy associated with lower infection and
     NEC risk.
   intestinal_microbiome_interpretation_hm_high_pro_low: >-
@@ -438,8 +467,8 @@ outlier:
     in care pathways, or limited availability of safe, approved
     neonatal probiotic products.
   kangaroo_care_interpretation_high: >-
-    High kangaroo mother care (KMC) uptake of this WHO-recommended
-    protective intervention is a positive finding, reflecting strong
+    High uptake of kangaroo mother care (KMC), a protective intervention
+    that WHO recommends, is a positive finding and may reflect strong
     implementation of skin-to-skin care practices.
 
   # ── Kangaroo care interpretation ───────────────────────────────────
@@ -474,15 +503,22 @@ outlier:
       this reflects effective prevention rather than differences in
       diagnostic practices.
     action_low_narrowed: >-
-      This pattern may reflect low non-device-associated BSI.
+      This pattern may reflect a low rate of non-device-associated
+      sepsis/BSI.
       Infectious-agent detection rates{ref_detection_table} may help
       confirm adequate diagnostic workup.
     metric_label: "primary sepsis/BSI rate"
-    paired_label: "device-associated BSI rates"
+    paired_label: "device-associated sepsis/BSI rates"
+
+  # In every pairing, `above_is_concerning` speaks of the paired measure: true
+  # where much of it goes with a high rate, as with the use of a device, false
+  # where it protects, as human milk does. An action `*_narrowed` is given
+  # where the paired measure contradicts the rate, and
+  # `action_low_concordant` where it explains a low one.
 
   # Definition 5: CVC-associated sepsis/BSI ↔ CVC utilization (simple)
   pairing_dev_ass_cvc:
-    above_is_concerning: false
+    above_is_concerning: true
     action_elevated: >-
       Central line indication criteria and care bundle adherence may
       be relevant areas for assessment.
@@ -493,13 +529,13 @@ outlier:
       Infectious-agent detection rates{ref_detection_table} may help confirm
       this reflects effective central line care rather than
       differences in diagnostic practices.
-    action_low_narrowed: >-
+    action_low_concordant: >-
       The low infection rate may partly reflect lower device exposure
       rather than care practices alone.
     metric_label: "CVC-associated sepsis/BSI rate"
     paired_label: "CVC utilization"
   pairing_dev_ass_inv:
-    above_is_concerning: false
+    above_is_concerning: true
     action_elevated: >-
       Invasive ventilation care practices and pneumonia prevention
       measures may be relevant areas for assessment.
@@ -510,13 +546,13 @@ outlier:
       Infectious-agent detection for pneumonia{ref_detection_table} may help
       confirm this reflects effective invasive ventilation care
       rather than differences in diagnostic practices.
-    action_low_narrowed: >-
+    action_low_concordant: >-
       The low pneumonia rate may partly reflect lower invasive
       ventilation exposure rather than care practices alone.
     metric_label: "INV-associated pneumonia rate"
     paired_label: "INV utilization"
   pairing_dev_ass_niv:
-    above_is_concerning: false
+    above_is_concerning: true
     action_elevated: >-
       Non-invasive ventilation practices and pneumonia prevention
       measures may be relevant areas for assessment.
@@ -526,14 +562,14 @@ outlier:
     action_low: >-
       This may reflect effective non-invasive ventilation care
       practices.
-    action_low_narrowed: >-
+    action_low_concordant: >-
       The low pneumonia rate may partly reflect lower non-invasive
       ventilation exposure rather than care practices alone.
     metric_label: "NIV-associated pneumonia rate"
     paired_label: "NIV utilization"
   # Definition 6: PVC-associated sepsis/BSI ↔ PVC utilization (simple)
   pairing_dev_ass_pvc:
-    above_is_concerning: false
+    above_is_concerning: true
     action_elevated: >-
       Peripheral line management and dwell time policies may be
       relevant areas for assessment.
@@ -543,14 +579,14 @@ outlier:
     action_low: >-
       This may reflect effective peripheral line management
       practices.
-    action_low_narrowed: >-
+    action_low_concordant: >-
       The low infection rate may partly reflect lower peripheral line
       exposure rather than care practices alone.
     metric_label: "PVC-associated sepsis/BSI rate"
     paired_label: "PVC utilization"
   # Definitions 7–9: VS/INV/NIV-associated pneumonia ↔ utilization (simple)
   pairing_dev_ass_vs:
-    above_is_concerning: false
+    above_is_concerning: true
     action_elevated: >-
       Respiratory care practices and pneumonia prevention measures may
       be relevant areas for assessment.
@@ -562,22 +598,22 @@ outlier:
       Infectious-agent detection rates{ref_detection_table} may help confirm
       this reflects effective ventilatory care rather than differences
       in diagnostic practices.
-    action_low_narrowed: >-
+    action_low_concordant: >-
       The low pneumonia rate may partly reflect lower ventilatory
       support exposure rather than care practices alone.
     metric_label: "ventilatory support-associated pneumonia rate"
     paired_label: "ventilatory support utilization"
-    paired_label_sc: "Ventilatory support utilization"
-  # Definition 3: Pneumonia ↔ VAP (primary) + VS util (fallback)
+  # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
+  # support (primary) + use of ventilatory support (fallback)
   pairing_hap:
     above_is_concerning: true
     action_elevated: >-
       Ventilatory support practices, including ventilator care bundles
       and weaning protocols, may be relevant areas for assessment.
     action_elevated_narrowed: >-
-      The elevation may be concentrated in non-ventilator-associated
-      pneumonia. Pneumonia diagnostic criteria and infectious-agent
-      detection{ref_detection_table} may warrant review.
+      The elevation may be concentrated in pneumonia not associated with
+      ventilatory support. Pneumonia diagnostic criteria and
+      infectious-agent detection{ref_detection_table} may warrant review.
     action_low: >-
       Infectious-agent detection for pneumonia{ref_detection_table} may
       help confirm this reflects effective respiratory care rather than
@@ -586,13 +622,12 @@ outlier:
       Pneumonia diagnostic criteria and case ascertainment practices
       may warrant review.
     fallback_paired_label: "ventilatory support utilization"
-    fallback_paired_label_sc: "Ventilatory support utilization"
     metric_label: "pneumonia rate"
-    primary_paired_label: "ventilator-associated pneumonia rates"
+    primary_paired_label: "ventilatory support-associated pneumonia rates"
 
   # Definition 4: NEC ↔ human milk (primary) + probiotics (secondary)
   pairing_nec:
-    above_is_concerning: true
+    above_is_concerning: false
     action_elevated: >-
       Strengthening lactation support, donor milk availability, or
       feeding pathways may help reduce necrotizing enterocolitis risk.
@@ -607,9 +642,7 @@ outlier:
       practices or case mix differences.
     metric_label: "necrotizing enterocolitis rate"
     primary_paired_label: "human milk exposure"
-    primary_paired_label_sc: "Human milk exposure"
     secondary_paired_label: "probiotic exposure"
-    secondary_paired_label_sc: "Probiotic exposure"
   # ── Metric pairing definitions ────────────────────────────────
   # Definition 1: Severe infection (unpaired — directs to components)
   pairing_severe_infection:

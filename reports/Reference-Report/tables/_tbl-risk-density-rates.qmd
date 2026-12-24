@@ -33,11 +33,11 @@ tbl <- tbl_data |>
   dplyr::mutate(
     factor = dplyr::recode_values(
       as.character(.data$factor),
-      "cvc" ~ sR$cvc,
-      "pvc" ~ sR$pvc,
+      "cvc" ~ sR$cvc_sc,
+      "pvc" ~ sR$pvc_sc,
       "vs" ~ sR$`tbl-risk-density-rates`$any,
-      "inv" ~ sR$inv,
-      "niv" ~ sR$niv,
+      "inv" ~ sR$inv_sc,
+      "niv" ~ sR$niv_sc,
       "human_milk" ~ sR$human_milk_sc,
       "probiotic" ~ sR$probiotics_sc,
       "kangaroo_care" ~ sR$kangaroo_care_sc,
@@ -175,15 +175,15 @@ gt_tbl <- gt_tbl |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$vascular_catheter,
     rows = tidyselect::any_of(c(
-      sR$cvc,
-      sR$pvc)),
+      sR$cvc_sc,
+      sR$pvc_sc)),
     id = "grp_vc") |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$ventilatory_support,
     rows = tidyselect::any_of(c(
       sR$`tbl-risk-density-rates`$any,
-      sR$inv,
-      sR$niv)),
+      sR$inv_sc,
+      sR$niv_sc)),
     id = "grp_vs") |>
   tab_row_group(
     label = sR$other,

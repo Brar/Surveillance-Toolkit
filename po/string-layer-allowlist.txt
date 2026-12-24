@@ -20,7 +20,6 @@
 # Both need their own copy because they serve different structural roles
 # (fallback vs primary paired label) in their respective pairing definitions.
 Partner-Report:outlier.pairing_hap.fallback_paired_label
-Partner-Report:outlier.pairing_hap.fallback_paired_label_sc
 
 # "Number of infections" stands in two structural roles: the infections
 # column header of the incidence-density table and the denominator term of
