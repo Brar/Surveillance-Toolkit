@@ -1629,6 +1629,38 @@ test_that("a withheld bin is recovered although the component editions hold no r
   expect_identical(row$candidate, 2)
 })
 
+test_that("a bar that another edition withholds is no bar of 0 in a division sum", {
+  # The engine leaves no row of withheld bars, which looks like a bin without
+  # infants. The reader sees that the figure is withheld and has nothing to
+  # subtract, whether the identity names the piece or the whole figure.
+  fx <- audit_fx_figure_division()
+  twin <- fx$editions$bwrest$twin
+  fx$editions$bwrest <- audit_fx_pair(
+    "bwrest", twin, list(audit_fx_mark("birth_weight_figure", "frequency")))
+  expect_identical(
+    nrow(fx$editions$bwrest$published$birth_weight_figure$frequency), 0L)
+  whole <- fx$identity
+  whole$name <- "bw-division-bin-1000"
+  whole$components[[2L]]$part <- ""
+  expect_nothing_subtracted <- function(identities) {
+    findings <- audit_fx_run(fx$editions, identities)
+    target <- findings[findings$edition == "bw500" &
+                         findings$row %in% "1000", ]
+    expect_identical(nrow(target), 1L)
+    expect_false(target$status == "recovered")
+    expect_true(is.na(target$candidate))
+  }
+  expect_nothing_subtracted(list(fx$identity, whole))
+  # Without its twin, the edition's own index says why the bin has no row, so
+  # the entry's check of the identities does not refuse the one that names it.
+  fx$editions$bwrest["twin"] <- list(NULL)
+  expect_no_error(audit_check_identity_targets(
+    fx$editions, list(fx$identity), slot_keys = audit_fx_slot_keys,
+    layout_columns = audit_fx_layout,
+    figure_axis_pieces = audit_fx_axis_pieces))
+  expect_nothing_subtracted(list(fx$identity))
+})
+
 test_that("a withheld bin standing equal to another edition's printed bin is named at its full piece coordinate", {
   fx <- audit_fx_figure_division()
   findings <- audit_fx_run(fx$editions, list())

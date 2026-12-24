@@ -131,8 +131,9 @@ audit_pin_coverage_cases <- function() {
 test_that("the engine carries the declarations the audit's pins restate", {
   audit_require_pinned_version()
   declarations <- audit_engine_declarations()
-  # The complete slot-key list, the kept layout columns, and the figure axis
-  # pieces as the pinned engine (neoipcr Version 0.0.0.9008) declares them:
+  # The complete slot-key list, the kept layout columns, and the figure pieces
+  # with a row per point as the pinned engine (neoipcr Version 0.0.0.9008)
+  # declares them:
   # any added, removed or renamed entry turns this file red instead of leaving
   # the audit reading a stale map.
   expect_identical(declarations$slot_keys, list(
@@ -249,49 +250,41 @@ test_that("the audit's blankable rule blanks what the engine's blanks", {
     inf_type = "bsi", display_name = "Bloodstream infection",
     total = 17L, pooled_mean = 5L, flag = TRUE, note = "x",
     stringsAsFactors = FALSE)
-  piece <- data.frame(birth_weight = c(400, 800), density = c(0.5, 0.25))
   parameter <- data.frame(q1 = 1, q2 = 2, q3 = 3, mean = 1.5)
-  # Whole-row and part coordinates of a table, and figure pieces: the engine
-  # answers a named logical over the columns; the audit answers their names.
+  # Whole-row and part coordinates of a table, and a figure's marks: the
+  # engine answers a named logical over the columns; the audit answers their
+  # names.
   cases <- list(
     list(what = "whole row", slot = slot, part = "", piece = NA_character_,
          table = "n_infections",
           audit = audit_blankable_columns(
             slot, "", engine_slot_keys$n_infections,
             audit_engine_declarations()$layout_columns),
-          engine = engine_blankable(slot, "", "", "n_infections")),
+          engine = engine_blankable(slot, "", "n_infections")),
     list(what = "part", slot = slot, part = "total", piece = NA_character_,
          table = "n_infections",
           audit = audit_blankable_columns(
             slot, "total", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
-         engine = engine_blankable(slot, "total", "", "n_infections")),
+         engine = engine_blankable(slot, "total", "n_infections")),
     list(what = "part naming a flag", slot = slot, part = "flag",
          piece = NA_character_, table = "n_infections",
          audit = audit_blankable_columns(
            slot, "flag", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
-         engine = engine_blankable(slot, "flag", "", "n_infections")),
+         engine = engine_blankable(slot, "flag", "n_infections")),
     list(what = "part naming a text", slot = slot, part = "note",
          piece = NA_character_, table = "n_infections",
          audit = audit_blankable_columns(
            slot, "note", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
-         engine = engine_blankable(slot, "note", "", "n_infections")),
+         engine = engine_blankable(slot, "note", "n_infections")),
     list(what = "part naming a key column", slot = slot, part = "inf_type",
          piece = NA_character_, table = "n_infections",
           audit = audit_blankable_columns(
             slot, "inf_type", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
-         engine = engine_blankable(slot, "inf_type", "", "n_infections")),
-    list(what = "axis piece", slot = piece, part = "", piece = "density",
-         table = "birth_weight_figure",
-         audit = audit_blankable_columns(
-           piece, "", character(), audit_engine_declarations()$layout_columns,
-           piece = "density",
-           figure_axis_pieces = audit_engine_declarations()$figure_axis_pieces),
-         engine = engine_blankable(piece, "", "density",
-                                   "birth_weight_figure")),
+         engine = engine_blankable(slot, "inf_type", "n_infections")),
     list(what = "parameter piece", slot = parameter, part = "",
          piece = "location_parameters", table = "birth_weight_figure",
          audit = audit_blankable_columns(
@@ -299,12 +292,50 @@ test_that("the audit's blankable rule blanks what the engine's blanks", {
            audit_engine_declarations()$layout_columns,
            piece = "location_parameters",
            figure_axis_pieces = audit_engine_declarations()$figure_axis_pieces),
-         engine = engine_blankable(parameter, "", "location_parameters",
-                                   "birth_weight_figure")))
+         engine = engine_blankable(parameter, "", "birth_weight_figure")))
   for (case in cases) {
     expect_identical(case$audit, names(case$slot)[case$engine],
                      info = case$what)
   }
+})
+
+test_that("the audit reads the pieces of a withheld figure as the engine leaves them", {
+  audit_require_pinned_version()
+  # A reference holds no bars, which the engine declares all the same.
+  twin <- list(birth_weight_figure = c(
+    withheld_base()$ref$birth_weight_figure,
+    audit_fx_figure("1000" = 9, "1500" = 2)))
+  published <- audit_fx_publish(twin, list(audit_fx_mark("birth_weight_figure")))
+  figure <- published$birth_weight_figure
+  # The engine leaves no row of the pieces it declares, whose x values and
+  # whose number would tell where the records lie, and blanks the others.
+  point_pieces <- audit_engine_declarations()$figure_axis_pieces
+  for (piece in names(figure)) {
+    expect_gt(nrow(twin$birth_weight_figure[[piece]]), 0L)
+    if (piece %in% point_pieces) {
+      expect_identical(nrow(figure[[piece]]), 0L, info = piece)
+    } else {
+      expect_true(all(is.na(unlist(figure[[piece]]))), info = piece)
+    }
+  }
+  # The twin still belongs to that dataset, and gives a true value for each
+  # bin and grid point that went.
+  expect_length(audit_twin_mismatches(published, twin), 0L)
+  findings <- audit_recoveries(
+    list(class = list(name = "class", published = published, twin = twin,
+                      index = published$withheld)),
+    list(), slot_keys = audit_engine_declarations()$slot_keys,
+    layout_columns = audit_engine_declarations()$layout_columns,
+    figure_axis_pieces = point_pieces)
+  expect_identical(sum(findings$piece == "frequency"),
+                   nrow(twin$birth_weight_figure$frequency))
+  expect_false(anyNA(findings$true_value))
+  # A dataset that lost bars without a mark over them belongs to no twin.
+  unmarked <- published
+  unmarked$withheld <- unmarked$withheld[0, ]
+  expect_match(audit_twin_mismatches(unmarked, twin),
+               "birth_weight_figure.frequency holds 0 rows", fixed = TRUE,
+               all = FALSE)
 })
 
 test_that("the audit refuses the indexes the engine refuses, and only those", {

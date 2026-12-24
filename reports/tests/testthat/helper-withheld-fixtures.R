@@ -212,15 +212,14 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
         all(vapply(slot, is.data.frame, logical(1)))) {
       # A figure slot holds a list of pieces, the shape the engine's
       # blanking and the benchmark join leave each figure in for the
-      # reference comparison: `withhold_cells()` blanks the measures of
-      # every covered piece and keeps the x axis of the density and
-      # frequency pieces, and the join stamps a `dataset` column in front
-      # of each piece, named for the argument its side was passed under,
-      # the same home as `bnch$withheld$ref` above. The reference rows of a
-      # piece therefore stand with their measures missing rather than gone;
-      # the kept axis is the piece's first original column, at position 2
-      # once joined. A table's `_ref` selection would answer empty here and
-      # let a withheld figure stand.
+      # reference comparison: `withhold_cells()` takes the rows of a covered
+      # density or frequency piece out and blanks the measures of the other
+      # pieces, and the join stamps a `dataset` column in front of each
+      # piece, named for the argument its side was passed under, the same
+      # home as `bnch$withheld$ref` above. Every column a reference row
+      # still holds must therefore be missing, the x values of a curve or of
+      # bars among them. A table's `_ref` selection would answer empty here
+      # and let a withheld figure stand.
       pieces <- if (nzchar(m$part)) intersect(m$part, names(slot)) else
         names(slot)
       for (piece_name in pieces) {
@@ -235,10 +234,7 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
           rows <- rows &
             (is.na(piece[[kc]]) & is.na(m$keys[[kc]]) |
              !is.na(piece[[kc]]) & as.character(piece[[kc]]) == m$keys[[kc]])
-        keep <- names(piece) == "dataset"
-        if (piece_name %in% c("density", "frequency") && ncol(piece) > 1L)
-          keep[[2]] <- TRUE
-        measures <- names(piece)[!keep]
+        measures <- setdiff(names(piece), "dataset")
         if (!all(vapply(measures,
                         function(col) all(is.na(piece[[col]][rows])),
                         logical(1)))) {

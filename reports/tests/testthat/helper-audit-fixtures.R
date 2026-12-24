@@ -7,7 +7,7 @@
 # `inf_type` with its count column named `total` (R/calc-api.R:166-194 at
 # 8194d94); scalar counts for the scalar slots (R/calc-api.R:212); case-mix
 # figures as the four pieces of density, frequency, location_parameters and
-# scale, the first column of a density or frequency piece the kept axis
+# scale, the first column of a density or frequency piece its x values
 # (R/calc-tables.R:88-110 and :213-236 at 8194d94). Publishing runs each mark
 # through `neoipcr::withhold_cells()`, which blanks the cell and records its
 # index row in the published dataset itself, so the pair a test hands the
@@ -15,10 +15,10 @@
 # record — one keyed on columns it does not declare, a figure or count keyed
 # at all,
 # a key naming no row, or a part the slot holds no measure under — is
-# blanked by hand at the engine's documented rule of keeping the key, layout
-# and axis columns and
-# blanking every other column, while a part mark names one numeric non-layout
-# measure (R/calc-api.R:3242-3250 and :1821-1827 at 8194d94). The audit is
+# blanked by hand, keeping the key and layout columns and the x values of a
+# curve or of bars, and blanking every other column, while a part mark names
+# one numeric non-layout measure. That is the shape an index of an older
+# version leaves. The audit is
 # the system under test and is driven as a caller drives it: no audit
 # function provisions a fixture.
 

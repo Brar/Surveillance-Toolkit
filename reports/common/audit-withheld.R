@@ -57,13 +57,15 @@
 # its table) and its key pairs, taken over the cell's
 # whole index, are a subset of the query's — a set test, order-free, signed in
 # the engine's length-prefixed form, with an unrecorded key value matching only
-# an unrecorded one; and a withheld row keeping its key, layout and axis
-# columns while every other column goes blank whatever its type, a part naming
-# only a numeric measure or a flag. A case-mix figure is compared bin by bin: a mark
-# names its piece (or every piece when it names none) and its bins, the piece's
-# first column is the kept axis of an axis piece while its other columns go
-# blank, and a bin the twin does not hold is reported under its own status
-# rather than skipped. The findings name each withheld figure by the index's
+# an unrecorded one; and a withheld row keeping its key and layout columns
+# while every other column goes blank whatever its type, a part naming only a
+# numeric measure or a flag. A case-mix figure is compared bin by bin: a mark
+# names its piece (or every piece when it names none) and its bins. The engine
+# takes the rows of a withheld curve and of withheld bars out, since their x
+# values would tell between which values the records lie; the audit reads them
+# in the twin and names each by its x value, the piece's first column. A bin
+# the twin does not hold is reported under its own status rather than skipped.
+# The findings name each withheld figure by the index's
 # own cell identifier and, for a figure piece, its piece. The key, layout and
 # axis-piece declarations are passed in, never copied: the entry resolves them
 # from the installed neoipcr's own lists, and `test-audit-engine-pins.R` pins
@@ -190,9 +192,10 @@ audit_key_signature <- function(key_column, key_value) {
 # The columns the coordinate withholds, as the engine's blanking leaves them
 # blank: `part` names one numeric or logical measure of `slot`, the columns
 # the engine's part selection takes; an empty part names every column that
-# is neither a key column nor a kept layout column nor the axis of an axis
-# piece, whatever its type. `piece` names the figure piece a row of `slot`
-# stands in, empty for a table or count.
+# is neither a key column nor a kept layout column, whatever its type. `piece`
+# names the figure piece a row of `slot` stands in, empty for a table or
+# count. The x values of a piece in `figure_axis_pieces` go with its rows and
+# are no measure here: they name the bin or the grid point of the others.
 audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
                                     layout_columns = character(),
                                     piece = "",
@@ -460,7 +463,7 @@ audit_empty_cell_values <- function() {
 # The values a case-mix figure slot `slot` holds at (`part`, `keys`), bin by
 # bin: a data frame with columns `piece`, `measure`, `row`, `key_row`,
 # `value`, `is_number` and `numeric_value`, one row per held bin row and
-# blankable column; the `row` is the kept axis column's value of an axis
+# blankable column; the `row` is the axis column's value of an axis
 # piece and empty otherwise, and the `key_row` states that bin as a key
 # coordinate text (`birth_weight_cat=1000`) or, where the row is placed by no
 # key, is empty. The attribute `figure_unmatched` is `TRUE` when no part the
@@ -721,7 +724,8 @@ audit_twin_marks <- function(twin) {
 # and one with marks withholds nothing that the published dataset does not
 # withhold as well; 2. a `metadata$dataset_options` difference (different
 # options, different calculation); 3. a slot one side lacks; 4. a slot of a
-# different shape; 5. a figure printed in the published dataset the twin
+# different shape, but for the bins and grid points that a mark took out of a
+# case-mix figure; 5. a figure printed in the published dataset the twin
 # does not hold at the same value. A published blank proves nothing about
 # the twin — it may be the withholding's own — so only printed figures carry
 # the comparison. Returns a character vector of readable mismatch
@@ -762,11 +766,41 @@ audit_twin_mismatches <- function(published, twin) {
     sprintf("%s is missing from the published dataset",
             setdiff(names_twin, names_published)))
   for (name in intersect(names_published, names_twin)) {
+    truth <- twin[[name]]
+    if (audit_is_figure_slot(published[[name]]) && audit_is_figure_slot(truth)) {
+      truth <- audit_figure_without_taken_rows(published[[name]], truth,
+                                               published$withheld, name)
+    }
     mismatches <- c(mismatches,
-                    audit_value_mismatches(published[[name]], twin[[name]],
-                                           name))
+                    audit_value_mismatches(published[[name]], truth, name))
   }
   mismatches
+}
+
+# The twin's case-mix figure `truth` without the rows that a mark took out of
+# the published one: the engine leaves no row of a withheld curve or of
+# withheld bars. A piece with fewer rows than its twin's agrees with it only
+# where the published index covers every row it lacks; a piece that lost any
+# other row keeps the twin's rows, so that the comparison reports it.
+audit_figure_without_taken_rows <- function(figure, truth, index, name) {
+  index <- audit_normalize_index(index)
+  if (is.data.frame(index)) {
+    index <- index[index$table %in% name, , drop = FALSE]
+  }
+  for (piece_name in intersect(names(figure), names(truth))) {
+    piece <- truth[[piece_name]]
+    if (nrow(figure[[piece_name]]) >= nrow(piece) || ncol(piece) == 0L) {
+      next
+    }
+    taken <- vapply(seq_len(nrow(piece)), function(i) {
+      audit_index_covers(index, name, piece_name,
+                         audit_row_keys(piece, names(piece)[[1]], i))
+    }, logical(1))
+    if (sum(!taken) == nrow(figure[[piece_name]])) {
+      truth[[piece_name]] <- piece[!taken, , drop = FALSE]
+    }
+  }
+  truth
 }
 
 audit_value_mismatches <- function(published, twin, path) {
@@ -1057,7 +1091,7 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
     # A row that the engine took out of the twin as well names a figure all
     # the same, and which rows it takes changes with the data, so the
     # identity stays: it finds no row to stand for and is reported as unused.
-    if (is.null(values) &&
+    if ((is.null(values) || isTRUE(attr(values, "figure_unmatched"))) &&
         audit_index_covers(edition$twin$withheld, identity$target$table,
                            identity$target$part, identity$target$keys)) {
       next
@@ -1134,7 +1168,8 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
       term_coordinate <- audit_coordinate_text(coord$table, coord$part,
                                                coord$keys)
       # A term whose row its dataset took out stands blank to the reader.
-      if (is.null(term_values) &&
+      if ((is.null(term_values) ||
+           isTRUE(attr(term_values, "figure_unmatched"))) &&
           audit_index_covers(dataset$withheld, coord$table, coord$part,
                              coord$keys)) {
         return(invisible(NULL))
@@ -1337,8 +1372,8 @@ audit_unmarked_blanks <- function(edition, slot_keys, layout_columns) {
 #' @param slot_keys The key columns per slot; `audit_engine_declarations()`
 #'   resolves them from the installed neoipcr.
 #' @param layout_columns The columns a withheld row keeps.
-#' @param figure_axis_pieces The figure pieces whose first column is the kept
-#'   axis, as the engine declares them.
+#' @param figure_axis_pieces The figure pieces with a row per bin or grid
+#'   point, which their first column names, as the engine declares them.
 #' @param printed_equal Whether the printed-equal scan runs.
 #' @return A data frame with one row per withheld measure: `edition`, `cell`
 #'   (the withheld index's own identifier, or 0 for a figure that the
@@ -1747,7 +1782,8 @@ audit_write_lines_lf <- function(lines, path) {
 
 # The engine's own declarations, read from the installed neoipcr: the key
 # columns each slot is withheld by, the columns a withheld row keeps, and the
-# figure pieces whose first column the withholding keeps as the bin axis. The
+# figure pieces with a row per bin or grid point, which the withholding takes
+# out and which their first column names. The
 # names are the engine's private lists; the audit's suite pins them and the
 # behaviour read here against the engine, so a drift in neoipcr turns the
 # audit's own suite red with this resolver instead of leaving the audit
@@ -1764,7 +1800,7 @@ audit_engine_declarations <- function() {
   list(
     slot_keys = get(".withheld_key_columns", envir = namespace),
     layout_columns = get(".withheld_row_layout_columns", envir = namespace),
-    figure_axis_pieces = get(".withheld_figure_axis_pieces",
+    figure_axis_pieces = get(".withheld_figure_point_pieces",
                              envir = namespace))
 }
 

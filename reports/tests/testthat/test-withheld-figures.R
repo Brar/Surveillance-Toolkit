@@ -139,6 +139,12 @@ test_that("the withheld reference figure chunk prints the department's own witho
       withheld_benchmark_figures_at(ds)
     }
     benchmark_data <<- bw_figure_benchmark(TRUE)
+    # The engine leaves no point of the withheld curve and bars, so nothing
+    # of the reference can set the axis or a bar's width.
+    for (piece in c("density", "frequency"))
+      expect_false(any(
+        benchmark_data$birth_weight_figure[[piece]]$dataset == "ref"),
+        info = piece)
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
     setup_definition("Partner-Report", "birth_weight_figure_ref_state")
     expect_s3_class(run_fig_bw(), "patchwork")
@@ -546,32 +552,22 @@ test_that("the loader self-check refuses a marked figure whose measures stand", 
     marks <- list(list(table = "birth_weight_figure"))
     bnch <- withheld_marked_benchmark("rates", marks)
     unmarked_fig <- base$benchmark$birth_weight_figure
-    fig <- bnch$birth_weight_figure
-    for (piece_name in names(fig)) {
-      piece <- fig[[piece_name]]
-      unmarked <- unmarked_fig[[piece_name]]
-      ref_rows <- as.character(piece$dataset) == "ref"
-      measures <- setdiff(names(piece), "dataset")
-      piece[ref_rows, measures] <-
-        unmarked[as.character(unmarked$dataset) == "ref", measures,
-                 drop = FALSE]
-      fig[[piece_name]] <- piece
+    for (piece_name in names(base$ref$birth_weight_figure)) {
+      restored <- bnch
+      restored$birth_weight_figure[[piece_name]] <- unmarked_fig[[piece_name]]
+      expect_error(withheld_marked_benchmark_check(restored, marks),
+                   paste(piece_name, "piece holding measures"))
     }
-    bnch$birth_weight_figure <- fig
-    expect_error(withheld_marked_benchmark_check(bnch, marks),
-                 "piece holding measures")
     # The same tampering under a piece mark: the piece the mark names must
     # not stand with values either.
     piece_marks <- list(list(table = "birth_weight_figure",
                              part = "density"))
     bnch2 <- withheld_marked_benchmark("rates", piece_marks)
-    piece <- bnch2$birth_weight_figure$density
-    ref_rows <- as.character(piece$dataset) == "ref"
-    unmarked <- unmarked_fig$density
-    piece[ref_rows, "density"] <-
-      unmarked[as.character(unmarked$dataset) == "ref", "density",
-               drop = FALSE]
-    bnch2$birth_weight_figure$density <- piece
+    bnch2$birth_weight_figure$density <- unmarked_fig$density
+    expect_error(withheld_marked_benchmark_check(bnch2, piece_marks),
+                 "piece holding measures")
+    # Its x values alone, without the curve, still tell where the records lie.
+    bnch2$birth_weight_figure$density$density <- NA_real_
     expect_error(withheld_marked_benchmark_check(bnch2, piece_marks),
                  "piece holding measures")
     # The engine-built marked figure passes its own check.
