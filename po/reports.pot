@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 03:17+0100\n"
+"POT-Creation-Date: 2026-12-24 14:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3688,13 +3688,13 @@ msgstr ""
 #. type: Hash Value: outlier antibiotic_rate_interpretation_gradient_ascending
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The AWaRe profile shows increasing exposure from Access towards Watch and Reserve groups, suggesting broader-spectrum prescribing. De-escalation practices and indication quality may warrant attention."
+msgid "Measured against their reference ranges, the Watch and Reserve groups stand higher than the Access group, suggesting broader-spectrum prescribing than in the reference population. De-escalation practices and indication quality may warrant attention."
 msgstr ""
 
 #. type: Hash Value: outlier antibiotic_rate_interpretation_gradient_descending
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The AWaRe profile follows a de-escalation gradient from Access towards lower Watch and Reserve exposure, consistent with more conservative spectrum use."
+msgid "Measured against their reference ranges, the Access group stands higher than the Watch and Reserve groups, consistent with more conservative spectrum use than in the reference population."
 msgstr ""
 
 #. type: Hash Value: outlier antibiotic_rate_interpretation_reserve_isolated_high
@@ -3727,82 +3727,106 @@ msgstr ""
 msgid "The reference data is based on fewer than 5 contributing departments. Comparisons should be interpreted with caution due to limited sample size."
 msgstr ""
 
+#. type: Hash Value: outlier composed action_few_device_days
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Where this means few device-days, a low rate may also be due to chance."
+msgstr ""
+
 #. type: Hash Value: outlier composed clause_concordant_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with elevated {paired_label}{paired_ref}"
+msgid ", consistent with the elevated {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with low {paired_label}{paired_ref}"
+msgid ", consistent with the low {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite elevated {paired_label}{paired_ref}"
+msgid " despite the elevated {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite low {paired_label}{paired_ref}"
+msgid " despite the low {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
 msgstr ""
 
-#. type: Hash Value: outlier composed clause_fallback
+#. type: Hash Value: outlier composed clause_fallback_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {primary_paired_label}{primary_paired_ref} are not yet available. {fallback_paired_label_sc} is {fallback_position} the reference range{fallback_paired_ref}"
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is above the reference range{fallback_paired_ref}"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_fallback_below
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is below the reference range{fallback_paired_ref}"
+msgstr ""
+
+#. type: Hash Value: outlier composed clause_fallback_within
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is within the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_no_quartiles
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {paired_label}{paired_ref} are not yet available"
+msgid ". Reference quartiles for the {paired_label}{paired_ref} are not yet available"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_reference_refused
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". The reference quartiles for {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
+msgid ". The reference quartiles for the {paired_label}{paired_ref} were calculated under other rate definitions and cannot be compared here"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_reference_withheld
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for {paired_label}{paired_ref} are withheld by the reference dataset"
+msgid ". Reference quartiles for the {paired_label}{paired_ref} are withheld by the reference dataset"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_within_iqr
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". {paired_label_sc} is within the reference range{paired_ref}"
+msgid ", with the {paired_label} within the reference range{paired_ref}"
+msgstr ""
+
+#. type: Hash Value: outlier composed label_including
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{metric_label} (including the {component_labels})"
 msgstr ""
 
 #. type: Hash Value: outlier composed opening_above
@@ -3827,6 +3851,18 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The {metric_label} is below the pooled reference rate"
+msgstr ""
+
+#. type: Hash Value: outlier composed opening_within
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The {metric_label} is within the reference range"
+msgstr ""
+
+#. type: Hash Value: outlier composed similar_pattern
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A similar pattern is observed for the {metric_labels}."
 msgstr ""
 
 #. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_both_above
@@ -3976,7 +4012,7 @@ msgstr ""
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High human milk feeding reflects strong implementation of a protective feeding strategy associated with lower infection and NEC risk."
+msgid "High human milk feeding may reflect strong implementation of a protective feeding strategy associated with lower infection and NEC risk."
 msgstr ""
 
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high_pro_low
@@ -4012,7 +4048,7 @@ msgstr ""
 #. type: Hash Value: outlier kangaroo_care_interpretation_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High kangaroo mother care (KMC) uptake of this WHO-recommended protective intervention is a positive finding, reflecting strong implementation of skin-to-skin care practices."
+msgid "High uptake of kangaroo mother care (KMC), a protective intervention that WHO recommends, is a positive finding and may reflect strong implementation of skin-to-skin care practices."
 msgstr ""
 
 #. type: Hash Value: outlier kangaroo_care_interpretation_low
@@ -4054,7 +4090,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_bsi action_low_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This pattern may reflect low non-device-associated BSI. Infectious-agent detection rates{ref_detection_table} may help confirm adequate diagnostic workup."
+msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. Infectious-agent detection rates{ref_detection_table} may help confirm adequate diagnostic workup."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi metric_label
@@ -4066,7 +4102,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_bsi paired_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "device-associated BSI rates"
+msgid "device-associated sepsis/BSI rates"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc action_elevated
@@ -4085,12 +4121,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective central line care rather than differences in diagnostic practices."
-msgstr ""
-
-#. type: Hash Value: outlier pairing_dev_ass_cvc action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low infection rate may partly reflect lower device exposure rather than care practices alone."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
@@ -4123,12 +4153,6 @@ msgstr ""
 msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective invasive ventilation care rather than differences in diagnostic practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_inv action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower invasive ventilation exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4157,12 +4181,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "This may reflect effective non-invasive ventilation care practices."
-msgstr ""
-
-#. type: Hash Value: outlier pairing_dev_ass_niv action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower non-invasive ventilation exposure rather than care practices alone."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
@@ -4195,12 +4213,6 @@ msgstr ""
 msgid "This may reflect effective peripheral line management practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_pvc action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low infection rate may partly reflect lower peripheral line exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4231,12 +4243,6 @@ msgstr ""
 msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective ventilatory care rather than differences in diagnostic practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_vs action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower ventilatory support exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4249,12 +4255,6 @@ msgstr ""
 msgid "ventilatory support utilization"
 msgstr ""
 
-#. type: Hash Value: outlier pairing_hap fallback_paired_label_sc
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Ventilatory support utilization"
-msgstr ""
-
 #. type: Hash Value: outlier pairing_hap action_elevated
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4264,7 +4264,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_hap action_elevated_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The elevation may be concentrated in non-ventilator-associated pneumonia. Pneumonia diagnostic criteria and infectious-agent detection{ref_detection_table} may warrant review."
+msgid "The elevation may be concentrated in pneumonia not associated with ventilatory support. Pneumonia diagnostic criteria and infectious-agent detection{ref_detection_table} may warrant review."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_hap action_low
@@ -4283,12 +4283,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "pneumonia rate"
-msgstr ""
-
-#. type: Hash Value: outlier pairing_hap primary_paired_label
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "ventilator-associated pneumonia rates"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec action_elevated
@@ -4327,22 +4321,10 @@ msgstr ""
 msgid "human milk exposure"
 msgstr ""
 
-#. type: Hash Value: outlier pairing_nec primary_paired_label_sc
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Human milk exposure"
-msgstr ""
-
 #. type: Hash Value: outlier pairing_nec secondary_paired_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "probiotic exposure"
-msgstr ""
-
-#. type: Hash Value: outlier pairing_nec secondary_paired_label_sc
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Probiotic exposure"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_severe_infection action_elevated
@@ -4450,13 +4432,13 @@ msgstr ""
 #. type: Hash Value: outlier share_framing_above_q3
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The shares of the patients given any antibiotic who were given each of the following groups are above the 75th percentile of the reference population:"
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is above the 75th percentile of the reference population:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_below_q1
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The shares of the patients given any antibiotic who were given each of the following groups are below the 25th percentile of the reference population:"
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is below the 25th percentile of the reference population:"
 msgstr ""
 
 #. type: Hash Value: outlier surgery_operations_above
@@ -4969,7 +4951,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_table_state$printed) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
+msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
 msgstr ""
 
 #. type: Plain text
@@ -5053,7 +5035,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-surgical-procedure.Rmd:1
 #, markdown-text, no-wrap
-msgid "`r if (surgery_table_state$printed) sR[[\"tbl-surgical-procedure-rates\"]]$intro else \"\"` Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
+msgid "`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$intro else \"\"` Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5751,7 +5733,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on`r if (surgery_table_printed) sR[[\"tbl-surgical-procedure-rates\"]]$opening_cross_reference else \"\"`.\n"
+msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$opening_cross_reference else \"\"`.\n"
 msgstr ""
 
 #. type: Hash Value: author-meta

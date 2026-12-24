@@ -70,29 +70,25 @@ coarse_state <- function(state) {
 
 # Determine concordance between triggering metric direction and paired
 # metric state. Returns "concordant", "discordant", "within_iqr",
-# "reference_withheld", "reference_refused", or "no_quartiles".
+# "reference_withheld", "reference_refused", "no_quartiles", or
+# "no_own_figure" where the department has no figure to compare, as for the
+# rate of a device it did not use; no clause speaks of that.
+#
+# `above_is_concerning` speaks of the paired metric. It is TRUE for a burden,
+# such as a device's use, where much of it goes with a high rate, and FALSE
+# for a protection, such as human milk, where little of it does.
 classify_concordance <- function(metric_state, paired_state, above_is_concerning) {
   if (is.na(paired_state) || paired_state == "no_benchmark")
     return("no_quartiles")
+  if (paired_state == "na") return("no_own_figure")
   if (paired_state == "reference_withheld") return("reference_withheld")
   if (paired_state == "reference_refused") return("reference_refused")
   paired_coarse <- coarse_state(paired_state)
   if (is.na(paired_coarse)) return("no_quartiles")
   if (paired_coarse == "mid") return("within_iqr")
 
-  # Determine if paired direction is clinically consistent with trigger
-  metric_coarse <- coarse_state(metric_state)
-  if (above_is_concerning) {
-    # high trigger + high paired = concordant (both concerning)
-    # high trigger + low paired = discordant
-    # low trigger + low paired = concordant (both favorable)
-    # low trigger + high paired = discordant
-    same_direction <- metric_coarse == paired_coarse
-  } else {
-    # Inverted for protective factors (not currently used, but future-proof)
-    same_direction <- metric_coarse != paired_coarse
-  }
-  if (same_direction) "concordant" else "discordant"
+  same_side <- coarse_state(metric_state) == paired_coarse
+  if (same_side == above_is_concerning) "concordant" else "discordant"
 }
 
 # Select the cross-reference clause template and fill placeholders.
@@ -122,13 +118,16 @@ select_clause <- function(concordance, paired_coarse, pairing, sR,
   if (is.null(clause_template) || !nzchar(clause_template)) return("")
   as.character(interpolate_translation(clause_template,
     paired_label = pairing$paired_label %||% "",
-    paired_label_sc = pairing$paired_label_sc %||%
-      tools::toTitleCase(pairing$paired_label %||% ""),
     paired_ref = pairing$paired_ref %||% "",
     .open = "{", .close = "}"))
 }
 
-# Select the action string based on direction and concordance.
+# Select the action string based on direction and concordance. A pairing may
+# carry an action of its own for a rate its partner contradicts
+# (`*_narrowed`) and for a low rate that its partner agrees with
+# (`action_low_concordant`): that a low rate rests on few device-days is said
+# only where the device was used little, not where its use is ordinary or
+# unknown.
 select_action <- function(metric_coarse, concordance, pairing) {
   if (metric_coarse == "high") {
     if (concordance == "discordant")
@@ -136,11 +135,31 @@ select_action <- function(metric_coarse, concordance, pairing) {
     else
       pairing$action_elevated
   } else {
-    if (concordance == "discordant")
-      pairing$action_low_narrowed %||% pairing$action_low
-    else
-      pairing$action_low
+    switch(concordance,
+      concordant = pairing$action_low_concordant,
+      discordant = pairing$action_low_narrowed) %||% pairing$action_low
   }
+}
+
+# True for a state judged by the pooled rate, where the reference gives no
+# quartiles and no text may speak of a reference range.
+is_pooled_state <- function(state) {
+  !is.null(state) && grepl("^extreme_", as.character(state))
+}
+
+# The opening of an interpretation: where the rate stands, against the
+# reference range or, for a state judged by it, the pooled rate.
+compose_opening <- function(metric_state, metric_label, sR) {
+  templates <- sR$outlier$composed
+  pooled <- is_pooled_state(metric_state)
+  template <- switch(coarse_state(metric_state),
+    high = if (pooled) templates$opening_above_pooled else
+      templates$opening_above,
+    low = if (pooled) templates$opening_below_pooled else
+      templates$opening_below,
+    mid = templates$opening_within)
+  as.character(interpolate_translation(template,
+    metric_label = metric_label, .open = "{", .close = "}"))
 }
 
 # Assemble a complete interpretation string from parts.
@@ -150,21 +169,8 @@ compose_interpretation <- function(metric_state, pairing, paired_state, sR) {
   metric_coarse <- coarse_state(metric_state)
   if (is.na(metric_coarse) || metric_coarse == "mid") return(NULL)
 
-  metric_is_pooled <- grepl("^extreme_", as.character(metric_state))
-  paired_is_pooled <- !is.null(paired_state) &&
-    grepl("^extreme_", as.character(paired_state))
-
-  # Part 1: Opening — use _pooled variant when metric is pooled-rate-based
-  templates <- sR$outlier$composed
-  if (metric_coarse == "high") {
-    opening_template <- if (metric_is_pooled && !is.null(templates$opening_above_pooled))
-      templates$opening_above_pooled else templates$opening_above
-  } else {
-    opening_template <- if (metric_is_pooled && !is.null(templates$opening_below_pooled))
-      templates$opening_below_pooled else templates$opening_below
-  }
-  opening <- as.character(interpolate_translation(opening_template,
-    metric_label = pairing$metric_label, .open = "{", .close = "}"))
+  # Part 1: Opening
+  opening <- compose_opening(metric_state, pairing$metric_label, sR)
 
   # Part 2: Clause (empty for unpaired metrics)
   clause <- ""
@@ -173,7 +179,7 @@ compose_interpretation <- function(metric_state, pairing, paired_state, sR) {
       metric_state, paired_state, pairing$above_is_concerning %||% TRUE)
     paired_coarse <- coarse_state(paired_state)
     clause <- select_clause(concordance, paired_coarse, pairing, sR,
-                            paired_is_pooled = paired_is_pooled)
+                            paired_is_pooled = is_pooled_state(paired_state))
   } else {
     concordance <- "no_quartiles"
   }
@@ -237,16 +243,19 @@ interpret_antibiotic_rates <- function(state_map, sR, registry = NULL) {
   if (length(cs) >= 2) {
     if (isTRUE(cs["r"] == "high") && all(cs[names(cs) != "r"] != "high"))
       parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_reserve_isolated_high"))
+    # A gradient sets the Access group apart from both others: where Watch
+    # stands level with it, nothing tells of a shift between them.
     ord <- match(cs, c("low", "mid", "high"))
-    if (length(ord) == 3 && !is.unsorted(ord) && ord[1] < ord[3])
+    if (length(ord) == 3 && !is.unsorted(ord) && ord[1] < ord[2])
       parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_gradient_ascending"))
-    if (length(ord) == 3 && !is.unsorted(rev(ord)) && ord[1] > ord[3])
+    if (length(ord) == 3 && !is.unsorted(rev(ord)) && ord[1] > ord[2])
       parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_gradient_descending"))
   }
   if (any(cs == "high"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_review_resistance"))
-  # Direction-aware Watch interpretation
-  if (isTRUE(cs["w"] == "low"))
+  # Direction-aware Watch interpretation. Little use of the Watch group speaks
+  # for the Access group only where that one is not used little as well.
+  if (isTRUE(cs["w"] == "low") && !isTRUE(cs["a"] == "low"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_low"))
   if (isTRUE(cs["w"] == "high"))
     parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_high"))
@@ -348,99 +357,160 @@ interpret_ventilatory_support <- function(state_map, sR, registry = NULL) {
   Filter(Negate(is.null), parts)
 }
 
+# The states of the device-associated rates of `devices`, named by their rows.
+# A device that the department did not use has no rate and says nothing.
+rates_in_use <- function(dev_ass, devices) {
+  states <- unlist(lapply(stats::setNames(nm = devices), function(device)
+    as.character(first_state(dev_ass, device))))
+  states[is.na(states)] <- "no_benchmark"
+  states[states != "na"]
+}
+
+# Those of `states`, all on one side, that one clause is true of: the ones
+# judged by the reference range and, only where there is none, the ones judged
+# by the pooled rate, whose clause carries a reservation.
+with_one_clause <- function(states) {
+  pooled <- vapply(states, is_pooled_state, logical(1))
+  if (all(pooled)) states else states[!pooled]
+}
+
+# The names of the device-associated rates of `devices`, as their own texts
+# give them, joined as the language joins a list.
+device_rate_names <- function(devices, sR) {
+  join_group_names(vapply(devices, function(device)
+    sR$outlier[[paste0("pairing_dev_ass_", device)]]$metric_label,
+    character(1), USE.NAMES = FALSE), sR)
+}
+
+# Those of the `catheters` that the text on the primary sepsis/BSI rate speaks
+# of, which are those that its one clause is true of.
+#
+# A rate above its range speaks first, whatever the sepsis/BSI rate does, so
+# that no text passes over it. One on the sepsis/BSI rate's side follows, then
+# one within its range, and last one that contradicts it. What keeps a rate
+# from its comparison is said only where no catheter has one, the refusal
+# before the withholding because it explains the wider loss.
+speaking_catheters <- function(bsi_state, catheters) {
+  sides <- coarse_state(catheters)
+  turns <- if (coarse_state(bsi_state) == "high") c("high", "mid", "low") else
+    c("high", "low", "mid")
+  for (side in turns) {
+    speaking <- catheters[sides %in% side]
+    if (length(speaking) > 0L) return(with_one_clause(speaking))
+  }
+  for (reason in c("reference_refused", "reference_withheld", "no_benchmark"))
+    if (reason %in% catheters) return(catheters[catheters == reason])
+  character(0)
+}
+
+# Whether the department is known to have used each of the `devices` no more
+# than the reference does. The rates of sepsis/BSI and pneumonia are per
+# patient-day and the device-associated ones per device-day, so much use can
+# carry the whole of an excess at a low rate per device-day.
+used_no_more <- function(usage, devices) {
+  all(vapply(devices, function(device) {
+    state <- first_state(usage, device)
+    !is.null(state) && coarse_state(state) %in% c("low", "mid")
+  }, logical(1)))
+}
+
 interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   parts <- character(0)
   dev_ass <- registry$dev_ass_incidence_density_rate_table
+  usage <- registry$usage_density_rate_table
 
   # Definition 1: Severe infection (unpaired — directs to components)
-  si_state <- state_map[["si"]]
+  si_state <- first_state(state_map, "si")
   if (!is.null(si_state)) {
     si_text <- compose_interpretation(
       si_state, sR$outlier$pairing_severe_infection, NULL, sR)
     if (!is.null(si_text)) parts <- c(parts, si_text)
   }
 
-  # Definition 2: Primary sepsis/BSI ↔ device-associated BSI (composite)
-  bsi_state <- state_map[["bsi"]]
+  # Definition 2: Primary sepsis/BSI ↔ the catheter-associated rates of the
+  # device-associated table (tbl-device-associated-incidence-density-rates)
+  bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
-    # Composite resolution: check CVC BSI and PVC BSI from the
-    # device-associated table (tbl-device-associated-incidence-density-rates)
-    paired_state <- NULL
-    if (!is.null(dev_ass)) {
-      cvc_state <- dev_ass[["cvc"]]
-      pvc_state <- dev_ass[["pvc"]]
-      pair_states <- c(as.character(cvc_state), as.character(pvc_state))
-      if (is.na(cvc_state) || is.na(pvc_state) ||
-          any(pair_states %in% c("no_benchmark", "reference_withheld",
-                                 "reference_refused"))) {
-        # The pair names both device rows together: the reason one of them
-        # carries no comparison stands for the pair, the refusal before the
-        # withholding because it explains the wider loss.
-        paired_state <- if ("reference_refused" %in% pair_states)
-          "reference_refused" else if ("reference_withheld" %in% pair_states)
-            "reference_withheld" else "no_benchmark"
-      } else {
-        cvc_c <- coarse_state(cvc_state)
-        pvc_c <- coarse_state(pvc_state)
-        bsi_c <- coarse_state(bsi_state)
-        # Either concordant → concordant
-        if ((!is.na(cvc_c) && cvc_c == bsi_c) ||
-            (!is.na(pvc_c) && pvc_c == bsi_c)) {
-          paired_state <- bsi_state  # concordant
-        } else {
-          # Both within IQR → discordant (not explained by dev-ass BSI)
-          paired_state <- "q1_to_q2"  # maps to "mid" → "within_iqr"
-        }
-      }
-    }
+    pairing <- sR$outlier$pairing_bsi
+    catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
+    speaking <- speaking_catheters(bsi_state, catheters)
+    # One catheter takes its own name, and both together that of the pair.
+    if (length(speaking) == 1L)
+      pairing$paired_label <- device_rate_names(names(speaking), sR)
+    # That a high rate may come from infections without a device is said only
+    # where the rate of every catheter in use is known and contradicts it, and
+    # where none of them was used more than in the reference.
+    if (!all(coarse_state(catheters) %in% "low") ||
+        !used_no_more(usage, names(catheters)))
+      pairing$action_elevated_narrowed <- NULL
+    # A department that used neither catheter has no such infection at all.
+    if (length(catheters) == 0L && all(c("cvc", "pvc") %in% names(dev_ass)))
+      pairing$action_elevated <- pairing$action_elevated_narrowed
     bsi_text <- compose_interpretation(
-      bsi_state, sR$outlier$pairing_bsi, paired_state, sR)
+      bsi_state, pairing, if (length(speaking) > 0L) speaking[[1L]], sR)
     if (!is.null(bsi_text)) parts <- c(parts, bsi_text)
   }
 
-  # Definition 3: Pneumonia ↔ VAP (primary) + VS util (fallback)
-  hap_state <- state_map[["hap"]]
+  # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
+  # support (primary) + use of ventilatory support (fallback)
+  hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
     pairing <- sR$outlier$pairing_hap
-    vs_dev_state <- if (!is.null(dev_ass)) dev_ass[["vs"]] else NULL
-    usage <- registry$usage_density_rate_table
-    vs_util_state <- if (!is.null(usage)) usage[["vs"]] else NULL
+    pairing$primary_paired_label <- device_rate_names("vs", sR)
+    vs_dev_state <- first_state(dev_ass, "vs")
+    vs_util_state <- first_state(usage, "vs")
+    # Beside a low rate, a kind of support whose own rate is above its range
+    # speaks before the row of any support, so that no text passes over it.
+    kinds <- rates_in_use(dev_ass, c("inv", "niv"))
+    raised <- with_one_clause(kinds[coarse_state(kinds) %in% "high"])
+    if (coarse_state(hap_state) == "low" && length(raised) > 0L) {
+      pairing$primary_paired_label <- device_rate_names(names(raised), sR)
+      vs_dev_state <- raised[[1L]]
+    }
+    # As with the catheters, much use keeps the devices in the explanation.
+    if (!used_no_more(usage, "vs")) pairing$action_elevated_narrowed <- NULL
+    paired_with <- function(label, ref) {
+      modifyList(pairing, list(paired_label = pairing[[label]],
+                               paired_ref = pairing[[ref]]))
+    }
 
     if (!is.null(vs_dev_state) && !is.na(vs_dev_state) &&
-        vs_dev_state != "no_benchmark") {
-      # Primary: the VAP row stands with the clause its own state carries —
-      # a comparison of its own, or the reason it carries none.
-      simple_pairing <- list(
-        metric_label = pairing$metric_label,
-        paired_label = pairing$primary_paired_label,
-        paired_label_sc = tools::toTitleCase(pairing$primary_paired_label),
-        paired_ref = pairing$primary_paired_ref,
-        above_is_concerning = pairing$above_is_concerning,
-        action_elevated = pairing$action_elevated,
-        action_elevated_narrowed = pairing$action_elevated_narrowed,
-        action_low = pairing$action_low,
-        action_low_narrowed = pairing$action_low_narrowed)
-      hap_text <- compose_interpretation(hap_state, simple_pairing, vs_dev_state, sR)
+        !vs_dev_state %in% c("no_benchmark", "na")) {
+      # Primary: the row that speaks stands with the clause its own state
+      # carries — a comparison of its own, or the reason it carries none.
+      hap_text <- compose_interpretation(
+        hap_state, paired_with("primary_paired_label", "primary_paired_ref"),
+        vs_dev_state, sR)
+    } else if (!is.null(vs_util_state) && !is.na(vs_util_state) &&
+               !is.na(coarse_state(vs_util_state)) &&
+               (identical(as.character(vs_dev_state), "na") ||
+                  is_pooled_state(vs_util_state))) {
+      # Fallback without the combined clause, which speaks of missing quartiles
+      # and of the reference range: a department that supported nobody's
+      # breathing has no rate for that row whatever the reference holds, and
+      # a use judged by the pooled rate has no range to stand against.
+      hap_text <- compose_interpretation(
+        hap_state, paired_with("fallback_paired_label", "fallback_paired_ref"),
+        vs_util_state, sR)
     } else if (!is.null(vs_util_state) && !is.na(vs_util_state) &&
                !is.na(coarse_state(vs_util_state))) {
-      # Fallback: VAP has no quartiles, use VS utilization with combined
-      # clause. The clause places the fallback metric against the reference
-      # range, so a figure the range cannot see — withheld, refused — takes
-      # no branch here; only a state with a position does.
-      fallback_coarse <- coarse_state(vs_util_state)
-      fallback_position <- if (!is.na(fallback_coarse) && fallback_coarse == "high") "above"
-        else if (!is.na(fallback_coarse) && fallback_coarse == "low") "below"
-        else "within"
+      # Fallback: that row has no quartiles, so the use of ventilatory support
+      # stands in for it with a combined clause. The clause places the fallback
+      # metric against the reference range, so a figure the range cannot see —
+      # withheld, refused — takes no branch here; only a state with a position
+      # does.
+      templates <- sR$outlier$composed
+      fallback_clause <- switch(coarse_state(vs_util_state),
+        high = templates$clause_fallback_above,
+        low = templates$clause_fallback_below,
+        mid = templates$clause_fallback_within)
       hap_coarse <- coarse_state(hap_state)
-      opening_template <- if (hap_coarse == "high")
-        sR$outlier$composed$opening_above else sR$outlier$composed$opening_below
-      opening <- as.character(interpolate_translation(opening_template,
-        metric_label = pairing$metric_label, .open = "{", .close = "}"))
-      clause <- as.character(interpolate_translation(sR$outlier$composed$clause_fallback,
+      opening <- compose_opening(hap_state, pairing$metric_label, sR)
+      clause <- as.character(interpolate_translation(
+        fallback_clause,
         primary_paired_label = pairing$primary_paired_label,
         primary_paired_ref = pairing$primary_paired_ref,
-        fallback_paired_label_sc = pairing$fallback_paired_label_sc,
-        fallback_position = fallback_position,
+        fallback_paired_label = pairing$fallback_paired_label,
         fallback_paired_ref = pairing$fallback_paired_ref,
         .open = "{", .close = "}"))
       # Determine concordance for action selection using fallback metric
@@ -509,7 +579,8 @@ interpret_intestinal_microbiome <- function(state_map, sR, registry = NULL) {
 }
 
 interpret_nec <- function(state_map, sR, registry = NULL) {
-  nec_state <- state_map[["nec"]]
+  nec_state <- first_state(state_map, "nec")
+  if (is.null(nec_state)) return(character(0))
   nec_coarse <- coarse_state(nec_state)
   if (is.na(nec_coarse) || nec_coarse == "mid") return(character(0))
 
@@ -517,78 +588,50 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
   if (is.null(pairing)) return(character(0))
   usage <- registry$usage_density_rate_table
 
-  hm_state <- if (!is.null(usage)) usage[["human_milk"]] else NULL
-  pro_state <- if (!is.null(usage)) usage[["probiotic"]] else NULL
-  hm_coarse <- if (!is.null(hm_state)) coarse_state(hm_state) else NA
-  pro_coarse <- if (!is.null(pro_state)) coarse_state(pro_state) else NA
-
-  # Opening
-  templates <- sR$outlier$composed
-  opening_template <- if (nec_coarse == "high")
-    templates$opening_above else templates$opening_below
-  opening <- as.character(interpolate_translation(opening_template,
-    metric_label = pairing$metric_label, .open = "{", .close = "}"))
-
-  # Priority resolution: human milk (primary), then probiotics (secondary)
-  # Step 1: Check primary (human milk)
-  primary_pairing <- list(
-    paired_label = pairing$primary_paired_label,
-    paired_label_sc = pairing$primary_paired_label_sc,
-    paired_ref = pairing$primary_paired_ref,
-    above_is_concerning = pairing$above_is_concerning)
-
-  hm_concordance <- if (!is.null(hm_state))
-    classify_concordance(nec_state, hm_state, pairing$above_is_concerning)
-  else "no_quartiles"
-
-  if (hm_concordance %in% c("concordant", "discordant")) {
-    # Primary explains or contradicts — use it
-    clause <- select_clause(hm_concordance, hm_coarse, primary_pairing, sR)
-    # Special case: NEC high + HM high = "despite" → narrowed action
-    if (nec_coarse == "high" && hm_concordance == "discordant")
-      action <- pairing$action_elevated_narrowed
-    else
-      action <- select_action(nec_coarse, hm_concordance, pairing)
-    return(assemble_interpretation(opening, clause, action))
+  # Each partner with where it stands and how it compares with the rate.
+  partner <- function(row, label, ref) {
+    state <- first_state(usage, row) %||% "no_benchmark"
+    list(state = state, paired_label = pairing[[label]],
+         paired_ref = pairing[[ref]],
+         concordance = classify_concordance(
+           nec_state, state, pairing$above_is_concerning))
   }
+  milk <- partner("human_milk", "primary_paired_label", "primary_paired_ref")
+  probiotics <- partner("probiotic", "secondary_paired_label",
+                        "secondary_paired_ref")
+  clause_of <- function(partner)
+    select_clause(partner$concordance, coarse_state(partner$state), partner, sR,
+                  paired_is_pooled = is_pooled_state(partner$state))
+  opening <- compose_opening(nec_state, pairing$metric_label, sR)
 
-  # Step 2: HM is within IQR or no quartiles — check secondary (probiotics)
-  if (!is.na(pro_coarse) && pro_coarse != "mid") {
-    secondary_pairing <- list(
-      paired_label = pairing$secondary_paired_label,
-      paired_label_sc = pairing$secondary_paired_label_sc,
-      paired_ref = pairing$secondary_paired_ref,
-      above_is_concerning = pairing$above_is_concerning)
-    pro_concordance <- classify_concordance(
-      nec_state, pro_state, pairing$above_is_concerning)
-    clause_parts <- character(0)
-    # Include HM status as context
-    if (hm_concordance == "within_iqr") {
-      clause_parts <- c(clause_parts,
-        select_clause("within_iqr", hm_coarse, primary_pairing, sR))
-    } else {
-      clause_parts <- c(clause_parts,
-        select_clause(hm_concordance, NA, primary_pairing, sR))
-    }
-    clause_parts <- c(clause_parts,
-      select_clause(pro_concordance, pro_coarse, secondary_pairing, sR))
-    clause <- paste0(clause_parts, collapse = "")
-    # Use secondary action if NEC is elevated and probiotics are concordant (low)
-    action <- if (nec_coarse == "high" && pro_concordance == "concordant")
-      pairing$action_elevated_secondary %||% pairing$action_elevated
-    else
-      select_action(nec_coarse, pro_concordance, pairing)
-    return(assemble_interpretation(opening, clause, action))
-  }
+  # A partner that explains the rate goes before one that contradicts it, and
+  # human milk before probiotics.
+  by_probiotics <- milk$concordance != "concordant" && (
+    probiotics$concordance == "concordant" ||
+      (probiotics$concordance == "discordant" &&
+         milk$concordance != "discordant"))
+  if (!by_probiotics) return(assemble_interpretation(
+    opening, clause_of(milk),
+    select_action(nec_coarse, milk$concordance, pairing)))
 
-  # Step 3: Neither explains — use primary with its concordance
-  clause <- select_clause(hm_concordance, hm_coarse, primary_pairing, sR)
-  action <- select_action(nec_coarse, hm_concordance, pairing)
-  assemble_interpretation(opening, clause, action)
+  # The human milk, with which the sentence does not compare, is told in a
+  # sentence of its own.
+  milk_stands <- if (is.na(coarse_state(milk$state))) clause_of(milk) else
+    paste0(". ", compose_opening(milk$state, milk$paired_label, sR),
+           milk$paired_ref)
+  # Much use of probiotics gives no reason to pass over lactation support:
+  # that needs the human milk itself to be known as given much.
+  action <- if (nec_coarse == "low") pairing$action_low else
+    if (probiotics$concordance == "concordant")
+      pairing$action_elevated_secondary else pairing$action_elevated
+  assemble_interpretation(opening, paste0(clause_of(probiotics), milk_stands),
+                          action)
 }
 
 interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
-  cs <- coarse_state(state_map[["kangaroo_care"]])
+  state <- first_state(state_map, "kangaroo_care")
+  if (is.null(state)) return(character(0))
+  cs <- coarse_state(state)
   if (is.na(cs)) return(character(0))
   if (cs == "low")
     return(Filter(Negate(is.null), interp(sR, "kangaroo_care_interpretation_low")))
@@ -601,61 +644,78 @@ interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
 # Generic helper for composing device-associated interpretations with
 # deduplication.  Handles two patterns:
 #   Total + components (e.g., vs / inv+niv): when the total is an
-#     outlier, report only the total with a component mention.
-#   Peer group (e.g., cvc + pvc): when all peers share the same outlier
-#     direction AND the same concordance with usage, consolidate.
+#     outlier, its text mentions the components that compare alike.
+#   Peer group (e.g., cvc + pvc): peers that compare alike share the text
+#     of the first.
+# Devices compare alike where their rates stand on the same side and their use
+# says the same about it, each judged by the same kind of reference, so that
+# the one text is true of all. Every other outlier has a text of its own.
 compose_grouped_dev_ass <- function(devices, total_device, state_map,
                                     sR, registry, pairing_prefix) {
   usage <- registry$usage_density_rate_table
   coarse_states <- sapply(devices, function(d) {
-    s <- state_map[[d]]
+    s <- first_state(state_map, d)
     if (is.null(s)) NA_character_ else coarse_state(s)
   })
   outlier_devs <- names(coarse_states[
     coarse_states %in% c("high", "low") & !is.na(coarse_states)])
   if (length(outlier_devs) == 0) return(character(0))
 
+  # A device's pairing, with the advice that is the same for every device.
+  pairing_of <- function(d) {
+    pairing <- sR$outlier[[paste0(pairing_prefix, d)]]
+    if (!is.null(pairing))
+      pairing$action_low_concordant <- sR$outlier$composed$action_few_device_days
+    pairing
+  }
+  metric_labels <- function(devs) {
+    join_group_names(vapply(devs, function(d)
+      sR$outlier[[paste0(pairing_prefix, d)]]$metric_label %||% d,
+      character(1), USE.NAMES = FALSE), sR)
+  }
+  comparison <- function(d) {
+    use <- first_state(usage, d)
+    paste(coarse_states[[d]], is_pooled_state(state_map[[d]]),
+          if (is.null(use)) "no_quartiles" else classify_concordance(
+            state_map[[d]], use,
+            sR$outlier[[paste0(pairing_prefix, d)]]$above_is_concerning %||% TRUE),
+          is_pooled_state(use))
+  }
+  comparisons <- vapply(outlier_devs, comparison, character(1))
+
   parts <- character(0)
 
   # ── Case 1: total + components ──────────────────────────────────
   if (!is.null(total_device) && total_device %in% outlier_devs) {
-    pairing <- sR$outlier[[paste0(pairing_prefix, total_device)]]
+    pairing <- pairing_of(total_device)
+    components <- setdiff(outlier_devs, total_device)
+    alike <- components[comparisons[components] == comparisons[[total_device]]]
     if (!is.null(pairing)) {
-      components <- setdiff(devices, total_device)
-      same_dir_components <- components[
-        coarse_states[components] == coarse_states[[total_device]] &
-        !is.na(coarse_states[components])]
-
       # Build component-mention suffix for the metric label
-      if (length(same_dir_components) > 0) {
-        comp_labels <- vapply(same_dir_components, function(d) {
-          p <- sR$outlier[[paste0(pairing_prefix, d)]]
-          if (!is.null(p)) p$metric_label else d
-        }, character(1))
-        extended_label <- paste0(
-          pairing$metric_label, " (including ",
-          paste(comp_labels, collapse = " and "), ")")
+      if (length(alike) > 0) {
+        extended_label <- as.character(interpolate_translation(
+          sR$outlier$composed$label_including,
+          metric_label = pairing$metric_label,
+          component_labels = metric_labels(alike),
+          .open = "{", .close = "}"))
         extended_pairing <- modifyList(pairing,
           list(metric_label = extended_label))
       } else {
         extended_pairing <- pairing
       }
 
-      paired_state <- if (!is.null(usage)) usage[[total_device]] else NULL
       text <- compose_interpretation(
-        state_map[[total_device]], extended_pairing, paired_state, sR)
+        state_map[[total_device]], extended_pairing,
+        first_state(usage, total_device), sR)
       if (!is.null(text)) parts <- c(parts, text)
     }
 
     # Add individual text only for components that diverge from the total
-    divergent <- setdiff(outlier_devs, c(total_device,
-      names(coarse_states[coarse_states == coarse_states[[total_device]] &
-                          !is.na(coarse_states)])))
-    for (dev in divergent) {
-      pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
+    for (dev in setdiff(components, alike)) {
+      pairing <- pairing_of(dev)
       if (is.null(pairing)) next
-      paired_state <- if (!is.null(usage)) usage[[dev]] else NULL
-      text <- compose_interpretation(state_map[[dev]], pairing, paired_state, sR)
+      text <- compose_interpretation(
+        state_map[[dev]], pairing, first_state(usage, dev), sR)
       if (!is.null(text)) parts <- c(parts, text)
     }
     return(parts)
@@ -663,28 +723,19 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
 
   # ── Case 2: peer group ─────────────────────────────────────────
   if (length(outlier_devs) >= 2) {
-    # Check if all outliers share the same direction
-    dirs <- unique(coarse_states[outlier_devs])
-    dirs <- dirs[!is.na(dirs)]
-    if (length(dirs) == 1) {
-      # Same direction — compose for the first, mention the rest
+    if (length(unique(comparisons)) == 1) {
+      # All alike — compose for the first, mention the rest
       first_dev <- outlier_devs[1]
       rest_devs <- outlier_devs[-1]
-      pairing <- sR$outlier[[paste0(pairing_prefix, first_dev)]]
+      pairing <- pairing_of(first_dev)
       if (!is.null(pairing)) {
-        paired_state <- if (!is.null(usage)) usage[[first_dev]] else NULL
         text <- compose_interpretation(
-          state_map[[first_dev]], pairing, paired_state, sR)
-        if (!is.null(text)) {
-          rest_labels <- vapply(rest_devs, function(d) {
-            p <- sR$outlier[[paste0(pairing_prefix, d)]]
-            if (!is.null(p)) p$metric_label else d
-          }, character(1))
-          suffix <- paste0(
-            " A similar pattern is observed for ",
-            paste(rest_labels, collapse = " and "), ".")
-          parts <- c(parts, paste0(text, suffix))
-        }
+          state_map[[first_dev]], pairing, first_state(usage, first_dev), sR)
+        if (!is.null(text))
+          parts <- c(parts, paste(text, as.character(interpolate_translation(
+            sR$outlier$composed$similar_pattern,
+            metric_labels = metric_labels(rest_devs),
+            .open = "{", .close = "}"))))
       }
       return(parts)
     }
@@ -692,10 +743,10 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
 
   # ── Case 3: single outlier or divergent peers — individual text ─
   for (dev in outlier_devs) {
-    pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
+    pairing <- pairing_of(dev)
     if (is.null(pairing)) next
-    paired_state <- if (!is.null(usage)) usage[[dev]] else NULL
-    text <- compose_interpretation(state_map[[dev]], pairing, paired_state, sR)
+    text <- compose_interpretation(
+      state_map[[dev]], pairing, first_state(usage, dev), sR)
     if (!is.null(text)) parts <- c(parts, text)
   }
   parts
@@ -1095,11 +1146,8 @@ join_group_names <- function(names, sR) {
 
 # Render a directional section (framing + bullet list of metric labels)
 render_outlier_section <- function(framing, labels) {
-  # HACK: capitalise first letter for bullet display. ASCII-centric — will not
-  # work for scripts without uppercase (Chinese, Arabic) or with different
-  # capitalisation rules. Proper fix: use _sc casing variants from the
-  # infectious agent ontology (NeoIPC-Infectious-Agents.yaml).
-  labels <- sub("^(\\w)", "\\U\\1", labels, perl = TRUE)
+  labels <- vapply(labels, sentence_case, character(1),
+                   language = localeObj$language, USE.NAMES = FALSE)
   bullets <- paste(paste("-", labels), collapse = "\n")
   paste(framing, bullets, sep = "\n\n")
 }
@@ -1179,7 +1227,7 @@ format_outlier_text <- function(outlier_groups, sR) {
 
   # Generic summary last, naming the metrics without specific interpretation
   if (length(generic_labels) > 0) {
-    metric_names <- knitr::combine_words(paste0('"', generic_labels, '"'))
+    metric_names <- join_group_names(paste0('"', generic_labels, '"'), sR)
     template <- sR$outlier$generic_summary
     if (!is.null(template)) {
       parts <- c(parts, as.character(interpolate_translation(

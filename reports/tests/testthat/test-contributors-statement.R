@@ -296,7 +296,7 @@ test_that("the exposed-patients table gives its contributors one clause per meas
           inclusion_rule = interpolate_translation(
             cS$inclusionCount, units = cS$unitsExposedPatients),
           counts = paste(paste0(
-            c(sR$cvc, sR$pvc, sR$inv, sR$niv,
+            c(sR$cvc_sc, sR$pvc_sc, sR$inv_sc, sR$niv_sc,
               sR$`tbl-risk-density-rates`$any_antibiotic,
               sR$human_milk_sc, sR$probiotics_sc, sR$kangaroo_care_sc),
             " ", c(1, 0, 0, 0, 0, 5, 0, 0)),
@@ -338,7 +338,7 @@ test_that("the Partner exposed-patients table carries the reference's contributo
           inclusion_rule = interpolate_translation(
             cS$inclusionCount, units = cS$unitsExposedPatients),
           counts = paste(paste0(
-            c(sR$cvc, sR$pvc, sR$inv, sR$niv,
+            c(sR$cvc_sc, sR$pvc_sc, sR$inv_sc, sR$niv_sc,
               sR$`tbl-risk-density-rates`$any_antibiotic,
               sR$human_milk_sc, sR$probiotics_sc, sR$kangaroo_care_sc),
             " ", c(1, 0, 0, 0, 0, 5, 0, 0)),
