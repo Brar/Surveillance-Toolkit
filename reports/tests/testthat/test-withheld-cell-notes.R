@@ -174,6 +174,10 @@ test_that("the Partner rate tables footnote the cell of a withheld reference
           case$mark_part),
         skip_row = as.integer(case$at))
     }
+    # The columns of the operations' quartiles print only where a row has one.
+    if (identical(case$slot, "surgery_rate_table")) {
+      withheld_row$q1_operations_ref[1] <- 1.5
+    }
 
     tbl <- render_case("Partner-Report", "quartiles", "benchmark_data",
       c(stats::setNames(list(withheld_row), case$slot),

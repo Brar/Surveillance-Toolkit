@@ -206,9 +206,10 @@ rate_table_cases <- list(
   list(label = "tbl-surgical-procedure-rates", slot = "surgery_rate_table",
        key = "pro_cat", mark = "abdominal_surgery", at = 5L,
        keyless_parts = c("pooled_share", "ci_lower_share", "ci_upper_share"),
+       # The base has no quartile of the operations, so the table leaves their
+       # columns out.
        note_columns = c("pooled_ref", "q1", "q2", "q3",
-                        "pooled_ref_operations", "q1_ref_operations",
-                        "q2_ref_operations", "q3_ref_operations"),
+                        "pooled_ref_operations"),
        own_count_column = "count_share"),
   list(label = "tbl-risk-density-rates", slot = "usage_density_rate_table",
        key = "factor", mark = "a", at = 7L,
@@ -1308,16 +1309,55 @@ test_that("the Partner surgical-procedure table notes its Pooled column for a
   expect_true(column_note %in% fn[names(fn) == "pooled_ref"])
 })
 
-# The operations figures print bare in every configuration, so an interval
-# bound of theirs reaches no cell: a keyless mark of one withholds a bound
-# no cell shows and stands unnoted, under both spellings the slot names its
-# bounds with — the plain one and the one carrying the quartile's family
-# token.
-test_that("the Partner surgical-procedure table leaves a mark of an
-           operations interval unnoted", {
+# The calculation records a row that it takes out of the reference's table
+# without a key, and the join leaves that row without any figure of the
+# reference. The table notes that row alone, and not the rows beside it on
+# which the reference has figures.
+test_that("the Partner tables note the row that a removal without a key took out, and no other", {
+  base <- withheld_base()
+  tables <- c(
+    infectious_agent_detection_rate_per_agent_table =
+      "tbl-agent-per-infection-rate",
+    abr_infection_rate_table = "tbl-abr-infection-rate",
+    infectious_agent_resistance_rate_table = "tbl-organism-resistance-rate",
+    resistance_test_rate_table = "tbl-resistance-test-rate")
+  for (slot in names(tables)) {
+    joined <- withheld_reference_join(base$benchmark, slot)
+    standing <- which(!is.na(joined$pooled_ref))
+    expect_gt(length(standing), 1L)
+    taken <- standing[[2L]]
+    joined[taken, endsWith(names(joined), "_ref")] <- NA
+    # Rows that the reference has no figure on for other reasons would count
+    # as taken out as well.
+    joined <- joined[rowSums(!is.na(
+      joined[endsWith(names(joined), "_ref")])) > 0L |
+        seq_len(nrow(joined)) == taken, ]
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", c(
+      stats::setNames(list(joined), slot),
+      list(dataset_names = c("own", "ref"),
+           withheld = list(ref = withheld_mark_cells(
+             withheld_mark_cells_empty_index(), slot, part = "row_removed")))),
+      label = tables[[slot]])
+    notes <- cell_footnotes(tbl, header_en$pooled)
+    row <- which(rowSums(!is.na(
+      joined[endsWith(names(joined), "_ref")])) == 0L)
+    expect_length(row, 1L)
+    expect_identical(
+      names(notes)[notes == "The reference dataset withholds this row."],
+      as.character(row), info = slot)
+  }
+})
+
+# A bound of the operations' intervals is named with the measure after it, and
+# a quartile's with the quartile before it. A mark of one stands noted at the
+# column that prints it, and nowhere where the setting prints no interval.
+test_that("the Partner surgical-procedure table notes a mark of an
+           operations interval where it prints one", {
   slot <- "surgery_rate_table"
   base <- withheld_base()
-  for (part in c("ci_lower_operations", "q1_ci_upper_operations")) {
+  columns <- c(ci_lower_operations = "pooled_ref_operations",
+               q1_ci_upper_operations = "q1_ref_operations")
+  for (part in names(columns)) {
     ds <- withheld_dataset_with_marks(
       stats::setNames(list(withheld_reference_slot(base, slot)), slot),
       list(list(table = slot, part = part)))
@@ -1325,12 +1365,21 @@ test_that("the Partner surgical-procedure table leaves a mark of an
     expect_true(paste0(part, "_ref") %in% names(withheld_table), info = part)
     expect_true(all(is.na(withheld_table[[paste0(part, "_ref")]])),
                 info = part)
-    tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
-      surgery_rate_table = withheld_table,
-      dataset_names = c("own", "ref"),
-      withheld = list(ref = ds$withheld)),
-      label = "tbl-surgical-procedure-rates")
-    expect_equal(length(grep("withholds", unlist(tbl$`_footnotes`$footnotes),
+    # The base has no quartile of the operations, whose columns print only
+    # where a row has one.
+    withheld_table$q1_operations_ref[1] <- 1.5
+    render <- function(ci) {
+      render_case("Partner-Report", ci, "benchmark_data", list(
+        surgery_rate_table = withheld_table,
+        dataset_names = c("own", "ref"),
+        withheld = list(ref = ds$withheld)),
+        label = "tbl-surgical-procedure-rates")
+    }
+    fn <- column_footnotes(render("all"))
+    expect_identical(names(fn)[fn == column_note], columns[[part]],
+                     info = part)
+    expect_equal(length(grep("withholds",
+                             unlist(render("none")$`_footnotes`$footnotes),
                              fixed = TRUE)), 0L, info = part)
   }
 })

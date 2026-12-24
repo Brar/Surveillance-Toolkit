@@ -508,6 +508,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   "33.3 (14–57)", since its dataset stores them so: in so small a row, a decimal would still tell
   which counts the other departments can have. A dataset that holds such limits with decimals prints
   them rounded outwards. A department's own share keeps its limits at 1 decimal.
+- Both reports print the confidence intervals of the operations per patient operated on, as they do
+  those of the share of patients operated on. The three columns for the quartiles of the operations
+  are left out where no procedure group has them.
+- The methods of both reports say that the overall Reference Report withholds a figure of exposure
+  that would tell how many patient-days the stays without its day count have, where these come from
+  fewer than 5 departments.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
@@ -535,6 +541,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   stopped, and says of such a table that the report withholds it.
 - The Reference Report recommends the departments' median for a comparison only where a table prints
   one, and points to a table only where that table prints figures.
+- The methods of both reports say that the pooled rate divides the events of all departments by their
+  combined denominator. They called it a mean over the patients, which it is not.
+- The quartiles' confidence intervals no longer run into one another in the Partner Report's table of
+  surgical procedures.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says

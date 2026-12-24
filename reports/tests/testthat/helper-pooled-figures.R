@@ -68,7 +68,7 @@ pooled_figure_cases <- function() {
            pooled_figure("pooled", "pooled_ref", suffix = "_share",
                          share = TRUE),
            pooled_figure("pooled_operations", "pooled_ref_operations",
-                         suffix = "_operations", interval = character()))),
+                         suffix = "_operations"))),
     list(slot = "ssi_rate_table",
          label = "tbl-ssi-rate-per-100-procedures",
          figures = list(pooled_figure(header_en$rate, "pooled_ref"))),

@@ -60,12 +60,12 @@ test_that("the Reference surgery table renders the two measures, each over its
                  "Head, neck, and upper airway surgery",
                  "Skin, soft tissue, perineal, and urogenital surgery"))
 
-  # Two measures, each headed No. / Pooled / Q1 / Q2 / Q3 in the boxhead order.
+  # Two measures in the boxhead order, each headed No. and Pooled, and Q1 to
+  # Q3 where a row has quartiles: this scenario has none of the operations.
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled, header_en$q1,
                  header_en$q2, header_en$q3,
-                 header_en$count_no, header_en$pooled, header_en$q1,
-                 header_en$q2, header_en$q3))
+                 header_en$count_no, header_en$pooled))
 
   # The declared fixed widths sum to 100: gt's LaTeX writer turns each width
   # into a fraction of \linewidth and never scales them up to table.width, so
@@ -108,23 +108,11 @@ test_that("the Reference surgery table renders the two measures, each over its
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)),
                c("50.0 (50.0–open)", dashed, "50.0 (33.3–open)", "—", "—"))
 
-  # The operations block prints bare: no interval columns reach its cells.
-  # This scenario shows no operations quartiles anywhere, so their cells
-  # stand em-dashed wherever the row itself is shown.
+  # The operations carry their intervals too, which never reach below the 1
+  # operation that every patient operated on had.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)),
-               c("1.1", "1.0", rep("—", 4), "1.1", rep("—", 2)))
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)),
-               rep("—", 9L))
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)),
-               rep("—", 9L))
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)),
-               rep("—", 9L))
-  ops_cells <- unlist(list(
-    body_cells(tbl, header_en$pooled, nth = 2L),
-    body_cells(tbl, header_en$q1, nth = 2L),
-    body_cells(tbl, header_en$q2, nth = 2L),
-    body_cells(tbl, header_en$q3, nth = 2L)))
-  expect_false(any(grepl("(", ops_cells, fixed = TRUE)))
+               c("1.1 (1.0–1.6)", "1.0 (1.0–2.2)", rep("—", 4),
+                 "1.1 (1.0–1.7)", rep("—", 2)))
 
   # The footnotes: each measure's formula pinned by its full text, so an operand
   # interpolated into the wrong formula would not pass; the definition and the
@@ -162,7 +150,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   # The notes under the measures' pooled figures: every zero group's share
   # prints without an interval, and its note says why. Of the three rows that
   # show an operations pooled figure at all, the neurosurgery row rests on
-  # nine procedures and takes the bare event wording.
+  # nine procedures and takes the event wording.
   share_notes <- cell_footnotes(tbl, "pooled")
   expect_setequal(names(share_notes), as.character(c(3:6, 8:9)))
   expect_identical(
@@ -172,7 +160,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   expect_identical(
     cell_footnotes(tbl, "pooled_operations"),
     c("2" = paste("The equivalent of fewer than 16 independent events;",
-                  "the rate is uncertain.")))
+                  "the rate is uncertain, as its confidence interval shows.")))
 })
 
 test_that("the Reference surgery table explains a share from five small departments", {
@@ -294,9 +282,12 @@ test_that("the operations clause names its own department count, not the share's
   expect_identical(overall(header_en$q1, 1L), "27.5 (0.0–50.0)")
   expect_identical(overall(header_en$q2, 1L), "50.0 (25.0–75.0)")
   expect_identical(overall(header_en$q3, 1L), "72.5 (50.0–open)")
-  expect_identical(overall(header_en$q1, 2L), "1.5")
-  expect_identical(overall(header_en$q2, 2L), "1.7")
-  expect_identical(overall(header_en$q3, 2L), "1.7")
+  # An open lower limit of the operations stands at their minimum, 1.
+  expect_identical(overall(header_en$pooled, 2L), "1.6 (1.4–1.9)")
+  expect_identical(overall(header_en$q1, 2L), "1.5 (1.0–1.7)")
+  expect_identical(overall(header_en$q2, 2L), "1.7 (1.5–1.8)")
+  expect_identical(overall(header_en$q3, 2L), "1.7 (1.6–open)")
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
 })
 
 test_that("the operations clause stays when cell withholding blanks the
@@ -348,11 +339,12 @@ test_that("the Reference surgery table drops the interval columns the
   expect_equal(shown_labels(none),
                c(header_en$count_no, header_en$pooled, header_en$q1,
                  header_en$q2, header_en$q3,
-                 header_en$count_no, header_en$pooled, header_en$q1,
-                 header_en$q2, header_en$q3))
-  # The share goes bare: the pooled interval leaves the cell.
+                 header_en$count_no, header_en$pooled))
+  # Both measures go bare: the pooled intervals leave their cells.
   expect_equal(unname(body_cells(none, header_en$pooled, nth = 1L)),
                c("33.3", "8.3", "0.0", "0.0", "0.0", "0.0", "25.0", "0.0", "0.0"))
+  expect_equal(unname(body_cells(none, header_en$pooled, nth = 2L)),
+               c("1.1", "1.0", rep("—", 4), "1.1", rep("—", 2)))
   bare <- unlist(list(
     body_cells(none, header_en$pooled, nth = 1L),
     body_cells(none, header_en$q1, nth = 1L)))
@@ -366,6 +358,25 @@ test_that("the Reference surgery table drops the interval columns the
   expect_identical(unique(unname(share_notes)),
                    "Its uncertainty cannot be estimated from the data.")
   expect_length(none$`_source_notes`, 1L)
+})
+
+test_that("each setting of the Reference Report prints its own intervals of the surgery table alone", {
+  pool <- surgery_engine_fixtures$reference$operations_quartiles
+  columns <- list(pooled = c("pooled", "pooled_operations"),
+                  quartiles = c("q1", "q2", "q3", "q1_operations",
+                                "q2_operations", "q3_operations"))
+  for (ci in names(columns)) {
+    tbl <- render_case("Reference-Report", ci, "reference_data", list(
+      surgery_rate_table = pool$surgery_rate_table,
+      table_contributors = surgery_contributors_entry(pool)),
+      label = "tbl-surgical-procedure-rates")
+    merged <- vapply(tbl$`_boxhead`$var[
+      tbl$`_boxhead`$type == "default"], function(column) {
+        any(grepl("(", gt::extract_cells(tbl, columns = column,
+                                         output = "html"), fixed = TRUE))
+      }, logical(1))
+    expect_setequal(names(merged)[merged], columns[[ci]])
+  }
 })
 
 test_that("the Reference surgery table prints the pooled contributors sentence
@@ -387,11 +398,10 @@ test_that("the Reference surgery table prints the pooled contributors sentence
   q_cells <- unlist(list(
     body_cells(tbl, header_en$q1, nth = 1L),
     body_cells(tbl, header_en$q2, nth = 1L),
-    body_cells(tbl, header_en$q3, nth = 1L),
-    body_cells(tbl, header_en$q1, nth = 2L),
-    body_cells(tbl, header_en$q2, nth = 2L),
-    body_cells(tbl, header_en$q3, nth = 2L)))
+    body_cells(tbl, header_en$q3, nth = 1L)))
   expect_true(all(q_cells == "—"))
+  # The share keeps its columns, the operations do not.
+  expect_identical(sum(shown_labels(tbl) == header_en$q1), 1L)
 })
 
 test_that("the Reference surgery table keeps its department count when cell withholding blanks the overall row", {

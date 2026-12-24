@@ -2,8 +2,9 @@
 # benchmark tables the generator stores in `reports/tests/fixtures/surgery-tables.rds`:
 # the department's own count and pooled figure of each measure under "Your
 # data", the reference's pooled figure and quartiles under "Reference data",
-# both under the measure's spanner, the share carrying its intervals while the
-# operations print bare, the sparse notes under each measure's own count, the
+# both under the measure's spanner, each figure with its interval, the
+# quartiles of the operations only where a row has one, the sparse notes under
+# each measure's own count, the
 # department-only join without any reference block, and the no-data note where
 # the dataset carries no slot. The outlier notes are pinned in their own tests
 # on the scenarios the generator designed for them: the share scenario carries
@@ -86,12 +87,12 @@ test_that("the Partner surgery table renders both measures with the reference
                  "Skin, soft tissue, perineal, and urogenital surgery"))
 
   # Per measure: the department's No. and Pooled under "Your data", the
-  # reference's Pooled and quartiles under "Reference data".
+  # reference's Pooled and quartiles under "Reference data". No row of this
+  # scenario has quartiles of the operations, so their columns are left out.
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled, header_en$pooled,
                  header_en$q1, header_en$q2, header_en$q3,
-                 header_en$count_no, header_en$pooled, header_en$pooled,
-                 header_en$q1, header_en$q2, header_en$q3))
+                 header_en$count_no, header_en$pooled, header_en$pooled))
   # The declared fixed widths must sum to 100: gt's LaTeX writer turns each
   # width into a fraction of \linewidth and never scales them up to
   # table.width, so an unused share becomes space between the columns and the
@@ -102,8 +103,7 @@ test_that("the Partner surgery table renders both measures with the reference
                c("count_share", "pooled", "pooled_ref", "q1", "q2", "q3"))
   expect_equal(sm[["Operations per patient operated on"]],
                c("count_operations", "pooled_operations",
-                 "pooled_ref_operations", "q1_ref_operations",
-                 "q2_ref_operations", "q3_ref_operations"))
+                 "pooled_ref_operations"))
   expect_equal(sm[["Your data"]], c("count_share", "pooled"))
   expect_equal(sm[["Reference data"]][1:4],
                c("pooled_ref", "q1", "q2", "q3"))
@@ -132,12 +132,10 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_equal(as.character(sp$vars[[own_ops]]),
                c("count_operations", "pooled_operations"))
   ref_ops <- sides[vapply(sides, function(i)
-    "q3_ref_operations" %in% as.character(sp$vars[[i]]), logical(1))]
+    "pooled_ref_operations" %in% as.character(sp$vars[[i]]), logical(1))]
   expect_length(ref_ops, 1L)
   expect_equal(lab[ref_ops], "Reference data")
-  expect_equal(as.character(sp$vars[[ref_ops]]),
-               c("pooled_ref_operations", "q1_ref_operations",
-                 "q2_ref_operations", "q3_ref_operations"))
+  expect_equal(as.character(sp$vars[[ref_ops]]), "pooled_ref_operations")
 
   # Each measure's "No." is its own Counted: the patients operated on, then the
   # procedures. The department has two patients operated and three procedures,
@@ -147,12 +145,10 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
                c("3", "2", "0", "0", "0", "0", "1", "0", "0"))
 
-  # The department's share carries its interval; the reference's pooled share
-  # carries its own where it stands. The share quartiles are pinned per
-  # column; the operations print bare throughout, own and reference alike,
-  # and their quartiles stand em-dashed on every row, since this scenario
-  # shows no operations quartiles anywhere. The open sides of the first and
-  # third quartiles' intervals print as the share's minimum and as open.
+  # The department's figures carry their intervals, and the reference's pooled
+  # ones theirs where they stand. The share quartiles are pinned per column.
+  # The open sides of the first and third quartiles' intervals print as the
+  # share's minimum and as open.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
                "33.3 (4.3–77.7)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
@@ -163,19 +159,14 @@ test_that("the Partner surgery table renders both measures with the reference
                "25.0 (0.0–50.0)")
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]),
                "50.0 (50.0–open)")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "1.5")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "1.1")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[2]), "1.0")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[7]), "1.1")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)), rep("—", 9L))
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)), rep("—", 9L))
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)), rep("—", 9L))
-  bare <- unlist(list(
-    body_cells(tbl, header_en$pooled, nth = 3L),
-    body_cells(tbl, header_en$pooled, nth = 4L),
-    body_cells(tbl, header_en$q1, nth = 2L),
-    body_cells(tbl, header_en$q3, nth = 2L)))
-  expect_false(any(grepl("(", bare, fixed = TRUE)))
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]),
+               "1.5 (1.0–80.6)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]),
+               "1.1 (1.0–1.6)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[2]),
+               "1.0 (1.0–2.2)")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[7]),
+               "1.1 (1.0–1.7)")
 
   # A zero share splices nothing the reference does not have: the department's
   # zero row carries its own interval, while the reference's zero pooled figure
@@ -196,8 +187,8 @@ test_that("the Partner surgery table renders both measures with the reference
   # events, so it stands on its own sentence, naming the threshold and the
   # unit and pointing at the interval it prints; it covers all nine rows,
   # since the six-patient denominator flags every share the table prints. The
-  # operations' note keeps the event wording, bare of the interval sentence,
-  # on the three rows that print a figure of their own.
+  # operations' note keeps the event wording, on the three rows that print a
+  # figure of their own.
   share_sparse <- cell_footnotes(tbl, "count_share")
   ops_sparse <- cell_footnotes(tbl, "count_operations")
   expect_setequal(names(share_sparse), as.character(1:9))
@@ -206,12 +197,19 @@ test_that("the Partner surgery table renders both measures with the reference
     "denominator; the share is uncertain, as its confidence interval ",
     "shows.")))
   expect_setequal(names(ops_sparse), c("1", "2", "7"))
-  expect_true(all(ops_sparse ==
-    "The equivalent of fewer than 16 independent events; the rate is uncertain."))
+  sparse_events <- paste(
+    "The equivalent of fewer than 16 independent events; the rate is",
+    "uncertain, as its confidence interval shows.")
+  expect_true(all(ops_sparse == sparse_events))
+  # Its two patients operated on are too few for an interval of certain width.
+  expect_setequal(names(cell_footnotes(tbl, "pooled_operations")),
+                  c("1", "2", "7"))
+  expect_match(cell_footnotes(tbl, "pooled_operations"),
+               "Fewer than 9 infants", fixed = TRUE)
   # The reference's figures take the notes of their own flags at the figure:
   # its neurosurgery operations rest on nine procedures.
-  expect_identical(cell_footnotes(tbl, "pooled_ref_operations"), c(
-    "2" = "The equivalent of fewer than 16 independent events; the rate is uncertain."))
+  expect_identical(cell_footnotes(tbl, "pooled_ref_operations"),
+                   c("2" = sparse_events))
 
   # The footnotes, each pinned by enough of its text to tell it from its
   # sibling: the two "No." definitions, the two department rate notes, the two
@@ -301,6 +299,33 @@ test_that("the Partner surgery table notes each side's share by its stored flags
   expect_length(noted(tbl, "q1", hernia), 0L)
 })
 
+test_that("each setting of the Partner Report prints its own intervals of the surgery table alone", {
+  table <- surgery_engine_fixtures$benchmark$with_operations_outliers$surgery_rate_table
+  table$q1_zero_note_share_ref[1] <- TRUE
+  columns <- list(rate = c("pooled", "pooled_operations"),
+                  pooled = c("pooled_ref", "pooled_ref_operations"),
+                  quartiles = c("q1", "q2", "q3", "q1_ref_operations",
+                                "q2_ref_operations", "q3_ref_operations"))
+  sparse <- "as its confidence interval shows"
+  for (ci in names(columns)) {
+    tbl <- render_partner_case(ci, table)$tbl
+    merged <- vapply(tbl$`_boxhead`$var[
+      tbl$`_boxhead`$type == "default"], function(column) {
+        any(grepl("(", gt::extract_cells(tbl, columns = column,
+                                         output = "html"), fixed = TRUE))
+      }, logical(1))
+    expect_setequal(names(merged)[merged], columns[[ci]])
+    # A note speaks of the interval of the figure it stands for, and the note
+    # on a quartile of zeros explains that quartile's.
+    expect_true(length(cell_footnotes(tbl, "count_operations")) > 0L)
+    expect_identical(
+      any(grepl(sparse, cell_footnotes(tbl, "count_operations"),
+                fixed = TRUE)), ci == "rate", info = ci)
+    expect_identical(length(cell_footnotes(tbl, "q1")) > 0L,
+                     ci == "quartiles", info = ci)
+  }
+})
+
 test_that("the Partner surgery table drops the intervals the configuration
            leaves out", {
   case <- render_partner_case("none",
@@ -309,11 +334,12 @@ test_that("the Partner surgery table drops the intervals the configuration
   expect_equal(shown_labels(tbl),
                c(header_en$count_no, header_en$pooled, header_en$pooled,
                  header_en$q1, header_en$q2, header_en$q3,
-                 header_en$count_no, header_en$pooled, header_en$pooled,
-                 header_en$q1, header_en$q2, header_en$q3))
+                 header_en$count_no, header_en$pooled, header_en$pooled))
   bare <- unlist(list(
     body_cells(tbl, header_en$pooled, nth = 1L),
     body_cells(tbl, header_en$pooled, nth = 2L),
+    body_cells(tbl, header_en$pooled, nth = 3L),
+    body_cells(tbl, header_en$pooled, nth = 4L),
     body_cells(tbl, header_en$q1, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "33.3")
@@ -425,7 +451,8 @@ test_that("the Partner surgery table renders the department-only join without
   expect_equal(sm[["Patients operated on (%)"]], c("count_share", "pooled"))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
                "33.3 (4.3–77.7)")
-  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]), "1.5")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
+               "1.5 (1.0–80.6)")
   expect_length(case$outlier_texts, 0L)
   expect_identical(case$check, FALSE)
   # No reference block, and no contributors entry in the benchmark: no note.
@@ -779,22 +806,31 @@ test_that("the operations outlier notes carry their own departing groups and
     fixed = TRUE)
   expect_false(any(grepl("Overall", case$outlier_texts, fixed = TRUE)))
 
-  # The reference's operations quartiles stand bare where this scenario shows
-  # them; the operations measure prints no intervals. The cardiac row pins
-  # three distinct quartile points — an exchange of the quartile columns
-  # breaks one of the three — and the abdominal wall row, uniform across the
-  # reference departments, stands 3.0 on all three.
+  # This scenario has quartiles of the reference's operations, and the table
+  # its columns for them. The cardiac row pins three distinct quartile points
+  # with their intervals — an exchange of the quartile columns breaks one of
+  # the three — and the abdominal wall row, uniform across the reference
+  # departments, stands 3.0 on all three. An open lower limit prints as the 1
+  # operation that every patient operated on had.
   tbl <- case$tbl
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "2.4")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[3]), "3.0")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[3]), "3.6")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.6")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[6]), "3.0")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[6]), "3.0")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[6]), "3.0")
-  ops_quartiles <- unlist(list(
-    body_cells(tbl, header_en$q1, nth = 2L),
-    body_cells(tbl, header_en$q2, nth = 2L),
-    body_cells(tbl, header_en$q3, nth = 2L)))
-  expect_false(any(grepl("(", ops_quartiles, fixed = TRUE)))
+  expect_equal(shown_labels(tbl),
+               rep(c(header_en$count_no, header_en$pooled, header_en$pooled,
+                     header_en$q1, header_en$q2, header_en$q3), 2L))
+  quartiles <- function(tbl, row) {
+    vapply(header_en[c("q1", "q2", "q3")], function(header) {
+      body_cells(tbl, header, nth = 2L)[[row]]
+    }, character(1), USE.NAMES = FALSE)
+  }
+  expect_equal(quartiles(tbl, 3L),
+               c("2.4 (1.0–2.8)", "3.0 (2.4–3.6)", "3.6 (3.2–open)"))
+  expect_equal(quartiles(tbl, 6L),
+               c("3.0 (1.0–3.0)", "3.0 (3.0–3.0)", "3.0 (3.0–open)"))
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
+
+  # The setting that prints no interval of the quartiles keeps their columns.
+  tbl <- render_partner_case(
+    "rate",
+    surgery_engine_fixtures$benchmark$with_operations_outliers$surgery_rate_table)$tbl
+  expect_equal(quartiles(tbl, 3L), c("2.4", "3.0", "3.6"))
+  expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
 })
