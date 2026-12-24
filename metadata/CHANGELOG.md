@@ -13,6 +13,65 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- The packages carry the translations of the languages that `package-languages.yml` lists, and of no other. A listed
+  language brings the texts of the forms too, which no earlier package translated, beside the names of the antimicrobial
+  substances and the infectious agents, and in a release all of these are translated. The names of a part of the options,
+  which `0.4.0-alpha` carried in German and in Spanish, go in once their language is listed.
+- The list gives each language the DHIS2 locale under which its translations are written, since DHIS2 up to 2.41 can
+  offer a language that it does not bring along only with a country. Ukrainian is `uk_UA`; an administrator adds that
+  locale once on an instance, in the Maintenance app.
+- The descriptions of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` and `NEOIPC_SURGERY_INFECTION_SIGNS`, which the forms show
+  as help text, say what to leave out of these free-text fields, as the Core Protocol's definitions do: anything that
+  could identify the patient or another person, such as a name, a date, a bed or a room, or a hospital record number.
+  The procedure description takes the name or description of the procedure only, and the signs of infection are entered
+  on their own, not as the passage of the operation note they come from.
+- The forms state which rule attributes a secondary BSI to a pneumonia, NEC, or SSI: an infectious agent was identified
+  from a blood specimen collected from 3 days before to 13 days after the infection date of the primary infection, and
+  matches one identified at the primary site where one was. Where none was, as always for NEC, whose form records none,
+  the finding from the blood meets one of the definitions of a laboratory-confirmed bloodstream infection instead. The
+  help texts gave the window alone, counted it from the first symptoms, and admitted any secondary sepsis. The sections
+  of the pneumonia and NEC forms are named "Secondary bloodstream infection (BSI)", as the SSI form's is, without
+  "/Sepsis", and the help texts of the infectious agents name the blood specimen of the secondary BSI.
+- The help texts on device association and secondary BSI count from the infection date, the label the forms give that
+  day. Each form explains it once, as the protocol defines it for that infection, where the explanations differed: the
+  day of the first symptoms or, without symptoms, the day the specimen of the first positive test was collected, and for
+  NEC and SSI the day of the imaging, operation, or pathological examination that showed the infection.
+- The help text on the device association of a pneumonia counts invasive and non-invasive ventilation separately and
+  records the pneumonia as INV-associated where it meets the criteria for both, where it asked for that whenever the two
+  were used intermittently.
+- The field `NEOIPC_BSI_AB_TREATMENT` asks for systemic antibiotic therapy, in its label and its help text, as was
+  always meant, where it said intravenous: a course by any systemic route counts, a topical one does not.
+- The help text on beginning or increase in respiratory support says what counts as one, as the protocol's note does.
+- The messages on an unmet definition of clinical sepsis and of LCBSI caused by common commensals can be translated in
+  full: the sentence stood in the rule's expression, which DHIS2 does not translate, and the expression now adds only
+  the number of findings. The messages on clinical sepsis and on a common commensal recovered once now also name the
+  antibiotic treatment, which the rules check, and those that count the features say that all laboratory findings
+  together count as 1. No rule's condition changes.
+
+### Fixed
+
+- The message on an admission date that differs from the enrolment's shows the admission date recorded with the
+  enrolment, with which the rule compares it, where it showed the enrolment date.
+- The help text on respiratory support asks for at least 2 days of stability or improvement, as the protocol does, where
+  it asked for stability alone.
+- The help text on an infection present at the time of surgery loses a doubled "seen" and a capital in mid-sentence.
+- The description of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` reads "as it is typically called", where it doubled "it".
+- "e.g." takes a comma, where it had a semicolon, in the descriptions of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION`,
+  `NEOIPC_SURGERY_IMPLANT`, and the section `NEOIPC_NEC_STG_SECT_SEC_BSI`, which also reads "its complications", where
+  it had "it's".
+- The descriptions of `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE`, `NEOIPC_SURGERY_SIDE_PROCEDURE_CODE_1`, and
+  `NEOIPC_SURGERY_SIDE_PROCEDURE_CODE_2` read "the one causing the highest risk", where they had "the on"; that of
+  `NEOIPC_SURGERY_REVISION_PROCEDURE` reads "follow-up", where it had "follwo-up"; and that of
+  `NEOIPC_SURGERY_EMERGENCY_PROCEDURE` ends its "No" answer with a full stop before "Unknown".
+- Two messages that the forms show are spelled correctly: the one on the day of life of an admission after the day of
+  birth ("happened"), and the one on an unmet pneumonia definition, which doubled "the".
+- Misspellings are corrected in the descriptions of the nine `NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS` to `_09_DAYS`
+  ("antibiotic"), `NEOIPC_SURVEILLANCE_END_AB_DAYS` ("means"), `NEOIPC_HAP_INCREASED_RESPIRATORY_SECRETION`
+  ("endotracheal"), `NEOIPC_HAP_DEVICE_ASSOCIATION` ("Ventilation", and a doubled "is"), the program stage
+  `NEOIPC_STG_BSI` ("primary bloodstream infection"), and the program rule `NEOIPC_ADM_DOL_VAL_150_PLUS` ("or more").
+
 ## [0.4.0-alpha] - 2026-12-20
 
 ### Changed

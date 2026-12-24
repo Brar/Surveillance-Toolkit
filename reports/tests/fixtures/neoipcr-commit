@@ -1,6 +1,7 @@
 # The neoipcr commit the reports-test step of .github/workflows/build.yml
 # installs and that the antibiotic, days-of-therapy and withheld fixture
-# generators under reports/tests/tools/ require the checkout at. A fixture
+# generators under reports/tests/tools/, and the stored-dataset generator
+# beside this file, require the checkout at. A fixture
 # family's own header names the neoipcr version its stored bytes were built at
 # — the earlier-shape families a tag, the days-of-therapy and withheld families
 # this file's commit, and the surgery family the commit named in

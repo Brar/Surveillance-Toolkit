@@ -274,6 +274,8 @@ test_that("the infectious-agent resistance table carries the reference's contrib
 # rows enter alike and name their shared count, the mean days' rows differ
 # and name every row that carries a count, at nought included, so the blank
 # quartiles print their reason. A row whose count is missing stands no name.
+# The fixture's five departments leave quartile limits open, whose note stands
+# before the statement.
 test_that("the exposed-patients table gives its contributors one clause per measure", {
   notes_of <- function(gt_tbl)
     paste(unlist(gt_tbl$`_source_notes`), collapse = "\n")
@@ -281,6 +283,8 @@ test_that("the exposed-patients table gives its contributors one clause per meas
     install_render_setup("Reference-Report", "all")
     cS <- sR$contributors
     pe <- sR$`tbl-patients-exposed`
+    open_note <- interpolate_translation(
+      sR$interval_open_note, open = sR$interval_open)
     expected <- as.character(interpolate_translation(
       cS$pooledPatientsQuartilesMeasures,
       departments = "18", patients = "311",
@@ -296,7 +300,7 @@ test_that("the exposed-patients table gives its contributors one clause per meas
           inclusion_rule = interpolate_translation(
             cS$inclusionCount, units = cS$unitsExposedPatients),
           counts = paste(paste0(
-            c(sR$cvc, sR$pvc, sR$inv, sR$niv,
+            c(sR$cvc_sc, sR$pvc_sc, sR$inv_sc, sR$niv_sc,
               sR$`tbl-risk-density-rates`$any_antibiotic,
               sR$human_milk_sc, sR$probiotics_sc, sR$kangaroo_care_sc),
             " ", c(1, 0, 0, 0, 0, 5, 0, 0)),
@@ -309,7 +313,7 @@ test_that("the exposed-patients table gives its contributors one clause per meas
       patients_exposed_table = fixture_patients_exposed_reference_only(),
       table_contributors = contrib),
       label = "tbl-patients-exposed")
-    expect_identical(notes_of(gt_tbl), expected)
+    expect_identical(notes_of(gt_tbl), paste0(open_note, "\n", expected))
   })())
 })
 
@@ -323,6 +327,8 @@ test_that("the Partner exposed-patients table carries the reference's contributo
     install_render_setup("Partner-Report", "all")
     cS <- sR$contributors
     pe <- sR$`tbl-patients-exposed`
+    open_note <- interpolate_translation(
+      sR$interval_open_note, open = sR$interval_open)
     expected <- as.character(interpolate_translation(
       cS$pooledPatientsQuartilesMeasures,
       departments = "18", patients = "311",
@@ -338,7 +344,7 @@ test_that("the Partner exposed-patients table carries the reference's contributo
           inclusion_rule = interpolate_translation(
             cS$inclusionCount, units = cS$unitsExposedPatients),
           counts = paste(paste0(
-            c(sR$cvc, sR$pvc, sR$inv, sR$niv,
+            c(sR$cvc_sc, sR$pvc_sc, sR$inv_sc, sR$niv_sc,
               sR$`tbl-risk-density-rates`$any_antibiotic,
               sR$human_milk_sc, sR$probiotics_sc, sR$kangaroo_care_sc),
             " ", c(1, 0, 0, 0, 0, 5, 0, 0)),
@@ -351,7 +357,7 @@ test_that("the Partner exposed-patients table carries the reference's contributo
         abr = NA_character_, row = NA_character_,
         n_departments = 18L, n_patients = 311L, stringsAsFactors = FALSE))),
       label = "tbl-patients-exposed")
-    expect_identical(notes_of(tbl), expected)
+    expect_identical(notes_of(tbl), paste0(open_note, "\n", expected))
   })())
   # A benchmark saved without contributors prints none.
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
@@ -678,6 +684,75 @@ test_that("the Partner measure tables read their clauses from the joined counts"
           quartile_departments = "0",
           inclusion_rule = interpolate_translation(
             cS$inclusionDays, units = cS$unitsDaysOfTherapy))),
+        collapse = "; "))))
+  })())
+})
+
+# The calc pool's antibiotic rows enter on the same number of departments
+# under both measures — nought everywhere — so its note's two clauses
+# carry equal counts there and cannot show which column worded which. The
+# two tests below give each measure its own count on the column that
+# stores it: the days of therapy on the table's quartile-department
+# column, the patients receiving a substance on that column's share
+# counterpart. The note must then name each clause's own number; a clause
+# worded from the other measure's column names the wrong one, and a clause
+# whose column is absent drops out of the note.
+test_that("the antibiotic note names each measure's own department count", {
+  last_note <- function(gt_tbl) {
+    notes <- unlist(gt_tbl$`_source_notes`)
+    notes[length(notes)]
+  }
+  local((function() {
+    install_render_setup("Reference-Report", "all")
+    cS <- sR$contributors
+    rd <- fixture_calc_reference_dataset()
+    rd$antibiotic_utilization_table$quartile_departments <- 3L
+    rd$antibiotic_utilization_table$quartile_departments_share <- 5L
+    gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
+                          label = "tbl-antibiotic-utilization")
+    expect_identical(last_note(gt_tbl), as.character(interpolate_translation(
+      cS$pooledPatientsQuartilesMeasures, departments = "2", patients = "3",
+      clauses = paste(c(
+        interpolate_translation(
+          cS$clauseShared, quartile_departments = "3",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionDays, units = cS$unitsPatientDays)),
+        interpolate_translation(
+          cS$measureShared, measure = cS$measureReceiving,
+          quartile_departments = "5",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionCount, units = cS$unitsPatientsGivenAntibiotic))),
+        collapse = "; "))))
+  })())
+})
+
+test_that("the Partner antibiotic note names each measure's own joined count", {
+  last_note <- function(gt_tbl) {
+    notes <- unlist(gt_tbl$`_source_notes`)
+    notes[length(notes)]
+  }
+  local((function() {
+    install_render_setup("Partner-Report", "all")
+    cS <- sR$contributors
+    bench <- fixture_calc_benchmark_dataset()
+    bench$table_contributors <- list(
+      ref = fixture_calc_reference_dataset()$table_contributors)
+    bench$antibiotic_utilization_table$quartile_departments_ref <- 3L
+    bench$antibiotic_utilization_table$quartile_departments_share_ref <- 5L
+    gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
+                          label = "tbl-antibiotic-utilization")
+    expect_identical(last_note(gt_tbl), as.character(interpolate_translation(
+      cS$pooledPatientsQuartilesMeasures, departments = "2", patients = "3",
+      clauses = paste(c(
+        interpolate_translation(
+          cS$clauseShared, quartile_departments = "3",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionDays, units = cS$unitsPatientDays)),
+        interpolate_translation(
+          cS$measureShared, measure = cS$measureReceiving,
+          quartile_departments = "5",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionCount, units = cS$unitsPatientsGivenAntibiotic))),
         collapse = "; "))))
   })())
 })

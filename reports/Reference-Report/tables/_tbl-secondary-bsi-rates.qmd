@@ -16,6 +16,8 @@ include_localised("_methods-secondary-bsi.Rmd")
 ```
 
 ```{r}
+#| eval: !expr 'params$includeSecondaryBsiRateTable'
+
 # The engine stores the share of each type's infections that were followed up
 # for a secondary BSI beside the rate, with the departments' quartiles of
 # their shares; a table from before it stores none. The table prints the
@@ -25,6 +27,8 @@ include_localised("_methods-secondary-bsi.Rmd")
 # column would no longer lay out; see the marker of the same scope in
 # `_setup.qmd`.
 tbl_data <- reference_data$secondary_bsi_rate_table
+if (is.null(tbl_data))
+  abort_table_not_stored(reference_data, "secondary_bsi_rate_table")
 sec_followup <- "followup_pooled" %in% names(tbl_data)
 
 tbl <- tbl_data |>
@@ -73,6 +77,7 @@ data_scale <- if (followup_w > 0)
 
 ```{r}
 #| label: tbl-secondary-bsi-rates
+#| eval: !expr 'params$includeSecondaryBsiRateTable'
 #| tbl-cap: !expr 'sR$headings$secondary_bsi'
 #| tbl-cap-location: top
 
@@ -197,18 +202,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-secondary-bsi-rates`$rate_name,
-        "} = \\frac{\\text{",
-        sR$`tbl-secondary-bsi-rates`$rate_numerator,
-        "}}{\\text{",
-        sR$`tbl-secondary-bsi-rates`$rate_denominator,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-secondary-bsi-rates`$rate_name,
+      numerator = sR$`tbl-secondary-bsi-rates`$rate_numerator,
+      denominator = sR$`tbl-secondary-bsi-rates`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "secondary_bsi_rate"),
     placement = "right"
   ) |>
@@ -361,7 +359,8 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 gt_tbl
 ```

@@ -73,6 +73,13 @@ InModuleScope 'NeoIPC-Tools' {
             $h | Should -Match '(?m)^"Plural-Forms: nplurals=2; plural=n > 1;\\n"$'
             $h | Should -Not -Match 'POT-Creation-Date'
         }
+        It 'renders a language whose plural rule has three forms' {
+            $h = Write-NeoIPCPoHeader -Product 'NeoIPC Surveillance Reports' -License 'MIT' -Locale 'uk'
+            $h | Should -Match '(?m)^# Ukrainian translations for the NeoIPC Surveillance Reports$'
+            $h | Should -Match '(?m)^"Language: uk\\n"$'
+            $rule = 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);'
+            $h | Should -Match ('(?m)^"Plural-Forms: {0}\\n"$' -f [regex]::Escape($rule))
+        }
         It 'omits every field that cannot stay true' {
             # Each was correct when written and silently wrong afterwards; see Private/PoHeader.ps1.
             $h = Write-NeoIPCPoHeader -Product 'P' -License 'L' -Locale 'de'
