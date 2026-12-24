@@ -106,6 +106,17 @@ audit_pin_coverage_cases <- function() {
     list(label = "NA key refuses the text NA",
          index = na_key, table = "n_infections", part = "total",
          keys = c(inf_type = "NA")),
+    list(label = "a removal without a key answers any row's figure",
+         index = audit_fx_mark("n_infections", "row_removed"),
+         table = "n_infections", part = "total", keys = c(inf_type = "bsi")),
+    list(label = "a removed row answers every figure of its row",
+         index = audit_fx_mark("n_infections", "row_removed",
+                               c(inf_type = "bsi")),
+         table = "n_infections", part = "q1", keys = c(inf_type = "bsi")),
+    list(label = "a removed row answers no other row",
+         index = audit_fx_mark("n_infections", "row_removed",
+                               c(inf_type = "bsi")),
+         table = "n_infections", part = "", keys = c(inf_type = "si")),
     list(label = "another slot is answered by nothing",
          index = part_mark, table = "n_patients", part = "",
          keys = character()),
@@ -128,6 +139,7 @@ test_that("the engine carries the declarations the audit's pins restate", {
     n_infections = "inf_type",
     usage_density_rate_table = "factor",
     surgery_rate_table = "pro_cat",
+    ssi_rate_table = c("row_kind", "level", "parent_group"),
     incidence_density_rate_table = "inf",
     infectious_agent_detection_rate_per_inf_type_table = "inf",
     dev_ass_incidence_density_rate_table = "dev",
@@ -142,7 +154,11 @@ test_that("the engine carries the declarations the audit's pins restate", {
     infectious_agent_resistance_rate_ontology_table =
       c("abr", "node_id", "group"),
     patients_exposed_table = c("factor", "measure"),
-    resistance_test_rate_table = c("cond", "abr")))
+    resistance_test_rate_table = c("cond", "abr"),
+    table_contributors = c("table", "abr", "row")))
+  expect_identical(
+    audit_removed_row_part,
+    utils::getFromNamespace(".withheld_removed_row_part", "neoipcr"))
   expect_identical(sort(declarations$layout_columns), sort(c(
     "abr", "level", "rank", "node_id", "parent_id", "group", "row_id",
     "aware", "atc5_group", "row_type", "display_name")))
@@ -250,6 +266,18 @@ test_that("the audit's blankable rule blanks what the engine's blanks", {
             slot, "total", engine_slot_keys$n_infections,
            audit_engine_declarations()$layout_columns),
          engine = engine_blankable(slot, "total", "", "n_infections")),
+    list(what = "part naming a flag", slot = slot, part = "flag",
+         piece = NA_character_, table = "n_infections",
+         audit = audit_blankable_columns(
+           slot, "flag", engine_slot_keys$n_infections,
+           audit_engine_declarations()$layout_columns),
+         engine = engine_blankable(slot, "flag", "", "n_infections")),
+    list(what = "part naming a text", slot = slot, part = "note",
+         piece = NA_character_, table = "n_infections",
+         audit = audit_blankable_columns(
+           slot, "note", engine_slot_keys$n_infections,
+           audit_engine_declarations()$layout_columns),
+         engine = engine_blankable(slot, "note", "", "n_infections")),
     list(what = "part naming a key column", slot = slot, part = "inf_type",
          piece = NA_character_, table = "n_infections",
           audit = audit_blankable_columns(

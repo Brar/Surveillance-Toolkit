@@ -55,11 +55,9 @@
 # withheld class's bin wherever no infant of the rest falls in that bin, and
 # a withheld bin outside that condition leaves the identity refuted, not
 # wrong. No identity of this kind is declared below: densities are not
-# additive, and the engine's reference figures are decided to print a
-# density curve, not counts per bin. The commit
-# `reports/tests/fixtures/neoipcr-commit` currently names predates that
-# removal, so the datasets it builds still carry the per-bin frequency
-# piece, and a rehearsal of such a dataset can declare this kind.
+# additive, and a reference dataset stores a density curve, not counts per
+# bin. A dataset whose reference figures still hold the per-bin frequency
+# piece can declare this kind.
 #
 # Kind 3, the class's count from the overall edition's bars: the overall
 # edition's figure of one variable sums every infant by that variable, so

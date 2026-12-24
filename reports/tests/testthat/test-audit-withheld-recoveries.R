@@ -559,14 +559,180 @@ test_that("the empty index reads as the engine's empty typed index, at both read
   expect_identical(audit_index_cells(wrong_names_empty), list())
 })
 
+# A pair as neoipcr calculates it, from the reference of the withheld bases:
+# `calculate_unwithheld_reference_data()` leaves out what an edition of a
+# birth-weight class or gestational-age range withholds, and keeps the
+# minimum cell of the surgical site infection rate with all that the engine
+# withholds beside it (API-DESIGN.md §13.10.4). So the twin withholds the
+# overall rate here, and the published dataset one incidence row more.
+audit_fx_control_pair <- function() {
+  twin <- neoipcr::withhold_cells(
+    withheld_base()$ref, "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA))
+  published <- neoipcr::withhold_cells(
+    twin, "incidence_density_rate_table", keys = c(inf = "nec"))
+  twin$metadata$edition_withholding <- "unwithheld"
+  audit_fx_edition("overall", published, twin, published$withheld)
+}
+
+audit_fx_run_engine <- function(editions, identities = list()) {
+  do.call(audit_recoveries,
+          c(list(editions, identities), audit_engine_declarations()))
+}
+
+test_that("a figure the twin withholds too is reported as not checked, never as not given back", {
+  edition <- audit_fx_control_pair()
+  expect_length(audit_twin_mismatches(edition$published, edition$twin), 0L)
+  findings <- audit_fx_run_engine(list(overall = edition))
+  # The incidence row is withheld in the published dataset alone, so the twin
+  # holds its true values.
+  own <- findings[findings$table == "incidence_density_rate_table", ]
+  expect_identical(own$true_value[own$measure == "n"],
+                   as.numeric(withheld_base()$ref$incidence_density_rate_table$n[
+                     withheld_base()$ref$incidence_density_rate_table$inf ==
+                       "nec"]))
+  expect_false("not-checked" %in% own$status)
+  # Every cell the twin's index names is one whose true value the audit does
+  # not have, each of them reported.
+  shared <- findings[
+    findings$cell %in% unique(edition$twin$withheld$cell), ]
+  expect_setequal(shared$cell, unique(edition$twin$withheld$cell))
+  expect_identical(unique(shared$status), "not-checked")
+  expect_true(all(is.na(shared$true_value)))
+})
+
+test_that("a table the engine takes whole is reported, and an identity may name its rows", {
+  edition <- audit_fx_control_pair()
+  target <- list(edition = "overall", table = "resistance_test_rate_table",
+                 part = "n", keys = c(cond = "routine", abr = "mrsa"))
+  identity <- list(
+    name = "removed-row", target = target,
+    total = list(edition = "overall", table = "incidence_density_rate_table",
+                 part = "n", keys = c(inf = "hap")),
+    components = list())
+  expect_no_error(do.call(
+    audit_check_identity_targets,
+    c(list(list(overall = edition), list(identity)),
+      audit_engine_declarations())))
+  findings <- audit_fx_run_engine(list(overall = edition))
+  removed <- findings[findings$part == "row_removed", ]
+  expect_setequal(
+    removed$table,
+    c("abr_infection_rate_table", "abr_infection_rate_ontology_table",
+      "infectious_agent_resistance_rate_table",
+      "infectious_agent_resistance_rate_ontology_table",
+      "resistance_test_rate_table"))
+  expect_identical(unique(removed$status), "not-checked")
+})
+
+test_that("arithmetic that reaches a figure the twin withholds too is named beside it", {
+  # The audit cannot weigh the value, but a reader can compute it, which is
+  # what the principal investigator has to know.
+  edition <- audit_fx_control_pair()
+  reference <- withheld_base()$ref$incidence_density_rate_table
+  identity <- list(
+    name = "ssi-from-printed-counts",
+    target = list(edition = "overall", table = "ssi_rate_table",
+                  part = "n_ssi",
+                  keys = c(row_kind = "overall", level = NA_character_,
+                           parent_group = NA_character_)),
+    total = list(edition = "overall", table = "incidence_density_rate_table",
+                 part = "n", keys = c(inf = "hap")),
+    components = list())
+  findings <- audit_fx_run_engine(list(overall = edition), list(identity))
+  hit <- findings[findings$table == "ssi_rate_table" &
+                    findings$measure %in% "n_ssi" &
+                    grepl("row_kind=overall", findings$row, fixed = TRUE), ]
+  expect_identical(hit$status, "not-checked")
+  expect_identical(hit$identity, "ssi-from-printed-counts")
+  expect_identical(hit$candidate, as.numeric(reference$n[reference$inf == "hap"]))
+  expect_match(hit$given_by, "incidence_density_rate_table$n", fixed = TRUE)
+})
+
+test_that("a removal without a key leaves the rows that stand printed and audited", {
+  # neoipcr records under no key that rows left a table which keeps others.
+  # The counts of the rows that stay are printed, so a reader subtracts them,
+  # and one of them that stands blank without a mark is as withheld as any.
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  twin <- withheld_base()$ref[c(slot, "incidence_density_rate_table")]
+  published <- twin
+  agents <- published[[slot]]
+  agents$n_hap[[2]] <- NA
+  published[[slot]] <- agents
+  published$withheld <- audit_fx_index(
+    audit_fx_mark(slot, "row_removed"),
+    audit_fx_mark("incidence_density_rate_table", "n", c(inf = "nec")))
+  incidence <- published$incidence_density_rate_table
+  incidence$n[incidence$inf == "nec"] <- NA
+  published$incidence_density_rate_table <- incidence
+  row_keys <- function(i) c(node_id = as.character(agents$node_id[[i]]),
+                            group = as.character(agents$group[[i]]))
+  identity <- list(
+    name = "over-a-standing-row",
+    target = list(edition = "overall", part = "n", keys = c(inf = "nec"),
+                  table = "incidence_density_rate_table"),
+    total = list(edition = "overall", table = slot, part = "n_hap",
+                 keys = row_keys(1L)),
+    components = list())
+  findings <- audit_fx_run_engine(
+    list(overall = audit_fx_edition("overall", published, twin,
+                                    published$withheld)),
+    list(identity))
+  expect_identical(
+    findings$candidate[findings$table == "incidence_density_rate_table"],
+    as.numeric(agents$n_hap[[1]]))
+  blank <- findings[findings$cell == 0L, ]
+  expect_identical(blank$measure, "n_hap")
+  expect_identical(blank$true_value, as.numeric(twin[[slot]]$n_hap[[2]]))
+})
+
+test_that("a figure the published dataset blanks without a mark of its own is audited", {
+  # The engine blanks a withheld row's numbers of departments and patients in
+  # the contributors' slot with the row, and its index names the row alone.
+  edition <- audit_fx_control_pair()
+  contributors <- edition$twin$table_contributors
+  row <- which(contributors$table == "incidence_density_rate_table" &
+                 contributors$row %in% "nec")
+  expect_length(row, 1L)
+  expect_true(is.na(edition$published$table_contributors$n_patients[row]))
+  findings <- audit_fx_run_engine(list(overall = edition))
+  beside <- findings[findings$cell == 0L, ]
+  expect_setequal(beside$measure, c("n_departments", "n_patients"))
+  expect_identical(unique(beside$table), "table_contributors")
+  expect_identical(
+    beside$true_value[beside$measure == "n_patients"],
+    as.numeric(contributors$n_patients[row]))
+  expect_match(beside$coordinate, "row=nec", fixed = TRUE)
+})
+
+test_that("a twin that withholds what its published dataset prints is refused", {
+  edition <- audit_fx_control_pair()
+  # The engine marks no cell of a stamped dataset, so the stamp follows.
+  twin <- edition$twin
+  twin$metadata$edition_withholding <- NULL
+  twin <- neoipcr::withhold_cells(
+    twin, "usage_density_rate_table", keys = c(factor = "cvc"))
+  twin$metadata$edition_withholding <- "unwithheld"
+  mismatches <- audit_twin_mismatches(edition$published, twin)
+  expect_match(mismatches, "usage_density_rate_table", fixed = TRUE)
+  # The engine's stamp tells the unwithheld calculation from a published
+  # dataset: a published file standing on both sides, or the two files
+  # exchanged, would leave nothing to check.
+  unstamped <- edition$twin
+  unstamped$metadata$edition_withholding <- NULL
+  expect_match(audit_twin_mismatches(edition$published, unstamped),
+               "unwithheld", fixed = TRUE)
+  expect_match(audit_twin_mismatches(edition$twin, edition$twin),
+               "unwithheld", fixed = TRUE)
+})
+
 test_that("a twin that is itself withheld is refused as the unwithheld twin", {
-  # The twin is the unwithheld calculation: a file that carries its own
-  # withheld marks is not one. Handed in as its own twin, the published file
-  # read every true value as missing, and a figure an identity recovered
-  # exactly came back `not-given-back` with candidate NA, no warning and a
-  # zero exit. The guard answers before the value comparison, which exempts
-  # published blanks: a marked index on the twin side names a withheld file,
-  # whatever the figures do.
+  # The twin is the unwithheld calculation, which the engine stamps as such: a
+  # file that carries withheld marks without that stamp is not one. Handed in
+  # as its own twin, the published file would leave every true value missing.
+  # The guard answers before the value comparison, which exempts published
+  # blanks: a marked index without the stamp on the twin side names a
+  # withheld file, whatever the figures do.
   twin <- list(n_patients = audit_fx_patients(25L),
                n_infections = audit_fx_infections(17L))
   published <- audit_fx_publish(twin, list(audit_fx_mark("n_patients")))
@@ -2069,22 +2235,25 @@ test_that("a whole-row mark withholds a logical and a text measure; the logical 
   expect_true(is.na(rows$true_value[rows$measure == "notes"]))
 })
 
-test_that("a part mark naming a non-numeric measure withholds nothing and enumerates nothing", {
-  # The engine refuses a part that names no numeric non-layout column, so no
-  # published dataset can carry such a mark; where the audit is handed one
-  # anyway, it must find no blank and enumerate no figure — never read a
-  # text or logical column as a withheld measure.
+test_that("a part mark naming a text withholds nothing and enumerates nothing", {
+  # The engine refuses a part that names neither a numeric nor a logical
+  # non-layout column, so no published dataset can carry such a mark; where
+  # the audit is handed one anyway, it must find no blank and enumerate no
+  # figure — never read a text column as a withheld measure. A flag is a
+  # measure that a part names, since one beside a withheld figure can state
+  # what the figure was.
   keys <- c(audit_fx_slot_keys, list(n_flags = "inf_type"))
   twin <- list(n_flags = audit_fx_flags(17L, TRUE))
-  part_mark <- audit_blankable_columns(
-    twin$n_flags, part = "flag", slot_keys = "inf_type",
-    layout_columns = audit_fx_layout)
-  expect_identical(part_mark, character())
+  expect_identical(
+    audit_blankable_columns(
+      twin$n_flags, part = "flag", slot_keys = "inf_type",
+      layout_columns = audit_fx_layout),
+    "flag")
   part_text <- audit_blankable_columns(
     twin$n_flags, part = "notes", slot_keys = "inf_type",
     layout_columns = audit_fx_layout)
   expect_identical(part_text, character())
-  marks <- list(audit_fx_mark("n_flags", "flag", c(inf_type = "bsi")))
+  marks <- list(audit_fx_mark("n_flags", "notes", c(inf_type = "bsi")))
   edition <- audit_fx_edition(
     "bw500", audit_fx_publish(twin, marks, slot_keys = keys), twin,
     do.call(audit_fx_index, marks))
@@ -2564,6 +2733,29 @@ test_that("the entry reads twins and identities in the order that blames rightly
                            "--identities", shQuote(malformed)))
   expect_identical(run$status, 1L)
   expect_true(any(grepl("malformed", run$output, fixed = TRUE)))
+})
+
+test_that("the entry counts the figures it could not check, apart from those not given back", {
+  edition <- audit_fx_control_pair()
+  paths <- c(withr::local_tempfile(fileext = ".json"),
+             withr::local_tempfile(fileext = ".json"))
+  audit_fx_write_lines_lf(jsonlite::serializeJSON(edition$published), paths[1])
+  audit_fx_write_lines_lf(jsonlite::serializeJSON(edition$twin), paths[2])
+  csv <- withr::local_tempfile(fileext = ".csv")
+  run <- audit_run_entry(c(
+    "--edition", shQuote(paste0("overall=", paths[1], ",", paths[2])),
+    "--output", shQuote(csv)))
+  expect_identical(run$status, 0L)
+  findings <- utils::read.csv(csv, encoding = "UTF-8")
+  count <- sum(findings$status == "not-checked")
+  expect_gt(count, 0L)
+  expect_match(paste(run$output, collapse = "\n"),
+               sprintf("Not checked: %d withheld figures", count),
+               fixed = TRUE)
+  expect_match(paste(run$output, collapse = "\n"),
+               sprintf("not-given-back %d",
+                       sum(findings$status == "not-given-back")),
+               fixed = TRUE)
 })
 
 test_that("one unusable edition reports itself by name and file while the others are audited", {
