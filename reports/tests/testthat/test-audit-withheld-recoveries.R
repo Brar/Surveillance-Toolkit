@@ -809,13 +809,18 @@ test_that("a published dataset that still holds a withheld figure is refused", {
 
 test_that("a usage figure published at 1 decimal is reported, and its edition audited", {
   # The engine rounds the figure of a row that few departments left blank, and
-  # withholds the row's contributors with it.
+  # withholds the row's contributors with it. It then divides the row's days by
+  # the patient-days of the whole table, while the twin leaves out those of the
+  # stays without a day count, here every fourth.
   edition <- audit_fx_control_pair()
+  row <- which(edition$twin$usage_density_rate_table$factor == "cvc")
+  over_all <- edition$twin$usage_density_rate_table$n[row] /
+    edition$twin$n_patient_days$total * 100
+  edition$twin$usage_density_rate_table$pooled[row] <- over_all / 0.75
   usage <- edition$twin$usage_density_rate_table
-  row <- which(usage$factor == "cvc")
-  expect_false(usage$pooled[row] == round(usage$pooled[row], 1))
+  expect_lt(round(over_all, 1), round(usage$pooled[row], 1))
   published <- edition$published
-  published$usage_density_rate_table$pooled[row] <- round(usage$pooled[row], 1)
+  published$usage_density_rate_table$pooled[row] <- round(over_all, 1)
   published$usage_density_rate_table$ci_lower[row] <- 0
   # Without the mark, the figure belongs to another calculation.
   expect_match(audit_twin_mismatches(published, edition$twin),
@@ -830,11 +835,13 @@ test_that("a usage figure published at 1 decimal is reported, and its edition au
   rounded <- findings[findings$status == "rounded", ]
   expect_identical(rounded$row, "factor=cvc")
   expect_identical(rounded$true_value, usage$pooled[row])
-  expect_identical(rounded$candidate, round(usage$pooled[row], 1))
-  # A figure that is not the twin's at 1 decimal stays refused.
-  published$usage_density_rate_table$pooled[row] <- usage$pooled[row] + 1
-  expect_match(audit_twin_mismatches(published, edition$twin),
-               "usage_density_rate_table$pooled", fixed = TRUE, all = FALSE)
+  expect_identical(rounded$candidate, round(over_all, 1))
+  # Any other figure stays refused, the row's own at 1 decimal with it.
+  for (other in c(usage$pooled[row] + 1, round(usage$pooled[row], 1))) {
+    published$usage_density_rate_table$pooled[row] <- other
+    expect_match(audit_twin_mismatches(published, edition$twin),
+                 "usage_density_rate_table$pooled", fixed = TRUE, all = FALSE)
+  }
 })
 
 test_that("a twin that withholds what its published dataset prints is refused", {

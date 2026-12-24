@@ -801,13 +801,18 @@ audit_usage_figure <- c("pooled", "ci_lower", "ci_upper", "no_interval",
 # blank day count come from few departments, since the figure in full would
 # tell their patient-days (API-DESIGN.md §13.1.6), and withholds the row's
 # contributors with it, which the twin does not. Both signs are asked for: a
-# figure that differs without them belongs to another calculation.
+# figure that differs without them belongs to another calculation. The figure
+# at 1 decimal divides the row's days by the patient-days of the whole table,
+# the twin's by those of the stays with a day count, so that it can lie below
+# the twin's by more than the rounding.
 audit_rounded_usage_rows <- function(published, twin) {
   printed <- published[[audit_usage_table]]
   truth <- twin[[audit_usage_table]]
+  patient_days <- twin$n_patient_days$total
   if (!is.data.frame(printed) || !is.data.frame(truth) ||
       !all(c("factor", "pooled") %in% names(printed)) ||
-      !identical(as.character(printed$factor), as.character(truth$factor))) {
+      !identical(as.character(printed$factor), as.character(truth$factor)) ||
+      length(patient_days) != 1L) {
     return(rep(FALSE, NROW(printed)))
   }
   contributors_withheld <- function(dataset, factor) {
@@ -817,7 +822,8 @@ audit_rounded_usage_rows <- function(published, twin) {
   }
   vapply(seq_len(nrow(printed)), function(i) {
     factor <- as.character(printed$factor[[i]])
-    isTRUE(printed$pooled[[i]] == round(truth$pooled[[i]], 1)) &&
+    isTRUE(printed$pooled[[i]] ==
+             round(truth$n[[i]] / patient_days * 100, 1)) &&
       contributors_withheld(published, factor) &&
       !contributors_withheld(twin, factor)
   }, logical(1))
@@ -1526,7 +1532,8 @@ audit_blank_contributors <- function(edition, slot_keys) {
 #'   identity stands for and does not recover; one with `no-identity` was
 #'   weighed against no arithmetic, so its status says nothing about its
 #'   safety. A figure `rounded` stands in the published dataset at 1 decimal,
-#'   its `candidate`, where the twin gives it in full. A figure
+#'   its `candidate`, taken over the patient-days of the whole table, where the
+#'   twin gives it in full over those of the row. A figure
 #'   `not-checked` is one that the twin
 #'   withholds as well, so that its true value is not known here; where an
 #'   identity's printed terms yield a value for it, `identity`, `candidate`
