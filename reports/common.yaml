@@ -1730,6 +1730,16 @@ methods:
     event. Otherwise they are left out: with few departments, the quartiles could
     reveal single departments' rates, and with few events, they say little about
     how the departments differ.
+  # The text above for a dataset stored by an earlier release, which holds
+  # quartiles of 5 departments or more.
+  quartiles_stored: >-
+    Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and
+    75th percentile (Q₃) of department-level rates. Quartiles are displayed only
+    when at least five departments contribute to the denominator and the metric is
+    frequent enough that a typical department would be expected to observe at least
+    one event based on the pooled rate. When these conditions are not met,
+    quartiles are suppressed to avoid presenting unreliable distributional
+    estimates.
   ci_rates: >-
     Confidence intervals for rates use exact Poisson methods when the denominator
     is an exposure measure (such as patient-days or device-days) and Wilson score

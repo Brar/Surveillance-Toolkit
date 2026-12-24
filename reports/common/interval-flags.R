@@ -473,6 +473,39 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   tbl
 }
 
+# The methods text on the quartiles, by the least number of departments behind
+# the quartiles that `dataset` holds: 15, or 5 where a table still holds a
+# quartile that fewer than 15 departments enter, or one of which it does not
+# say how many do. `suffix` is the one a join gave the reference's columns.
+# NEOIPC-PERMANENT(dataset-format): never drop the text of the lower minimum. A
+# stored dataset outlives every release, and the present text would deny the
+# quartiles that the tables print from it.
+quartiles_text <- function(dataset, sR, suffix = "") {
+  of_fewer <- function(table) {
+    if (!is.data.frame(table)) {
+      return(FALSE)
+    }
+    quartiles <- grep(paste0("^q1(_[a-z]+)?", suffix, "$"), names(table),
+                      value = TRUE)
+    any(vapply(quartiles, function(column) {
+      beside <- function(name) sub("q1", name, column, fixed = TRUE)
+      # The overview's counts of earlier releases hold quartiles that no
+      # report prints, and no pooled figure beside them.
+      if (!beside("pooled") %in% names(table)) {
+        return(FALSE)
+      }
+      entering <- table[[beside("quartile_departments")]]
+      if (is.null(entering)) entering <- rep(NA_integer_, nrow(table))
+      any(!is.na(table[[column]]) & (is.na(entering) | entering < 15L))
+    }, logical(1)))
+  }
+  if (any(vapply(dataset, of_fewer, logical(1)))) {
+    sR$methods$quartiles_stored
+  } else {
+    sR$methods$quartiles
+  }
+}
+
 # The zero note under a Q1, on the rows the engine marks, from the row's own
 # zero- and entering-department counts. `suffix` is the measure and join the
 # data names its columns with: `"_ref"` for a Partner table's reference

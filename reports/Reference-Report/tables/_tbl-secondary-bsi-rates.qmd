@@ -89,28 +89,25 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
+# NEOIPC-PERMANENT(dataset-format): never drop the check on the quartiles'
+# limits. A dataset of neoipcr 0.0.0.9008 holds this table's quartiles without
+# them, and outlives every release.
 fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
       minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
-      whole = whole_percent_rows(tbl_data)),
-    q1_ci_text = interval_display(
-      tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
-      stored_flag(tbl_data, "q1_ci_lower_open"),
-      stored_flag(tbl_data, "q1_ci_upper_open"),
-      0, sR$interval_open, fmt_ci),
-    q2_ci_text = interval_display(
-      tbl_data$q2_ci_lower, tbl_data$q2_ci_upper,
-      stored_flag(tbl_data, "q2_ci_lower_open"),
-      stored_flag(tbl_data, "q2_ci_upper_open"),
-      0, sR$interval_open, fmt_ci),
-    q3_ci_text = interval_display(
-      tbl_data$q3_ci_lower, tbl_data$q3_ci_upper,
-      stored_flag(tbl_data, "q3_ci_lower_open"),
-      stored_flag(tbl_data, "q3_ci_upper_open"),
-      0, sR$interval_open, fmt_ci))
+      whole = whole_percent_rows(tbl_data)))
+if ("q1_ci_lower" %in% names(tbl_data)) {
+  for (q in paste0("q", 1:3)) {
+    tbl[[paste0(q, "_ci_text")]] <- interval_display(
+      tbl_data[[paste0(q, "_ci_lower")]], tbl_data[[paste0(q, "_ci_upper")]],
+      stored_flag(tbl_data, paste0(q, "_ci_lower_open")),
+      stored_flag(tbl_data, paste0(q, "_ci_upper_open")),
+      0, sR$interval_open, fmt_ci)
+  }
+}
 
 gt_tbl <- tbl |>
   gt(rowname_col = "Infection") |>
