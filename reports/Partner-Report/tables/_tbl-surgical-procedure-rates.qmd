@@ -108,30 +108,14 @@ if (surgery_table_state$printed) {
     count_share = "n_patients_operated_own",
     count_operations = "n_operations_own",
     pooled = "pooled_share_own",
-    ci_lower_share = "ci_lower_share_own",
-    ci_upper_share = "ci_upper_share_own",
     pooled_operations = "pooled_operations_own")
-  own_ci_operations <- c("ci_lower_operations_own", "ci_upper_operations_own")
   tbl_data <- surgery_data |>
     dplyr::rename(!!!rename_own[rename_own %in% names(surgery_data)])
-  if (all(own_ci_operations %in% names(tbl_data)))
-    tbl_data <- tbl_data |>
-      dplyr::rename(
-        ci_lower_operations = "ci_lower_operations_own",
-        ci_upper_operations = "ci_upper_operations_own")
 
   if (has_reference) {
     rename_ref <- c(
       pooled_ref = "pooled_share_ref",
-      ci_lower_pooled_ref = "ci_lower_share_ref",
-      ci_upper_pooled_ref = "ci_upper_share_ref",
       q1 = "q1_share_ref", q2 = "q2_share_ref", q3 = "q3_share_ref",
-      q1_ci_lower_ref = "q1_ci_lower_share_ref",
-      q1_ci_upper_ref = "q1_ci_upper_share_ref",
-      q2_ci_lower_ref = "q2_ci_lower_share_ref",
-      q2_ci_upper_ref = "q2_ci_upper_share_ref",
-      q3_ci_lower_ref = "q3_ci_lower_share_ref",
-      q3_ci_upper_ref = "q3_ci_upper_share_ref",
       pooled_ref_operations = "pooled_operations_ref",
       q1_ref_operations = "q1_operations_ref",
       q2_ref_operations = "q2_operations_ref",
@@ -160,50 +144,44 @@ if (surgery_table_state$printed) {
       surgery_data$quartile_departments_operations_ref
   }
 
-  cols_to_drop <- character(0)
-  if (!include_rate_ci)
-    cols_to_drop <- c(cols_to_drop, "ci_lower_share", "ci_upper_share")
-  cols_to_drop <- c(cols_to_drop, "ci_lower_operations", "ci_upper_operations")
-  if (has_reference) {
-    if (!include_pooled_ci)
-      cols_to_drop <- c(cols_to_drop,
-        "ci_lower_pooled_ref", "ci_upper_pooled_ref")
-    if (!include_quartile_ci)
-      cols_to_drop <- c(cols_to_drop,
-        "q1_ci_lower_ref", "q1_ci_upper_ref",
-        "q2_ci_lower_ref", "q2_ci_upper_ref",
-        "q3_ci_lower_ref", "q3_ci_upper_ref")
-    cols_to_drop <- c(cols_to_drop,
-      "q1_ci_lower_operations_ref", "q1_ci_upper_operations_ref",
-      "q2_ci_lower_operations_ref", "q2_ci_upper_operations_ref",
-      "q3_ci_lower_operations_ref", "q3_ci_upper_operations_ref")
-  }
-  cols_to_drop <- cols_to_drop[cols_to_drop %in% names(tbl_data)]
-  if (length(cols_to_drop) > 0)
-    tbl_data <- tbl_data |> dplyr::select(-tidyselect::all_of(cols_to_drop))
+  # The interval texts that the share's cells print. The department's own
+  # interval never opens a side; the reference's quartiles print an open lower
+  # limit as the minimum of the share, 0, and an open upper one as open.
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  with_ci_texts <- surgery_data |>
+    partner_own_ci_text(
+      sR, fmt_ci, "pooled_share_own_ci_text",
+      lower = "ci_lower_share_own", upper = "ci_upper_share_own")
+  if (has_reference)
+    with_ci_texts <- with_ci_texts |>
+      partner_ref_ci_texts(sR, fmt_ci, suffix = "_share_ref")
+  # The interval text of each share column that prints one, by the column. The
+  # operations print bare in every configuration.
+  share_ci_texts <- c(
+    if (include_rate_ci) c(pooled = "pooled_share_own_ci_text"),
+    if (has_reference && include_pooled_ci)
+      c(pooled_ref = "pooled_share_ref_ci_text"),
+    if (has_reference && include_quartile_ci)
+      c(q1 = "q1_ci_text_share_ref", q2 = "q2_ci_text_share_ref",
+        q3 = "q3_ci_text_share_ref"))
+  share_ci_texts <- share_ci_texts[share_ci_texts %in% names(with_ci_texts)]
 
-  # The engine's sparse-data flag stands behind each measure's own figure where
-  # the effective count it tests falls under the threshold, design effect
-  # included; the table renders the flag rather than rederive it, and leaves a
-  # row without a figure of its own unmarked.
-  sparse_share_own <- !is.na(tbl_data$pooled) &
-    replace(as.logical(tbl_data$sparse_data_share_own),
-            is.na(tbl_data$sparse_data_share_own), FALSE)
+  # The engine's sparse-data flag stands behind the operations where the
+  # effective count it tests falls under the threshold, design effect included;
+  # the table renders the flag rather than rederive it, and leaves a row
+  # without a figure unmarked. The operations never have an interval, so a
+  # reference's figure from few departments takes the note on their number in
+  # place of the sparse-data note.
   sparse_operations_own <- !is.na(tbl_data$pooled_operations) &
     replace(as.logical(tbl_data$sparse_data_operations_own),
             is.na(tbl_data$sparse_data_operations_own), FALSE)
-  # The reference's figures printed without an interval of their own, from its
-  # stored flags. The operations never have an interval, so of their flags
-  # only the one on few departments leads to a note.
   if (has_reference) {
-    ref_share_no_interval <-
-      stored_flag(tbl_data, "no_interval_share_ref") &
-      !is.na(tbl_data$pooled_ref)
-    ref_share_few_departments <-
-      stored_flag(tbl_data, "few_departments_share_ref")
     ref_operations_few_departments <-
       stored_flag(tbl_data, "few_departments_operations_ref") &
       !is.na(tbl_data$pooled_ref_operations)
+    ref_operations_sparse <-
+      stored_flag(tbl_data, "sparse_data_operations_ref") &
+      !is.na(tbl_data$pooled_ref_operations) & !ref_operations_few_departments
   }
 
   # The eight procedure groups by the codes all of them share; the overall row
@@ -227,25 +205,17 @@ if (surgery_table_state$printed) {
   ref_share_order <- c("pooled_ref", "q1", "q2", "q3")
   ref_operations_order <- c("pooled_ref_operations", "q1_ref_operations",
                             "q2_ref_operations", "q3_ref_operations")
-  # The interval columns of the cells that merge carry along to the table,
-  # where `cols_merge()` hides them; the configuration has already dropped the
-  # intervals it leaves out, and the operations intervals never reach it.
+  # The interval texts carry along to the table, where `cols_merge()` hides
+  # them behind the cells they join.
   column_order <- c(
     "pro_cat", "count_share", "pooled",
     if (has_reference) ref_share_order,
     "count_operations", "pooled_operations",
-    if (has_reference) ref_operations_order,
-    if (include_rate_ci) c("ci_lower_share", "ci_upper_share"),
-    if (has_reference && include_pooled_ci)
-      c("ci_lower_pooled_ref", "ci_upper_pooled_ref"),
-    if (has_reference && include_quartile_ci)
-      c("q1_ci_lower_ref", "q1_ci_upper_ref",
-        "q2_ci_lower_ref", "q2_ci_upper_ref",
-        "q3_ci_lower_ref", "q3_ci_upper_ref"))
+    if (has_reference) ref_operations_order)
   column_order <- column_order[column_order %in% names(tbl_data)]
   tbl_data <- tbl_data |> dplyr::select(dplyr::all_of(column_order))
-
-  ci_pattern <- ci_pattern_inline
+  for (ci_text in share_ci_texts)
+    tbl_data[[ci_text]] <- with_ci_texts[[ci_text]]
 
   labels <- c(
     count_share = sR$table_headers$count_no,
@@ -271,7 +241,8 @@ if (surgery_table_state$printed) {
       footnotes.marks = "extended"
     ) |>
     fmt_number(
-      columns = !tidyselect::any_of(count_cols),
+      columns = !tidyselect::any_of(count_cols) &
+        tidyselect::where(is.numeric),
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
@@ -327,45 +298,18 @@ if (surgery_table_state$printed) {
         cells_column_labels(),
         cells_row_groups()))
 
-  # The intervals splice onto their cells; the operations print bare (no
-  # operation interval columns reach the table). An interval splices only
-  # where its figure and both of its bounds stand: the engine leaves a bound
-  # it cannot take `NA` with its open flag set (the reference's zero-share
-  # rows carry a pooled figure of `0.0` with no interval at all), and a
-  # pattern merged over an open bound would print the substitution text
-  # inside the parentheses. A withheld figure stands blank with the bound
-  # columns of its row still filled, so the figure belongs in the gate: a
-  # dash must not print an interval.
-  if (include_rate_ci && "ci_lower_share" %in% colnames(tbl$`_data`))
-    tbl <- tbl |> gt::cols_merge(
-      columns = c(pooled, ci_lower_share, ci_upper_share),
-      pattern = ci_pattern,
-      rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower_share) &
-        !is.na(tbl_data$ci_upper_share))
-  if (has_reference && include_pooled_ci &&
-      "ci_lower_pooled_ref" %in% colnames(tbl$`_data`))
-    tbl <- tbl |> gt::cols_merge(
-      columns = c(pooled_ref, ci_lower_pooled_ref, ci_upper_pooled_ref),
-      pattern = ci_pattern,
-      rows = !is.na(tbl_data$pooled_ref) &
-        !is.na(tbl_data$ci_lower_pooled_ref) &
-        !is.na(tbl_data$ci_upper_pooled_ref))
-  if (has_reference && include_quartile_ci &&
-      "q1_ci_lower_ref" %in% colnames(tbl$`_data`)) {
-    has_ci <- function(figure, lower, upper) {
-      !is.na(tbl$`_data`[[figure]]) &
-        !is.na(tbl$`_data`[[lower]]) & !is.na(tbl$`_data`[[upper]])
-    }
+  # The intervals splice onto their cells, each on its own rows. A row without
+  # an interval text keeps its bare figure (the reference's zero shares have a
+  # pooled figure of `0.0` and no interval). A withheld figure stands blank
+  # with the bounds of its row still filled, so the figure belongs in the
+  # gate: a dash must not print an interval.
+  for (figure in names(share_ci_texts)) {
+    ci_text <- share_ci_texts[[figure]]
     tbl <- tbl |>
-      gt::cols_merge(columns = c(q1, q1_ci_lower_ref, q1_ci_upper_ref),
-                     pattern = ci_pattern,
-                     rows = has_ci("q1", "q1_ci_lower_ref", "q1_ci_upper_ref")) |>
-      gt::cols_merge(columns = c(q2, q2_ci_lower_ref, q2_ci_upper_ref),
-                     pattern = ci_pattern,
-                     rows = has_ci("q2", "q2_ci_lower_ref", "q2_ci_upper_ref")) |>
-      gt::cols_merge(columns = c(q3, q3_ci_lower_ref, q3_ci_upper_ref),
-                     pattern = ci_pattern,
-                     rows = has_ci("q3", "q3_ci_lower_ref", "q3_ci_upper_ref"))
+      gt::cols_merge(
+        columns = tidyselect::all_of(c(figure, ci_text)),
+        pattern = ci_pattern_text_inline,
+        rows = !is.na(tbl_data[[figure]]) & !is.na(tbl_data[[ci_text]]))
   }
 
   # Footnotes: the shared definition and counting footnotes, the two "No."
@@ -435,21 +379,25 @@ if (surgery_table_state$printed) {
       count_operations ~ pct(12), pooled_operations ~ pct(22))
   }
 
-  # The sparse-data note under each measure's own count where the flag marks
-  # it. The operations flag tests events and takes the shared event note, bare
-  # because the operations print without an interval; the share flag tests its
-  # denominator and takes the share's own note, which names the unit the
-  # denominator counts and, in the interval variant, points at the interval.
-  if (any(sparse_share_own))
-    tbl <- tbl |> gt::tab_footnote(
-      footnote = interpolate_translation(
+  # The notes the stored flags choose. The share flag tests its denominator and
+  # takes the share's own sparse-data note, which names the unit the
+  # denominator counts and, in the interval variant, points at the interval;
+  # the operations flag tests events and takes the shared event note, bare
+  # because the operations print without an interval. The department's sparse
+  # data stand noted at the count, the reference's at the pooled figure.
+  tbl <- tbl |>
+    partner_own_notes(
+      surgery_data, sR, sparse_threshold,
+      include_rate_ci = include_rate_ci,
+      figure = !is.na(surgery_data$pooled_share_own),
+      count_column = "count_share",
+      value_column = "pooled",
+      suffix = "_share_own",
+      sparse_text_flag = interpolate_translation(
         if (include_rate_ci) sR$sparse_data_share_footnote
         else sR$sparse_data_share_footnote_no_ci,
         threshold = sparse_threshold,
-        units = sR$`tbl-surgical-procedure-rates`$patients),
-      locations = cells_body(columns = "count_share",
-        rows = sparse_share_own),
-      placement = "right")
+        units = sR$`tbl-surgical-procedure-rates`$patients))
   if (any(sparse_operations_own))
     tbl <- tbl |> gt::tab_footnote(
       footnote = interpolate_translation(
@@ -457,15 +405,34 @@ if (surgery_table_state$printed) {
       locations = cells_body(columns = "count_operations",
         rows = sparse_operations_own),
       placement = "right")
-  if (has_reference)
+  if (has_reference) {
+    tbl <- tbl |>
+      partner_ref_notes(
+        surgery_data, sR, sparse_threshold,
+        include_pooled_ci = include_pooled_ci,
+        has_reference = has_reference,
+        sparse_text = interpolate_translation(
+          if (include_pooled_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          threshold = sparse_threshold,
+          units = sR$`tbl-surgical-procedure-rates`$patients),
+        suffix = "_share_ref", column = "pooled_ref")
+    if (any(ref_operations_sparse))
+      tbl <- tbl |> gt::tab_footnote(
+        footnote = interpolate_translation(
+          sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
+        locations = cells_body(columns = "pooled_ref_operations",
+          rows = ref_operations_sparse),
+        placement = "right")
     tbl <- tbl |>
       no_interval_notes(
-        sR, "pooled_ref", ref_share_no_interval,
-        few_departments = ref_share_few_departments,
-        include_ci = include_pooled_ci) |>
-      no_interval_notes(
         sR, "pooled_ref_operations", ref_operations_few_departments,
-        few_departments = ref_operations_few_departments, include_ci = FALSE)
+        few_departments = ref_operations_few_departments,
+        include_ci = FALSE) |>
+      q1_zero_notes(
+        surgery_data, sR, include_quartile_ci = include_quartile_ci,
+        suffix = "_share_ref", column = "q1")
+  }
 
   # Each measure is classified against its own reference measure, so a
   # department that departs on one but not the other is named only for the one.
@@ -666,6 +633,7 @@ if (surgery_table_state$printed) {
              counts = if (operations_shown)
                ref_quartile_departments_operations
              else rep(NA_real_, nrow(tbl_data)))))
+    tbl <- open_limit_note(tbl, sR)
     if (length(contrib))
       tbl <- tbl |> gt::tab_source_note(source_note = contrib)
   }

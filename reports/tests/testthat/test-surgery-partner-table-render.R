@@ -151,14 +151,18 @@ test_that("the Partner surgery table renders both measures with the reference
   # carries its own where it stands. The share quartiles are pinned per
   # column; the operations print bare throughout, own and reference alike,
   # and their quartiles stand em-dashed on every row, since this scenario
-  # shows no operations quartiles anywhere.
+  # shows no operations quartiles anywhere. The open sides of the first and
+  # third quartiles' intervals print as the share's minimum and as open.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
                "33.3 (4.3–77.7)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]),
-               "31.0 (14.7–51.6)")
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]), "16.7")
-  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[7]), "16.7")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]), "50.0")
+               "33.3 (23.9–43.9)")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),
+               "16.7 (0.0–16.7)")
+  expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[7]),
+               "25.0 (0.0–50.0)")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[1]),
+               "50.0 (50.0–open)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[1]), "1.5")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[1]), "1.1")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 4L)[2]), "1.0")
@@ -183,7 +187,7 @@ test_that("the Partner surgery table renders both measures with the reference
                "0.0 (0.0–45.9)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[3]), "0.0")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[7]),
-               "21.4 (4.8–50.4)")
+               "25.0 (14.9–37.6)")
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[3]), "—")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 3L)[3]), "—")
 
@@ -204,6 +208,10 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_setequal(names(ops_sparse), c("1", "2", "7"))
   expect_true(all(ops_sparse ==
     "The equivalent of fewer than 16 independent events; the rate is uncertain."))
+  # The reference's figures take the notes of their own flags at the figure:
+  # its neurosurgery operations rest on nine procedures.
+  expect_identical(cell_footnotes(tbl, "pooled_ref_operations"), c(
+    "2" = "The equivalent of fewer than 16 independent events; the rate is uncertain."))
 
   # The footnotes, each pinned by enough of its text to tell it from its
   # sibling: the two "No." definitions, the two department rate notes, the two
@@ -237,10 +245,60 @@ test_that("the Partner surgery table renders both measures with the reference
   # stands.
   expect_identical(case$check, TRUE)
   expect_length(case$outlier_texts, 0L)
-  # The joined reference here carries no contributors entry: the note prints
-  # nowhere, while the reference's own quartiles print on these rows — the
-  # entry's absence keeps it out, not a missing reference.
-  expect_length(tbl$`_source_notes`, 0L)
+  # The joined reference here carries no contributors entry: the statement
+  # prints nowhere, while the reference's own quartiles print on these rows —
+  # the entry's absence keeps it out, not a missing reference. The note on the
+  # open limits of those quartiles stands alone.
+  expect_identical(
+    vapply(tbl$`_source_notes`, as.character, character(1)),
+    "An interval that ends in “open” has no upper limit: too few departments enter the quartile to give one.")
+})
+
+test_that("the Partner surgery table notes each side's share by its stored flags", {
+  # The department's neurosurgery share stands without an interval, and few
+  # infants carry its hernia share. The reference's hernia share is sparse,
+  # with an interval of few degrees of freedom, and its first quartile of 0
+  # rests on zeros.
+  table <- surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table
+  neuro <- which(table$pro_cat == "neurosurgery")
+  hernia <- which(table$pro_cat == "inguinal_umbilical_hernia_repair")
+  table$no_interval_share_own[neuro] <- TRUE
+  table$ci_lower_share_own[neuro] <- NA_real_
+  table$ci_upper_share_own[neuro] <- NA_real_
+  table$few_patients_share_own[hernia] <- TRUE
+  table$sparse_data_share_ref[hernia] <- TRUE
+  table$df_low_share_ref[hernia] <- TRUE
+  table$q1_zero_note_share_ref[hernia] <- TRUE
+  noted <- function(tbl, column, row) {
+    notes <- cell_footnotes(tbl, column)
+    unname(notes[names(notes) == as.character(row)])
+  }
+  tbl <- render_partner_case("all", table)$tbl
+  sparse <- "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain"
+  uncertain <- "Its uncertainty cannot be estimated from the data"
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[neuro]),
+               "33.3")
+  expect_identical(noted(tbl, "pooled", neuro),
+                   paste0(uncertain, ", so it has no confidence interval."))
+  expect_length(noted(tbl, "count_share", neuro), 0L)
+  expect_identical(noted(tbl, "pooled", hernia), paste(
+    "Fewer than 9 infants, or infants contributing very unequally, carry",
+    "this figure, so the width of its interval is itself uncertain."))
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[hernia]),
+               "25.0 (14.9–37.6)")
+  expect_identical(noted(tbl, "pooled_ref", hernia), c(
+    paste0(sparse, ", as its confidence interval shows."),
+    paste("The pooled interval rests on fewer than 8 degrees of freedom, as",
+          "few departments, or a few large ones, carry the pooled figure, so",
+          "its own width is uncertain.")))
+  expect_identical(noted(tbl, "q1", hernia),
+                   "None recorded in 6 of 18 departments.")
+  # Without the intervals, only the notes that do not explain one remain.
+  tbl <- render_partner_case("none", table)$tbl
+  expect_identical(noted(tbl, "pooled", neuro), paste0(uncertain, "."))
+  expect_length(noted(tbl, "pooled", hernia), 0L)
+  expect_identical(noted(tbl, "pooled_ref", hernia), paste0(sparse, "."))
+  expect_length(noted(tbl, "q1", hernia), 0L)
 })
 
 test_that("the Partner surgery table drops the intervals the configuration
@@ -259,7 +317,7 @@ test_that("the Partner surgery table drops the intervals the configuration
     body_cells(tbl, header_en$q1, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]), "33.3")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[7]), "41.7")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)[7]), "50.0")
   # The share's sparse note takes the no-interval variant once its interval
   # leaves the table, dropping the clause that points at it.
   share_sparse <- cell_footnotes(tbl, "count_share")
@@ -273,15 +331,17 @@ test_that("the Partner surgery table stands the contributors note over the
    # The benchmark joins the mixed_quartiles reference, whose share quartiles
    # show on two rows while its operations quartiles show nowhere: the note
    # gives the entry's pooled sentence and the share's clause, and no
-   # operations clause. The numbers are the fixture's: seven departments,
-   # forty-two patients, seven departments entering the share's quartiles.
+   # operations clause. The numbers are the fixture's: 18 departments, 108
+   # patients, 18 departments entering the share's quartiles.
    pool <- surgery_engine_fixtures$reference$mixed_quartiles
    case <- render_partner_case(
      "all", surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table,
      contributors = ref_benchmark_contributors_entry(pool))
-   source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
-   expect_identical(source, paste0(
-     "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
+   source <- vapply(case$tbl$`_source_notes`, as.character, character(1))
+   expect_length(source, 2L)
+   expect_match(source[[1L]], "An interval that ends in “open”", fixed = TRUE)
+   expect_identical(source[[2L]], paste0(
+     "Pooled: 18 departments, 108 patients. Quartiles: 18 departments, ",
      "those with at least 5 patients and a surgical procedure in the period."))
  })
 
@@ -337,9 +397,9 @@ test_that("the Partner surgery note's operations clause names each printed
     table$quartile_departments_share_ref[rows == "overall"] <- NA
     case <- render_partner_case("all", table,
                                 contributors = ref_benchmark_contributors_entry(pool))
-    source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
+    source <- as.character(case$tbl$`_source_notes`[[2L]])
     expect_identical(source, paste0(
-      "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
+      "Pooled: 18 departments, 108 patients. Quartiles: 18 departments, ",
       "those with at least 5 patients and a surgical procedure in the period; ",
       "for the operations per patient operated on, for each row, the ",
       "departments with at least 5 patients operated on in the group: ",
@@ -725,10 +785,10 @@ test_that("the operations outlier notes carry their own departing groups and
   # breaks one of the three — and the abdominal wall row, uniform across the
   # reference departments, stands 3.0 on all three.
   tbl <- case$tbl
-  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "2.5")
+  expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[3]), "2.4")
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[3]), "3.0")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[3]), "3.5")
-  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.5")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[3]), "3.6")
+  expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[7]), "3.6")
   expect_equal(unname(body_cells(tbl, header_en$q1, nth = 2L)[6]), "3.0")
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 2L)[6]), "3.0")
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 2L)[6]), "3.0")

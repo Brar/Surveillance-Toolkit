@@ -5,8 +5,8 @@
 # and quartiles, the share carrying its intervals while the operations print
 # bare, the row order the engine gives, and the no-data note where a stored
 # dataset carries no slot. In this scenario the share's quartiles stand in the
-# rows that show them, each interval with one side open, so every quartile
-# cell prints bare; the operations show no quartiles anywhere. Over the
+# rows that show them, the first with an open lower limit and the third with
+# an open upper one; the operations show no quartiles anywhere. Over the
 # operations_quartiles scenario, whose overall row and four groups show their
 # operations quartiles, the contributors' note instead names both measures; a
 # note over the share alone stands where the operations contribute no clause.
@@ -35,6 +35,13 @@ surgery_contributors_entry <- function(pool) {
     n_patients = if (is.list(pop_patients)) pop_patients$total
                  else pop_patients,
     stringsAsFactors = FALSE)
+}
+
+# The contributors' statement beneath a built table, without the note on the
+# open limits that stands above it where a quartile's interval has one.
+contributors_text <- function(tbl) {
+  notes <- vapply(tbl$`_source_notes`, as.character, character(1))
+  notes[!startsWith(notes, "An interval that ends in")]
 }
 
 test_that("the Reference surgery table renders the two measures, each over its
@@ -74,32 +81,32 @@ test_that("the Reference surgery table renders the two measures, each over its
 
   # Each measure's count is its own Counted: the share counts the patients
   # operated on, the operations count the procedures. One patient operated on
-  # in department 1 stands under two hernia procedures, so the two columns
-  # differ on the overall and the hernia row; the neurosurgery row, four
-  # procedures for four patients operated on, stands equal.
+  # in three departments stands under two hernia procedures, so the two columns
+  # differ on the overall and the hernia row; the neurosurgery row, nine
+  # procedures for nine patients operated on, stands equal.
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 1L)),
-               c("13", "4", "0", "0", "0", "0", "9", "0", "0"))
+               c("36", "9", "0", "0", "0", "0", "27", "0", "0"))
   expect_equal(unname(body_cells(tbl, header_en$count_no, nth = 2L)),
-               c("14", "4", "0", "0", "0", "0", "10", "0", "0"))
+               c("39", "9", "0", "0", "0", "0", "30", "0", "0"))
 
   # The share's pooled figure carries its interval wherever the engine stored
   # one; the groups without patients carry no interval, and their zero pooled
   # figure prints bare — not a pair of parentheses around substituted dashes.
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)),
-               c("31.0 (14.7–51.6)", "9.5 (1.7–27.1)", "0.0", "0.0", "0.0",
-                 "0.0", "21.4 (4.8–50.4)", "0.0", "0.0"))
+               c("33.3 (23.9–43.9)", "8.3 (3.6–16.0)", "0.0", "0.0", "0.0",
+                 "0.0", "25.0 (14.9–37.6)", "0.0", "0.0"))
 
-  # The share's quartiles stand in the overall and the hernia rows, each of
-  # their intervals with one side left open, so every quartile cell prints
-  # bare; a merged one-sided interval would print the substitution text
-  # inside the parentheses.
+  # The share's quartiles stand in the overall and the hernia rows. Eighteen
+  # departments leave the first quartile's interval open below and the third's
+  # above: the open side prints as the share's minimum and as open, as in
+  # every other table.
   dashed <- rep("—", 5)
   expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)),
-               c("16.7", dashed, "0.0", "—", "—"))
+               c("16.7 (0.0–16.7)", dashed, "0.0 (0.0–16.7)", "—", "—"))
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)),
-               c("16.7", dashed, "16.7", "—", "—"))
+               c("33.3 (16.6–50.0)", dashed, "25.0 (0.0–50.0)", "—", "—"))
   expect_equal(unname(body_cells(tbl, header_en$q3, nth = 1L)),
-               c("50.0", dashed, "41.7", "—", "—"))
+               c("50.0 (50.0–open)", dashed, "50.0 (33.3–open)", "—", "—"))
 
   # The operations block prints bare: no interval columns reach its cells.
   # This scenario shows no operations quartiles anywhere, so their cells
@@ -122,7 +129,7 @@ test_that("the Reference surgery table renders the two measures, each over its
   # The footnotes: each measure's formula pinned by its full text, so an operand
   # interpolated into the wrong formula would not pass; the definition and the
   # counting rule; and the contributors' statement filled with the overall row's
-  # share-quartile departments (7, its count pinned in full below).
+  # share-quartile departments (18, its count pinned in full below).
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   expect_match(notes,
                "Patients operated on (%) = patients with at least one surgical procedure of the group / all patients × 100",
@@ -143,43 +150,71 @@ test_that("the Reference surgery table renders the two measures, each over its
                fixed = TRUE)
   # The contributors' source note states the pooled figures, then the share's
   # entering departments over its own rule. The scenario shows no operations
-  # quartiles anywhere, so the operations measure contributes no clause. This is
-  # the contributors note alone (the table's only source note), so it is matched
-  # whole: an appended operations clause, or any other measure named, fails it —
-  # a substring of the expected text would not.
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_identical(
-    source,
-    "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
-  expect_false(grepl("for the operations per patient operated on", source, fixed = TRUE))
+  # quartiles anywhere, so the operations measure contributes no clause. It
+  # stands beneath the note on the open limits and is matched whole: an
+  # appended operations clause, or any other measure named, fails it — a
+  # substring of the expected text would not.
+  source <- vapply(tbl$`_source_notes`, as.character, character(1))
+  expect_identical(source, c(
+    "An interval that ends in “open” has no upper limit: too few departments enter the quartile to give one.",
+    "Pooled: 18 departments, 108 patients. Quartiles: 18 departments, those with at least 5 patients and a surgical procedure in the period."))
 
-  # The notes under the flagged measures' pooled figures: the hernia row's
-  # share, whose interval stands, is sparse, with the interval sentence in this
-  # configuration; every zero group's share prints without an interval, and
-  # its note says why in place of a sentence that would point at one. Of the
-  # three rows that show an operations pooled figure at all, the overall row
-  # takes the bare event wording, while the two groups stand on fewer than 5
-  # operating departments, which is what their note says. The share's
-  # denominator is patients, not events, so it stands on its own sentence,
-  # naming the threshold and the unit.
+  # The notes under the measures' pooled figures: every zero group's share
+  # prints without an interval, and its note says why. Of the three rows that
+  # show an operations pooled figure at all, the neurosurgery row rests on
+  # nine procedures and takes the bare event wording.
   share_notes <- cell_footnotes(tbl, "pooled")
-  expect_setequal(names(share_notes), as.character(3:9))
-  expect_identical(share_notes[["7"]], paste0(
-    "The equivalent of fewer than 16 independent patients in the ",
-    "denominator; the share is uncertain, as its confidence interval ",
-    "shows."))
+  expect_setequal(names(share_notes), as.character(c(3:6, 8:9)))
   expect_identical(
-    unique(unname(share_notes[names(share_notes) != "7"])),
+    unique(unname(share_notes)),
     paste("Its uncertainty cannot be estimated from the data, so it has no",
           "confidence interval."))
-  ops_notes <- cell_footnotes(tbl, "pooled_operations")
-  few_departments <- "Fewer than 5 departments contribute to this figure."
   expect_identical(
-    ops_notes[c("1", "2", "7")],
-    c("1" = paste("The equivalent of fewer than 16 independent events;",
-                  "the rate is uncertain."),
-      "2" = few_departments, "7" = few_departments))
-  expect_length(ops_notes, 3L)
+    cell_footnotes(tbl, "pooled_operations"),
+    c("2" = paste("The equivalent of fewer than 16 independent events;",
+                  "the rate is uncertain.")))
+})
+
+test_that("the Reference surgery table explains a share from five small departments", {
+  # The engine's no_quartiles scenario: five departments of four to six
+  # patients. Its share takes two notes: on the share's denominator, which is
+  # patients and not events, naming the threshold and the unit; and on the
+  # width of its interval.
+  pool <- surgery_engine_fixtures$reference$no_quartiles
+  shown <- function(ci) {
+    render_case("Reference-Report", ci, "reference_data",
+                list(surgery_rate_table = pool$surgery_rate_table),
+                label = "tbl-surgical-procedure-rates")
+  }
+  tbl <- shown("all")
+  expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[c(1, 7)]),
+               rep("82.1 (52.0–97.0)", 2))
+  notes <- cell_footnotes(tbl, "pooled")
+  expect_identical(unname(notes[names(notes) == "1"]), c(
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain, as its confidence interval shows.",
+    "The pooled interval rests on fewer than 8 degrees of freedom, as few departments, or a few large ones, carry the pooled figure, so its own width is uncertain."))
+  # Without the intervals, the first note loses its clause on one, and the
+  # second has nothing left to explain.
+  notes <- cell_footnotes(shown("none"), "pooled")
+  expect_identical(
+    unname(notes[names(notes) == "1"]),
+    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.")
+})
+
+test_that("the Reference surgery table notes a first quartile of 0 that rests on zeros", {
+  stored <-
+    surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table
+  hernia <- which(stored$pro_cat == "inguinal_umbilical_hernia_repair")
+  stored$q1_zero_note_share[hernia] <- TRUE
+  noted <- function(ci) {
+    cell_footnotes(
+      render_case("Reference-Report", ci, "reference_data",
+                  list(surgery_rate_table = stored),
+                  label = "tbl-surgical-procedure-rates"), "q1")
+  }
+  expect_identical(noted("all"),
+                   c("7" = "None recorded in 6 of 18 departments."))
+  expect_length(noted("pooled"), 0L)
 })
 
 test_that("the Reference surgery table names both measures in its contributors
@@ -191,8 +226,8 @@ test_that("the Reference surgery table names both measures in its contributors
   # BOTH measures — the share over its
   # own rule, then the operations over the patients-operated count. A wiring that
   # built only the share, or composed the operations clause from the wrong rule
-  # or unit, fails the whole note. The numbers (six departments, 108 population
-  # patients, six entering departments for each measure) are the engine's, read
+  # or unit, fails the whole note. The numbers (18 departments, 324 population
+  # patients, 18 entering departments for each measure) are the engine's, read
   # from the regenerated fixture, not shaped here.
   pool <- surgery_engine_fixtures$reference$operations_quartiles
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
@@ -202,33 +237,33 @@ test_that("the Reference surgery table names both measures in its contributors
 
   # The operations quartiles genuinely show (not all em-dashed), so the second
   # clause names a measure that prints, distinguishing this from mixed_quartiles.
-  # The operations clause reads each row's own count: the five groups that show
-  # operations quartiles name six, and the four that do not name nought.
+  # The operations clause reads each row's own count: the five rows that show
+  # operations quartiles name 18, and the four that do not name nought.
   expect_true(any(unname(body_cells(tbl, header_en$q1, nth = 2L)) != "—"))
 
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_identical(source, paste0(
-    "Pooled: 6 departments, 108 patients. Quartiles: 6 departments, ",
+  expect_identical(contributors_text(tbl), paste0(
+    "Pooled: 18 departments, 324 patients. Quartiles: 18 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
     "for the operations per patient operated on, for each row, the ",
     "departments with at least 5 patients operated on in the group: ",
-    "Overall 6, Neurosurgery 0, Cardiac and great-vessel surgery 6, ",
+    "Overall 18, Neurosurgery 0, Cardiac and great-vessel surgery 18, ",
     "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
-    "surgery 6, Inguinal and umbilical hernia repair 6, Head, neck, and ",
-    "upper airway surgery 6, Skin, soft tissue, perineal, and urogenital ",
+    "surgery 18, Inguinal and umbilical hernia repair 18, Head, neck, and ",
+    "upper airway surgery 18, Skin, soft tissue, perineal, and urogenital ",
     "surgery 0."))
 })
 
 test_that("the operations clause names its own department count, not the share's", {
   # The engine-built differing_measure_counts reference: ten departments of
-  # twenty infants, department d operating on d of them, so the overall row
-  # shows both measures' quartiles while the two entering-department counts
-  # differ — ten clear the share's five-patient minimum, six the operations'
-  # five patients operated on. Where operations_quartiles has both counts at
-  # six and a wrong-column read is invisible, here the share's count is ten:
-  # a wiring that worded the operations clause from quartile_departments_share
-  # would print "10 departments" there and fail this whole-note match. The
-  # numbers are the engine's, read from the regenerated fixture, not shaped here.
+  # twenty infants, department d operating on d of them, each three times over,
+  # so the overall row shows both measures' quartiles while the two
+  # entering-department counts differ — 30 clear the share's five-patient
+  # minimum, 18 the operations' five patients operated on. Where
+  # operations_quartiles has both counts at 18 and a wrong-column read is
+  # invisible, here the share's count is 30: a wiring that worded the
+  # operations clause from quartile_departments_share would print
+  # "30 departments" there and fail this whole-note match. The numbers are the
+  # engine's, read from the regenerated fixture, not shaped here.
   pool <- surgery_engine_fixtures$reference$differing_measure_counts
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
     surgery_rate_table = pool$surgery_rate_table,
@@ -239,18 +274,17 @@ test_that("the operations clause names its own department count, not the share's
   # stands beside the share's and the two counts are both in play. The
   # operations clause reads each row's own count, not the overall row's: here
   # only the overall row and the hernia group clear the operations minimum, so
-  # those two name six and every other group names nought. A wiring that worded
-  # the operations clause from the overall row's count alone would name six for
+  # those two name 18 and every other group names nought. A wiring that worded
+  # the operations clause from the overall row's count alone would name 18 for
   # every row and fail this whole-note match.
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_identical(source, paste0(
-    "Pooled: 10 departments, 200 patients. Quartiles: 10 departments, ",
+  expect_identical(contributors_text(tbl), paste0(
+    "Pooled: 30 departments, 600 patients. Quartiles: 30 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
     "for the operations per patient operated on, for each row, the ",
     "departments with at least 5 patients operated on in the group: ",
-    "Overall 6, Neurosurgery 0, Cardiac and great-vessel surgery 0, ",
+    "Overall 18, Neurosurgery 0, Cardiac and great-vessel surgery 0, ",
     "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
-    "surgery 0, Inguinal and umbilical hernia repair 6, Head, neck, and ",
+    "surgery 0, Inguinal and umbilical hernia repair 18, Head, neck, and ",
     "upper airway surgery 0, Skin, soft tissue, perineal, and urogenital ",
     "surgery 0."))
 })
@@ -281,16 +315,15 @@ test_that("the operations clause stays when cell withholding blanks the
 
   # The clause lists the eight groups that remain and names no Overall row; the
   # numbers are the engine's, read from the regenerated fixture.
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_identical(source, paste0(
-    "Pooled: 6 departments, 108 patients. Quartiles: 6 departments, ",
+  expect_identical(contributors_text(tbl), paste0(
+    "Pooled: 18 departments, 324 patients. Quartiles: 18 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
     "for the operations per patient operated on, for each row, the ",
     "departments with at least 5 patients operated on in the group: ",
-    "Neurosurgery 0, Cardiac and great-vessel surgery 6, ",
+    "Neurosurgery 0, Cardiac and great-vessel surgery 18, ",
     "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
-    "surgery 6, Inguinal and umbilical hernia repair 6, Head, neck, and ",
-    "upper airway surgery 6, Skin, soft tissue, perineal, and urogenital ",
+    "surgery 18, Inguinal and umbilical hernia repair 18, Head, neck, and ",
+    "upper airway surgery 18, Skin, soft tissue, perineal, and urogenital ",
     "surgery 0."))
 })
 
@@ -309,21 +342,20 @@ test_that("the Reference surgery table drops the interval columns the
                  header_en$q2, header_en$q3))
   # The share goes bare: the pooled interval leaves the cell.
   expect_equal(unname(body_cells(none, header_en$pooled, nth = 1L)),
-               c("31.0", "9.5", "0.0", "0.0", "0.0", "0.0", "21.4", "0.0", "0.0"))
+               c("33.3", "8.3", "0.0", "0.0", "0.0", "0.0", "25.0", "0.0", "0.0"))
   bare <- unlist(list(
     body_cells(none, header_en$pooled, nth = 1L),
     body_cells(none, header_en$q1, nth = 1L)))
   expect_false(any(grepl("(", bare, fixed = TRUE)))
 
-  # Both of the share's notes take their short variants once the intervals
-  # leave the table, dropping the clause that speaks of one.
+  # The share's note takes its short variant once the intervals leave the
+  # table, dropping the clause that speaks of one, and no note speaks of an
+  # open limit that no cell shows.
   share_notes <- cell_footnotes(none, "pooled")
-  expect_setequal(names(share_notes), as.character(3:9))
-  expect_identical(
-    share_notes[["7"]],
-    "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain.")
-  expect_identical(unique(unname(share_notes[names(share_notes) != "7"])),
+  expect_setequal(names(share_notes), as.character(c(3:6, 8:9)))
+  expect_identical(unique(unname(share_notes)),
                    "Its uncertainty cannot be estimated from the data.")
+  expect_length(none$`_source_notes`, 1L)
 })
 
 test_that("the Reference surgery table prints the pooled contributors sentence
@@ -370,15 +402,13 @@ test_that("the Reference surgery table keeps its department count when cell with
                      list(surgery_rate_table = blanked,
                           table_contributors = surgery_contributors_entry(pool)),
                      label = "tbl-surgical-procedure-rates")
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
   # The note is unchanged from the unblanked scenario: the count read past the
-  # blanked overall row is the same seven departments, and this scenario shows no
-  # operations quartiles, so the operations measure contributes no clause. Matched
-  # whole, with the operations clause asserted absent.
+  # blanked overall row is the same 18 departments, and this scenario shows no
+  # operations quartiles, so the operations measure contributes no clause.
+  # Matched whole.
   expect_identical(
-    source,
-    "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, those with at least 5 patients and a surgical procedure in the period.")
-  expect_false(grepl("for the operations per patient operated on", source, fixed = TRUE))
+    contributors_text(tbl),
+    "Pooled: 18 departments, 108 patients. Quartiles: 18 departments, those with at least 5 patients and a surgical procedure in the period.")
 })
 
 test_that("the Reference surgery table prints the pooled contributors sentence
@@ -397,8 +427,8 @@ test_that("the Reference surgery table prints the pooled contributors sentence
                      list(surgery_rate_table = blanked,
                           table_contributors = surgery_contributors_entry(pool)),
                      label = "tbl-surgical-procedure-rates")
-  source <- paste(unlist(tbl$`_source_notes`), collapse = "\n")
-  expect_identical(source, "Pooled: 7 departments, 42 patients.")
+  expect_identical(contributors_text(tbl),
+                   "Pooled: 18 departments, 108 patients.")
 })
 
 test_that("the Reference surgery table renders a two-measure stored table that
@@ -431,7 +461,7 @@ test_that("the Reference surgery table renders with rows and no contributors
                      list(surgery_rate_table = pool$surgery_rate_table),
                      label = "tbl-surgical-procedure-rates")
   expect_gt(nrow(tbl$`_data`), 0L)
-  expect_length(tbl$`_source_notes`, 0)
+  expect_length(contributors_text(tbl), 0)
 })
 
 test_that("the Reference surgery table prints its no-data note for a stored
@@ -507,30 +537,31 @@ test_that("the Reference surgery table prints its no-data note for a slot
 
 test_that("a share quartile splices its own interval, not the first
            quartile's bound", {
-  # The stored mixed scenario carries no row whose second quartile stands on
-  # its own two bounds while the first is left open, the case that tells a
-  # per-quartile gate from one gating every interval on the first quartile's
-  # bounds. The hernia row is amended to hold it: its second quartile gets
-  # both bounds closed, its first keeps the open side the engine left it.
+  # A dataset that carries a quartile's figure without its bounds and without
+  # an open side gets no interval text there. The hernia row is amended so
+  # that its first and third quartiles stand so while the second has both of
+  # its bounds: the case that tells a per-quartile gate from one gating every
+  # interval on the first quartile's bounds.
   stored <-
     surgery_engine_fixtures$reference$mixed_quartiles$surgery_rate_table
   hernia <- which(stored$pro_cat == "inguinal_umbilical_hernia_repair")
+  for (q in c("q1", "q3")) {
+    for (side in c("lower", "upper")) {
+      stored[[paste0(q, "_ci_", side, "_share")]][hernia] <- NA_real_
+      stored[[paste0(q, "_ci_", side, "_open_share")]][hernia] <- FALSE
+    }
+  }
   stored$q2_ci_lower_share[hernia] <- 20
   stored$q2_ci_upper_share[hernia] <- 30
-  stored$q2_ci_lower_open_share[hernia] <- FALSE
-  stored$q2_ci_upper_open_share[hernia] <- FALSE
   tbl <- render_case("Reference-Report", "all", "reference_data",
                      list(surgery_rate_table = stored),
                      label = "tbl-surgical-procedure-rates")
   cells_q1 <- unname(body_cells(tbl, header_en$q1, nth = 1L))
   cells_q2 <- unname(body_cells(tbl, header_en$q2, nth = 1L))
   cells_q3 <- unname(body_cells(tbl, header_en$q3, nth = 1L))
-  # The first quartile prints bare on its own open side while the second
-  # splices the bounds it was given: a gate reading the first quartile's
-  # bounds for all three would leave the second cell bare as well.
   expect_equal(cells_q1[7L], "0.0")
-  expect_equal(cells_q2[7L], "16.7 (20.0–30.0)")
-  expect_equal(cells_q3[7L], "41.7")
+  expect_equal(cells_q2[7L], "25.0 (20.0–30.0)")
+  expect_equal(cells_q3[7L], "50.0")
 })
 
 test_that("the Reference surgery table prints its no-data note for a slot

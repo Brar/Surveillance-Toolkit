@@ -534,6 +534,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner and Reference Reports say what "open" means where a quartile's confidence interval
   prints it for its upper limit, as in "3.2 (2.5–open)": too few departments enter the quartile to
   give a limit.
+- The table of surgical procedures of both reports prints an open limit in the interval of a quartile
+  of patients operated on, as every other table does, where it left the whole interval out. It also
+  has their notes now: on a first quartile of 0 that rests on zeros and on an interval of uncertain
+  width, and in the Partner Report on a reference figure from sparse data and on a department's own
+  share without an interval or from few infants.
 - The Partner Report explains the uncertain width of a department's own interval by its infants,
   who are few or contribute very unequally. A row whose estimate rests on few degrees of freedom
   carried the note on the pooled figure instead, which speaks of few departments.
