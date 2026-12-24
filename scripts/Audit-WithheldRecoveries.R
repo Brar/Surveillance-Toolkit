@@ -18,9 +18,12 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 # two divisions combined, is beyond this form. Case-mix figures are compared
 # bin by bin. The twin keeps the minimum cell of the surgical site infection
 # rate and what the engine withholds beside it, so the audit has no true value
-# for these: it counts them as not checked. An edition whose
+# for these: it counts them as not checked. A figure that no identity stands
+# for is counted apart from one that an identity does not give back, since
+# nothing was asked about it. An edition whose
 # files cannot be read, whose published file holds a malformed withheld
-# index, or whose twin does not match its published dataset, is reported
+# index or still holds a figure that it withholds, or whose twin does not
+# match its published dataset, is reported
 # unusable — by name and file, with what the reading refused — and dropped, rather than have its figures read
 # as true values or the refusal end the run: the other editions keep their
 # findings, and a run with an unusable edition ends non-zero. Recoveries are
@@ -50,7 +53,8 @@ print_usage <- function() {
     "      reported as no-unwithheld-twin wherever it withholds. A\n",
     "      published file or twin that cannot be read, a twin that does\n",
     "      not match its published dataset, or a published file whose\n",
-    "      withheld index is malformed, reports that edition as\n",
+    "      withheld index is malformed or that still holds a figure its\n",
+    "      index withholds, reports that edition as\n",
     "      unusable, naming the edition, the file and what was refused;\n",
     "      the other editions are audited as before and the run ends\n",
     "      with a non-zero status.\n",
@@ -147,14 +151,12 @@ for (spec in specs) {
     } else {
       NULL
     }
-    if (!is.null(twin)) {
-      mismatches <- audit_twin_mismatches(published, twin)
-      if (length(mismatches) > 0L) {
-        audit_abort_twin_mismatch(list(name = spec$name), mismatches)
-      }
-    }
-    edition <- list(name = spec$name, published = published, twin = twin,
-                    index = index)
+    read <- list(name = spec$name, published = published, twin = twin,
+                 index = index)
+    audit_check_edition(read, declarations$slot_keys,
+                        declarations$layout_columns,
+                        declarations$figure_axis_pieces)
+    edition <- read
   }, audit_named_file_refusal = function(cnd) {
     reason <<- sprintf("edition '%s': %s", spec$name, conditionMessage(cnd))
   }, error = function(cnd) {
@@ -235,6 +237,27 @@ if (nrow(findings) == 0L) {
                   format(recovered$true_value[[row_number]]),
                   recovered$given_by[[row_number]],
                   recovered$identity[[row_number]]))
+    }
+  }
+  no_identity <- sum(findings$status %in% c("no-identity", "printed-equal") &
+                       is.na(findings$identity) & is.na(findings$candidate))
+  if (no_identity > 0L) {
+    cat(sprintf(
+      paste0("\nWithout an identity: %d withheld figures were weighed against ",
+             "no arithmetic,\nso the audit does not say whether the printed ",
+             "figures give them back.\n"),
+      no_identity))
+  }
+  rounded <- findings[findings$status == "rounded", ]
+  if (nrow(rounded) > 0L) {
+    cat("\nPublished at 1 decimal, since the figure in full would tell more:\n")
+    for (row_number in seq_len(nrow(rounded))) {
+      cat(sprintf("  %s %s %s: %s for %s\n",
+                  rounded$edition[[row_number]],
+                  rounded$table[[row_number]],
+                  rounded$row[[row_number]],
+                  format(rounded$candidate[[row_number]]),
+                  format(rounded$true_value[[row_number]], digits = 7)))
     }
   }
   not_checked <- findings[findings$status == "not-checked", ]

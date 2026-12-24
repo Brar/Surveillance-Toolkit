@@ -696,13 +696,101 @@ test_that("a figure the published dataset blanks without a mark of its own is au
   expect_length(row, 1L)
   expect_true(is.na(edition$published$table_contributors$n_patients[row]))
   findings <- audit_fx_run_engine(list(overall = edition))
-  beside <- findings[findings$cell == 0L, ]
+  beside <- findings[findings$cell == 0L & findings$status != "not-checked", ]
   expect_setequal(beside$measure, c("n_departments", "n_patients"))
   expect_identical(unique(beside$table), "table_contributors")
   expect_identical(
     beside$true_value[beside$measure == "n_patients"],
     as.numeric(contributors$n_patients[row]))
   expect_match(beside$coordinate, "row=nec", fixed = TRUE)
+})
+
+test_that("the contributors blank beside the minimum cell are reported as not checked", {
+  # The engine leaves them blank in the twin too, and marks them in neither.
+  edition <- audit_fx_control_pair()
+  contributors <- edition$twin$table_contributors
+  blank <- contributors[contributors$table == "ssi_rate_table" &
+                          is.na(contributors$n_patients), ]
+  expect_gt(nrow(blank), 0L)
+  found <- function(findings) {
+    findings[findings$cell == 0L & findings$measure == "n_patients" &
+               grepl("table=ssi_rate_table", findings$coordinate,
+                     fixed = TRUE), ]
+  }
+  target <- list(edition = "overall", table = "table_contributors",
+                 part = "n_patients",
+                 keys = c(table = "ssi_rate_table", abr = NA, row = NA))
+  identity <- list(
+    name = "surgical-patients", target = target,
+    total = list(edition = "overall", table = "n_surgical_patients",
+                 part = "total", keys = character()),
+    components = list())
+  findings <- found(audit_fx_run_engine(list(overall = edition),
+                                        list(identity)))
+  expect_identical(nrow(findings), nrow(blank))
+  expect_identical(unique(findings$status), "not-checked")
+  # Arithmetic that yields a value for one of them is named.
+  reached <- findings[!is.na(findings$identity), ]
+  expect_identical(
+    reached$candidate,
+    as.numeric(edition$published$n_surgical_patients$total))
+  # Without a twin, the blanks are reported as every other withheld figure.
+  edition["twin"] <- list(NULL)
+  findings <- audit_fx_run_engine(list(overall = edition))
+  blanks <- findings[findings$cell == 0L, ]
+  expect_true(all(c("row=nec", "table=ssi_rate_table") %in%
+                    unlist(strsplit(gsub("^.*\\[|\\]$", "",
+                                         blanks$coordinate), ","))))
+  expect_identical(unique(findings$status), "no-unwithheld-twin")
+})
+
+test_that("a published dataset that still holds a withheld figure is refused", {
+  edition <- audit_fx_control_pair()
+  nec <- edition$twin$incidence_density_rate_table$inf == "nec"
+  edition$published$incidence_density_rate_table$n[nec] <-
+    edition$twin$incidence_density_rate_table$n[nec]
+  # The figure is the twin's own, so the comparison with it finds nothing.
+  expect_length(audit_twin_mismatches(edition$published, edition$twin), 0L)
+  error <- expect_error(audit_fx_run_engine(list(overall = edition)),
+                        class = "audit_withheld_figure_standing")
+  expect_match(conditionMessage(error), "overall", fixed = TRUE)
+  expect_match(conditionMessage(error),
+               "incidence_density_rate_table[inf=nec] holds n = ",
+               fixed = TRUE)
+  # A leak needs no twin to be one.
+  edition["twin"] <- list(NULL)
+  expect_error(audit_fx_run_engine(list(overall = edition)),
+               class = "audit_withheld_figure_standing")
+})
+
+test_that("a usage figure published at 1 decimal is reported, and its edition audited", {
+  # The engine rounds the figure of a row that few departments left blank, and
+  # withholds the row's contributors with it.
+  edition <- audit_fx_control_pair()
+  usage <- edition$twin$usage_density_rate_table
+  row <- which(usage$factor == "cvc")
+  expect_false(usage$pooled[row] == round(usage$pooled[row], 1))
+  published <- edition$published
+  published$usage_density_rate_table$pooled[row] <- round(usage$pooled[row], 1)
+  published$usage_density_rate_table$ci_lower[row] <- 0
+  # Without the mark, the figure belongs to another calculation.
+  expect_match(audit_twin_mismatches(published, edition$twin),
+               "usage_density_rate_table$pooled", fixed = TRUE, all = FALSE)
+  published <- neoipcr::withhold_cells(
+    published, "table_contributors",
+    keys = c(table = "usage_density_rate_table", row = "cvc"))
+  edition$published <- published
+  edition$index <- published$withheld
+  expect_length(audit_twin_mismatches(published, edition$twin), 0L)
+  findings <- audit_fx_run_engine(list(overall = edition))
+  rounded <- findings[findings$status == "rounded", ]
+  expect_identical(rounded$row, "factor=cvc")
+  expect_identical(rounded$true_value, usage$pooled[row])
+  expect_identical(rounded$candidate, round(usage$pooled[row], 1))
+  # A figure that is not the twin's at 1 decimal stays refused.
+  published$usage_density_rate_table$pooled[row] <- usage$pooled[row] + 1
+  expect_match(audit_twin_mismatches(published, edition$twin),
+               "usage_density_rate_table$pooled", fixed = TRUE, all = FALSE)
 })
 
 test_that("a twin that withholds what its published dataset prints is refused", {
@@ -1701,7 +1789,7 @@ test_that("a stored frequency mark on a bin the edition holds no row for reads a
   edition <- audit_fx_pair("bw500", twin, marks)
   findings <- audit_fx_run(list(bw500 = edition), list())
   expect_identical(nrow(findings), 1L)
-  expect_identical(findings$status, "not-given-back")
+  expect_identical(findings$status, "no-identity")
   expect_identical(findings$true_value, 0)
   expect_identical(findings$row, "2000")
   expect_identical(
@@ -1891,7 +1979,7 @@ test_that("a keyless mark on a table slot without its declared key column is rea
                            slot_keys = c(audit_fx_slot_keys,
                                          list(n_orphan = "cat")))
   expect_identical(nrow(findings), 1L)
-  expect_identical(findings$status, "not-given-back")
+  expect_identical(findings$status, "no-identity")
   expect_identical(findings$true_value, 5)
 })
 
@@ -1955,7 +2043,7 @@ test_that("a target on a slot without declared key columns credits nothing by ro
   # the whole table's withheld cells report: both columns as measures over
   # the mark's two rows.
   expect_identical(nrow(findings), 4L)
-  expect_identical(unique(findings$status), "not-given-back")
+  expect_identical(unique(findings$status), "no-identity")
 })
 
 test_that("two figure pieces sharing a measure name are matched piece by piece", {
@@ -1975,7 +2063,7 @@ test_that("two figure pieces sharing a measure name are matched piece by piece",
   mean_rows <- findings[findings$measure == "mean", ]
   loc <- mean_rows[mean_rows$piece == "location_parameters", ]
   extra <- mean_rows[mean_rows$piece == "extra", ]
-  expect_identical(loc$status, "not-given-back")
+  expect_identical(loc$status, "no-identity")
   expect_identical(extra$status, "printed-equal")
   expect_identical(extra$given_by, "ga24: birth_weight_figure$extra")
 })
@@ -2011,7 +2099,7 @@ test_that("an identity is never credited with another edition's withheld cell", 
   expect_identical(recovered$identity, "bw-division-n-infections-bsi")
   ga_row <- findings[findings$edition == "ga24", ]
   expect_identical(nrow(ga_row), 5L)
-  expect_identical(ga_row$status, rep("not-given-back", 5L))
+  expect_identical(ga_row$status, rep("no-identity", 5L))
 })
 
 test_that("a keyless figure mark yields an identity to the bin its target names alone", {
@@ -2040,7 +2128,7 @@ test_that("a keyless figure mark yields an identity to the bin its target names 
   expect_identical(recovered$row, "1000")
   bin_1500 <- findings[findings$row == "1500", ]
   expect_identical(nrow(bin_1500), 1L)
-  expect_identical(bin_1500$status, "not-given-back")
+  expect_identical(bin_1500$status, "no-identity")
 })
 
 test_that("the text NA and an unrecorded key credit their own rows, not each other's", {
@@ -2107,7 +2195,7 @@ test_that("a printed-equal reading does not cross the text NA and an unrecorded 
       audit_fx_index()))
   findings <- audit_fx_run(editions, list(), slot_keys = na_slot_keys)
   expect_identical(nrow(findings), 2L)
-  expect_identical(findings$status, rep("not-given-back", 2L))
+  expect_identical(findings$status, rep("no-identity", 2L))
 })
 
 test_that("a scalar cell marked under the engine's part n answers the identity reading the slot whole", {
@@ -2264,7 +2352,7 @@ test_that("a whole-row mark withholds a logical and a text measure; the logical 
   expect_identical(rows$true_value[rows$measure == "flag"], 1)
   expect_identical(rows$status[rows$measure == "flag"], "printed-equal")
   # The text measure stands withheld too, but no number was taken from it.
-  expect_identical(rows$status[rows$measure == "notes"], "not-given-back")
+  expect_identical(rows$status[rows$measure == "notes"], "no-identity")
   expect_true(is.na(rows$true_value[rows$measure == "notes"]))
 })
 
@@ -2422,20 +2510,29 @@ test_that("the example file declares the identities that close on the five publi
   # An identity naming a rest edition could not be run on the published
   # datasets at all.
   # Beside them, each class edition states its number of patients again in the
-  # contributors' statements of its tables, which need no subtraction.
+  # contributors' statements of its tables, which need no subtraction, and in
+  # every edition some figures of one report give one another back.
   env <- new.env(parent = baseenv())
   source(audit_example, local = env)
   identities <- get("audit_identities", envir = env)
   class_tables <- c("incidence_density_rate_table",
                     "dev_ass_incidence_density_rate_table",
                     "usage_density_rate_table", "patients_exposed_table")
+  published <- c("overall", "bw500-999", "bw1000-1499", "ga24-27", "ga28-31")
+  factors <- c("cvc", "pvc", "inv", "niv", "ab", "human_milk", "probiotic",
+               "kangaroo_care")
+  within <- c("days-inv-from-vs", "days-niv-from-vs",
+              paste0("days-", factors), paste0("total-days-", factors),
+              paste0("patients-exposed-", c("cvc", "pvc", "inv", "niv")))
   expect_identical(
     vapply(identities, function(identity) identity$name, character(1)),
     c("bw-rest-empty-n-patients", "ga-rest-empty-n-patients",
-      paste0("bw500-999-contributors-", class_tables),
-      paste0("ga24-27-contributors-", class_tables)))
-  expect_true(all(lengths(lapply(identities[-(1:2)], `[[`, "components")) == 0L))
-  published <- c("overall", "bw500-999", "bw1000-1499", "ga24-27", "ga28-31")
+      paste(rep(published[-1], each = length(class_tables)), "contributors",
+            class_tables, sep = "-"),
+      paste(rep(published, each = length(within)), within, sep = "-")))
+  subtracting <- lengths(lapply(identities[-(1:2)], `[[`, "components")) > 0L
+  expect_match(vapply(identities[-(1:2)][subtracting], `[[`, "", "name"),
+               "from-vs$")
   cited <- unlist(lapply(identities, function(identity) {
     vapply(c(list(identity$target), list(identity$total),
              identity$components),
@@ -2461,10 +2558,44 @@ test_that("the example file declares the identities that close on the five publi
   expect_identical(ga$components[[1]]$edition, "ga28-31")
 })
 
-test_that("the example's identities give the withheld figures back from the five editions", {
+test_that("the example's identities within one report recover each figure withheld alone", {
+  # The engine withholds the figures that give one another back together. Where
+  # it withheld one of them alone, the audit has to say so.
   env <- new.env(parent = baseenv())
   source(audit_example, local = env)
   identities <- get("audit_identities", envir = env)
+  within <- identities[vapply(identities, function(identity) {
+    identity$target$edition == "overall"
+  }, logical(1))]
+  expect_length(within, 22L)
+  twin <- withheld_base()$ref
+  # An import adds the days of any support up from the two kinds, while the
+  # invented one gives each column days of its own.
+  usage <- twin$usage_density_rate_table
+  twin$usage_density_rate_table$n[usage$factor == "vs"] <-
+    sum(usage$n[usage$factor %in% c("inv", "niv")])
+  for (identity in within) {
+    published <- neoipcr::withhold_cells(
+      twin, identity$target$table, part = identity$target$part,
+      keys = identity$target$keys)
+    findings <- audit_fx_run_engine(
+      list(overall = audit_fx_edition("overall", published, twin,
+                                      published$withheld)),
+      list(identity))
+    expect_identical(findings$status, "recovered", info = identity$name)
+    expect_identical(findings$identity, identity$name)
+  }
+})
+
+test_that("the example's identities give the withheld figures back from the five editions", {
+  env <- new.env(parent = baseenv())
+  source(audit_example, local = env)
+  # Those that stand for the two counts the editions below withhold; the
+  # warning on identities that check nothing would name the others.
+  identities <- Filter(function(identity) {
+    identity$target$table == "n_patients" &&
+      identity$target$edition %in% c("bw500-999", "ga24-27")
+  }, get("audit_identities", envir = env))
   ga_fx <- function(...) {
     counts <- c(...)
     counts <- counts[!is.na(counts) & counts > 0]
@@ -2551,9 +2682,9 @@ test_that("the example's identities give the withheld figures back from the five
   # The withheld bar at 178.5 days of the birth-weight edition's own
   # gestational-age figure stands outside every declared identity: its value
   # 3 equals no other edition's printed bar there (the overall prints 4, the
-  # 1000 to 1499 g edition 1), so it answers `not-given-back`.
+  # 1000 to 1499 g edition 1), so it answers `no-identity`.
   bin_row <- findings[findings$table == "gestational_age_figure", ]
-  expect_identical(bin_row$status, "not-given-back")
+  expect_identical(bin_row$status, "no-identity")
   # Each withheld slot prints its four measures other than `total` unchanged
   # in the editions whose counts stand equal, so those measures report as
   # printed-equal; the identities recover the two counts alone.
@@ -2815,7 +2946,7 @@ test_that("the entry reads twins and identities in the order that blames rightly
   expect_true(any(grepl("malformed", run$output, fixed = TRUE)))
 })
 
-test_that("the entry counts the figures it could not check, apart from those not given back", {
+test_that("the entry counts the figures it could not check and those no identity stands for", {
   edition <- audit_fx_control_pair()
   paths <- c(withr::local_tempfile(fileext = ".json"),
              withr::local_tempfile(fileext = ".json"))
@@ -2833,8 +2964,12 @@ test_that("the entry counts the figures it could not check, apart from those not
                sprintf("Not checked: %d withheld figures", count),
                fixed = TRUE)
   expect_match(paste(run$output, collapse = "\n"),
-               sprintf("not-given-back %d",
-                       sum(findings$status == "not-given-back")),
+               sprintf("no-identity %d", sum(findings$status == "no-identity")),
+               fixed = TRUE)
+  expect_match(paste(run$output, collapse = "\n"),
+               sprintf("Without an identity: %d withheld figures",
+                       sum(findings$status %in% c("no-identity",
+                                                  "printed-equal"))),
                fixed = TRUE)
 })
 
@@ -2876,7 +3011,7 @@ test_that("one unusable edition reports itself by name and file while the others
   expect_true(grepl("does not match its published", bad$given_by[[1]],
                     fixed = TRUE))
   expect_true(any(rows$edition == "bwrest" &
-                  rows$status == "not-given-back"))
+                  rows$status == "no-identity"))
   expect_true(any(rows$edition == "ga24" &
                   rows$status == "no-unwithheld-twin"))
 })

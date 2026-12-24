@@ -34,9 +34,9 @@
 # covers the overall edition's infants exactly once, but the class or range
 # the reports do not publish, the rest, prints no figures of its own: what
 # the withholding protects is that a reader cannot work the rest's figures
-# out from the published editions. Four kinds of identity are known to
+# out from the published editions. Five kinds of identity are known to
 # close on these editions, numbered in their own descriptions below; the
-# example carries identities of kinds 1 and 4, the only kinds these
+# example carries identities of kinds 1, 4, and 5, the only kinds these
 # datasets give the audit, for the reason kind 2's description gives.
 #
 # Kind 1, the rest-empty sum, gives the withheld class count as the overall
@@ -90,8 +90,23 @@
 # edition with a patient-day. The identity has no component, since nothing
 # needs subtracting. An edition that withholds its number of patients
 # therefore withholds the patients of these statements too (neoipcr's
-# API-DESIGN.md, §13.11.2). It is declared for the same two editions as
-# kind 1, once for each table.
+# API-DESIGN.md, §13.11.2). It is declared for each class and range, once for
+# each table.
+#
+# Kind 5, the figures of one report that give one another back, for which the
+# engine withholds a further row or statement beside the one it has to
+# (API-DESIGN.md, §13.11.2). It is declared for each edition, in three forms:
+#   1. The days with invasive and with non-invasive ventilation add up to the
+#      days with any ventilatory support, so each of the two follows from the
+#      other.
+#   2. A factor's days stand twice, in the exposure table and as the total
+#      days in the table of the patients exposed.
+#   3. The patients exposed to a device are the patients whom the
+#      contributors' statement of the table of device-associated infections
+#      gives for that device.
+# One more sum is not declared: the days of therapy of an AWaRe category
+# follow from the other categories' and the Access share, but the share
+# stands rounded, and the audit recovers a count from counts alone.
 #
 # No engine test pins the class sums against the overall edition; this
 # audit, not the engine, is what checks that the two published classes and
@@ -120,7 +135,8 @@ audit_identities <- list(
   # the reason each description gives.
 
 audit_identities <- c(audit_identities, unlist(
-  lapply(c("bw500-999", "ga24-27"), function(edition) {
+  lapply(c("bw500-999", "bw1000-1499", "ga24-27", "ga28-31"),
+         function(edition) {
     lapply(c("incidence_density_rate_table",
              "dev_ass_incidence_density_rate_table",
              "usage_density_rate_table", "patients_exposed_table"),
@@ -134,4 +150,46 @@ audit_identities <- c(audit_identities, unlist(
                             keys = c(table = table, abr = NA, row = NA)),
                components = list())
            })
+  }), recursive = FALSE))
+
+audit_identities <- c(audit_identities, unlist(
+  lapply(c("overall", "bw500-999", "bw1000-1499", "ga24-27", "ga28-31"),
+         function(edition) {
+    days <- function(factor) {
+      list(edition = edition, table = "usage_density_rate_table", part = "n",
+           keys = c(factor = factor))
+    }
+    exposed <- function(factor, measure) {
+      list(edition = edition, table = "patients_exposed_table", part = "n",
+           keys = c(factor = factor, measure = measure))
+    }
+    identity <- function(name, target, total, components = list()) {
+      list(name = paste(edition, name, sep = "-"), target = target,
+           total = total, components = components)
+    }
+    factors <- c("cvc", "pvc", "inv", "niv", "ab", "human_milk", "probiotic",
+                 "kangaroo_care")
+    c(
+      list(
+        identity("days-inv-from-vs", days("inv"), days("vs"),
+                 list(days("niv"))),
+        identity("days-niv-from-vs", days("niv"), days("vs"),
+                 list(days("inv")))),
+      lapply(factors, function(factor) {
+        identity(paste("days", factor, sep = "-"), days(factor),
+                 exposed(factor, "mean_days"))
+      }),
+      lapply(factors, function(factor) {
+        identity(paste("total-days", factor, sep = "-"),
+                 exposed(factor, "mean_days"), days(factor))
+      }),
+      lapply(c("cvc", "pvc", "inv", "niv"), function(device) {
+        identity(
+          paste("patients-exposed", device, sep = "-"),
+          exposed(device, "patients_exposed"),
+          list(edition = edition, table = "table_contributors",
+               part = "n_patients",
+               keys = c(table = "dev_ass_incidence_density_rate_table",
+                        abr = NA, row = device)))
+      }))
   }), recursive = FALSE))
