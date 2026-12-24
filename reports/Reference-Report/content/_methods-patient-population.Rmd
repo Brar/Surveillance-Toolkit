@@ -2,6 +2,8 @@
 
 `r sR$methods$crude_rates`
 
+`r sR$methods$german_form_records`
+
 `r sR$methods$class_reports_protection`
 
 `r sR$methods$class_reports_read_back`

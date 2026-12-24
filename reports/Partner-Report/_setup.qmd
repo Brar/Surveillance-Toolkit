@@ -1834,6 +1834,15 @@ antibiotic_methods <- if (antibiotic_rate_engine)
   if (isTRUE(params$includeRiskDensityRateTable))
     sR$methods$antibiotic_utilization_stored else
     sR$methods$antibiotic_utilization_stored_no_risk_factors_table
+
+# The {migration} placeholder in the risk-factor text stands for the date of
+# the migration of production to the canonical metadata once the caller
+# passes it (the reporting parameters' metadataMigrationDate); while the date
+# is open the sentence names the migration without a date.
+risk_density_methods <- interpolate_translation(
+  sR$methods$risk_density,
+  migration = if (is.null(params$metadataMigrationDate)) "" else
+    paste0(" (on ", params$metadataMigrationDate, ")"))
 ```
 
 ```{r Classify metrics}

@@ -171,6 +171,21 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- What a table's figures count, over what, and per how many now stands once
+  in the optional methods text of that table, and nowhere else in prose: the
+  Reference Report's opening paragraph on the denominators leaves with the two
+  strings it interpolated; the texts of the incidence-density,
+  device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
+  their measures' denominators and scales, the device text following the
+  NeoIPC Core Protocol's one rule of association for every device (version
+  1.2, p. 20) and naming the protocol's note on device-associated pneumonia
+  that departs from it; the risk-factor text names both definitions of the
+  ventilation day, at least 12 hours before the migration of production to
+  the canonical metadata and more than 12 hours from it, with a reporting
+  parameter carrying the migration's date once it is set; the SSI-rate and
+  exposed-patients tables gained methods texts of their own; and a sentence
+  in the methods records that the reports take the entries from the German
+  forms as they stand.
 - The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
   the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
   in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once

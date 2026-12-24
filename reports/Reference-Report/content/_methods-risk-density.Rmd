@@ -1,1 +1,1 @@
-`r sR$methods$risk_density`
+`r risk_density_methods`

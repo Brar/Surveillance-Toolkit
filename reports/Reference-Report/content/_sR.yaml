@@ -79,18 +79,6 @@ overview_withheld_names:
   numberOfDepartments: the number of departments
   numberOfPatients: the number of patient records
   sumOfPatientDays: the sum of patient days
-# Translators: the sentence of the overview naming the denominators of the
-# infectious-agent measures. The report prints the engine's sentence only
-# where both its infectious-agent tables carry the engine's data.
-rates_denominators: >-
-  Infectious agent detection rates are expressed per infections, and
-  infection rates with resistant infectious agents per infections in which
-  an infectious agent was detected.
-rates_denominators_engine: >-
-  The infectious-agent figures give, for each infection type, the positive
-  share: the share of the tested infections whose test recorded at least one
-  infectious agent; infection rates with resistant infectious agents are
-  expressed per 1000 patient-days.
 tbl-antibiotic-utilization:
   n_footnote: >-
     {column}: The aggregated number of days of therapy recorded in all infants.

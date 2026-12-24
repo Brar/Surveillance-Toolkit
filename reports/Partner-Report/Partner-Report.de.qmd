@@ -20,6 +20,7 @@ params:
   includeConfidenceIntervals: "rate"
   includeIntroductionTexts: true
   includeMethodsTexts: true
+  metadataMigrationDate: null
   includeOutlierInterpretation: false
   includeValidationSummaryTable: true
   includeBirthWeightFigure: true
