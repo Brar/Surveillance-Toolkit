@@ -263,8 +263,10 @@ outlier:
   composed:
     # Stands under a low device-associated rate beside little use of its
     # device, for every device. The rate is one per device-day, so little use
-    # is no reason for a low rate; it makes the rate uncertain.
-    action_few_device_days: "With few device-days, a low rate may also be due to chance."
+    # is no reason for a low rate; it makes the rate uncertain where it leaves
+    # few device-days, which it need not in a large department.
+    # Translators: "this" is the low use that the sentence before names.
+    action_few_device_days: "Where this means few device-days, a low rate may also be due to chance."
     # Translators: in every clause, {paired_label} is the name of a measure:
     # one without a plural, as in "CVC utilization", one rate, as in
     # "CVC-associated sepsis/BSI rate", or several rates, as in

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 04:42+0100\n"
+"POT-Creation-Date: 2026-12-24 11:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3730,7 +3730,7 @@ msgstr ""
 #. type: Hash Value: outlier composed action_few_device_days
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "With few device-days, a low rate may also be due to chance."
+msgid "Where this means few device-days, a low rate may also be due to chance."
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_high

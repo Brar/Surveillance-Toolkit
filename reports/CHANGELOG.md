@@ -500,8 +500,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   rate, the total of ventilatory support and its two kinds included.
 - The Partner Report no longer lays a low device-associated rate to little use of the device: the
   rate is one per 1000 device-days, which has the use in its denominator already. Where the
-  department used the device little, the text now says that with few device-days a low rate may also
-  be due to chance; where its use is ordinary, much, or unknown, it says nothing of the kind.
+  department used the device little, the text now says that a low rate may also be due to chance
+  where this means few device-days; where its use is ordinary, much, or unknown, it says nothing of
+  the kind.
 - The Partner Report's text on primary sepsis/BSI names the catheter whose rate it compares with,
   and both together only where they stand alike. One stood for the other before: beside a low
   sepsis/BSI rate, a CVC-associated rate above the reference range and a PVC-associated one below it

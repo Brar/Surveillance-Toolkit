@@ -167,7 +167,8 @@ for (device in names(devices)) {
       # The rate is one per device-day, so little use makes a low rate
       # uncertain; beside much use, the care itself is what it may reflect.
       expect_reads(says("low", "low"), paste("consistent with the low", use),
-                   "With few device-days, a low rate may also be due to chance.")
+                   paste("Where this means few device-days, a low rate may",
+                         "also be due to chance."))
       expect_reads(says("low", "high"), paste("despite the elevated", use),
                    advice(pairing, "action_low"))
     })
