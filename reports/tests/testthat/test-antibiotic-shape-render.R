@@ -602,26 +602,35 @@ test_that("the Reference risk-density table renders a stored earlier-shape refer
                   fixed = TRUE)
 })
 
-# The small-count rule tests a row's own count and a share on its denominator.
-# The Access share row's own count is the share's numerator — the Access days —
-# and the denominator stands on no row of the risk-density table, so the rule
-# does not reach the row: with the row's count driven below the threshold, an
-# ordinary sparse row still takes the footnote and the Access share does not.
-test_that("the sparse-count footnote reaches an ordinary sparse row but not the Access share row, whose count is a numerator", {
+# A rate is sparse in its events and a share in its denominator. The Access
+# share row's own count is the share's numerator — the Access days — and the
+# denominator stands on no row of the risk-density table, so the row takes a
+# note by its stored flag alone, and one that speaks of the denominator.
+test_that("the Access share is called sparse by its flag, never by its count, which is a numerator", {
   bnch <- antibiotic_shape_benchmark()
-  rd <- bnch$usage_density_rate_table
-  rd$days_own[as.character(rd$factor) == "access_share"] <- 4
-  bnch$usage_density_rate_table <- rd
-  tbl <- render_case("Partner-Report", "none", "benchmark_data", bnch,
-                     label = "tbl-risk-density-rates")
-  factors <- as.character(tbl$`_data`$factor)
-  count_notes <- cell_footnotes(tbl, header_en$count)
-  access_row <- as.character(which(factors == "Access share"))
-  cvc_row <- as.character(which(factors == "CVC"))
-  expect_true(cvc_row %in% names(count_notes))
-  expect_match(count_notes[[cvc_row]], "fewer than 16 independent events",
+  access <- as.character(bnch$usage_density_rate_table$factor) == "access_share"
+  bnch$usage_density_rate_table$days_own[access] <- 4
+  count_note <- function(flag, factor) {
+    table <- bnch$usage_density_rate_table
+    if (is.null(flag)) table$sparse_data_own <- NULL
+    else table$sparse_data_own[access] <- flag
+    bnch$usage_density_rate_table <- table
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", bnch,
+                       label = "tbl-risk-density-rates")
+    notes <- cell_footnotes(tbl, header_en$count)
+    row <- which(as.character(tbl$`_data`$factor) == factor)
+    paste(notes[names(notes) == row], collapse = " ")
+  }
+  expect_match(count_note(FALSE, "CVC"), "fewer than 16 independent events",
                fixed = TRUE)
-  expect_false(access_row %in% names(count_notes))
+  expect_identical(count_note(FALSE, "Access share"), "")
+  expect_match(
+    count_note(TRUE, "Access share"),
+    "fewer than 16 independent days of therapy in the denominator",
+    fixed = TRUE)
+  # NEOIPC-PERMANENT(dataset-format): a dataset stored before the flags leaves
+  # the counts alone to decide.
+  expect_identical(count_note(NULL, "Access share"), "")
 })
 
 # A substance whose aware value is `nc` (no category) takes the plain text

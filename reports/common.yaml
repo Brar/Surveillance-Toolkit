@@ -1451,6 +1451,9 @@ tbl-risk-density-rates:
     of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
     share concern antibiotic use in human health as a whole, not the care
     of high-risk neonates; the departments' quartiles are the reference.
+  # The entity the Access share's denominator counts, for the share form of the
+  # sparse-data footnote.
+  access_share_sparse_units: "days of therapy"
   kmc_day_footnote: "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
   no_data: "No risk/protective factor data available for these report settings."
   exposure_density_rate: "Exposure Density Rate"

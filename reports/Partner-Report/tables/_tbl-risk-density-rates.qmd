@@ -505,17 +505,26 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   # always did
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # reports/common/interval-flags.R).
-  # The small-count rule never reaches the Access share row, on the flag path
-  # or the stored one: that row's own count is the share's numerator, the
-  # Access days, and its denominator — all days of therapy — stands on no row
-  # of this table, so testing the numerator would flag the wrong figure.
+  # The stored flag of the Access share row stands for the share's
+  # denominator, all days of therapy, so its note takes the share form. The
+  # small-count rule of a dataset without flags never reaches that row: its
+  # own count is the share's numerator, the Access days, and its denominator
+  # stands on no row of this table, so testing the numerator would flag the
+  # wrong figure.
   use_flags <- "sparse_data_own" %in% names(tbl_data)
   own_figure <- !is.na(tbl_data$rate_own)
-  own_not_share <- !(tbl_data$factor %in% risk_density_access_share)
+  access_share_row <- tbl_data$factor %in% risk_density_access_share
   own_sparse <- if (use_flags) {
-    stored_flag(tbl_data, "sparse_data_own") & own_figure & own_not_share
+    stored_flag(tbl_data, "sparse_data_own") & own_figure
   } else {
-    own_figure & tbl_data$days_own < sparse_threshold & own_not_share
+    own_figure & tbl_data$days_own < sparse_threshold & !access_share_row
+  }
+  sparse_share_text <- function(include_ci) {
+    interpolate_translation(
+      if (include_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-risk-density-rates`$access_share_sparse_units,
+      threshold = sparse_threshold)
   }
   own_no_interval <- if (use_flags &&
                          "no_interval_own" %in% names(tbl_data)) {
@@ -527,7 +536,8 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   # without one carries the no-interval note alone.
   own_few_infants <- few_infants_rows(tbl_data) & own_figure &
     !own_no_interval
-  if (any(own_sparse & !own_no_interval, na.rm = TRUE)) {
+  own_sparse <- own_sparse & !own_no_interval
+  if (any(own_sparse & !access_share_row, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = interpolate_translation(
@@ -536,7 +546,16 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
           threshold = sparse_threshold),
         locations = cells_body(
           columns = sR$table_headers$count,
-          rows = own_sparse & !own_no_interval),
+          rows = own_sparse & !access_share_row),
+        placement = "right")
+  }
+  if (any(own_sparse & access_share_row, na.rm = TRUE)) {
+    tbl <- tbl |>
+      gt::tab_footnote(
+        footnote = sparse_share_text(include_rate_ci),
+        locations = cells_body(
+          columns = sR$table_headers$count,
+          rows = own_sparse & access_share_row),
         placement = "right")
   }
   if (any(own_no_interval)) {
@@ -557,7 +576,9 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
         placement = "right")
   }
   tbl <- partner_ref_notes(
-    tbl, tbl_data, sR, sparse_threshold, include_pooled_ci, has_reference)
+    tbl, tbl_data, sR, sparse_threshold, include_pooled_ci, has_reference,
+    sparse_text = sparse_share_text(include_pooled_ci),
+    sparse_total_rows = !access_share_row)
 
   # The zero note explains why the reference's Q1 interval can only start at
   # zero; its counts are the row's own, so each row carries its own note.

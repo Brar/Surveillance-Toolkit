@@ -468,6 +468,24 @@ if (ia_engine) {
       few_departments = stored_flag(tbl_data, "few_departments"),
       include_ci = include_pooled_ci)
 
+  # Each infection type's figure has flags of its own, since it holds the
+  # infections of its type alone, and takes its notes by the same rule.
+  for (ia_type in names(ia_types)) {
+    gt_tbl <- gt_tbl |>
+      partner_ref_notes(
+        tbl_data, sR, sparse_threshold,
+        include_pooled_ci = include_pooled_ci,
+        has_reference = TRUE,
+        sparse_text = interpolate_translation(
+          if (include_pooled_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
+          threshold = sparse_threshold),
+        sparse_total_rows = tbl_data$level == 0,
+        suffix = paste0("_", ia_type),
+        column = ia_types[[ia_type]])
+  }
+
   # The Total's infectious agents that no row counts, from `n_total_only`.
   ia_total_only <- tbl_data$n_total_only[1]
   if (!is.null(ia_total_only) && !is.na(ia_total_only) && ia_total_only > 0) {

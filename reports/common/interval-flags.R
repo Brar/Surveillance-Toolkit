@@ -402,25 +402,27 @@ partner_ref_ci_merge <- function(tbl, tbl_data, sR, ci_pattern_text,
 # where the measure's denominator counts units and the share form applies;
 # `sparse_total_rows` names the rows that are a ratio flagged on a count, not
 # a share — a table whose Total mixes the two passes them so those rows take
-# the rate keys while the share rows take `sparse_text`. `suffix` spells the
-# flag and pooled-figure columns, `"_ref"` for the reference's rates and the
-# share set's `"_share_ref"` for the reference's share; `column` names the
-# display column the notes mark.
+# the rate keys while the share rows take `sparse_text`. `prefix` and `suffix`
+# spell the flag and pooled-figure columns: the suffix is `"_ref"` for the
+# reference's rates, the share set's `"_share_ref"` for the reference's share,
+# and in the Reference Report the infection type of a share (`"_bsi"`); the
+# prefix is `"tested_"` for a share tested. `column` names the display column
+# the notes mark.
 partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_pooled_ci, has_reference,
                               sparse_text = NULL, sparse_total_rows = NULL,
-                              suffix = "_ref",
+                              prefix = "", suffix = "_ref",
                               column = sR$table_headers$pooled) {
+  name <- function(part) paste0(prefix, part, suffix)
   if (!isTRUE(has_reference) ||
-      !(paste0("sparse_data", suffix) %in% names(tbl_data))) {
+      !(name("sparse_data") %in% names(tbl_data))) {
     return(tbl)
   }
-  ref_figure <- !is.na(tbl_data[[paste0("pooled", suffix)]])
-  ref_no_interval <- stored_flag(tbl_data, paste0("no_interval", suffix)) &
-    ref_figure
-  ref_sparse <- stored_flag(tbl_data, paste0("sparse_data", suffix)) &
-    ref_figure & !ref_no_interval
-  ref_df_low <- stored_flag(tbl_data, paste0("df_low", suffix)) & ref_figure &
+  ref_figure <- !is.na(tbl_data[[name("pooled")]])
+  ref_no_interval <- stored_flag(tbl_data, name("no_interval")) & ref_figure
+  ref_sparse <- stored_flag(tbl_data, name("sparse_data")) & ref_figure &
+    !ref_no_interval
+  ref_df_low <- stored_flag(tbl_data, name("df_low")) & ref_figure &
     !ref_no_interval
   sparse_rate_form <- interpolate_translation(
     if (include_pooled_ci) sR$sparse_data_footnote
@@ -458,8 +460,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
   tbl <- tbl |>
     no_interval_notes(
       sR, column, ref_no_interval,
-      few_departments = stored_flag(tbl_data,
-                                    paste0("few_departments", suffix)),
+      few_departments = stored_flag(tbl_data, name("few_departments")),
       include_ci = include_pooled_ci)
   if (include_pooled_ci && any(ref_df_low)) {
     tbl <- tbl |>

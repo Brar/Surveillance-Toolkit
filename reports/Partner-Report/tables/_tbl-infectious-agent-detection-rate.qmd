@@ -481,6 +481,17 @@ if (!is.null(iad_table) &&
           else sR$sparse_data_share_footnote_no_ci,
           units = det_sR$sparse_units,
           threshold = sparse_threshold)) |>
+      # The reference's Tested share prints no interval under any setting.
+      partner_ref_notes(
+        tbl_data, sR, sparse_threshold,
+        include_pooled_ci = FALSE,
+        has_reference = has_reference,
+        sparse_text = interpolate_translation(
+          sR$sparse_data_share_footnote_no_ci,
+          units = det_sR$sparse_units,
+          threshold = sparse_threshold),
+        prefix = "tested_",
+        column = "tested_pooled_ref") |>
       q1_zero_notes(
         tbl_data, sR,
         include_quartile_ci = include_quartile_ci,

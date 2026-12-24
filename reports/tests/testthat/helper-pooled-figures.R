@@ -2,20 +2,37 @@
 # that hold one rule over all of them: each table's slot in a dataset, the
 # label of its chunk, and its figures. A figure names
 #
-# * the variable that the built table prints it under in each report,
+# * the variable that the built table prints it under in each report, `NULL`
+#   where the Partner Report does not print it,
 # * the prefix or suffix of its columns in the dataset (`tested_pooled`,
 #   `pooled_share`) and, in a slot that holds two measures in rows of their
 #   own, the `measure` of its rows,
-# * whether the measure can have an interval at all, and
+# * the reports that print an interval with it: both, none, or the Reference
+#   Report alone, and
 # * which of its rows are shares, as `whole_percent_rows()` takes the word:
 #   `TRUE`, `FALSE`, or a function of the slot's table that answers one value
 #   per row.
 
+both_reports <- c("Reference-Report", "Partner-Report")
+
 pooled_figure <- function(reference, partner = reference, prefix = "",
-                          suffix = "", interval = TRUE, share = FALSE,
+                          suffix = "", interval = both_reports, share = FALSE,
                           measure = NULL) {
-  list(reference = reference, partner = partner, prefix = prefix,
-       suffix = suffix, interval = interval, share = share, measure = measure)
+  list(columns = list("Reference-Report" = reference,
+                      "Partner-Report" = partner),
+       prefix = prefix, suffix = suffix, interval = interval, share = share,
+       measure = measure)
+}
+
+# The infectious agents' shares among the infections of one type, which the
+# Reference Report prints beside the share among all infections.
+type_share_figures <- function() {
+  types <- c(bsi = "Primary sepsis/BSI", hap = "Pneumonia",
+             nec = "Necrotizing enterocolitis", ssi = "SSI")
+  lapply(names(types), function(type) {
+    pooled_figure(types[[type]], partner = NULL, suffix = paste0("_", type),
+                  share = \(table) table$level != 0)
+  })
 }
 
 # A function and no list, since testthat sources the helpers by name and
@@ -38,7 +55,7 @@ pooled_figure_cases <- function() {
          figures = list(
            pooled_figure("pooled_exp", share = TRUE,
                          measure = "patients_exposed"),
-           pooled_figure("pooled_days", interval = FALSE,
+           pooled_figure("pooled_days", interval = character(),
                          measure = "mean_days"))),
     list(slot = "antibiotic_utilization_table",
          label = "tbl-antibiotic-utilization",
@@ -51,23 +68,31 @@ pooled_figure_cases <- function() {
            pooled_figure("pooled", "pooled_ref", suffix = "_share",
                          share = TRUE),
            pooled_figure("pooled_operations", "pooled_ref_operations",
-                         suffix = "_operations", interval = FALSE))),
+                         suffix = "_operations", interval = character()))),
     list(slot = "ssi_rate_table",
          label = "tbl-ssi-rate-per-100-procedures",
          figures = list(pooled_figure(header_en$rate, "pooled_ref"))),
     list(slot = "infectious_agent_detection_rate_per_inf_type_table",
          label = "tbl-infectious-agent-detection-rate",
-         figures = list(pooled_figure(pooled, share = TRUE))),
+         figures = list(
+           pooled_figure(pooled, share = TRUE),
+           pooled_figure(header_en$tested, "tested_pooled_ref",
+                         prefix = "tested_", interval = "Reference-Report",
+                         share = TRUE))),
     list(slot = "infectious_agent_detection_rate_per_agent_table",
          label = "tbl-agent-per-infection-rate",
-         figures = list(pooled_figure(
-           pooled, share = \(table) table$level != 0))),
+         figures = c(
+           list(pooled_figure(pooled, share = \(table) table$level != 0)),
+           type_share_figures())),
     list(slot = "abr_infection_rate_table",
          label = "tbl-abr-infection-rate",
          figures = list(pooled_figure(pooled))),
     list(slot = "infectious_agent_resistance_rate_table",
          label = "tbl-organism-resistance-rate",
-         figures = list(pooled_figure(pooled, share = TRUE))),
+         figures = list(
+           pooled_figure(pooled, share = TRUE),
+           pooled_figure(header_en$tested, partner = NULL, prefix = "tested_",
+                         share = TRUE))),
     list(slot = "resistance_test_rate_table",
          label = "tbl-resistance-test-rate",
          figures = list(pooled_figure(pooled, share = TRUE))),
@@ -76,48 +101,71 @@ pooled_figure_cases <- function() {
          figures = list(pooled_figure(pooled, share = TRUE))))
 }
 
-# The tested share stands in the Reference Report's two tables alone; the
-# Partner Report prints the department's own.
-tested_share_cases <- function() {
-  tested <- list(pooled_figure(header_en$tested, prefix = "tested_",
-                               share = TRUE))
-  list(
-    list(slot = "infectious_agent_detection_rate_per_inf_type_table",
-         label = "tbl-infectious-agent-detection-rate", figures = tested),
-    list(slot = "infectious_agent_resistance_rate_table",
-         label = "tbl-organism-resistance-rate", figures = tested))
+# Every figure in every report that prints it, one element each: its `report`,
+# its `case`, its `spec`, the `column` it prints under, whether it prints an
+# `interval` there, and a `name` for the tests' titles.
+printed_pooled_figures <- function() {
+  figures <- list()
+  for (case in pooled_figure_cases()) {
+    for (spec in case$figures) {
+      for (report in both_reports) {
+        column <- spec$columns[[report]]
+        if (is.null(column)) next
+        figures[[length(figures) + 1L]] <- list(
+          report = report, case = case, spec = spec, column = column,
+          interval = report %in% spec$interval,
+          name = trimws(paste(report, case$label, spec$prefix, spec$suffix,
+                              spec$measure)))
+      }
+    }
+  }
+  figures
 }
 
-# One table of one report over the unwithheld base of the withheld fixtures,
-# its slot rewritten by `rewrite`, a function of
+# Which rows of a slot's table are shares under a figure's `spec`.
+pooled_share_rows <- function(table, spec) {
+  if (is.function(spec$share)) spec$share(table)
+  else rep(spec$share, nrow(table))
+}
+
+# The table of one printed figure over the unwithheld base of the withheld
+# fixtures, its slot rewritten by `rewrite`, a function of
 #
-# * the slot's table, in which no figure of the reference keeps a flag,
-# * the rows in which the figure `spec` stands, and
+# * the slot's table, in which no figure keeps a flag,
+# * the rows in which the figure stands, and
 # * a function that gives the figure's column of a name.
-render_pooled_figure <- function(report, ci, case, spec, rewrite) {
-  partner <- identical(report, "Partner-Report")
+render_pooled_figure <- function(figure, ci, rewrite) {
+  partner <- identical(figure$report, "Partner-Report")
+  slot <- figure$case$slot
+  spec <- figure$spec
   side <- if (partner) "_ref" else ""
   base <- withheld_base()
-  data <- if (identical(case$slot, "ssi_rate_table")) {
+  dataset <- if (identical(slot, "ssi_rate_table")) {
     list(ssi_rate_table = if (partner) fixture_ssi_rate_benchmark()
                           else fixture_ssi_rate_reference())
   } else if (partner) {
-    c(base$benchmark[case$slot], list(dataset_names = c("own", "ref")))
+    c(base$benchmark[slot], list(dataset_names = c("own", "ref")))
   } else {
-    structure(base$ref[case$slot],
+    structure(base$ref[slot],
               class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))
   }
-  table <- data[[case$slot]]
-  flags <- grep(paste0("(no_interval|few_departments|sparse_data|df_low|",
-                       "few_patients).*", side, "$"), names(table),
-                value = TRUE)
+  table <- dataset[[slot]]
+  flags <- grep(paste0("^(tested_)?(no_interval|few_departments|sparse_data|",
+                       "df_low|few_patients)(_|$)"),
+                names(table), value = TRUE)
   table[flags] <- FALSE
   name <- function(column) paste0(spec$prefix, column, spec$suffix, side)
   standing <- !is.na(table[[name("pooled")]])
   if (!is.null(spec$measure)) {
     standing <- standing & as.character(table$measure) == spec$measure
   }
-  data[[case$slot]] <- rewrite(table, which(standing), name)
-  render_case(report, ci, if (partner) "benchmark_data" else "reference_data",
-              data, case$label)
+  # The base holds no infection of some types, and so none of their shares.
+  if (!any(standing)) {
+    table[[name("pooled")]] <- 50
+    standing <- rep(TRUE, nrow(table))
+  }
+  dataset[[slot]] <- rewrite(table, which(standing), name)
+  render_case(figure$report, ci,
+              if (partner) "benchmark_data" else "reference_data",
+              dataset, figure$case$label)
 }

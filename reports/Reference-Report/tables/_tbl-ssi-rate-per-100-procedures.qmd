@@ -226,6 +226,18 @@ if (!is.null(tbl_data)) {
       sR, sR$table_headers$rate, no_interval_rows,
       few_departments = stored_flag(rows_data, "few_departments"),
       include_ci = include_pooled_ci)
+  # The note speaks of the width of the interval, so it stands only where the
+  # table prints one.
+  df_low_rows <- stored_flag(rows_data, "df_low") & rate_rows &
+    !no_interval_rows & !bound_withheld
+  if (include_pooled_ci && any(df_low_rows)) {
+    gt_tbl <- gt_tbl |>
+      gt::tab_footnote(
+        footnote = sR$df_low_footnote,
+        locations = cells_body(
+          columns = sR$table_headers$rate, rows = df_low_rows),
+        placement = "right")
+  }
 
   # The remainder of a group — its procedures in none of the strata,
   # §13.10.2 item 4 — says what stands in the row.

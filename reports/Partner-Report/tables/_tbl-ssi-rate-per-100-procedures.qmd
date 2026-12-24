@@ -272,19 +272,13 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # reference row stands in the reference's rate column, the only place
   # the join's reference figures print here. Each side's flag picks its
   # own note, and the note stands where that side's figures print.
-  sparse_own <- stored_flag(rows_data, "sparse_data_own") & own_rows
-  if (any(sparse_own)) {
-    own_fn_text <- interpolate_translation(
-      if (include_rate_ci) sR$sparse_data_footnote
-      else sR$sparse_data_footnote_no_ci,
-      threshold = sparse_threshold)
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = own_fn_text,
-        locations = cells_body(
-          columns = ssi_s$ssis, rows = sparse_own),
-        placement = "right")
-  }
+  gt_tbl <- gt_tbl |>
+    partner_own_notes(
+      rows_data, sR, sparse_threshold,
+      include_rate_ci = include_rate_ci,
+      figure = own_rows,
+      count_column = ssi_s$ssis,
+      value_column = sR$table_headers$rate)
   if (ssi_ref) {
     # A reference row that prints its rate without an interval stores none:
     # too few departments contribute to it, or its uncertainty stands
@@ -345,6 +339,17 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
         sR, "pooled_ref", ref_no_interval,
         few_departments = stored_flag(rows_data, "few_departments_ref"),
         include_ci = include_pooled_ci)
+    # The note speaks of the width of the interval, so it stands only where
+    # the table prints one.
+    df_low_ref <- stored_flag(rows_data, "df_low_ref") & ref_figure &
+      !ref_no_interval & !ref_bound_withheld
+    if (include_pooled_ci && any(df_low_ref)) {
+      gt_tbl <- gt_tbl |>
+        gt::tab_footnote(
+          footnote = sR$df_low_footnote,
+          locations = cells_body(columns = "pooled_ref", rows = df_low_ref),
+          placement = "right")
+    }
   }
 
   # The remainder of a group — its procedures in none of the strata,

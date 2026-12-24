@@ -328,17 +328,18 @@ gt_tbl <- gt_tbl |>
 # stand where the raw counts fall below the threshold, as they always did
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
 # reports/common/interval-flags.R).
-# The rule never reaches the Access share row, on the flag path or the stored
-# one: that row's own count is the share's numerator, and its denominator —
-# all days of therapy — stands on no row of this table, so testing the
+# The stored flag of the Access share row stands for the share's denominator,
+# all days of therapy, so its note takes the share form. The raw count of a
+# table without flags never decides on that row: it is the share's numerator,
+# and the denominator stands on no row of this table, so testing the
 # numerator would flag the wrong figure.
 use_flags <- "sparse_data" %in% names(tbl_data)
 with_figure <- !is.na(tbl_data$pooled)
-not_share <- !(tbl_data$factor %in% risk_density_access_share)
+access_share_row <- tbl_data$factor %in% risk_density_access_share
 sparse_rows <- if (use_flags) {
-  stored_flag(tbl_data, "sparse_data") & with_figure & not_share
+  stored_flag(tbl_data, "sparse_data") & with_figure
 } else {
-  with_figure & tbl_data$n < sparse_threshold & not_share
+  with_figure & tbl_data$n < sparse_threshold & !access_share_row
 }
 no_interval_rows <- if (use_flags && "no_interval" %in% names(tbl_data)) {
   stored_flag(tbl_data, "no_interval") & with_figure
@@ -350,37 +351,40 @@ df_low_rows <- if (use_flags && "df_low" %in% names(tbl_data)) {
 } else {
   rep(FALSE, nrow(tbl_data))
 }
-if (include_pooled_ci) {
-  if (any(sparse_rows & !no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$sparse_data_footnote, threshold = sparse_threshold),
-        locations = cells_body(
-          columns = sR$table_headers$count,
-          rows = sparse_rows & !no_interval_rows),
-        placement = "right")
-  }
-  if (any(df_low_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = df_low_rows),
-        placement = "right")
-  }
-} else {
-  if (any(sparse_rows & !no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
-        locations = cells_body(
-          columns = sR$table_headers$count,
-          rows = sparse_rows & !no_interval_rows),
-        placement = "right")
-  }
+sparse_rows <- sparse_rows & !no_interval_rows
+if (any(sparse_rows & !access_share_row)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = interpolate_translation(
+        if (include_pooled_ci) sR$sparse_data_footnote
+        else sR$sparse_data_footnote_no_ci,
+        threshold = sparse_threshold),
+      locations = cells_body(
+        columns = sR$table_headers$count,
+        rows = sparse_rows & !access_share_row),
+      placement = "right")
+}
+if (any(sparse_rows & access_share_row)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = interpolate_translation(
+        if (include_pooled_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        units = sR$`tbl-risk-density-rates`$access_share_sparse_units,
+        threshold = sparse_threshold),
+      locations = cells_body(
+        columns = sR$table_headers$count,
+        rows = sparse_rows & access_share_row),
+      placement = "right")
+}
+if (include_pooled_ci && any(df_low_rows)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = sR$df_low_footnote,
+      locations = cells_body(
+        columns = sR$table_headers$pooled,
+        rows = df_low_rows),
+      placement = "right")
 }
 gt_tbl <- gt_tbl |>
   no_interval_notes(

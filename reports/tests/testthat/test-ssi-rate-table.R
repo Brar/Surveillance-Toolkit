@@ -1157,6 +1157,35 @@ test_that("the Partner SSI table keeps a sparse reference row's own note
   expect_equal(length(grep("cannot be estimated", ref3, fixed = TRUE)), 0L)
 })
 
+test_that("a department's infection rate takes the notes of its own flags", {
+  table <- fixture_ssi_rate_benchmark()
+  rows <- which(!is.na(table$pooled_own))[1:3]
+  flags <- c("sparse_data_own", "no_interval_own", "few_patients_own",
+             "df_low_own")
+  table[flags] <- FALSE
+  table$no_interval_own[rows[1]] <- TRUE
+  table$few_patients_own[rows[2]] <- TRUE
+  table$df_low_own[rows[3]] <- TRUE
+  notes <- function(ci) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data",
+                       list(ssi_rate_table = table),
+                       "tbl-ssi-rate-per-100-procedures")
+    found <- cell_footnotes(tbl, header_en$rate)
+    vapply(as.character(rows), function(row) {
+      paste(found[names(found) == row], collapse = " ")
+    }, character(1), USE.NAMES = FALSE)
+  }
+  with_interval <- notes("all")
+  expect_match(with_interval[1], "so it has no confidence interval",
+               fixed = TRUE)
+  # For a department, whose clusters are its infants, both flags say that few
+  # of them carry the figure.
+  expect_match(with_interval[2:3], "Fewer than 9 infants", fixed = TRUE)
+  without <- notes("none")
+  expect_match(without[1], "cannot be estimated from the data.", fixed = TRUE)
+  expect_identical(without[2:3], c("", ""))
+})
+
 test_that("the surgical section shows when either of its tables prints", {
   local((function() {
     leaked <- c("params", "show_section_surgical")

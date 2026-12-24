@@ -37,17 +37,15 @@ with_few_departments <- function(table, standing, name) {
   table
 }
 
-expect_few_departments_notes <- function(report, ci, case, spec) {
-  partner <- identical(report, "Partner-Report")
-  tbl <- render_pooled_figure(report, ci, case, spec, with_few_departments)
+expect_few_departments_notes <- function(figure, ci) {
+  tbl <- render_pooled_figure(figure, ci, with_few_departments)
 
-  info <- paste(report, ci, case$label, spec$prefix, spec$suffix)
-  column <- if (partner) spec$partner else spec$reference
-  cells <- gt::extract_cells(tbl, columns = column, output = "html")
+  info <- paste(ci, figure$name)
+  cells <- gt::extract_cells(tbl, columns = figure$column, output = "html")
   marked <- which(startsWith(cells, format(marked_value)))
   expect_gt(length(marked), 0L)
-  notes <- cell_footnotes(tbl, column)
-  long <- spec$interval && ci %in% c("all", "pooled")
+  notes <- cell_footnotes(tbl, figure$column)
+  long <- figure$interval && ci %in% c("all", "pooled")
   text <- if (long) few_departments_long else few_departments_short
   expect_identical(sort(as.integer(names(notes)[notes == text])), marked,
                    info = info)
@@ -59,29 +57,18 @@ expect_few_departments_notes <- function(report, ci, case, spec) {
   # Partner Report, where only the reference's column answers, and the share
   # followed up for a secondary bloodstream infection in the Reference Report.
   uncertainty <- uncertainty &
-    if (partner) data_notes$colname == column
+    if (identical(figure$report, "Partner-Report"))
+      data_notes$colname == figure$column
     else data_notes$colname != header_en$followed_up
   expect_false(any(uncertainty), info = info)
   expect_identical(engine_workings_shown(tbl), character(0), info = info)
 }
 
-for (ci in c("all", "none")) {
-  for (case in pooled_figure_cases()) {
-    for (spec in case$figures) {
-      for (report in c("Reference-Report", "Partner-Report")) {
-        test_that(
-          paste("a pooled figure from few departments says so:", report, ci,
-                case$label, spec$suffix, spec$measure), {
-            expect_few_departments_notes(report, ci, case, spec)
-          })
-      }
-    }
-  }
-  for (case in tested_share_cases()) {
+for (figure in printed_pooled_figures()) {
+  for (ci in c("all", "none")) {
     test_that(
-      paste("a tested share from few departments says so:", ci, case$label), {
-        expect_few_departments_notes("Reference-Report", ci, case,
-                                     case$figures[[1L]])
+      paste("a pooled figure from few departments says so:", ci, figure$name), {
+        expect_few_departments_notes(figure, ci)
       })
   }
 }

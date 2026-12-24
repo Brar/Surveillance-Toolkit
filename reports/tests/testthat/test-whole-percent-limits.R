@@ -15,10 +15,9 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 # limits that a dataset stored before the engine rounded them can hold, and
 # whole limits in all other rows. The figures tell the four kinds of rows
 # apart in the printed cells.
-with_sparse_figures <- function(share) {
+with_sparse_figures <- function(spec) {
   function(table, standing, name) {
-    is_share <- if (is.function(share)) share(table)
-                else rep(share, nrow(table))
+    is_share <- pooled_share_rows(table, spec)
     shares <- standing[is_share[standing]]
     others <- standing[!is_share[standing]]
     sparse <- c(shares[c(TRUE, FALSE)], others[c(TRUE, FALSE)])
@@ -35,16 +34,13 @@ sparse_share <- "33.3 (14\u201357)"
 sparse_other <- "44.4 (14.2\u201356.8)"
 other_rows <- c("53.3 (14.0\u201357.0)", "64.4 (14.0\u201357.0)")
 
-expect_whole_percents <- function(report, case, spec) {
-  partner <- identical(report, "Partner-Report")
-  tbl <- render_pooled_figure(report, "all", case, spec,
-                              with_sparse_figures(spec$share))
-  column <- if (partner) spec$partner else spec$reference
-  cells <- gt::extract_cells(tbl, columns = column, output = "html")
+expect_whole_percents <- function(figure) {
+  tbl <- render_pooled_figure(figure, "all", with_sparse_figures(figure$spec))
+  cells <- gt::extract_cells(tbl, columns = figure$column, output = "html")
   cells <- gsub("[[:space:]]+|<br>", " ", cells)
-  info <- paste(report, case$label, spec$prefix, spec$suffix)
-  shares <- !isFALSE(spec$share)
-  others <- !isTRUE(spec$share)
+  info <- figure$name
+  shares <- !isFALSE(figure$spec$share)
+  others <- !isTRUE(figure$spec$share)
   expect_identical(sparse_share %in% cells, shares, info = info)
   expect_identical(sparse_other %in% cells, others, info = info)
   # Beside the rows without a flag, only rows without a figure stand in the
@@ -54,30 +50,9 @@ expect_whole_percents <- function(report, case, spec) {
     character(0), info = info)
 }
 
-for (case in pooled_figure_cases()) {
-  for (spec in Filter(\(spec) spec$interval, case$figures)) {
-    for (report in c("Reference-Report", "Partner-Report")) {
-      test_that(
-        paste("a sparse share's limits print as whole percents:", report,
-              case$label, spec$suffix), {
-          expect_whole_percents(report, case, spec)
-        })
-    }
-  }
-}
-
-for (case in tested_share_cases()) {
+for (figure in Filter(\(figure) figure$interval, printed_pooled_figures())) {
   test_that(
-    paste("a sparse tested share's limits print as whole percents:",
-          case$label), {
-      expect_whole_percents("Reference-Report", case, case$figures[[1L]])
+    paste("a sparse share's limits print as whole percents:", figure$name), {
+      expect_whole_percents(figure)
     })
 }
-
-test_that("a sparse share by infection type prints whole percents", {
-  case <- list(slot = "infectious_agent_detection_rate_per_agent_table",
-               label = "tbl-agent-per-infection-rate")
-  spec <- pooled_figure("SSI", suffix = "_ssi",
-                        share = \(table) table$level != 0)
-  expect_whole_percents("Reference-Report", case, spec)
-})
