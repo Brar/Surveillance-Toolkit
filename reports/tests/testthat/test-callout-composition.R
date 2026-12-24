@@ -112,6 +112,20 @@ test_that("a row that two names of the registry reach is listed once", {
   })
 })
 
+# NEOIPC-PERMANENT(dataset-format): a stored dataset can hold the share over
+# all infection types; see group_outliers().
+test_that("a stored share over all infection types is in no list, whatever its direction", {
+  with_callouts(function() {
+    table <- "infectious_agent_detection_rate_per_inf_type_table"
+    for (state in unlist(outlier_directions)) {
+      expect_identical(callout(table, all = state), "", info = state)
+      text <- callout(table, all = state, bsi = state)
+      expect_identical(bullets(text), "Primary sepsis/BSI", info = state)
+      expect_identical(text, callout(table, bsi = state), info = state)
+    }
+  })
+})
+
 test_that("the lists stand in the order of the directions, each under its own text", {
   with_callouts(function() {
     text <- callout("incidence_density_rate_table", nec = "extreme_below_pooled",

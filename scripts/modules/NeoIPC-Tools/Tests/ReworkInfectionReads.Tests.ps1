@@ -1203,13 +1203,9 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $setup = Get-ReportSource 'Partner-Report/_setup.qmd'
             $setup | Should -Not -Match 'metrics\s*=\s*c\("all"'
             $setup | Should -Not -Match 'total_metric\s*=\s*"all"'
-            # A dataset stored before neoipcr's classification engine arrived
-            # carries a pooled "all" row in the per-type table. No group
-            # takes it, so the grouping step must drop it itself: the generic
-            # fallback else calls it out under its internal name.
-            $setup | Should -Match 'infectious_agent_detection_rate_per_inf_type_table"\)\)\s*\{?\s*\n\s*(#.*\n\s*)*grouped\$ungrouped\$below_q1' -Because 'the grouping drops the pooled all row of the per-type table out of the ungrouped callouts'
-            $setup | Should -Match 'grouped\$ungrouped\$below_q1 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$below_q1,\s*"all"\)' -Because 'the below-fence callout drops the pooled row by name'
-            $setup | Should -Match 'grouped\$ungrouped\$above_q3 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$above_q3,\s*"all"\)' -Because 'the above-fence callout drops the pooled row by name'
+            # That the callout leaves out the pooled "all" row which a stored
+            # dataset can carry is tested on its text, in
+            # reports/tests/testthat/test-callout-composition.R.
         }
 
         It 'the type clauses point at the table that carries the shares' {
