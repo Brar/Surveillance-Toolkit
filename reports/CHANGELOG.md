@@ -183,10 +183,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
-- The methods of both reports state how the reports of the birth-weight classes and
-  gestational-age ranges keep a department's figures private and what the edition accepts of
-  a read-back of them, what comparing a department with patients like its own costs in
-  statistical power, which classes hold no reference of their own, and how many actively
+- The methods of both reports state what the edition accepts of a read-back of the
+  reports of the birth-weight classes and gestational-age ranges, what comparing a
+  department with patients like its own costs in statistical power, which classes hold
+  no reference of their own, and how many actively
   participating departments a report needs before it is published; they describe how a
   figure whose uncertainty cannot be estimated prints, without an interval and with a note
   that says so; and they state that the edition prints crude rates and that the NeoIPC Core
@@ -202,14 +202,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
   their measures' denominators and scales, the device text following the
   NeoIPC Core Protocol's one rule of association for every device (version
-  1.2, p. 20) and naming the protocol's note on device-associated pneumonia
-  that departs from it; the risk-factor text names both definitions of the
+  1.2, p. 20); the risk-factor text names both definitions of the
   ventilation day, at least 12 hours before the migration of production to
   the canonical metadata and more than 12 hours from it, with a reporting
   parameter carrying the migration's date once it is set; the SSI-rate and
-  exposed-patients tables gained methods texts of their own; and a sentence
-  in the methods records that the reports take the entries from the German
-  forms as they stand.
+  exposed-patients tables gained methods texts of their own.
 - The Validation Report's message on a sepsis form without an infectious agent that does not meet the
   definition of clinical sepsis names systemic antibiotic therapy, as the protocol's definition does,
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an

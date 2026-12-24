@@ -36,22 +36,6 @@ expected_texts <- list(
     "differences in case mix between the departments they compare. The",
     "NeoIPC Core Protocol's stratified comparison and its standardized",
     "infection rate (version 1.2, pp. 43 and 46) are not yet implemented."),
-  class_reports_protection = paste(
-    "The reports of the birth-weight classes and gestational-age ranges,",
-    "the overall report among them, keep a guarantee: no reader, a",
-    "participating department included with its own figures subtracted, can",
-    "work out from the edition's reports together a single department's",
-    "events, days, or patients in a class or range, or attribute a row's",
-    "events there to one department. Two limits belong to the edition:",
-    "where only two departments contribute to a span of birth weights or",
-    "gestational ages, either can work out from the case-mix figures how",
-    "many of the other's infants fall in each bin of it, and where one",
-    "alone contributes, anyone can work out how many of its infants do. In",
-    "neither case can a reader tell, from the reports alone, which",
-    "department it is. The overall report protects only how its own rows",
-    "divide among the classes and ranges: the SSI rate's minimum cell",
-    "aside, it prints its rows in every case, a row that every report of a",
-    "division withholds included, flagged where the figure is small."),
   class_reports_read_back = paste(
     "Where only one or two departments contribute to a case-mix chart, the",
     "overall report's charts give that chart's counts per bin back, and a",
@@ -83,13 +67,6 @@ expected_texts <- list(
     "The table gives the share of patients with at least one surgical",
     "procedure of the group and the operations per patient operated on, by",
     "procedure group."),
-  german_form_records = paste(
-    "The reports count the records from the German forms as they stand: the",
-    "departments were not asked to check what they had recorded on forms",
-    "whose texts were partly wrong, among them help texts for the days with",
-    "a central or a peripheral venous catheter that did not say at least 12",
-    "hours per day, and an admission date labelled \"Registrierungsdatum\",",
-    "registration date."),
   incidence_density = paste(
     "Incidence density rates count the episodes of the infection type of",
     "the row per 1000 patient-days, allowing comparison between departments",
@@ -105,10 +82,7 @@ expected_texts <- list(
     "(version 1.2, p. 20). This represents a",
     "temporal rather than a proven causal relationship. The department",
     "records the association on the infection's form, whose description",
-    "states this rule; the protocol's note on device-associated pneumonia,",
-    "which also asks for at least 4 calendar days of ventilation, differs",
-    "from it only where ventilation lasted exactly 3 calendar days, where a",
-    "department that followed the note recorded no association. Version 1.2",
+    "states this rule. Version 1.2",
     "states no rule for a gap between days with the device or for a device",
     "replaced by another of the same kind; the protocol's next version",
     "states both, as clarifications of the count. The denominator is",
@@ -181,8 +155,7 @@ expected_texts <- list(
 # Which methods file prints each text.
 methods_printed_in <- list(
   "_methods-patient-population.Rmd" = c(
-    "crude_rates", "german_form_records", "class_reports_protection",
-    "class_reports_read_back", "class_reference_price",
+    "crude_rates", "class_reports_read_back", "class_reference_price",
     "classes_without_report", "report_floor_departments"),
   "_methods.Rmd" = "no_interval_rule",
   "_methods-surgical-procedures.Rmd" = "surgical_procedures",
