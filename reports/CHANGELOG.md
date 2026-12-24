@@ -263,6 +263,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
   call now finds no function and halts the render rather than silently running the package.
+- The surgical sections name the surgical procedure rate table only where that
+  table prints. Where the stored dataset carries no surgical slot or a shape
+  the report cannot read, the reports print a short sentence in its place, and
+  where the surgical procedure rate table is switched off and the surgical site
+  infection rate table keeps the section, the Reference Report's opening leaves
+  the table's name out as well; the Partner Report's introduction now opens
+  directly on the case-mix prose and the Reference Report's opening sentence
+  closes without the reference, so no page sends the reader to a table that was
+  not printed.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
