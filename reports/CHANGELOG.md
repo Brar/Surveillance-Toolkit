@@ -509,7 +509,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   rate above its range now speaks first, and no such sentence follows it. Rates that contradict the
   sepsis/BSI rate are said to do so, where the text called them "within the reference range", and
   that a high sepsis/BSI rate may come from infections without a device is said only where the rate
-  of every catheter in use is known and contradicts it.
+  of every catheter in use is known and contradicts it, and where the department used none, which
+  read the advice on catheters before. In the same way, a rate associated with invasive or
+  non-invasive ventilation that is above its range speaks first beside a low pneumonia rate.
 - The Partner Report leaves the devices out of the explanation of a high sepsis/BSI or pneumonia rate
   only where the department is known to have used them no more than the reference does. These rates
   are per patient-day and the device-associated ones per device-day, so much use can carry the whole

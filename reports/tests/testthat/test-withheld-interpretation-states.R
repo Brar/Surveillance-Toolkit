@@ -114,8 +114,8 @@ setup_interpretation <- function() {
   for (name in c("coarse_state", "classify_concordance", "select_clause",
                  "select_action", "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
-                 "compose_interpretation", "catheter_states",
-                 "speaking_catheters", "used_no_more",
+                 "compose_interpretation", "rates_in_use", "with_one_clause",
+                 "device_rate_names", "speaking_catheters", "used_no_more",
                  "interpret_severe_infection", "interpret_nec")) {
     setup_definition("Partner-Report", name)
   }

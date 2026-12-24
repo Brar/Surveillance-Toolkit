@@ -41,7 +41,8 @@ with_interpretation <- function(code, edit = identity) {
                  "select_action", "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
-                 "catheter_states", "speaking_catheters", "used_no_more",
+                 "rates_in_use", "with_one_clause", "device_rate_names",
+                 "speaking_catheters", "used_no_more",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
                  "interpret_dev_ass_vascular_catheter",
@@ -369,11 +370,12 @@ test_that("enterocolitis and probiotics are described by where each stands", {
 # ── Pneumonia ───────────────────────────────────────────────────────
 
 # The rate associated with ventilatory support and the use of that support,
-# each left out where it is NULL.
-hap_text <- function(rate, vs = NULL, use = NULL)
+# each left out where it is NULL. The rates of the two kinds of support are
+# ordinary ones unless a case says otherwise.
+hap_text <- function(rate, vs = NULL, use = NULL, inv = "q2_to_q3", niv = "q1_to_q2")
   paste(interpret_severe_infection(table_states(severe_rows, hap = rate), sR, list(
     dev_ass_incidence_density_rate_table =
-      if (!is.null(vs)) table_states(device_rows, vs = vs),
+      if (!is.null(vs)) table_states(device_rows, vs = vs, inv = inv, niv = niv),
     usage_density_rate_table = if (!is.null(use)) states(vs = use))),
     collapse = " ")
 
@@ -396,6 +398,44 @@ test_that("pneumonia is compared with the rate under ventilatory support, not wi
     for (vs in setdiff(metric_state_levels, c("na", "no_benchmark")))
       for (use in metric_state_levels)
         expect_no_match(hap_text("above_q3", vs, use), "utilization is", fixed = TRUE)
+  })
+})
+
+test_that("a kind of support above its range speaks first beside a low pneumonia rate", {
+  with_interpretation(function() {
+    below <- "The pneumonia rate is below the reference range despite the elevated "
+    names <- c(inv = "INV-associated pneumonia rate", niv = "NIV-associated pneumonia rate")
+    expect_identical(hap_text("below_q1", "below_q1", "q2_to_q3", inv = "above_q3"), paste0(
+      below, names[["inv"]], ". ", advice("pairing_hap", "action_low_narrowed")))
+    expect_identical(hap_text("below_q1", "q1_to_q2", niv = "above_q3", inv = "above_q3"),
+      paste0(below, names[["inv"]], " and ", names[["niv"]], ". ",
+             advice("pairing_hap", "action_low_narrowed")))
+    # One judged by the reference range speaks before one judged by the
+    # pooled rate.
+    expect_identical(
+      hap_text("below_q1", "below_q1", inv = "extreme_above_pooled", niv = "above_q3"),
+      paste0(below, names[["niv"]], ". ", advice("pairing_hap", "action_low_narrowed")))
+    wrong <- character(0)
+    kinds <- c("above_q3", "extreme_above_pooled", "zero", "q1_to_q2", "reference_withheld", "na")
+    for (rate in names(rate_words))
+      for (vs in c("above_q3", "below_q1", "q2_to_q3", "no_benchmark", "na"))
+        for (inv in kinds) for (niv in kinds) {
+          text <- hap_text(rate, vs, "q2_to_q3", inv, niv)
+          raised <- c(inv = inv, niv = niv)
+          raised <- raised[raised %in% c("above_q3", "extreme_above_pooled")]
+          if ("above_q3" %in% raised) raised <- raised[raised == "above_q3"]
+          if (side[[rate]] == "high") raised <- character(0)
+          named <- names(names)[vapply(names, grepl, logical(1), text, fixed = TRUE)]
+          wrong <- c(wrong, broken(text, c(
+            "a placeholder left" = !grepl("[{}]", text),
+            "whom it names" = setequal(named, names(raised)),
+            "an excess" = length(raised) == 0L ||
+              grepl("despite the elevated", text, fixed = TRUE),
+            "no all-clear over an excess" =
+              !(length(raised) > 0L && grepl("effective respiratory care", text, fixed = TRUE))),
+            rate, "with", vs, inv, niv))
+        }
+    expect_identical(wrong, character(0))
   })
 })
 
@@ -493,6 +533,10 @@ test_that("a catheter speaks under its own name, one above its range first", {
           " despite the low PVC-associated sepsis/BSI rate", "action_elevated_narrowed")
     reads(bsi_text("above_q3", "below_q1", "no_benchmark"), above,
           " despite the low CVC-associated sepsis/BSI rate", "action_elevated")
+    # A department that used no catheter reads no advice on catheters.
+    reads(bsi_text("above_q3", "na", "na", "zero", "zero"), above, "",
+          "action_elevated_narrowed")
+    reads(bsi_text("below_q1", "na", "na", "zero", "zero"), below, "", "action_low")
     reads(bsi_text("below_q1", "above_q3", "above_q3"), below,
           paste(" despite the elevated", both_catheters), "action_low_narrowed")
     # What keeps a rate from its comparison, where neither has one: the
@@ -546,7 +590,7 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
           "no all-clear over an excess" =
             !("high" %in% stands && has("effective prevention")),
           "the devices ruled out" = has("concentrated in non-device-associated") ==
-            (side[[rate]] == "high" && length(used) > 0L && all(stands %in% "low")),
+            (side[[rate]] == "high" && all(stands %in% "low")),
           "a low rate's advice" = side[[rate]] == "high" ||
             has("effective prevention") != ("high" %in% stands)),
           rate, "with", cvc, "and", pvc))

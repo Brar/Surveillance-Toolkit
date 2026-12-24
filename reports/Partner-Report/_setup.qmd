@@ -357,14 +357,29 @@ interpret_ventilatory_support <- function(state_map, sR, registry = NULL) {
   Filter(Negate(is.null), parts)
 }
 
-# The states of the catheter-associated rates, by the rows of the device
-# table. A catheter that the department did not use has no rate and says
-# nothing.
-catheter_states <- function(dev_ass) {
-  states <- unlist(lapply(c(cvc = "cvc", pvc = "pvc"), function(catheter)
-    as.character(first_state(dev_ass, catheter))))
+# The states of the device-associated rates of `devices`, named by their rows.
+# A device that the department did not use has no rate and says nothing.
+rates_in_use <- function(dev_ass, devices) {
+  states <- unlist(lapply(stats::setNames(nm = devices), function(device)
+    as.character(first_state(dev_ass, device))))
   states[is.na(states)] <- "no_benchmark"
   states[states != "na"]
+}
+
+# Those of `states`, all on one side, that one clause is true of: the ones
+# judged by the reference range and, only where there is none, the ones judged
+# by the pooled rate, whose clause carries a reservation.
+with_one_clause <- function(states) {
+  pooled <- vapply(states, is_pooled_state, logical(1))
+  if (all(pooled)) states else states[!pooled]
+}
+
+# The names of the device-associated rates of `devices`, as their own texts
+# give them, joined as the language joins a list.
+device_rate_names <- function(devices, sR) {
+  join_group_names(vapply(devices, function(device)
+    sR$outlier[[paste0("pairing_dev_ass_", device)]]$metric_label,
+    character(1), USE.NAMES = FALSE), sR)
 }
 
 # Those of the `catheters` that the text on the primary sepsis/BSI rate speaks
@@ -372,20 +387,16 @@ catheter_states <- function(dev_ass) {
 #
 # A rate above its range speaks first, whatever the sepsis/BSI rate does, so
 # that no text passes over it. One on the sepsis/BSI rate's side follows, then
-# one within its range, and last one that contradicts it. Of two that stand on
-# one side, one judged by the reference range speaks before one judged by the
-# pooled rate, whose clause carries a reservation. What keeps a rate from its
-# comparison is said only where no catheter has one, the refusal before the
-# withholding because it explains the wider loss.
+# one within its range, and last one that contradicts it. What keeps a rate
+# from its comparison is said only where no catheter has one, the refusal
+# before the withholding because it explains the wider loss.
 speaking_catheters <- function(bsi_state, catheters) {
   sides <- coarse_state(catheters)
   turns <- if (coarse_state(bsi_state) == "high") c("high", "mid", "low") else
     c("high", "low", "mid")
   for (side in turns) {
     speaking <- catheters[sides %in% side]
-    pooled <- vapply(speaking, is_pooled_state, logical(1))
-    if (length(speaking) > 0L)
-      return(if (all(pooled)) speaking else speaking[!pooled])
+    if (length(speaking) > 0L) return(with_one_clause(speaking))
   }
   for (reason in c("reference_refused", "reference_withheld", "no_benchmark"))
     if (reason %in% catheters) return(catheters[catheters == reason])
@@ -421,18 +432,20 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
     pairing <- sR$outlier$pairing_bsi
-    catheters <- catheter_states(dev_ass)
+    catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
     speaking <- speaking_catheters(bsi_state, catheters)
     # One catheter takes its own name, and both together that of the pair.
     if (length(speaking) == 1L)
-      pairing$paired_label <- sR$outlier[[
-        paste0("pairing_dev_ass_", names(speaking))]]$metric_label
+      pairing$paired_label <- device_rate_names(names(speaking), sR)
     # That a high rate may come from infections without a device is said only
     # where the rate of every catheter in use is known and contradicts it, and
     # where none of them was used more than in the reference.
     if (!all(coarse_state(catheters) %in% "low") ||
         !used_no_more(usage, names(catheters)))
       pairing$action_elevated_narrowed <- NULL
+    # A department that used neither catheter has no such infection at all.
+    if (length(catheters) == 0L && all(c("cvc", "pvc") %in% names(dev_ass)))
+      pairing$action_elevated <- pairing$action_elevated_narrowed
     bsi_text <- compose_interpretation(
       bsi_state, pairing, if (length(speaking) > 0L) speaking[[1L]], sR)
     if (!is.null(bsi_text)) parts <- c(parts, bsi_text)
@@ -443,10 +456,17 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
     pairing <- sR$outlier$pairing_hap
-    # The rate it is compared with takes the name that its own text gives it.
-    pairing$primary_paired_label <- sR$outlier$pairing_dev_ass_vs$metric_label
+    pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")
+    # Beside a low rate, a kind of support whose own rate is above its range
+    # speaks before the row of any support, so that no text passes over it.
+    kinds <- rates_in_use(dev_ass, c("inv", "niv"))
+    raised <- with_one_clause(kinds[coarse_state(kinds) %in% "high"])
+    if (coarse_state(hap_state) == "low" && length(raised) > 0L) {
+      pairing$primary_paired_label <- device_rate_names(names(raised), sR)
+      vs_dev_state <- raised[[1L]]
+    }
     # As with the catheters, much use keeps the devices in the explanation.
     if (!used_no_more(usage, "vs")) pairing$action_elevated_narrowed <- NULL
     paired_with <- function(label, ref) {
@@ -456,9 +476,8 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
 
     if (!is.null(vs_dev_state) && !is.na(vs_dev_state) &&
         !vs_dev_state %in% c("no_benchmark", "na")) {
-      # Primary: the row of any ventilatory support stands with the clause its
-      # own state carries — a comparison of its own, or the reason it carries
-      # none.
+      # Primary: the row that speaks stands with the clause its own state
+      # carries — a comparison of its own, or the reason it carries none.
       hap_text <- compose_interpretation(
         hap_state, paired_with("primary_paired_label", "primary_paired_ref"),
         vs_dev_state, sR)
