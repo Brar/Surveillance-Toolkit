@@ -46,9 +46,12 @@ expected_texts <- list(
     "alone contributes, anyone can work out how many of its infants do. In",
     "neither case can a reader tell, from the reports alone, which",
     "department it is. The overall report protects only how its own rows",
-    "divide among the classes and ranges: the SSI rate's minimum cell",
-    "aside, it prints its rows in every case, a row that every report of a",
-    "division withholds included, flagged where the figure is small."),
+    "divide among the classes and ranges. It prints its rows in every case,",
+    "a row that every report of a division withholds included, flagged where",
+    "the figure is small, with two exceptions: the minimum cell of the SSI",
+    "rate, and a figure of exposure to a device or factor that would tell",
+    "how many patient-days the stays without its day count have, where these",
+    "come from fewer than five departments."),
   class_reports_read_back = paste(
     "Where only one or two departments contribute to a case-mix figure,",
     "the overall report's figures give that figure's counts per bin back,",
@@ -70,6 +73,10 @@ expected_texts <- list(
     "participating departments contribute patient records with a stay",
     "ending in the period to what it covers; where a report is not",
     "published, its reference dataset is not uploaded either."),
+  pooled_rate = paste(
+    "The pooled rate divides the events of all departments by their combined",
+    "denominator, such as all their patient-days, so that a department counts",
+    "in proportion to its size."),
   no_interval_rule = paste(
     "Where the uncertainty of a figure cannot be estimated from the data,",
     "the figure prints without a confidence interval and its row carries a",
