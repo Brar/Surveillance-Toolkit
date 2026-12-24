@@ -179,7 +179,7 @@ gt_tbl <- gt_tbl |>
       rows = cond %in% c("if_3gcr","if_3gcr&car")
     )
   ) |>
-  cols_hide(columns = c("i","cond")) |>
+  cols_hide(columns = tidyselect::any_of(c("i", "cond", "total"))) |>
   tab_spanner(
     label = sR$`tbl-resistance-test-rate`$`rate_name`,
     columns = tidyselect::any_of(
