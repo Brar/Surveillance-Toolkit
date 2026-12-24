@@ -112,8 +112,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
     tbl_data <- tbl_data |> dplyr::select(-tidyselect::all_of(cols_to_drop))
 
   # The joined rows are factors with both measures as columns; the engine
-  # withholds a row per factor and measure (`.withheld_key_columns`,
-  # R/calc-api.R:3177-3194, at the pinned commit), so a mark keyed by
+  # withholds a row per factor and measure (`.withheld_key_columns` in
+  # neoipcr's R/calc-api.R), so a mark keyed by
   # factor and measure blanks one measure of the printed row, which the
   # per-measure reading below notes on that measure's own cells. Only a
   # mark over the factor alone, or over the whole table, empties both

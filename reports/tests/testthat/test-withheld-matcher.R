@@ -1,8 +1,7 @@
 # The reports' matcher answers the coverage rule of neoipcr's internal
-# `withheld_is_withheld()` (R/calc-api.R:3049-3080 of the commit named in
-# reports/tests/fixtures/neoipcr-commit) over the cases the two sides share in
-# `helper-withheld-rule.R`; the engine itself answers the same table in
-# `test-withheld-engine-oracle.R`. `withheld.R` names the rule's lines.
+# `withheld_is_withheld()` in its R/calc-api.R over the cases the two sides
+# share in `helper-withheld-rule.R`; the engine itself answers the same table in
+# `test-withheld-engine-oracle.R`.
 
 test_that("the matcher answers the shared rule's cases", {
   for (case in withheld_rule_cases()) {
@@ -42,8 +41,8 @@ test_that("the matcher reads a dataset's own slot and a benchmark's named entry"
   expect_true(withheld_is_withheld(benchmark, "n_patients", part = "total",
                                    dataset_name = "ref"))
   # A dataset named in no entry of the exported index withholds nothing
-  # (R/calc-api.R:743-753 at the pinned commit: the entry appears only for
-  # a dataset with rows in its index).
+  # (`get_benchmark_data()` in neoipcr's R/calc-api.R: the entry appears only
+  # for a dataset with rows in its index).
   expect_false(withheld_is_withheld(benchmark, "n_patients", part = "total",
                                     dataset_name = "own"))
 })
@@ -62,8 +61,8 @@ test_that("a malformed query key is refused, as the engine refuses it", {
                                               "n_patients")),
     list(list(table = "n_patients", part = "total")))$withheld
   # An unnamed key would sign as no key at all and let a whole-table mark
-  # answer for a row; the engine refuses the same query (`.withheld_keys`,
-  # R/calc-api.R:3122-3140 at the pinned commit).
+  # answer for a row; the engine refuses the same query (`.withheld_keys()` in
+  # neoipcr's R/calc-api.R).
   expect_error(withheld_is_withheld(index, "n_patients", part = "total",
                                     keys = c("si")),
                class = "neoipc_withheld_unnamed_keys")
@@ -191,7 +190,7 @@ test_that("a keyed removal covers its row alone", {
 
 # The reports' mirror of the engine's key columns: the reading above locates
 # marks by these columns, and the engine keys each slot's marks by
-# `.withheld_key_columns` (R/calc-api.R:3177-3194 at the pin). The mirror
+# `.withheld_key_columns` in neoipcr's R/calc-api.R. The mirror
 # and the engine must agree slot for slot, or a mark locates rows the
 # reading never finds. The engine's internal list answers through the
 # installed pin, which the CI reports-test step installs.

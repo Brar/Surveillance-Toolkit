@@ -4,8 +4,8 @@
 # join over differing rate definitions, and the benchmark holds no reference
 # dataset at all. A refusal records the figure slot in the
 # benchmark's `not_comparable` and takes the dataset none of the figure's
-# rows (neoipcr R/calc-api.R:527-528, 781-795 of the commit named in
-# reports/tests/fixtures/neoipcr-commit); an absent figure records nothing and
+# rows (`get_benchmark_data()` in neoipcr's R/calc-api.R); an absent figure
+# records nothing and
 # likewise joins no rows. Both states print the department's own figure
 # alone, so the caption, the alt text, the legend, the sentence under the
 # figure, and the interpretation callout must all speak of a comparison that
@@ -13,7 +13,7 @@
 
 # `benchmark` joined whole; the reference's rows of `slot` removed part by
 # part, as the engine joins a figure the reference lacks or refused: every
-# part or none, never one part alone (R/calc-api.R:786-795).
+# part or none, never one part alone.
 drop_reference_figure <- function(benchmark, slot) {
   benchmark[[slot]] <- lapply(benchmark[[slot]], function(part)
     part[part$dataset != "ref", , drop = FALSE])

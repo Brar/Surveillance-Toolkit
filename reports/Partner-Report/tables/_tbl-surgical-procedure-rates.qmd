@@ -57,7 +57,7 @@ if (surgery_table_state$printed) {
 
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone; the key column is the one the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R).
   # The mask reads the stored rows in their order, which the table keeps.
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
@@ -134,7 +134,7 @@ if (surgery_table_state$printed) {
     # already requires the reference side's share quartiles, which a side
     # stored before that shape does not carry; and the benchmark join keeps a
     # withheld reference row figureless, its counts blanked with it
-    # (neoipcr R/calc-api.R:1770-1781, at the pinned commit). So a reference
+    # (`withhold_cells()` in neoipcr's R/calc-api.R). So a reference
     # standing here carries both count columns, and neither needs a presence
     # check of its own.
     ref_share_counts <- surgery_data$quartile_departments_share_ref

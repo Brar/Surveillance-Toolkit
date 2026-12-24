@@ -76,8 +76,8 @@ test_that("the withheld-row reading marks exactly the rows withheld as whole
                rep(FALSE, 3L))
 
   # An unrecorded category is a real row key, named apart from a key whose
-  # value is the string "NA" (`.withheld_keys`, R/calc-api.R:3122-3140 at
-  # the pinned commit). The rule-table form stands here because the
+  # value is the string "NA" (`.withheld_keys()` in neoipcr's
+  # R/calc-api.R). The rule-table form stands here because the
   # engine's grid holds no row keyed by a missing value: this coordinate is
   # a matcher case, vouched by `test-withheld-engine-oracle.R`, not a cell
   # withheld from a dataset.
@@ -110,8 +110,8 @@ test_that("the Partner secondary-BSI table footnotes the reference cells of a
   base <- withheld_base()
   # The reference slot of the merged table is marked through the engine, and
   # its blanked figures are written back: a whole-row mark blanks every
-  # non-key column of the row (`.withheld_blankable_columns`,
-  # R/calc-api.R:3242-3251 at the pinned commit), so every reference figure
+  # non-key column of the row (`.withheld_blankable_columns()` in neoipcr's
+  # R/calc-api.R), so every reference figure
   # of the row stands blank in the join as the engine left it.
   ds <- withheld_dataset_with_marks(
     list(secondary_bsi_rate_table = withheld_reference_slot(
@@ -184,8 +184,8 @@ test_that("a table standing without the reference block goes unexplained when
 # pinning that the row mask follows the data. The marks name the engine's own
 # grid rows, and `at` is the withheld row's position in the grid the marked
 # benchmark hands the chunk; the surgery slot names each measure with its
-# family token last (`pooled_share`, `q1_share`, `q1_ci_lower_share`,
-# R/calc-tables.R:2098-2107 and :2199-2211 at the engine's pinned commit),
+# family token last (`pooled_share`, `q1_share`, `q1_ci_lower_share`;
+# `get_ref_surgery_rate_table()` in neoipcr's R/calc-tables.R),
 # so its keyless parts carry that token. The columns each case reads its
 # note on are the ones the chunk builds the reference block from: where the
 # department's own block shares the leaf headers, as the surgery table's
@@ -399,8 +399,9 @@ test_that("the Partner detection table footnotes the withheld row over the
 # The blood-culture explanation belongs to the primary sepsis row alone:
 # the engine computes the share of tested infections for the types other
 # than the primary sepsis and holds the `"bsi"` row's share and all its
-# columns save `total` as `NA` (R/calc-tables.R:2773-2777 and :2816, at the
-# pinned commit). A reference Tested figure the dataset never held is no
+# columns save `total` as `NA`
+# (`get_infectious_agent_detection_rate_per_inf_type_table()` in neoipcr's
+# R/calc-tables.R). A reference Tested figure the dataset never held is no
 # structural gap: its row prints unnoted, and removing the restriction of
 # the note to the `"bsi"` row turns this case red on the `vai` row.
 test_that("the Partner detection table's blood-culture note stands on the
@@ -428,9 +429,8 @@ test_that("the Partner detection table's blood-culture note stands on the
   # The grid home of this case is the rule table, not a marked dataset: a
   # mark can only name rows the joined table holds, and the grid of this
   # slot carries exactly the three rows of neoipcr's fixed
-  # `testing_infection_types` vector (R/calc-rates.R:544 of the commit named
-  # in reports/tests/fixtures/neoipcr-commit; the table builder builds the
-  # row keys from that vector at R/calc-tables.R:2787-2823). The case marks
+  # `testing_infection_types` vector in its R/calc-rates.R, from which the
+  # table builder takes the row keys. The case marks
   # the `si` row and needs the `vai` row beside it, so it is built here with
   # the index in the shape neoipcr's own `withheld_mark()` records.
   mark_index <- withheld_mark_cells(withheld_mark_cells_empty_index(), slot,
@@ -517,9 +517,8 @@ test_that("the Partner patients-exposed table footnotes each measure's
 
 # A mark keyed by the factor alone names a coordinate of no measure: the
 # engine's coverage rule reaches both measure rows of that factor and blanks
-# every non-key column of each (`.withheld_row_matches` and
-# `.withheld_blank_cell`, R/calc-api.R:3199-3208 and :3275-3300, at the
-# pinned commit), so no reference figure of the printed row survives and
+# every non-key column of each (`.withheld_row_matches()` and
+# `.withheld_blank_cell()` in neoipcr's R/calc-api.R), so no reference figure of the printed row survives and
 # the row-level note stands over both blocks at once. It answers to the
 # row reading keyed by the factor alone and to no other reading: remove
 # that note and this case stands red.
@@ -562,8 +561,7 @@ test_that("the Partner patients-exposed table notes a factor-keyed withheld
 # through `helper-withheld-fixtures.R`.
 
 # A whole-row mark blanks every non-key column of its row
-# (`.withheld_blankable_columns`, R/calc-api.R:3242-3251 at the pinned
-# commit); the
+# (`.withheld_blankable_columns()` in neoipcr's R/calc-api.R); the
 # key columns of these tables carry no `_ref` suffix, so the engine marking
 # the withheld row is exactly its reference columns falling to NA. The case
 # extracts the reference slot, marks it through `withhold_cells()`, and
@@ -759,8 +757,7 @@ test_that("a reference that records a class or range gives the edition's
 })
 
 # A keyless part mark — no row keys — withholds one measure of the slot in
-# every row (`.withheld_blank_cell`, R/calc-api.R:3293-3300 at the pinned
-# commit), so
+# every row (`.withheld_blank_cell()` in neoipcr's R/calc-api.R), so
 # the printed reference column stands blank as a whole. The note says so at
 # the column; the measures the marks do not name keep printing, because a
 # benchmark shows every measure no mark names.
@@ -1340,7 +1337,7 @@ test_that("the Partner surgical-procedure table leaves a mark of an
 
 # The engine hands the surgery slot's key column as a factor over its fixed
 # grid rows, `overall` first and the eight groups in their order
-# (R/calc-tables.R:2044 and :1748, at the pinned commit); the stored
+# (`.surgery_row_levels` in neoipcr's R/calc-tables.R); the stored
 # fixture keeps that type, and the chunk's label recode must work on it and
 # keep the grid's row order. The first expectation pins the engine's own
 # type on the fixture: a hand-built character column would hide a chunk that

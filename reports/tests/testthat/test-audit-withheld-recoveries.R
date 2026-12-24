@@ -410,8 +410,8 @@ test_that("an identity naming its row by part of the key is credited like one na
 })
 
 test_that("a key column named twice is refused, not signed twice", {
-  # The engine's `.withheld_key_names()` refuses a repeated key name
-  # (`R/calc-api.R:3109-3112` at 8194d94): a name given twice locates no
+  # `.withheld_key_names()` in neoipcr's R/calc-api.R refuses a repeated key
+  # name: a name given twice locates no
   # single value, and a signature that read it twice would turn one row's
   # value into a coincidence with another row's. At coordinate level the
   # refusal carries the engine's mirror class; at identity level validation
@@ -442,9 +442,9 @@ test_that("a key column named twice is refused, not signed twice", {
 })
 
 test_that("a key vector with two problems answers the engine's first refusal", {
-  # The engine's `.withheld_keys()` runs its name checks before the
-  # non-character type refusal (`.withheld_key_names()` at `R/calc-api.R:3125`
-  # at the pin, the type refusal at 3134-3138): a key vector both
+  # `.withheld_keys()` in neoipcr's R/calc-api.R runs its name checks
+  # (`.withheld_key_names()`) before the non-character type refusal: a key
+  # vector both
   # non-character and named twice is refused as a duplicate, and an unnamed
   # non-character vector as unnamed.
   dup_typed <- list(
@@ -769,7 +769,7 @@ test_that("a figure the published dataset prints where the twin holds a missing 
 
 test_that("the ladder follows the engine's fixed binning, not the piece's own divisors", {
   # The engine bins a case-mix axis on a fixed ladder — `bw50()` and `ga7()`
-  # (R/scales.R at the pin) — so every bar stands on that ladder whatever
+  # in neoipcr's R/scales.R — so every bar stands on that ladder whatever
   # the piece's held bins happen to divide by: 1000 and 1200 share 200, yet
   # 1050 is a printed bar on the 50 g ladder, and 185.5 on the week-centre
   # ladder whose bars hold the middle of each completed week, among
@@ -804,7 +804,7 @@ test_that("the ladder follows the engine's fixed binning, not the piece's own di
 
 test_that("the gestational-age ladder is the week-centre bars the engine prints", {
   # The engine's `ga7()` answers each bar at the middle of its completed
-  # week, `7 * (x %/% 7) + 3.5` (R/scales.R at the pin): the bars the engine
+  # week, `7 * (x %/% 7) + 3.5` (neoipcr's R/scales.R): the bars the engine
   # prints are the whole number plus one half, never the whole number, and
   # never any other decimal. So only that spelling can name a bar, a piece
   # whose stored bins stand off the ladder proves none, and the half ladder
@@ -1099,7 +1099,7 @@ test_that("an identity's total or component naming no figure or several is refus
 test_that("the coverage question answers in the engine's order", {
   # The engine answers an index that marks nothing and a query whose
   # `table` or `part` is not one non-missing string before it reads any
-  # keys (`withheld_is_withheld()`, `R/calc-api.R:3051-3054` at the pin),
+  # keys (`withheld_is_withheld()` in neoipcr's R/calc-api.R),
   # and the audit stands its own keys gate behind both answers. A
   # non-empty index that is no data frame is a shape only a direct call
   # can hand coverage, and is refused with the reading sites' class.
@@ -1732,7 +1732,7 @@ test_that("a stored frequency mark keyed on a column other than the axis is repo
 test_that("a stored frequency mark on a bin off the observed ladder is reported, not read as a zero", {
   # The absent bar reads 0 only at a bin the engine's ladder could print:
   # the engine bins the axis at a fixed width (`bw50()` and `ga7()`,
-  # R/scales.R at the pin), so the bins the piece holds stand on a ladder
+  # neoipcr's R/scales.R), so the bins the piece holds stand on a ladder
   # and a coordinate off it names no bar — a week written where the engine
   # counts days, or a typo. Reading such a key as 0 enters a wrong zero into
   # the subtraction without a word.
@@ -2112,7 +2112,8 @@ test_that("a printed-equal reading does not cross the text NA and an unrecorded 
 
 test_that("a scalar cell marked under the engine's part n answers the identity reading the slot whole", {
   # The engine writes either spelling for a scalar's single count
-  # (R/calc-api.R:1862-1872 at 8194d94); the identity reads the slot whole
+  # (`withhold_cells()` in neoipcr's R/calc-api.R); the identity reads the slot
+  # whole
   # under an empty part and the mark was recorded as part n, and the audit
   # must know they name the one figure.
   editions <- list(
@@ -2415,9 +2416,8 @@ test_that("the findings CSV carries a decimal value back at full precision", {
 test_that("the example file declares the identities that close on the five published editions", {
   # The published editions store the overall count and each class's own, so
   # the two rest-empty identities are what a reader can run. The engine's
-  # case-mix figures for the reference are decided to print a density curve
-  # and no counts per bin — the pinned commit predates that removal, as the
-  # example's header says — so the example carries no instance of the bin
+  # case-mix figures for the reference hold a density curve and no counts per
+  # bin, so the example carries no instance of the bin
   # identities its header describes.
   # An identity naming a rest edition could not be run on the published
   # datasets at all.

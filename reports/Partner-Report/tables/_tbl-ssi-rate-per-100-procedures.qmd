@@ -77,8 +77,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone, over the rows this view prints; the key columns are the
   # row's public triple the engine registers for the slot at
-  # `.withheld_key_columns` (R/calc-api.R:3016 at the neoipcr commit the SSI
-  # fixtures' header names).
+  # `.withheld_key_columns` in neoipcr's R/calc-api.R.
   ssi_key_values <- list(
     row_kind = as.character(rows_data$row_kind),
     level = as.character(rows_data$level),
@@ -205,8 +204,8 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
 
   # The reference dataset took part in the benchmark but was stored before
   # this table existed: the join only ever carries a side's slot when that
-  # dataset holds it (R/calc-api.R:1269-1280 and :2303-2306 at the neoipcr
-  # commit the SSI fixtures' header names), and the note beneath the table
+  # dataset holds it (`get_benchmark_data()` and `.benchmark_comparability()`
+  # in neoipcr's R/calc-api.R), and the note beneath the table
   # names the absence — the edition's reason where the dataset records a
   # birth-weight or gestational-age range in its stored options and the
   # bare absence otherwise, as the other benchmarked Partner tables do.

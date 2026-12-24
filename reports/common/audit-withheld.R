@@ -45,8 +45,8 @@
 # of another piece never answers for the withheld one.
 #
 # The index, the coverage rule and the blankable columns follow neoipcr's
-# withholding at the commit `reports/tests/fixtures/neoipcr-commit` names
-# (8194d94) — this file says "the pin" for that commit throughout: the index
+# withholding at the commit `reports/tests/fixtures/neoipcr-commit` names:
+# the index
 # columns `cell`, `table`, `part`, `key_column` and
 # `key_value`, one row per key column of a keyed cell; an index that lost a
 # coordinate is refused wherever the engine's own reader refuses it, at the
@@ -73,7 +73,8 @@
 # turns the audit's own suite red instead of letting it audit a stale map.
 
 # The part a mark names where the engine took the row out of its table
-# rather than blanking it (`.withheld_removed_row_part` at the pin): no column
+# rather than blanking it (`.withheld_removed_row_part` in neoipcr's
+# R/calc-api.R): no column
 # of any table, and without a key, of a table whose rows all went or of one
 # that some rows left.
 audit_removed_row_part <- "row_removed"
@@ -92,7 +93,7 @@ audit_unwithheld_stamp <- "unwithheld"
 # engine's rule of skipping the rows with a missing part. An index that
 # marks nothing passes in whatever shape it arrives: `withheld_index()`
 # answers before the shape question
-# (`.withheld_index_cells()` at the pin, `R/calc-api.R:3332-3340`), so the
+# (`.withheld_index_cells()` in neoipcr's R/calc-api.R), so the
 # refusal belongs to non-empty indexes only, and an empty non-data-frame
 # `list()` — the shape a benchmark build leaves — is read as the empty typed
 # index `withheld_mark()` would start from. Returns the index as read, the
@@ -132,8 +133,8 @@ audit_validate_index <- function(index) {
 }
 
 # The typed 0-row withheld index as the audit reads it: a plain data frame
-# with the columns and types `withheld_index()` writes
-# (`R/calc-api.R:2990-2998` at the pin). The engine's own is a tibble and
+# with the columns and types that `withheld_index()` in neoipcr's
+# R/calc-api.R writes. The engine's own is a tibble and
 # the classes differ; every reader of an index reaches columns and types
 # only, which both shapes carry, so either answers the same. It stands in
 # place of an empty non-data-frame index (see `audit_validate_index()`).
@@ -217,7 +218,7 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 # does not — a removed row answers every part, as its figures went with it —,
 # and its key pairs — taken over all the cell's index rows — are a
 # subset of the query's. The answers follow the engine's order
-# (`withheld_is_withheld()` at the pin): an index
+# (`withheld_is_withheld()` in neoipcr's R/calc-api.R): an index
 # that marks nothing answers no query whatever the query names, a query whose
 # `table` or `part` is not one non-missing string matches nothing, and only
 # then are the keys read. A key that names no character value locates no row
@@ -232,7 +233,7 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 # `table` and rows that lost their `part` name no coordinate: the audit
 # drops both, and a cell still holding intact rows answers from those. The
 # engine's matcher instead selects candidate rows by `table` ahead of the
-# missing ones (3057 at the pin), keys a cell on its first held row and
+# missing ones, keys a cell on its first held row and
 # skips it whole when that row lost the `part`, and lets a held row with a
 # missing `table` still contribute its key pairs. Through the pipeline such
 # rows never reach coverage: the sites that read a stored index refuse them
@@ -338,7 +339,7 @@ audit_column_measures <- function(column) {
 }
 
 # The engine bins a case-mix axis on a fixed ladder — `bw50()` and `ga7()`
-# (R/scales.R at the pin) — restated below as the width its bars stand apart
+# in neoipcr's R/scales.R — restated below as the width its bars stand apart
 # and the offset they stand at: `bw50()` prints every bar at a multiple of
 # 50 grams, and `ga7()` prints every bar at the middle of its completed
 # week, three and a half days past a multiple of 7 days. Both widths and
@@ -469,8 +470,8 @@ audit_empty_cell_values <- function() {
 # key, is empty. The attribute `figure_unmatched` is `TRUE` when no part the
 # coordinate names is held with a matching bin row — the mark's coordinate is
 # not in this dataset. One exception is the frequency piece: the engine's own
-# piece counts the infants per bin (`group_by(birth_weight_cat) |>
-# summarise(n = n())`, R/calc-tables.R:93-98 and :218-223 at the pin), so a bin
+# piece counts the infants per bin (`get_birthweight_figure_data()` and
+# `get_gestational_age_figure_data()` in neoipcr's R/calc-tables.R), so a bin
 # without infants leaves no row at all, and a reader of the figure takes the
 # absent bar as 0 — a coordinate keyed to a bin no frequency row holds reads
 # as a count of 0 rather than as nothing, where that bin lies on the ladder
@@ -498,11 +499,9 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
         "n" %in% names(piece) && identical(names(keys), names(piece)[[1]]) &&
         audit_bin_on_ladder(unname(keys)[[1]], piece[[1]],
                             names(piece)[[1]])) {
-      # The engine's frequency piece counts the infants per bin
-      # (`group_by(birth_weight_cat) |> summarise(n = n())`,
-      # R/calc-tables.R:93-98 and :218-223 at the pin), so a bin without
-      # infants leaves no row; the reader of the figure takes the absent bar
-      # as 0, and the audit reads this coordinate as exactly that.
+      # The engine's frequency piece counts the infants per bin, so a bin
+      # without infants leaves no row; the reader of the figure takes the
+      # absent bar as 0, and the audit reads this coordinate as exactly that.
       parts[[length(parts) + 1L]] <- data.frame(
         piece = piece_name, measure = "n",
         row = unname(keys)[[1]], key_row = audit_keys_text(keys),
@@ -894,8 +893,8 @@ audit_check_identity_editions <- function(editions, identities) {
   invisible(NULL)
 }
 
-# A coordinate's keys in the shapes the engine's `.withheld_keys()` takes
-# (`R/calc-api.R:3122-3140` at the pin): a factor by its label, which is
+# A coordinate's keys in the shapes that `.withheld_keys()` in neoipcr's
+# R/calc-api.R takes: a factor by its label, which is
 # what the row shows, and an all-missing logical — the shape a bare `NA`
 # key value arrives in — as the `NA` of the character index column. This
 # shapes keys and answers nothing about them; refusing any type stays the
@@ -919,8 +918,8 @@ audit_key_shape <- function(keys) {
 # The shape of `audit_key_shape()` with the engine's duplicate refusal on
 # top, for the coordinate-level reads that carry no identity to name: a key
 # column named
-# twice is refused as the engine's `.withheld_key_names()` refuses it
-# (`R/calc-api.R:3109-3112` at the pin), since a name given twice locates no
+# twice is refused as `.withheld_key_names()` in neoipcr's R/calc-api.R
+# refuses it, since a name given twice locates no
 # single value. An identity carrying one answers through
 # `audit_coordinate_spec_problem()`, where the refusal names the identity.
 audit_normalize_keys <- function(keys) {
@@ -963,8 +962,8 @@ audit_normalize_identities <- function(identities) {
 # and keys a named character vector — an unnamed key or a key column named
 # twice locates no single row and would sign into a coincidence with another
 # column's text, and a non-character value reads none either. The problems
-# answer in the engine's order (`.withheld_keys()`, `R/calc-api.R:3122-3140`
-# at the pin): the name checks first — the unnamed one before the repeated
+# answer in the engine's order (`.withheld_keys()` in neoipcr's
+# R/calc-api.R): the name checks first — the unnamed one before the repeated
 # one — and the non-character type last.
 audit_coordinate_spec_problem <- function(spec) {
   if (is.null(spec$part) || !is.character(spec$part) ||
@@ -1529,9 +1528,9 @@ audit_recoveries <- function(editions, identities, slot_keys,
         # (so every measure under the target), or it names exactly the
         # measure this row holds, or — for a figure bin — the piece this
         # row's bin stands in. A scalar
-        # slot's two part spellings, `""` and `"n"`, name the one figure the
-        # engine's `withhold_cells()` accepts for it (R/calc-api.R:1862-1872
-        # at the pin), so the coverage question asks both where the slot is a
+        # slot's two part spellings, `""` and `"n"`, name the one figure that
+        # `withhold_cells()` in neoipcr's R/calc-api.R accepts for it, so the
+        # coverage question asks both where the slot is a
         # scalar; the engine's own matcher, mirrored by `audit_index_covers`,
         # keeps telling them apart. An identity may name either spelling for
         # a scalar's cell — and no other part: a third name stands for no

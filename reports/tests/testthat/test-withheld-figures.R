@@ -159,7 +159,8 @@ test_that("the withheld reference figure chunk prints the department's own witho
     # computed and their numeric type are the engine's own detail, which
     # the report never reads — since neoipcr commit 0349e55 a reference's
     # ends come from its bin centres and are double, while a department's
-    # follow the floor rule (neoipcr R/calc-tables.R:31-32).
+    # follow the floor rule (`get_birthweight_figure_data()` in neoipcr's
+    # R/calc-tables.R).
     expect_equal(bw_scale_min, 500)
     expect_equal(bw_scale_max, 1500)
     # Nothing withheld: the same chunk keeps the reference curve and marks,
@@ -233,7 +234,7 @@ test_that("the withheld reference gestational-age figure loses its reference
     # the engine's own detail, which the report never reads — since
     # neoipcr commit 0349e55 a reference's ends come from its bin
     # centres and are double, while a department's follow the floor rule
-    # (neoipcr R/calc-tables.R:156-157).
+    # (`get_gestational_age_figure_data()` in neoipcr's R/calc-tables.R).
     expect_equal(ga_scale_min, 210)
     expect_equal(ga_scale_max, 301)
     benchmark_data <<- ga_figure_benchmark(FALSE)
@@ -393,8 +394,8 @@ test_that("the captions and alt texts of the case-mix figures describe the
 })
 
 # A reference dataset may withhold a single piece of a figure: the engine
-# records a mark naming that piece (R/calc-api.R:1842-1847 of the commit
-# named in reports/tests/fixtures/neoipcr-commit), and the figure then draws
+# records a mark naming that piece (`withhold_cells()` in neoipcr's
+# R/calc-api.R), and the figure then draws
 # a reference it cannot draw whole. Each drawn piece — the density curve,
 # the location-parameter box, and the shared scale ends — is one query of
 # the verdict, so a mark on any of them stands the verdict, the note, and

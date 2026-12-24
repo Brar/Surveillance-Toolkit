@@ -68,8 +68,8 @@ render_refusal_case <- function(slot, data, label, table_file) {
 
 # A joined table in which the reference's columns stand empty: the refusal
 # adds the refused dataset's columns beyond the join keys and leaves them
-# empty (`.benchmark_empty_columns()`, R/calc-api.R:2482-2488 at the pinned
-# commit), keeping them.
+# empty (`.benchmark_empty_columns()` in neoipcr's R/calc-api.R), keeping
+# them.
 refused_join <- function(data)
   data |> dplyr::mutate(dplyr::across(dplyr::ends_with("_ref"), ~ NA_real_))
 

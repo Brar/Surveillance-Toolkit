@@ -18,8 +18,7 @@
 
 # The index-row builder of the shared rule table of
 # `helper-withheld-rule.R`, in the shape neoipcr's `withheld_mark()` records
-# (R/calc-api.R:3013-3030 of the commit named in
-# reports/tests/fixtures/neoipcr-commit): one row per key column of each
+# (neoipcr's R/calc-api.R): one row per key column of each
 # withheld cell, cells numbered in mark order, a cell with no row key one row
 # carrying an `NA` `key_column`, and a key with a missing value keeping its
 # `key_column` under an `NA` `key_value`. Those case rows are coordinates the
@@ -398,8 +397,7 @@ withheld_stand_quartiles <- function(joined, suffix, skip_part = NULL,
 # lacks that table, derived from the engine itself with the slot taken out of
 # the reference: `get_benchmark_data()` joins a side it finds without the
 # slot's stamp by emitting the own side suffixed `_own` alone
-# (R/calc-api.R:724-767 of the commit named in
-# reports/tests/fixtures/neoipcr-commit) — never an unsuffixed dataset table.
+# (neoipcr's R/calc-api.R) — never an unsuffixed dataset table.
 # The fixed engine grids hold every table in a complete reference, so no mark
 # coordinate can produce this shape; the derived join is the state a chunk
 # really meets where the table lacks a reference. On the fixtures at the

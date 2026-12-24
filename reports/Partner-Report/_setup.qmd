@@ -1976,7 +1976,7 @@ not_comparable_tables <- local({
 # withheld index naming its quartiles makes it `reference_withheld`, and the
 # refusal record naming its table makes every such row `reference_refused` —
 # the refusal keeps the reference columns of a joined slot blank
-# (`.benchmark_empty_columns()`, R/calc-api.R:2482-2488, at the pinned commit),
+# (`.benchmark_empty_columns()` in neoipcr's R/calc-api.R),
 # so the figures alone cannot tell the reasons. Both readings are
 # the ones the table's own notes take, and an interpretation that calls such
 # a quartile one the reference has not yet reached misnames the dataset's
@@ -2301,11 +2301,11 @@ reference_comparison_printable <-
 # count whose coordinate stands in the reference dataset's index says "the
 # reference dataset withholds this", where one whose coordinate is absent
 # stays the incomplete-counts case. `reports/common/withheld.R` names the
-# rule's lines in the engine. The refusal is read before the withheld verdict,
-# as the case-mix figures read it: the engine refuses the join before it
+# engine's functions that hold the rule. The refusal is read before the
+# withheld verdict, as the case-mix figures read it: the engine refuses the join before it
 # joins, so a refused table takes no reference rows whatever the index still
 # marks for it, and the record of the refusal is what a reader of the join
-# sees (R/calc-api.R:527-528 at the pinned commit).
+# sees (`get_benchmark_data()` in neoipcr's R/calc-api.R).
 # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
 # stored reference dataset predating the patients slot gets the comparison
 # sentence without the patients clause.
@@ -2396,12 +2396,12 @@ wb_class_mismatch <- if (!is.null(dR$ref)) {
 # reference marks, and the reference mentions in its caption, and a sentence
 # under the figure says that the reference dataset withholds it. The engine
 # accepts and records a mark on a single piece of a figure, naming the piece
-# (R/calc-api.R:1842-1847, at the pinned commit), so each verdict is one
+# (`withhold_cells()` in neoipcr's R/calc-api.R), so each verdict is one
 # query per piece the figure draws of the reference — the density curve, the
 # location-parameter box, and the shared scale ends that bound both axes —
 # and stands TRUE when any drawn piece is withheld. A whole-figure mark
 # answers every one of these queries the way the coverage rule has an empty
-# part answer every part (R/calc-api.R:3032-3040 at the same commit). The
+# part answer every part (`withheld_is_withheld()` in the same file). The
 # reference's frequency piece is drawn nowhere: the histogram bars, the
 # caption's sample-size sentence, and the presence gate all read the
 # department's own frequency alone, so a mark on that piece withholds no
@@ -2437,17 +2437,17 @@ gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &
 # "withheld" where a mark withholds a drawn piece, "refused" where the engine
 # recorded the figure's slot among the tables it did not join for the
 # reference and took the reference none of the figure's rows
-# (R/calc-api.R:527-528, 781-795 at the pinned commit), "absent" where the
+# (`get_benchmark_data()` in neoipcr's R/calc-api.R), "absent" where the
 # figure holds the department's rows but no reference rows in any part,
 # because the reference dataset holds no such figure or stores one wholly
 # empty, and "none" where no reference dataset stands or the figure holds no
 # rows of its own, whatever its reference parts hold. Refusal is checked
 # before the withheld verdict: the engine blanks a withheld figure's pieces
-# as it joins (R/calc-api.R:755-759), and a refused figure takes no rows at
+# as it joins, and a refused figure takes no rows at
 # all, so the record of the refusal is what a reader of the join sees. The
 # readings ask every part of the figure, not one part for the whole: the
 # join binds every part a joined dataset stores, so a part stored empty
-# adds no rows while the figure's other parts join (R/calc-api.R:786-795),
+# adds no rows while the figure's other parts join,
 # and no part's rows can stand in for another's. Each statement reads the
 # data on its own but for the withheld verdict, which the harness must
 # therefore read before each state.

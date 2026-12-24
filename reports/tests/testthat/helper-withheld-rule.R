@@ -1,8 +1,7 @@
 # The coverage rule both the toolkit's matcher and neoipcr's own answer one
 # shared table of cases: a mark answers the query when it names no part the
 # query does not and constrains no key the query leaves open
-# (R/calc-api.R:3032-3040 of the commit named in
-# reports/tests/fixtures/neoipcr-commit). The
+# (`withheld_is_withheld()` in neoipcr's R/calc-api.R). The
 # oracle test `test-withheld-engine-oracle.R` asserts these cases against the
 # engine's internal `withheld_is_withheld()` itself, run through a pinned
 # install of that commit; this file asserts them against the reports' own

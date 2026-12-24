@@ -18,10 +18,10 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 }
 
 # The contributors' entry a real reference dataset carries for the surgery
-# table, as `neoipcr` writes it at commit 54a594b: `R/calc-rates.R:1407` stores
+# table: `.table_contributors()` in neoipcr's R/calc-rates.R stores
 # the surgery entry over the population's departments and patients, the risk
-# population's departments holding a patient and its patients
-# (`R/calc-rates.R:1078-1081`), the same entry as the patients-exposed table —
+# population's departments holding a patient and its patients,
+# the same entry as the patients-exposed table —
 # not the surgical pool. The render tests pass it so the note reads the same
 # slot a live dataset gives it; the no-note cases keep it present, so they fail
 # if the note ever stands over an empty table.

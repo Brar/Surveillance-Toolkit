@@ -2,16 +2,16 @@
 # it withholds by its coordinate — slot, part, and row keys — in the index the
 # engine records as the dataset's `withheld` slot; a cell the dataset withholds
 # and a cell it lacks are told apart only by whether the index holds the
-# coordinate (the representation comment of R/calc-api.R:2959-2985 and the
-# matcher of R/calc-api.R:3049-3080, at the pinned commit). Those lines hold
-# the rule this file applies, restated for the two reports alone because that
-# commit does not export the matcher, only the data it reads.
+# coordinate (the comment above `withheld_index()` and the matcher
+# `withheld_is_withheld()`, both in neoipcr's R/calc-api.R). They hold
+# the rule this file applies, restated for the two reports alone because
+# neoipcr does not export the matcher, only the data it reads.
 
 # The signature of a cell's key pairs, as the engine computes it
-# (`.withheld_signature`, R/calc-api.R:3151-3159 at the pinned commit): every
+# (`.withheld_signature()` in neoipcr's R/calc-api.R): every
 # pair is self-delimiting and an NA value is named apart from an empty one, so
 # the pair "inf=NA" — an unrecorded category, a real coordinate
-# (R/calc-api.R:3122-3140 at the pinned commit) — never matches a pair whose
+# (`.withheld_keys()` in the same file) — never matches a pair whose
 # value is the string "NA", nor either a keyless coordinate.
 withheld_key_signature <- function(key_column, key_value) {
   keep <- !is.na(key_column)
@@ -23,10 +23,11 @@ withheld_key_signature <- function(key_column, key_value) {
 }
 
 # The withheld index of one render's worth of datasets: a dataset's own slot
-# `withheld`, as the engine initializes it (R/calc-api.R:270 and :462 at the
-# pinned commit); or, for the Partner Report, the entry of the named list
+# `withheld`, as `calculate_reference_data()` and
+# `calculate_department_data()` start it; or, for the Partner Report, the entry
+# of the named list
 # `benchmark_data$withheld`, which `get_benchmark_data()` records per dataset
-# under the dataset's name (R/calc-api.R:743-753 at the pinned commit) — pass
+# under the dataset's name (all three in neoipcr's R/calc-api.R) — pass
 # that name as `dataset_name` to read one dataset's index out of the list. A
 # slot or an entry that is absent withholds nothing.
 withheld_dataset_index <- function(dataset, dataset_name = NULL) {
@@ -72,9 +73,9 @@ withheld_is_withheld <- function(dataset, table, part = "",
       is.na(table) || is.na(part)) {
     return(FALSE)
   }
-  # The engine refuses a malformed query key before signing it (`.withheld_keys`,
-  # R/calc-api.R:3122-3140 at the pinned commit); an unnamed or repeated one is
-  # a caller bug, and answering it would read a whole-table mark as the row.
+  # The engine refuses a malformed query key before signing it
+  # (`.withheld_keys()` in neoipcr's R/calc-api.R); an unnamed or repeated one
+  # is a caller bug, and answering it would read a whole-table mark as the row.
   if (length(keys) > 0L &&
       (is.null(names(keys)) || anyNA(names(keys)) ||
        any(names(keys) == "") || anyDuplicated(names(keys)) > 0L)) {
@@ -88,8 +89,8 @@ withheld_is_withheld <- function(dataset, table, part = "",
     held <- index$cell == cell
     mark_part <- index$part[held][1]
     # A restored index row with a missing part or table names no coordinate
-    # and answers no query (R/calc-api.R:3057 and :3061-3064 at the pinned
-    # commit).
+    # and answers no query (`withheld_is_withheld()` in neoipcr's
+    # R/calc-api.R).
     if (is.na(mark_part)) next
     mark_keys <- withheld_key_signature(index$key_column[held],
                                         index$key_value[held])
@@ -497,9 +498,9 @@ withheld_overview_counts <- function(dataset, dataset_name = NULL) {
 # Whether a dataset in a joined benchmark records a birth-weight or
 # gestational-age range of its own: the class or range edition's import stores
 # its range bounds in `metadata$dataset_options` (the options
-# `calculate_reference_data()` serializes, R/calc-api.R:162-164 and :204 at the
-# pinned commit), which `get_benchmark_data()` copies under the dataset's name
-# (R/calc-api.R:729-731). A whole-range import leaves the bounds empty and a
+# `calculate_reference_data()` serializes), which `get_benchmark_data()` copies
+# under the dataset's name (both in neoipcr's
+# R/calc-api.R). A whole-range import leaves the bounds empty and a
 # dataset stored without metadata or dataset options carries none at all; both
 # record no range. Any of the four bounds, set to a value that is neither
 # missing nor empty, is a recorded range. The Partner Report's table chunks
