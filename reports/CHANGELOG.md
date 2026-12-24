@@ -501,7 +501,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   name the report's own language gives it, where every edition printed the English word.
 - Footnotes and texts that said something wrong or unclear: the count of the resistance-test table
   is of the infectious agents tested, not of the resistant ones among them; "n.o.s." is explained
-  for a genus alone, beside the note on the rows above it; "Tested" says which test it means for a
+  for a genus and for a group within it, such as the coagulase-negative staphylococci; "Tested" says which test it means for a
   pneumonia and which for an SSI; and a single-country report speaks of its country, not of "the
   individual countries".
 - The Validation Report's instructions lead where they should. A completed enrolment without a

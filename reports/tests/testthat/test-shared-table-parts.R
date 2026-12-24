@@ -22,6 +22,11 @@ table_data <- local({
     c(stats::setNames(list(table), slot),
       list(dataset_names = c("own", "ref"), sparse_threshold = 16))
   }
+  # The benchmark's department tested no infectious agent for resistance, so
+  # its table prints no figures until it has some.
+  resistance_tests <- own$resistance_test_rate_table
+  resistance_tests$n_own <- 20L
+  resistance_tests$pooled_own <- 50
   list(
     "Partner-Report" = list(
       "tbl-incidence-density-rates" = own,
@@ -35,6 +40,8 @@ table_data <- local({
         joined("abr_infection_rate_table", fixture_abr_own()),
       "tbl-organism-resistance-rate" = joined(
         "infectious_agent_resistance_rate_table", fixture_resistance_own()),
+      "tbl-resistance-test-rate" =
+        joined("resistance_test_rate_table", resistance_tests),
       "tbl-secondary-bsi-rates" =
         joined("secondary_bsi_rate_table", fixture_secbsi_own())),
     "Reference-Report" = list(
@@ -200,6 +207,79 @@ test_that("a formula stands on one line where it fits and breaks its parts where
   expect_match(long, "\\frac{\\begin{gathered}\\text{", fixed = TRUE)
   expect_match(long, "\\end{gathered}}{\\text{Пацієнто-дні}} \\times 1000$$",
                fixed = TRUE)
+})
+
+# What the numerator and the denominator of each table's formula begin with.
+formula_parts <- list(
+  "tbl-incidence-density-rates" = c("Number of infections", "Patient-days"),
+  "tbl-device-associated-incidence-density-rates" =
+    c("Number of device-associated infections", "Device days"),
+  "tbl-risk-density-rates" = c("Days with risk/protective factor", "Patient-days"),
+  "tbl-antibiotic-utilization" = c("Substance-days", "Patient-days"),
+  "tbl-infectious-agent-detection-rate" =
+    c("Number of tested infections with agent", "Number of tested infections"),
+  "tbl-agent-per-infection-rate" =
+    c("Number of microbiologically confirmed infections with an infectious agent at or",
+      "Number of microbiologically confirmed infections with an infectious agent other than"),
+  "tbl-abr-infection-rate" =
+    c("Infections with at least one infectious agent recorded resistant", "Patient-days"),
+  "tbl-organism-resistance-rate" =
+    c("Infections with at least one infectious agent at or beneath the row",
+      "Infections with a result for an infectious agent"),
+  "tbl-resistance-test-rate" =
+    c("Number of infectious agents with recorded test",
+      "Number of infectious agents eligible"),
+  "tbl-secondary-bsi-rates" =
+    c("Number of infections with secondary BSI", "Number of infections with follow-up"))
+
+test_that("each table's formula divides what it counts by what it counts it in", {
+  read <- function(table, info, label) {
+    formula <- grep("\\frac", footnotes(table), fixed = TRUE, value = TRUE)
+    expect_length(formula, 1L)
+    halves <- strsplit(sub("^.*\\\\frac[{]", "", formula[[1L]]), "}}{", fixed = TRUE)[[1L]]
+    parts <- vapply(paste0(halves, "}"), function(half)
+      paste(formula_lines(half), collapse = " "), character(1), USE.NAMES = FALSE)
+    expect_identical(startsWith(parts, formula_parts[[label]]), c(TRUE, TRUE),
+                     info = paste(info, paste(parts, collapse = " / ")))
+  }
+  for (report in names(tables))
+    for (label in setdiff(names(formula_parts), "tbl-antibiotic-utilization"))
+      read(tables[[report]][[label]], paste(report, label), label)
+  # Days of therapy are explained in words, so only a dataset stored before
+  # them prints a formula there.
+  for (stored in list(
+    list("Partner-Report", list(
+      antibiotic_utilization_table = fixture_antibiotic_old_render())),
+    list("Reference-Report", antibiotic_shape_reference_stored())))
+    read(build(stored[[1L]], "tbl-antibiotic-utilization", stored[[2L]]),
+         paste(stored[[1L]], "stored"), "tbl-antibiotic-utilization")
+})
+
+test_that("a second share is explained by its own flags", {
+  few <- "infants contributing very unequally"
+  for (case in list(
+    list("tbl-infectious-agent-detection-rate",
+         "infectious_agent_detection_rate_per_inf_type_table"),
+    list("tbl-organism-resistance-rate", "infectious_agent_resistance_rate_table"))) {
+    data <- marked(table_data[["Partner-Report"]][[case[[1L]]]])
+    # The table's own share carries the flag, the Tested share does not, and
+    # then the other way round.
+    for (own in c(TRUE, FALSE)) {
+      table <- data[[case[[2L]]]]
+      table$tested_pooled_own <- 50
+      table$tested_ci_lower_own <- 40
+      table$tested_ci_upper_own <- 60
+      for (flag in c("sparse_data_own", "no_interval_own", "few_patients_own"))
+        table[[paste0("tested_", flag)]] <- FALSE
+      table$df_low_own <- own
+      table$tested_df_low_own <- !own
+      data[[case[[2L]]]] <- table
+      built <- build("Partner-Report", case[[1L]], data)
+      has <- function(column) any(grepl(few, cell_footnotes(built, column), fixed = TRUE))
+      expect_identical(c(has(header_en$rate), has(header_en$tested)), c(own, !own),
+                       info = paste(case[[1L]], own))
+    }
+  }
 })
 
 test_that("no table prints a formula that is wider than its page", {

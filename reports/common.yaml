@@ -878,7 +878,7 @@ severe_infection_counts_omitted_sentence: "No figures can be given for the refer
 # open as the clause the sentence goes on with, the opening's own lead
 # sentence closes it.
 opening_counts_validation_hint: "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
-nos_footnote: "n.o.s. = not otherwise specified; at a genus, the infectious agents identified to the genus but not to the species."
+nos_footnote: "n.o.s. = not otherwise specified; at a genus or a group within it, the infectious agents identified that far but not to the species."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate
   definitions than the department's data, so the two cannot be compared here.
@@ -1726,9 +1726,6 @@ methods:
     resampled 2,000 times using non-informative prior distributions, and quartiles
     are recalculated for each iteration. The reported bounds represent the 2.5th
     and 97.5th percentiles of the bootstrap distribution.
-  ci_quartile_auto_note: >-
-    Bootstrap confidence intervals for reference quartiles are displayed only for
-    metrics where quartile values are not suppressed.
   sparse_data: >-
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
