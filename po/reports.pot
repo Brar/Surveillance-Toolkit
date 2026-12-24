@@ -691,6 +691,54 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
+#. type: Hash Value: fig-alt data count-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-department_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of this department spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of the reference data spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
 #: reports/common.yaml:1
 #, no-wrap

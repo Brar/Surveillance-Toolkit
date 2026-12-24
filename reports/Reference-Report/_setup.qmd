@@ -865,4 +865,51 @@ figure_record_count <- function(figure) {
   sum(counts$n, na.rm = TRUE)
 }
 
+# The screen-reader description of a case-mix figure: the construction
+# sentence naming what draws, then the drawn dataset's patient count,
+# quartiles, mean, and curve span. What this report draws is the reference
+# data, which is what those sentences name. Below the ten records its figure
+# needs, a note stands in its place, and a note states no values. The numbers
+# are the figure's own stored numbers read under its axis labels: gestational
+# ages in completed weeks, birth weights rounded to whole grams first, since
+# the ends of a trimmed density and a mean are seldom whole while the axis
+# only ever shows its whole breaks. The count of a drawn figure is never one,
+# so this report never reads the count sentences' `_one` siblings.
+case_mix_figure_description <- function(figure, label, x_column, figure_key,
+                                        round_values) {
+  n_records <- figure_record_count(figure)
+  draw_marks <- n_records >= 10L
+  draw_curve <- draw_marks && NROW(figure$density) > 1L
+  panel_key <- if (draw_curve) "reference" else "reference-no-curve"
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panel_key]])
+  if (!draw_marks) {
+    return(chunk_option_text(sentences[[1]]))
+  }
+  data <- sR$`fig-alt`$data
+  value <- function(x) {
+    label(if (round_values) round(x) else x)
+  }
+  row <- figure$location_parameters[1, , drop = FALSE]
+  sentences <- c(
+    sentences,
+    list(
+      interpolate_translation(
+        data[["count-reference"]], count = format_integer(n_records)),
+      interpolate_translation(
+        data[["values-reference"]],
+        q1 = value(row$q1),
+        q2 = value(row$q2),
+        q3 = value(row$q3),
+        mean = value(row$mean))))
+  if (draw_curve) {
+    sentences <- c(
+      sentences,
+      list(interpolate_translation(
+        data[["curve-reference"]],
+        from = value(min(figure$density[[x_column]])),
+        to = value(max(figure$density[[x_column]])))))
+  }
+  chunk_option_text(paste(sentences, collapse = " "))
+}
+
 ```
