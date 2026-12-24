@@ -297,80 +297,9 @@ outlier:
     opening_below: "The {metric_label} is below the reference range"
     opening_below_pooled: "The {metric_label} is below the pooled reference rate"
 
-  # ── Device-associated vascular catheter interpretation ──────────────
-  dev_ass_vascular_catheter_interpretation_both_above: >-
-    Both CVC-associated sepsis/BSI and PVC-associated sepsis/BSI
-    rates are above the reference range. This may suggest broader vascular
-    access-associated infection prevention challenges.
-  # Single-metric fallback — device-associated vascular catheter
-  dev_ass_vascular_catheter_interpretation_cvc_high: >-
-    The CVC-associated sepsis/BSI rate is above the reference range,
-    which may reflect central-line insertion and maintenance practices
-    or case mix differences.
-  dev_ass_vascular_catheter_interpretation_cvc_high_pvc_low: >-
-    The CVC-associated sepsis/BSI rate is above the reference range
-    while the PVC-associated sepsis/BSI rate is below it. Central-line insertion
-    and maintenance practices may be a relevant area for assessment.
-  dev_ass_vascular_catheter_interpretation_cvc_low: >-
-    The CVC-associated sepsis/BSI rate is below the reference range,
-    which may reflect effective central-line care practices.
-  dev_ass_vascular_catheter_interpretation_pvc_high: >-
-    The PVC-associated sepsis/BSI rate is above the reference range,
-    which may reflect peripheral-line management practices or case
-    mix differences.
-  dev_ass_vascular_catheter_interpretation_pvc_high_cvc_low: >-
-    The PVC-associated sepsis/BSI rate is above the reference range
-    while the CVC-associated sepsis/BSI rate is below it. Peripheral-line
-    management practices may be a relevant area for assessment.
-  dev_ass_vascular_catheter_interpretation_pvc_low: >-
-    The PVC-associated sepsis/BSI rate is below the reference range,
-    which may reflect effective peripheral-line care practices.
-  # Cross-table context
-  dev_ass_vc_interpretation_cvc_high_usage_high: >-
-    The CVC-associated sepsis/BSI rate is above the reference range
-    in a context where CVC utilization is also high. Higher device
-    exposure increases opportunity for infection.
-  dev_ass_vc_interpretation_cvc_high_usage_low: >-
-    The CVC-associated sepsis/BSI rate is above the reference range
-    despite relatively low CVC utilization. Insertion and maintenance
-    practices may be a relevant area for assessment.
-
-  # ── Device-associated ventilatory support interpretation ────────────
-  dev_ass_ventilatory_support_interpretation_all_above: >-
-    Both NIV-associated pneumonia and INV-associated pneumonia
-    rates are above the reference range. This may suggest broader respiratory
-    care-associated infection prevention challenges.
-  # Single-metric fallback — device-associated ventilatory support
-  dev_ass_ventilatory_support_interpretation_inv_high: >-
-    The INV-associated pneumonia rate is above the reference range,
-    which may reflect invasive ventilation care practices or case
-    mix differences.
-  dev_ass_ventilatory_support_interpretation_inv_high_niv_low: >-
-    The INV-associated pneumonia rate is above the reference range
-    while the NIV-associated pneumonia rate is below it. Invasive ventilation
-    care practices may be a relevant area for assessment.
-  dev_ass_ventilatory_support_interpretation_inv_low: >-
-    The INV-associated pneumonia rate is below the reference range,
-    which may reflect effective invasive ventilation care practices.
-  dev_ass_ventilatory_support_interpretation_niv_high: >-
-    The NIV-associated pneumonia rate is above the reference range,
-    which may reflect non-invasive ventilation practices or case mix
-    differences.
-  dev_ass_ventilatory_support_interpretation_niv_low: >-
-    The NIV-associated pneumonia rate is below the reference range,
-    which may reflect effective non-invasive ventilation care
-    practices.
   dev_ass_ventilatory_support_vs_zero: >-
     No ventilatory support-associated infections were recorded during
     the surveillance period despite available denominator data.
-  # Cross-table context
-  dev_ass_vs_interpretation_inv_high_usage_high: >-
-    The INV-associated pneumonia rate is above the reference range
-    in a context where invasive ventilation utilization is also high.
-  dev_ass_vs_interpretation_inv_high_usage_low: >-
-    The INV-associated pneumonia rate is above the reference range
-    despite relatively low invasive ventilation utilization. Ventilation care practices may be a relevant area
-    for assessment.
   framing_above_q3: >-
     The following metrics are above the 75th percentile of the
     reference population:
@@ -447,17 +376,6 @@ outlier:
     Low kangaroo mother care (KMC) utilization may indicate barriers
     to implementation such as staffing constraints, department layout,
     parental access restrictions, or documentation practices.
-  nec_interpretation_high_despite_microbiome: >-
-    The necrotizing enterocolitis rate is above the reference range
-    despite high human milk feeding and probiotic use. Other
-    contributing factors may warrant assessment.
-
-  # ── NEC interpretation (cross-table context) ───────────────────────
-  nec_interpretation_high_low_microbiome: >-
-    The necrotizing enterocolitis rate is above the reference range
-    in a context where
-    human milk feeding or probiotic use is below it.
-    Microbiome-supportive strategies may be a relevant consideration.
 
   # Definition 2: Primary sepsis/BSI ↔ CVC BSI + PVC BSI (composite)
   pairing_bsi:
@@ -638,47 +556,7 @@ outlier:
     related to secondary bloodstream infections following primary
     infection events.
 
-  # ── Severe infection interpretation ────────────────────────────────
-  severe_infection_interpretation_all_above: >-
-    Both primary sepsis/BSI and pneumonia rates are above the reference range. This
-    pattern may suggest broader infection prevention challenges
-    rather than a single-pathway issue.
-  severe_infection_interpretation_all_below: >-
-    Both primary sepsis/BSI and pneumonia rates are below the reference range. This
-    favourable pattern may reflect effective infection prevention
-    across multiple pathways.
-  # Single-metric fallback
-  severe_infection_interpretation_bsi_high: >-
-    The primary sepsis/BSI rate is above the reference range, which may reflect
-    vascular access practices, diagnostic intensity, or case mix
-    differences.
-  # Cross-table context
-  severe_infection_interpretation_bsi_high_cvc_high: >-
-    The primary sepsis/BSI rate is above the reference range in a context where CVC
-    utilization is also high. Vascular access practices may be a
-    relevant area for assessment.
-  severe_infection_interpretation_bsi_high_hap_low: >-
-    The primary sepsis/BSI rate is above the reference range while the pneumonia rate is
-    below it. This may point to vascular access-related factors as
-    a primary area for further assessment.
-  severe_infection_interpretation_bsi_low: >-
-    The primary sepsis/BSI rate is below the reference range, which may reflect
-    effective vascular access-related infection prevention practices.
-  severe_infection_interpretation_hap_high: >-
-    The pneumonia rate is above the reference range, which may reflect
-    ventilatory care practices, diagnostic criteria, or case mix
-    differences.
-  severe_infection_interpretation_hap_high_bsi_low: >-
-    The pneumonia rate is above the reference range while the primary sepsis/BSI rate is
-    below it. This may point to ventilatory care-related factors as
-    a primary area for further assessment.
-  severe_infection_interpretation_hap_high_inv_high: >-
-    The pneumonia rate is above the reference range in a context where
-    invasive ventilation utilization is also high. Ventilation care
-    practices may be a relevant area for assessment.
-  severe_infection_interpretation_hap_low: >-
-    The pneumonia rate is below the reference range, which may reflect
-    effective respiratory care-related infection prevention practices.
+  # ── Severe infection ───────────────────────────────────────────────
   severe_infection_si_zero: >-
     No severe infections (primary sepsis/BSI or pneumonia) were recorded during the
     surveillance period despite available patient day data. This may

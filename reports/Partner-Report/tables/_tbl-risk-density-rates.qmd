@@ -299,18 +299,11 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
     )
     ) |>
     tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-risk-density-rates`$exposure_density_rate,
-        "} = \\frac{\\text{",
-        sR$`tbl-risk-density-rates`$days_with_risk_factor,
-        "}}{\\text{",
-        sR$patient_days,
-        "}} \\times ",
-        format(100L),
-        "$$"
-        )),
+    footnote = rate_formula(
+      name = sR$`tbl-risk-density-rates`$exposure_density_rate,
+      numerator = sR$`tbl-risk-density-rates`$days_with_risk_factor,
+      denominator = sR$patient_days,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "exposure_density_rate"),
     placement = "right"
     ) |>
@@ -527,19 +520,10 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  own_df_low <- if (use_flags && "df_low_own" %in% names(tbl_data)) {
-    stored_flag(tbl_data, "df_low_own") & own_figure & !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
-  own_few_patients <- if (use_flags &&
-                          "few_patients_own" %in% names(tbl_data)) {
-    # The note speaks of the width of the interval, so a row the engine
-    # stored without one carries the no-interval note alone.
-    stored_flag(tbl_data, "few_patients_own") & own_figure & !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
+  # The note speaks of the width of the interval, so a row the engine stored
+  # without one carries the no-interval note alone.
+  own_few_infants <- few_infants_rows(tbl_data) & own_figure &
+    !own_no_interval
   if (any(own_sparse & !own_no_interval, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_footnote(
@@ -561,20 +545,12 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
           columns = sR$table_headers$rate, rows = own_no_interval),
         placement = "right")
   }
-  if (include_rate_ci && any(own_df_low)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = sR$table_headers$rate, rows = own_df_low),
-        placement = "right")
-  }
-  if (include_rate_ci && any(own_few_patients)) {
+  if (include_rate_ci && any(own_few_infants)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sR$few_patients_footnote,
         locations = cells_body(
-          columns = sR$table_headers$rate, rows = own_few_patients),
+          columns = sR$table_headers$rate, rows = own_few_infants),
         placement = "right")
   }
   tbl <- partner_ref_notes(
@@ -591,7 +567,8 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   # The engine's workings — effective values, degrees of freedom, and flags,
   # each dataset's under its suffix — stand beside the figures and are never
   # printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
   # beneath the table, as the benchmark carries them for this slot; a

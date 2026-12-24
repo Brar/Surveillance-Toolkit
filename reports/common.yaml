@@ -878,7 +878,7 @@ severe_infection_counts_omitted_sentence: "No figures can be given for the refer
 # open as the clause the sentence goes on with, the opening's own lead
 # sentence closes it.
 opening_counts_validation_hint: "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
-nos_footnote: "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
+nos_footnote: "n.o.s. = not otherwise specified; at a genus, the infectious agents identified to the genus but not to the species."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate
   definitions than the department's data, so the two cannot be compared here.
@@ -937,6 +937,12 @@ no_interval_note_short: "Its uncertainty cannot be estimated from the data."
 # as "(2.5–open)"; the open lower limit prints the minimum of the measure
 # instead, so it needs no word.
 interval_open: "open"
+# Translators: the note beneath a table that prints an open upper limit. The
+# placeholder {open} is the word above, as the interval prints it; put it in
+# your language's own quotation marks.
+interval_open_note: >-
+  An interval that ends in “{open}” has no upper limit: too few departments
+  enter the quartile to give one.
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
   requirement, apart from the groups; its rows therefore count infections
@@ -1268,11 +1274,11 @@ tbl-infectious-agent-detection-rate:
   # "Unidentifiable", "Not listed", and a code the released list lacks
   # included; a slot holding only a source or a resistance category does not.
   tested_footnote: >-
-    {column}: Tested is the share of the type's infections whose
-    microbiological test, and whose culture at the depth the infection type
-    records, is recorded positive or negative. The share in the rate columns
-    is that of the tested infections whose test recorded an infectious
-    agent, "Unidentifiable" and "Not listed" and a code the released list
+    {column}: Tested is the share of the type's infections whose test is
+    recorded positive or negative: the microbiological test of a pneumonia,
+    the culture of an SSI at the depth of its type. The share in the rate
+    columns is that of the tested infections whose test recorded an infectious
+    agent, “Unidentifiable” and “Not listed” and a code the released list
     lacks included.
 tbl-patients-exposed:
   abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
@@ -1381,7 +1387,7 @@ tbl-reconciliation-summary:
 tbl-resistance-test-rate:
   carbr_if_3gcr: "in case of 3GCR"
   colr_if_3gcr_and_carbr: "in case of 3GCR and CARBR"
-  n_footnote: "{column}: The aggregated number of antibiotic-resistant infectious agents that have a documented test for antibiotic resistance."
+  n_footnote: "{column}: The aggregated number of infectious agents that have a documented test for antibiotic resistance."
   no_data: "No antibiotic resistance diagnostics data available for these report settings."
   pooled_footnote: "{column}: The antibiotic resistance test rate calculated across all infants from all departments."
   rate_denominator: "Number of infectious agents eligible for antibiotic resistance test recording"

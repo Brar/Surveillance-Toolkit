@@ -325,21 +325,17 @@ if (!is.null(tbl_data) &&
         level = 2
       ) |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_name_engine else
-            sR$`tbl-organism-resistance-rate`$`rate_name`,
-          "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_numerator_engine else
-            sR$`tbl-organism-resistance-rate`$`rate_numerator`,
-          "}}{\\text{",
-          if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_denominator_engine else
-            sR$`tbl-organism-resistance-rate`$`rate_denominator`,
-          "}} \\times ",
-          format_integer(100),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = if (ia_engine)
+          sR$`tbl-organism-resistance-rate`$rate_name_engine else
+          sR$`tbl-organism-resistance-rate`$rate_name,
+        numerator = if (ia_engine)
+          sR$`tbl-organism-resistance-rate`$rate_numerator_engine else
+          sR$`tbl-organism-resistance-rate`$rate_numerator,
+        denominator = if (ia_engine)
+          sR$`tbl-organism-resistance-rate`$rate_denominator_engine else
+          sR$`tbl-organism-resistance-rate`$rate_denominator,
+        factor = format_integer(100)),
       locations = cells_column_spanners(spanners = "organism_resistance_rate"),
       placement = "right"
     ) |>
@@ -641,7 +637,8 @@ if (!is.null(tbl_data) &&
   # The engine's workings stand beside the figures and are never printed, the
   # tested share's under their own prefix.
   tbl <- hide_engine_columns(
-    tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref"))
+    tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

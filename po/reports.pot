@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 01:49+0100\n"
+"POT-Creation-Date: 2026-12-24 02:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1249,6 +1249,12 @@ msgstr ""
 msgid "open"
 msgstr ""
 
+#. type: Hash Value: interval_open_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "An interval that ends in “{open}” has no upper limit: too few departments enter the quartile to give one."
+msgstr ""
+
 #. type: Hash Value: mean_days_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -1558,7 +1564,7 @@ msgstr ""
 #. type: Hash Value: nos_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
+msgid "n.o.s. = not otherwise specified; at a genus, the infectious agents identified to the genus but not to the species."
 msgstr ""
 
 #. type: Hash Value: nosocomial_patients_clause
@@ -2404,7 +2410,7 @@ msgstr ""
 #. type: Hash Value: tbl-infectious-agent-detection-rate tested_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Tested is the share of the type's infections whose microbiological test, and whose culture at the depth the infection type records, is recorded positive or negative. The share in the rate columns is that of the tested infections whose test recorded an infectious agent, \"Unidentifiable\" and \"Not listed\" and a code the released list lacks included."
+msgid "{column}: Tested is the share of the type's infections whose test is recorded positive or negative: the microbiological test of a pneumonia, the culture of an SSI at the depth of its type. The share in the rate columns is that of the tested infections whose test recorded an infectious agent, “Unidentifiable” and “Not listed” and a code the released list lacks included."
 msgstr ""
 
 #. type: Hash Value: tbl-organism-resistance-rate n_footnote
@@ -2716,7 +2722,7 @@ msgstr ""
 #. type: Hash Value: tbl-resistance-test-rate n_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: The aggregated number of antibiotic-resistant infectious agents that have a documented test for antibiotic resistance."
+msgid "{column}: The aggregated number of infectious agents that have a documented test for antibiotic resistance."
 msgstr ""
 
 #. type: Hash Value: tbl-resistance-test-rate no_data
@@ -3829,112 +3835,10 @@ msgstr ""
 msgid "The {metric_label} is below the pooled reference rate"
 msgstr ""
 
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_both_above
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Both CVC-associated sepsis/BSI and PVC-associated sepsis/BSI rates are above the reference range. This may suggest broader vascular access-associated infection prevention challenges."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_cvc_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The CVC-associated sepsis/BSI rate is above the reference range, which may reflect central-line insertion and maintenance practices or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_cvc_high_pvc_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The CVC-associated sepsis/BSI rate is above the reference range while the PVC-associated sepsis/BSI rate is below it. Central-line insertion and maintenance practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_cvc_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The CVC-associated sepsis/BSI rate is below the reference range, which may reflect effective central-line care practices."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_pvc_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The PVC-associated sepsis/BSI rate is above the reference range, which may reflect peripheral-line management practices or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_pvc_high_cvc_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The PVC-associated sepsis/BSI rate is above the reference range while the CVC-associated sepsis/BSI rate is below it. Peripheral-line management practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vascular_catheter_interpretation_pvc_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The PVC-associated sepsis/BSI rate is below the reference range, which may reflect effective peripheral-line care practices."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vc_interpretation_cvc_high_usage_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The CVC-associated sepsis/BSI rate is above the reference range in a context where CVC utilization is also high. Higher device exposure increases opportunity for infection."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vc_interpretation_cvc_high_usage_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The CVC-associated sepsis/BSI rate is above the reference range despite relatively low CVC utilization. Insertion and maintenance practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_all_above
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Both NIV-associated pneumonia and INV-associated pneumonia rates are above the reference range. This may suggest broader respiratory care-associated infection prevention challenges."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_inv_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The INV-associated pneumonia rate is above the reference range, which may reflect invasive ventilation care practices or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_inv_high_niv_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The INV-associated pneumonia rate is above the reference range while the NIV-associated pneumonia rate is below it. Invasive ventilation care practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_inv_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The INV-associated pneumonia rate is below the reference range, which may reflect effective invasive ventilation care practices."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_niv_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The NIV-associated pneumonia rate is above the reference range, which may reflect non-invasive ventilation practices or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_ventilatory_support_interpretation_niv_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The NIV-associated pneumonia rate is below the reference range, which may reflect effective non-invasive ventilation care practices."
-msgstr ""
-
 #. type: Hash Value: outlier dev_ass_ventilatory_support_vs_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "No ventilatory support-associated infections were recorded during the surveillance period despite available denominator data."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vs_interpretation_inv_high_usage_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The INV-associated pneumonia rate is above the reference range in a context where invasive ventilation utilization is also high."
-msgstr ""
-
-#. type: Hash Value: outlier dev_ass_vs_interpretation_inv_high_usage_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The INV-associated pneumonia rate is above the reference range despite relatively low invasive ventilation utilization. Ventilation care practices may be a relevant area for assessment."
 msgstr ""
 
 #. type: Hash Value: outlier framing_above_q3
@@ -4019,18 +3923,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Low kangaroo mother care (KMC) utilization may indicate barriers to implementation such as staffing constraints, department layout, parental access restrictions, or documentation practices."
-msgstr ""
-
-#. type: Hash Value: outlier nec_interpretation_high_despite_microbiome
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The necrotizing enterocolitis rate is above the reference range despite high human milk feeding and probiotic use. Other contributing factors may warrant assessment."
-msgstr ""
-
-#. type: Hash Value: outlier nec_interpretation_high_low_microbiome
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The necrotizing enterocolitis rate is above the reference range in a context where human milk feeding or probiotic use is below it. Microbiome-supportive strategies may be a relevant consideration."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi action_elevated
@@ -4379,66 +4271,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Secondary bloodstream infection rates are above the reference range for multiple primary infection types. This may suggest broader challenges related to secondary bloodstream infections following primary infection events."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_all_above
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Both primary sepsis/BSI and pneumonia rates are above the reference range. This pattern may suggest broader infection prevention challenges rather than a single-pathway issue."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_all_below
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Both primary sepsis/BSI and pneumonia rates are below the reference range. This favourable pattern may reflect effective infection prevention across multiple pathways."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_bsi_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The primary sepsis/BSI rate is above the reference range, which may reflect vascular access practices, diagnostic intensity, or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_bsi_high_cvc_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The primary sepsis/BSI rate is above the reference range in a context where CVC utilization is also high. Vascular access practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_bsi_high_hap_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The primary sepsis/BSI rate is above the reference range while the pneumonia rate is below it. This may point to vascular access-related factors as a primary area for further assessment."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_bsi_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The primary sepsis/BSI rate is below the reference range, which may reflect effective vascular access-related infection prevention practices."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_hap_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The pneumonia rate is above the reference range, which may reflect ventilatory care practices, diagnostic criteria, or case mix differences."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_hap_high_bsi_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The pneumonia rate is above the reference range while the primary sepsis/BSI rate is below it. This may point to ventilatory care-related factors as a primary area for further assessment."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_hap_high_inv_high
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The pneumonia rate is above the reference range in a context where invasive ventilation utilization is also high. Ventilation care practices may be a relevant area for assessment."
-msgstr ""
-
-#. type: Hash Value: outlier severe_infection_interpretation_hap_low
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The pneumonia rate is below the reference range, which may reflect effective respiratory care-related infection prevention practices."
 msgstr ""
 
 #. type: Hash Value: outlier severe_infection_si_zero
@@ -4975,7 +4807,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_fig-intro-birth-weight.Rmd:1
 #, markdown-text, no-wrap
-msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes, as lower birth weight is associated with increased vulnerability to healthcare-associated infections. @fig-bw shows both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of birth weights in your department, enabling comparison with your patient case mix relative to reference data when available.\n"
+msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes, as lower birth weight is associated with increased vulnerability to healthcare-associated infections. @fig-bw shows both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of birth weights in your department, allowing you to compare your patients with the reference data when available.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5533,7 +5365,7 @@ msgstr ""
 #. type: Hash Value: headerList singleCountryDatasetHint
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This report presents data from neonatal departments in a single country. Because of the relative homogeneity of the healthcare system, it is in principle a good benchmark. However, it should be noted that only a proportion of neonatal departments in a country actually participate in NeoIPC Surveillance. Since participation is voluntary, these are typically hospitals that have a particular interest in infection prevention and are willing and able to provide the resources required for surveillance. The information presented here can therefore not fully describe the situation in the individual countries."
+msgid "This report presents data from neonatal departments in a single country. Because of the relative homogeneity of the healthcare system, it is in principle a good benchmark. However, it should be noted that only a proportion of neonatal departments in a country actually participate in NeoIPC Surveillance. Since participation is voluntary, these are typically hospitals that have a particular interest in infection prevention and are willing and able to provide the resources required for surveillance. The information presented here can therefore not fully describe the situation in the country as a whole."
 msgstr ""
 
 #. type: Hash Value: headings presence_of_risk_and_protective_factors
@@ -6838,7 +6670,7 @@ msgstr ""
 #. type: Hash Value: problems 72 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "A surgical procedure form ('{procedure_description}') with its code '{procedure_code}' holds this surgical site infection in its follow-up window, but no surgical procedure the report can attribute the infection to takes it: no procedure group places the operation the form describes; a recorded revision closed the window of the operation the form describes before the infection's date; a procedure that no procedure group places, dated on or after the most recent procedure whose window holds the infection, has voided the attribution; the form describes no surgical procedure at all; or the operation took place on the patient's death date, which takes only the infection recorded as present at that surgery, so the surgical site infection rate leaves the infection out while every other count keeps it."
+msgid "A surgical procedure form ('{procedure_description}') with its code '{procedure_code}' holds this surgical site infection in its follow-up window, but no surgical procedure the report can attribute the infection to takes it, for one of five reasons: (1) no procedure group places the operation the form describes; (2) a recorded revision closed the window of the operation the form describes before the infection's date; (3) a procedure that no procedure group places, dated on or after the most recent procedure whose window holds the infection, has voided the attribution; (4) the form describes no surgical procedure at all; or (5) the operation took place on the patient's death date, which takes only the infection recorded as present at that surgery. The surgical site infection rate therefore leaves the infection out, while every other count keeps it."
 msgstr ""
 
 #. type: Hash Value: problems 72 summary
@@ -6886,7 +6718,7 @@ msgstr ""
 #. type: Hash Value: problems_warning_note
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "A problem labelled as a warning points to data that may be correct as recorded, so the validation removes nothing because of it. The other problems remove records: where a message reports an infection that the analyses leave out on its own (rules 19, 29, 30, 33, 34, 37, 38, and 49), the validation removes that infection with its forms, its recorded infectious agents, and its secondary bloodstream infection entries, while the patient record stays; the other messages remove the patient record itself. An enrolment that is still open stays out of the analyses until its surveillance has ended, warning or not. Please check each warning all the same."
+msgid "A problem labelled as a warning points to data that may be correct as recorded, so the validation removes nothing because of it. The other problems remove records: the messages of rules 19, 29, 30, 33, 34, 37, 38, and 49 remove only the infection they report, with its forms, its recorded infectious agents, and its secondary bloodstream infection entries, while the patient record stays; the other messages remove the patient record itself. An enrolment that is still open stays out of the analyses until its surveillance has ended, warning or not. Please check each warning all the same."
 msgstr ""
 
 #. type: Hash Value: rules_applied_all
@@ -6964,7 +6796,7 @@ msgstr ""
 #. type: Hash Value: unused_validation_exceptions enrolment_date
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Enrolment date"
+msgid "Admission date"
 msgstr ""
 
 #. type: Hash Value: unused_validation_exceptions exempts_nothing
@@ -7154,7 +6986,7 @@ msgstr ""
 #: reports/Validation-Report/en/_problems_intro.Rmd:27
 #, markdown-text, no-wrap
 msgid ""
-"The following is a list of patient records where we have found some kind of problem. The records are grouped by enrolment date and event date.\n"
+"The following is a list of patient records where we have found some kind of problem. The records are grouped by admission date and event date.\n"
 "If a patient record has more than one problem, all of them are listed.\n"
 msgstr ""
 
@@ -7282,7 +7114,7 @@ msgid ""
 "When a patient's surveillance has ended, the date on which this happened must be entered on the Surveillance End form. Naturally, the earliest the surveillance can end is on the day it started, but not before.\n"
 "In order for the system to calculate the denominator data and determine the patient's risk of infection, both the admission date and the surveillance end date must be entered correctly.\n"
 "If this error occurs, you have either entered an incorrect admission date or an incorrect end of surveillance date.\n"
-"To correct the admission date, please refer to @sec-solution-6. To correct the discharge date, see @sec-solution-7.\n"
+"To correct the admission date, please refer to @sec-solution-6. To correct the surveillance end date, see @sec-solution-7.\n"
 msgstr ""
 
 #. type: Title ###
@@ -7317,7 +7149,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0006.Rmd:6
 #, markdown-text, no-wrap
-msgid "Please reopen the enrolment (see @sec-solution-5), fill in the surveillance end form, complete it (see @sec-solution-8) and then complete the patient record again (see @sec-solution-4).\n"
+msgid "Please reopen the enrolment (see @sec-solution-5), fill in the surveillance end form, complete it (see @sec-solution-8) and then complete the enrolment again (see @sec-solution-4).\n"
 msgstr ""
 
 #. type: Title ###
@@ -7440,7 +7272,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0010.Rmd:18
 #, markdown-text, no-wrap
-msgid "The second reason described above also has the input validation problem described in the previous section, which explains why the NeoIPC Surveillance Platform does not simply recalculate the value automatically when the admission date of the enrolment is changed.\n"
+msgid "The second reason described above also has the input validation problem described in the previous paragraph, which explains why the NeoIPC Surveillance Platform does not simply recalculate the value automatically when the admission date of the enrolment is changed.\n"
 msgstr ""
 
 #. type: Plain text
@@ -7512,7 +7344,7 @@ msgstr ""
 #. type: Bullet: '2. '
 #: reports/Validation-Report/en/_problem_detail_0011.Rmd:22
 #, markdown-text, no-wrap
-msgid "No form has been created for the surgical procedure\n"
+msgid "No form has been created for the surgical procedure.\n"
 msgstr ""
 
 #. type: Plain text
@@ -7592,7 +7424,7 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0014.Rmd:7
 #, markdown-text, no-wrap
 msgid ""
-"The stratification of surgical procedures in NeoIPC Surveillance is complicated by the lack of an internationally used coding system for surgical and procedural procedures.\n"
+"The stratification of surgical procedures in NeoIPC Surveillance is complicated by the lack of an internationally used coding system for surgical and other medical procedures.\n"
 "Although many countries use variants of the WHO's ‘International Classification Of Procedures In Medicine’ (ICPM), almost all of them have national variants, making international comparisons difficult.\n"
 "For this reason, when developing the NeoIPC Surveillance methods, we have decided to use the International Classification of Health Interventions (ICHI), which is currently being developed by the WHO in connection with ICD-11.\n"
 "The disadvantage of this decision is that none of our partners can use their familiar national coding system for procedures. The advantage, however, is that we can rely on a modern and very comprehensive coding system that allows us to group and analyse different groups of procedures in a meaningful way.\n"
@@ -7641,7 +7473,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0015.Rmd:6
 #, markdown-text, no-wrap
-msgid "Please open the Tracked Entity Instance Dashboard of the patient record (see @sec-solution-1), then the patient enrolment (see @sec-solution-2), add a Surveillance End form (see @sec-solution-14), fill in the data and then complete both the form (see @sec-solution-8) and the patient enrolment (see @sec-solution-4).\n"
+msgid "Please open the Tracked Entity Instance Dashboard of the patient record (see @sec-solution-1), then the patient enrolment (see @sec-solution-10), and reopen it (see @sec-solution-5). Add a Surveillance End form (see @sec-solution-14), fill in the data, complete the form (see @sec-solution-8), and then complete the patient enrolment again (see @sec-solution-4).\n"
 msgstr ""
 
 #. type: Title ###
@@ -8054,18 +7886,53 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0030.Rmd:13
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:9
 #, markdown-text, no-wrap
-msgid ""
-"Five messages report a violation of these rules: a substance recorded without its days or days recorded without a substance; a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero; the same substance recorded in two entries; a substance whose entries together record more days than the total antibiotic days; and a substance whose entries together record more days than the patient days.\n"
-"The form shows the first entry once antibiotic days are entered and each further entry once the previous one holds a substance.\n"
-"It asks for the substance of the first entry and for the days of every entry whose substance is chosen, and it insists on what it asks for only when the form is completed.\n"
-"It does not ask for the substance of entries 2 to 9 when their days are entered, so days without a substance can be recorded on any form, and a substance without its days on a form that is not completed yet or that was written by a tool that does not apply these checks.\n"
-"The other four shapes are not checked when the data is entered.\n"
+msgid "Five messages report a violation of these rules:\n"
+msgstr ""
+
+#. type: Bullet: '1. '
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:15
+#, markdown-text, no-wrap
+msgid "a substance recorded without its days, or days recorded without a substance;\n"
+msgstr ""
+
+#. type: Bullet: '2. '
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:15
+#, markdown-text, no-wrap
+msgid "a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero;\n"
+msgstr ""
+
+#. type: Bullet: '3. '
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:15
+#, markdown-text, no-wrap
+msgid "the same substance recorded in two entries;\n"
+msgstr ""
+
+#. type: Bullet: '4. '
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:15
+#, markdown-text, no-wrap
+msgid "a substance whose entries together record more days than the total antibiotic days; and\n"
+msgstr ""
+
+#. type: Bullet: '5. '
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:15
+#, markdown-text, no-wrap
+msgid "a substance whose entries together record more days than the patient days.\n"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0030.Rmd:19
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:20
+#, markdown-text, no-wrap
+msgid ""
+"The form shows the first entry once antibiotic days are entered and each further entry once the previous one holds a substance.\n"
+"It asks for the substance of the first entry and for the days of every entry whose substance is chosen, and it insists on what it asks for only when the form is completed.\n"
+"It does not ask for the substance of entries 2 to 9 when their days are entered, so days without a substance can be recorded on any form, and a substance without its days on a form that is not completed yet or that was written by a tool that does not apply these checks.\n"
+"What messages 2 to 5 report is not checked when the data is entered.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:26
 #, markdown-text, no-wrap
 msgid ""
 "A substance recorded in two entries is most often one entry for each treatment course.\n"
@@ -8076,7 +7943,7 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0030.Rmd:24
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:31
 #, markdown-text, no-wrap
 msgid ""
 "Please open the surveillance end form (see @sec-solution-15), reopen it for editing if it is completed (see @sec-solution-9) and complete, correct or clear the entries concerned.\n"
@@ -8086,7 +7953,7 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0030.Rmd:30
+#: reports/Validation-Report/en/_problem_detail_0030.Rmd:37
 #, markdown-text, no-wrap
 msgid ""
 "Remove an entry with care.\n"
@@ -8465,7 +8332,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_solution_0002.Rmd:9
 #, markdown-text, no-wrap
-msgid "To delete a patient record, first open the Tracked Entity Instance Dashboard as described in @sec-solution-1 and then click on the 'Delete NeoIPC Patient' button that appears in the top right corner of the Tracked Entity Instance Dashboard of the patient record after clicking on the red button, as shown in @fig-delete-patient. If you then confirm the deletion in the dialogue that appears, the patient record will be deleted.\n"
+msgid "To delete a patient record, first open the Tracked Entity Instance Dashboard as described in @sec-solution-1. Click on the red button at the top right of the dashboard, not on the one in the 'Enrollment' block, and then on the 'Delete NeoIPC Patient' button that appears, as shown in @fig-delete-patient. If you then confirm the deletion in the dialogue that appears, the patient record will be deleted.\n"
 msgstr ""
 
 #. type: Plain text
@@ -8489,7 +8356,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_solution_0003.Rmd:9
 #, markdown-text, no-wrap
-msgid "To add an enrolment to a patient record, open the Tracked Entity Instance Dashboard (see @sec-solution-1) and click on the 'Add new' link (see @fig-add-enrolment). In the form that opens, you can change the pre-filled values if necessary. Then, click on 'Enrol'.\n"
+msgid "To add an enrolment to a patient record, open the Tracked Entity Instance Dashboard (see @sec-solution-1) and click on the 'Add new' link (see @fig-add-enrolment). In the form that opens, you can change the pre-filled values if necessary. Then, click on 'Enroll'.\n"
 msgstr ""
 
 #. type: Plain text
@@ -8644,7 +8511,7 @@ msgid ""
 "First, you must open the event whose date you want to change in the Tracked Entity Instance Dashboard (see @sec-solution-15).\n"
 "To change the date of an event, it must be open for editing.\n"
 "If the event is grey in the timeline and has the status 'Completed', it must first be reopened for editing (see @sec-solution-9).\n"
-"Once the event is open for editing (indicated by the yellow colour and the status 'Open' in the timeline), select the date field (see @fig-change-event-date; depending on the form it may be called 'Admission Date', 'Infection Date', 'Surgery Date' or 'Surveillance End Date') and enter the correct date using the dialogue that appears or the keyboard.\n"
+"Once the event is open for editing (indicated by the yellow colour and the status 'Open' in the timeline), select the date field (see @fig-change-event-date; depending on the form it may be called 'Admission date', 'Infection date', 'Procedure date' or 'Surveillance end date') and enter the correct date using the dialogue that appears or the keyboard.\n"
 msgstr ""
 
 #. type: Plain text
@@ -8841,21 +8708,22 @@ msgid "Adding an Event Form {#sec-solution-14}"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0014.Rmd:10
+#: reports/Validation-Report/en/_solution_0014.Rmd:11
 #, markdown-text, no-wrap
 msgid ""
-"To open an event form, you must first open the corresponding enrolment in the Tracked Entity Dashboard (see @sec-solution-10).\n"
+"To add an event form, you must first open the corresponding enrolment in the Tracked Entity Dashboard (see @sec-solution-10).\n"
+"If the enrolment has already been completed, you must reopen it before you can add a form (see @sec-solution-5), and complete it again afterwards (see @sec-solution-4).\n"
 "Then click the '+' button on the right side of the event timeline (see @fig-add-event).\n"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0014.Rmd:12
+#: reports/Validation-Report/en/_solution_0014.Rmd:13
 #, markdown-text, no-wrap
 msgid "![The button with the '+' symbol on the right-hand side of the event timeline of the Tracked Entity Instance Dashboard](img/fig-add-event.png){#fig-add-event fig-alt=\"A screenshot of the Tracked Entity Instance Dashboard, in which the button with the '+' symbol on the right-hand side of the event timeline is highlighted\"}\n"
 msgstr ""
 
 #. type: Fenced div block ({.callout-note})
-#: reports/Validation-Report/en/_solution_0014.Rmd:13
+#: reports/Validation-Report/en/_solution_0014.Rmd:14
 #, no-wrap
 msgid "Since an enrolment can only contain one admission and one surveillance end event, these two events can only be added if the enrolment in question does not already contain an event of this category.\n"
 msgstr ""

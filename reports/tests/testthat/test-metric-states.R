@@ -119,12 +119,21 @@ test_that("localize_metric_name still resolves the glossary identifiers", {
     "CARBR")
 })
 
+test_that("the Total of a table stored before the engine is named as the table prints it", {
+  # Such a table keys its rows by their English labels, so no identity's
+  # label names the row.
+  sR <- list("3gcr_label" = "3GCR", total = "Insgesamt")
+  expect_identical(
+    localize_metric_name("3gcr:total", sR, table_name = "abr_infection_rate_table"),
+    "3GCR: Insgesamt")
+})
+
 test_that("resistance-fixture rows are named by category and row together", {
   # The fixture repeats its genus row in two categories' blocks: identity
   # alone already separates them, and the outlier text must say which block
   # a named row belongs to.
   fixture <- fixture_abr_infection_rate_groups()
-  labels <- ia_metric_labels(fixture)
+  labels <- ia_metric_labels(fixture, "Total")
   expect_true(all(c("3gcr:total", "car:total", "3gcr:enterobacterales",
                     "car:enterobacterales") %in% names(labels)))
   # Read under labels no title-cased key could print, so the assertions tell

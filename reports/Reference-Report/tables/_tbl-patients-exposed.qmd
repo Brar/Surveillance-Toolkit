@@ -393,7 +393,8 @@ if (is.null(pe_data)) {
   # The engine's workings — flags and department counts — stand beside the
   # share's columns, named by their measure, and are never printed.
   tbl <- hide_engine_columns(
-    tbl, suffixes = c("_patients_exposed", "_mean_days"))
+    tbl, suffixes = c("_patients_exposed", "_mean_days")) |>
+    open_limit_note(sR)
 
   # The reference's contributors beneath the table, with one clause per
   # measure: the two pool over different departments, and the mean days'
