@@ -254,16 +254,15 @@ test_that("the Reference surgery table names both measures in its contributors
 })
 
 test_that("the operations clause names its own department count, not the share's", {
-  # The engine-built differing_measure_counts reference: ten departments of
-  # twenty infants, department d operating on d of them, each three times over,
-  # so the overall row shows both measures' quartiles while the two
-  # entering-department counts differ — 30 clear the share's five-patient
-  # minimum, 18 the operations' five patients operated on. Where
-  # operations_quartiles has both counts at 18 and a wrong-column read is
-  # invisible, here the share's count is 30: a wiring that worded the
-  # operations clause from quartile_departments_share would print
-  # "30 departments" there and fail this whole-note match. The numbers are the
-  # engine's, read from the regenerated fixture, not shaped here.
+  # The engine-built differing_measure_counts reference: nineteen departments
+  # of twenty infants, department d operating on d of them, so the overall row
+  # shows both measures' quartiles while the two entering-department counts
+  # differ — 19 clear the share's five-patient minimum, 15 the operations' five
+  # patients operated on. Where operations_quartiles has both counts at 18 and
+  # a wrong-column read is invisible, here the share's count is 19: a wiring
+  # that worded the operations clause from quartile_departments_share would
+  # print "19 departments" there and fail this whole-note match. The numbers
+  # are the engine's, read from the regenerated fixture, not shaped here.
   pool <- surgery_engine_fixtures$reference$differing_measure_counts
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
     surgery_rate_table = pool$surgery_rate_table,
@@ -274,19 +273,30 @@ test_that("the operations clause names its own department count, not the share's
   # stands beside the share's and the two counts are both in play. The
   # operations clause reads each row's own count, not the overall row's: here
   # only the overall row and the hernia group clear the operations minimum, so
-  # those two name 18 and every other group names nought. A wiring that worded
-  # the operations clause from the overall row's count alone would name 18 for
+  # those two name 15 and every other group names nought. A wiring that worded
+  # the operations clause from the overall row's count alone would name 15 for
   # every row and fail this whole-note match.
   expect_identical(contributors_text(tbl), paste0(
-    "Pooled: 30 departments, 600 patients. Quartiles: 30 departments, ",
+    "Pooled: 19 departments, 380 patients. Quartiles: 19 departments, ",
     "those with at least 5 patients and a surgical procedure in the period; ",
     "for the operations per patient operated on, for each row, the ",
     "departments with at least 5 patients operated on in the group: ",
-    "Overall 18, Neurosurgery 0, Cardiac and great-vessel surgery 0, ",
+    "Overall 15, Neurosurgery 0, Cardiac and great-vessel surgery 0, ",
     "Non-cardiac thoracic surgery 0, Abdominal surgery 0, Abdominal wall ",
-    "surgery 0, Inguinal and umbilical hernia repair 18, Head, neck, and ",
+    "surgery 0, Inguinal and umbilical hernia repair 15, Head, neck, and ",
     "upper airway surgery 0, Skin, soft tissue, perineal, and urogenital ",
     "surgery 0."))
+
+  # The departments of this network all differ, by 5 points of the share from
+  # one to the next, so no two neighbours in the order can stand in for each
+  # other behind a quartile or its limits.
+  overall <- function(column, nth) body_cells(tbl, column, nth = nth)[[1L]]
+  expect_identical(overall(header_en$q1, 1L), "27.5 (0.0–50.0)")
+  expect_identical(overall(header_en$q2, 1L), "50.0 (25.0–75.0)")
+  expect_identical(overall(header_en$q3, 1L), "72.5 (50.0–open)")
+  expect_identical(overall(header_en$q1, 2L), "1.5")
+  expect_identical(overall(header_en$q2, 2L), "1.7")
+  expect_identical(overall(header_en$q3, 2L), "1.7")
 })
 
 test_that("the operations clause stays when cell withholding blanks the

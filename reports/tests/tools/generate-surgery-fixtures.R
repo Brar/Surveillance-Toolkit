@@ -72,15 +72,18 @@
 #      the scenario the contributors' two-clause render reads; nothing about it is
 #      shaped by hand, it is scenario 7's reference dataset as the pipeline
 #      returns it.
-#   9. reference.differing_measure_counts — a reference dataset of ten
-#      departments of twenty infants, each three times, department d operating
-#      on d of them (one to ten): the overall row shows both measures'
-#      quartiles, but its two entering-department counts differ, 30 departments
-#      clearing the share's five-patient minimum while 18 clear the operations'
-#      five operated. The contributors' note then words the operations clause
-#      over a count the share clause does not share, so a wiring that read the
-#      share's count for the operations clause prints 30 where the engine gives
-#      18.
+#   9. reference.differing_measure_counts — a reference dataset of nineteen
+#      departments of twenty infants, department d operating on d of them, from
+#      the fifth on with d - 4 procedures more than infants. No department
+#      stands three times here, so all nineteen shares differ, and all fifteen
+#      ratios of operations: a quartile lies between two departments and each
+#      of its limits is one's, which three equal ones would hide. The overall row
+#      shows both measures' quartiles, but its two entering-department counts
+#      differ, 19 departments clearing the share's five-patient minimum while
+#      15 clear the operations' five operated. The contributors' note then
+#      words the operations clause over a count the share clause does not
+#      share, so a wiring that read the share's count for the operations clause
+#      prints 19 where the engine gives 15.
 #
 # Run from anywhere; it locates this report tree relative to itself:
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
@@ -557,18 +560,18 @@ contributor_checks <- list(
 # Scenario 9: a reference whose overall row shows both measures' quartiles with
 # the two entering-department counts differing. A department enters the share's
 # quartiles on its patients in the period and the operations' on its patients
-# operated on (get_ref_surgery_rate_table); ten departments of twenty infants,
-# each three times, all clear the share's five-patient minimum, but department
-# d operated on d of them, so only the 18 with d >= 5 enter the operations'.
-# The operations clause's
-# count thus differs from the share's, which a scenario whose two counts coincide
-# cannot tell apart.
+# operated on (get_ref_surgery_rate_table); nineteen departments of twenty
+# infants all clear the share's five-patient minimum, but department d operated
+# on d of them, so only the 15 with d >= 5 enter the operations'. The
+# operations clause's count thus differs from the share's, which a scenario
+# whose two counts coincide cannot tell apart. The departments all differ in
+# both measures, so an order statistic taken one place off changes the figure.
 cat("Calculating the differing-counts reference dataset\n")
 ref_differing_ds <- calculate_reference_data(
-  repeat_departments(make_surgery_import(
-    dept_pats = rep(20L, 10L),
-    dept_operated = seq_len(10L),
-    dept_ops = seq_len(10L)), 3L),
+  make_surgery_import(
+    dept_pats = rep(20L, 19L),
+    dept_operated = seq_len(19L),
+    dept_ops = seq_len(19L) + c(rep(0L, 4L), seq_len(15L))),
   use_cache = FALSE)
 # The scenario-9 state, as the contributors' gate reads it: the overall row
 # shows both measures' quartiles, and the two entering-department counts stand
