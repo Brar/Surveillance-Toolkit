@@ -6,9 +6,10 @@
 #                              quartiles and all, which the Reference
 #                              Report's density tests render;
 #   calc-reference-dataset.json and calc-benchmark-dataset.json
-#                              neoipcr's complete calc import — infection
-#                              events, substance days and surgeries
-#                              included — as the reference dataset, and the
+#                              neoipcr's calc import — infection events and
+#                              substance days included, its one surgical
+#                              procedure left out — as the reference
+#                              dataset, and the
 #                              same import filtered to its first department
 #                              as the department dataset, joined by
 #                              `get_benchmark_data()`. Both sides come from
@@ -34,12 +35,7 @@
 # internal needs no qualification; this script runs outside it, so the file
 # assigns the internal out of the namespace for the builders to find.
 #
-# `table_contributors` does not come from the engine; it is assembled here
-# in the one-row-per-table-entry shape of `n_departments` and `n_patients`
-# that the reports' matcher reads, for every pooled table whose slot the
-# pool carries with rows — an entry for a table the render never shows
-# would carry no test. The surgery entry carries the surgical pool. The
-# figures' `density` points come back from the JSON quantized to
+# The figures' `density` points come back from the JSON quantized to
 # serializeJSON's default of eight decimals, so each returns within
 # 5e-9 of its in-memory value; the tables and the contributor counts are
 # integers and strings and return exactly.
@@ -62,53 +58,33 @@ suppressMessages(library(neoipcr))
 source(file.path("tests", "testthat", "helper-fixtures.R"))
 read_metadata <- neoipcr:::read_metadata
 
-pooled_tables <- c(
-  "usage_density_rate_table", "incidence_density_rate_table",
-  "dev_ass_incidence_density_rate_table", "antibiotic_utilization_table",
-  "surgery_rate_table", "patients_exposed_table", "resistance_test_rate_table",
-  "secondary_bsi_rate_table", "abr_infection_rate_table",
-  "abr_infection_rate_ontology_table",
-  "infectious_agent_detection_rate_per_agent_table",
-  "infectious_agent_detection_rate_per_agent_ontology_table",
-  "infectious_agent_detection_rate_per_inf_type_table",
-  "infectious_agent_resistance_rate_table",
-  "infectious_agent_resistance_rate_ontology_table")
-
-#' One pool-wide entry per pooled table the pool carries with rows.
-contributors_for <- function(pool) {
-  carried <- vapply(pooled_tables, function(table) {
-    slot <- pool[[table]]
-    !is.null(slot) && is.data.frame(slot) && nrow(slot) > 0L
-  }, logical(1))
-  tables <- pooled_tables[carried]
-  surgical <- tables == "surgery_rate_table"
-  pool_patients <- pool$n_patients
-  surgical_patients <- pool$n_surgical_patients
-  data.frame(
-    table = tables,
-    abr = rep(NA_character_, length(tables)),
-    row = rep(NA_character_, length(tables)),
-    n_departments = ifelse(surgical, pool$n_surgical_departments,
-                           pool$n_departments),
-    n_patients = ifelse(
-      surgical,
-      if (is.list(surgical_patients)) surgical_patients$total else surgical_patients,
-      if (is.list(pool_patients)) pool_patients$total else pool_patients),
-    stringsAsFactors = FALSE)
+# The time of the calculation, fixed so that a regeneration changes no byte
+# that the engine did not change.
+at_fixture_time <- function(dataset) {
+  dataset$metadata$calculated <-
+    as.POSIXct("2024-01-03 12:00:00", tz = "UTC")
+  dataset
 }
 
-reference_data <- calculate_reference_data(make_exposure_quartiles_test_ds())
-reference_data$table_contributors <- contributors_for(reference_data)
+reference_data <- at_fixture_time(
+  calculate_reference_data(make_exposure_quartiles_test_ds()))
 
 # The complete calc import as the reference dataset, and as the department
 # dataset of its first department: the import's tables are filtered by
 # their own department keys, the form-data tables, which carry no
 # department key, through the events and enrolments they belong to, and the
 # metadata's departments down to the one, as a department's own import
-# holds nothing else.
+# holds nothing else. The import's one surgical procedure stays out: a
+# reference that holds procedures of fewer than 3 departments withholds the
+# resistance tables and every row that counts the surgical site infections
+# apart (neoipcr's API-DESIGN.md, §13.10.4), while one without a procedure has
+# nothing to protect and publishes them.
 calc_import <- make_calc_test_ds()
-calc_reference_data <- calculate_reference_data(calc_import, use_cache = FALSE)
-calc_reference_data$table_contributors <- contributors_for(calc_reference_data)
+calc_import$events <- calc_import$events[
+  calc_import$events$event_type_key != "pro", , drop = FALSE]
+calc_import$surgeryData <- calc_import$surgeryData[0L, , drop = FALSE]
+calc_reference_data <- at_fixture_time(
+  calculate_reference_data(calc_import, use_cache = FALSE))
 
 filter_import_to_department <- function(import, key) {
   import$events <- import$events[
@@ -140,18 +116,10 @@ filter_import_to_department <- function(import, key) {
   import
 }
 
-department_data <- calculate_department_data(
-  filter_import_to_department(calc_import, 1L), use_cache = FALSE)
+department_data <- at_fixture_time(calculate_department_data(
+  filter_import_to_department(calc_import, 1L), use_cache = FALSE))
 calc_benchmark_data <- get_benchmark_data(own = department_data,
                                           ref = calc_reference_data)
-
-# A benchmark dataset carries its contributors slot keyed by the name of
-# the reference it joined — the reports' reader takes the entry from
-# `table_contributors$ref`; the engine writes this fixture's tables from a
-# build that carries no benchmark slot, so it is assembled here in the
-# engine's shape from the reference side.
-calc_benchmark_data$table_contributors <- list(
-  ref = calc_reference_data$table_contributors)
 
 write_dataset <- function(dataset, name) {
   # The synthetic data carries no non-ASCII string, so serializeJSON's text

@@ -153,9 +153,8 @@ make_forms <- function(own, keep_bsi = FALSE) {
   # detection at all (`.infectious_agent_recording()`, R/calc-rates.R:1083-
   # 1090), so a department enters a species' quartiles only with five
   # pneumonia or SSI infections naming it: ten forms per department beyond
-  # the base forms, five pneumonia and five SSI. No sepsis stands among the
-  # extra forms — a family's sepsis stands or falls with the base forms,
-  # which is what `keep_bsi` decides.
+  # the base forms, five pneumonia and five SSI. No sepsis stands among
+  # these, since `keep_bsi` alone decides on a family's sepsis.
   base_n <- nrow(forms)
   extra <- tibble::tibble(
     event_type_key = rep(c("hap", "hap", "hap", "hap", "hap",
@@ -166,6 +165,14 @@ make_forms <- function(own, keep_bsi = FALSE) {
   forms <- dplyr::bind_rows(forms, extra)
   forms$department_key <- c(rep(seq_len(5L), length.out = base_n),
                             rep(seq_len(5L), each = 10L))
+  # The base forms put a primary sepsis into the first four departments. The
+  # fifth takes one behind all the others, whose numbers the findings name,
+  # since a pooled figure has an interval from 5 departments on.
+  if (keep_bsi) {
+    forms <- dplyr::bind_rows(forms, tibble::tibble(
+      event_type_key = "bsi", dev_ass = "0", sec_bsi = "0",
+      microbiological_test_result = "1", department_key = 5L))
+  }
   forms
 }
 
@@ -337,13 +344,20 @@ make_rates_import <- function(own, keep_bsi = FALSE) {
     index = seq_len(3L * n_end),
     substance_code = rep(c("J01CF04", "J01CA04", "J01MA09"), times = n_end),
     days = rep(10L, 3L * n_end))
-  first <- ds$events[ds$events$event_type_key == "adm", ][1, ]
-  pro_key <- max(ds$events$event_key) + seq_len(n_end)
-  pro <- first[rep(1L, n_end), ]
-  pro$event_key <- pro_key
+  # One procedure in each department's first four stays. The engine publishes
+  # a surgical site infection rate from 16 procedures of 3 departments, none
+  # holding more than half (its API-DESIGN.md, §13.10.4), and a reference
+  # below that withholds the resistance tables and every row that counts the
+  # surgical site infections apart: the bases would then arrive marked, and
+  # the tests' own marks would find no row to stand on.
+  stays <- ds$events[ds$events$event_type_key == "adm", ]
+  pro <- dplyr::slice_head(
+    dplyr::group_by(stays, .data$enrollment_department_key), n = 4L) |>
+    dplyr::ungroup()
+  pro$event_key <- max(ds$events$event_key) + seq_len(nrow(pro))
   pro$event_type_key <- factor("pro", levels = levels(ds$events$event_type_key))
   ds$events <- dplyr::bind_rows(ds$events, as.data.frame(pro))
-  ds$surgeryData <- make_test_surgery_data(pro_key)
+  ds$surgeryData <- make_test_surgery_data(pro$event_key)
   ds
 }
 
