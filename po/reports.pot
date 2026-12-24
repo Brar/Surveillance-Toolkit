@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 04:40+0100\n"
+"POT-Creation-Date: 2026-12-24 04:42+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3727,6 +3727,12 @@ msgstr ""
 msgid "The reference data is based on fewer than 5 contributing departments. Comparisons should be interpreted with caution due to limited sample size."
 msgstr ""
 
+#. type: Hash Value: outlier composed action_few_device_days
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "With few device-days, a low rate may also be due to chance."
+msgstr ""
+
 #. type: Hash Value: outlier composed clause_concordant_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4117,12 +4123,6 @@ msgstr ""
 msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective central line care rather than differences in diagnostic practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_cvc action_low_concordant
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low infection rate may partly reflect lower device exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4151,12 +4151,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective invasive ventilation care rather than differences in diagnostic practices."
-msgstr ""
-
-#. type: Hash Value: outlier pairing_dev_ass_inv action_low_concordant
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower invasive ventilation exposure rather than care practices alone."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
@@ -4189,12 +4183,6 @@ msgstr ""
 msgid "This may reflect effective non-invasive ventilation care practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_niv action_low_concordant
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower non-invasive ventilation exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4225,12 +4213,6 @@ msgstr ""
 msgid "This may reflect effective peripheral line management practices."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_pvc action_low_concordant
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low infection rate may partly reflect lower peripheral line exposure rather than care practices alone."
-msgstr ""
-
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4259,12 +4241,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective ventilatory care rather than differences in diagnostic practices."
-msgstr ""
-
-#. type: Hash Value: outlier pairing_dev_ass_vs action_low_concordant
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The low pneumonia rate may partly reflect lower ventilatory support exposure rather than care practices alone."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label

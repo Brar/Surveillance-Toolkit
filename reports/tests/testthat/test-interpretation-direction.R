@@ -79,28 +79,23 @@ advice_words <- list(
   pairing_dev_ass_cvc = c(
     action_elevated = "Central line indication criteria",
     action_elevated_narrowed = "insertion and maintenance practices may be warranted rather than utilization",
-    action_low = "effective central line care",
-    action_low_concordant = "lower device exposure"),
+    action_low = "effective central line care"),
   pairing_dev_ass_pvc = c(
     action_elevated = "dwell time policies",
     action_elevated_narrowed = "focused review of peripheral line management",
-    action_low = "effective peripheral line management",
-    action_low_concordant = "lower peripheral line exposure"),
+    action_low = "effective peripheral line management"),
   pairing_dev_ass_vs = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective ventilatory care",
-    action_low_concordant = "lower ventilatory support exposure"),
+    action_low = "effective ventilatory care"),
   pairing_dev_ass_inv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective invasive ventilation care",
-    action_low_concordant = "lower invasive ventilation exposure"),
+    action_low = "effective invasive ventilation care"),
   pairing_dev_ass_niv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective non-invasive ventilation care",
-    action_low_concordant = "lower non-invasive ventilation exposure"),
+    action_low = "effective non-invasive ventilation care"),
   pairing_hap = c(
     action_elevated = "ventilator care bundles and weaning protocols",
     action_elevated_narrowed = "pneumonia not associated with ventilatory support",
@@ -168,10 +163,10 @@ for (device in names(devices)) {
                    advice(pairing, "action_elevated"))
       expect_reads(says("high", "low"), paste("despite the low", use),
                    advice(pairing, "action_elevated_narrowed"))
-      # Little use explains a low rate; much use does not, so there the care
-      # itself is what the low rate may reflect.
+      # The rate is one per device-day, so little use makes a low rate
+      # uncertain; beside much use, the care itself is what it may reflect.
       expect_reads(says("low", "low"), paste("consistent with the low", use),
-                   advice(pairing, "action_low_concordant"))
+                   "With few device-days, a low rate may also be due to chance.")
       expect_reads(says("low", "high"), paste("despite the elevated", use),
                    advice(pairing, "action_low"))
     })

@@ -124,9 +124,9 @@ select_clause <- function(concordance, paired_coarse, pairing, sR,
 
 # Select the action string based on direction and concordance. A pairing may
 # carry an action of its own for a rate its partner contradicts
-# (`*_narrowed`) and for a low rate that its partner explains
-# (`action_low_concordant`): that a device was used little is a reason for few
-# infections only where it was used little, not where its use is ordinary or
+# (`*_narrowed`) and for a low rate that its partner agrees with
+# (`action_low_concordant`): that a low rate rests on few device-days is said
+# only where the device was used little, not where its use is ordinary or
 # unknown.
 select_action <- function(metric_coarse, concordance, pairing) {
   if (metric_coarse == "high") {
@@ -626,6 +626,13 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
     coarse_states %in% c("high", "low") & !is.na(coarse_states)])
   if (length(outlier_devs) == 0) return(character(0))
 
+  # A device's pairing, with the advice that is the same for every device.
+  pairing_of <- function(d) {
+    pairing <- sR$outlier[[paste0(pairing_prefix, d)]]
+    if (!is.null(pairing))
+      pairing$action_low_concordant <- sR$outlier$composed$action_few_device_days
+    pairing
+  }
   metric_labels <- function(devs) {
     join_group_names(vapply(devs, function(d)
       sR$outlier[[paste0(pairing_prefix, d)]]$metric_label %||% d,
@@ -645,7 +652,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
 
   # ── Case 1: total + components ──────────────────────────────────
   if (!is.null(total_device) && total_device %in% outlier_devs) {
-    pairing <- sR$outlier[[paste0(pairing_prefix, total_device)]]
+    pairing <- pairing_of(total_device)
     components <- setdiff(outlier_devs, total_device)
     alike <- components[comparisons[components] == comparisons[[total_device]]]
     if (!is.null(pairing)) {
@@ -670,7 +677,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
 
     # Add individual text only for components that diverge from the total
     for (dev in setdiff(components, alike)) {
-      pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
+      pairing <- pairing_of(dev)
       if (is.null(pairing)) next
       text <- compose_interpretation(
         state_map[[dev]], pairing, first_state(usage, dev), sR)
@@ -685,7 +692,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
       # All alike — compose for the first, mention the rest
       first_dev <- outlier_devs[1]
       rest_devs <- outlier_devs[-1]
-      pairing <- sR$outlier[[paste0(pairing_prefix, first_dev)]]
+      pairing <- pairing_of(first_dev)
       if (!is.null(pairing)) {
         text <- compose_interpretation(
           state_map[[first_dev]], pairing, first_state(usage, first_dev), sR)
@@ -701,7 +708,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
 
   # ── Case 3: single outlier or divergent peers — individual text ─
   for (dev in outlier_devs) {
-    pairing <- sR$outlier[[paste0(pairing_prefix, dev)]]
+    pairing <- pairing_of(dev)
     if (is.null(pairing)) next
     text <- compose_interpretation(
       state_map[[dev]], pairing, first_state(usage, dev), sR)
