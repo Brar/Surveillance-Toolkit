@@ -1568,13 +1568,17 @@ InModuleScope 'NeoIPC-Tools' {
                 (Invoke-Update).Results.Count | Should -Be (2 - $Done) -Because 'a later run rewrites what is left, and nothing twice'
             }
 
-            It 'names what it found changed and what it could not read back, each event for itself' {
-                $script:Fake.AlterOnCommit = 'EvEnd000002'
-                $null = $script:Fake.FailReadAfterCommit.Add('EvEnd000005')
+            # The events are read back in the order of the request, EvEnd000002 first.
+            It 'names what it found changed and what it could not read back, each event for itself, when the <Position> read fails' -ForEach @(
+                @{ Position = 'last'; Changed = 'EvEnd000002'; Unread = 'EvEnd000005' }
+                @{ Position = 'first'; Changed = 'EvEnd000005'; Unread = 'EvEnd000002' }
+            ) {
+                $script:Fake.AlterOnCommit = $Changed
+                $null = $script:Fake.FailReadAfterCommit.Add($Unread)
                 $run = Invoke-Update -AllowStop
                 $message = $run.Stop.Exception.Message
-                $message | Should -BeLike '*0 of 2 values were rewritten and read back*Reading its events back found*EvEnd000002: its occurredAt changed*'
-                $message | Should -BeLike '*could not be read back*compare the rest of it with the backup*EvEnd000005 (*: Doxycilin to DOX): HTTP 503: Service Unavailable*Settle by hand*'
+                $message | Should -BeLike "*0 of 2 values were rewritten and read back*Reading its events back found*${Changed}: its occurredAt changed*"
+                $message | Should -BeLike "*could not be read back*compare the rest of it with the backup*$Unread (*: Doxycilin to DOX): HTTP 503: Service Unavailable*Settle by hand*"
                 $message | Should -Not -BeLike '*hold what they held before*'
             }
 
