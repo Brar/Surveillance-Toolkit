@@ -154,7 +154,7 @@ if (surgery_table_state$printed) {
       lower = "ci_lower_share_own", upper = "ci_upper_share_own")
   if (has_reference)
     with_ci_texts <- with_ci_texts |>
-      partner_ref_ci_texts(sR, fmt_ci, suffix = "_share_ref")
+      partner_ref_ci_texts(sR, fmt_ci, suffix = "_share_ref", share = TRUE)
   # The interval text of each share column that prints one, by the column. The
   # operations print bare in every configuration.
   share_ci_texts <- c(

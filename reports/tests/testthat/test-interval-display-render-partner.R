@@ -923,8 +923,9 @@ test_that("the Partner testing table's notes follow the stored flags", {
                      "tbl-infectious-agent-detection-rate")
   expect_equal(norm(body_cells(tbl, header_en$rate))[[1]],
                "66.7 (53.6\u201378.2)")
+  # The reference's sparse share has whole percents for limits.
   expect_equal(norm(body_cells(tbl, header_en$pooled))[[1]],
-               "60.0 (57.0\u201363.0)")
+               "60.0 (57\u201363)")
   expect_equal(norm(body_cells(tbl, header_en$q3))[[1]], "75.0 (70.0\u2013open)")
   text <- notes_text(tbl)
   expect_match(

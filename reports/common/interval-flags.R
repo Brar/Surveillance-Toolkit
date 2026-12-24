@@ -155,20 +155,54 @@ format_ci_number <- function(x, decimals = 1L, locale) {
 # its open flag — the older shape — leaves the whole text `NA`, so the caller
 # merges nothing and the bare figure stands
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
+#
+# `whole` marks the rows whose limits print as whole percents, one value or
+# one per row (`whole_percent_rows()`); `fmt` then takes `decimals = 0L`. A
+# limit that the dataset stores with decimals is rounded outwards there, the
+# lower one down and the upper one up, so that no interval prints narrower
+# than it is or leaves its own figure out; the inner rounding keeps a whole
+# number that a binary fraction misses by a hair from moving to the next one.
+# NEOIPC-PERMANENT(dataset-format): only a dataset stored before the engine
+# rounded such limits itself holds one with decimals, and it outlives every
+# release.
 interval_display <- function(lower, upper, lower_open, upper_open, minimum,
-                             open_text, fmt) {
+                             open_text, fmt, whole = FALSE) {
   if (length(minimum) == 1L) {
     minimum <- rep(minimum, length(lower))
   }
+  if (length(whole) == 1L) {
+    whole <- rep(whole, length(lower))
+  }
+  limit <- function(x, i, outwards) {
+    if (isTRUE(whole[i])) fmt(outwards(round(x, 6)), decimals = 0L) else fmt(x)
+  }
   vapply(seq_along(lower), function(i) {
-    lo <- if (isTRUE(lower_open[i])) fmt(minimum[i]) else fmt(lower[i])
-    up <- if (isTRUE(upper_open[i])) open_text else fmt(upper[i])
+    lo <- limit(if (isTRUE(lower_open[i])) minimum[i] else lower[i], i, floor)
+    up <- if (isTRUE(upper_open[i])) open_text else limit(upper[i], i, ceiling)
     if (is.na(lo) || is.na(up)) {
       NA_character_
     } else {
       paste0(lo, "–", up)
     }
   }, character(1))
+}
+
+# The rows of a reference's shares whose limits print as whole percents: those
+# that its dataset flags as sparse. The engine stores the limits of such a row
+# in whole percents, since one decimal in so small a row still tells which
+# counts the other departments can have (API-DESIGN.md §13.1.4, item 2), and
+# "14.0" would claim a precision the limit does not have. The flag decides and
+# not the value, since a limit stored with a decimal can be a whole number too.
+# The figure itself keeps its decimal, and so do the limits of a department's
+# own share, which its dataset stores in full.
+#
+# `share` says which rows are shares, TRUE for a table that holds nothing
+# else. A share here is a figure in percent whose flag tests its denominator:
+# a rate over days, a share of patient-days included, a mean, and the total of
+# the infectious agents per 100 infections keep the decimal, flagged or not.
+# `prefix` and `suffix` name the flag's column as the table spells it.
+whole_percent_rows <- function(data, prefix = "", suffix = "", share = TRUE) {
+  share & stored_flag(data, paste0(prefix, "sparse_data", suffix))
 }
 
 # The note that says what an open upper limit means, beneath a table that
@@ -281,9 +315,13 @@ partner_own_ci_text <- function(tbl_data, sR, fmt_ci, out,
 # a benchmark built without one carries nothing. `minimum` is one measure
 # minimum or one per row, used on an open lower quartile limit
 # (`quartile_minimum`); the pooled design-effect interval never opens a side.
+# `share` names the rows that are shares, whose pooled limits print as whole
+# percents where the reference flags them as sparse (`whole_percent_rows()`);
+# `fmt_ci` then takes `decimals`.
 # NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file.
 partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
-                                 quartile_minimum = NULL, suffix = "_ref") {
+                                 quartile_minimum = NULL, suffix = "_ref",
+                                 share = FALSE) {
   if (is.null(quartile_minimum)) {
     quartile_minimum <- minimum
   }
@@ -295,7 +333,8 @@ partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
       tbl_data[[paste0("ci_lower", suffix)]],
       tbl_data[[paste0("ci_upper", suffix)]],
       FALSE, FALSE,
-      minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci)
+      minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = suffix, share = share))
   }
   if (paste0("q1_ci_lower", suffix) %in% names(tbl_data)) {
     for (q in 1:3) {

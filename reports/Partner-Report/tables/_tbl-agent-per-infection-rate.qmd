@@ -162,10 +162,12 @@ if (!is.null(tbl_data) &&
   } else {
     0
   }
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci, quartile_minimum = ia_ref_q_min)
+    partner_ref_ci_texts(
+      sR, fmt_ci, quartile_minimum = ia_ref_q_min,
+      share = if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE)
   for (ia_type in names(ia_types)) {
     tbl_data <- partner_own_ci_text(
       tbl_data, sR, fmt_ci, paste0("ci_text_", ia_type),

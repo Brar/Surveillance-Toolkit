@@ -143,7 +143,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
   # puts the locale's marks on the figure beside a merged text and follows the
   # locale behind the explicit sep_mark the chunk hands it, so the resource's
   # group mark would not be the mark the reader sees between the limits.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   own_fig <- if ("pooled_own" %in% names(tbl_data))
     tbl_data$pooled_own else tbl_data$rate
 
@@ -247,7 +247,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       partner_own_ci_text(
         sR, fmt_ci, "pooled_share_own_ci_text",
         lower = "ci_lower_share_own", upper = "ci_upper_share_own") |>
-      partner_ref_ci_texts(sR, fmt_ci, suffix = "_share_ref")
+      partner_ref_ci_texts(sR, fmt_ci, suffix = "_share_ref", share = TRUE)
   }
   ci_text_cols <- grep("ci_text", names(built), value = TRUE)
   tbl[ci_text_cols] <- built[ci_text_cols]

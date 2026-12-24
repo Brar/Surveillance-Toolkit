@@ -177,9 +177,9 @@ test_that("the Reference surgery table renders the two measures, each over its
 
 test_that("the Reference surgery table explains a share from five small departments", {
   # The engine's no_quartiles scenario: five departments of four to six
-  # patients. Its share takes two notes: on the share's denominator, which is
-  # patients and not events, naming the threshold and the unit; and on the
-  # width of its interval.
+  # patients. Its share prints with whole percents for limits and takes two
+  # notes: on the share's denominator, which is patients and not events,
+  # naming the threshold and the unit; and on the width of its interval.
   pool <- surgery_engine_fixtures$reference$no_quartiles
   shown <- function(ci) {
     render_case("Reference-Report", ci, "reference_data",
@@ -188,7 +188,7 @@ test_that("the Reference surgery table explains a share from five small departme
   }
   tbl <- shown("all")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[c(1, 7)]),
-               rep("82.1 (52.0–97.0)", 2))
+               rep("82.1 (52–97)", 2))
   notes <- cell_footnotes(tbl, "pooled")
   expect_identical(unname(notes[names(notes) == "1"]), c(
     "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain, as its confidence interval shows.",

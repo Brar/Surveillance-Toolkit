@@ -504,6 +504,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   of one department are often too few to show how much their events cluster, which left the intervals
   too narrow. Against the reference of a birth-weight class or a gestational-age range, which holds no
   such information, the department's own data decide as before.
+- Both reports print the confidence limits of a reference's share from sparse data as whole percents,
+  "33.3 (14–57)", since its dataset stores them so: in so small a row, a decimal would still tell
+  which counts the other departments can have. A dataset that holds such limits with decimals prints
+  them rounded outwards. A department's own share keeps its limits at 1 decimal.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them.
 

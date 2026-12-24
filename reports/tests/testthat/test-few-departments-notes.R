@@ -19,80 +19,13 @@ few_departments_long <- paste(
   "without a confidence interval.")
 few_departments_short <- "Fewer than 5 departments contribute to this figure."
 
-# The pooled figures of every table: the prefix or suffix its columns carry in
-# the dataset, the variable the built table prints it under in each report,
-# and whether the measure can have an interval at all.
-figure <- function(reference, partner = reference, prefix = "", suffix = "",
-                   interval = TRUE) {
-  list(reference = reference, partner = partner, prefix = prefix,
-       suffix = suffix, interval = interval)
-}
-pooled <- header_en$pooled
-few_departments_cases <- list(
-  list(slot = "incidence_density_rate_table",
-       label = "tbl-incidence-density-rates", figures = list(figure(pooled))),
-  list(slot = "dev_ass_incidence_density_rate_table",
-       label = "tbl-device-associated-incidence-density-rates",
-       figures = list(figure(pooled))),
-  list(slot = "usage_density_rate_table",
-       label = "tbl-risk-density-rates", figures = list(figure(pooled))),
-  list(slot = "patients_exposed_table",
-       label = "tbl-patients-exposed",
-       figures = list(
-         c(figure("pooled_exp"), measure = "patients_exposed"),
-         c(figure("pooled_days", interval = FALSE), measure = "mean_days"))),
-  list(slot = "antibiotic_utilization_table",
-       label = "tbl-antibiotic-utilization", figures = list(figure(pooled))),
-  list(slot = "surgery_rate_table",
-       label = "tbl-surgical-procedure-rates",
-       figures = list(
-         figure("pooled", "pooled_ref", suffix = "_share"),
-         figure("pooled_operations", "pooled_ref_operations",
-                suffix = "_operations", interval = FALSE))),
-  list(slot = "ssi_rate_table",
-       label = "tbl-ssi-rate-per-100-procedures",
-       figures = list(figure(header_en$rate, "pooled_ref"))),
-  list(slot = "infectious_agent_detection_rate_per_inf_type_table",
-       label = "tbl-infectious-agent-detection-rate",
-       figures = list(figure(pooled))),
-  list(slot = "infectious_agent_detection_rate_per_agent_table",
-       label = "tbl-agent-per-infection-rate", figures = list(figure(pooled))),
-  list(slot = "abr_infection_rate_table",
-       label = "tbl-abr-infection-rate", figures = list(figure(pooled))),
-  list(slot = "infectious_agent_resistance_rate_table",
-       label = "tbl-organism-resistance-rate", figures = list(figure(pooled))),
-  list(slot = "resistance_test_rate_table",
-       label = "tbl-resistance-test-rate", figures = list(figure(pooled))),
-  list(slot = "secondary_bsi_rate_table",
-       label = "tbl-secondary-bsi-rates", figures = list(figure(pooled))))
-
-# The tested share stands in the Reference Report's two tables alone; the
-# Partner Report prints the department's own.
-tested_cases <- list(
-  list(slot = "infectious_agent_detection_rate_per_inf_type_table",
-       label = "tbl-infectious-agent-detection-rate",
-       figures = list(figure(header_en$tested, prefix = "tested_"))),
-  list(slot = "infectious_agent_resistance_rate_table",
-       label = "tbl-organism-resistance-rate",
-       figures = list(figure(header_en$tested, prefix = "tested_"))))
-
 # The value the marked figures take, which finds their cells again wherever
 # the table prints the row.
 marked_value <- 77.7
 
-# The table with every second standing value of one pooled figure as the engine
-# stores it from few departments, and with no flag on any other.
-with_few_departments <- function(table, spec, side) {
-  name <- function(column) paste0(spec$prefix, column, spec$suffix, side)
-  flags <- grep(paste0("(no_interval|few_departments|sparse_data|df_low|",
-                       "few_patients).*", side, "$"), names(table),
-                value = TRUE)
-  table[flags] <- FALSE
-  standing <- !is.na(table[[name("pooled")]])
-  if (!is.null(spec$measure)) {
-    standing <- standing & as.character(table$measure) == spec$measure
-  }
-  marked <- which(standing)[c(TRUE, FALSE)]
+# Every second standing figure as the engine stores it from few departments.
+with_few_departments <- function(table, standing, name) {
+  marked <- standing[c(TRUE, FALSE)]
   is_marked <- seq_len(nrow(table)) %in% marked
   table[[name("few_departments")]] <- is_marked
   table[[name("no_interval")]] <- is_marked
@@ -106,22 +39,7 @@ with_few_departments <- function(table, spec, side) {
 
 expect_few_departments_notes <- function(report, ci, case, spec) {
   partner <- identical(report, "Partner-Report")
-  side <- if (partner) "_ref" else ""
-  base <- withheld_base()
-  ssi <- identical(case$slot, "ssi_rate_table")
-  data <- if (ssi) {
-    list(ssi_rate_table = if (partner) fixture_ssi_rate_benchmark()
-                          else fixture_ssi_rate_reference())
-  } else if (partner) {
-    c(base$benchmark[case$slot], list(dataset_names = c("own", "ref")))
-  } else {
-    structure(base$ref[case$slot],
-              class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))
-  }
-  data[[case$slot]] <- with_few_departments(data[[case$slot]], spec, side)
-  tbl <- render_case(report, ci,
-                     if (partner) "benchmark_data" else "reference_data",
-                     data, case$label)
+  tbl <- render_pooled_figure(report, ci, case, spec, with_few_departments)
 
   info <- paste(report, ci, case$label, spec$prefix, spec$suffix)
   column <- if (partner) spec$partner else spec$reference
@@ -148,7 +66,7 @@ expect_few_departments_notes <- function(report, ci, case, spec) {
 }
 
 for (ci in c("all", "none")) {
-  for (case in few_departments_cases) {
+  for (case in pooled_figure_cases()) {
     for (spec in case$figures) {
       for (report in c("Reference-Report", "Partner-Report")) {
         test_that(
@@ -159,7 +77,7 @@ for (ci in c("all", "none")) {
       }
     }
   }
-  for (case in tested_cases) {
+  for (case in tested_share_cases()) {
     test_that(
       paste("a tested share from few departments says so:", ci, case$label), {
         expect_few_departments_notes("Reference-Report", ci, case,

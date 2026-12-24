@@ -186,7 +186,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
   # own measure, 0 for the exposed share and 1 for the mean days, and an
   # open upper as open, read from the flags the engine stored under the long
   # dataset names, which the rename above left untouched.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   if ("ci_lower_rate_exp" %in% names(tbl_data))
     tbl_data$rate_exp_ci_text <- interval_display(
       tbl_data$ci_lower_rate_exp, tbl_data$ci_upper_rate_exp,
@@ -196,7 +196,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
     tbl_data$pooled_exp_ci_text <- interval_display(
       tbl_data$ci_lower_pooled_exp, tbl_data$ci_upper_pooled_exp,
       FALSE, FALSE, minimum = 0,
-      open_text = sR$interval_open, fmt = fmt_ci)
+      open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = "_ref_patients_exposed"))
   if ("q1_ci_lower_exp" %in% names(tbl_data)) {
     for (q in 1:3) {
       tbl_data[[paste0("q", q, "_exp_ci_text")]] <- interval_display(

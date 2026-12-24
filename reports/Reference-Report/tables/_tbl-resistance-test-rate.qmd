@@ -74,12 +74,13 @@ ci_pattern_text <- ci_pattern_text_default
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci),
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data)),
     q1_ci_text = interval_display(
       tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
       stored_flag(tbl_data, "q1_ci_lower_open"),

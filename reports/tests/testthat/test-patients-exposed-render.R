@@ -51,16 +51,17 @@ test_that("the Partner exposed-patients table renders the benchmark join over
                           "q1_days", "q2_days", "q3_days"))
 
   # The counts print whole; the shares and the bounds print with one
-  # decimal, the intervals spliced beside their figures. The department's
-  # own figures stand apart from the pool's: the two fixture datasets
-  # differ, so a join reading the wrong side could not print matching cells.
+  # decimal, the intervals spliced beside their figures, but the pool's sparse
+  # shares have whole percents for limits. The department's own figures stand
+  # apart from the pool's: the two fixture datasets differ, so a join reading
+  # the wrong side could not print matching cells.
   expect_equal(unname(body_cells(tbl, header_en$count)),
                c("7", "2", "1", "2", "3", "8", "0", "2"))
   expect_equal(unname(body_cells(tbl, "%")[1]), "43.8 (19.8–70.1)")
   expect_equal(unname(body_cells(tbl, "%")[2]), "12.5 (1.6–38.3)")
   expect_equal(unname(body_cells(tbl, "%")[6]), "50.0 (24.7–75.3)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
-               "50.0 (17.3–82.7)")
+               "50.0 (17–83)")
   expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),
                "33.3 (0.0–66.7)")
   expect_equal(unname(body_cells(tbl, header_en$q2, nth = 1L)[1]),
@@ -243,7 +244,7 @@ test_that("the Reference exposed-patients table renders the reference table
   expect_equal(unname(body_cells(tbl, header_en$count)),
                c("15", "0", "0", "0", "0", "27", "0", "0"))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[1]),
-               "50.0 (17.3–82.7)")
+               "50.0 (17–83)")
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 1L)[2]),
                "0.0")
   expect_equal(unname(body_cells(tbl, header_en$q1, nth = 1L)[1]),

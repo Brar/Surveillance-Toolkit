@@ -101,7 +101,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
 
   ci_pattern_text <- ci_pattern_text_inline
 
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 
   tbl <- tbl_data |>
     # The department count behind the reference quartiles: the quartiles
@@ -164,7 +164,10 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   if ("ci_lower_ref" %in% names(tbl_data))
     tbl$pooled_ref_ci_text <- interval_display(
       tbl_data$ci_lower_ref, tbl_data$ci_upper_ref, FALSE, FALSE,
-      0, sR$interval_open, fmt_ci)
+      0, sR$interval_open, fmt_ci,
+      whole = whole_percent_rows(
+        tbl_data, suffix = "_ref",
+        share = tbl_data$factor %in% risk_density_access_share))
   if ("q1_ci_lower_ref" %in% names(tbl_data)) {
     tbl$q1_ci_text_ref <- interval_display(
       tbl_data$q1_ci_lower_ref, tbl_data$q1_ci_upper_ref,

@@ -101,7 +101,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # marks on the figures these texts stand beside and follows the locale
   # behind any explicit sep_mark, so the resource's group mark would not be
   # the mark the reader sees between the limits.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
@@ -128,7 +128,8 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
     # limit as the minimum of the share, 0, or open.
     tbl$pooled_share_ci_text <- interval_display(
       tbl_data$ci_lower_share, tbl_data$ci_upper_share, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = "_share"))
     if ("q1_ci_lower_share" %in% names(tbl_data)) {
       for (q in 1:3) {
         tbl[[paste0("q", q, "_share_ci_text")]] <- interval_display(

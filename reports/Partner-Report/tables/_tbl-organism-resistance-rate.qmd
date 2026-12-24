@@ -129,12 +129,12 @@ if (!is.null(tbl_data) &&
   # share tested intervals never open a side, the reference's quartiles print
   # an open lower limit as the minimum of this measure, 0, and an open upper
   # as open.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_own_ci_text(sR, fmt_ci, "tested_own_ci_text",
       lower = "tested_ci_lower_own", upper = "tested_ci_upper_own") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+    partner_ref_ci_texts(sR, fmt_ci, share = TRUE)
 
   # Row styling: the engine styles by `rank` and the row identity; the older
   # table styled by `taxon`.

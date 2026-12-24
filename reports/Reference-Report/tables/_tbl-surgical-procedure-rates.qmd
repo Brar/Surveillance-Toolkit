@@ -84,7 +84,8 @@ if (!surgery_table_printed) {
   fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   share_ci_texts <- list(pooled_ci_text = interval_display(
     flags$ci_lower_share, flags$ci_upper_share, FALSE, FALSE,
-    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci))
+    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+    whole = whole_percent_rows(flags, suffix = "_share")))
   for (q in 1:3) {
     share_ci_texts[[paste0("q", q, "_ci_text")]] <- interval_display(
       flags[[paste0("q", q, "_ci_lower_share")]],

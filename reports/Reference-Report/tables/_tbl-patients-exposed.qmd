@@ -76,10 +76,11 @@ if (is.null(pe_data)) {
   # and 1 for the mean days, an open upper as open; a table stored before
   # the interval engine has neither open flags nor a row without bounds,
   # and its texts are the plain intervals.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data$pooled_ci_text_exp <- interval_display(
     tbl_data$ci_lower_exp, tbl_data$ci_upper_exp, FALSE, FALSE,
-    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+    whole = whole_percent_rows(tbl_data, suffix = "_patients_exposed"))
   tbl_data$q1_ci_text_exp <- interval_display(
     tbl_data$q1_ci_lower_exp, tbl_data$q1_ci_upper_exp,
     stored_flag(tbl_data, "q1_ci_lower_open_patients_exposed"),

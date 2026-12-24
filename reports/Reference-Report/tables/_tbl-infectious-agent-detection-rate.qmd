@@ -95,12 +95,13 @@ ci_pattern_text <- ci_pattern_text_default
 # The interval texts the merged cells print, open sides included. A stored
 # table from before the interval engine carries plain bounds and no flags,
 # and the same helper stands — both bounds there, no side open.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci))
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data)))
 tbl <- tbl |>
   dplyr::mutate(
     q1_ci_text = interval_display(
@@ -125,7 +126,8 @@ if (iad_engine)
     dplyr::mutate(
       tested_ci_text = interval_display(
         tbl_data$tested_ci_lower, tbl_data$tested_ci_upper, FALSE, FALSE,
-        0, sR$interval_open, fmt_ci))
+        0, sR$interval_open, fmt_ci,
+        whole = whole_percent_rows(tbl_data, prefix = "tested_")))
 
 gt_tbl <- tbl |>
   gt(rowname_col = "inf") |>

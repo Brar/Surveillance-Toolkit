@@ -285,7 +285,7 @@ test_that("the Partner surgery table notes each side's share by its stored flags
     "Fewer than 9 infants, or infants contributing very unequally, carry",
     "this figure, so the width of its interval is itself uncertain."))
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[hernia]),
-               "25.0 (14.9–37.6)")
+               "25.0 (14–38)")
   expect_identical(noted(tbl, "pooled_ref", hernia), c(
     paste0(sparse, ", as its confidence interval shows."),
     paste("The pooled interval rests on fewer than 8 degrees of freedom, as",

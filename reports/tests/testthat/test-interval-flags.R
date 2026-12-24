@@ -122,6 +122,81 @@ test_that("interval_display is vectorised row by row", {
       paste0("1.0", "\u2013", "open")))
 })
 
+test_that("interval_display prints the limits of a sparse share as whole percents", {
+  fmt <- function(x, ...) format_ci_number(x, ..., locale = "en")
+  # Row by row: the engine's whole limits lose their decimal, and a row that
+  # is not marked keeps it, though its limits are whole numbers too.
+  expect_identical(
+    interval_display(c(14, 14), c(57, 57), FALSE, FALSE, 0, "open", fmt,
+                     whole = c(TRUE, FALSE)),
+    c("14\u201357", "14.0\u201357.0"))
+  # The ends of the scale stay on it, without a sign.
+  expect_identical(
+    interval_display(c(0, -1e-9), c(100, 100 + 1e-9), FALSE, FALSE, 0, "open",
+                     fmt, whole = TRUE),
+    c("0\u2013100", "0\u2013100"))
+  # A row without limits keeps its bare figure.
+  expect_identical(
+    interval_display(NA_real_, NA_real_, FALSE, FALSE, 0, "open", fmt,
+                     whole = TRUE),
+    NA_character_)
+  # NEOIPC-PERMANENT(dataset-format): a dataset stored before the engine
+  # rounded such limits holds them with decimals, and the text rounds them
+  # outwards; see the marker at `interval_display()` in
+  # reports/common/interval-flags.R. A limit that a binary fraction holds a
+  # hair beside a whole number stays at that number.
+  expect_identical(
+    interval_display(c(14.9, 0.4, 7.0000000001), c(56.1, 99.2, 28.9999999999),
+                     FALSE, FALSE, 0, "open", fmt, whole = TRUE),
+    c("14\u201357", "0\u2013100", "7\u201329"))
+  # An open side beside a whole limit.
+  expect_identical(
+    interval_display(c(NA_real_, 14), c(57, NA_real_), c(TRUE, FALSE),
+                     c(FALSE, TRUE), 0, "open", fmt, whole = TRUE),
+    c("0\u201357", "14\u2013open"))
+})
+
+test_that("whole_percent_rows marks the shares that the reference flags as sparse", {
+  data <- tibble::tibble(
+    sparse_data = c(TRUE, TRUE, FALSE, NA),
+    tested_sparse_data = c(FALSE, TRUE, FALSE, FALSE),
+    sparse_data_share_ref = c(FALSE, FALSE, TRUE, FALSE))
+  # A flag that no caller can read counts as raised, as in every other read.
+  expect_identical(whole_percent_rows(data), c(TRUE, TRUE, FALSE, TRUE))
+  # The total and a rate over days keep their decimal, flagged or not.
+  expect_identical(whole_percent_rows(data, share = c(FALSE, TRUE, TRUE, TRUE)),
+                   c(FALSE, TRUE, FALSE, TRUE))
+  expect_identical(whole_percent_rows(data, prefix = "tested_"),
+                   c(FALSE, TRUE, FALSE, FALSE))
+  expect_identical(whole_percent_rows(data, suffix = "_share_ref"),
+                   c(FALSE, FALSE, TRUE, FALSE))
+  # NEOIPC-PERMANENT(dataset-format): a dataset stored before the flag keeps
+  # its limits as they were printed; see the marker at the head of
+  # reports/common/interval-flags.R.
+  expect_identical(whole_percent_rows(data["sparse_data"], suffix = "_bsi"),
+                   rep(FALSE, 4))
+})
+
+test_that("partner_ref_ci_texts prints whole percents for the pooled share alone", {
+  sR <- list(interval_open = "open")
+  fmt <- function(x, ...) format_ci_number(x, ..., locale = "en")
+  data <- tibble::tibble(
+    pooled_ref = 33.3, ci_lower_ref = 14, ci_upper_ref = 57,
+    q1_ci_lower_ref = 0, q1_ci_upper_ref = 25,
+    q2_ci_lower_ref = 20, q2_ci_upper_ref = 50,
+    q3_ci_lower_ref = 30, q3_ci_upper_ref = NA_real_,
+    q3_ci_upper_open_ref = TRUE,
+    sparse_data_ref = TRUE)
+  # The engine stores a quartile's limits at one decimal in every row: each is
+  # a department's figure, or a value between two.
+  share <- partner_ref_ci_texts(data, sR, fmt, share = TRUE)
+  expect_identical(share$pooled_ref_ci_text, "14\u201357")
+  expect_identical(share$q2_ci_text_ref, "20.0\u201350.0")
+  expect_identical(share$q3_ci_text_ref, "30.0\u2013open")
+  rate <- partner_ref_ci_texts(data, sR, fmt)
+  expect_identical(rate$pooled_ref_ci_text, "14.0\u201357.0")
+})
+
 test_that("hide_engine_columns hides the workings under prefixes and suffixes", {
   data <- tibble::tibble(
     pooled = 1, effective_value = 2, sparse_data = TRUE,

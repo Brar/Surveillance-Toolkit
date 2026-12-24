@@ -118,10 +118,10 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   # The interval texts the merged cells print: the department's own interval
   # never opens a side, the reference's quartiles print an open lower limit as
   # the minimum of this measure, 0, and an open upper as open.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+    partner_ref_ci_texts(sR, fmt_ci, share = TRUE)
 
   tbl <- tbl_data |>
     # The engine's test totals and the department count behind the reference

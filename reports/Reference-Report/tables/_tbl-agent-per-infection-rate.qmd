@@ -90,7 +90,9 @@ ia_q_min <- if ("level" %in% names(tbl_data)) {
 } else {
   0
 }
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+# Every row but that Total is a share.
+ia_share <- if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(".ontology_path")) |>
   dplyr::mutate(
@@ -133,7 +135,8 @@ if (ia_engine)
 # order-statistic intervals may.
 tbl$pooled_ci_text <- interval_display(
   tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+  whole = whole_percent_rows(tbl_data, share = ia_share))
 tbl$q1_ci_text <- interval_display(
   tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
   stored_flag(tbl_data, "q1_ci_lower_open"),
@@ -153,7 +156,9 @@ for (ia_type in names(ia_types))
   tbl[[paste0("ci_text_", ia_type)]] <- interval_display(
     tbl_data[[paste0("ci_lower_", ia_type)]],
     tbl_data[[paste0("ci_upper_", ia_type)]], FALSE, FALSE,
-    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+    whole = whole_percent_rows(tbl_data, suffix = paste0("_", ia_type),
+                               share = ia_share))
 
 # Row styling: the engine styles by `rank` and the row identity; the older
 # table styled by `taxon`.
