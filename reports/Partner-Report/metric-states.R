@@ -30,7 +30,9 @@ metric_state_levels <- c("na", "no_benchmark",
                           "q1_to_q2", "q2_to_q3", "above_q3")
 
 # Classify each metric in a table into a state relative to reference quartiles.
-# Returns a named ordered factor (metric_id → state).
+# Returns a named ordered factor (metric_id → state), whose attribute `at_zero`
+# names the metrics that the department's own figure puts at exactly 0. The
+# state `zero` says so only of one below a first quartile above 0.
 classify_metrics <- function(table_data, identifier_col = NULL,
                              combine_cols = NULL, identifiers = NULL) {
   if (is.null(table_data) || nrow(table_data) == 0) {
@@ -170,10 +172,12 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     }
   }
 
-  stats::setNames(
+  states <- stats::setNames(
     factor(states, levels = metric_state_levels, ordered = TRUE),
     ia_fold_identifier(identifiers)
   )
+  attr(states, "at_zero") <- names(states)[own_values %in% 0]
+  states
 }
 
 # ── Metric state query helpers ────────────────────────────────────
@@ -181,6 +185,13 @@ classify_metrics <- function(table_data, identifier_col = NULL,
 # Get metric IDs in a specific state (or set of states)
 get_metrics_in_state <- function(state_map, states) {
   names(state_map[state_map %in% states])
+}
+
+# Whether the department's own figure of each of `metrics` is 0: nothing was
+# recorded, whatever the reference gives to compare it with.
+is_at_zero <- function(state_map, metrics) {
+  metrics %in% c(attr(state_map, "at_zero"),
+                 get_metrics_in_state(state_map, "zero"))
 }
 
 # The directions in which a metric can stand outside the reference, with the

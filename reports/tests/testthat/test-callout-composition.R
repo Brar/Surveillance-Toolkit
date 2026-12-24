@@ -44,8 +44,12 @@ with_callouts <- function(code) {
 }
 
 states <- function(...) factor(c(...), levels = metric_state_levels)
-callout <- function(table, ...) format_outlier_text(
-  group_outliers(states(...), table, sR, list()), sR)
+# `state_map` with the metrics whose own figure is 0, as classify_metrics()
+# hands them over.
+with_zeros <- function(state_map, metrics)
+  structure(state_map, at_zero = metrics)
+callout <- function(table, ..., at_zero = NULL) format_outlier_text(
+  group_outliers(with_zeros(states(...), at_zero), table, sR, list()), sR)
 usage <- "usage_density_rate_table"
 
 # The lines of `text` that are bullets, without their dash.
@@ -139,6 +143,98 @@ test_that("a total of zero is told as the fact and what it depends on", {
       "the surveillance period. How much this says depends on how completely",
       "infections were recorded and on the number of days of ventilatory",
       "support."))
+    for (use in list(c("ab", "antibiotic exposure", "antibiotics were"),
+                     c("vs", "ventilatory support", "ventilatory support was")))
+      expect_identical(
+        callout(usage, stats::setNames("zero", use[[1]])), paste0(
+          "No ", use[[2]], " was recorded during the surveillance period. How ",
+          "much this says depends on how completely ", use[[3]],
+          " recorded, on the number of patients, and on how long ",
+          "surveillance has run."))
+  })
+})
+
+test_that("a total of zero is told so without reference quartiles as well", {
+  with_callouts(function() {
+    # Judged by the pooled rate, or not judged at all beside a part that is.
+    for (total in c("extreme_below_pooled", "no_benchmark")) {
+      rows <- c(si = total, bsi = "extreme_below_pooled", hap = "extreme_below_pooled")
+      expect_identical(
+        callout("incidence_density_rate_table", rows, at_zero = names(rows)),
+        sR$outlier$severe_infection_si_zero, info = total)
+    }
+    # A low rate that is not 0 has recorded infections and no such sentence.
+    expect_no_match(callout("incidence_density_rate_table", si = "extreme_below_pooled"),
+                    "No severe infections", fixed = TRUE)
+  })
+})
+
+test_that("an excess stands before the sentence on a total of zero", {
+  with_callouts(function() {
+    # The parts of the total are 0 with it and need no list of their own.
+    text <- callout("incidence_density_rate_table", si = "zero", bsi = "zero",
+                    bsi_recognized = "zero", bsi_commensal = "zero",
+                    bsi_clinical = "zero", hap = "zero", nec = "above_q3")
+    expect_identical(bullets(text), "NEC")
+    expect_true(startsWith(text, sR$outlier$framing_above_q3))
+    expect_match(text, sR$outlier$severe_infection_si_zero, fixed = TRUE)
+    text <- callout("dev_ass_incidence_density_rate_table", vs = "zero",
+                    inv = "zero", niv = "zero", cvc = "extreme_above_pooled",
+                    pvc = "below_q1")
+    at <- vapply(c("framing_above_pooled", "dev_ass_ventilatory_support_vs_zero",
+                   "framing_below_q1"), function(key)
+                     regexpr(sR$outlier[[key]], text, fixed = TRUE)[1L], 1)
+    expect_true(all(at > 0) && !is.unsorted(at))
+    text <- callout(usage, ab = "zero", a = "zero", w = "zero", nc = "zero")
+    expect_identical(text, sR$outlier$antibiotic_rate_ab_zero)
+  })
+})
+
+test_that("the kinds of an infection are named only where one was recorded", {
+  with_callouts(function() {
+    text <- callout("incidence_density_rate_table", si = "above_q3",
+                    bsi = "above_q3", bsi_clinical = "above_q3", hap = "q1_to_q2",
+                    nec = "above_q3", nec_medical = "above_q3")
+    expect_identical(bullets(text), c("Severe infection", "Primary sepsis/BSI",
+                                      "Clinical sepsis", "NEC", "Medical NEC"))
+    expect_match(text, general("Clinical sepsis", "Medical NEC"), fixed = TRUE)
+    # The text on an infection that was not recorded holds for its kinds.
+    text <- callout("incidence_density_rate_table", si = "q1_to_q2",
+                    bsi = "zero", bsi_clinical = "zero", hap = "q1_to_q2",
+                    nec = "zero", nec_medical = "zero")
+    expect_identical(bullets(text), c("Primary sepsis/BSI", "Clinical sepsis",
+                                      "NEC", "Medical NEC"))
+    expect_no_match(text, "notably different", fixed = TRUE)
+  })
+})
+
+test_that("a rate of zero is not credited to prevention or sent to an empty table", {
+  with_callouts(function() {
+    ref_detection_table <<- " (DETECTION)"
+    ref_dev_ass_table <<- " (DEVICES)"
+    alone <- function(table, row, state, at_zero = NULL) callout(
+      table, stats::setNames(state, row), at_zero = at_zero)
+    tables <- list(incidence_density_rate_table = c("bsi", "hap", "nec"),
+                   dev_ass_incidence_density_rate_table =
+                     c("cvc", "pvc", "vs", "inv", "niv"))
+    sober <- sR$outlier$composed$action_none_recorded
+    for (table in names(tables)) for (row in tables[[table]]) {
+      if (row != "vs") for (case in list(
+        alone(table, row, "zero"),
+        alone(table, row, "extreme_below_pooled", at_zero = row))) {
+        expect_match(case, sober, fixed = TRUE, info = row)
+        expect_no_match(case, "effective|DETECTION|chance", info = row)
+      }
+      # A low rate above 0 keeps its reasons.
+      expect_no_match(alone(table, row, "below_q1"), sober, fixed = TRUE, info = row)
+    }
+    # Two catheters share a text only where neither or both are at 0.
+    both <- function(...) callout("dev_ass_incidence_density_rate_table", ...)
+    expect_identical(lengths(gregexpr(sober, both(cvc = "zero", pvc = "zero"),
+                                      fixed = TRUE)), 1L)
+    text <- both(cvc = "zero", pvc = "below_q1")
+    expect_no_match(text, "similar pattern", fixed = TRUE)
+    expect_match(text, sober, fixed = TRUE)
   })
 })
 
@@ -161,6 +257,134 @@ group_rows <- list(
     c("mrsa:gram-positive-cocci", "vre:gram-positive-cocci")),
   resistance_test_rate_table = list(c("3gcr:routine", "car:routine", "car:if_3gcr")))
 
+# What each text speaks of, read off its words: the results it explains, each
+# with the side on which it does, or the state where its words fit no other.
+# "any" stands for a text that says where the metric is whatever the side. The
+# report's functions say the same of themselves, and a wrong claim there would
+# let a result pass without a word.
+speaks_of <- local({
+  aware <- c("a", "w", "r")
+  types <- c("bsi", "hap", "ssi")
+  tests <- c("3gcr:routine", "car:routine", "car:if_3gcr")
+  side <- function(side, rows) stats::setNames(rep(side, length(rows)), rows)
+  abx <- "antibiotic_rate_interpretation_"
+  agent <- "agent_detection_per_inf_type_interpretation_"
+  milk <- "intestinal_microbiome_interpretation_"
+  texts <- list(
+    side("high", aware), side("low", aware), side("any", aware),
+    side("any", aware), side("high", "r"), side("high", c("w", "r")),
+    side("high", "w"), side("low", "w"),
+    side("high", types), side("low", types), side("high", types),
+    side("low", types),
+    side("high", c("human_milk", "probiotic")),
+    side("low", c("human_milk", "probiotic")),
+    c(human_milk = "high", probiotic = "low"),
+    c(human_milk = "low", probiotic = "high"),
+    side("high", "human_milk"), side("low", "human_milk"),
+    side("high", "probiotic"), side("low", "probiotic"),
+    side("high", "kangaroo_care"), side("low", "kangaroo_care"),
+    side("high", tests), side("low", tests),
+    side("above_q3", c("nec", "hap", "ssi")),
+    side("low", "neoipc|63"), side("high", "neoipc|63"),
+    side("high", "neoipc|64"),
+    side("high", "lpsn|order/enterobacterales"),
+    side("low", "lpsn|order/enterobacterales"),
+    side("high", "3gcr:total"), side("high", "3gcr:total"),
+    side("high", "3gcr:total"), side("high", c("3gcr:total", "car:total")),
+    side("high", "cor:total"), side("high", "mrsa:gram-positive-cocci"),
+    side("high", "vre:gram-positive-cocci"))
+  names(texts) <- c(
+    paste0(abx, c("all_above", "all_below", "gradient_ascending",
+                  "gradient_descending", "reserve_isolated_high",
+                  "review_resistance", "watch_high", "watch_low")),
+    paste0(agent, c("all_above", "all_below", "some_above", "some_below"),
+           "_engine"),
+    paste0(milk, c("both_above", "both_below", "hm_high_pro_low",
+                   "hm_low_pro_high", "hm_high", "hm_low", "pro_high",
+                   "pro_low")),
+    paste0("kangaroo_care_interpretation_", c("high", "low")),
+    paste0("resistance_test_interpretation_routine_", c("high", "low")),
+    "secondary_bsi_interpretation_multiple_above",
+    paste0("agent_staphylococci_", c("cns_low", "cns_high", "cops_high")),
+    paste0("agent_enterobacterales_", c("high", "low")),
+    paste0("abr_gram_negative_", c("3gcr_high_only", "3gcr_high_car_unknown",
+                                   "3gcr_high_car_no_quartiles",
+                                   "3gcr_and_car_high", "cor_high")),
+    paste0("abr_gram_positive_", c("mrsa_high", "vre_high")))
+  for (key in c("both_above", "both_below", "cvc_high_pvc_low",
+                "pvc_high_cvc_low"))
+    texts[[paste0("vascular_catheter_interpretation_", key)]] <-
+      side("any", c("cvc", "pvc"))
+  for (key in c("all_above", "all_below", "inv_high_niv_low",
+                "inv_high_niv_mid", "niv_high_inv_low", "niv_high_inv_mid"))
+    texts[[paste0("ventilatory_support_interpretation_", key)]] <-
+      side("any", c("inv", "niv"))
+  texts
+})
+
+# Those of the metrics of `state` that one of `texts` explains.
+explained_by <- function(texts, state) {
+  keys <- names(speaks_of)[match(texts, unlist(sR$outlier[names(speaks_of)]))]
+  stopifnot(!anyNA(keys))
+  Filter(function(metric) any(vapply(speaks_of[keys], function(sides)
+    metric %in% names(sides) &&
+      sides[[metric]] %in% c("any", state[[metric]], coarse_state(state[[metric]])),
+    logical(1))), names(state))
+}
+
+test_that("the table of what each text speaks of holds every text", {
+  with_callouts(function() {
+    keys <- grep("_interpretation_|^agent_(staph|entero)|^abr_gram_",
+                 names(sR$outlier), value = TRUE)
+    # The texts on the measure that datasets stored before the engine carry
+    # stand beside the engine's, for the same results.
+    older <- sub("_engine$", "", grep("_engine$", keys, value = TRUE))
+    expect_setequal(setdiff(keys, older), names(speaks_of))
+  })
+})
+
+test_that("a text begins with the result it speaks of", {
+  with_callouts(function() {
+    begins <- c(
+      agent_staphylococci_cns_low = "Low coagulase-negative staphylococci",
+      agent_staphylococci_cns_high = "Elevated coagulase-negative staphylococci",
+      agent_staphylococci_cops_high = "Elevated coagulase-positive staphylococci",
+      agent_enterobacterales_low = "Low Enterobacterales",
+      agent_enterobacterales_high = "Elevated Enterobacterales",
+      abr_gram_negative_3gcr_high_only =
+        "Elevated third-generation cephalosporin resistance (3GCR) without",
+      abr_gram_negative_3gcr_and_car_high =
+        "Both third-generation cephalosporin resistance (3GCR) and carbapenem",
+      abr_gram_negative_cor_high = "Elevated colistin resistance",
+      abr_gram_positive_mrsa_high = "Elevated methicillin-resistant",
+      abr_gram_positive_vre_high = "Elevated vancomycin-resistant",
+      kangaroo_care_interpretation_low = "Low kangaroo mother care",
+      kangaroo_care_interpretation_high = "High uptake of kangaroo mother care",
+      resistance_test_interpretation_routine_low = "Low resistance testing rates",
+      resistance_test_interpretation_routine_high = "High resistance testing rates",
+      intestinal_microbiome_interpretation_hm_low = "Low human milk feeding",
+      intestinal_microbiome_interpretation_hm_high = "High human milk feeding",
+      intestinal_microbiome_interpretation_pro_low = "Low probiotic use",
+      intestinal_microbiome_interpretation_pro_high = "High probiotic use",
+      agent_detection_per_inf_type_interpretation_some_below_engine =
+        "Lower positive shares",
+      agent_detection_per_inf_type_interpretation_some_above_engine =
+        "Higher positive shares",
+      agent_detection_per_inf_type_interpretation_all_below_engine =
+        "Positive shares are below",
+      agent_detection_per_inf_type_interpretation_all_above_engine =
+        "Positive shares are above",
+      antibiotic_rate_interpretation_all_below = "All AWaRe components are below",
+      antibiotic_rate_interpretation_all_above = "All AWaRe components are above",
+      antibiotic_rate_interpretation_watch_low = "Low Watch-group exposure",
+      antibiotic_rate_interpretation_watch_high = "Elevated Watch-group exposure",
+      antibiotic_rate_interpretation_reserve_isolated_high =
+        "AWaRe Reserve-group exposure is elevated")
+    for (key in names(begins))
+      expect_true(startsWith(sR$outlier[[key]], begins[[key]]), info = key)
+  })
+})
+
 test_that("no metric outside the reference passes unlisted or without a word", {
   with_callouts(function() {
     outside <- unlist(outlier_directions)
@@ -178,8 +402,7 @@ test_that("no metric outside the reference passes unlisted or without a word", {
         out <- names(state)[state %in% outside]
         composed <- compose_group_text(groups[[1L]], states(state), sR, list(), table)
         texts <- groups[[1L]]$interpret(states(state), sR, list())
-        spoken <- if (length(texts) == 0L) character(0) else
-          attr(texts, "metrics") %||% rows
+        spoken <- explained_by(texts, state)
         holds <- c(
           "listed" = setequal(unlist(composed$listed), names_of[out]),
           "listed once" = !anyDuplicated(unlist(composed$listed)),
@@ -209,10 +432,17 @@ test_that("the text on 3GCR draws no conclusion on carbapenems", {
       expect_identical(
         grepl("without a corresponding elevation of carbapenem resistance",
               says(car), fixed = TRUE), coarse %in% c("low", "mid"), info = car)
+      # Without quartiles the table still prints the pooled rate to compare with.
+      expect_identical(
+        grepl("The reference gives no quartiles for carbapenem resistance.",
+              says(car), fixed = TRUE), car == "no_benchmark", info = car)
       expect_identical(
         grepl("could not be compared with the reference", says(car), fixed = TRUE),
-        is.na(coarse), info = car)
+        is.na(coarse) && car != "no_benchmark", info = car)
     }
+    expect_match(paste(interpret_abr_gram_negative(
+      states("3gcr:total" = "above_q3"), sR), collapse = " "),
+      "could not be compared with the reference", fixed = TRUE)
     expect_no_match(unlist(sR$outlier), "remain effective for", fixed = TRUE)
   })
 })
@@ -220,31 +450,45 @@ test_that("the text on 3GCR draws no conclusion on carbapenems", {
 test_that("the texts on antibiotics speak of groups whose place they know", {
   with_callouts(function() {
     text <- function(key) sR$outlier[[paste0("antibiotic_rate_interpretation_", key)]]
-    played <- c("above_q3", "below_q1", "q1_to_q2", "no_benchmark")
+    # "unused" is a group that was not given, whose range begins at 0.
+    played <- c("above_q3", "below_q1", "q1_to_q2", "no_benchmark", "unused")
     cases <- expand.grid(a = played, w = played, r = played, stringsAsFactors = FALSE)
     for (i in seq_len(nrow(cases))) {
       case <- unlist(cases[i, ])
-      says <- interpret_antibiotic_rates(states(case), sR)
-      place <- stats::setNames(coarse_state(case), names(case))
+      unused <- case == "unused"
       info <- paste(case, collapse = " ")
-      expect_identical(
-        text("reserve_isolated_high") %in% says,
-        place[["r"]] %in% "high" && all(place[c("a", "w")] %in% c("low", "mid")),
-        info = info)
+      case[unused] <- "q1_to_q2"
+      says <- interpret_antibiotic_rates(
+        with_zeros(states(case), names(case)[unused]), sR)
+      place <- stats::setNames(coarse_state(case), names(case))
+      ord <- stats::setNames(match(place, c("low", "mid", "high")), names(case))
+      isolated <- place[["r"]] %in% "high" &&
+        all(place[c("a", "w")] %in% c("low", "mid"))
+      expect_identical(text("reserve_isolated_high") %in% says, isolated, info = info)
       # The reason that the note gives is one for the Watch and Reserve groups,
       # and the text on all three groups gives it itself.
+      all_high <- all(place %in% "high")
       expect_identical(
         text("review_resistance") %in% says,
-        any(place[c("w", "r")] %in% "high") && !all(place %in% "high"), info = info)
+        any(place[c("w", "r")] %in% "high") && !all_high, info = info)
+      # A shift towards two groups is told only where both were given, and not
+      # beside the text on a Reserve group that is high alone.
+      ascending <- !anyNA(ord) && ord[["a"]] < ord[["w"]] &&
+        ord[["w"]] <= ord[["r"]] && !any(unused[c("w", "r")]) && !isolated
+      descending <- !anyNA(ord) && ord[["a"]] > ord[["w"]] &&
+        ord[["w"]] >= ord[["r"]] && !unused[["a"]]
+      expect_identical(text("gradient_ascending") %in% says, ascending, info = info)
+      expect_identical(text("gradient_descending") %in% says, descending, info = info)
       # A gradient between the groups has said already what the texts on the
-      # Watch group say.
+      # Watch group say; much use of Reserve speaks against conservative
+      # prescribing, and the text on all three groups against one of them.
       expect_identical(
         text("watch_low") %in% says,
         place[["w"]] %in% "low" && place[["a"]] %in% c("mid", "high") &&
-          !text("gradient_descending") %in% says, info = info)
+          !unused[["a"]] && !place[["r"]] %in% "high" && !descending, info = info)
       expect_identical(
         text("watch_high") %in% says,
-        place[["w"]] %in% "high" && !text("gradient_ascending") %in% says, info = info)
+        place[["w"]] %in% "high" && !ascending && !all_high, info = info)
       # Any of the texts can stand first, so none refers to one before it.
       expect_no_match(says, "^(This|That|These|It) ", info = info)
     }

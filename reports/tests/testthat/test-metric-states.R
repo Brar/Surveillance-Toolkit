@@ -65,6 +65,28 @@ test_that("the state query helpers report the outliers", {
   expect_false(has_outliers(NULL))
 })
 
+test_that("a figure of 0 is known as one whatever the reference gives", {
+  # No state tells a 0 where the reference gives no quartiles or a Q1 of 0. A
+  # figure that merely prints as 0.0 has an event behind it.
+  tbl <- tibble::tribble(
+    ~row, ~pooled_own, ~ci_lower_own, ~ci_upper_own, ~pooled_ref, ~ci_lower_ref,
+    ~ci_upper_ref, ~q1_ref, ~q2_ref, ~q3_ref,
+    "Q1 above", 0, 0, 1, 10, 8, 12, 8, 10, 12,
+    "Q1 at 0", 0, 0, 1, 10, 8, 12, 0, 1, 2,
+    "far away", 0, 0, 1, 10, 9, 11, NA, NA, NA,
+    "too few days", 0, 0, 40, 10, 9, 11, NA, NA, NA,
+    "prints as 0", 0.04, 0.01, 0.2, 10, 8, 12, 8, 10, 12,
+    "not measured", NA, NA, NA, 10, 8, 12, 8, 10, 12)
+  states <- classify_metrics(tbl, identifier_col = "row")
+  expect_identical(as.character(states), c(
+    "zero", "q1_to_q2", "extreme_below_pooled", "no_benchmark", "below_q1", "na"))
+  expect_identical(is_at_zero(states, names(states)),
+                   c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE))
+  expect_false(is_at_zero(states, "no such row"))
+  # A map written by hand says it by its state alone.
+  expect_true(is_at_zero(factor(c(x = "zero"), levels = metric_state_levels), "x"))
+})
+
 test_that("a zero against a reference whose Q1 is itself 0 stands within the range", {
   # A rare measure: the engine gives 0 for every row a department did not
   # record, and a rare row's reference Q1 is 0 too. A figure is below the

@@ -141,6 +141,17 @@ select_action <- function(metric_coarse, concordance, pairing) {
   }
 }
 
+# `pairing` with the advice for a rate of 0 in place of every advice on a low
+# rate where the department recorded no such infection. Those speak of how the
+# infections were prevented or detected, and refer to a table that prints
+# nothing for a department without one.
+with_zero_advice <- function(pairing, state_map, metric, sR) {
+  if (!is.null(pairing) && is_at_zero(state_map, metric))
+    pairing[c("action_low", "action_low_narrowed", "action_low_concordant")] <-
+      list(sR$outlier$composed$action_none_recorded)
+  pairing
+}
+
 # True for a state judged by the pooled rate, where the reference gives no
 # quartiles and no text may speak of a reference range.
 is_pooled_state <- function(state) {
@@ -269,28 +280,37 @@ interpret_antibiotic_rates <- function(state_map, sR, registry = NULL) {
   place <- match(positions(state_map, c("a", "w", "r"), within_range = TRUE),
                  c("low", "mid", "high"))
   ranged <- !anyNA(place)
-  if (ranged && all(place == 3L)) say("all_above", names(at))
+  all_above <- ranged && all(place == 3L)
+  if (all_above) say("all_above", names(at))
   if (ranged && all(place == 1L)) say("all_below", names(at))
   # The text says that the other groups are not elevated, so both must be known.
-  if (at[["r"]] %in% "high" && all(at[c("a", "w")] %in% c("low", "mid")))
-    say("reserve_isolated_high", "r")
+  isolated <- at[["r"]] %in% "high" && all(at[c("a", "w")] %in% c("low", "mid"))
+  if (isolated) say("reserve_isolated_high", "r")
   # A gradient sets the Access group apart from both others: where Watch
-  # stands level with it, nothing tells of a shift between them.
-  ascending <- ranged && place[1] < place[2] && place[2] <= place[3]
-  descending <- ranged && place[1] > place[2] && place[2] >= place[3]
+  # stands level with it, nothing tells of a shift between them. A group that
+  # was not given stands within a range that begins at 0, and nothing is told
+  # of its standing higher than another one. Beside a Reserve group that is
+  # high alone, a shift towards both others would contradict its text.
+  unused <- is_at_zero(state_map, names(at))
+  ascending <- ranged && place[1] < place[2] && place[2] <= place[3] &&
+    !any(unused[-1]) && !isolated
+  descending <- ranged && place[1] > place[2] && place[2] >= place[3] &&
+    !unused[1]
   if (ascending) say("gradient_ascending", names(at))
   if (descending) say("gradient_descending", names(at))
   # The note gives its reason for the Watch and Reserve groups alone, and the
   # text on all three groups holds it already.
   reserved <- names(at)[at %in% "high" & names(at) != "a"]
-  if (length(reserved) > 0L && !(ranged && all(place == 3L)))
-    say("review_resistance", reserved)
+  if (length(reserved) > 0L && !all_above) say("review_resistance", reserved)
   # Little use of the Watch group speaks for the Access group only where that
-  # one is known not to be used little as well. Either text on the Watch group
-  # would repeat what a gradient has said.
-  if (at[["w"]] %in% "low" && at[["a"]] %in% c("mid", "high") && !descending)
+  # one was given and is known not to be used little as well, and where Reserve
+  # is not used much. Either text on the Watch group would repeat what a
+  # gradient has said, and the text on all three denies that one of them is a
+  # signal of its own.
+  if (at[["w"]] %in% "low" && at[["a"]] %in% c("mid", "high") && !unused[1] &&
+      !at[["r"]] %in% "high" && !descending)
     say("watch_low", "w")
-  if (at[["w"]] %in% "high" && !ascending) say("watch_high", "w")
+  if (at[["w"]] %in% "high" && !ascending && !all_above) say("watch_high", "w")
   speaking_of(parts, spoken)
 }
 
@@ -331,9 +351,12 @@ interpret_abr_gram_negative <- function(state_map, sR, registry = NULL) {
   spoken <- character(0)
   if (at[["gcr"]] %in% "high") {
     # What the reference says of carbapenem resistance decides the text; where
-    # it says nothing, the text says that and draws no conclusion.
-    key <- if (is.na(at[["car"]])) "3gcr_high_car_unknown" else
-      if (at[["car"]] == "high") "3gcr_and_car_high" else "3gcr_high_only"
+    # it says nothing, the text says that and draws no conclusion. Without
+    # quartiles the table still prints a pooled rate to compare with.
+    key <- if (at[["car"]] %in% "high") "3gcr_and_car_high" else
+      if (!is.na(at[["car"]])) "3gcr_high_only" else
+      if ("car:total" %in% get_metrics_in_state(state_map, "no_benchmark"))
+        "3gcr_high_car_no_quartiles" else "3gcr_high_car_unknown"
     parts <- c(parts, interp(sR, paste0("abr_gram_negative_", key)))
     spoken <- c(spoken, "3gcr:total", if (at[["car"]] %in% "high") "car:total")
   }
@@ -432,6 +455,14 @@ used_no_more <- function(usage, devices) {
   }, logical(1)))
 }
 
+# An infection's row and, where the department recorded none, the rows of its
+# kinds, which are named after it: a text that says so speaks of them as well.
+with_kinds_at_zero <- function(infection, state_map) {
+  rows <- names(state_map)
+  c(infection, if (is_at_zero(state_map, infection))
+    rows[startsWith(rows, paste0(infection, "_"))])
+}
+
 interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   parts <- character(0)
   dev_ass <- registry$dev_ass_incidence_density_rate_table
@@ -449,7 +480,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # device-associated table (tbl-device-associated-incidence-density-rates)
   bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
-    pairing <- sR$outlier$pairing_bsi
+    pairing <- with_zero_advice(sR$outlier$pairing_bsi, state_map, "bsi", sR)
     catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
     speaking <- speaking_catheters(bsi_state, catheters)
     # One catheter takes its own name, and both together that of the pair.
@@ -473,7 +504,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # support (primary) + use of ventilatory support (fallback)
   hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
-    pairing <- sR$outlier$pairing_hap
+    pairing <- with_zero_advice(sR$outlier$pairing_hap, state_map, "hap", sR)
     pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")
@@ -552,7 +583,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
     if (!is.null(hap_text)) parts <- c(parts, hap_text)
   }
 
-  Filter(Negate(is.null), parts)
+  speaking_of(parts, c("si", with_kinds_at_zero("bsi", state_map), "hap"))
 }
 
 interpret_vascular_catheter <- function(state_map, sR, registry = NULL) {
@@ -588,7 +619,7 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
   nec_coarse <- coarse_state(nec_state)
   if (is.na(nec_coarse) || nec_coarse == "mid") return(character(0))
 
-  pairing <- sR$outlier$pairing_nec
+  pairing <- with_zero_advice(sR$outlier$pairing_nec, state_map, "nec", sR)
   if (is.null(pairing)) return(character(0))
   usage <- registry$usage_density_rate_table
 
@@ -614,9 +645,10 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
     probiotics$concordance == "concordant" ||
       (probiotics$concordance == "discordant" &&
          milk$concordance != "discordant"))
-  if (!by_probiotics) return(assemble_interpretation(
+  spoken <- with_kinds_at_zero("nec", state_map)
+  if (!by_probiotics) return(speaking_of(assemble_interpretation(
     opening, clause_of(milk),
-    select_action(nec_coarse, milk$concordance, pairing)))
+    select_action(nec_coarse, milk$concordance, pairing)), spoken))
 
   # The human milk, with which the sentence does not compare, is told in a
   # sentence of its own.
@@ -628,8 +660,8 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
   action <- if (nec_coarse == "low") pairing$action_low else
     if (probiotics$concordance == "concordant")
       pairing$action_elevated_secondary else pairing$action_elevated
-  assemble_interpretation(opening, paste0(clause_of(probiotics), milk_stands),
-                          action)
+  speaking_of(assemble_interpretation(
+    opening, paste0(clause_of(probiotics), milk_stands), action), spoken)
 }
 
 interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
@@ -651,9 +683,10 @@ interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
 #     outlier, its text mentions the components that compare alike.
 #   Peer group (e.g., cvc + pvc): peers that compare alike share the text
 #     of the first, which is followed by what is advised for each other one.
-# Devices compare alike where their rates stand on the same side and their use
-# says the same about it, each judged by the same kind of reference, so that
-# the one text is true of all. Every other outlier has a text of its own.
+# Devices compare alike where their rates stand on the same side, all or none of
+# them at 0, and their use says the same about it, each judged by the same kind
+# of reference, so that the one text is true of all. Every other outlier has a
+# text of its own.
 compose_grouped_dev_ass <- function(devices, total_device, state_map,
                                     sR, registry, pairing_prefix) {
   usage <- registry$usage_density_rate_table
@@ -670,7 +703,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
     pairing <- sR$outlier[[paste0(pairing_prefix, d)]]
     if (!is.null(pairing))
       pairing$action_low_concordant <- sR$outlier$composed$action_few_device_days
-    pairing
+    with_zero_advice(pairing, state_map, d, sR)
   }
   metric_labels <- function(devs) {
     join_group_names(vapply(devs, function(d)
@@ -686,7 +719,8 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
   }
   comparison <- function(d) {
     paste(coarse_states[[d]], is_pooled_state(state_map[[d]]),
-          use_concordance(d), is_pooled_state(first_state(usage, d)))
+          is_at_zero(state_map, d), use_concordance(d),
+          is_pooled_state(first_state(usage, d)))
   }
   comparisons <- vapply(outlier_devs, comparison, character(1))
 
@@ -825,13 +859,14 @@ interpret_secondary_bsi <- function(state_map, sR, registry = NULL) {
 outlier_groupings <- list(
   incidence_density_rate_table = list(
     severe_infection = list(
-      metrics = c("si", "bsi", "hap"),
+      metrics = c("si", "bsi", "bsi_recognized", "bsi_commensal",
+                  "bsi_clinical", "hap"),
       total_metric = "si",
       template_prefix = "severe_infection",
       interpret = interpret_severe_infection
     ),
     nec = list(
-      metrics = c("nec"),
+      metrics = c("nec", "nec_surgical", "nec_medical"),
       template_prefix = "nec_rate",
       interpret = interpret_nec
     )
@@ -854,7 +889,7 @@ outlier_groupings <- list(
       interpret = interpret_intestinal_microbiome
     ),
     antibiotic_rates = list(
-      metrics = c("ab", "a", "w", "r"),
+      metrics = c("ab", "a", "w", "r", "nc"),
       total_metric = "ab",
       template_prefix = "antibiotic_rate",
       interpret = interpret_antibiotic_rates
@@ -1003,19 +1038,12 @@ compose_group_text <- function(group_config, state_map, sR, registry = NULL,
 
   if (!has_outliers(state_map[available])) return(NULL)
 
-  # Zero early-exit on total metric (only "zero" — na and no_benchmark
-  # are handled by has_outliers() gating the callout entirely)
+  # Zero early-exit on the total metric: where it is 0 all its parts are, and
+  # one sentence says so for them together.
   if (!is.null(total_metric)) {
     total_metric <- ia_fold_identifier(total_metric)
-    if (total_metric %in% names(state_map)) {
-      total_state <- as.character(state_map[[total_metric]])
-      if (total_state == "zero") {
-        key <- paste0(prefix, "_", total_metric, "_zero")
-        text <- sR$outlier[[key]]
-        if (!is.null(text)) return(text)
-        return(NULL)
-      }
-    }
+    if (is_at_zero(state_map, total_metric))
+      return(sR$outlier[[paste0(prefix, "_", total_metric, "_zero")]])
   }
 
   # Every metric outside the reference is listed, a total among them: a text
@@ -1134,8 +1162,9 @@ render_outlier_section <- function(framing, labels) {
 
 # Format outlier text for display in callout boxes.
 # Aggregates across all groups within a table: the list of each direction
-# first, then specific interpretations, then the generic summary, which names
-# the metrics that none of them speaks of.
+# first, with the sentences on a total of 0 between what is high and what is
+# low, then specific interpretations, then the generic summary, which names the
+# metrics that none of them speaks of.
 format_outlier_text <- function(outlier_groups, sR) {
   if (is.null(outlier_groups) || length(outlier_groups) == 0) return("")
 
@@ -1169,14 +1198,16 @@ format_outlier_text <- function(outlier_groups, sR) {
     generic_labels <- c(generic_labels, direction_labels)
   }
 
-  # Render: early-exits, directional lists, specific interpretations, generic
-  parts <- early_exits
-  for (direction in names(listed))
-    if (length(listed[[direction]]) > 0L)
-      parts <- c(parts, render_outlier_section(
-        sR$outlier[[paste0("framing_", direction)]], listed[[direction]]))
-
-  parts <- c(parts, unique(specific_interpretations))
+  # Render: the lists of what is high, early-exits, the lists of what is low,
+  # specific interpretations, generic
+  render_lists <- function(directions) unlist(lapply(
+    directions[lengths(listed[directions]) > 0L], function(direction)
+      render_outlier_section(sR$outlier[[paste0("framing_", direction)]],
+                             listed[[direction]])))
+  high <- startsWith(names(listed), "above")
+  parts <- c(render_lists(names(listed)[high]), early_exits,
+             render_lists(names(listed)[!high]),
+             unique(specific_interpretations))
 
   # Generic summary last, naming the metrics without specific interpretation
   if (length(generic_labels) > 0) {

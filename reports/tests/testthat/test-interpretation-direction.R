@@ -38,13 +38,13 @@ with_interpretation <- function(code, edit = identity) {
   })
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
-                 "select_action", "resolve_table_refs",
+                 "select_action", "with_zero_advice", "resolve_table_refs",
                  "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
                  "rates_in_use", "with_one_clause", "device_rate_names",
                  "speaking_catheters", "used_no_more", "speaking_of",
-                 "positions",
+                 "positions", "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
                  "interpret_dev_ass_vascular_catheter",
@@ -109,6 +109,9 @@ advice_words <- list(
     action_elevated_narrowed = "Case mix, feeding advancement protocols",
     action_elevated_secondary = "probiotic administration practices",
     action_low = "effective feeding and protective care"))
+
+# What stands in place of every advice on a low rate where the rate is 0.
+none_recorded <- "No such infection was recorded."
 
 test_that("each advice is about what its case calls for", {
   with_interpretation(function() {
@@ -348,7 +351,9 @@ test_that("the enterocolitis text is true of both partners in every state", {
           # known, or little use of probiotics explains the rate.
           "lactation support" = side[[rate]] == "low" ||
             has("lactation support") == lactation,
-          "the low rate's advice" = has("effective feeding") == (side[[rate]] == "low")),
+          "the low rate's advice" =
+            has("effective feeding") == (side[[rate]] == "low" && rate != "zero"),
+          "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", milk, "and", probiotic))
       }
     expect_identical(wrong, character(0))
@@ -611,8 +616,9 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
             !("high" %in% stands && has("effective prevention")),
           "the devices ruled out" = has("concentrated in non-device-associated") ==
             (side[[rate]] == "high" && all(stands %in% "low")),
-          "a low rate's advice" = side[[rate]] == "high" ||
-            has("effective prevention") != ("high" %in% stands)),
+          "a low rate's advice" = side[[rate]] == "high" || rate == "zero" ||
+            has("effective prevention") != ("high" %in% stands),
+          "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", cvc, "and", pvc))
       }
     expect_identical(wrong, character(0))
@@ -783,13 +789,15 @@ test_that("the AWaRe gradient sets the Access group apart from both others", {
       if (text("gradient_descending") %in% says)
         expect_true(all(others < position[[a]]), info = info)
       # Little use of the Watch group favours an Access group that is not
-      # used little itself, which the gradient says where it stands.
+      # used little itself, which the gradient says where it stands, unless
+      # the Reserve group is used much.
       expect_identical(
         text("watch_low") %in% says || text("gradient_descending") %in% says,
-        (w == "low" && a != "low") || all(others < position[[a]]), info = info)
+        (w == "low" && a != "low" && r != "high") || all(others < position[[a]]),
+        info = info)
     }
     expect_true(text("gradient_ascending") %in% interpret_antibiotic_rates(
-      states(a = "below_q1", w = "q2_to_q3", r = "above_q3"), sR))
+      states(a = "below_q1", w = "above_q3", r = "above_q3"), sR))
     expect_true(text("gradient_descending") %in% interpret_antibiotic_rates(
       states(a = "above_q3", w = "q2_to_q3", r = "q2_to_q3"), sR))
   })

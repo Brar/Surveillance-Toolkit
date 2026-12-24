@@ -201,15 +201,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Only a department without such days gets no table.
 - The Partner Report's comparison with the reference shows a rate that stands far from the pooled rate
   where the reference gives no quartiles. Such a rate raises the callout by itself and stands in a list
-  of its own, above or below the pooled rate; it was mentioned only where another metric raised the
-  callout, and in no list. The lists of the antibiotic groups and the sentences on surgical procedures
-  follow the same rule.
-- The Partner Report's comparison texts name possible reasons for a result and do not judge it. High
-  uptake of kangaroo mother care is no longer called "a positive finding", little use of the Watch
-  group no longer "appropriate", and colistin resistance no longer "a critical concern". Where no
-  severe infection, or none associated with ventilatory support, was recorded, the text says what the
-  meaning of that depends on. No text says any more which antibiotics work: where third-generation
-  cephalosporin resistance alone is high, it points to the susceptibility results of each infection.
+  of its own, of what is more than ten times the pooled rate or below a tenth of it; it was mentioned
+  only where another metric raised the callout, and in no list. The lists of the antibiotic groups and
+  the sentences on surgical procedures follow the same rule.
+- The Partner Report's comparison texts name possible reasons for a result and judge no result as good
+  or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
+  the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". No
+  text says any more which antibiotics work: where third-generation cephalosporin resistance alone is
+  high, it points to the susceptibility results of each infection.
+- Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
+  Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
+  data, or credited prevention and referred to a table that is empty for such a department. The
+  sentence follows the lists of what is high, which it preceded.
 - The Validation Report's message on a sepsis form without an infectious agent that does not meet the
   definition of clinical sepsis names systemic antibiotic therapy, as the protocol's definition does,
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an
@@ -562,12 +565,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   non-invasive ventilation that is above its range speaks before the rate for any ventilatory
   support where that one is not, and a department that supported nobody's breathing is no longer
   advised on ventilator care.
-- No metric outside the reference passes without a word in the Partner Report's comparison. A total,
-  such as any ventilatory support or any antibiotic, was left out as soon as one of its parts was
-  listed or spoken of, so that an excess in it stood nowhere; it is listed with its parts now, and
-  every metric that no text of its group speaks of is named in the general sentence. In that list the
-  use of any ventilatory support carried the name of the pneumonia associated with it, and any
-  antibiotic the bare code "ab"; by reporting group, Enterobacterales stood twice.
+- Every row that the Partner Report compares with the reference is listed where it stands outside. A
+  total, such as any ventilatory support or any antibiotic, was left out as soon as one of its parts
+  was listed or spoken of, so that an excess in it stood nowhere; it is listed with its parts now, and
+  every metric that no text of its group speaks of is named in the general sentence. The overall row
+  of the surgical procedures and the single substances of the antibiotic table have no comparison
+  text, as before. In the list the use of any ventilatory support carried the name of the pneumonia
+  associated with it, and any antibiotic the bare code "ab"; by reporting group, Enterobacterales
+  stood twice.
 - The Partner Report's comparison texts claim only what the reference shows. They say "reference
   range" of no metric that was judged by the pooled rate for want of quartiles, "across infection
   types" of no single type, and nothing of the Access or Watch group, or of carbapenem resistance,
@@ -575,9 +580,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   available", since a row of rare events may never have one, and the note under the table of secondary
   bloodstream infections no longer lays it to fewer than 5 contributing departments, which it said
   whatever their number. The note that resistant infectious agents can explain an antibiotic rate
-  prints only where the Watch or the Reserve group is high.
-- Where the rates of both catheters, or of both kinds of ventilation, compare alike in the Partner
-  Report, the text gives the advice on each. It gave that on the first alone.
+  prints only where the Watch or the Reserve group is high. A high positive share is laid to the
+  choice of the infections tested and to sampling, where the text named thorough workup, which for
+  pneumonia and surgical site infections tends to lower that share.
+- The Partner Report's texts on the AWaRe groups no longer contradict each other. Little use of the
+  Watch group is not called conservative beside much use of the Reserve group, a Reserve group that is
+  high alone is not followed by a shift towards broader spectrum, nor three high groups by a signal of
+  the Watch group, and a group that the department did not give is not said to stand higher than
+  another.
+- Where the rates of both catheters, or of both kinds of ventilation beside an ordinary rate for any
+  ventilatory support, compare alike in the Partner Report, the text gives the advice on each. It gave
+  that on the first alone.
 - The Partner Report leaves the devices out of the explanation of a high sepsis/BSI or pneumonia rate
   only where the department is known to have used them no more than the reference does. These rates
   are per patient-day and the device-associated ones per device-day, so much use can carry the whole

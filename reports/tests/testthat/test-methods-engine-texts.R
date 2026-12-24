@@ -436,7 +436,7 @@ test_that("the outlier callout under the testing table names the engine's measur
     state_map <- c(bsi = "above_q3", hap = "below_q1")
     mixed <- collapse_ws(interpret_agent_detection_per_inf_type(state_map, sR))
     expect_match(mixed,
-                 "Higher positive shares may reflect extensive microbiological workup")
+                 "Higher positive shares may reflect which infections are tested")
     expect_match(mixed,
                  "Lower positive shares may reflect differences in microbiological sampling practices")
     detection_rate_engine <<- FALSE

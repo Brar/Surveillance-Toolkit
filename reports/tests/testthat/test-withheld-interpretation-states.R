@@ -113,11 +113,12 @@ test_that("every row of a refused table takes the refused state", with_installed
 setup_interpretation <- function() {
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
-                 "select_action", "resolve_table_refs",
+                 "select_action", "with_zero_advice", "resolve_table_refs",
                  "assemble_interpretation",
-                 "is_pooled_state", "compose_opening",
+                 "is_pooled_state", "compose_opening", "speaking_of",
                  "compose_interpretation", "rates_in_use", "with_one_clause",
                  "device_rate_names", "speaking_catheters", "used_no_more",
+                 "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec")) {
     setup_definition("Partner-Report", name)
   }
