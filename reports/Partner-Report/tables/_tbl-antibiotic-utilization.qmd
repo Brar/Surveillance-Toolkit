@@ -596,6 +596,41 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         has_reference = has_reference,
         suffix = "_share_ref",
         column = "share_q1")
+    # The share's stored flags choose the share's own notes, on the share's
+    # own columns. Its sparse-data note names what the share counts: the
+    # patients given any antibiotic, as `sparse_units` words it. A dataset
+    # stored before the share flags has the raw count of patients given any
+    # antibiotic choose the note, as the rate's own notes above do
+    # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+    # reports/common/interval-flags.R).
+    share_sparse_text_own <- interpolate_translation(
+      if (include_rate_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-antibiotic-utilization`$sparse_units,
+      threshold = sparse_threshold)
+    gt_tbl <- gt_tbl |>
+      partner_own_notes(
+        tbl_data, sR, sparse_threshold,
+        include_rate_ci = include_rate_ci,
+        figure = !is.na(tbl_data$pooled_share_own),
+        count_column = "share_count",
+        value_column = "share_rate",
+        raw = tbl_data$n_any_antibiotic_own,
+        suffix = "_share_own",
+        sparse_text_flag = share_sparse_text_own,
+        sparse_text_fallback = share_sparse_text_own)
+    gt_tbl <- gt_tbl |>
+      partner_ref_notes(
+        tbl_data, sR, sparse_threshold,
+        include_pooled_ci = include_pooled_ci,
+        has_reference = has_reference,
+        sparse_text = interpolate_translation(
+          if (include_pooled_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-antibiotic-utilization`$sparse_units,
+          threshold = sparse_threshold),
+        suffix = "_share_ref",
+        column = "share_pooled")
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at
@@ -726,7 +761,7 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
        list(measure = sR$contributors$measureReceiving, rule = "count",
             units = sR$contributors$unitsPatientsGivenAntibiotic,
             labels = ab_labels,
-            counts = ab_slot$share_quartile_departments_ref)))
+            counts = ab_slot$quartile_departments_share_ref)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)

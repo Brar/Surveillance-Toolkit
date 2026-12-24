@@ -477,6 +477,93 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
     }
   }
 
+  # The share's own flags choose the share's own notes, on the share's own
+  # columns: the sparse-data note stands on the share's count and names what
+  # the share counts among, the patients given any antibiotic as
+  # `sparse_units` words it; the no-interval and degrees-of-freedom notes
+  # stand on the share's figure. A table stored without the share's flags has
+  # the raw denominator count choose the sparse note, as the rate's notes
+  # above do: the note speaks of the denominator, never of the receiving
+  # count, and the engine flags this share too, on its
+  # design-effect-adjusted effective count
+  # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+  # reports/common/interval-flags.R).
+  if (new_shape) {
+    with_share <- !is.na(tbl_data$pooled_share)
+    share_sparse_rows <- if ("sparse_data_share" %in% names(tbl_data)) {
+      stored_flag(tbl_data, "sparse_data_share") & with_share
+    } else {
+      with_share & tbl_data$n_any_antibiotic < sparse_threshold
+    }
+    share_no_interval_rows <-
+      if ("no_interval_share" %in% names(tbl_data)) {
+        stored_flag(tbl_data, "no_interval_share") & with_share
+      } else {
+        rep(FALSE, nrow(tbl_data))
+      }
+    share_df_low_rows <-
+      if ("df_low_share" %in% names(tbl_data)) {
+        stored_flag(tbl_data, "df_low_share") & with_share &
+          !share_no_interval_rows
+      } else {
+        rep(FALSE, nrow(tbl_data))
+      }
+    if (include_pooled_ci) {
+      if (any(share_sparse_rows & !share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = interpolate_translation(
+              sR$sparse_data_share_footnote,
+              units = sR$`tbl-antibiotic-utilization`$sparse_units,
+              threshold = sparse_threshold),
+            locations = cells_body(
+              columns = "share_count",
+              rows = share_sparse_rows & !share_no_interval_rows),
+            placement = "right")
+      }
+      if (any(share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = sR$no_interval_note,
+            locations = cells_body(
+              columns = "share_pooled",
+              rows = share_no_interval_rows),
+            placement = "right")
+      }
+      if (any(share_df_low_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = sR$df_low_footnote,
+            locations = cells_body(
+              columns = "share_pooled",
+              rows = share_df_low_rows),
+            placement = "right")
+      }
+    } else {
+      if (any(share_sparse_rows & !share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = interpolate_translation(
+              sR$sparse_data_share_footnote_no_ci,
+              units = sR$`tbl-antibiotic-utilization`$sparse_units,
+              threshold = sparse_threshold),
+            locations = cells_body(
+              columns = "share_count",
+              rows = share_sparse_rows & !share_no_interval_rows),
+            placement = "right")
+      }
+      if (any(share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = sR$no_interval_note_short,
+            locations = cells_body(
+              columns = "share_pooled",
+              rows = share_no_interval_rows),
+            placement = "right")
+      }
+    }
+  }
+
   # The zero note explains why this Q1 interval can only start at zero; its
   # counts are the row's own, so each row carries its own note. The share set
   # carries its own note under its own Q1, from the share's counts.
@@ -514,7 +601,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       list(measure = sR$contributors$measureReceiving, rule = "count",
            units = sR$contributors$unitsPatientsGivenAntibiotic,
            labels = tbl$display_name,
-           counts = tbl_data$share_quartile_departments)))
+           counts = tbl_data$quartile_departments_share)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)

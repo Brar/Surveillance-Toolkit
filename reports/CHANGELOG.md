@@ -192,6 +192,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that says so; and they state that the edition prints crude rates and that the NeoIPC Core
   Protocol's stratified comparison and its standardized infection rate are not yet
   implemented.
+- The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
+  carry the notes the use-rate figures already carried: a share resting on a sparse
+  denominator is explained by a note naming the patients given any antibiotic it counts
+  among, a share whose uncertainty cannot be estimated says so instead of standing bare,
+  and a pooled interval resting on few degrees of freedom is marked on the share. The
+  Partner Report notes both its own share and the reference's, and where no interval
+  prints, the notes keep their short forms.
 
 ### Changed
 
