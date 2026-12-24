@@ -70,10 +70,18 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     identifiers <- as.character(table_data[[1]])
   }
 
+  # A figure is compared with the reference as the tables print both, at 1
+  # decimal: a reference stores its quartiles and limits at that precision
+  # (neoipcr's API-DESIGN.md, §13.1.4, item 2), and a department's 5.04 would
+  # otherwise stand above a third quartile that prints as the same 5.0. A
+  # reference that stores them in full compares alike.
+  printed <- function(x) round(x, 1)
   own_values <- table_data[[own_col_name]]
-  q1 <- table_data$q1_ref
-  q3 <- table_data$q3_ref
-  q2 <- if ("q2_ref" %in% col_names) table_data$q2_ref else q1 + (q3 - q1) / 2
+  own_printed <- printed(own_values)
+  q1 <- printed(table_data$q1_ref)
+  q3 <- printed(table_data$q3_ref)
+  q2 <- if ("q2_ref" %in% col_names) printed(table_data$q2_ref) else
+    q1 + (q3 - q1) / 2
 
   # CI columns for extreme-deviation classification when quartiles are
   # suppressed. Uses CI overlap test: the department CI and pooled CI must
@@ -132,11 +140,14 @@ classify_metrics <- function(table_data, identifier_col = NULL,
         # Non-overlap test. When the department's interval is available,
         # require that the two intervals do not overlap at all. Fall back to
         # point-vs-interval when it is unavailable.
+        lower_ref <- printed(ci_lower_ref[i])
+        upper_ref <- printed(ci_upper_ref[i])
         if (has_own_ci && !is.na(ci_lower_own[i]) && !is.na(ci_upper_own[i])) {
-          outside_ci <- ci_upper_own[i] < ci_lower_ref[i] ||
-                        ci_lower_own[i] > ci_upper_ref[i]
+          outside_ci <- printed(ci_upper_own[i]) < lower_ref ||
+                        printed(ci_lower_own[i]) > upper_ref
         } else {
-          outside_ci <- own < ci_lower_ref[i] || own > ci_upper_ref[i]
+          outside_ci <- own_printed[i] < lower_ref ||
+                        own_printed[i] > upper_ref
         }
         magnitude <- own / pooled_ref[i]
         extreme_magnitude <- magnitude > 10 || magnitude < 0.1
@@ -157,13 +168,15 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     } else if (own == 0 && q1[i] > 0) {
       # A figure is below the reference range only where it falls below Q1:
       # a rare row's Q1 is itself 0, and the engine's 0 for a row nobody
-      # recorded then stands within the range, not below it.
+      # recorded then stands within the range, not below it. The figure is
+      # read in full here, since one that merely prints as 0.0 has an event,
+      # which the text on a department without one would deny.
       states[i] <- "zero"
-    } else if (own < q1[i]) {
+    } else if (own_printed[i] < q1[i]) {
       states[i] <- "below_q1"
-    } else if (!is.na(q2[i]) && own <= q2[i]) {
+    } else if (!is.na(q2[i]) && own_printed[i] <= q2[i]) {
       states[i] <- "q1_to_q2"
-    } else if (own <= q3[i]) {
+    } else if (own_printed[i] <= q3[i]) {
       states[i] <- "q2_to_q3"
     } else {
       states[i] <- "above_q3"

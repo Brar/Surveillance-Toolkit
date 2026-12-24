@@ -494,6 +494,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   sex, and delivery mode as well, which nothing in either report reads — the engine joins the
   patients on a key of its own. Under a validation-exception file, the import keeps the patient
   id too, so the exception list can be matched against it.
+- The Partner Report places a department's rate in the reference range by the figures its tables
+  print, at 1 decimal, since a reference dataset stores its quartiles and confidence limits at that
+  precision. A rate that prints as the third quartile does is no longer called above it, and one
+  that prints as 0.0 but has an event behind it is still told apart from none recorded.
 
 ### Removed
 
