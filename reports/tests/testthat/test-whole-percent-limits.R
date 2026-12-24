@@ -35,7 +35,8 @@ sparse_other <- "44.4 (14.2\u201356.8)"
 other_rows <- c("53.3 (14.0\u201357.0)", "64.4 (14.0\u201357.0)")
 
 expect_whole_percents <- function(figure) {
-  tbl <- render_pooled_figure(figure, "all", with_sparse_figures(figure$spec))
+  tbl <- render_pooled_figure(figure, "pooled",
+                              with_sparse_figures(figure$spec))
   cells <- gt::extract_cells(tbl, columns = figure$column, output = "html")
   cells <- gsub("[[:space:]]+|<br>", " ", cells)
   info <- figure$name

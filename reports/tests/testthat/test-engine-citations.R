@@ -31,17 +31,31 @@ comment_texts <- function() {
 }
 
 test_that("no comment cites neoipcr by line", {
-  by_line <- grep("R/[A-Za-z0-9_-]+[.]R:[0-9]", comment_texts())
+  by_line <- grep("R/[A-Za-z0-9_-]+[.]R(:[0-9]|,? lines? [0-9])",
+                  comment_texts())
   expect_identical(unique(names(comment_texts())[by_line]), character(0))
 })
 
+# Whether the function stands in the file that the comment names is left open:
+# an installed package does not say.
 test_that("every function that a comment cites exists in neoipcr", {
   name <- "`[.A-Za-z][A-Za-z0-9._]*(?:[(][)])?`"
-  citation <- paste0("(?:", name, "(?:,? and |, | ))+(?:in )?neoipcr's R/[a-z]")
+  between <- "(?:,? and |, | |; )"
+  # The names stand before the package and the file, one or several joined by
+  # commas or "and", with "in", "both in", or an opening parenthesis between,
+  # or they stand between the package and the file: "neoipcr's", the names,
+  # "in its", the file.
+  before <- paste0(
+    "(?:", name, between, "*)+[ ,(]*(?:(?:both|all three|all) )?(?:in )?",
+    "neoipcr's R/[a-z]")
+  after <- paste0("neoipcr's (?:", name, between, "*)+[ (]*(?:in )?(?:its )?",
+                  "R/[a-z]")
   texts <- comment_texts()
-  cited <- unlist(regmatches(texts, gregexpr(citation, texts, perl = TRUE)))
+  cited <- unlist(lapply(c(before, after), function(pattern) {
+    regmatches(texts, gregexpr(pattern, texts, perl = TRUE))
+  }))
   # The reading finds the citations at all.
-  expect_gt(length(cited), 40L)
+  expect_gt(length(cited), 60L)
   names <- unique(gsub("[`()]", "", unlist(
     regmatches(cited, gregexpr(name, cited, perl = TRUE)))))
   held <- ls(asNamespace("neoipcr"), all.names = TRUE)

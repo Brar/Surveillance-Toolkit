@@ -183,10 +183,10 @@ test_that("a table standing without the reference block goes unexplained when
 # whose data position the group order moves apart from the display position,
 # pinning that the row mask follows the data. The marks name the engine's own
 # grid rows, and `at` is the withheld row's position in the grid the marked
-# benchmark hands the chunk; the surgery slot names each measure with its
-# family token last (`pooled_share`, `q1_share`, `q1_ci_lower_share`;
-# `get_ref_surgery_rate_table()` in neoipcr's R/calc-tables.R),
-# so its keyless parts carry that token. The columns each case reads its
+# benchmark hands the chunk; `get_ref_surgery_rate_table()` in neoipcr's
+# R/calc-tables.R names each measure of the surgery slot with its family token
+# last (`pooled_share`, `q1_share`, `q1_ci_lower_share`), so the slot's
+# keyless parts carry that token. The columns each case reads its
 # note on are the ones the chunk builds the reference block from: where the
 # department's own block shares the leaf headers, as the surgery table's
 # does, the reference columns answer by the names the chunk leaves them.

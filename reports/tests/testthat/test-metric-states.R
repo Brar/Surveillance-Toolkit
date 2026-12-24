@@ -143,6 +143,35 @@ test_that("the interval test compares the limits as the table prints them", {
                    "no_benchmark")
   expect_identical(as.character(classify_metrics(row(4, 0.6, 9))),
                    "extreme_above_pooled")
+  # The same below: an upper limit of 0.96 prints as the 1.0 at which the
+  # reference's interval begins, and so does a figure without an interval.
+  below <- function(own, upper) {
+    tibble::tibble(
+      node_id = "a", pooled_own = own, pooled_ref = 12,
+      ci_lower_ref = 1, ci_upper_ref = 30,
+      ci_lower_own = if (is.na(upper)) NA_real_ else 0.1,
+      ci_upper_own = upper,
+      no_interval_ref = FALSE, df_low_ref = FALSE, sparse_data_ref = FALSE,
+      q1_ref = NA_real_, q2_ref = NA_real_, q3_ref = NA_real_)
+  }
+  expect_identical(as.character(classify_metrics(below(0.5, 0.96))),
+                   "no_benchmark")
+  expect_identical(as.character(classify_metrics(below(0.5, 0.94))),
+                   "extreme_below_pooled")
+  expect_identical(as.character(classify_metrics(below(0.96, NA))),
+                   "no_benchmark")
+  expect_identical(as.character(classify_metrics(below(0.94, NA))),
+                   "extreme_below_pooled")
+})
+
+test_that("the median is compared as it prints too", {
+  # A dataset of an earlier release stores it in full; 5.04 lies at a median
+  # that prints as 5.0, not above it.
+  tbl <- tibble::tibble(node_id = c("a", "b"), group = c("A", "B"),
+                        pooled_own = c(5.04, 5.06), q1_ref = 1,
+                        q2_ref = c(5.01, 4.96), q3_ref = 9)
+  expect_identical(as.character(classify_metrics(tbl)),
+                   c("q1_to_q2", "q2_to_q3"))
 })
 
 test_that("a wrong identifier length aborts under its own class", {

@@ -78,17 +78,58 @@ test_that("a withheld row is noted on each of its figures and on no other", {
   }
 })
 
-test_that("a withheld figure is noted at its own cell", {
+# The parts of the dataset's table behind each printed column of a case: the
+# figure, and the limits of the interval that prints in its cell.
+printed_parts <- function(case) {
+  with_limits <- function(figure, limits) {
+    c(figure, sprintf(limits, c("lower", "upper")))
+  }
+  parts <- c(
+    list(count = "n", pooled = with_limits("pooled", "ci_%s")),
+    lapply(c(q1 = "q1", q2 = "q2", q3 = "q3"), function(quartile) {
+      with_limits(quartile, paste0(quartile, "_ci_%s"))
+    }),
+    list("Followed up" = "followup_pooled",
+         Tested = with_limits("tested_pooled", "tested_ci_%s"),
+         "Primary sepsis/BSI" = with_limits("pooled_bsi", "ci_%s_bsi"),
+         Pneumonia = with_limits("pooled_hap", "ci_%s_hap"),
+         "Necrotizing enterocolitis" =
+           with_limits("pooled_nec", "ci_%s_nec"),
+         SSI = with_limits("pooled_ssi", "ci_%s_ssi")))
+  # The mean days have no interval, though the dataset has the columns for one.
+  parts$pooled_days <- "pooled"
+  # The two measures of the exposure table spell the columns of a rate each.
+  spelled <- sub("_(exp|days)$", "", case$columns)
+  spelled <- ifelse(spelled %in% rates,
+                    c("count", "pooled", "q1", "q2", "q3")[
+                      match(spelled, rates)], spelled)
+  own <- case$columns %in% names(parts)
+  stats::setNames(parts[ifelse(own, case$columns, spelled)], case$columns)
+}
+
+test_that("each part of a withheld figure is noted in the column that prints it", {
   for (case in noted_tables) {
-    info <- paste(case$label, paste(case$keys, collapse = " "))
-    pooled <- grep("^[Pp]ooled", case$columns, value = TRUE)
-    tbl <- reference_table(case, list(
-      list(table = case$slot, part = "pooled", keys = case$keys)))
-    fn <- cell_footnotes(tbl, pooled)
-    expect_identical(names(fn)[fn == figure_note],
-                     as.character(printed_row(case)), info = info)
-    expect_identical(sum(notes_of(tbl) == figure_note), 1L, info = info)
-    expect_false(any(notes_of(tbl) %in% c(column_note, row_note)), info = info)
+    parts <- printed_parts(case)
+    limits <- list()
+    for (column in names(parts)) {
+      for (part in parts[[column]]) {
+        mark <- list(table = case$slot, part = part, keys = case$keys)
+        if (grepl("ci_", part)) limits <- c(limits, list(mark))
+        notes <- reference_table(case, list(mark))$`_footnotes`
+        noted <- notes[notes$footnotes == figure_note, ]
+        info <- paste(case$label, column, part)
+        expect_identical(as.character(noted$colname), column, info = info)
+        expect_equal(noted$rownum, printed_row(case), info = info)
+        expect_false(any(notes$footnotes %in% c(column_note, row_note)),
+                     info = info)
+      }
+    }
+    # Where no interval prints, a withheld limit is no figure the reader misses.
+    if (length(limits) > 0L) {
+      expect_false(figure_note %in%
+                     notes_of(reference_table(case, limits, ci = "none")),
+                   info = case$label)
+    }
   }
 })
 
@@ -102,15 +143,6 @@ test_that("a withheld column is noted at its label", {
     expect_false(any(notes_of(tbl) %in% c(row_note, figure_note)),
                  info = case$label)
   }
-})
-
-test_that("a withheld interval is noted only where the table prints intervals", {
-  case <- noted_tables[[1]]
-  marks <- list(list(table = case$slot, part = "ci_upper", keys = case$keys))
-  fn <- cell_footnotes(reference_table(case, marks), "Pooled")
-  expect_true(figure_note %in% fn)
-  expect_false(figure_note %in%
-                 notes_of(reference_table(case, marks, ci = "none")))
 })
 
 test_that("a dataset that withholds nothing gives no table such a note", {
@@ -223,6 +255,38 @@ test_that("a report whose every infectious agent leaves with the surgical site i
   expect_match(collapse_ws(report$text), paste(
     "In total, no figures are given, because this report withholds the",
     "counts of infectious agents"), fixed = TRUE)
+})
+
+test_that("the opening on infectious agents reads each count that a mark withholds", {
+  # The opening gives the infectious agents and the infections with one, the
+  # count and the denominator of the table's Total.
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  base <- withheld_base()
+  total <- which(ia_total_rows(base$ref[[slot]]))
+  expect_length(total, 1L)
+  for (part in c("n", "total")) {
+    dataset <- withheld_marked_reference(base, list(list(
+      table = slot, part = part,
+      keys = unlist(base$ref[[slot]][total, c("node_id", "group")]))))
+    text <- collapse_ws(knit_reference_report(dataset, preset = "full")$text)
+    expect_match(text, paste(
+      "In total, no figures are given, because this report withholds the",
+      "counts of infectious agents"), fixed = TRUE, info = part)
+    expect_no_match(text, "incomplete or inconsistent", fixed = TRUE,
+                    info = part)
+  }
+})
+
+test_that("a case-mix figure is withheld with each of its pieces", {
+  base <- withheld_base()
+  for (figure in c("birth_weight_figure", "gestational_age_figure")) {
+    for (piece in c("density", "location_parameters", "scale")) {
+      dataset <- withheld_marked_reference(
+        base, list(list(table = figure, part = piece)))
+      expect_true(withheld_figure(dataset, figure), info = piece)
+    }
+    expect_false(withheld_figure(base$ref, figure))
+  }
 })
 
 test_that("the text points to no table without figures and to no median that none prints", {

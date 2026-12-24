@@ -53,8 +53,10 @@ flagged_rows <- function(tbl, figure) {
   which(startsWith(cells, format(flagged_value)))
 }
 
+# The two settings that print one kind of interval alone, so that a table which
+# asks for the wrong kind shows.
 for (figure in printed_pooled_figures()) {
-  for (ci in c("all", "none")) {
+  for (ci in c("pooled", "quartiles")) {
     test_that(paste("a sparse figure says so:", ci, figure$name), {
       tbl <- render_pooled_figure(figure, ci,
                                   with_flag("sparse_data", figure$spec))
@@ -68,7 +70,7 @@ for (figure in printed_pooled_figures()) {
       expect_identical(any(in_denominator), shares)
       expect_identical(any(!in_denominator), others)
       # The note points at an interval only where one prints.
-      long <- figure$interval && ci == "all"
+      long <- figure$interval && ci == "pooled"
       expect_identical(
         unique(grepl("confidence interval shows", notes$text, fixed = TRUE)),
         long)
@@ -79,12 +81,12 @@ for (figure in printed_pooled_figures()) {
                   figure$name), {
     flag <- with_flag("df_low", figure$spec)
     pattern <- "fewer than 8 degrees of freedom"
-    tbl <- render_pooled_figure(figure, "all", flag)
+    tbl <- render_pooled_figure(figure, "pooled", flag)
     rows <- flagged_rows(tbl, figure)
     expect_gt(length(rows), 0L)
     expect_identical(sort(uncertainty_notes(tbl, pattern)$row),
                      if (figure$interval) rows else integer(0))
-    tbl <- render_pooled_figure(figure, "none", flag)
+    tbl <- render_pooled_figure(figure, "quartiles", flag)
     expect_identical(nrow(uncertainty_notes(tbl, pattern)), 0L)
   })
 }

@@ -64,8 +64,10 @@ expect_few_departments_notes <- function(figure, ci) {
   expect_identical(engine_workings_shown(tbl), character(0), info = info)
 }
 
+# The two settings that print one kind of interval alone, so that a table which
+# asks for the wrong kind shows.
 for (figure in printed_pooled_figures()) {
-  for (ci in c("all", "none")) {
+  for (ci in c("pooled", "quartiles")) {
     test_that(
       paste("a pooled figure from few departments says so:", ci, figure$name), {
         expect_few_departments_notes(figure, ci)
