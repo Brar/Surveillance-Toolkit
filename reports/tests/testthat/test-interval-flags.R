@@ -287,3 +287,48 @@ test_that("calculate_partner_department_data takes the reference's threshold, an
   joined <- neoipcr::get_benchmark_data(own = paired, ref = reference)
   expect_identical(joined$sparse_threshold, 20)
 })
+
+test_that("calculate_partner_department_data takes the design effects of a reference over all patients", {
+  # The engine names the reference whose effects a department's figures took
+  # in the metadata, and leaves a missing value where they took none.
+  raw <- fixture_import_exposure_patients()
+  reference <- neoipcr::calculate_reference_data(raw)
+  paired <- calculate_partner_department_data(raw, reference)
+  expect_type(paired$metadata$network_effects, "character")
+  expect_false(is.na(paired$metadata$network_effects))
+  expect_identical(
+    calculate_partner_department_data(raw)$metadata$network_effects,
+    NA_character_)
+})
+
+test_that("calculate_partner_department_data still calculates against a reference without design effects", {
+  raw <- fixture_import_exposure_patients()
+  reference <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  of_a_class <- reference
+  of_a_class$metadata$dataset_options$birth_weight_from <- 500L
+  of_a_class$metadata$dataset_options$birth_weight_to <- 999L
+  # NEOIPC-PERMANENT(dataset-format): this test pins the second of the two;
+  # see the marker at `calculate_partner_department_data()` in
+  # reports/common/interval-flags.R.
+  before_ssi_rate <- reference
+  before_ssi_rate$ssi_rate_table <- NULL
+  plain <- neoipcr::calculate_department_data(raw, sparse_threshold = 20L)
+  for (without in list(of_a_class, before_ssi_rate)) {
+    paired <- calculate_partner_department_data(raw, without)
+    # The reference's threshold rides here as well.
+    expect_identical(paired$metadata$sparse_threshold, 20L)
+    expect_identical(paired$metadata$network_effects, NA_character_)
+    expect_identical(paired$usage_density_rate_table,
+                     plain$usage_density_rate_table)
+  }
+})
+
+test_that("calculate_partner_department_data passes on every other refusal of a reference", {
+  # A reference whose list of withheld cells is damaged could hide a withheld
+  # effect, so the calculation stops instead of leaving the effects out.
+  raw <- fixture_import_exposure_patients()
+  damaged <- neoipcr::calculate_reference_data(raw)
+  damaged$withheld <- data.frame(cell = 1L)
+  expect_error(calculate_partner_department_data(raw, damaged),
+               class = "neoipcr_malformed_withheld_index")
+})

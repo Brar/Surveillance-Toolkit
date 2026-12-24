@@ -502,6 +502,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   has no confidence interval. A reference dataset leaves the interval out there whatever the data
   would allow, since it could give a single department's counts back. A share of patients operated on
   that has no interval no longer refers to one.
+- The confidence intervals of a department's own figures in the Partner Report are at least as wide as
+  the clustering of the same events over all patients of the reference dataset makes them. The infants
+  of one department are often too few to show how much their events cluster, which left the intervals
+  too narrow. Against the reference of a birth-weight class or a gestational-age range, which holds no
+  such information, the department's own data decide as before.
 
 ### Removed
 

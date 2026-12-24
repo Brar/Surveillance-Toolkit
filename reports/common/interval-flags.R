@@ -86,15 +86,36 @@ sparse_threshold_from <- function(dataset) {
 # ones, so a department kept at the engine default could never be
 # benchmarked against a reference stored at another; where no reference
 # stands, the calculation's own default stands.
+#
+# The reference itself goes to the calculation as well: the intervals of a
+# department's figures are at least as wide as the design effect that the
+# reference stores over all its patients makes them, since a few infants
+# alone rarely show how much their events cluster (API-DESIGN.md §13.1.4,
+# item 4). Two references hold no such effects, and the engine refuses each
+# under its own class, so that the department's figures then keep the effect
+# of its own data:
+#   1. The reference of a birth-weight class or a gestational-age range
+#      (`neoipcr_ref_not_whole_range`).
+#   2. A dataset calculated before the reference stored the table of the
+#      surgical site infection rate (`neoipcr_table_not_in_dataset`).
+#      NEOIPC-PERMANENT(dataset-format): never drop this fallback. A stored
+#      dataset outlives every release, and without it a Partner Report
+#      against such a reference no longer renders.
 calculate_partner_department_data <- function(imported_data,
                                               reference_data = NULL) {
   if (is.null(reference_data)) {
-    neoipcr::calculate_department_data(imported_data)
-  } else {
+    return(neoipcr::calculate_department_data(imported_data))
+  }
+  calculate <- function(ref) {
     neoipcr::calculate_department_data(
-      imported_data,
+      imported_data, ref = ref,
       sparse_threshold = sparse_threshold_from(reference_data))
   }
+  without_effects <- function(cnd) calculate(NULL)
+  tryCatch(
+    calculate(reference_data),
+    neoipcr_ref_not_whole_range = without_effects,
+    neoipcr_table_not_in_dataset = without_effects)
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
