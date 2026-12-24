@@ -38,13 +38,15 @@ withheld_dataset_index <- function(dataset, dataset_name = NULL) {
 # The part a mark names where the engine took rows out of a table rather than
 # blanking them, since a row that stands blanked still says that something was
 # counted on it (`.withheld_removed_row_part` in neoipcr's R/calc-api.R at the
-# pinned commit; API-DESIGN.md §13.10.4). It is no column of any table. The
-# engine records a removal without a key, which would name what the removal
-# hides: of a table it takes whole, no row is left, while of a table that
-# keeps rows the record says only that others left it.
-# NEOIPC-PERMANENT(dataset-format): never drop the reading of a removal under
-# a row's keys, which some stored datasets hold. Without it, the row they took
-# out prints a dash that no note explains.
+# pinned commit; API-DESIGN.md §13.10.4). It is no column of any table. A
+# removal stands recorded in one of two forms:
+#   1. Without a key: of a table taken whole, no row is left, while of a table
+#      that keeps rows the record says only that others left it.
+#   2. Under the keys of one row, which names the row that left.
+# NEOIPC-PERMANENT(dataset-format): never drop the reading of either form,
+# since stored datasets hold both. Without it, a row that was taken out prints
+# a dash that no note explains, and a table of which every row was taken out
+# reads as if nothing had been recorded.
 withheld_removed_row_part <- "row_removed"
 
 # Whether the index of `dataset` (resolved as in `withheld_dataset_index()`, or
@@ -376,8 +378,8 @@ withheld_figure <- function(dataset, figure) {
 }
 
 # Whether the dataset withholds a table as a whole, which it does in two ways:
-#   1. It took every row out, which an empty table with a removal recorded
-#      without a key says; an empty table without one had no rows.
+#   1. It took every row out, which an empty table with a removal recorded in
+#      either form says; an empty table without one had no rows.
 #   2. It left the rows standing blanked, which the marks over them say.
 #      `key_values` names the rows that the report prints of the table, as in
 #      `withheld_reference_measure()`; without it, no row is asked about.
@@ -387,7 +389,10 @@ withheld_table_whole <- function(dataset, table, key_values = list()) {
     return(FALSE)
   }
   if (nrow(held) == 0L) {
-    return(withheld_is_withheld(withheld_removals(dataset), table))
+    index <- withheld_dataset_index(dataset)
+    return(is.data.frame(index) &&
+             any(index$table %in% table &
+                   index$part %in% withheld_removed_row_part))
   }
   rows <- withheld_reference_measure(dataset, table, "", key_values)
   length(rows) > 0L && all(rows)
@@ -400,8 +405,8 @@ withheld_table_whole <- function(dataset, table, key_values = list()) {
 # (`withheld_slot_key_columns`). `columns` gives each printed column, by its
 # name in the built table, the parts of the dataset's table that it prints: a
 # figure and the bounds of its interval, which print in one cell. The display
-# flags say which bounds print at all. A removal recorded without a key is
-# none of these: the rows it took stand in no table.
+# flags say which bounds print at all. A removal is none of these: the rows it
+# took stand in no table.
 withheld_notes <- function(gt_tbl, dataset, table, key_values, columns, sR,
                            pooled_ci = TRUE, quartile_ci = TRUE) {
   note <- function(gt_tbl, text, location) {

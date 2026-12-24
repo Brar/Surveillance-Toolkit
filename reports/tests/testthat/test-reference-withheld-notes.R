@@ -152,6 +152,12 @@ test_that("an empty table is withheld only where the dataset says so", {
   empty$withheld <- removal
   expect_true(withheld_table_whole(empty, "abr_infection_rate_table"))
   expect_false(withheld_table_whole(empty, "resistance_test_rate_table"))
+  # A removal recorded under the keys of its row says the same.
+  empty$withheld <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "abr_infection_rate_table",
+    part = "row_removed",
+    keys = c(abr = "mrsa", node_id = "total", group = "Total"))
+  expect_true(withheld_table_whole(empty, "abr_infection_rate_table"))
   # The same record beside standing rows says that others left the table.
   standing <- list(abr_infection_rate_table = rows, withheld = removal)
   expect_false(withheld_table_whole(
@@ -196,6 +202,59 @@ test_that("the report whose surgical site infection rate is withheld says so whe
   expect_match(text, "An empty table indicates", fixed = TRUE)
   expect_match(text, "Resistance testing completeness is reported",
                fixed = TRUE)
+})
+
+test_that("a report whose every infectious agent leaves with the surgical site infections says so", {
+  # Where these infections alone have an infectious agent, the calculation
+  # takes every row out of the table of the agents, the Total with them.
+  base <- withheld_base()
+  for (slot in c("infectious_agent_detection_rate_per_agent_table",
+                 "infectious_agent_detection_rate_per_agent_ontology_table")) {
+    base$ref[[slot]][c("n_bsi", "n_hap", "n_nec")] <- 0L
+  }
+  dataset <- withheld_marked_reference(base, list(list(
+    table = "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA))))
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  expect_identical(nrow(dataset[[slot]]), 0L)
+  report <- knit_reference_report(dataset, preset = "full")
+  expect_null(report$message)
+  expect_false("tbl-agent-per-infection-rate" %in% knitted_tables(report))
+  expect_match(collapse_ws(report$text), paste(
+    "In total, no figures are given, because this report withholds the",
+    "counts of infectious agents"), fixed = TRUE)
+})
+
+test_that("the text points to no table without figures and to no median that none prints", {
+  pointer <- "enterocolitis, as well as the composite endpoint 'severe infection',"
+  devices <- "Device-associated infections can be found in"
+  guidance <- "the departmental median (Q₂) is generally more representative"
+  text_of <- function(dataset) {
+    report <- knit_reference_report(dataset, preset = "class-range-edition")
+    expect_null(report$message)
+    collapse_ws(report$text)
+  }
+  dataset <- withheld_marked_reference(withheld_base(), list())
+  dataset[class_edition_missing_tables] <- list(NULL)
+  text <- text_of(dataset)
+  expect_match(text, pointer, fixed = TRUE)
+  expect_match(text, devices, fixed = TRUE)
+  expect_match(text, guidance, fixed = TRUE)
+  # A reference of fewer than 15 departments has no quartile in any row.
+  few <- dataset
+  for (slot in c("incidence_density_rate_table",
+                 "dev_ass_incidence_density_rate_table")) {
+    few[[slot]][paste0("q", 1:3)] <- NA_real_
+  }
+  text <- text_of(few)
+  expect_match(text, pointer, fixed = TRUE)
+  expect_no_match(text, guidance, fixed = TRUE)
+  withheld <- withheld_marked_reference(
+    withheld_base(), list(list(table = "incidence_density_rate_table")))
+  withheld[class_edition_missing_tables] <- list(NULL)
+  text <- text_of(withheld)
+  expect_no_match(text, pointer, fixed = TRUE)
+  expect_match(text, devices, fixed = TRUE)
 })
 
 test_that("a class that withholds its patients prints neither figure nor table of them", {

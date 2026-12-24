@@ -72,8 +72,11 @@ ia_total_rows <- function(table_data) {
 # The names the tables print for their rows. A dataset names its Total in
 # English whatever the report's language is, so the Total takes `total`, the
 # report's own word for it; every other row keeps the name the dataset gives.
+# A table that the calculation took every row out of has no names.
 ia_printed_names <- function(table_data, total) {
-  ifelse(ia_total_rows(table_data), total, as.character(table_data$group))
+  labels <- as.character(table_data$group)
+  labels[ia_total_rows(table_data)] <- total
+  labels
 }
 
 # The printed label of every row, under its lowercased identity: the state

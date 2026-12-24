@@ -185,19 +185,35 @@ if (show_section_nosocomial)
 #| output: asis
 include_localised("_nosocomial_infections.Rmd")
 # Each pointer to a table is its own sentence, written only when the report
-# includes that table.
+# includes that table and prints figures in it.
 table_pointers <- c(
-  if (params$includeIncidenceDensityTable)
+  if (params$includeIncidenceDensityTable &&
+      !withheld_table_whole(
+        reference_data, "incidence_density_rate_table",
+        list(inf = reference_data$incidence_density_rate_table$inf)))
     interpolate_translation(
       sR$incidence_densities_reference,
       reference = "@tbl-incidence-density-rates"),
-  if (params$includeDeviceAssociatedIncidenceDensityTable)
+  if (params$includeDeviceAssociatedIncidenceDensityTable &&
+      !withheld_table_whole(
+        reference_data, "dev_ass_incidence_density_rate_table",
+        list(dev = reference_data$dev_ass_incidence_density_rate_table$dev)))
     interpolate_translation(
       sR$device_associated_infections_reference,
       reference = "@tbl-device-associated-incidence-density-rates"))
 if (length(table_pointers) > 0L)
   cat(paste(table_pointers, collapse = " "), "", sep = "\n")
-cat(sR$benchmarking_guidance, "", sep = "\n")
+# The guidance names the median as the figure to compare with, so it stands
+# only where a table of the section prints one.
+rate_tables <- c(
+  if (params$includeIncidenceDensityTable) "incidence_density_rate_table",
+  if (params$includeDeviceAssociatedIncidenceDensityTable)
+    "dev_ass_incidence_density_rate_table",
+  if (params$includeSecondaryBsiRateTable) "secondary_bsi_rate_table")
+prints_median <- vapply(rate_tables, function(table) {
+  any(!is.na(reference_data[[table]]$q2))
+}, logical(1))
+if (any(prints_median)) cat(sR$benchmarking_guidance, "", sep = "\n")
 ```
 
 ```{r}
