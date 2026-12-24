@@ -229,18 +229,11 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
       )
     ) |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          sR$`tbl-incidence-density-rates`$incidence_density_rate,
-          "} = \\frac{\\text{",
-          sR$`tbl-incidence-density-rates`$n_inf,
-          "}}{\\text{",
-          sR$patient_days,
-          "}} \\times ",
-          format_integer(1000),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = sR$`tbl-incidence-density-rates`$incidence_density_rate,
+        numerator = sR$`tbl-incidence-density-rates`$n_inf,
+        denominator = sR$patient_days,
+        factor = format_integer(1000)),
       locations = cells_column_spanners(spanners = "incidence_density_rate"),
       placement = "right"
     ) |>
@@ -477,7 +470,8 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
       gt::tab_source_note(source_note = contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

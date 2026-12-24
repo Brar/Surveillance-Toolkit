@@ -408,11 +408,11 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       else ed_tbl$days_of_therapy_footnote_no_risk_factors_table,
       scale = ed_scale)
   } else {
-    md(paste0(
-      "$$\\text{", ed_tbl$exposure_density_rate_stored,
-      "} = \\frac{\\text{", ed_tbl$substance_days,
-      "}}{\\text{", sR$patient_days,
-      "}} \\times ", ed_scale, "$$"))
+    rate_formula(
+      name = ed_tbl$exposure_density_rate_stored,
+      numerator = ed_tbl$substance_days,
+      denominator = sR$patient_days,
+      factor = ed_scale)
   }
   # Each shape's call passes the placeholders its own template names: the days-of-therapy
   # footnotes add {scale} to the {column} both shapes carry, so scale stands on the
@@ -767,7 +767,9 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       gt::tab_source_note(source_note = contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref", "_share_ref"))
+  gt_tbl <- hide_engine_columns(
+    gt_tbl, suffixes = c("_own", "_ref", "_share_ref")) |>
+    open_limit_note(sR)
 
   gt_tbl
 } else {

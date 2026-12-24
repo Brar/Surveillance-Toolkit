@@ -156,7 +156,6 @@ test_that("the Partner Report calculates its department data at the reference's 
   reference_file <- tempfile(fileext = ".json")
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
   params <<- modifyList(params, list(referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "reference_overridden")
@@ -219,7 +218,6 @@ test_that("the Partner Report renders a stored department dataset whose
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")
@@ -274,7 +272,6 @@ test_that("the Partner Report reads a stored department dataset without a
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")
@@ -531,8 +528,10 @@ test_that("the Partner antibiotic-utilization table merges the joined figures", 
 # cells: the department's second row takes the share form of the sparse-data
 # note on its share count, naming the patients given any antibiotic as the
 # denominator; its third row stands under its share with the no-interval note
-# and its first row's figure with the degrees-of-freedom note; the reference's
-# sparse share row stands under the reference's share figure.
+# and its first row's figure with the few-infants width note, the department's
+# few-degrees-of-freedom flag read as that width, the department's clusters
+# being its infants; the reference's sparse share row stands under the
+# reference's share figure.
 test_that("the Partner antibiotic-utilization table notes the share's stored flags", {
   t <- ab_partner_utilization_fixture()
   tbl <- render_case("Partner-Report", "all", "benchmark_data",
@@ -543,8 +542,10 @@ test_that("the Partner antibiotic-utilization table notes the share's stored fla
   expect_equal(
     cell_footnotes(tbl, "share_rate")[["3"]],
     "Its uncertainty cannot be estimated from the data, so it has no confidence interval.")
-  expect_match(cell_footnotes(tbl, "share_rate")[["1"]],
-               "fewer than 8 degrees of freedom", fixed = TRUE)
+  expect_match(
+    cell_footnotes(tbl, "share_rate")[["1"]],
+    "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain.",
+    fixed = TRUE)
   expect_equal(cell_footnotes(tbl, "share_pooled")[["3"]],
                share_note("patients given any antibiotic"))
   # The no-interval row's sparse flag stands excluded: no sparse note reaches

@@ -96,6 +96,7 @@ fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(".ontology_path")) |>
   dplyr::mutate(
+    group = ia_printed_names(tbl_data, sR$total),
     group = dplyr::if_else(
       !ia_engine & stringr::str_detect(group, "spp."),
       paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -314,20 +315,15 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-agent-per-infection-rate`$rate_name,
-        "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_numerator,
-        "}}{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_denominator,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-agent-per-infection-rate`$rate_name,
+      numerator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_numerator,
+      denominator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
     placement = "right"
   ) |>
@@ -508,6 +504,8 @@ if (ia_engine) {
   }
 }
 
+gt_tbl <- add_infectious_agents_source_note(gt_tbl)
+
 # n.o.s. definition source note: the engine marks a residual row by its
 # identity, the older table by its taxon. The footnote beside `nos_footnote`
 # explains residuals above the genus, where the genus footnote stops short.
@@ -552,7 +550,8 @@ gt_tbl <- gt_tbl |>
 # stand beside the figures it stores under every infection type too, and are
 # never printed.
 gt_tbl <- hide_engine_columns(
-  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi"))
+  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi")) |>
+  open_limit_note(sR)
 
 gt_tbl
 ```
