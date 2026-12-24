@@ -225,6 +225,24 @@ Read what it lists as well as what it refuses: it only lists a finding in an ent
 editing. An upload leaves such an entry out, without a word, unless `--fuzzy process` takes it as needing editing or
 `--fuzzy approve` as translated.
 
+## Having an expert review a translation
+
+An expert who does not work in Weblate, such as a physician who checks the infection definitions, gets a document:
+
+```shell
+python scripts/build-review-document.py review.yaml --out review.pdf
+```
+
+It prints one numbered row per text, with the English, the translation, and an empty column, and is compiled like the
+collection sheets, as PDF/A-2a and PDF/UA-1. The YAML file names the catalogues and says which of their entries the
+document holds; `--help` describes it. Download the catalogues from Weblate first, since the committed ones hold only
+what has been drained. An entry that is untranslated or needs editing is refused, not left out.
+
+The expert answers by number. `review.pdf.rows.tsv`, written beside the document, leads from each number to the entries it
+stands for, which can be several, since a text that a section holds more than once with the same translation is one row.
+Enter the corrections in Weblate, and approve the strings that the expert has read, naming the review in a comment. The
+catalogues change afterwards and the numbers with them, so keep the row map with the document that was sent.
+
 ## What a change of renderer, or of source format, would do to all this
 
 Two different questions that are easy to run together, and they become available at very different times.
