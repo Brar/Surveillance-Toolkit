@@ -183,19 +183,26 @@ get_metrics_in_state <- function(state_map, states) {
   names(state_map[state_map %in% states])
 }
 
-# Does this state_map contain any outliers?
+# The directions in which a metric can stand outside the reference, with the
+# states of each: outside its quartiles or, where it gives none, away from its
+# pooled rate. A callout lists the metrics of each direction in this order, so
+# that every excess comes before what is low.
+outlier_directions <- list(
+  above_q3 = "above_q3",
+  above_pooled = "extreme_above_pooled",
+  below_q1 = c("zero", "below_q1"),
+  below_pooled = "extreme_below_pooled")
+
+# Does this state_map contain any outliers? One judged by the pooled rate
+# counts: without quartiles, it is the only sign of an excess that there is.
 has_outliers <- function(state_map) {
-  !is.null(state_map) && length(state_map) > 0 &&
-    any(state_map %in% c("zero", "below_q1", "above_q3"))
+  any(state_map %in% unlist(outlier_directions))
 }
 
-# Get outlier metric IDs by direction
-get_outliers_below <- function(state_map) {
-  get_metrics_in_state(state_map, c("zero", "below_q1"))
-}
-
-get_outliers_above <- function(state_map) {
-  get_metrics_in_state(state_map, "above_q3")
+# The outlier metric IDs of every direction, under the direction's name.
+get_outliers <- function(state_map) {
+  lapply(outlier_directions,
+         function(states) get_metrics_in_state(state_map, states))
 }
 
 # The display label of a resistance category key, as the resistance tables
@@ -232,8 +239,10 @@ localize_resistance_category <- function(abr_key, sR) {
 # other's. `labels` wins over the glossary, whose English keys cannot name an
 # identity. For glossary identifiers, when table_name is provided, that table's
 # section is checked first so that table-specific labels (e.g.,
-# "CVC-associated sepsis/BSI" in Table 2 vs plain "CVC" in Table 8) take
-# precedence over the generic glossary entry.
+# "CVC-associated sepsis/BSI" in the table of device-associated infections vs
+# plain "CVC" in that of the risk factors) take precedence over the generic
+# glossary entry. No other table's section is searched: the same identifier
+# names another measure there.
 localize_metric_name <- function(metric_id, sR, table_name = NULL,
                                  labels = NULL) {
   if (!is.null(labels) && metric_id %in% names(labels)) {
@@ -281,6 +290,7 @@ localize_metric_name <- function(metric_id, sR, table_name = NULL,
     bsi = "primary_sepsis_bsi_sc",
     hap = "pneumonia_sc",
     probiotic = "probiotics",
+    ab = "any_antibiotic",
     a = "access",
     w = "watch",
     r = "reserve",
@@ -312,21 +322,6 @@ localize_metric_name <- function(metric_id, sR, table_name = NULL,
   # Try top-level keys
   if (!is.null(sR[[lookup_key]])) {
     return(sR[[lookup_key]])
-  }
-
-  # Try table-specific sections (fallback when no table_name provided)
-  table_sections <- c(
-    "tbl-risk-density-rates",
-    "tbl-device-associated-incidence-density-rates",
-    "tbl-incidence-density-rates",
-    "tbl-infectious-agent-detection-rate",
-    "tbl-resistance-test-rate"
-  )
-
-  for (section in table_sections) {
-    if (!is.null(sR[[section]][[lookup_key]])) {
-      return(sR[[section]][[lookup_key]])
-    }
   }
 
   # Fall back to the raw identifier; record the gap in the log channel only (it

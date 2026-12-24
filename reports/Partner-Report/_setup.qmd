@@ -195,9 +195,10 @@ compose_interpretation <- function(metric_state, pairing, paired_state, sR) {
 # the ACTION fragment. Openings and clauses are interpolated with named arguments where they are built;
 # only the action can still carry one, and only a fully assembled string can be re-scanned.
 #
-# Every path that assembles an interpretation must end here — the two that build their parts by hand,
-# as well as compose_interpretation(). A path that pastes the parts itself emits `{ref_detection_table}`
-# into the report verbatim, which is what the HAP fallback branch did for as long as it was unreachable.
+# Every path that assembles an interpretation must end in assemble_interpretation() — the two that build
+# their parts by hand, as well as compose_interpretation() — and an action that follows an assembled text
+# goes through resolve_table_refs() by itself. A path that pastes the parts itself emits
+# `{ref_detection_table}` into the report verbatim.
 #
 # This is the only place composed translated text is re-scanned, so it is the only place a catalogue
 # string could reach a binding nobody meant to expose. It previously evaluated against parent.frame() —
@@ -210,13 +211,16 @@ compose_interpretation <- function(metric_state, pairing, paired_state, sR) {
 # rather than at each call site is what keeps it from drifting between them. Note the emptyenv() inside
 # the helper is what makes this an allow-list at all: glue_data_safe's data argument is a first lookup
 # that otherwise falls back to the caller's frame, so the list alone would restrict nothing.
-assemble_interpretation <- function(opening, clause, action) {
+resolve_table_refs <- function(text) {
   allowed <- list(
     ref_detection_table = if (exists("ref_detection_table")) ref_detection_table else "",
     ref_dev_ass_table   = if (exists("ref_dev_ass_table"))   ref_dev_ass_table   else ""
   )
-  result <- paste0(opening, clause, ". ", action)
-  as.character(interpolate_composed_translation(result, allowed))
+  as.character(interpolate_composed_translation(text, allowed))
+}
+
+assemble_interpretation <- function(opening, clause, action) {
+  resolve_table_refs(paste0(opening, clause, ". ", action))
 }
 
 # Helper: look up an interpretation string, returning it or NULL.
@@ -228,133 +232,147 @@ interp <- function(sR, key) {
 # ── Interpret functions ─────────────────────────────────────────────
 # Each examines the combined state profile and returns 0-N strings.
 # All accept an optional registry parameter for cross-table context.
+#
+# A metric outside the reference that no text of its group speaks of is named in
+# the callout's general sentence. A function whose texts can leave one out
+# therefore says through speaking_of() which metrics they speak of; the texts of
+# every other function speak of all metrics of the group that stand outside.
+
+# `texts` with the metrics they speak of.
+speaking_of <- function(texts, metrics) {
+  structure(unique(as.character(texts)),
+            metrics = unique(as.character(metrics)))
+}
+
+# Where each of `metrics`, or for a list the first of its keys that the table
+# holds, stands by its coarse state: NA for one that has no position or no row.
+# A text that speaks of the reference range takes the positions `within_range`,
+# which are those that the range gives: a metric judged by the pooled rate has
+# no range to stand in.
+positions <- function(state_map, metrics, within_range = FALSE) {
+  vapply(stats::setNames(metrics, names(metrics) %||% metrics), function(keys) {
+    state <- first_state(state_map, keys)
+    if (is.null(state) || (within_range && is_pooled_state(state)))
+      NA_character_ else coarse_state(state)
+  }, character(1))
+}
 
 interpret_antibiotic_rates <- function(state_map, sR, registry = NULL) {
-  cs <- sapply(c(a = "a", w = "w", r = "r"), \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (length(cs) == 0) return(character(0))
+  at <- positions(state_map, c("a", "w", "r"))
   parts <- character(0)
-  if (length(cs) == 3 && all(cs == "high"))
-    parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_all_above"))
-  else if (length(cs) == 3 && all(cs == "low"))
-    parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_all_below"))
-  if (length(cs) >= 2) {
-    if (isTRUE(cs["r"] == "high") && all(cs[names(cs) != "r"] != "high"))
-      parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_reserve_isolated_high"))
-    # A gradient sets the Access group apart from both others: where Watch
-    # stands level with it, nothing tells of a shift between them.
-    ord <- match(cs, c("low", "mid", "high"))
-    if (length(ord) == 3 && !is.unsorted(ord) && ord[1] < ord[2])
-      parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_gradient_ascending"))
-    if (length(ord) == 3 && !is.unsorted(rev(ord)) && ord[1] > ord[2])
-      parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_gradient_descending"))
+  spoken <- character(0)
+  say <- function(key, metrics) {
+    parts <<- c(parts, interp(sR, paste0("antibiotic_rate_interpretation_", key)))
+    spoken <<- c(spoken, metrics)
   }
-  if (any(cs == "high"))
-    parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_review_resistance"))
-  # Direction-aware Watch interpretation. Little use of the Watch group speaks
-  # for the Access group only where that one is not used little as well.
-  if (isTRUE(cs["w"] == "low") && !isTRUE(cs["a"] == "low"))
-    parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_low"))
-  if (isTRUE(cs["w"] == "high"))
-    parts <- c(parts, interp(sR, "antibiotic_rate_interpretation_watch_high"))
-  unique(Filter(Negate(is.null), parts))
+  # The place of each group against its own range, from low to high.
+  place <- match(positions(state_map, c("a", "w", "r"), within_range = TRUE),
+                 c("low", "mid", "high"))
+  ranged <- !anyNA(place)
+  if (ranged && all(place == 3L)) say("all_above", names(at))
+  if (ranged && all(place == 1L)) say("all_below", names(at))
+  # The text says that the other groups are not elevated, so both must be known.
+  if (at[["r"]] %in% "high" && all(at[c("a", "w")] %in% c("low", "mid")))
+    say("reserve_isolated_high", "r")
+  # A gradient sets the Access group apart from both others: where Watch
+  # stands level with it, nothing tells of a shift between them.
+  ascending <- ranged && place[1] < place[2] && place[2] <= place[3]
+  descending <- ranged && place[1] > place[2] && place[2] >= place[3]
+  if (ascending) say("gradient_ascending", names(at))
+  if (descending) say("gradient_descending", names(at))
+  # The note gives its reason for the Watch and Reserve groups alone, and the
+  # text on all three groups holds it already.
+  reserved <- names(at)[at %in% "high" & names(at) != "a"]
+  if (length(reserved) > 0L && !(ranged && all(place == 3L)))
+    say("review_resistance", reserved)
+  # Little use of the Watch group speaks for the Access group only where that
+  # one is known not to be used little as well. Either text on the Watch group
+  # would repeat what a gradient has said.
+  if (at[["w"]] %in% "low" && at[["a"]] %in% c("mid", "high") && !descending)
+    say("watch_low", "w")
+  if (at[["w"]] %in% "high" && !ascending) say("watch_high", "w")
+  speaking_of(parts, spoken)
 }
 
 # ── Infectious agent groupings (tbl-agent-per-infection-rate) ──────
 # Note: classify_metrics() lowercases all metric IDs (identifiers).
 interpret_agent_staphylococci <- function(state_map, sR, registry = NULL) {
-  cns <- first_state(state_map, c("neoipc|63",
-                                  "coagulase-negative staphylococci"))
-  cops <- first_state(state_map, c("neoipc|64",
-                                   "coagulase-positive staphylococci"))
-  cns <- if (is.null(cns)) NA else coarse_state(cns)
-  cops <- if (is.null(cops)) NA else coarse_state(cops)
+  keys <- list(
+    cns = c("neoipc|63", "coagulase-negative staphylococci"),
+    cops = c("neoipc|64", "coagulase-positive staphylococci"))
+  at <- positions(state_map, keys)
   parts <- character(0)
-  if (!is.na(cns) && cns == "low")
-    parts <- c(parts, interp(sR, "agent_staphylococci_cns_low"))
-  if (!is.na(cns) && cns == "high")
-    parts <- c(parts, interp(sR, "agent_staphylococci_cns_high"))
-  if (!is.na(cops) && cops == "high")
+  spoken <- character(0)
+  if (at[["cns"]] %in% c("low", "high")) {
+    parts <- c(parts, interp(sR, paste0("agent_staphylococci_cns_", at[["cns"]])))
+    spoken <- c(spoken, keys$cns)
+  }
+  if (at[["cops"]] %in% "high") {
     parts <- c(parts, interp(sR, "agent_staphylococci_cops_high"))
-  Filter(Negate(is.null), parts)
+    spoken <- c(spoken, keys$cops)
+  }
+  speaking_of(parts, spoken)
 }
 
 interpret_agent_enterobacterales <- function(state_map, sR, registry = NULL) {
-  ent <- first_state(state_map, c("enterobacterales",
-                                  "lpsn|order/enterobacterales"))
-  ent <- if (is.null(ent)) NA else coarse_state(ent)
-  parts <- character(0)
-  if (!is.na(ent) && ent == "high")
-    parts <- c(parts, interp(sR, "agent_enterobacterales_high"))
-  if (!is.na(ent) && ent == "low")
-    parts <- c(parts, interp(sR, "agent_enterobacterales_low"))
-  Filter(Negate(is.null), parts)
+  rows <- c("enterobacterales", "lpsn|order/enterobacterales")
+  at <- positions(state_map, list(order = rows))[["order"]]
+  if (!at %in% c("low", "high")) return(character(0))
+  speaking_of(interp(sR, paste0("agent_enterobacterales_", at)), rows)
 }
 
 # ── Resistance groupings (tbl-abr-infection-rate) ──────────────────
 # Note: classify_metrics() uses combine_cols = c("abr", "group") and
 # lowercases the combined identifier.
 interpret_abr_gram_negative <- function(state_map, sR, registry = NULL) {
-  gcr <- if ("3gcr:total" %in% names(state_map))
-    coarse_state(state_map[["3gcr:total"]]) else NA
-  car <- if ("car:total" %in% names(state_map))
-    coarse_state(state_map[["car:total"]]) else NA
-  cor <- if ("cor:total" %in% names(state_map))
-    coarse_state(state_map[["cor:total"]]) else NA
+  at <- positions(state_map, c(gcr = "3gcr:total", car = "car:total",
+                               cor = "cor:total"))
   parts <- character(0)
-  if (!is.na(gcr) && gcr == "high" && (is.na(car) || car != "high"))
-    parts <- c(parts, interp(sR, "abr_gram_negative_3gcr_high_only"))
-  if (!is.na(gcr) && gcr == "high" && !is.na(car) && car == "high")
-    parts <- c(parts, interp(sR, "abr_gram_negative_3gcr_and_car_high"))
-  if (!is.na(cor) && cor == "high")
+  spoken <- character(0)
+  if (at[["gcr"]] %in% "high") {
+    # What the reference says of carbapenem resistance decides the text; where
+    # it says nothing, the text says that and draws no conclusion.
+    key <- if (is.na(at[["car"]])) "3gcr_high_car_unknown" else
+      if (at[["car"]] == "high") "3gcr_and_car_high" else "3gcr_high_only"
+    parts <- c(parts, interp(sR, paste0("abr_gram_negative_", key)))
+    spoken <- c(spoken, "3gcr:total", if (at[["car"]] %in% "high") "car:total")
+  }
+  if (at[["cor"]] %in% "high") {
     parts <- c(parts, interp(sR, "abr_gram_negative_cor_high"))
-  Filter(Negate(is.null), parts)
+    spoken <- c(spoken, "cor:total")
+  }
+  speaking_of(parts, spoken)
 }
 
 interpret_abr_gram_positive <- function(state_map, sR, registry = NULL) {
   # Over the reporting groups both rows collapse to the Gram-positive cocci
   # row, which holds the staphylococci and the enterococci together; the
   # ontology version keeps the two species apart.
-  mrsa <- first_state(state_map,
-                      c("mrsa:gram-positive-cocci",
-                        "mrsa:lpsn|species/staphylococcus-aureus",
-                        "mrsa:staphylococcus aureus"))
-  vre <- first_state(state_map,
-                     c("vre:gram-positive-cocci",
-                       "vre:lpsn|genus/enterococcus",
-                       "vre:enterococcus spp."))
-  mrsa <- if (is.null(mrsa)) NA else coarse_state(mrsa)
-  vre <- if (is.null(vre)) NA else coarse_state(vre)
-  parts <- character(0)
-  if (!is.na(mrsa) && mrsa == "high")
-    parts <- c(parts, interp(sR, "abr_gram_positive_mrsa_high"))
-  if (!is.na(vre) && vre == "high")
-    parts <- c(parts, interp(sR, "abr_gram_positive_vre_high"))
-  Filter(Negate(is.null), parts)
+  keys <- list(
+    mrsa = c("mrsa:gram-positive-cocci",
+             "mrsa:lpsn|species/staphylococcus-aureus",
+             "mrsa:staphylococcus aureus"),
+    vre = c("vre:gram-positive-cocci",
+            "vre:lpsn|genus/enterococcus",
+            "vre:enterococcus spp."))
+  at <- positions(state_map, keys)
+  high <- names(at)[at %in% "high"]
+  speaking_of(
+    unlist(lapply(high, function(agent)
+      interp(sR, paste0("abr_gram_positive_", agent, "_high")))),
+    unlist(keys[high]))
 }
 
 interpret_ventilatory_support <- function(state_map, sR, registry = NULL) {
-  cs <- sapply(c(niv = "niv", inv = "inv"), \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (length(cs) < 2) return(character(0))
-  parts <- character(0)
-  if (all(cs == "high"))
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_all_above"))
-  else if (all(cs == "low"))
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_all_below"))
-  if (cs["inv"] == "high" && cs["niv"] == "low")
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_inv_high_niv_low"))
-  else if (cs["inv"] == "high" && cs["niv"] == "mid")
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_inv_high_niv_mid"))
-  if (cs["niv"] == "high" && cs["inv"] == "low")
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_niv_high_inv_low"))
-  else if (cs["niv"] == "high" && cs["inv"] == "mid")
-    parts <- c(parts, interp(sR, "ventilatory_support_interpretation_niv_high_inv_mid"))
-  Filter(Negate(is.null), parts)
+  at <- positions(state_map, c("inv", "niv"), within_range = TRUE)
+  if (anyNA(at)) return(character(0))
+  key <- if (all(at == "high")) "all_above" else
+    if (all(at == "low")) "all_below" else
+    if (at[["inv"]] == "high") paste0("inv_high_niv_", at[["niv"]]) else
+    if (at[["niv"]] == "high") paste0("niv_high_inv_", at[["inv"]])
+  if (is.null(key)) return(character(0))
+  speaking_of(interp(sR, paste0("ventilatory_support_interpretation_", key)),
+              names(at))
 }
 
 # The states of the device-associated rates of `devices`, named by their rows.
@@ -459,11 +477,20 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
     pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")
-    # Beside a low rate, a kind of support whose own rate is above its range
-    # speaks before the row of any support, so that no text passes over it.
+    # A department that supported nobody's breathing has no pneumonia that
+    # comes with the support, whatever the reference holds of its use.
+    if ("vs" %in% names(dev_ass) &&
+        length(rates_in_use(dev_ass, c("vs", "inv", "niv"))) == 0L)
+      pairing$action_elevated <- pairing$action_elevated_narrowed
+    # A kind of support whose own rate is above its range speaks before the row
+    # of any support, so that no text passes over it. Beside a high rate that
+    # row speaks for its kinds where it is above its range itself.
     kinds <- rates_in_use(dev_ass, c("inv", "niv"))
     raised <- with_one_clause(kinds[coarse_state(kinds) %in% "high"])
-    if (coarse_state(hap_state) == "low" && length(raised) > 0L) {
+    any_raised <- !is.null(vs_dev_state) &&
+      coarse_state(vs_dev_state) %in% "high"
+    if (length(raised) > 0L &&
+        (coarse_state(hap_state) == "low" || !any_raised)) {
       pairing$primary_paired_label <- device_rate_names(names(raised), sR)
       vs_dev_state <- raised[[1L]]
     }
@@ -529,53 +556,30 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
 }
 
 interpret_vascular_catheter <- function(state_map, sR, registry = NULL) {
-  cs <- sapply(c(cvc = "cvc", pvc = "pvc"), \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (length(cs) < 2) return(character(0))
-  parts <- character(0)
-  if (all(cs == "high"))
-    parts <- c(parts, interp(sR, "vascular_catheter_interpretation_both_above"))
-  else if (all(cs == "low"))
-    parts <- c(parts, interp(sR, "vascular_catheter_interpretation_both_below"))
-  if (cs["pvc"] == "high" && cs["cvc"] == "low")
-    parts <- c(parts, interp(sR, "vascular_catheter_interpretation_pvc_high_cvc_low"))
-  if (cs["cvc"] == "high" && cs["pvc"] == "low")
-    parts <- c(parts, interp(sR, "vascular_catheter_interpretation_cvc_high_pvc_low"))
-  Filter(Negate(is.null), parts)
+  at <- positions(state_map, c("cvc", "pvc"), within_range = TRUE)
+  if (!all(at %in% c("low", "high"))) return(character(0))
+  key <- if (all(at == "high")) "both_above" else
+    if (all(at == "low")) "both_below" else
+    if (at[["cvc"]] == "high") "cvc_high_pvc_low" else "pvc_high_cvc_low"
+  interp(sR, paste0("vascular_catheter_interpretation_", key))
 }
 
 interpret_intestinal_microbiome <- function(state_map, sR, registry = NULL) {
-  cs <- sapply(c(hm = "human_milk", pro = "probiotic"), \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (length(cs) == 0) return(character(0))
-  parts <- character(0)
-  # Combined patterns (both metrics available)
-  if (length(cs) == 2) {
-    if (all(cs == "high"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_both_above"))
-    else if (all(cs == "low"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_both_below"))
-    if (cs["hm"] == "high" && cs["pro"] == "low")
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_hm_high_pro_low"))
-    if (cs["hm"] == "low" && cs["pro"] == "high")
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_hm_low_pro_high"))
+  metrics <- c(hm = "human_milk", pro = "probiotic")
+  # The text on both speaks of their reference ranges, the text on one of its
+  # use alone.
+  at <- positions(state_map, metrics, within_range = TRUE)
+  keys <- if (all(at %in% c("low", "high"))) {
+    if (all(at == "high")) "both_above" else
+      if (all(at == "low")) "both_below" else
+      paste0("hm_", at[["hm"]], "_pro_", at[["pro"]])
+  } else {
+    at <- positions(state_map, metrics)
+    at <- at[at %in% c("low", "high")]
+    paste0(names(at), rep("_", length(at)), at)
   }
-  # Single-metric direction-aware interpretation
-  if (length(parts) == 0) {
-    if (isTRUE(cs["hm"] == "low"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_hm_low"))
-    if (isTRUE(cs["hm"] == "high"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_hm_high"))
-    if (isTRUE(cs["pro"] == "low"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_pro_low"))
-    if (isTRUE(cs["pro"] == "high"))
-      parts <- c(parts, interp(sR, "intestinal_microbiome_interpretation_pro_high"))
-  }
-  Filter(Negate(is.null), parts)
+  unlist(lapply(keys, function(key)
+    interp(sR, paste0("intestinal_microbiome_interpretation_", key))))
 }
 
 interpret_nec <- function(state_map, sR, registry = NULL) {
@@ -646,7 +650,7 @@ interpret_kangaroo_care <- function(state_map, sR, registry = NULL) {
 #   Total + components (e.g., vs / inv+niv): when the total is an
 #     outlier, its text mentions the components that compare alike.
 #   Peer group (e.g., cvc + pvc): peers that compare alike share the text
-#     of the first.
+#     of the first, which is followed by what is advised for each other one.
 # Devices compare alike where their rates stand on the same side and their use
 # says the same about it, each judged by the same kind of reference, so that
 # the one text is true of all. Every other outlier has a text of its own.
@@ -673,13 +677,16 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
       sR$outlier[[paste0(pairing_prefix, d)]]$metric_label %||% d,
       character(1), USE.NAMES = FALSE), sR)
   }
-  comparison <- function(d) {
+  # What the use of a device says of its rate.
+  use_concordance <- function(d) {
     use <- first_state(usage, d)
+    if (is.null(use)) "no_quartiles" else classify_concordance(
+      state_map[[d]], use,
+      sR$outlier[[paste0(pairing_prefix, d)]]$above_is_concerning %||% TRUE)
+  }
+  comparison <- function(d) {
     paste(coarse_states[[d]], is_pooled_state(state_map[[d]]),
-          if (is.null(use)) "no_quartiles" else classify_concordance(
-            state_map[[d]], use,
-            sR$outlier[[paste0(pairing_prefix, d)]]$above_is_concerning %||% TRUE),
-          is_pooled_state(use))
+          use_concordance(d), is_pooled_state(first_state(usage, d)))
   }
   comparisons <- vapply(outlier_devs, comparison, character(1))
 
@@ -724,18 +731,25 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
   # ── Case 2: peer group ─────────────────────────────────────────
   if (length(outlier_devs) >= 2) {
     if (length(unique(comparisons)) == 1) {
-      # All alike — compose for the first, mention the rest
+      # All alike — compose for the first, mention the rest with the advice of
+      # their own, which the first device's does not give
       first_dev <- outlier_devs[1]
       rest_devs <- outlier_devs[-1]
       pairing <- pairing_of(first_dev)
       if (!is.null(pairing)) {
         text <- compose_interpretation(
           state_map[[first_dev]], pairing, first_state(usage, first_dev), sR)
+        similar <- as.character(interpolate_translation(
+          sR$outlier$composed$similar_pattern,
+          metric_labels = metric_labels(rest_devs),
+          .open = "{", .close = "}"))
+        advice <- lapply(outlier_devs, function(d) select_action(
+          coarse_states[[d]], use_concordance(d), pairing_of(d)))
+        others <- setdiff(unlist(advice[-1]), advice[[1]])
         if (!is.null(text))
-          parts <- c(parts, paste(text, as.character(interpolate_translation(
-            sR$outlier$composed$similar_pattern,
-            metric_labels = metric_labels(rest_devs),
-            .open = "{", .close = "}"))))
+          parts <- c(parts, paste(c(text, similar, vapply(
+            others, resolve_table_refs, character(1), USE.NAMES = FALSE)),
+            collapse = " "))
       }
       return(parts)
     }
@@ -784,31 +798,27 @@ interpret_agent_detection_per_inf_type <- function(state_map, sR, registry = NUL
   # share on the engine's data, the Infectious Agent Detection Rate before it.
   suffix <- if (detection_rate_engine) "_engine" else ""
   components <- c("bsi", "hap", "nec", "ssi")
-  cs <- sapply(components, \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (length(cs) == 0) return(character(0))
-  if (all(cs == "low"))
-    return(Filter(Negate(is.null), interp(sR, paste0("agent_detection_per_inf_type_interpretation_all_below", suffix))))
-  if (all(cs == "high"))
-    return(Filter(Negate(is.null), interp(sR, paste0("agent_detection_per_inf_type_interpretation_all_above", suffix))))
-  parts <- character(0)
-  if (any(cs == "high"))
-    parts <- c(parts, interp(sR, paste0("agent_detection_per_inf_type_interpretation_some_above", suffix)))
-  if (any(cs == "low"))
-    parts <- c(parts, interp(sR, paste0("agent_detection_per_inf_type_interpretation_some_below", suffix)))
-  Filter(Negate(is.null), parts)
+  at <- positions(state_map, components)
+  at <- at[!is.na(at)]
+  text <- function(which) interp(sR, paste0(
+    "agent_detection_per_inf_type_interpretation_", which, suffix))
+  # A text on all infection types speaks of their reference ranges, and one
+  # type alone is not all of them.
+  ranged <- positions(state_map, names(at), within_range = TRUE)
+  together <- length(at) >= 2L && !anyNA(ranged)
+  speaking_of(
+    if (together && all(at == "low")) text("all_below") else
+      if (together && all(at == "high")) text("all_above") else
+      c(if (any(at == "high")) text("some_above"),
+        if (any(at == "low")) text("some_below")),
+    names(at))
 }
 
 interpret_secondary_bsi <- function(state_map, sR, registry = NULL) {
-  cs <- sapply(c("nec", "hap", "ssi"), \(m) {
-    if (m %in% names(state_map)) coarse_state(state_map[[m]]) else NA
-  })
-  cs <- cs[!is.na(cs)]
-  if (sum(cs == "high", na.rm = TRUE) >= 2)
-    return(Filter(Negate(is.null), interp(sR, "secondary_bsi_interpretation_multiple_above")))
-  character(0)
+  at <- positions(state_map, c("nec", "hap", "ssi"), within_range = TRUE)
+  high <- names(at)[at %in% "high"]
+  if (length(high) < 2L) return(character(0))
+  speaking_of(interp(sR, "secondary_bsi_interpretation_multiple_above"), high)
 }
 
 # Outlier detection configuration - groups of related metrics
@@ -976,17 +986,22 @@ outlier_groupings <- list(
 # this file, so that the tests in `../tests/` exercise the same code.
 
 # Compose structured output for a single group.
-# Returns NULL (skip), a string (zero early-exit), or a list with:
-#   $sections       — list of list(framing, labels) per outlier direction
+# Returns NULL where no metric of the group stands outside the reference, a
+# string (zero early-exit), or a list with:
+#   $listed         — the labels of its metrics per direction of
+#                     `outlier_directions`
 #   $interpretation — character vector (0-N interpretation sentences)
+#   $unexplained    — the labels of those metrics that no sentence speaks of
 compose_group_text <- function(group_config, state_map, sR, registry = NULL,
                                table_name = NULL, labels = NULL) {
   prefix <- group_config$template_prefix
-  metrics <- ia_fold_identifier(group_config$metrics)
+  # A group can name one row twice, by an engine's identity and by an older
+  # dataset's label, which fold to the same key.
+  metrics <- unique(ia_fold_identifier(group_config$metrics))
   total_metric <- group_config$total_metric
   available <- metrics[metrics %in% names(state_map)]
 
-  if (length(available) == 0) return(NULL)
+  if (!has_outliers(state_map[available])) return(NULL)
 
   # Zero early-exit on total metric (only "zero" — na and no_benchmark
   # are handled by has_outliers() gating the callout entirely)
@@ -1003,55 +1018,30 @@ compose_group_text <- function(group_config, state_map, sR, registry = NULL,
     }
   }
 
-  # Determine component metrics (exclude total_metric, folded above)
-  components <- if (!is.null(total_metric)) {
-    available[available != total_metric]
-  } else {
-    available
-  }
-
-  # Partition into below/above lists (localized labels)
-  below_labels <- character(0)
-  above_labels <- character(0)
-  for (metric in components) {
-    s <- as.character(state_map[[metric]])
-    if (s %in% c("zero", "below_q1")) {
-      below_labels <- c(below_labels,
-                        localize_metric_name(metric, sR, table_name, labels))
-    } else if (s == "above_q3") {
-      above_labels <- c(above_labels,
-                        localize_metric_name(metric, sR, table_name, labels))
-    }
-  }
-
-  # Build sections (one per non-empty direction)
-  sections <- list()
-  if (length(below_labels) > 0) {
-    sections <- c(sections, list(list(
-      framing = sR$outlier$framing_below_q1,
-      labels = below_labels
-    )))
-  }
-  if (length(above_labels) > 0) {
-    sections <- c(sections, list(list(
-      framing = sR$outlier$framing_above_q3,
-      labels = above_labels
-    )))
-  }
+  # Every metric outside the reference is listed, a total among them: a text
+  # of the group can pass over the total, and an excess in it would then stand
+  # nowhere.
+  outliers <- get_outliers(state_map[available])
+  name_all <- function(metrics) vapply(metrics, function(metric)
+    localize_metric_name(metric, sR, table_name, labels), character(1),
+    USE.NAMES = FALSE)
 
   # Interpretation (pass full state_map + registry for cross-table context)
   interpretation <- character(0)
-  if (!is.null(group_config$interpret) && is.function(group_config$interpret)) {
+  if (is.function(group_config$interpret))
     interpretation <- group_config$interpret(state_map, sR, registry)
-  }
+  # The metrics that the sentences speak of: those that the function names
+  # through speaking_of(), all of the group where it names none.
+  explained <- if (length(interpretation) == 0L) character(0) else
+    attr(interpretation, "metrics") %||% available
 
-  if (length(sections) == 0 && length(interpretation) == 0) return(NULL)
-
-  # Generic fallback is handled by format_outlier_text() — it collects labels
-  # from groups without specific interpretation and renders one summary at the end.
+  # The general sentence on the metrics without one of their own is composed
+  # by format_outlier_text(), once for the whole table.
   list(
-    sections = sections,
-    interpretation = if (is.character(interpretation)) interpretation else character(0)
+    listed = lapply(outliers, name_all),
+    interpretation = as.character(interpretation),
+    unexplained = name_all(setdiff(unlist(outliers, use.names = FALSE),
+                                   explained))
   )
 }
 
@@ -1060,19 +1050,17 @@ compose_group_text <- function(group_config, state_map, sR, registry = NULL,
 # registry: full metric_registry for cross-table context
 group_outliers <- function(state_map, table_name = NULL, sR = NULL,
                            registry = NULL, labels = NULL) {
-  below <- get_outliers_below(state_map)
-  above <- get_outliers_above(state_map)
-
   grouped <- list(
     grouped_text = list(),
-    ungrouped = list(below_q1 = below, above_q3 = above),
+    ungrouped = get_outliers(state_map),
     table_name = table_name,
     labels = labels
   )
 
-  remove_case_insensitive <- function(values, values_to_remove) {
-    values[!(ia_fold_identifier(values) %in%
-               ia_fold_identifier(values_to_remove))]
+  # The ungrouped metrics of every direction without `metrics`.
+  remove_case_insensitive <- function(ungrouped, metrics) {
+    lapply(ungrouped, function(values)
+      values[!(ia_fold_identifier(values) %in% ia_fold_identifier(metrics))])
   }
 
   table_groupings <- outlier_groupings[[table_name]]
@@ -1080,16 +1068,12 @@ group_outliers <- function(state_map, table_name = NULL, sR = NULL,
     for (group_name in names(table_groupings)) {
       group_config <- table_groupings[[group_name]]
       if (!is.null(group_config$classify_args)) next
-      group_metrics <- ia_fold_identifier(group_config$metrics)
-
       composed <- compose_group_text(group_config, state_map, sR, registry,
                                      table_name, labels)
       if (!is.null(composed)) {
         grouped$grouped_text[[group_name]] <- composed
-        grouped$ungrouped$below_q1 <- remove_case_insensitive(
-          grouped$ungrouped$below_q1, group_metrics)
-        grouped$ungrouped$above_q3 <- remove_case_insensitive(
-          grouped$ungrouped$above_q3, group_metrics)
+        grouped$ungrouped <- remove_case_insensitive(
+          grouped$ungrouped, group_config$metrics)
       }
     }
   }
@@ -1102,12 +1086,8 @@ group_outliers <- function(state_map, table_name = NULL, sR = NULL,
   # NEOIPC-PERMANENT(dataset-format): never drop this block. A stored dataset
   # outlives every release, and this report renders a dataset saved before
   # 5d48216 no matter how far compatibility moves on.
-  if (identical(table_name, "infectious_agent_detection_rate_per_inf_type_table")) {
-    grouped$ungrouped$below_q1 <- remove_case_insensitive(
-      grouped$ungrouped$below_q1, "all")
-    grouped$ungrouped$above_q3 <- remove_case_insensitive(
-      grouped$ungrouped$above_q3, "all")
-  }
+  if (identical(table_name, "infectious_agent_detection_rate_per_inf_type_table"))
+    grouped$ungrouped <- remove_case_insensitive(grouped$ungrouped, "all")
 
   return(grouped)
 }
@@ -1153,75 +1133,48 @@ render_outlier_section <- function(framing, labels) {
 }
 
 # Format outlier text for display in callout boxes.
-# Aggregates across all groups within a table: directional sections first,
-# then specific interpretations, then generic summary (with metric names) last.
+# Aggregates across all groups within a table: the list of each direction
+# first, then specific interpretations, then the generic summary, which names
+# the metrics that none of them speaks of.
 format_outlier_text <- function(outlier_groups, sR) {
   if (is.null(outlier_groups) || length(outlier_groups) == 0) return("")
 
-  table_name <- outlier_groups$table_name
-  labels <- outlier_groups$labels
   early_exits <- character(0)
-  all_below_labels <- character(0)
-  all_above_labels <- character(0)
+  listed <- lapply(outlier_directions, function(states) character(0))
   specific_interpretations <- character(0)
   generic_labels <- character(0)
 
   # Collect from grouped items
-  if (length(outlier_groups$grouped_text) > 0) {
-    for (group_name in names(outlier_groups$grouped_text)) {
-      item <- outlier_groups$grouped_text[[group_name]]
-      if (is.character(item)) {
-        early_exits <- c(early_exits, item)
-      } else if (is.list(item)) {
-        group_labels <- character(0)
-        for (section in item$sections) {
-          if (identical(section$framing, sR$outlier$framing_below_q1)) {
-            all_below_labels <- c(all_below_labels, section$labels)
-          } else {
-            all_above_labels <- c(all_above_labels, section$labels)
-          }
-          group_labels <- c(group_labels, section$labels)
-        }
-        if (length(item$interpretation) > 0 && any(nzchar(item$interpretation))) {
-          specific_interpretations <- c(
-            specific_interpretations,
-            paste(item$interpretation, collapse = " ")
-          )
-        } else if (length(item$sections) == 0) {
-          generic_labels <- c(generic_labels, group_labels)
-        }
-      }
+  for (item in outlier_groups$grouped_text) {
+    if (is.character(item)) {
+      early_exits <- c(early_exits, item)
+      next
     }
+    for (direction in names(listed))
+      listed[[direction]] <- c(listed[[direction]], item$listed[[direction]])
+    if (any(nzchar(item$interpretation)))
+      specific_interpretations <- c(
+        specific_interpretations, paste(item$interpretation, collapse = " "))
+    generic_labels <- c(generic_labels, item$unexplained)
   }
 
   # Collect from ungrouped items (always use generic fallback)
-  for (direction in c("below_q1", "above_q3")) {
-    metrics <- outlier_groups$ungrouped[[direction]]
-    if (length(metrics) > 0) {
-      direction_labels <- sapply(metrics, function(m)
-        localize_metric_name(m, sR, table_name, labels))
-      if (direction == "below_q1") {
-        all_below_labels <- c(all_below_labels, direction_labels)
-      } else {
-        all_above_labels <- c(all_above_labels, direction_labels)
-      }
-      generic_labels <- c(generic_labels, direction_labels)
-    }
+  for (direction in names(listed)) {
+    direction_labels <- vapply(
+      outlier_groups$ungrouped[[direction]] %||% character(0), function(m)
+        localize_metric_name(m, sR, outlier_groups$table_name,
+                             outlier_groups$labels),
+      character(1), USE.NAMES = FALSE)
+    listed[[direction]] <- c(listed[[direction]], direction_labels)
+    generic_labels <- c(generic_labels, direction_labels)
   }
 
-  # Render: early-exits, directional sections, specific interpretations, generic
+  # Render: early-exits, directional lists, specific interpretations, generic
   parts <- early_exits
-
-  if (length(all_above_labels) > 0) {
-    parts <- c(parts, render_outlier_section(
-      sR$outlier$framing_above_q3, all_above_labels
-    ))
-  }
-  if (length(all_below_labels) > 0) {
-    parts <- c(parts, render_outlier_section(
-      sR$outlier$framing_below_q1, all_below_labels
-    ))
-  }
+  for (direction in names(listed))
+    if (length(listed[[direction]]) > 0L)
+      parts <- c(parts, render_outlier_section(
+        sR$outlier[[paste0("framing_", direction)]], listed[[direction]]))
 
   parts <- c(parts, unique(specific_interpretations))
 

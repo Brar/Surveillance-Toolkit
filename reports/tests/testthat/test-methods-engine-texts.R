@@ -412,13 +412,14 @@ test_that("the per-agent methods paragraph names the engine's row and Total deno
 # pre-engine data, the positive share on the engine's.
 test_that("the outlier callout under the testing table names the engine's measure", {
   local((function() {
-    leaked <- c("detection_rate_engine", "coarse_state", "interp",
-                "interpret_agent_detection_per_inf_type")
+    definitions <- c("coarse_state", "interp", "is_pooled_state", "positions",
+                     "speaking_of",
+                     "interpret_agent_detection_per_inf_type")
+    leaked <- c("detection_rate_engine", definitions)
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
-    setup_definition("Partner-Report", "coarse_state")
-    setup_definition("Partner-Report", "interp")
-    setup_definition("Partner-Report", "interpret_agent_detection_per_inf_type")
+    for (definition in definitions)
+      setup_definition("Partner-Report", definition)
     state_map <- c(bsi = "above_q3", hap = "above_q3")
     detection_rate_engine <<- FALSE
     expect_match(
@@ -435,7 +436,7 @@ test_that("the outlier callout under the testing table names the engine's measur
     state_map <- c(bsi = "above_q3", hap = "below_q1")
     mixed <- collapse_ws(interpret_agent_detection_per_inf_type(state_map, sR))
     expect_match(mixed,
-                 "Higher positive shares may reflect thorough microbiological workup practices")
+                 "Higher positive shares may reflect extensive microbiological workup")
     expect_match(mixed,
                  "Lower positive shares may reflect differences in microbiological sampling practices")
     detection_rate_engine <<- FALSE

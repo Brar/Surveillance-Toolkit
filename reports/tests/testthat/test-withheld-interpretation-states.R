@@ -1,11 +1,12 @@
 # The outlier texts tell a withheld comparison and a refused comparison from
-# a quartile that is not there yet. A row whose reference quartiles the
+# a quartile that the reference does not give. A row whose reference quartiles the
 # reference dataset withholds, and every row of a table whose join the engine
 # refused, stand in no comparison; the classification gives each its own state,
 # read from the same withheld index the table's notes read and from the refusal
 # record the table's callout reads, and the interpretation prints a clause that
-# says so. No text may call such a quartile "not yet available", and no text
-# may place a withheld figure inside or outside a range it cannot see.
+# says so. No text may say of such a quartile that the reference gives none, as
+# of a row with too few departments or events, and no text may place a withheld
+# figure inside or outside a range it cannot see.
 #
 #   Rscript reports/tests/run-report-tests.R
 #
@@ -112,7 +113,8 @@ test_that("every row of a refused table takes the refused state", with_installed
 setup_interpretation <- function() {
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
-                 "select_action", "assemble_interpretation",
+                 "select_action", "resolve_table_refs",
+                 "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "rates_in_use", "with_one_clause",
                  "device_rate_names", "speaking_catheters", "used_no_more",
@@ -129,20 +131,20 @@ test_that("the concordance names the withheld and refused quartiles apart", with
   expect_identical(
     classify_concordance("above_q3", "reference_refused", TRUE),
     "reference_refused")
-  # A quartile that is simply not there yet keeps its own clause.
+  # A quartile that the reference does not give keeps its own clause.
   expect_identical(classify_concordance("above_q3", "no_benchmark", TRUE),
                    "no_quartiles")
 }))
 
-test_that("the composed interpretation says withheld, not not yet available", with_installed_globals(function() {
+test_that("the composed interpretation says withheld, not that there are no quartiles",with_installed_globals(function() {
   setup_interpretation()
   pairing <- sR$outlier$pairing_bsi
   text <- compose_interpretation("above_q3", pairing, "reference_withheld", sR)
   expect_match(text, "withheld", fixed = TRUE)
-  expect_no_match(text, "not yet available", fixed = TRUE)
+  expect_no_match(text, "gives no quartiles", fixed = TRUE)
   text <- compose_interpretation("above_q3", pairing, "reference_refused", sR)
   expect_match(text, "other rate definitions", fixed = TRUE)
-  expect_no_match(text, "not yet available", fixed = TRUE)
+  expect_no_match(text, "gives no quartiles", fixed = TRUE)
 }))
 
 test_that("a withheld device-associated pair never reads as within the range", with_installed_globals(function() {
@@ -174,7 +176,7 @@ test_that("a withheld fallback metric is not placed inside the reference range",
   # The ventilator utilisation figure is withheld: no text may say where it
   # stands against the reference range.
   expect_no_match(text, "within the reference range", fixed = TRUE)
-  expect_no_match(text, "not yet available", fixed = TRUE)
+  expect_no_match(text, "gives no quartiles", fixed = TRUE)
 }))
 
 test_that("the NEC text names withheld human milk beside the secondary clause", with_installed_globals(function() {
@@ -186,5 +188,5 @@ test_that("the NEC text names withheld human milk beside the secondary clause", 
              levels = metric_state_levels))
   text <- paste(interpret_nec(state_map, sR, registry), collapse = " ")
   expect_match(text, "withheld", fixed = TRUE)
-  expect_no_match(text, "not yet available", fixed = TRUE)
+  expect_no_match(text, "gives no quartiles", fixed = TRUE)
 }))
