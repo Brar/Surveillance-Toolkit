@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 18:59+0100\n"
+"POT-Creation-Date: 2026-12-24 23:01+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -689,6 +689,54 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-department_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of this department spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of the reference data spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
@@ -2105,6 +2153,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The Antibiotic Exposure Density Rate calculated across all infants from all departments in the reference data."
+msgstr ""
+
+#. type: Hash Value: tbl-antibiotic-utilization sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "patients given any antibiotic"
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization substance_days
@@ -3565,6 +3619,12 @@ msgstr ""
 msgid "Both third-generation cephalosporin resistance (3GCR) and carbapenem resistance (CARBR) are elevated, indicating broad Gram-negative resistance. This may limit treatment options and may warrant enhanced infection control measures and antimicrobial stewardship review."
 msgstr ""
 
+#. type: Hash Value: outlier abr_gram_negative_3gcr_high_car_no_quartiles
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Elevated third-generation cephalosporin resistance (3GCR) may indicate extended-spectrum beta-lactamase (ESBL) production. The reference gives no quartiles for carbapenem resistance."
+msgstr ""
+
 #. type: Hash Value: outlier abr_gram_negative_3gcr_high_car_unknown
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -3604,7 +3664,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_above_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Positive shares are above the reference range across infection types. Higher positive shares may reflect extensive microbiological workup."
+msgid "Positive shares are above the reference range across infection types. Higher positive shares may reflect which infections are tested and how samples are taken."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_below
@@ -3628,7 +3688,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_above_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Higher positive shares may reflect extensive microbiological workup."
+msgid "Higher positive shares may reflect which infections are tested and how samples are taken."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_below
@@ -3676,7 +3736,7 @@ msgstr ""
 #. type: Hash Value: outlier antibiotic_rate_ab_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No antibiotic exposure was recorded during the surveillance period despite available patient day data. This is unusual in a neonatal setting and may indicate incomplete data capture, a very small population resulting from narrow filter criteria, or generation of the report very early after starting surveillance."
+msgid "No antibiotic exposure was recorded during the surveillance period. How much this says depends on how completely antibiotics were recorded, on the number of patients, and on how long surveillance has run."
 msgstr ""
 
 #. type: Hash Value: outlier antibiotic_rate_interpretation_all_above
@@ -3737,6 +3797,12 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Where this means few device-days, a low rate may also be due to chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed action_none_recorded
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No such infection was recorded. How much this says depends on how completely infections were recorded and on how many days the rate rests on."
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_high
@@ -3880,7 +3946,7 @@ msgstr ""
 #. type: Hash Value: outlier framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The following metrics are above the pooled rate of the reference population. The reference gives no quartiles for them:"
+msgid "The following metrics are more than ten times the pooled rate of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier framing_above_q3
@@ -4258,7 +4324,7 @@ msgstr ""
 #. type: Hash Value: outlier resistance_test_interpretation_routine_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low resistance testing rates may limit the ability to detect resistant organisms. This could affect both clinical management and the accuracy of reported resistance rates."
+msgid "Low resistance testing rates may limit the ability to detect resistant infectious agents. This could affect both clinical management and the accuracy of reported resistance rates."
 msgstr ""
 
 #. type: Hash Value: outlier secondary_bsi_interpretation_multiple_above
@@ -4276,7 +4342,7 @@ msgstr ""
 #. type: Hash Value: outlier share_framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is above the pooled share of the reference population. The reference gives no quartiles for them:"
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is more than ten times the pooled share of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_above_q3
@@ -4306,7 +4372,7 @@ msgstr ""
 #. type: Hash Value: outlier surgery_operations_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Operations per patient operated on are above the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgid "Operations per patient operated on are more than ten times the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
 msgstr ""
 
 #. type: Hash Value: outlier surgery_operations_below
@@ -4330,7 +4396,7 @@ msgstr ""
 #. type: Hash Value: outlier surgery_share_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The share of patients operated on is above the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgid "The share of patients operated on is more than ten times the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
 msgstr ""
 
 #. type: Hash Value: outlier surgery_share_below
@@ -4408,7 +4474,7 @@ msgstr ""
 #. type: Hash Value: outlier ventilatory_support_vs_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No ventilatory support exposure was recorded during the surveillance period despite available patient day data. This may indicate incomplete data capture, a very small population, or generation of the report very early after starting surveillance."
+msgid "No ventilatory support was recorded during the surveillance period. How much this says depends on how completely ventilatory support was recorded, on the number of patients, and on how long surveillance has run."
 msgstr ""
 
 #. type: Hash Value: own_data_label
@@ -4729,10 +4795,22 @@ msgstr ""
 msgid "{column}: The Surgical Site Infection Rate for your department."
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates intro
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "@tbl-surgical-procedure-rates shows, for your department, the share of patients operated on and the operations per patient operated on, per procedure group."
+msgstr ""
+
 #. type: Hash Value: tbl-surgical-procedure-rates operations_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{column}: The operations per patient your department operated on in the row's group."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates section_announcement
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates share_rate_footnote
@@ -4819,7 +4897,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group.\n"
+msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
 msgstr ""
 
 #. type: Plain text
@@ -4903,7 +4981,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-surgical-procedure.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-surgical-procedure-rates shows, for your department, the share of patients operated on and the operations per patient operated on, per procedure group. Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
+msgid "`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$intro else \"\"` Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5500,6 +5578,12 @@ msgstr ""
 msgid "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates opening_cross_reference
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid " (@tbl-surgical-procedure-rates)"
+msgstr ""
+
 #. type: Hash Value: withheld_cell_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5595,7 +5679,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on (@tbl-surgical-procedure-rates).\n"
+msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$opening_cross_reference else \"\"`.\n"
 msgstr ""
 
 #. type: Hash Value: author-meta

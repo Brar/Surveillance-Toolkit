@@ -15,6 +15,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The birth-weight and gestational-age case-mix figures of the Partner and
+  Reference Reports describe their values to a screen reader, not just their
+  construction. Where a figure prints, its description states the patient
+  count of the dataset it draws, that dataset's quartiles and mean as its own
+  axis labels show them, and, wherever its density curve draws, the span that
+  curve covers. A joined reference is described by its own sentences beside
+  the department's, and a reference that is withheld, refused, or absent adds
+  no word, so the withheld figure and the one without a reference read alike.
+  A figure too small to draw stands a note in its place, and that note states
+  no values. A count of one patient reads in the singular.
 - The Partner Report and the Reference Report now carry their licence. The
   Reference Report's first page names the copyright holder and states that the
   report's own text stands under CC BY 4.0 while the report as a whole, which
@@ -192,6 +202,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that says so; and they state that the edition prints crude rates and that the NeoIPC Core
   Protocol's stratified comparison and its standardized infection rate are not yet
   implemented.
+- The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
+  carry the notes the use-rate figures already carried: a share resting on a sparse
+  denominator is explained by a note naming the patients given any antibiotic it counts
+  among, a share whose uncertainty cannot be estimated says so instead of standing bare,
+  and a pooled interval resting on few degrees of freedom is marked on the share. The
+  Partner Report notes both its own share and the reference's, and where no interval
+  prints, the notes keep their short forms.
 
 ### Changed
 
@@ -274,6 +291,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   branch with `loadNamespace("neoipcr")` in place of `library(neoipcr)`; neither leaves neoipcr on the search path,
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
   call now finds no function and halts the render rather than silently running the package.
+- The surgical sections name the surgical procedure rate table only where that
+  table prints. Where the stored dataset carries no surgical slot or a shape
+  the report cannot read, the reports print a short sentence in its place, and
+  where the surgical procedure rate table is switched off and the surgical site
+  infection rate table keeps the section, the Reference Report's opening leaves
+  the table's name out as well; the Partner Report's introduction now opens
+  directly on the case-mix prose and the Reference Report's opening sentence
+  closes without the reference, so no page sends the reader to a table that was
+  not printed.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches

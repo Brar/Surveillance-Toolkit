@@ -1796,6 +1796,62 @@ agent_per_infection_engine <- ia_engine_table(
       "infectious_agent_detection_rate_per_agent_ontology_table",
     "infectious_agent_detection_rate_per_agent_table"))
 
+# The surgical procedure table's chunk reads this state to choose between the
+# table and its standing sentences; the section's prose names the table only
+# where the table prints and its switch is on, from the
+# `surgery_prose_names_table` derived below. The state stands here beside the
+# shape checks the other prose files follow, before any of them is included.
+# The benchmark join appends each dataset's name to every column, so the
+# joined surgery table carries the department's `..._own` figures beside the
+# reference's `..._ref` pooled and quartile figures, both measures suffixed
+# `_share` or `_operations`. NEOIPC-PERMANENT(dataset-format): never let this
+# read fail. A stored dataset outlives every release, and one stored before
+# the current shape of the two-measure table existed has its slot filled under
+# older names: the single-rate engine writes `n_own`, its one measure —
+# `pooled_own`, or `rate_own` in the last state before the two measures — and
+# the measure's interval and quartile columns, and neoipcr's join keeps a
+# side's share columns absent rather than filling them; a two-measure side
+# lacking the sparse-data flag columns is an older form too — this report
+# renders only the current shape, and the Reference Report's check rejects a
+# side without the flags for the same reason. This check likewise names every
+# own-side column the table path reads, so a side missing one prints the
+# sentence naming the older release instead of a print that aborts or silently
+# loses a measure's marks. The department's own columns therefore tell the
+# shapes apart: `printed` is true for the current shape with operations, which
+# renders the table; without operations the slot prints the no-data sentence,
+# and so does a slot the join hands over without any own-side surgery table;
+# `older_stored` is true for a slot filled under an older engine release's
+# names, which prints the sentence naming that release.
+surgery_table_state <- local({
+  surgery_data <- benchmark_data$surgery_rate_table
+  own_shape_columns <- c(
+    "pro_cat", "n_patients_operated_own", "n_operations_own",
+    "pooled_share_own", "ci_lower_share_own", "ci_upper_share_own",
+    "sparse_data_share_own", "pooled_operations_own",
+    "ci_lower_operations_own", "ci_upper_operations_own",
+    "sparse_data_operations_own")
+  own_shape_present <- all(own_shape_columns %in% names(surgery_data))
+  list(
+    printed = own_shape_present &&
+      sum(surgery_data$n_patients_operated_own, na.rm = TRUE) > 0,
+    older_stored = !own_shape_present &&
+      any(c("pooled_own", "rate_own", "pooled_share_own",
+            "pooled_operations_own") %in% names(surgery_data)))
+})
+
+# Whether the section's prose may name the procedure table is the switch and
+# the dataset read together: the surgery section opens on either of its two
+# tables' switches (`show_section_surgical`), and the section's opening is
+# included outside the `.show()` div by which `_content.qmd` hides the
+# procedure table's file. With that switch off and the SSI rate table's on,
+# the section stands and the dataset can carry a printable table, so an
+# opening reading the dataset alone would name a table the reader never
+# gets. The opening and the introduction, which stands inside the div with
+# the table, print their sentences from this one fact; the table's chunk
+# needs no such read, as it stands inside the switch's `.show()` already.
+surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
+  surgery_table_state$printed
+
 # The contrast sentence of the infectious-agent resistance table's
 # introduction names the measures of both resistance tables, so it waits for
 # both checks above and takes the engine's wording only where both of them
@@ -2451,6 +2507,27 @@ pal <- c(NeoIPC_pallette[5],NeoIPC_pallette[2],NeoIPC_pallette[6])
 ```{r Case-mix figure records}
 #| include: false
 
+# The value-axis labels of the two case-mix figures. A figure's `!expr`
+# options evaluate before its chunk body, and its description states the
+# values under the very labels its axis prints, so the two labels stand here
+# and the figure chunks read them beside their own breaks.
+label_bw <- function(x) {
+  paste(
+    format(x),
+    sR$gramm_abbreviation,
+    sep = sR$unit_separator)
+}
+
+week_labels <- function(x) {
+  paste(
+    format(
+      as.integer(x / 7),
+      big.mark = sR$digit_group_separator
+    ),
+    sR$week_abbreviation,
+    sep = sR$unit_separator)
+}
+
 # The number of patient records a case-mix figure's dataset holds. A figure
 # joined for the Partner Report carries one dataset per row, named in the
 # dataset column, which both tables of the figure share; a figure of a single
@@ -2520,6 +2597,86 @@ case_mix_figure_panels <- function(figure, dataset_names) {
     "no-bnch"
   }
   list(panel = panel, markers = markers)
+}
+
+# The screen-reader description of a case-mix figure: the construction
+# sentence naming what draws, then the values the figure shows of it — the
+# patient count wherever the figure prints, a dataset's quartiles and mean
+# wherever its box plot prints, and its drawn span wherever its curve
+# prints. The caller hands out the dataset names only where the reference
+# reading is "shown", so a withheld, refused, or absent reference never
+# reaches the description, and a withheld reference and no reference at all
+# render identically. A figure too small to draw stands a note in its place,
+# and a note states no values. The numbers are the figure's own stored
+# numbers read under its axis labels: gestational ages in completed weeks,
+# birth weights rounded to whole grams first, since the ends of a trimmed
+# density and a mean are seldom whole while the axis only ever shows its
+# whole breaks.
+case_mix_figure_description <- function(figure, dataset_names, label,
+                                        x_column, figure_key, round_values) {
+  marks <- case_mix_figure_marks(figure, dataset_names)
+  panels <- case_mix_figure_panels(figure, dataset_names)
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panels$panel]])
+  if (!marks$bars) {
+    return(chunk_option_text(sentences[[1]]))
+  }
+  data <- sR$`fig-alt`$data
+  value <- function(x) {
+    label(if (round_values) round(x) else x)
+  }
+  density_split <- function(dataset) {
+    rows <- figure$density
+    if (is.null(rows) || !("dataset" %in% names(rows))) {
+      return(rows)
+    }
+    rows[rows$dataset == dataset, , drop = FALSE]
+  }
+  marks_rows <- function(dataset) {
+    rows <- figure$location_parameters
+    if (!is.null(rows) && "dataset" %in% names(rows)) {
+      rows <- rows[rows$dataset == dataset, , drop = FALSE]
+    }
+    rows[1, , drop = FALSE]
+  }
+  own_records <- figure_record_count(figure, "own")
+  sentences <- c(sentences, list(interpolate_translation(
+    if (own_records == 1L) data[["count-department_one"]]
+    else data[["count-department"]],
+    count = format_integer(own_records))))
+  if (marks$own) {
+    own_row <- marks_rows("own")
+    sentences <- c(sentences, list(interpolate_translation(
+      data[["values-department"]],
+      q1 = value(own_row$q1), q2 = value(own_row$q2),
+      q3 = value(own_row$q3), mean = value(own_row$mean))))
+    own_density <- density_split("own")
+    if (NROW(own_density) > 1L) {
+      sentences <- c(sentences, list(interpolate_translation(
+        data[["curve-department"]],
+        from = value(min(own_density[[x_column]])),
+        to = value(max(own_density[[x_column]])))))
+    }
+  }
+  if (marks$ref) {
+    ref_records <- figure_record_count(figure, "ref")
+    sentences <- c(sentences, list(interpolate_translation(
+      if (ref_records == 1L) data[["count-reference_one"]]
+      else data[["count-reference"]],
+      count = format_integer(ref_records))))
+    ref_row <- marks_rows("ref")
+    sentences <- c(sentences, list(interpolate_translation(
+      data[["values-reference"]],
+      q1 = value(ref_row$q1), q2 = value(ref_row$q2),
+      q3 = value(ref_row$q3), mean = value(ref_row$mean))))
+    ref_density <- density_split("ref")
+    if (NROW(ref_density) > 1L) {
+      sentences <- c(sentences, list(interpolate_translation(
+        data[["curve-reference"]],
+        from = value(min(ref_density[[x_column]])),
+        to = value(max(ref_density[[x_column]])))))
+    }
+  }
+  chunk_option_text(paste(sentences, collapse = " "))
 }
 
 ```

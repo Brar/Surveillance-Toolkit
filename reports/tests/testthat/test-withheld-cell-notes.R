@@ -1270,9 +1270,14 @@ test_that("the Partner antibiotic-utilization table footnotes the share of a
     label = "tbl-antibiotic-utilization")
 
   note <- "The reference dataset withholds this figure."
+  share_note <- "Its uncertainty cannot be estimated from the data."
   fn <- cell_footnotes(tbl, "share_pooled")
-  expect_equal(names(fn), "2")
-  expect_equal(unname(fn[[1]]), note)
+  expect_equal(names(fn)[fn == note], "2")
+  # The mark blanks the share figure on row 2 alone, so the share's own
+  # no-interval note stands on the four rows that keep their stored figure
+  # and its stored flag; the marked row carries the withheld note alone.
+  expect_equal(names(fn)[fn == share_note], c("1", "3", "4", "5"))
+  expect_equal(length(fn), 5L)
   # The mark names only the share: the rate set's columns print unnoted.
   for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                    header_en$q3)) {
@@ -1296,6 +1301,8 @@ share_cell_cases <- list(
 test_that("the Partner antibiotic-utilization table footnotes each share
            measure of a withheld reference figure on one row", {
   note <- "The reference dataset withholds this figure."
+  long_note <- paste0("Its uncertainty cannot be estimated from the data, ",
+                      "so it has no confidence interval.")
   slot <- "antibiotic_utilization_table"
   base <- withheld_base()
   for (case in share_cell_cases) {
@@ -1304,6 +1311,15 @@ test_that("the Partner antibiotic-utilization table footnotes each share
       list(list(table = slot, part = case$part,
                 keys = c(row_id = "J01CF04", atc5_group = "J01CF"))))
     withheld_table <- withheld_reference_join(ds, slot)
+    if (startsWith(case$part, "ci_")) {
+      # The mark removes the bound and leaves the row's share figure
+      # standing; the base stores the share's no-interval and sparse
+      # flags TRUE in every row, so the cell would take the share's own
+      # note beside the withheld one. Clearing the marked row's flags
+      # leaves the withheld note alone there.
+      withheld_table$no_interval_share_ref[2] <- FALSE
+      withheld_table$sparse_data_share_ref[2] <- FALSE
+    }
     expect_true(is.na(withheld_table[[paste0(case$part, "_ref")]][2]),
                 info = case$part)
     expect_false(is.na(withheld_table$pooled_ref[2]))
@@ -1313,8 +1329,17 @@ test_that("the Partner antibiotic-utilization table footnotes each share
       withheld = list(ref = ds$withheld)),
       label = "tbl-antibiotic-utilization")
     fn <- cell_footnotes(tbl, case$column)
-    expect_equal(names(fn), "2", info = case$part)
-    expect_equal(unname(fn[[1]]), note, info = case$part)
+    expect_equal(names(fn)[fn == note], "2", info = case$part)
+    if (startsWith(case$part, "ci_")) {
+      # The rows the mark leaves standing keep their stored no-interval
+      # flag, so the share's own note stands beside each figure; the
+      # marked row carries the withheld note alone.
+      expect_equal(names(fn)[fn == long_note], c("1", "3", "4", "5"),
+                   info = case$part)
+      expect_equal(length(fn), 5L, info = case$part)
+    } else {
+      expect_equal(length(fn), 1L, info = case$part)
+    }
     # The mark names only the share: the rate set's columns print unnoted.
     for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                      header_en$q3)) {
@@ -1369,6 +1394,14 @@ test_that("the Partner antibiotic-utilization table withholds the share
       withheld_table$ci_lower_share_ref[row] <- 96.0
       withheld_table$ci_upper_share_ref[row] <- 99.0
     }
+  # The standing rows take bounds by the direct writes and the marked row
+  # keeps the blank its mark leaves. The base stores the share's
+  # no-interval and sparse flags TRUE in every row, so the flags would
+  # note the standing shares beside their intervals and the marked one
+  # under the withheld note; the flags go, and the withheld note stands
+  # alone on the table.
+  withheld_table$no_interval_share_ref[] <- FALSE
+  withheld_table$sparse_data_share_ref[] <- FALSE
   tbl <- render_case("Partner-Report", "pooled", "benchmark_data", list(
     antibiotic_utilization_table = withheld_table,
     dataset_names = c("own", "ref"),

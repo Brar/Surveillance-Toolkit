@@ -228,6 +228,26 @@ fig-alt:
     # tenth of the largest one's part are needed in each tail; panel A then
     # carries no curve, only the reference box plot and its marks in panel B.
     reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+  # Translators: the value sentences that follow the construction sentence of
+  # the case-mix figures' screen-reader text above, one per drawn part. Each
+  # stands only where the figure draws its part: the count where the figure
+  # prints, the quartiles and mean wherever that dataset's box plot prints,
+  # and the span wherever its curve prints. "This department" is the report's
+  # department; "the reference data" is the network's reference dataset, a
+  # Partner Report's benchmark and what the Reference Report draws. The count
+  # sentences agree with their number and carry a `_one` sibling, as the
+  # families in docs/count-dependent-strings.md do. Values are the figure's
+  # own stored numbers under its axis labels: birth weights in whole grams,
+  # gestational ages in completed weeks.
+  data:
+    count-department: "The figure shows {count} patients of this department."
+    count-department_one: "The figure shows {count} patient of this department."
+    count-reference: "The figure shows {count} patients of the reference data."
+    count-reference_one: "The figure shows {count} patient of the reference data."
+    values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    values-reference: "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    curve-department: "The density curve of this department spans {from} to {to}."
+    curve-reference: "The density curve of the reference data spans {from} to {to}."
 fig_sample_size: "(N = {count} patients)"
 # Translators: the leading line of the notes that stand in a case-mix
 # figure; the condition, and for the reference note its reason, follow as
@@ -1077,6 +1097,12 @@ tbl-antibiotic-utilization:
   pooled_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated across all infants
     from all departments in the reference data.
+  # Translators: this names what the patients-receiving-it share counts
+  # among. It fills the placeholder {units} in the sentence "The equivalent
+  # of fewer than {threshold} independent {units} in the denominator" of the
+  # sparse-data footnote, so the value must be the plural term for the
+  # patients that sentence counts.
+  sparse_units: "patients given any antibiotic"
   substance_days: "Substance-days"
   tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:

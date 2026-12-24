@@ -129,6 +129,10 @@ test_that("the minimum check names the withheld count in place of the check", {
     leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
+    # The region spans the Methods shape checks, whose surgery derivation
+    # reads the procedure table's switch as a render's params carry it from
+    # the QMD default.
+    params <<- modifyList(params, list(includeSurgicalProcedureRateTable = TRUE))
     base <- withheld_base()
     # A withheld value never stops a render: the minimum-departments check
     # only warns, and where the count it would check is withheld it says
@@ -147,6 +151,9 @@ test_that("a reference dataset of fewer than five departments warns", {
     leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
+    # The region's surgery derivation reads the switch as the render's
+    # params carry it; see the case above.
+    params <<- modifyList(params, list(includeSurgicalProcedureRateTable = TRUE))
     # A small count that prints reaches the check's own warning.
     reference_data <<- list(n_departments = 3L)
     expect_warning(run_setup_region("Department minimum check"),

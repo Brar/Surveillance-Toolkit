@@ -688,6 +688,75 @@ test_that("the Partner measure tables read their clauses from the joined counts"
   })())
 })
 
+# The calc pool's antibiotic rows enter on the same number of departments
+# under both measures — nought everywhere — so its note's two clauses
+# carry equal counts there and cannot show which column worded which. The
+# two tests below give each measure its own count on the column that
+# stores it: the days of therapy on the table's quartile-department
+# column, the patients receiving a substance on that column's share
+# counterpart. The note must then name each clause's own number; a clause
+# worded from the other measure's column names the wrong one, and a clause
+# whose column is absent drops out of the note.
+test_that("the antibiotic note names each measure's own department count", {
+  last_note <- function(gt_tbl) {
+    notes <- unlist(gt_tbl$`_source_notes`)
+    notes[length(notes)]
+  }
+  local((function() {
+    install_render_setup("Reference-Report", "all")
+    cS <- sR$contributors
+    rd <- fixture_calc_reference_dataset()
+    rd$antibiotic_utilization_table$quartile_departments <- 3L
+    rd$antibiotic_utilization_table$quartile_departments_share <- 5L
+    gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
+                          label = "tbl-antibiotic-utilization")
+    expect_identical(last_note(gt_tbl), as.character(interpolate_translation(
+      cS$pooledPatientsQuartilesMeasures, departments = "2", patients = "3",
+      clauses = paste(c(
+        interpolate_translation(
+          cS$clauseShared, quartile_departments = "3",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionDays, units = cS$unitsPatientDays)),
+        interpolate_translation(
+          cS$measureShared, measure = cS$measureReceiving,
+          quartile_departments = "5",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionCount, units = cS$unitsPatientsGivenAntibiotic))),
+        collapse = "; "))))
+  })())
+})
+
+test_that("the Partner antibiotic note names each measure's own joined count", {
+  last_note <- function(gt_tbl) {
+    notes <- unlist(gt_tbl$`_source_notes`)
+    notes[length(notes)]
+  }
+  local((function() {
+    install_render_setup("Partner-Report", "all")
+    cS <- sR$contributors
+    bench <- fixture_calc_benchmark_dataset()
+    bench$table_contributors <- list(
+      ref = fixture_calc_reference_dataset()$table_contributors)
+    bench$antibiotic_utilization_table$quartile_departments_ref <- 3L
+    bench$antibiotic_utilization_table$quartile_departments_share_ref <- 5L
+    gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
+                          label = "tbl-antibiotic-utilization")
+    expect_identical(last_note(gt_tbl), as.character(interpolate_translation(
+      cS$pooledPatientsQuartilesMeasures, departments = "2", patients = "3",
+      clauses = paste(c(
+        interpolate_translation(
+          cS$clauseShared, quartile_departments = "3",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionDays, units = cS$unitsPatientDays)),
+        interpolate_translation(
+          cS$measureShared, measure = cS$measureReceiving,
+          quartile_departments = "5",
+          inclusion_rule = interpolate_translation(
+            cS$inclusionCount, units = cS$unitsPatientsGivenAntibiotic))),
+        collapse = "; "))))
+  })())
+})
+
 # The resistance table's rows are written in the order the dataset was
 # built, while the table arranges them by its printed order. The per-row
 # clause names each row's count under the label the table prints for it,
