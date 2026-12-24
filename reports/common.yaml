@@ -1077,6 +1077,12 @@ tbl-antibiotic-utilization:
   pooled_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated across all infants
     from all departments in the reference data.
+  # Translators: this names what the patients-receiving-it share counts
+  # among. It fills the placeholder {units} in the sentence "The equivalent
+  # of fewer than {threshold} independent {units} in the denominator" of the
+  # sparse-data footnote, so the value must be the plural term for the
+  # patients that sentence counts.
+  sparse_units: "patients given any antibiotic"
   substance_days: "Substance-days"
   tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:

@@ -192,6 +192,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that says so; and they state that the edition prints crude rates and that the NeoIPC Core
   Protocol's stratified comparison and its standardized infection rate are not yet
   implemented.
+- The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
+  carry the notes the use-rate figures already carried: a share resting on a sparse
+  denominator is explained by a note naming the patients given any antibiotic it counts
+  among, a share whose uncertainty cannot be estimated says so instead of standing bare,
+  and a pooled interval resting on few degrees of freedom is marked on the share. The
+  Partner Report notes both its own share and the reference's, and where no interval
+  prints, the notes keep their short forms.
 
 ### Changed
 
@@ -265,16 +272,6 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   directly on the case-mix prose and the Reference Report's opening sentence
   closes without the reference, so no page sends the reader to a table that was
   not printed.
-- The Reference Report prints the sentence that stands in a table it cannot
-  read as prose, not as markup: its surgical procedure and antibiotic
-  utilization chunks omitted the option that passes such a sentence through
-  as it is, and a rendered page showed the Pandoc div markers and a raw
-  LaTeX longtable where the reader should have found the sentence.
-- The Surgical Site Infections rate table prints its no-data sentence as prose
-  in both reports: its table chunk carried the caption options but not the one
-  that passes such a sentence through as it is, so a department without
-  surgical site infection data saw the Pandoc div markers and a raw LaTeX
-  longtable in place of the sentence.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
@@ -507,6 +504,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
+  holds only the tables such a report prints. The report also calculated the tables it did not show,
+  and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
+  so in the table's place or stops with a message that names the table and the reason.
+- The sentence that stands in place of a table without data prints as a sentence in the Reference
+  Report's tables of antibiotic use, resistance rates, surgical procedures, and surgical site
+  infections, and in the Partner Report's table of surgical site infections. It stood in a block of
+  code there, with its markup around it.
 - The formula under a rate table stays on its page. A formula does not wrap by itself, so the one
   under the table of infectious agents ran over the edge of the page in English, and further in a
   language with longer words; a long numerator or denominator now stands in several lines.

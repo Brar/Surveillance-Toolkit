@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 14:42+0100\n"
+"POT-Creation-Date: 2026-12-24 14:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -2105,6 +2105,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The Antibiotic Exposure Density Rate calculated across all infants from all departments in the reference data."
+msgstr ""
+
+#. type: Hash Value: tbl-antibiotic-utilization sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "patients given any antibiotic"
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization substance_days
