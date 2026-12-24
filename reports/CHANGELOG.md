@@ -48,11 +48,6 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the table's contributors entry, which the engine
   writes, so a report rendered on an engine that carries the surgery table
   without that entry prints the table without the note.
-- The Reference Report's introductory list prints the distribution across the
-  departments of its patient records and of its patient-days as quartiles,
-  beside the patients, admissions and patient-days already there. A line
-  stands only where the display rule prints the quartiles; the list otherwise
-  ends where it does now.
 - A new table, "Surgical Site Infections per 100 Surgical Procedures", stands
   in the Partner and Reference Reports: the overall rate per 100 procedures
   with its gamma interval, split into its three depths: superficial

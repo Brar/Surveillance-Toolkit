@@ -306,13 +306,6 @@ headerList:
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records
-  patientDaysPerDepartmentQuartiles: Patient-days per department
-  patientRecordsPerDepartmentQuartiles: Patient records per department
-  # Translators:
-  # The value of the entries "Patient records per department" and "Patient-days per department".
-  # `{q1}`, `{q2}` and `{q3}` are replaced by whole numbers; the Q letters carry subscript
-  # digits, the first and the last quartile and the median. Keep them as written.
-  quartilesValue: "Q₁ {q1}, Q₂ {q2}, Q₃ {q3}"
   # Translators: the title-table entry naming the surveillance-end dates the
   # report was built with; the value is either an explicit span, one of the
   # one-sided entries below, or the all-dates entry.

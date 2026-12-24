@@ -972,43 +972,32 @@ test_that("the overview states the mean surveillance time per admission", {
   })())
 })
 
-# The list prints both quartile lines with the fields, at the shared value
-# string, and closes without either where the dataset stores none — a
-# class's dataset, or one saved before the quartiles arrived.
-test_that("the introduction list prints the overview's per-department quartiles", {
+test_that("the introduction list prints no quartiles of the departments, though a stored dataset holds them", {
   local((function() {
-    leaked <- c("dR", "sR")
+    leaked <- c("dR", "sR", "ref_counts", "reference_data", "ia_agent_table")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    list_shape <- function(report, file) {
-      lines <- strsplit(methods_text(report, file), "\n")[[1]]
-      lines <- lines[!grepl("^```", lines)]
-      trimws(collapse_ws(gsub("^## ", "", lines)))
-    }
     install_render_setup("Reference-Report", "none")
     sR$decimal_mark <<- table_decimal_mark(locale_gt)
-    dR <<- format_dataset_resources(
-      list(),
-      list(n_departments = 6L, n_patients = 210L, n_enrollments = 180L,
-           n_patient_days = 1400L,
-           n_patients_quartiles = list(q1 = 2L, q2 = 7L, q3 = 15L),
-           n_patient_days_quartiles = list(q1 = 12L, q2 = 45L, q3 = 90L)),
-      sR)
-    out <- list_shape("Reference-Report", "_introduction-list.qmd")
-    expect_match(out, paste0(term_label(
-      sR$headerList$patientRecordsPerDepartmentQuartiles, sR),
-      " : Q₁ 2, Q₂ 7, Q₃ 15"), fixed = TRUE)
-    expect_true(endsWith(out, paste0(term_label(
-      sR$headerList$patientDaysPerDepartmentQuartiles, sR),
-      " : Q₁ 12, Q₂ 45, Q₃ 90")))
-    dR <<- format_dataset_resources(
-      list(),
-      list(n_departments = 3L, n_patients = 210L, n_enrollments = 180L,
-           n_patient_days = 1400L), sR)
+    count <- function(total, q1, q2, q3) {
+      tibble::tibble(total = total, pooled_mean = total / 20, q1 = q1, q2 = q2,
+                     q3 = q3, quartile_departments = 20L)
+    }
+    reference_data <<- list(
+      n_departments = 20L,
+      n_patients = count(2107L, 41L, 73L, 157L),
+      n_enrollments = count(2207L, 43L, 79L, 163L),
+      n_patient_days = count(42013L, 811L, 1453L, 3109L),
+      n_patients_with_severe_infection = 3L,
+      incidence_density_rate_table = tibble::tibble(inf = "si", n = 4L),
+      n_surgical_patients = tibble::tibble(total = 0L),
+      n_surgical_procedures = tibble::tibble(total = 0L))
+    setup_definition("Reference-Report", "ia_agent_table")
+    setup_definition("Reference-Report", "ref_counts")
+    dR <<- format_dataset_resources(list(), ref_counts, sR)
     out <- methods_text("Reference-Report", "_introduction-list.qmd")
-    expect_no_match(out, term_label(
-      sR$headerList$patientRecordsPerDepartmentQuartiles, sR), fixed = TRUE)
-    expect_no_match(out, term_label(
-      sR$headerList$patientDaysPerDepartmentQuartiles, sR), fixed = TRUE)
+    expect_match(out, "2107", fixed = TRUE)
+    expect_no_match(
+      out, "Q₁|\\b(41|73|157|43|79|163|811|1453|3109)\\b", perl = TRUE)
   })())
 })
 

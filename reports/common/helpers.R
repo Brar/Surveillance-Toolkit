@@ -1675,25 +1675,6 @@ format_dataset_resources <- function(metadata, counts, sR) {
     )
   }
 
-  # The departments' quartiles of patient records and of patient-days: an
-  # optional field like the severe infections'. The Reference Report's setup
-  # hands over a triple only where the display rule prints them, and the
-  # introduction list then words it; a dataset that stores none leaves the
-  # lines out. NEOIPC-PERMANENT(dataset-format): never make these fields
-  # required. A stored dataset outlives every release, and these reports
-  # render a dataset saved before the overview quartiles arrived no matter
-  # how far compatibility moves on.
-  if (!is.null(counts$n_patients_quartiles)) {
-    result$numberOfPatientsQuartiles <- as.list(vapply(
-      counts$n_patients_quartiles[c("q1", "q2", "q3")], format_integer,
-      character(1)))
-  }
-  if (!is.null(counts$n_patient_days_quartiles)) {
-    result$numberOfPatientDaysQuartiles <- as.list(vapply(
-      counts$n_patient_days_quartiles[c("q1", "q2", "q3")], format_integer,
-      character(1)))
-  }
-
   # Infectious agent fields (optional — present in Reference-Report and
   # Partner-Report): like the patients' slot above, a stored dataset before
   # the infectious-agent columns leaves no field for the openings, and the
@@ -1778,39 +1759,6 @@ format_dataset_resources <- function(metadata, counts, sR) {
   }
 
   result
-}
-
-#' The overview's per-department quartiles, where the report may print them
-#'
-#' The overall Reference Report prints the departments' quartiles of patient
-#' records and of patient-days only from 5 departments: below 5, a quartile
-#' can be one named department's count. The quartiles are computed over
-#' every department, so the departments that enter are the departments the
-#' dataset counts. The engine computes them for every reference dataset,
-#' whatever its division, so a class or range edition prints no quartile
-#' line whatever its dataset stores: the edition decides, not the dataset.
-#' A stored dataset predating the engine's quartiles stores none; NULL
-#' leaves the list's lines out.
-#' NEOIPC-PERMANENT(dataset-format): see the overview-quartiles marker in
-#' format_dataset_resources in this file; never drop the NULL return above.
-#' @param count The dataset's `n_patients` or `n_patient_days` entry.
-#' @param n_departments The dataset's single department count.
-#' @param range_edition Whether this edition divides its departments by a
-#'   birth-weight or gestation-weeks bound.
-#' @return The named triple `q1`, `q2`, `q3` where it stands, NULL otherwise.
-overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
-  if (isTRUE(range_edition)) {
-    return(NULL)
-  }
-  if (length(n_departments) != 1L || is.na(n_departments) ||
-      n_departments < 5L) {
-    return(NULL)
-  }
-  if (is.null(count[["q1"]]) || is.null(count[["q2"]]) ||
-      is.null(count[["q3"]])) {
-    return(NULL)
-  }
-  count[c("q1", "q2", "q3")]
 }
 
 #' The contributors' statement beneath a pooled table
