@@ -392,9 +392,21 @@ speaking_catheters <- function(bsi_state, catheters) {
   character(0)
 }
 
+# Whether the department is known to have used each of the `devices` no more
+# than the reference does. The rates of sepsis/BSI and pneumonia are per
+# patient-day and the device-associated ones per device-day, so much use can
+# carry the whole of an excess at a low rate per device-day.
+used_no_more <- function(usage, devices) {
+  all(vapply(devices, function(device) {
+    state <- first_state(usage, device)
+    !is.null(state) && coarse_state(state) %in% c("low", "mid")
+  }, logical(1)))
+}
+
 interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   parts <- character(0)
   dev_ass <- registry$dev_ass_incidence_density_rate_table
+  usage <- registry$usage_density_rate_table
 
   # Definition 1: Severe infection (unpaired — directs to components)
   si_state <- first_state(state_map, "si")
@@ -416,8 +428,10 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
       pairing$paired_label <- sR$outlier[[
         paste0("pairing_dev_ass_", names(speaking))]]$metric_label
     # That a high rate may come from infections without a device is said only
-    # where the rate of every catheter in use is known and contradicts it.
-    if (!all(coarse_state(catheters) %in% "low"))
+    # where the rate of every catheter in use is known and contradicts it, and
+    # where none of them was used more than in the reference.
+    if (!all(coarse_state(catheters) %in% "low") ||
+        !used_no_more(usage, names(catheters)))
       pairing$action_elevated_narrowed <- NULL
     bsi_text <- compose_interpretation(
       bsi_state, pairing, if (length(speaking) > 0L) speaking[[1L]], sR)
@@ -432,7 +446,9 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
     # The rate it is compared with takes the name that its own text gives it.
     pairing$primary_paired_label <- sR$outlier$pairing_dev_ass_vs$metric_label
     vs_dev_state <- first_state(dev_ass, "vs")
-    vs_util_state <- first_state(registry$usage_density_rate_table, "vs")
+    vs_util_state <- first_state(usage, "vs")
+    # As with the catheters, much use keeps the devices in the explanation.
+    if (!used_no_more(usage, "vs")) pairing$action_elevated_narrowed <- NULL
     paired_with <- function(label, ref) {
       modifyList(pairing, list(paired_label = pairing[[label]],
                                paired_ref = pairing[[ref]]))

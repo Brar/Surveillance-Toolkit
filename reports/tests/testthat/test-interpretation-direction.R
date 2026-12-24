@@ -41,7 +41,7 @@ with_interpretation <- function(code, edit = identity) {
                  "select_action", "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
-                 "catheter_states", "speaking_catheters",
+                 "catheter_states", "speaking_catheters", "used_no_more",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
                  "interpret_dev_ass_vascular_catheter",
@@ -384,7 +384,7 @@ test_that("pneumonia is compared with the rate under ventilatory support, not wi
       "The pneumonia rate is ", c(high = "above", low = "below")[[rate]],
       " the reference range", how, sprintf(vs_rate, word),
       advice("pairing_hap", key))
-    # The use stands on the other side each time and decides nothing.
+    # Where the use stands says nothing of the comparison.
     expect_identical(hap_text("above_q3", "above_q3", "below_q1"),
                      says("high", ", consistent with ", "elevated", "action_elevated"))
     expect_identical(hap_text("above_q3", "below_q1", "q2_to_q3"),
@@ -450,10 +450,13 @@ test_that("a use judged by the pooled rate is set against no reference range", {
 catheter_names <- c(cvc = "CVC-associated sepsis/BSI rate",
                     pvc = "PVC-associated sepsis/BSI rate")
 both_catheters <- "device-associated sepsis/BSI rates"
-bsi_text <- function(rate, cvc, pvc)
+# The use of both catheters is an ordinary one unless a case says otherwise.
+bsi_text <- function(rate, cvc, pvc, cvc_use = "q2_to_q3", pvc_use = "q1_to_q2")
   paste(interpret_severe_infection(table_states(severe_rows, bsi = rate), sR, list(
     dev_ass_incidence_density_rate_table =
-      table_states(device_rows, cvc = cvc, pvc = pvc))), collapse = " ")
+      table_states(device_rows, cvc = cvc, pvc = pvc),
+    usage_density_rate_table = table_states(device_rows, cvc = cvc_use, pvc = pvc_use))),
+    collapse = " ")
 
 test_that("sepsis/BSI and its catheter-associated part are described by where each stands", {
   with_interpretation(function() expect_states(
@@ -549,6 +552,36 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
           rate, "with", cvc, "and", pvc))
       }
     expect_identical(wrong, character(0))
+  })
+})
+
+test_that("much use of a device keeps it in the explanation of a high rate per patient-day", {
+  # A rate per device-day below its range can carry an excess per patient-day
+  # where the device was used much: at 60 device-days per 100 patient-days, 6
+  # infections per 1000 device-days are 3.6 per 1000 patient-days, against 2.0
+  # for 10 per 1000 at 20 per 100.
+  with_interpretation(function() {
+    expect_advice <- function(text, pairing, ruled_out, info)
+      expect_true(endsWith(text, advice(pairing, if (ruled_out)
+        "action_elevated_narrowed" else "action_elevated")), info = paste(info, text))
+    no_more <- function(use) isTRUE(side[use] %in% c("low", "mid"))
+    for (use in metric_state_levels) {
+      expect_advice(hap_text("above_q3", "below_q1", use), "pairing_hap",
+                    no_more(use), use)
+      # The use of a catheter without a rate of its own does not matter.
+      expect_advice(bsi_text("above_q3", "na", "below_q1", use, "q1_to_q2"),
+                    "pairing_bsi", TRUE, use)
+      for (other in metric_state_levels)
+        expect_advice(bsi_text("above_q3", "below_q1", "zero", use, other),
+                      "pairing_bsi", no_more(use) && no_more(other), paste(use, other))
+    }
+    # A report without the use of its devices cannot rule them out.
+    expect_advice(hap_text("above_q3", "below_q1"), "pairing_hap", FALSE, "no use")
+    expect_advice(paste(interpret_severe_infection(
+      table_states(severe_rows, bsi = "above_q3"), sR,
+      list(dev_ass_incidence_density_rate_table =
+             table_states(device_rows, cvc = "below_q1", pvc = "below_q1"))),
+      collapse = " "), "pairing_bsi", FALSE, "no use")
   })
 })
 

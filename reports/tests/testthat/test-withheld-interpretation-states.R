@@ -115,8 +115,8 @@ setup_interpretation <- function() {
                  "select_action", "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "catheter_states",
-                 "speaking_catheters", "interpret_severe_infection",
-                 "interpret_nec")) {
+                 "speaking_catheters", "used_no_more",
+                 "interpret_severe_infection", "interpret_nec")) {
     setup_definition("Partner-Report", name)
   }
 }

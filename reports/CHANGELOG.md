@@ -510,6 +510,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   sepsis/BSI rate are said to do so, where the text called them "within the reference range", and
   that a high sepsis/BSI rate may come from infections without a device is said only where the rate
   of every catheter in use is known and contradicts it.
+- The Partner Report leaves the devices out of the explanation of a high sepsis/BSI or pneumonia rate
+  only where the department is known to have used them no more than the reference does. These rates
+  are per patient-day and the device-associated ones per device-day, so much use can carry the whole
+  excess although each rate per device-day is low.
 - The Partner Report's text on necrotizing enterocolitis names the partner that explains the rate
   before one that contradicts it, so little use of probiotics no longer goes unmentioned beside much
   human milk, and it passes over lactation support only where the human milk is known to be given
