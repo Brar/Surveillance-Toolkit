@@ -266,7 +266,8 @@ account, as 2.40.12 does for the patient of every event it updates, and DHIS2's 
 The rewrite is not optional and cannot be deferred past the window: neoipcr and the reports join recorded codes to
 options with an inner join, so a value under an old code drops out of every antibiotic table **without a warning**,
 under-counting antibiotic exposure at every level; and the next user who opens such an event erases values with it.
-Finish with the anti-join of step 1 (`Find-NeoIPCUnresolvedOptionValue`), at zero unresolved.
+Finish with the anti-join of step 1 (`Find-NeoIPCUnresolvedOptionValue`), at zero unresolved. No report and no reference
+dataset is made from the instance between the deployment of step 4 and that audit.
 
 **Going back.** The forms open again only with that audit at zero. When the window ends before it is, restore the backup
 of step 3 and open the forms on the state before the migration. Nothing is lost by it, since nobody has entered anything
@@ -347,6 +348,14 @@ in between, and the migration gets a new window once the cause is settled.
    objects retained under step 4.2, are confirmed one by one against the dry run, before the forms reopen for entry.
 7. **Open the forms again**, once items 1 to 6 are done: take the maintenance page away, and check from another computer
    that a user without administrative rights signs in and opens a form.
+8. **Calculate the stored reference datasets again**, directly after item 7. neoipcr sets a department's exposure rates
+   and antibiotic use beside those of a reference dataset only where both were calculated from metadata that give every
+   antimicrobial substance the same code, AWaRe category, and ATC group. The migration renames four of these codes and
+   adds two substances, so a dataset calculated before it no longer matches: by neoipcr's source, both tables of the
+   Partner Report then show the department alone, and `get_benchmark_data()` warns (`neoipcr_tables_not_comparable`).
+   For every dataset in use, run `scripts/Build-ReferenceReport.ps1` with `-OutputFormats json` and the filters the
+   dataset was made with, under the neoipcr version of precondition 1's image, and replace the dataset with the result
+   under "Reference data" in the NeoIPC app.
 
 ## Step 7 — Later deployments
 
