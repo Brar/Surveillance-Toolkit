@@ -144,6 +144,13 @@
 
 .EXAMPLE
     ./scripts/Build-ReferenceReport.ps1 ./reference-data.json -OutputFormats pdf
+
+.NOTES
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+read a neoipcr checkout: the builder starts its R generators with R --vanilla, which skips
+the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+the document and not the figures. Each render names in the build log which neoipcr it
+loaded.
 #>
 
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Online')]

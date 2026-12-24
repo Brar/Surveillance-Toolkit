@@ -17,17 +17,17 @@ test_that("load_neoipcr() takes no argument from its caller", {
 })
 
 test_that("load_neoipcr() loads the source package without attaching it", {
-  src <- tempfile("loaderfake")
+  src <- tempfile("neoipcr")
   dir.create(file.path(src, "R"), recursive = TRUE)
-  write_lf(c("Package: loaderfake", "Version: 0.0.0", "Encoding: UTF-8"),
+  write_lf(c("Package: neoipcr", "Version: 0.0.0", "Encoding: UTF-8"),
            file.path(src, "DESCRIPTION"))
-  write_lf("export(loaderfake_exported)", file.path(src, "NAMESPACE"))
-  write_lf("loaderfake_exported <- function() 42", file.path(src, "R", "fun.R"))
+  write_lf("export(neoipcr_exported)", file.path(src, "NAMESPACE"))
+  write_lf("neoipcr_exported <- function() 42", file.path(src, "R", "fun.R"))
 
   on.exit({
-    if ("package:loaderfake" %in% search())
-      try(detach("package:loaderfake", character.only = TRUE), silent = TRUE)
-    try(unloadNamespace("loaderfake"), silent = TRUE)
+    if ("package:neoipcr" %in% search())
+      try(detach("package:neoipcr", character.only = TRUE), silent = TRUE)
+    try(unloadNamespace("neoipcr"), silent = TRUE)
     unlink(src, recursive = TRUE)
     # pkgload attaches its shims under the plain entry `devtools_shims`, with no `package:`
     # prefix (measured on pkgload 1.5.3: load_all(attach = FALSE) still puts that entry on
@@ -37,8 +37,8 @@ test_that("load_neoipcr() loads the source package without attaching it", {
     if ("devtools_shims" %in% search())
       try(detach("devtools_shims", character.only = TRUE), silent = TRUE)
   }, add = TRUE)
-  if ("package:loaderfake" %in% search())
-    try(detach("package:loaderfake", character.only = TRUE), silent = TRUE)
+  if ("package:neoipcr" %in% search())
+    try(detach("package:neoipcr", character.only = TRUE), silent = TRUE)
 
   # NEOIPCR_DEV_PATH is the loader's only lever to the source branch, and the harness may run
   # under any ambient value; pin it to the synthetic package and restore it after.
@@ -55,9 +55,9 @@ test_that("load_neoipcr() loads the source package without attaching it", {
   # The source branch, like the installed one, must return invisibly: it is called bare at a
   # chunk's top level, so a visible namespace value would typeset the namespace into the report.
   expect_false(res$visible)
-  expect_true(isNamespaceLoaded("loaderfake"))
-  expect_true(is.function(loaderfake::loaderfake_exported))
-  expect_false("package:loaderfake" %in% search())
+  expect_true(isNamespaceLoaded("neoipcr"))
+  expect_true(is.function(neoipcr::neoipcr_exported))
+  expect_false("package:neoipcr" %in% search())
 })
 
 # The installed branch, driven offline with no network: a minimal package named `neoipcr` is
@@ -117,39 +117,186 @@ test_that("load_neoipcr() loads the installed package without attaching it or pr
   expect_true(isNamespaceLoaded("neoipcr"))
   expect_true(is.function(neoipcr::neoipcr_exported))
   expect_false("package:neoipcr" %in% search())
+
+  # The installed branch must say what it loads, as the source branch names its folder: the
+  # version and the library the namespace came from, on stderr where the build log reads it.
+  # Red while the branch loads in silence.
+  said <- paste(capture.output(suppressWarnings(suppressMessages(
+    invisible(load_neoipcr()))), type = "message"), collapse = "\n")
+  expect_match(said, "Loading neoipcr 0.0.0 from ", fixed = TRUE)
+  # The loader prints dirname(system.file(...)), which is forward-slashed on Windows, where
+  # tempfile() gives a native backslash path: compare the two in the loader's form.
+  expect_match(said, normalizePath(lib, winslash = "/"), fixed = TRUE)
 })
 
-# A variable naming a path with no package there must fall back to the installed branch with a
-# message that names the variable: a developer who set NEOIPCR_DEV_PATH needs to learn the
-# variable, not only the path, since it is the variable the render goes on honouring. The pair of
-# outcomes is also the proof of the route — the source branch would raise pkgload on the
-# directory instead. The assertion runs in a child process whose stderr stands in a file, since
-# the loader writes its messages to stderr, where no in-process capture of R's output or message
-# stream reaches them. Red while the message names only the path.
-test_that("the installed fallback names NEOIPCR_DEV_PATH in its message", {
-  not_a_package <- tempfile("not-a-checkout")
-  dir.create(not_a_package, recursive = TRUE)
-  err <- tempfile("fallback-stderr")
-  on.exit(unlink(c(not_a_package, err), recursive = TRUE), add = TRUE)
-
-  # Forward slashes keep the Windows paths valid inside the child's R string literals. The child
-  # may exit non-zero where no neoipcr is installed either — the message is written before the
-  # load either way, so only its text is read.
+run_loader_child <- function(expr) {
+  # Runs the loader's source followed by the given lines in a fresh Rscript, returning its
+  # exit status and its stderr text: the loader refuses with an error and announces on stderr,
+  # where no in-process capture of R's output or message stream reaches a halted session.
+  # Forward slashes keep the Windows paths valid inside the child's R string literals.
   loader_fwd <- normalizePath(report_path("common", "load-neoipcr.R"),
                               winslash = "/", mustWork = TRUE)
-  child <- paste(c(
-    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")',
-            normalizePath(not_a_package, winslash = "/", mustWork = TRUE)),
-    sprintf('source("%s")', loader_fwd),
-    "suppressWarnings(suppressMessages(load_neoipcr()))"
-  ), collapse = "; ")
+  child <- paste(c(sprintf('source("%s")', loader_fwd), expr), collapse = "; ")
   r_bin <- file.path(R.home("bin"),
     if (identical(.Platform$OS.type, "windows")) "Rscript.exe" else "Rscript")
-  suppressWarnings(system2(r_bin, c("--vanilla", "-e", shQuote(child)),
+  err <- tempfile("loader-child-stderr")
+  status <- suppressWarnings(system2(r_bin, c("--vanilla", "-e", shQuote(child)),
     stdout = FALSE, stderr = err))
   said <- paste(readLines(err, warn = FALSE), collapse = "\n")
-  expect_match(said, "NEOIPCR_DEV_PATH", fixed = TRUE)
-  expect_match(said, "Falling back to the installed neoipcr", fixed = TRUE)
+  unlink(err)
+  list(status = as.integer(status), stderr = said)
+}
+
+# A variable naming a path with no package there must stop the render, naming the variable, the
+# path as given, and the folder the path was read from: a mistyped path, a path to the
+# DESCRIPTION file, and a moved folder all went on with the installed package, and one build
+# could calculate with the checkout and render with the installed package because the builders
+# start the generator in the caller's folder and Quarto in the report's. A relative path fits
+# one of those and not the other, so it now fails loudly where it does not fit. Red while the
+# loader only warns and falls back.
+test_that("a NEOIPCR_DEV_PATH that names no package stops the render", {
+  not_a_package <- tempfile("not-a-checkout")
+  dir.create(not_a_package, recursive = TRUE)
+  on.exit(unlink(not_a_package, recursive = TRUE), add = TRUE)
+
+  given <- normalizePath(not_a_package, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', given),
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "NEOIPCR_DEV_PATH", fixed = TRUE)
+  expect_match(res$stderr, given, fixed = TRUE)
+  expect_match(res$stderr, "names no package", fixed = TRUE)
+  # The phrase the hard stop adds over the former warn-and-fall-back text: a matcher
+  # that also fits the old warning would let a fallback return pass this test on
+  # exit status alone.
+  expect_match(res$stderr, "no DESCRIPTION there", fixed = TRUE)
+})
+
+# A path to a real checkout of another package names a folder that exists and carries a
+# DESCRIPTION, so it is refused by the Package field, not by the missing file: the render must
+# not load some other package's source under the loader's name.
+test_that("a checkout of another package is refused by name", {
+  other <- tempfile("other-checkout")
+  dir.create(file.path(other, "R"), recursive = TRUE)
+  write_lf(c("Package: notneoipcr", "Version: 9.9.9", "Encoding: UTF-8"),
+           file.path(other, "DESCRIPTION"))
+  write_lf("export(unrelated)", file.path(other, "NAMESPACE"))
+  write_lf("unrelated <- function() 1", file.path(other, "R", "fun.R"))
+  on.exit(unlink(other, recursive = TRUE), add = TRUE)
+
+  given <- normalizePath(other, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', given),
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "Package: notneoipcr", fixed = TRUE)
+  expect_match(res$stderr, "not neoipcr", fixed = TRUE)
+})
+
+# A DESCRIPTION that declares no Package field must be refused as declaring nothing, not as
+# declaring a package named NA: read.dcf answers NA_character_ for the absent field and
+# nzchar(NA) is TRUE, so an unguarded message prints "Package: NA". Red while the loader
+# printed the NA.
+test_that("a DESCRIPTION without a Package field is refused as declaring nothing", {
+  src <- tempfile("no-package-field")
+  dir.create(src, recursive = TRUE)
+  write_lf(c("Version: 0.0.0", "Encoding: UTF-8"), file.path(src, "DESCRIPTION"))
+  on.exit(unlink(src, recursive = TRUE), add = TRUE)
+
+  given <- normalizePath(src, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', given),
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "Package: <none>", fixed = TRUE)
+})
+
+# A DESCRIPTION the parser cannot read must be named as unreadable, not as declaring nothing.
+# read.dcf errors on a malformed line, and the loader collapsed every read failure into the
+# declaring-nothing message, so a syntax error in a real checkout's DESCRIPTION was reported as
+# "Package: <none>" - sending the developer hunting for a Package field their file actually has.
+# Red while every read.dcf failure took the declaring-nothing path.
+test_that("an unreadable DESCRIPTION is refused as unreadable, not as declaring nothing", {
+  src <- tempfile("malformed-desc")
+  dir.create(src, recursive = TRUE)
+  write_lf(c("Package: neoipcr", "this line has no colon and breaks the parser"),
+           file.path(src, "DESCRIPTION"))
+  on.exit(unlink(src, recursive = TRUE), add = TRUE)
+
+  given <- normalizePath(src, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', given),
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "cannot be read", fixed = TRUE)
+})
+
+# The path handed to the DESCRIPTION file itself, not to its folder, names no folder with a
+# DESCRIPTION inside it: the same hard stop answers it, with the folder clause carrying the
+# diagnosis. Red against the loader that only warned and fell back to the installed package.
+test_that("a path to a DESCRIPTION file is refused", {
+  src <- tempfile("desc-as-checkout")
+  dir.create(src, recursive = TRUE)
+  write_lf(c("Package: neoipcr", "Version: 0.0.0", "Encoding: UTF-8"),
+           file.path(src, "DESCRIPTION"))
+  on.exit(unlink(src, recursive = TRUE), add = TRUE)
+
+  given <- normalizePath(file.path(src, "DESCRIPTION"), winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', given),
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "no DESCRIPTION there", fixed = TRUE)
+})
+
+# The refusal must name the folder the relative path was read from, the one piece of
+# information a mistyped relative path needs: the builders start the generator in the
+# caller's folder and Quarto in the report's, so the folder differs between steps of one
+# build. R's getwd() prints forward slashes even on Windows (observed in this suite's
+# child sessions), so the assertion compares in that form.
+test_that("the refusal names the folder the path was read from", {
+  wd <- file.path(tempdir(), "loader-read-from")
+  dir.create(wd, recursive = TRUE)
+  on.exit(unlink(wd, recursive = TRUE), add = TRUE)
+
+  wd_fwd <- normalizePath(wd, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('setwd("%s")', wd_fwd),
+    'Sys.setenv(NEOIPCR_DEV_PATH = "no-such-checkout")',
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, sprintf('(read from "%s")', wd_fwd), fixed = TRUE)
+})
+
+# With no source checkout named and no installed neoipcr to load, the bare loadNamespace error
+# ("there is no package called 'neoipcr'") told the operator neither way out. The refusal must
+# name both: installing the package, or setting the variable. The child empties its library
+# paths and checks they hold no neoipcr before loading — exit status 3 means the ambient R
+# hides a neoipcr from no path the child can empty, and the test fails as the environment
+# problem it is rather than passing for the wrong reason.
+test_that("a missing installed neoipcr names both ways out", {
+  empty <- tempfile("empty-library")
+  dir.create(empty, recursive = TRUE)
+  on.exit(unlink(empty, recursive = TRUE), add = TRUE)
+
+  empty_fwd <- normalizePath(empty, winslash = "/", mustWork = TRUE)
+  res <- run_loader_child(c(
+    sprintf('.libPaths(c("%s"))', empty_fwd),
+    'if (requireNamespace("neoipcr", quietly = TRUE)) quit(status = 3)',
+    'Sys.unsetenv("NEOIPCR_DEV_PATH")',
+    "load_neoipcr()"
+  ))
+  expect_identical(res$status, 1L)
+  expect_match(res$stderr, "neoipcr", fixed = TRUE)
+  expect_match(res$stderr, "Install", fixed = TRUE)
+  expect_match(res$stderr, "NEOIPCR_DEV_PATH", fixed = TRUE)
 })
 
 # The source branch must also leave testthat off the search path. pkgload 1.5.3's load_all attaches
@@ -163,14 +310,14 @@ test_that("the installed fallback names NEOIPCR_DEV_PATH in its message", {
 # the loader passes attach_testthat = FALSE, without which load_all attaches testthat; and false where the
 # load takes the installed branch rather than the source one, which loads no synthetic package.
 test_that("load_neoipcr() leaves testthat off the search path in a fresh session", {
-  src <- tempfile("loaderfake")
+  src <- tempfile("neoipcr")
   dir.create(file.path(src, "R"), recursive = TRUE)
   dir.create(file.path(src, "tests", "testthat"), recursive = TRUE)
-  write_lf(c("Package: loaderfake", "Version: 0.0.0", "Encoding: UTF-8"),
+  write_lf(c("Package: neoipcr", "Version: 0.0.0", "Encoding: UTF-8"),
            file.path(src, "DESCRIPTION"))
-  write_lf("export(loaderfake_exported)", file.path(src, "NAMESPACE"))
-  write_lf("loaderfake_exported <- function() 42", file.path(src, "R", "fun.R"))
-  write_lf(c("library(testthat)", 'test_check("loaderfake")'),
+  write_lf("export(neoipcr_exported)", file.path(src, "NAMESPACE"))
+  write_lf("neoipcr_exported <- function() 42", file.path(src, "R", "fun.R"))
+  write_lf(c("library(testthat)", 'test_check("neoipcr")'),
            file.path(src, "tests", "testthat.R"))
 
   on.exit(unlink(src, recursive = TRUE), add = TRUE)
@@ -183,9 +330,11 @@ test_that("load_neoipcr() leaves testthat off the search path in a fresh session
     sprintf('Sys.setenv(NEOIPCR_DEV_PATH = "%s")', src_fwd),
     sprintf('source("%s")', loader_fwd),
     "suppressWarnings(suppressMessages(load_neoipcr()))",
-    # Require that the source branch ran: it loads the synthetic `loaderfake`. An installed `neoipcr`
-    # on the ambient library would load without attaching testthat and pass for the wrong reason.
-    'if (!isNamespaceLoaded("loaderfake")) quit(status = 2)',
+    # Require that the source branch ran: load_all puts its shims on the search path even with
+    # attach = FALSE, where the installed branch's loadNamespace adds nothing. An installed
+    # `neoipcr` on the ambient library would load without attaching testthat and pass for the
+    # wrong reason without this.
+    'if (!("devtools_shims" %in% search())) quit(status = 2)',
     'if ("package:testthat" %in% search()) quit(status = 1)',
     "quit(status = 0)"
   ), collapse = "; ")

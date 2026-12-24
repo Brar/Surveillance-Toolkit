@@ -170,7 +170,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   renders unchanged. Before, the checkout beside the Surveillance-Toolkit was the default where
   it existed, and the dataset export's default named `Surveillance-Toolkit/neoipcr`, one
   directory short of that sibling checkout, so on a machine without an installed neoipcr the
-  Patient Data Report's JSON export failed while its own PDF path loaded the checkout.
+  Patient Data Report's JSON export failed while its own PDF path loaded the checkout. A value
+  naming a folder that holds no neoipcr, or a checkout of another package, now stops the render
+  rather than going on with the installed package, naming the variable, the path as given and
+  the folder the path was read from: the builders start the generator in the caller's folder and
+  Quarto in the report's, so a build that fell back midway would calculate with a checkout and
+  render with the installed package. Every load names the neoipcr it brought — the source load
+  its folder, the installed load its version and its library — and the builders show that line
+  in the build log at normal verbosity.
 - The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
   the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
   in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once

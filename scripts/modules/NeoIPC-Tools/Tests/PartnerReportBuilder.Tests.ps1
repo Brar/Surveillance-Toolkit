@@ -251,4 +251,37 @@ writeLines(jsonlite::serializeJSON(structure(
                 Should -BeExactly 'includeSsiRateGroupsAndStrata:false'
         }
     }
+
+    Context 'The render announces the neoipcr it loaded' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            # A second stub directory, so the render answers with the line the loader
+            # really prints. A [Console]::Error.WriteLine in a stub .ps1 would bypass the
+            # builder's 2>&1 by handle inheritance and reach the harness unread, so the
+            # line goes into the pipeline the builder classifies. Red without the
+            # announcement branch in this builder's own render loop: the line then
+            # falls to Write-Verbose and never reaches the child's output.
+            $script:AnnounceStubsDir = Join-Path $TestDrive 'announce-stubs'
+            New-Item -ItemType Directory -Path $AnnounceStubsDir | Out-Null
+            @'
+#!/usr/bin/env pwsh
+#Requires -Version 7.6
+if ($args.Length -gt 0 -and $args[0] -eq 'check') { Write-Output 'Quarto installation check ok.' }
+if ($args.Length -gt 0 -and $args[0] -eq 'render') {
+    Write-Output 'Loading neoipcr from source: C:/src/neoipcr'
+}
+Add-Content -LiteralPath ${env:NEOIPC_FAKE_QUARTO_LOG} -Value $args
+exit 0
+'@ | Set-Content -LiteralPath (Join-Path $AnnounceStubsDir 'quarto.ps1') -Encoding utf8NoBOM
+            $script:Out = Join-Path $TestDrive 'out-announce'
+            $script:Result = & $InvokeBuilder $AnnounceStubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out
+            )
+        }
+
+        It 'shows the loader line at normal verbosity' {
+            $Result.Exit | Should -Be 0
+            $Result.Lines | Should -Contain 'Loading neoipcr from source: C:/src/neoipcr'
+        }
+    }
 }

@@ -14,10 +14,12 @@
     rule 2, no report file names a path into a sibling neoipcr checkout, whole or joined from
         two strings;
     rule 3, the loader takes no parameter; and
-    rule 4, every report setup document the test lists still loads the package with a bare
-        call (so rule 1 cannot turn green by dropping the calls).
+    rule 4, each report source the test lists — the four setup documents, the Partner
+        Certificate, the three generators, and the shared dataset helper — keeps its bare load
+        (so rule 1 cannot turn green by dropping the calls).
 
-    The scan is case-sensitive, since R names are. Rule 1 reads each file whole, so a call with
+    The scan reads the reports' .R, .Rmd and .qmd files and is case-sensitive, since R names
+    are. Rule 1 reads each file whole, so a call with
     its argument wrapped onto the next line matches too; rule 2 reads line by line, since a
     committed path sits on one line. Rules 1 and 2 read comment lines too: prose in a report
     source phrases itself around the forbidden call text rather than quoting it. Rules 3 and 4
@@ -58,10 +60,10 @@ BeforeAll {
     $reportsDir = Join-Path $repoRoot 'reports'
     $toolsDir = Join-Path $reportsDir 'tests' 'tools'
 
-    # The reports' own sources: R and Quarto files under reports/, minus the tools directory
-    # (see the block help).
+    # The reports' own sources: R, Rmd and Quarto files under reports/, minus the tools
+    # directory (see the block help).
     $reportFiles = Get-ChildItem -LiteralPath $reportsDir -Recurse -File |
-        Where-Object { $_.Extension -in '.R', '.qmd' } |
+        Where-Object { $_.Extension -in '.R', '.Rmd', '.qmd' } |
         Where-Object { -not $_.FullName.StartsWith($toolsDir, [System.StringComparison]::OrdinalIgnoreCase) }
 
     function Get-LineHits {
@@ -149,15 +151,19 @@ Describe 'The reports load neoipcr only the one way' {
         $signature[0].Matches[0].Groups[1].Value | Should -Be ''
     }
 
-    It 'keeps a bare load in each listed report setup' {
-        # Rule 4, so rule 1 cannot be satisfied by deleting the calls: each setup listed here
+    It 'keeps a bare load in each listed report source' {
+        # Rule 4, so rule 1 cannot be satisfied by deleting the calls: each source listed here
         # keeps one line with a bare live call, the line-by-line read counting lines rather than
         # the calls on them; commented-out calls count for neither the one nor an excess, and the
         # `(?<![\w.])` guard keeps a longer name's bare call out of the count.
-        foreach ($report in 'Partner-Report', 'Reference-Report', 'Validation-Report', 'Patient-Data-Report') {
-            $setup = Join-Path $repoRoot ('reports/{0}/_setup.qmd' -f $report)
-            $reason = 'the {0} setup must load neoipcr with no argument' -f $report
-            $calls = Select-String -LiteralPath $setup -Pattern '(?<![\w.])load_neoipcr\s*\(\s*\)' -CaseSensitive |
+        foreach ($source in 'Partner-Report/_setup.qmd', 'Reference-Report/_setup.qmd',
+            'Validation-Report/_setup.qmd', 'Patient-Data-Report/_setup.qmd',
+            'Partner-Certificate/_setup.qmd', 'Partner-Report/Generate-PartnerData.R',
+            'Reference-Report/Generate-ReferenceData.R',
+            'Patient-Data-Report/Generate-PatientData.R', 'common/getDataset.R') {
+            $file = Join-Path $repoRoot ('reports/{0}' -f $source)
+            $reason = 'the {0} must load neoipcr with no argument' -f $source
+            $calls = Select-String -LiteralPath $file -Pattern '(?<![\w.])load_neoipcr\s*\(\s*\)' -CaseSensitive |
                 Where-Object { $_.Line -notmatch '^\s*#' }
             @($calls) | Should -HaveCount 1 -Because $reason
         }
