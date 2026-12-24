@@ -456,14 +456,15 @@ cat(problem_text(72L, context, sR, warning_rule_ids = 70L:72L))
         $entered, $missing, $codeless = (Invoke-ValidationReportSnippet $body) -split "`n"
         $expected = '^\* Rule 72 \(warning\): A surgical procedure form \(''Percutaneous drainage of abdomen''\) ' +
             'with its code ''JHJ\\\.FC\\\.BA'' holds this surgical site infection in its follow-up window, ' +
-            'but no surgical procedure the report can attribute the infection to takes it: no procedure ' +
-            'group places the operation the form describes; a recorded revision closed the window of the ' +
-            'operation the form describes before the infection''s date; a procedure that no procedure ' +
-            'group places, dated on or after the most recent procedure whose window holds the infection, ' +
-            'has voided the attribution; the form describes no surgical procedure at all; ' +
-            'or the operation took place on the patient''s death date, which takes only the infection ' +
-            'recorded as present at that surgery, so the surgical site infection rate leaves the ' +
-            'infection out while every other count keeps it\. See @sec-problem-details-41\.'
+            'but no surgical procedure the report can attribute the infection to takes it, for one of ' +
+            'five reasons: \(1\) no procedure group places the operation the form describes; \(2\) a ' +
+            'recorded revision closed the window of the operation the form describes before the ' +
+            'infection''s date; \(3\) a procedure that no procedure group places, dated on or after the ' +
+            'most recent procedure whose window holds the infection, has voided the attribution; \(4\) ' +
+            'the form describes no surgical procedure at all; or \(5\) the operation took place on the ' +
+            'patient''s death date, which takes only the infection recorded as present at that surgery\. ' +
+            'The surgical site infection rate therefore leaves the infection out, while every other ' +
+            'count keeps it\. See @sec-problem-details-41\.'
         $entered | Should -Match $expected
         $missing | Should -Match "^\* Rule 72 \(warning\): A surgical procedure form \('not available'\) with its code"
         $codeless | Should -Match (
@@ -814,11 +815,11 @@ cat(problem_text(49L, context, sR))
         $note = Invoke-ValidationReportSnippet 'cat(sR$problems_warning_note)'
         $note | Should -Match 'so the validation removes nothing because of it\.'
         $note | Should -Match (
-            'on its own \(rules 19, 29, 30, 33, 34, 37, 38, and 49\), the validation') -Because (
-            'the labels beside the note print rule numbers, and the rules belong in parentheses, as ' +
-            'an appositive would read as the subject of the clause that follows')
-        $note | Should -Not -Match 'on its own, the messages of rules' -Because (
-            'the bare appositive reads as the subject of "the validation removes"')
+            'the messages of rules 19, 29, 30, 33, 34, 37, 38, and 49 remove only the infection they report') -Because (
+            'the labels beside the note print rule numbers, and "only" says that the patient record is kept')
+        $note | Should -Not -Match 'on its own' -Because (
+            'an infection that the analyses "leave out on its own" can be read as one left out by itself, ' +
+            'without anyone''s doing')
         $note | Should -Match 'while the patient record stays; the other messages remove the patient record itself\.' -Because (
             'the errors that report an infection the analyses leave out on its own remove that ' +
             'infection, not the patient')
@@ -1105,7 +1106,7 @@ cat(unused_validation_exceptions_markdown("applied", usage, sR), sep = "\n")
         $native = ($markdown | & pandoc -f markdown -t native 2>&1) -join "`n"
         $widths = [regex]::Matches($native, 'ColWidth ([0-9.e-]+)') | ForEach-Object { [double]$_.Groups[1].Value }
         $widths.Count | Should -Be 7
-        # Rule, Department, NeoIPC-ID, Enrolment date, Form, Form date, Outcome.
+        # Rule, Department, NeoIPC-ID, Admission date, Form, Form date, Outcome.
         $widths[1] | Should -BeGreaterThan $widths[0]
         $widths[2] | Should -BeGreaterThan $widths[4]
         $native | Should -Match 'Str "PAT\|9"'

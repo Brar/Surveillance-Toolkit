@@ -1956,7 +1956,7 @@ for (ia_table in ia_identity_tables) {
   if (is.data.frame(ia_data) && "node_id" %in% names(ia_data)) {
     metric_classify_args[[ia_table]] <-
       list(identifiers = ia_row_identities(ia_data))
-    metric_labels[[ia_table]] <- ia_metric_labels(ia_data)
+    metric_labels[[ia_table]] <- ia_metric_labels(ia_data, sR$total)
   }
 }
 

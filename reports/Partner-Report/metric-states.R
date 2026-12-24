@@ -269,8 +269,9 @@ localize_metric_name <- function(metric_id, sR, table_name = NULL,
         return(paste0(localized_abr, " (", localized_cond, ")"))
       }
       # Other composite IDs (e.g., infectious-agent rows of a resistance
-      # table) → colon separator
-      return(paste0(localized_abr, ": ", tools::toTitleCase(condition_key)))
+      # table) → colon separator. The Total takes the name the table prints.
+      return(paste0(localized_abr, ": ", if (condition_key == "total")
+        sR$total else tools::toTitleCase(condition_key)))
     }
   }
 

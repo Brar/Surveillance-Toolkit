@@ -324,11 +324,11 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       else ed_tbl$days_of_therapy_footnote_no_risk_factors_table,
       scale = ed_scale)
   } else {
-    md(paste0(
-      "$$\\text{", ed_tbl$exposure_density_rate_stored,
-      "} = \\frac{\\text{", ed_tbl$substance_days,
-      "}}{\\text{", sR$patient_days,
-      "}} \\times ", ed_scale, "$$"))
+    rate_formula(
+      name = ed_tbl$exposure_density_rate_stored,
+      numerator = ed_tbl$substance_days,
+      denominator = sR$patient_days,
+      factor = ed_scale)
   }
 
   gt_tbl <- gt_tbl |>
@@ -495,7 +495,8 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
 
   # The engine's workings — effective values, degrees of freedom, and flags —
   # stand beside the figures it stores and are never printed.
-  gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("", "_share"))
+  gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("", "_share")) |>
+    open_limit_note(sR)
 
   # The reference's contributors beneath the table, as the dataset carries
   # them for this slot: the days of therapy divide by patient-days and the

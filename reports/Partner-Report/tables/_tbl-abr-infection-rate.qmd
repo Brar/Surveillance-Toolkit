@@ -135,11 +135,6 @@ if (!is.null(tbl_data) &&
     tbl_data$rank %in% ia_italic_ranks
   else
     tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
-  # The Total of each resistance category's block, named by its identity
-  # and not by the printed label the engine may rename.
-  ia_total_rows <- if (ia_engine)
-    grepl("(^|:)total$", ia_fold_identifier(ia_row_identities(tbl_data))) else
-    tbl_data$group == "Total"
 
   ci_pattern_text <- ci_pattern_text_inline
 
@@ -160,6 +155,7 @@ if (!is.null(tbl_data) &&
       "quartile_departments_ref", "n_total_only_own", "n_total_only_ref",
       "total_own", "total_ref"))) |>
     dplyr::mutate(
+      group = ia_printed_names(tbl_data, sR$total),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -287,21 +283,15 @@ if (!is.null(tbl_data) &&
         level = 2
       ) |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          if (ia_engine) sR$`tbl-abr-infection-rate`$rate_name_engine else
-            sR$`tbl-abr-infection-rate`$`rate_name`,
-          "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-abr-infection-rate`$rate_numerator_engine else
-            sR$`tbl-abr-infection-rate`$`rate_numerator`,
-          "}}{\\text{",
-          if (ia_engine) sR$patient_days else
-            sR$`tbl-abr-infection-rate`$`rate_denominator`,
-          "}} \\times ",
-          format_integer(if (ia_engine) 1000 else 100),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = if (ia_engine) sR$`tbl-abr-infection-rate`$rate_name_engine else
+          sR$`tbl-abr-infection-rate`$rate_name,
+        numerator = if (ia_engine)
+          sR$`tbl-abr-infection-rate`$rate_numerator_engine else
+          sR$`tbl-abr-infection-rate`$rate_numerator,
+        denominator = if (ia_engine) sR$patient_days else
+          sR$`tbl-abr-infection-rate`$rate_denominator,
+        factor = format_integer(if (ia_engine) 1000 else 100)),
       locations = cells_column_spanners(spanners = "resistant_pathogen_infection_rate"),
       placement = "right"
     ) |>
@@ -422,7 +412,7 @@ if (!is.null(tbl_data) &&
     gt::tab_footnote(
       footnote = sR$`tbl-abr-infection-rate`$total_dedup_footnote,
       locations = gt::cells_stub(
-        rows = ia_total_rows),
+        rows = ia_total_rows(tbl_data)),
       placement = "right")
 
   # Infections a block's Total counts but no row of the block counts: the
@@ -570,7 +560,8 @@ if (!is.null(tbl_data) &&
       gt::tab_source_note(source_note = ia_contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {
