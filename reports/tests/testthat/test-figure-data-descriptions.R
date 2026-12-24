@@ -48,6 +48,26 @@ test_that("a reference figure below its ten records states no values", {
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`reference-no-curve`)
 })
 
+test_that("a fractional reference mean reaches the description at whole grams, as the axis shows it", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  dataset <- fixtures$reference$empty_curve
+  marks <- dataset$birth_weight_figure$location_parameters
+  # A mean of whole grams cannot tell rounding from the truncation
+  # format_integer does, and a mean as read from stored data seldom is
+  # whole; a .7 fraction tells the two readings apart.
+  marks$mean <- 2789.7
+  dataset$birth_weight_figure$location_parameters <- marks
+  res <- run_figure_case(
+    "Reference-Report", "_fig-bw.qmd", "fig-bw", "reference_data", dataset,
+    setup_names = c("figure_record_count", "case_mix_figure_description",
+                    "breaks_bw", "labels_bw"))
+  expect_match(
+    res$alt,
+    paste("2790", sR$gramm_abbreviation, sep = sR$unit_separator),
+    fixed = TRUE)
+})
+
 test_that("chunk_option_text carries a plain sentence unchanged, collapses a line break, and doubles every backslash", {
   expect_identical(
     chunk_option_text("The figure shows 26 patients of this department."),
