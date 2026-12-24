@@ -75,14 +75,15 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     dplyr::mutate(stub_key = stub_key) |>
     dplyr::arrange(.data$stub_key)
   # Rows the reference dataset withholds as whole rows, told by the withheld
-  # index alone; the key columns are the ones the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # index, which the joined table completes for the rows the reference took
+  # out of its own; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R, at the pinned commit).
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
       benchmark_data$withheld, "resistance_test_rate_table",
       list(cond = as.character(tbl_data$cond),
            abr = as.character(tbl_data$abr)),
-      dataset_name = "ref")
+      dataset_name = "ref", joined = tbl_data)
   } else {
     rep(FALSE, nrow(tbl_data))
   }

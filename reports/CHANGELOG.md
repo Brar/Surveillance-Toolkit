@@ -519,6 +519,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The formula under a rate table stays on its page. A formula does not wrap by itself, so the one
   under the table of infectious agents ran over the edge of the page in English, and further in a
   language with longer words; a long numerator or denominator now stands in several lines.
+- The Partner Report says that the reference dataset withholds a row that the calculation took out of
+  the reference's table, as it does with the resistance tables where the reference's surgical site
+  infection rate rests on too few procedures. The row stood with dashes and no note, which reads as
+  a reference in which nothing was found.
 - The Partner and Reference Reports say what "open" means where a quartile's confidence interval
   prints it for its upper limit, as in "3.2 (2.5–open)": too few departments enter the quartile to
   give a limit.

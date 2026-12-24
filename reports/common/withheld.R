@@ -34,18 +34,35 @@ withheld_dataset_index <- function(dataset, dataset_name = NULL) {
   dataset[["withheld"]]
 }
 
+# The part a mark names where the engine took rows out of a table rather than
+# blanking them, since a row that stands blanked still says that something was
+# counted on it (`.withheld_removed_row_part` in neoipcr's R/calc-api.R at the
+# pinned commit; API-DESIGN.md §13.10.4). It is no column of any table. The
+# engine records a removal without a key, which would name what the removal
+# hides: of a table it takes whole, no row is left, while of a table that
+# keeps rows the record says only that others left it.
+# NEOIPC-PERMANENT(dataset-format): never drop the reading of a removal under
+# a row's keys, which some stored datasets hold. Without it, the row they took
+# out prints a dash that no note explains.
+withheld_removed_row_part <- "row_removed"
+
 # Whether the index of `dataset` (resolved as in `withheld_dataset_index()`, or
 # the index tibble itself) holds a withheld coordinate covering `table`, `part`,
 # and the named character `keys`. A mark answers the query when it names no
-# part the query does not — an empty part answers every part of its row — and
+# part the query does not — an empty part answers every part of its row, and so
+# does a removed row, whose figures are gone with it — and
 # constrains no key the query leaves open: its key pairs are a subset of the
-# query's key pairs, in any order (the coverage rule, R/calc-api.R:3032-3040
-# at the pinned commit). A FALSE answers "not withheld", never "the dataset has
-# the figure": a caller distinguishes withheld from lacking by the
-# coordinate's standing here against the figures' own presence.
+# query's key pairs, in any order (the coverage rule, `withheld_is_withheld()`
+# in neoipcr's R/calc-api.R at the pinned commit). A FALSE answers "not
+# withheld", never "the dataset has the figure": a caller distinguishes
+# withheld from lacking by the coordinate's standing here against the figures'
+# own presence. `ignore_keyless_removals` leaves out the removals recorded
+# without a key, for a query on a row that stands in its table: they say
+# nothing of such a row.
 withheld_is_withheld <- function(dataset, table, part = "",
                                  keys = character(),
-                                 dataset_name = NULL) {
+                                 dataset_name = NULL,
+                                 ignore_keyless_removals = FALSE) {
   index <- if (is.data.frame(dataset)) dataset else
     withheld_dataset_index(dataset, dataset_name)
   if (is.null(index) || !is.data.frame(index) || nrow(index) == 0L) {
@@ -74,13 +91,46 @@ withheld_is_withheld <- function(dataset, table, part = "",
     # and answers no query (R/calc-api.R:3057 and :3061-3064 at the pinned
     # commit).
     if (is.na(mark_part)) next
-    if (identical(mark_part, "") || mark_part == part) {
-      mark_keys <- withheld_key_signature(index$key_column[held],
-                                          index$key_value[held])
-      if (all(mark_keys %in% wanted)) return(TRUE)
+    mark_keys <- withheld_key_signature(index$key_column[held],
+                                        index$key_value[held])
+    removal <- identical(mark_part, withheld_removed_row_part)
+    if (removal && ignore_keyless_removals && length(mark_keys) == 0L) next
+    if ((identical(mark_part, "") || removal || mark_part == part) &&
+        all(mark_keys %in% wanted)) {
+      return(TRUE)
     }
   }
   FALSE
+}
+
+# Which rows of a joined table the dataset took out of its own table, by a
+# removal recorded without a key: those on which the dataset has no figure at
+# all. The join leaves every column of the dataset missing on a row that its
+# table lacks where the index holds such a removal, and says nothing on which
+# of them the table once held; a row that stands in the dataset's table keeps
+# at least one figure, however many of its others are withheld. `joined` is the
+# joined table as the benchmark holds it, before a chunk drops or renames a
+# column, and `suffix` the one the join gave the dataset's columns.
+withheld_removed_rows <- function(dataset, table, joined, dataset_name = NULL,
+                                  suffix = "_ref") {
+  figures <- endsWith(names(joined), suffix)
+  if (!any(figures) ||
+      !withheld_is_withheld(
+        withheld_removals(dataset, dataset_name), table)) {
+    return(rep(FALSE, nrow(joined)))
+  }
+  unname(rowSums(!is.na(joined[figures])) == 0L)
+}
+
+# The index's removals recorded without a key, in the shape of the index.
+withheld_removals <- function(dataset, dataset_name = NULL) {
+  index <- if (is.data.frame(dataset)) dataset else
+    withheld_dataset_index(dataset, dataset_name)
+  if (is.null(index) || !is.data.frame(index)) {
+    return(NULL)
+  }
+  index[index$part %in% withheld_removed_row_part &
+          is.na(index$key_column), , drop = FALSE]
 }
 
 # Which printed rows of one table the dataset withholds as whole rows.
@@ -90,15 +140,20 @@ withheld_is_withheld <- function(dataset, table, part = "",
 # whole-table mark, or a mark whose keys each name a key column of the row
 # with the row's value — the engine's coverage rule is that subset test, so
 # a mark keyed by a subset of the table's key columns answers every row that
-# carries its values (R/calc-api.R:3057-3076 and :3151-3159, at the pinned
+# carries its values (`withheld_is_withheld()` and `.withheld_signature()` in
+# neoipcr's R/calc-api.R, at the pinned
 # commit). A mark of a part withholds no row: the table prints that row,
 # only without the one figure. The row note therefore stands apart from a
 # blanked cell the dataset never had. The engine names each slot's key
 # columns in
 # `.withheld_key_columns` and blanks every non-key column of a whole-row
-# mark's row (R/calc-api.R:3177-3194 and :3242-3251, at the pinned commit).
+# mark's row (`.withheld_blank_cell()`, at the pinned commit).
+# `joined` is the joined table whose rows `key_values` describes, for a table
+# the engine takes rows out of: it tells the rows that the dataset lacks from
+# those that stand in it (`withheld_removed_rows()`). Without it, a removal
+# recorded without a key covers every row, as the engine's own reading has it.
 withheld_reference_rows <- function(dataset, table, key_values,
-                                    dataset_name = NULL) {
+                                    dataset_name = NULL, joined = NULL) {
   if (length(key_values) == 0L) {
     return(logical())
   }
@@ -115,12 +170,22 @@ withheld_reference_rows <- function(dataset, table, key_values,
     return(logical())
   }
   n <- column_lengths[[1]]
-  vapply(seq_len(n), function(i) {
+  if (!is.null(joined) && nrow(joined) != n) {
+    rlang::abort(
+      "withheld_reference_rows() needs the joined table its keys were read from",
+      class = "neoipc_withheld_ragged_keys")
+  }
+  covered <- vapply(seq_len(n), function(i) {
     keys <- vapply(key_values, function(column) as.character(column[[i]]),
                    character(1))
     withheld_is_withheld(dataset, table, dataset_name = dataset_name,
-                         keys = keys)
+                         keys = keys,
+                         ignore_keyless_removals = !is.null(joined))
   }, logical(1))
+  if (is.null(joined)) {
+    return(covered)
+  }
+  covered | withheld_removed_rows(dataset, table, joined, dataset_name)
 }
 
 # Which printed rows of one table the dataset withholds one printed measure
@@ -132,10 +197,12 @@ withheld_reference_rows <- function(dataset, table, key_values,
 # empty-part mark answers every part of its coordinate, and a mark reaches
 # the row whose keys carry its own, so a keyed part mark, a whole-row
 # mark, a keyless part mark over every row, and a whole-table mark all
-# answer their part here (the coverage rule, R/calc-api.R:3057-3076, and
-# the slot key columns of `.withheld_key_columns`, R/calc-api.R:3177-3194,
-# at the pinned commit). The chunks note a cell by this reading only
-# where the standing row or column note does not already cover it.
+# answer their part here (the coverage rule of `withheld_is_withheld()` and
+# the slot key columns of `.withheld_key_columns`, in neoipcr's R/calc-api.R
+# at the pinned commit). A removal recorded without a key answers no part: the
+# rows it took have no cell of their own to note. The chunks note a cell by
+# this reading only where the standing row or column note does not already
+# cover it.
 withheld_reference_measure <- function(dataset, table, part, key_values,
                                        dataset_name = NULL) {
   if (length(key_values) == 0L) {
@@ -158,18 +225,20 @@ withheld_reference_measure <- function(dataset, table, part, key_values,
     keys <- vapply(key_values, function(column) as.character(column[[i]]),
                    character(1))
     withheld_is_withheld(dataset, table, part = part, keys = keys,
-                         dataset_name = dataset_name)
+                         dataset_name = dataset_name,
+                         ignore_keyless_removals = TRUE)
   }, logical(1))
 }
 
 # The engine's key columns of each table slot, named for the slot at
-# `.withheld_key_columns` (R/calc-api.R:3177-3194, at the pinned commit):
+# `.withheld_key_columns` (in neoipcr's R/calc-api.R, at the pinned commit):
 # the columns whose values locate a mark's rows. A slot absent here has no
 # row key, and only marks over no row can cover its figures.
 withheld_slot_key_columns <- list(
   n_infections = "inf_type",
   usage_density_rate_table = "factor",
   surgery_rate_table = "pro_cat",
+  ssi_rate_table = c("row_kind", "level", "parent_group"),
   incidence_density_rate_table = "inf",
   infectious_agent_detection_rate_per_inf_type_table = "inf",
   dev_ass_incidence_density_rate_table = "dev",
@@ -183,7 +252,8 @@ withheld_slot_key_columns <- list(
   infectious_agent_resistance_rate_table = c("abr", "node_id", "group"),
   infectious_agent_resistance_rate_ontology_table = c("abr", "node_id", "group"),
   patients_exposed_table = c("factor", "measure"),
-  resistance_test_rate_table = c("cond", "abr")
+  resistance_test_rate_table = c("cond", "abr"),
+  table_contributors = c("table", "abr", "row")
 )
 
 # Which printed rows of one table the index withholds the reference quartiles
@@ -191,7 +261,8 @@ withheld_slot_key_columns <- list(
 # one blanked leaves no interquartile range to classify against — read through
 # `withheld_reference_measure()` at exactly those parts, so a keyed part mark,
 # a whole-row mark, a keyless part mark, and a whole-table mark each answer
-# the rows they cover. `table_data` is the joined slot table; the query names
+# the rows they cover, and so does a removal the rows it took out.
+# `table_data` is the joined slot table; the query names
 # the engine's key columns for the slot as far as the printed table carries
 # them, because a mark naming a column the table lacks cannot single out a
 # printed row, and a slot the engine keys by none answers by its keyless
@@ -217,17 +288,19 @@ withheld_reference_quartile_rows <- function(dataset, table, table_data,
   withheld_reference_measure(dataset, table, "q1", key_values,
                              dataset_name = dataset_name) |
     withheld_reference_measure(dataset, table, "q3", key_values,
-                               dataset_name = dataset_name)
+                               dataset_name = dataset_name) |
+    withheld_removed_rows(dataset, table, table_data, dataset_name)
 }
 
 # Which printed reference measures a dataset withholds in whole columns.
 # `parts` names the measures, by the column names of the dataset's own slot
 # table; the answer is a named logical over them, TRUE where the index holds
 # a mark of that part with no row keys — the mark that blanks the measure of
-# every row at once (`.withheld_blank_cell`, R/calc-api.R:3293-3300, at the
-# pinned commit). A whole-table mark, which names no part and no row,
+# every row at once (`.withheld_blank_cell()` in neoipcr's R/calc-api.R, at
+# the pinned commit). A whole-table mark, which names no part and no row,
 # answers every part; a mark with row keys withholds single rows and no
-# whole column, and a whole-row mark — no part, but row keys — likewise. The
+# whole column, and a whole-row mark — no part, but row keys — likewise, as
+# does a removal, whose rows `withheld_reference_rows()` tells. The
 # readings stand apart from `withheld_reference_rows()`: a keyless part mark
 # answers only this function and a whole-row mark only that one, so a blank
 # figure carries one note; a whole-table mark answers both and reads as every

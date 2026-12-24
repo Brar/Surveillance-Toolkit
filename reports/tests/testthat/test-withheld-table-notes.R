@@ -578,21 +578,58 @@ test_that("the Partner infectious-agent-per-infection table footnotes the
     list(list(table = slot_name,
               keys = c(node_id = "enterobacterales",
                        group = "Enterobacterales"))))
+  joined <- withheld_reference_join(ds, slot_name)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
-    infectious_agent_detection_rate_per_agent_table =
-      withheld_reference_join(ds, slot_name),
+    infectious_agent_detection_rate_per_agent_table = joined,
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-agent-per-infection-rate")
 
+  # The table prints the joined rows in their order, which the engine takes
+  # from the reference's shares: a row whose share is withheld stands behind
+  # its siblings.
+  row <- which(joined$node_id == "enterobacterales")
   for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                    header_en$q3)) {
     fn <- cell_footnotes(tbl, column)
-    expect_noted_at(fn, note, 6L, info = column)
+    expect_noted_at(fn, note, row, info = column)
   }
   own_notes <- cell_footnotes(tbl, header_en$count)
   expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
                0L)
+})
+
+# Where a reference withholds its overall surgical site infection rate, the
+# engine takes the resistance tables out of it whole and records each under no
+# key (its API-DESIGN.md, §13.10.4). The department's rows then stand beside a
+# reference without a figure, and the report says that the reference withholds
+# them, since a dash alone reads as a reference in which nothing was found.
+test_that("the Partner resistance tables say that a withheld surgical site
+           infection rate takes the reference's rows with it", {
+  base <- withheld_base()
+  ref <- neoipcr::withhold_cells(
+    base$ref, "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA))
+  benchmark <- neoipcr::get_benchmark_data(own = base$own, ref = ref)
+  labels <- c(
+    abr_infection_rate_table = "tbl-abr-infection-rate",
+    infectious_agent_resistance_rate_table = "tbl-organism-resistance-rate",
+    resistance_test_rate_table = "tbl-resistance-test-rate")
+  for (slot in names(labels)) {
+    expect_identical(nrow(ref[[slot]]), 0L, info = slot)
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", c(
+      benchmark[slot],
+      list(dataset_names = c("own", "ref"), withheld = benchmark$withheld)),
+      label = labels[[slot]])
+    for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                     header_en$q3)) {
+      fn <- cell_footnotes(tbl, column)
+      noted <- names(fn)[fn == "The reference dataset withholds this row."]
+      expect_identical(sort(as.integer(noted)),
+                       seq_len(nrow(benchmark[[slot]])),
+                       info = paste(slot, column))
+    }
+  }
 })
 
 test_that("the Partner resistance-category infection table footnotes the
