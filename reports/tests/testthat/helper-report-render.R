@@ -79,6 +79,11 @@ install_render_setup <- function(report, ci) {
   # recomputing the assignment through `setup_definition()`.
   nosocomial_severe_withheld <<- withheld_is_withheld(
     list(), "incidence_density_rate_table", part = "n", keys = c(inf = "si"))
+  # So do the opening on infectious agents and the methods text on the
+  # resistance rates, which name a withheld count and a withheld table.
+  infectious_agent_counts_withheld <<- FALSE
+  abr_table_withheld <<- FALSE
+  refer_to_ast_table <<- FALSE
   infectious_agent_rows <<- "groups"
   # The Partner Report's _setup.qmd always defines the reference dataset the
   # tables read their comparison columns from, NULL where no reference file

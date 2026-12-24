@@ -16,6 +16,7 @@ include_localised("_methods-risk-density.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-risk-density-rates
 #| eval: !expr 'params$includeRiskDensityRateTable'
 #| tbl-cap: !expr 'sR$`tbl-risk-density-rates`$`tbl-cap`'
@@ -418,5 +419,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(factor = as.character(tbl_data$factor))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "usage_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "usage_density_rate_table", sR, row_keys)
 ```

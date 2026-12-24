@@ -16,6 +16,7 @@ include_localised("_methods-device-associated.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-device-associated-incidence-density-rates
 #| eval: !expr 'params$includeDeviceAssociatedIncidenceDensityTable'
 #| tbl-cap: !expr 'sR$`tbl-device-associated-incidence-density-rates`$`tbl-cap`'
@@ -279,5 +280,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(dev = as.character(tbl_data$dev))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "dev_ass_incidence_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "dev_ass_incidence_density_rate_table", sR, row_keys)
 ```

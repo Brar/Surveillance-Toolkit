@@ -416,6 +416,30 @@ if (is.null(pe_data)) {
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 
-  tbl
+  # The dataset names a row by its factor and its measure, each of which has
+  # its own columns here.
+  measure_keys <- function(measure) {
+    list(factor = as.character(tbl_data$factor),
+         measure = rep(measure, nrow(tbl_data)))
+  }
+  tbl <- tbl |>
+    withheld_notes(
+      reference_data, "patients_exposed_table", measure_keys("patients_exposed"),
+      list(count_exp = "n", pooled_exp = c("pooled", "ci_lower", "ci_upper"),
+           q1_exp = c("q1", "q1_ci_lower", "q1_ci_upper"),
+           q2_exp = c("q2", "q2_ci_lower", "q2_ci_upper"),
+           q3_exp = c("q3", "q3_ci_lower", "q3_ci_upper")),
+      sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+    withheld_notes(
+      reference_data, "patients_exposed_table", measure_keys("mean_days"),
+      list(count_days = "n", pooled_days = "pooled",
+           q1_days = c("q1", "q1_ci_lower", "q1_ci_upper"),
+           q2_days = c("q2", "q2_ci_lower", "q2_ci_upper"),
+           q3_days = c("q3", "q3_ci_lower", "q3_ci_upper")),
+      sR, quartile_ci = include_quartile_ci)
+  table_unless_withheld(
+    tbl, reference_data, "patients_exposed_table", sR,
+    list(factor = as.character(pe_data$factor),
+         measure = as.character(pe_data$measure)))
 }
 ```

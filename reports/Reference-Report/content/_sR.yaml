@@ -54,6 +54,13 @@ nosocomial_severe_infections_withheld_clause: >-
 nosocomial_severe_infections_withheld_clause_one: >-
   {patient_count} patient was included, but this report withholds its
   severe-infection figures
+# Translators: this sentence follows the lead-in "In total," in the place of
+# the numbers of infectious agents and of infections with one; begin
+# lowercase and leave no period at the end, since the code closes it.
+infectious_agent_counts_withheld: >-
+  no figures are given, because this report withholds the counts of
+  infectious agents, so that no department's figures can be worked out from
+  them
 # The join that closes an enumeration of three or more names in the note
 # below: the names before it stand apart by the list separator, and it
 # stands before the last one; the report's English closes with the serial
@@ -114,3 +121,16 @@ tbl-surgical-procedure-rates:
 withheld_cell_note: This report withholds this figure.
 withheld_column_note: This report withholds this column.
 withheld_row_note: This report withholds this row.
+# Translators: each of these two sentences stands in the place of a figure that
+# the report withholds, above the figure's caption.
+withheld_birth_weight_figure_note: >-
+  This report withholds the distribution of birth weights, so that no
+  department's figures can be worked out from it.
+withheld_gestational_age_figure_note: >-
+  This report withholds the distribution of gestational ages, so that no
+  department's figures can be worked out from it.
+# Translators: this sentence stands beneath the table's caption, in place of a
+# table of which the report withholds every row.
+withheld_table_note: >-
+  This report withholds this table, so that no department's figures can be
+  worked out from it.

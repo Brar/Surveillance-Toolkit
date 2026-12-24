@@ -365,6 +365,106 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
   }, logical(1)), parts)
 }
 
+# Whether the dataset withholds a piece of a case-mix figure that the report
+# draws, the whole figure among them, whose mark names no piece. The curve and
+# the marks stand on one axis, so without one of them no figure is drawn.
+withheld_figure <- function(dataset, figure) {
+  any(vapply(c("density", "location_parameters", "scale"), function(piece) {
+    withheld_is_withheld(dataset, figure, part = piece)
+  }, logical(1)))
+}
+
+# Whether the dataset withholds a table as a whole, which it does in two ways:
+#   1. It took every row out, which an empty table with a removal recorded
+#      without a key says; an empty table without one had no rows.
+#   2. It left the rows standing blanked, which the marks over them say.
+#      `key_values` names the rows that the report prints of the table, as in
+#      `withheld_reference_measure()`; without it, no row is asked about.
+withheld_table_whole <- function(dataset, table, key_values = list()) {
+  held <- dataset[[table]]
+  if (!is.data.frame(held)) {
+    return(FALSE)
+  }
+  if (nrow(held) == 0L) {
+    return(withheld_is_withheld(withheld_removals(dataset), table))
+  }
+  rows <- withheld_reference_measure(dataset, table, "", key_values)
+  length(rows) > 0L && all(rows)
+}
+
+# The notes of a table of the Reference Report on what its dataset withholds,
+# each figure under one of them alone: a row noted on every figure it prints,
+# a column at its label, and a single figure at its cell. `key_values` names
+# the printed rows, in their order, by the key columns of the dataset's table
+# (`withheld_slot_key_columns`). `columns` gives each printed column, by its
+# name in the built table, the parts of the dataset's table that it prints: a
+# figure and the bounds of its interval, which print in one cell. The display
+# flags say which bounds print at all. A removal recorded without a key is
+# none of these: the rows it took stand in no table.
+withheld_notes <- function(gt_tbl, dataset, table, key_values, columns, sR,
+                           pooled_ci = TRUE, quartile_ci = TRUE) {
+  note <- function(gt_tbl, text, location) {
+    gt::tab_footnote(gt_tbl, footnote = text, locations = location,
+                     placement = "right")
+  }
+  cells <- function(columns, rows) {
+    gt::cells_body(columns = tidyselect::all_of(columns), rows = rows)
+  }
+  columns <- columns[names(columns) %in% names(gt_tbl$`_data`)]
+  rows <- withheld_reference_measure(dataset, table, "", key_values)
+  if (any(rows)) {
+    gt_tbl <- note(gt_tbl, sR$withheld_row_note, cells(names(columns), rows))
+  }
+  if (all(rows)) {
+    return(gt_tbl)
+  }
+  for (column in names(columns)) {
+    parts <- columns[[column]]
+    parts <- parts[withheld_printed_parts(
+      parts, dataset[[table]], suffix = "",
+      pooled_ci = pooled_ci, quartile_ci = quartile_ci)]
+    whole <- withheld_reference_columns(dataset, table, parts)
+    if (any(whole)) {
+      gt_tbl <- note(
+        gt_tbl, sR$withheld_column_note,
+        gt::cells_column_labels(columns = tidyselect::all_of(column)))
+    }
+    single <- Reduce(`|`, lapply(parts[!whole], function(part) {
+      withheld_reference_measure(dataset, table, part, key_values)
+    }), init = rep(FALSE, length(rows))) & !rows
+    if (any(single)) {
+      gt_tbl <- note(gt_tbl, sR$withheld_cell_note, cells(column, single))
+    }
+  }
+  gt_tbl
+}
+
+# The columns of `withheld_notes()` for a table of rates or shares: the count,
+# the pooled figure with its interval, and the quartiles with theirs, each
+# under its header.
+withheld_rate_columns <- function(sR) {
+  with_bounds <- function(figure, prefix = paste0(figure, "_")) {
+    c(figure, paste0(prefix, c("ci_lower", "ci_upper")))
+  }
+  stats::setNames(
+    list("n", with_bounds("pooled", ""), with_bounds("q1"),
+         with_bounds("q2"), with_bounds("q3")),
+    unlist(sR$table_headers[c("count", "pooled", "q1", "q2", "q3")]))
+}
+
+# What a chunk of the Reference Report prints for a table: the built table, or
+# in its place the sentence that the report withholds it, since dashes alone,
+# or no rows at all, read as if nothing had been recorded. The caption stays,
+# so that a text may refer to the table all the same.
+table_unless_withheld <- function(gt_tbl, dataset, table, sR,
+                                  key_values = list()) {
+  if (!withheld_table_whole(dataset, table, key_values)) {
+    return(gt_tbl)
+  }
+  no_data_table(sR$withheld_table_note)
+  invisible(NULL)
+}
+
 # The overview counts of a calculated dataset and the part each is printed
 # from: in the reference dataset the patients, admissions, and patient-days
 # are one-row tables whose overview figure is the `total` column (the same

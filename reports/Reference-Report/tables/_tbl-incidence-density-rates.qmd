@@ -16,6 +16,7 @@ include_localised("_methods-incidence-density.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-incidence-density-rates
 #| eval: !expr 'params$includeIncidenceDensityTable'
 #| tbl-cap: !expr 'sR$`tbl-incidence-density-rates`$`tbl-cap`'
@@ -353,5 +354,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(inf = as.character(tbl_data$inf))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "incidence_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "incidence_density_rate_table", sR, row_keys)
 ```

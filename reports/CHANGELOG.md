@@ -156,9 +156,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   notes its withheld reference rows on every figure they blank, a withheld reference column at its
   label and a single withheld figure on its cell, and says beneath the table when a reference dataset
   that took part in the benchmark does not carry this table at all, as its sibling benchmarked tables
-  do; the Reference Report's own table notes a withheld row on every figure that row blanks — the
-  rate, its interval and each count in the column that prints it — and a wholly withheld measure at its
-  column's label, so no blanked figure stands unexplained. A confidence bound the index withholds
+  do; the Reference Report notes a row, a column, and a single figure that its own dataset withholds
+  in the same way, there and in its tables of incidence densities, device-associated rates, exposures,
+  patients exposed, secondary bloodstream infections, and infectious agents. Where its dataset
+  withholds every figure of a table, or a case-mix figure, a sentence says so in its place, and the
+  texts beside a withheld resistance table no longer call it empty. A confidence bound the index withholds
   stands withheld, never explained away as an interval the data cannot estimate; where that interval
   prints, the bound's own withheld note, at the cell, row, or column the mark reaches, speaks for it
   and the sparse-figure note steps aside, and where the table prints no interval a sparse row keeps

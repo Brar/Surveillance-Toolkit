@@ -593,8 +593,8 @@ test_that("the Reference SSI table notes the rows its dataset withholds,
 })
 
 test_that("the Reference SSI table notes a wholly withheld rate column at
-           its label, keeps the interval marks to the display, and answers a
-           whole-table mark over every printed row", {
+           its label, keeps the interval marks to the display, and gives way
+           to a sentence under a whole-table mark", {
   # The engine's reference builder withholds whole rows of this slot alone
   # (R/calc-api.R:389-394 at the commit the fixture header names); the
   # keyless part marks here are matcher cases vouched by
@@ -627,24 +627,18 @@ test_that("the Reference SSI table notes a wholly withheld rate column at
   expect_equal(length(grep("withholds this column",
                            column_footnotes(tbl), fixed = TRUE)), 0L)
 
-  # A whole-table mark reads as every cell withheld: the note stands at the
-  # column and on every printed row, each row once — no cell adds a second
-  # note where the row note already speaks.
+  # A whole-table mark withholds every figure: the sentence that says so
+  # stands in place of the table.
   table_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
                                      "ssi_rate_table")
-  tbl <- render_case("Reference-Report", "all", "reference_data", list(
-    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
-    withheld = table_index),
-    "tbl-ssi-rate-per-100-procedures",
-    extras = list(includeSsiRateGroupsAndStrata = TRUE))
-  row_note <- "This report withholds this row."
-  fn <- cell_footnotes(tbl, "Rate")
-  expect_equal(names(fn[fn == row_note]),
-               as.character(seq_len(nrow(tbl$`_data`))))
-  tfn <- column_footnotes(tbl)
-  expect_true(note %in% tfn[names(tfn) == "Rate"])
-  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
-                     "This report withholds this figure."), 0L)
+  expect_output(
+    expect_null(render_case("Reference-Report", "all", "reference_data", list(
+      ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+      withheld = table_index),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = TRUE))),
+    "This report withholds this table, so that no department's figures",
+    fixed = TRUE)
 })
 
 test_that("the Reference SSI table notes a single withheld figure, not the

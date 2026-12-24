@@ -16,6 +16,7 @@ include_localised("_methods-resistance-test.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-resistance-test-rate
 #| eval: !expr 'params$includeAntibioticResistanceTestRateTable'
 #| tbl-cap: !expr 'sR$`tbl-resistance-test-rate`$`tbl-cap`'
@@ -319,5 +320,5 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+table_unless_withheld(gt_tbl, reference_data, "resistance_test_rate_table", sR)
 ```

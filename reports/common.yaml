@@ -1872,6 +1872,9 @@ methods:
   resistant_pathogens_engine: >-
     This section reports the infections per 1000 patient-days with at least one
     infectious agent recorded resistant in the resistance category of the row.
+  # Translators: this sentence follows the one above where the table prints; a
+  # report that withholds the table leaves it out.
+  resistant_pathogens_empty_table: >-
     An empty table indicates that no infection with a resistant infectious
     agent was recorded — it does not indicate that testing was not performed.
   resistant_pathogens_ast_ref: >-

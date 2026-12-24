@@ -76,6 +76,7 @@ data_scale <- if (followup_w > 0)
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-secondary-bsi-rates
 #| eval: !expr 'params$includeSecondaryBsiRateTable'
 #| tbl-cap: !expr 'sR$headings$secondary_bsi'
@@ -349,5 +350,13 @@ gt_tbl <- gt_tbl |>
 gt_tbl <- hide_engine_columns(gt_tbl) |>
   open_limit_note(sR)
 
-gt_tbl
+row_keys <- list(event_type_key = as.character(tbl_data$event_type_key))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "secondary_bsi_rate_table", row_keys,
+    c(withheld_rate_columns(sR),
+      stats::setNames(list("followup_pooled"), sR$table_headers$followed_up)),
+    sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "secondary_bsi_rate_table", sR, row_keys)
 ```

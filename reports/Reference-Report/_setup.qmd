@@ -412,6 +412,22 @@ if (withheld_is_withheld(reference_data, "n_departments", part = "n")) {
 # table whose rows the section's own table needs guards its use there, in
 # `_tbl-agent-per-infection-rate.qmd`.
 ia_agent_table <- reference_data$infectious_agent_detection_rate_per_agent_table
+# The row of the engine's Total, which is keyed by its identity and not by its
+# printed label. A table whose every row the calculation took out has none.
+ia_total_row <- if ("node_id" %in% names(ia_agent_table) &&
+                    nrow(ia_agent_table) > 0L)
+  ia_row_index(ia_agent_table, "total", "infectious-agent table") else
+  integer(0)
+# Whether the dataset withholds the counts that open the section on infectious
+# agents: with the whole table, or on its Total.
+infectious_agent_counts_withheld <- withheld_table_whole(
+  reference_data, "infectious_agent_detection_rate_per_agent_table") ||
+  any(vapply(c("n", "total"), function(part) any(withheld_reference_measure(
+    reference_data, "infectious_agent_detection_rate_per_agent_table", part,
+    as.list(ia_agent_table[ia_total_row,
+                           intersect(c("node_id", "group"),
+                                     names(ia_agent_table))]))),
+    logical(1)))
 # The counts of the whole dataset alone: a stored dataset may hold the
 # departments' quartiles of its patients and patient-days beside them, which
 # come close to a single department's size, so the report prints none.
@@ -427,15 +443,13 @@ ref_counts <- list(
   # value rather than stopping the render: dplyr::filter cannot see NULL,
   # and the flag below hides the opening on a missing value.
   # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R.
-  # The engine's Total row is keyed by its identity, not its printed label.
   # NEOIPC-PERMANENT(dataset-format): never drop the label branch. A stored
   # dataset outlives every release, and this report renders a dataset saved
   # before the engine arrived no matter how far compatibility moves on.
   n_infectious_agents = if (is.null(reference_data$infectious_agent_detection_rate_per_agent_table))
     NULL
     else if ("node_id" %in% names(ia_agent_table)) {
-      ia_data <- ia_agent_table
-      ia_data[["n"]][ia_row_index(ia_data, "total", "infectious-agent table")]
+      ia_agent_table[["n"]][ia_total_row]
     } else {
       ia_agent_table |>
         dplyr::filter(group == "Total") |> dplyr::pull("n")
@@ -449,9 +463,7 @@ ref_counts <- list(
   # a dataset saved before the engine arrived no matter how far compatibility
   # moves on.
   n_infections_with_agent = if ("node_id" %in% names(ia_agent_table)) {
-    ia_data <- ia_agent_table
-    ia_data[["total"]][
-      ia_row_index(ia_data, "total", "infectious-agent table")]
+    ia_agent_table[["total"]][ia_total_row]
   } else if (is.null(reference_data$infectious_agent_detection_rate_per_inf_type_table))
     NULL
     else {
@@ -572,6 +584,15 @@ show_section_patient_population <- params$includeIntroductionTexts ||
   params$includeBirthWeightFigure ||
   params$includeGestationalAgeFigure
 
+# The methods text on the resistance rates says what an empty table means and
+# points to the section on resistance testing. Neither holds for a table that
+# the dataset withholds whole: it is not empty for want of such infections,
+# and a section without its table tells nothing of the testing.
+abr_table_withheld <- withheld_table_whole(
+  reference_data, "abr_infection_rate_table")
+refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
+  !withheld_table_whole(reference_data, "resistance_test_rate_table")
+
 # Each opening prints only where the section shows it, the introduction
 # texts are asked for, and the dataset carries its counts: a dataset
 # calculated before neoipcr added the infectious-agent columns, or one
@@ -590,8 +611,10 @@ show_section_patient_population <- params$includeIntroductionTexts ||
 show_nosocomial_opening <- params$includeIntroductionTexts &&
   show_section_nosocomial && length(ref_counts$n_severe_infections) >= 1L
 show_infectious_opening <- params$includeIntroductionTexts &&
-  show_section_infectious && length(ref_counts$n_infectious_agents) >= 1L &&
-  length(ref_counts$n_infections_with_agent) >= 1L
+  show_section_infectious &&
+  (infectious_agent_counts_withheld ||
+     length(ref_counts$n_infectious_agents) >= 1L &&
+     length(ref_counts$n_infections_with_agent) >= 1L)
 
 # The count the opening's severe sentence gives decides like every opening
 # count. The patients' counts belong to the clause the opening adds after
@@ -648,7 +671,9 @@ infectious_agents_recorded <- if (!show_infectious_opening) "" else
     infectious_agents_opening(
       ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
       dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR) else
-    opening_omitted(sR, opening_flags_records, "opening")
+    if (infectious_agent_counts_withheld)
+      paste0(sR$infectious_agent_counts_withheld, ".") else
+      opening_omitted(sR, opening_flags_records, "opening")
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among all patients, where the opening prints

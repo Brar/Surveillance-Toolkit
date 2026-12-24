@@ -35,6 +35,7 @@ iad_engine <- "tested_pooled" %in% names(tbl_data)
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-infectious-agent-detection-rate
 #| eval: !expr 'params$includeInfectiousAgentDetectionRateTable'
 #| tbl-cap: !expr 'if (detection_rate_engine) sR$`tbl-infectious-agent-detection-rate`$tbl_cap_engine else sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`'
@@ -430,5 +431,17 @@ gt_tbl <- gt_tbl |>
 gt_tbl <- hide_engine_columns(gt_tbl, prefixes = c("", "tested_")) |>
   open_limit_note(sR)
 
-gt_tbl
+row_keys <- list(inf = as.character(tbl_data$inf))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table",
+    row_keys,
+    c(withheld_rate_columns(sR),
+      stats::setNames(
+        list(c("tested_pooled", "tested_ci_lower", "tested_ci_upper")),
+        sR$table_headers$tested)),
+    sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table", sR,
+    row_keys)
 ```
