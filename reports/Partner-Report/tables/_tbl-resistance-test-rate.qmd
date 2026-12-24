@@ -313,18 +313,11 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   if (has_reference) {
     tbl <- tbl |>
       tab_footnote(
-        footnote = md(
-          paste0(
-            "$$\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_name`,
-            "} = \\frac{\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_numerator`,
-            "}}{\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_denominator`,
-            "}} \\times ",
-            format_integer(100),
-            "$$"
-          )),
+        footnote = rate_formula(
+          name = sR$`tbl-resistance-test-rate`$rate_name,
+          numerator = sR$`tbl-resistance-test-rate`$rate_numerator,
+          denominator = sR$`tbl-resistance-test-rate`$rate_denominator,
+          factor = format_integer(100)),
         locations = cells_column_spanners(spanners = "department_data"),
         placement = "right"
       )
@@ -373,7 +366,8 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
       has_reference = has_reference)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
   # beneath the table, as the benchmark carries them for this slot; a

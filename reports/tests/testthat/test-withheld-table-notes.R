@@ -338,11 +338,22 @@ test_that("the Partner antibiotic-utilization table footnotes the withheld
                0L)
   # The share set prints beside the rate's, so the row note stands on its
   # columns too, read by those columns' internal names.
+  share_note <- "Its uncertainty cannot be estimated from the data."
   for (share_column in c("share_pooled", "share_q1", "share_q2",
                          "share_q3")) {
     share_fn <- cell_footnotes(tbl, share_column)
-    expect_equal(names(share_fn), "2", info = share_column)
-    expect_equal(unname(share_fn[[1]]), note, info = share_column)
+    expect_equal(names(share_fn)[share_fn == note], "2",
+                 info = share_column)
+    if (share_column == "share_pooled") {
+      # The four rows the mark leaves standing keep their stored share
+      # figure and its stored no-interval flag, so the share's own note
+      # stands beside each; the withheld row carries the row note alone.
+      expect_equal(names(share_fn)[share_fn == share_note],
+                   c("1", "3", "4", "5"), info = share_column)
+      expect_equal(length(share_fn), 5L, info = share_column)
+    } else {
+      expect_equal(length(share_fn), 1L, info = share_column)
+    }
   }
   # The badge stands directly after the stub: its column is the first
   # printed column of the table.

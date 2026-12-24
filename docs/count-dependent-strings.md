@@ -80,11 +80,13 @@ why inspecting one file could not have found them, and two are the infectious-ag
 footnotes. The openings reworked then introduced each family together with the selection that reads its
 forms; the two most recent rows entered with the case-mix figures' screen-reader descriptions.
 
-Not every count-dependent sentence is a family yet. The surgery section of the Reference Report still
-prints its counts inline, and its sentences' grammar varies with them
-(`Reference-Report/content/_surgery.Rmd`: "… {n} surgical procedures", "performed on {n} neonates",
-"{departments} of the partner departments"); that work belongs to the surgical-procedures tables'
-rework, recorded here so that pass finds them.
+Not every count-dependent sentence is a family yet. The surgery section of the Reference
+Report prints its counts inline, and its sentence's grammar varies with them
+(`Reference-Report/content/_surgery.Rmd`:
+"`dR$numberOfSurgicalDepartments` of the `dR$numberOfDepartments` departments in this dataset",
+"`dR$numberOfSurgicalPatients` of `dR$numberOfPatients` patients",
+"`dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on"); recorded here so
+the survey of the reports' `content/` files finds them.
 
 ### The hand-rolled selections are already slightly wrong
 
