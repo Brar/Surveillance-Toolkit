@@ -126,47 +126,26 @@ get_string_resources <- function(x) {
   # sentence-case form is derived below rather than translated separately.
   glossary_terms <- names(sR)
 
-  # Layer 1: common (overrides glossary)
+  # Layer 1: common (overrides glossary), with the strings of dates and the
+  # header in a file of their own, which a language can complete by itself
   sR <- modifyList(sR, yaml::read_yaml("../common.yaml", handlers = handlers))
+  sR <- modifyList(sR, yaml::read_yaml("../common-basics.yaml", handlers = handlers))
 
   # Layer 2: report-specific (overrides common)
   sR <- modifyList(sR, yaml::read_yaml("content/_sR.yaml", handlers = handlers))
 
-  # Language/territory overrides (glossary, then common, then report-specific)
-  yaml_path <- paste0("../../glossary.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../../glossary.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("../common.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../common.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("content.", localeObj$language, "/_sR.yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("content.", localeObj$language, "_", localeObj$territory, "/_sR.yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
+  # Language overrides in the order of the layers, each followed by the
+  # override for the language in its territory
+  tags <- c(localeObj$language,
+            if (!is.null(localeObj$territory))
+              paste0(localeObj$language, "_", localeObj$territory))
+  for (layer in c("../../glossary.%s.yaml", "../common.%s.yaml",
+                  "../common-basics.%s.yaml", "content.%s/_sR.yaml")) {
+    for (yaml_path in sprintf(layer, tags)) {
+      if (file.exists(yaml_path)) sR <- modifyList(
+        sR,
+        yaml::read_yaml(file = yaml_path, handlers = handlers))
+    }
   }
 
   # Derive the sentence-case variant of every glossary term, after the whole cascade so it is built from
@@ -326,6 +305,16 @@ interpolate_composed_translation <- function(.template, allowed) {
   glue::glue_data_safe(allowed, .template, .envir = emptyenv())
 }
 
+# Prepare a finished text for a Quarto chunk option, so that the text arrives
+# as it is written: every run of white space, line breaks included, becomes
+# one space, and every backslash is doubled. The doubling is what the option's
+# own reading undoes; quotation marks and everything else Quarto and Pandoc
+# carry unchanged, so nothing else is touched. Applied once, to the finished
+# text — never to parts, where a second pass would double the doubling.
+chunk_option_text <- function(text) {
+  gsub("\\", "\\\\", gsub("[[:space:]]+", " ", text), fixed = TRUE)
+}
+
 get_localised_path <- function(file_name, language, territory) {
   if (!is.null(territory)) {
     yaml_path <- paste0("content.", language, "_", territory, "/", file_name)
@@ -353,6 +342,69 @@ include_localised <- function(file_name) {
           localeObj$territory)),
       quiet = TRUE)
   )
+}
+
+#' Knit a report's shared file from reports/common/ by its path relative to the
+#' report directory
+#'
+#' get_localised_path() reaches only a report's own content.<language>[/
+#' _<territory>] and content/, so a file shared by all reports, whose prose comes from
+#' the string resources and so needs no localized copies, cannot go through
+#' include_localised(). Each report sits one level under reports/, so "../common/"
+#' resolves the same way from every report's directory.
+#'
+#' @param file_name The file's name as it stands in reports/common/
+#' @return Nothing; the knitted file is written to the output.
+include_shared <- function(file_name) {
+  cat(
+    sep = "\n",
+    knitr::knit_child(
+      text = readr::read_file(paste0("../common/", file_name)),
+      quiet = TRUE)
+  )
+}
+
+#' The shared source note under each infectious-agent table
+#'
+#' Names the closing section in words so a reader finds the sources' terms wherever
+#' the list's content is reproduced. The section name is filled from the report's own
+#' heading string, so the note and the heading stay in step through translation.
+#'
+#' @param gt_tbl The table the note goes under.
+#' @return The table with the note added.
+add_infectious_agents_source_note <- function(gt_tbl) {
+  gt::tab_source_note(
+    gt_tbl,
+    source_note = interpolate_translation(
+      sR$infectious_agents_source_note,
+      section = sR$headings$sources_and_attributions))
+}
+
+#' The formula of a rate, as a table's footnote prints it
+#'
+#' "name = numerator / denominator × factor". A formula never wraps by itself,
+#' so a long one runs over the edge of the page. A numerator or a denominator
+#' that would make the formula longer than a line of a portrait page therefore
+#' stands in lines of its own, broken where the language allows it.
+#'
+#' @param name,numerator,denominator The formula's words, as translated.
+#' @param factor The number the fraction is multiplied by, as printed.
+#' @return The formula as Markdown, for `gt::tab_footnote()`.
+rate_formula <- function(name, numerator, denominator, factor) {
+  # A portrait page's text is 160 mm wide. In the footnotes' type, a line of
+  # 110 characters takes up to 135 mm in Latin script and up to 150 mm in
+  # Cyrillic, the equals sign and the factor included.
+  width <- max(40L, 110L - nchar(name, type = "width"))
+  in_lines <- function(text) {
+    lines <- strsplit(stringr::str_wrap(text, width), "\n", fixed = TRUE)[[1L]]
+    lines <- paste0("\\text{", lines, "}")
+    if (length(lines) == 1L) return(lines)
+    paste0("\\begin{gathered}", paste(lines, collapse = "\\\\"),
+           "\\end{gathered}")
+  }
+  gt::md(paste0(
+    "$$\\text{", name, "} = \\frac{", in_lines(numerator), "}{",
+    in_lines(denominator), "} \\times ", factor, "$$"))
 }
 
 # The World Bank income classes' codes, as neoipcr reads them, and the keys their
@@ -3056,9 +3108,13 @@ infectious_agents_opening <- function(agents, infections, agents_text,
 #'   as the dataset resources give them.
 #' @param sR String resources; `surgical_procedures_recorded` and its
 #'   singular form give them.
+#' @param table_reference The closing reference to the surgical procedure
+#'   rates table, as its `opening_cross_reference` string gives it where the
+#'   table prints; the empty string where it does not.
 #' @return The filled sentence as a glue object, closed with its own full
 #'   stop, or the empty string where a figure is missing or NA.
-surgical_section_opening <- function(patients, parts, sR) {
+surgical_section_opening <- function(patients, parts, sR,
+                                     table_reference = "") {
   figures_present <- vapply(parts, function(part) {
     length(part) == 1L && !is.na(part) && nzchar(part)
   }, logical(1))
@@ -3078,7 +3134,8 @@ surgical_section_opening <- function(patients, parts, sR) {
     patient_count = parts$patient_count,
     patient_total = parts$patient_total,
     patient_share = parts$patient_share,
-    operations_per_patient = parts$operations_per_patient)
+    operations_per_patient = parts$operations_per_patient,
+    table_reference = table_reference)
 }
 
 #' Escape text for insertion into LaTeX as literal text
@@ -3151,4 +3208,91 @@ no_data_table <- function(message = sR$no_data) {
     ":::",
     sep = "\n"
   )
+}
+
+# Expand a confidence-interval parameter into a report's components; both
+# report setups call this. `accepted` names the report's own components
+# ("pooled" and "quartiles" in the Reference Report, where "rate" arrives as
+# an alias because its only rate column IS the pooled rate; "rate", "pooled"
+# and "quartiles" in the Partner Report, where "rate" is the department's own
+# rate). The value is trimmed before anything is compared with it: "all" is
+# every accepted component and "none" is none, and both stand alone — either
+# name beside another part of the value asks for the whole setting and a
+# piece of it at once, and is refused. Anything else splits at commas, and
+# each part must name a component or an alias, so an empty part, from a
+# doubled, leading, or trailing comma, is refused. An alias name wins over an
+# accepted component it equals. The setting is one string: `NULL`, `NA`, and
+# multi-element values are no reader's setting but a caller's mistake, and
+# are refused outright.
+# A part the report does not know stops the render here with a message
+# naming the part and the accepted values: dropped in silence it renders
+# fewer intervals than the reader asked for. Returns the components without
+# duplicates: an alias beside its own component names that component once.
+resolve_ci_components <- function(config, accepted, aliases = NULL) {
+  quoted <- function(x) paste0('"', x, '"')
+  known <- c(accepted, names(aliases))
+  accepted_text <- paste(quoted(known), collapse = ", ")
+  if (!is.character(config) || length(config) != 1L || anyNA(config)) {
+    rlang::abort(paste0(
+      'Confidence-interval setting must be a single comma-separated string, got a ',
+      class(config)[[1]], ' of length ', length(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  # The trim happens once, here, so every comparison below — the convenience
+  # names included — sees the trimmed value. strsplit of the empty string
+  # yields no part at all, so the empty value, spaces included, is refused
+  # here, before the split.
+  trimmed <- trimws(config)
+  if (identical(trimmed, "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' names no component. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  if (identical(trimmed, "all")) return(accepted)
+  if (identical(trimmed, "none")) return(character(0))
+  # strsplit drops a trailing empty field without leaving a part to check, so
+  # the trailing comma is refused here, before the split.
+  if (grepl(",$", trimmed)) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  parts <- trimws(unlist(strsplit(trimmed, ",")))
+  # A leading or doubled comma leaves an empty part for strsplit to keep.
+  if (any(parts == "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  standalone_hits <- parts[parts %in% c("all", "none")]
+  if (length(standalone_hits) > 0L) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' uses ',
+      quoted(standalone_hits[[1]]),
+      ' beside other parts; "all" and "none" stand alone. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  unknown <- parts[!parts %in% known]
+  if (length(unknown) > 0L) {
+    rlang::abort(paste0(
+      'Unknown confidence-interval part ', quoted(unknown[[1]]),
+      ' in value ', quoted(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  mapped <- parts
+  aliased <- parts %in% names(aliases)
+  mapped[aliased] <- unname(aliases[parts[aliased]])
+  unique(mapped)
 }

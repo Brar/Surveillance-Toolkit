@@ -46,7 +46,8 @@
         # DataElements
         'Get-NeoIPCDataElementCodes'
         # QuartoHelpers
-        'Get-NeoIPCRenderLogLevel'
+        'Get-NeoIPCRenderLogLevel',
+        'Test-NeoIPCRenderAnnouncement'
         'Test-NeoIPCRenderWarningHead'
         'Resolve-NeoIPCReportHostname'
         'Invoke-WithNeoIPCAuth'
@@ -64,6 +65,8 @@
         # ReportEdition
         'Get-NeoIPCReportPreset'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
+        # ConfidenceIntervals
+        'Assert-NeoIPCConfidenceIntervalsValue'
         # PAT
         'Read-DHIS2PersonalAccessToken'
         'Remove-DHIS2PersonalAccessToken'
@@ -72,6 +75,10 @@
         'Read-UserInfo'
         # UserRoleMigration
         'Update-NeoIPCUserRoleAssignment'
+        # RecordedOptionCodes
+        'Find-NeoIPCUnresolvedOptionValue'
+        'Update-NeoIPCRecordedOptionCode'
+        'Remove-NeoIPCUnlistedOption'
         # Tracker
         'Read-PatientInfo'
         'Read-EnrolmentInfo'
@@ -82,6 +89,8 @@
         'Add-NeoIPCInfectiousAgentUid'
         'Get-NeoIPCInfectiousAgentCodeSet'
         'Export-NeoIPCInfectiousAgentCodeSet'
+        # ReportingGroupDefinition
+        'Build-NeoIPCReportingGroupDefinition'
         # Metadata pipeline
         'ConvertFrom-NeoIPCMetadataJson'
         'ConvertTo-NeoIPCMetadataJson'

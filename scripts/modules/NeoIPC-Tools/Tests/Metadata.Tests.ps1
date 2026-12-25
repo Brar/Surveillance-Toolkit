@@ -43,8 +43,8 @@ InModuleScope 'NeoIPC-Tools' {
         function New-LanguagePoText {
             param(
                 [Parameter(Mandatory)][string]$Locale,
-                # msgctxt -> msgstr, or msgctxt -> @{ Msgid; Msgstr; Fuzzy } when the entry needs a source string
-                # distinct from its translation, or the needs-editing flag.
+                # msgctxt -> @{ Msgid; Msgstr; Fuzzy }, Fuzzy being the needs-editing flag. Msgid is the object's English,
+                # without which the injection takes the entry for the translation of another text.
                 [Parameter(Mandatory)][hashtable]$Translation
             )
             $sb = [System.Text.StringBuilder]::new()
@@ -55,13 +55,9 @@ InModuleScope 'NeoIPC-Tools' {
                 "`"MIME-Version: 1.0\n`"`n`"Content-Type: text/plain; charset=UTF-8\n`"`n")
             foreach ($ctx in $Translation.Keys) {
                 $v = $Translation[$ctx]
-                $isMap = $v -is [System.Collections.IDictionary]
-                $msgstr = if ($isMap) { [string]$v.Msgstr } else { [string]$v }
-                # Default the source to the msgctxt's trailing token, so a caller that only cares about the
-                # translation still produces a well-formed entry; supply Msgid to control it.
-                $msgid = if ($isMap -and $v.Contains('Msgid')) { [string]$v.Msgid } else { ($ctx -split '/')[-1] }
-                if ($isMap -and $v.Fuzzy) { [void]$sb.Append("`n#, fuzzy`n") } else { [void]$sb.Append("`n") }
-                [void]$sb.Append("msgctxt `"$ctx`"`nmsgid `"$msgid`"`nmsgstr `"$msgstr`"`n")
+                if ($v -isnot [System.Collections.IDictionary] -or -not $v.Msgid) { throw "The entry '$ctx' names no English text (Msgid)." }
+                if ($v.Fuzzy) { [void]$sb.Append("`n#, fuzzy`n") } else { [void]$sb.Append("`n") }
+                [void]$sb.Append("msgctxt `"$ctx`"`nmsgid `"$($v.Msgid)`"`nmsgstr `"$($v.Msgstr)`"`n")
             }
             return $sb.ToString()
         }
@@ -3089,6 +3085,56 @@ InModuleScope 'NeoIPC-Tools' {
         It 'returns no fields for a non-translatable type' {
             (Get-NeoIPCMetadataTranslatableField -Type 'analyticsPeriodBoundaries').Count | Should -Be 0
         }
+        It 'offers a rule''s messages for translation, but not the names of rules and rule variables' {
+            # A translated variable name stops every rule that uses the variable: Capture and Tracker Capture look it
+            # up by its displayName, while the rule's expression names it in English. The content of an ASSIGN action
+            # is such a name as well.
+            $pkg = [ordered]@{
+                programRules         = @([ordered]@{ id = 'prRule00001'; code = 'NEOIPC_RULE'; name = 'Rule name'; description = 'Rule description' })
+                programRuleVariables = @([ordered]@{ id = 'pvVar000001'; code = 'NEOIPC_VAR'; name = 'Variable name' })
+                programRuleActions   = @(
+                    [ordered]@{ id = 'paAction001'; content = 'Message'; programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'prRule00001' } }
+                    [ordered]@{ id = 'paAssign001'; content = '#{Variable name}'; programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'prRule00001' } }
+                )
+            }
+            @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt }) |
+                Should -Be @('programRuleActions/paAction001/CONTENT')
+        }
+        It 'offers a user role''s name for translation, but not its description, which DHIS2 shows untranslated' {
+            $role = [ordered]@{ id = 'urReports01'; code = 'NEOIPC_REPORTS'; name = 'Reports'; description = 'Reads the reports' }
+            @(Get-NeoIPCMetadataTranslationUnit -Package ([ordered]@{ userRoles = @($role) }) | ForEach-Object { $_.Msgctxt }) |
+                Should -Be @('userRoles/NEOIPC_REPORTS/NAME')
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
+                    'userRoles/NEOIPC_REPORTS/NAME'        = @{ Msgid = 'Reports'; Msgstr = 'Berichte' }
+                    'userRoles/NEOIPC_REPORTS/DESCRIPTION' = @{ Msgid = 'Reads the reports'; Msgstr = 'Liest die Berichte' } })
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package ([ordered]@{ userRoles = @($role) }) -PoByLocale @{ de = $po }
+            @($translated['userRoles'][0]['translations'] | ForEach-Object { "$($_['property'])=$($_['value'])" }) | Should -Be @('NAME=Berichte')
+        }
+        It 'leaves a rule, a rule variable, and an assignment without a translation, whether the catalogue or the package <Source> one' -ForEach @(
+            @{ Source = 'holds' }, @{ Source = 'brings along' }
+        ) {
+            $brought = { param($property, $value) if ($Source -ceq 'brings along') { @([ordered]@{ property = $property; locale = 'de'; value = $value }) } }
+            $pkg = [ordered]@{
+                programRules         = @([ordered]@{ id = 'prRule00001'; code = 'NEOIPC_RULE'; name = 'Rule name'; translations = (& $brought 'NAME' 'Regelname') })
+                programRuleVariables = @([ordered]@{ id = 'pvVar000001'; code = 'NEOIPC_VAR'; name = 'Variable name'; translations = (& $brought 'NAME' 'Variablenname') })
+                programRuleActions   = @(
+                    [ordered]@{ id = 'paAction001'; content = 'Message'; programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'prRule00001' }; translations = (& $brought 'CONTENT' 'Alte Meldung') }
+                    [ordered]@{ id = 'paAssign001'; content = '#{Variable name}'; programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'prRule00001' }; translations = (& $brought 'CONTENT' '#{Variablenname}') }
+                )
+            }
+            $catalogue = @{ 'programRuleActions/paAction001/CONTENT' = @{ Msgid = 'Message'; Msgstr = 'Meldung' } }
+            if ($Source -ceq 'holds') {
+                $catalogue['programRules/NEOIPC_RULE/NAME'] = @{ Msgid = 'Rule name'; Msgstr = 'Regelname' }
+                $catalogue['programRuleVariables/NEOIPC_VAR/NAME'] = @{ Msgid = 'Variable name'; Msgstr = 'Variablenname' }
+                $catalogue['programRuleActions/paAssign001/CONTENT'] = @{ Msgid = '#{Variable name}'; Msgstr = '#{Variablenname}' }
+            }
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation $catalogue)
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package $pkg -PoByLocale @{ de = $po }
+            @($translated['programRuleActions'][0]['translations'] | ForEach-Object { $_['value'] }) | Should -Be @('Meldung')
+            $translated['programRuleActions'][1].Contains('translations') | Should -BeFalse
+            $translated['programRules'][0].Contains('translations') | Should -BeFalse
+            $translated['programRuleVariables'][0].Contains('translations') | Should -BeFalse
+        }
     }
 
     Describe 'Translation msgctxt key (stable, code-based)' {
@@ -3114,7 +3160,7 @@ InModuleScope 'NeoIPC-Tools' {
             Get-NeoIPCMetadataTranslationKey -Type 'organisationUnitGroups' -Object ([ordered]@{ code = 'NEO_DEPARTMENT'; name = 'Departments' }) | Should -BeExactly 'NEO_DEPARTMENT'
         }
         It 'keys a code-less object by its UID, not the name (DHIS2 names are not unique)' {
-            Get-NeoIPCMetadataTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'PRabc123XYZ'; name = 'Rule X' }) | Should -BeExactly 'PRabc123XYZ'
+            Get-NeoIPCMetadataTranslationKey -Type 'validationRules' -Object ([ordered]@{ id = 'VRabc123XYZ'; name = 'Rule X' }) | Should -BeExactly 'VRabc123XYZ'
         }
         It 'returns null when an option cannot resolve its set code (no stable identity)' {
             Get-NeoIPCMetadataTranslationKey -Type 'options' -Object ([ordered]@{ code = '1'; optionSet = [ordered]@{ id = 'OSunknown01' } }) | Should -BeNullOrEmpty
@@ -3122,17 +3168,9 @@ InModuleScope 'NeoIPC-Tools' {
     }
 
     Describe 'Generated-family translation keys (stable semantic msgctxt — change-locality)' {
-        It 'derives stable DE-code-scheme keys for every generated PRV / rule family (name- and UID-independent)' {
+        It 'derives stable DE-code-scheme keys for every generated rule family (name- and UID-independent)' {
             $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            # Resistance PRVs (primary + secondary), field-gating PRV, substance PRV (slot-padding-normalized lookup).
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 value'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_VAL'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 may be 3GCR'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_MAYBE_3GCR'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 may be carbapenem-resistant'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_MAYBE_CAR'
-            $idx.VariableKeyByName['NeoIPC HAP Secondary BSI pathogen 1 value'] | Should -BeExactly 'NEOIPC_HAP_SEC_BSI_AGENT_1_VAL'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 is recognized pathogen'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_IS_NCC'
-            $idx.VariableKeyByName['NeoIPC Surveillance end Antibiotic substance 1 - current event value'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_VAL'
-            $idx.VariableKeyByName['NeoIPC Surveillance end Antibiotic substance 1 days - current event value'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_DAYS_VAL'
-            # Rules: the resistance triple, the field-gating kinds, the substance cluster — keyed by their AUTHORED CODE
+            # The resistance triple, the field-gating kinds, the substance cluster — keyed by their AUTHORED CODE
             # (PATHOGEN->AGENT, SURVEILLANCE_END->SURV_END, WHEN_*->IF_*, RECOGNIZED->NCC, DAYS_VALIDATE->DAYS_VR).
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - set 3GCR'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - not VRE'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_NOT_VRE'
@@ -3140,12 +3178,6 @@ InModuleScope 'NeoIPC-Tools' {
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - set recognized pathogen'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_NCC'
             $idx.RuleKeyByName['NeoIPC Surveillance end Antibiotic substance 1 - hide'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_HIDE'
             $idx.RuleKeyByName['NeoIPC Surveillance end Antibiotic substance days - validate'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_DAYS_VR'
-        }
-        It 'resolves a generated rule / variable to its semantic key and a hand-authored code-less object to null' {
-            $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'rl1'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleVariables' -Object ([ordered]@{ id = 'pv1'; name = 'NeoIPC BSI Pathogen 1 value' }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_VAL'
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'rlx'; name = 'NeoIPC BSI infection present' }) -Index $idx | Should -BeNullOrEmpty
         }
         It 'keys a generated action by owning-rule key + action type (+ target DE code), unique across a multi-action rule' {
             $pkg = [ordered]@{
@@ -3158,35 +3190,42 @@ InModuleScope 'NeoIPC-Tools' {
                 )
             }
             $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package (ConvertFrom-NeoIPCMetadataJsonText -Json ($pkg | ConvertTo-Json -Depth 40))
-            # ASSIGN with no DE target -> <ruleKey>/ASSIGN
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'rlSet1' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR/ASSIGN'
+            # SHOWERROR with no DE target -> <ruleKey>/SHOWERROR
+            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'rlSet1' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWERROR'
             # HIDEFIELD with a DE target -> <ruleKey>/HIDEFIELD/<deCode>
             Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'HIDEFIELD'; programRule = [ordered]@{ id = 'rlWE1' }; dataElement = [ordered]@{ id = 'deNam2' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_IF_EMPTY/HIDEFIELD/NEOIPC_BSI_PATHOGEN_2_NAME'
             # an action on a non-generated rule -> null (it keeps its UID key)
             Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'HIDEFIELD'; programRule = [ordered]@{ id = 'rlUnknown' } }) -Index $idx | Should -BeNullOrEmpty
         }
-        It 'extract: a generated code-less object keys by the semantic key; a hand-authored one keeps its UID' {
-            $pkg = [ordered]@{
-                programRuleVariables = @(
-                    [ordered]@{ id = 'pvGen00001'; name = 'NeoIPC BSI Pathogen 1 may be MRSA' }    # generated
-                    [ordered]@{ id = 'pvHand0001'; name = 'NeoIPC custom hand-authored variable' }  # hand-authored
-                )
+        It 'extract: the message of a generated rule keys by the semantic key, whatever the UIDs; that of a hand-authored rule keeps its UID' {
+            foreach ($uid in 'realUID0001', 'mintedXYZ99') {
+                $pkg = [ordered]@{
+                    programRules       = @(
+                        [ordered]@{ id = $uid; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }            # generated
+                        [ordered]@{ id = 'rlHand00001'; name = 'NeoIPC BSI infection present' }       # hand-authored
+                    )
+                    programRuleActions = @(
+                        [ordered]@{ id = "a$uid"; content = 'Generated'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = $uid } }
+                        [ordered]@{ id = 'paHand00001'; content = 'Authored'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = 'rlHand00001' } }
+                    )
+                }
+                @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt }) | Should -Be @(
+                    'programRuleActions/NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWWARNING/CONTENT', 'programRuleActions/paHand00001/CONTENT')
             }
-            $msgctxts = @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt })
-            $msgctxts | Should -Contain 'programRuleVariables/NEOIPC_BSI_AGENT_1_MAYBE_MRSA/NAME'
-            $msgctxts | Should -Contain 'programRuleVariables/pvHand0001/NAME'
         }
-        It 'the generated key is independent of the object UID (no churn when a deployed UID is reused vs minted)' {
-            $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            $a = Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'realUID0001'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx
-            $b = Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'mintedXYZ99'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx
-            $a | Should -BeExactly $b
-            $a | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
+        It 'inject: the message of a generated rule finds its translation by the semantic key' {
+            $pkg = [ordered]@{
+                programRules       = @([ordered]@{ id = 'realUID0001'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' })
+                programRuleActions = @([ordered]@{ id = 'paGen000001'; content = 'Generated'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = 'realUID0001' } })
+            }
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
+                    'programRuleActions/NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWWARNING/CONTENT' = @{ Msgid = 'Generated'; Msgstr = 'Erzeugt' } })
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package $pkg -PoByLocale @{ de = $po }
+            $translated['programRuleActions'][0]['translations'][0]['value'] | Should -BeExactly 'Erzeugt'
         }
         It 'adding a slot is additive: every key from a smaller slot count survives unchanged (bounded diff)' {
             $idx3 = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{}) -PathogenCount 3 -SubstanceCount 9
             $idx4 = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{}) -PathogenCount 4 -SubstanceCount 9
-            foreach ($n in $idx3.VariableKeyByName.Keys) { $idx4.VariableKeyByName[$n] | Should -BeExactly $idx3.VariableKeyByName[$n] }
             foreach ($n in $idx3.RuleKeyByName.Keys) { $idx4.RuleKeyByName[$n] | Should -BeExactly $idx3.RuleKeyByName[$n] }
             $idx4.RuleKeyByName.Count | Should -BeGreaterThan $idx3.RuleKeyByName.Count   # slot 4 only ADDS entries
         }
@@ -3227,11 +3266,11 @@ InModuleScope 'NeoIPC-Tools' {
                 # Weblate-shaped per-locale PO -> parse -> inject into a translations-stripped copy. Returns the package.
                 $po = @{
                     de = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
-                            'options/NEOIPC_ASA_SCORE/1/NAME'             = 'ASA I (de)'
-                            'organisationUnitGroups/NEO_DEPARTMENT/NAME'  = 'Abteilungen'
+                            'options/NEOIPC_ASA_SCORE/1/NAME'            = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' }
+                            'organisationUnitGroups/NEO_DEPARTMENT/NAME' = @{ Msgid = 'Departments'; Msgstr = 'Abteilungen' }
                         })
                     es = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'es' -Translation @{
-                            'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (es)'
+                            'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (es)' }
                         })
                 }
                 $clean = ConvertFrom-NeoIPCMetadataJsonText -Json (New-TranslationFixture | ConvertTo-Json -Depth 40)
@@ -3318,7 +3357,7 @@ InModuleScope 'NeoIPC-Tools' {
         }
         It 'parses a language catalogue back, skipping the header entry' {
             $entries = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
-                    'organisationUnitGroups/NEO_DEPARTMENT/NAME' = 'Abteilungen'
+                    'organisationUnitGroups/NEO_DEPARTMENT/NAME' = @{ Msgid = 'Departments'; Msgstr = 'Abteilungen' }
                 })
             @($entries | Where-Object { -not $_.Msgctxt }).Count | Should -Be 0          # no empty-context header entry
             ($entries | Where-Object { $_.Msgctxt -eq 'organisationUnitGroups/NEO_DEPARTMENT/NAME' }).Msgstr | Should -BeExactly 'Abteilungen'
@@ -3418,7 +3457,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-existing'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             $de = Join-Path $dir 'metadata.de.po'
-            $before = New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }
+            $before = New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }
             [System.IO.File]::WriteAllText($de, $before, [System.Text.UTF8Encoding]::new($false))
             Export-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir
             [System.IO.File]::ReadAllText($de) | Should -BeExactly $before
@@ -3464,7 +3503,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-import'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $dir 'metadata.de.po'),
-                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }),
+                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }),
                 [System.Text.UTF8Encoding]::new($false))
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -PassThru
             $opt = @($inj['options'])[0]
@@ -3478,7 +3517,7 @@ InModuleScope 'NeoIPC-Tools' {
             Export-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir
             foreach ($loc in 'de', 'pt_BR') {
                 [System.IO.File]::WriteAllText((Join-Path $dir "metadata.$loc.po"),
-                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = "ASA I ($loc)" }),
+                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = "ASA I ($loc)" } }),
                     [System.Text.UTF8Encoding]::new($false))
             }
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -PassThru
@@ -3526,7 +3565,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-case'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $dir 'metadata.de.po'),
-                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }),
+                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }),
                 [System.Text.UTF8Encoding]::new($false))
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -Locale DE -PassThru
             # -BeExactly, not -Be: Should -Be is case-INSENSITIVE, so it would accept the very 'DE' this test
@@ -3538,7 +3577,7 @@ InModuleScope 'NeoIPC-Tools' {
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             foreach ($loc in 'de', 'fr') {
                 [System.IO.File]::WriteAllText((Join-Path $dir "metadata.$loc.po"),
-                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = "ASA I ($loc)" }),
+                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = "ASA I ($loc)" } }),
                     [System.Text.UTF8Encoding]::new($false))
             }
             # 'el' is named but has no catalogue — skipped, not an error.
@@ -3567,7 +3606,7 @@ InModuleScope 'NeoIPC-Tools' {
             ($units | Where-Object { $_.Token -eq 'NAME' }).Priority | Should -Be 10          # internal name (deprioritized)
         }
         It 'deprioritizes an entirely unlisted type to the low priority' {
-            $pkg = [ordered]@{ programRuleVariables = @( [ordered]@{ id = 'PRVaaaaaaa1'; name = 'myVariable' } ) }
+            $pkg = [ordered]@{ userRoles = @( [ordered]@{ id = 'URaaaaaaaa1'; name = 'Internal role name' } ) }
             (Get-NeoIPCMetadataTranslationUnit -Package $pkg)[0].Priority | Should -Be 10
         }
         It 'emits a priority flag only for non-default values and round-trips it through read' {
@@ -4013,6 +4052,12 @@ msgstr ""
             $map.Contains('obsolete-key') | Should -BeFalse
             $map.Contains('synonym') | Should -BeFalse    # fuzzy msgmerge guess — skipped, like gettext
             $map.Count | Should -Be 2
+
+            $withIdentical = Get-NeoIPCPoTranslationMap -Path $po -IncludeIdentical
+            $withIdentical['Identical'] | Should -BeExactly 'Identical'
+            $withIdentical.Contains('Untranslated') | Should -BeFalse
+            $withIdentical.Contains('synonym') | Should -BeFalse
+            $withIdentical.Count | Should -Be 3
         }
         It 'Get-NeoIPCPoTranslationMap returns an empty map for an absent catalogue' {
             $map = Get-NeoIPCPoTranslationMap -Path (Join-Path $TestDrive 'no-such.po')
@@ -5149,8 +5194,8 @@ Hierarchies:
     }
 
     Describe 'Get-NeoIPCGeneratedCode (generated-code vocabulary)' {
-        # The single derivation the generators (minting `code`) and the translation-key index (msgctxt) both call, so
-        # generated codes == msgctxt keys by construction. Maps a DE-code-scheme semantic key to the finalized
+        # The single derivation the generators (minting `code`) and the translation-key index (the msgctxt of a rule's
+        # actions) both call, so the two agree by construction. Maps a DE-code-scheme semantic key to the finalized
         # rule/variable-code vocabulary. Guards each transform, every generated family, and the identity case.
         It 'applies the finalized vocabulary to each generated family' {
             InModuleScope NeoIPC-Tools {
@@ -5705,7 +5750,8 @@ Hierarchies:
 
             Update-NeoIPCGeneratedMetadataDirectory -MetadataDirectory $md -Confirm:$false
 
-            Should -Invoke New-NeoIPCMetadataPackage -Times 1 -Exactly -ParameterFilter { $MetadataDirectory -eq $md }
+            # In no language, since common/ holds no translation: an absent -Language would read the package's list.
+            Should -Invoke New-NeoIPCMetadataPackage -Times 1 -Exactly -ParameterFilter { $MetadataDirectory -eq $md -and $null -ne $Language -and $Language.Count -eq 0 }
             Should -Invoke ConvertTo-NeoIPCMetadataJson -Times 1 -Exactly -ParameterFilter { $Path -eq $common }
             # Export is the assembled install base; Config is the committed common/ tree (not the other way round).
             Should -Invoke Add-NeoIPCGeneratedMetadata -Times 1 -Exactly -ParameterFilter {
@@ -5845,6 +5891,20 @@ Hierarchies:
         It 'option set: sortOrder is 1-based alphabetical by name' {
             $f = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage (New-AbxExport)
             @($f['options'] | Sort-Object { $_['sortOrder'] } | ForEach-Object { $_['name'] })[0] | Should -BeExactly 'Amikacin'
+        }
+        It 'option set: the order is the English one whatever the session''s culture' {
+            # Estonian sorts Z before T.
+            $csv = Join-Path $TestDrive 'order.csv'
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Tigecycline,J01AA,Watch,OptAbxAA011',
+                'J01AA02,J01AA02,Zoliflodacin,J01AA,Watch,OptAbxAA021') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $session = [CultureInfo]::CurrentCulture
+            try {
+                [CultureInfo]::CurrentCulture = 'et-EE'
+                $f = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            }
+            finally { [CultureInfo]::CurrentCulture = $session }
+            @($f['options'] | Sort-Object { $_['sortOrder'] } | ForEach-Object { $_['name'] }) | Should -BeExactly @('Tigecycline', 'Zoliflodacin')
         }
         It 'option set: fails loud when a deployed code is absent from the source' {
             $pkg = New-AbxExport

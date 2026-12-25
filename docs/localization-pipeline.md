@@ -176,19 +176,27 @@ that rejection locks the component against translators.
 
 ## Uploading a catalogue
 
-Occasionally a catalogue needs a mechanical correction that no translator should have to make by hand —
-an identifier embedded in translated text that a source change renamed, for instance. Upload it to
-Weblate rather than committing it; committing is what the ownership rule forbids, and Weblate would
-overwrite it regardless.
+Two things reach Weblate as a file: a mechanical correction that no translator should have to make by hand,
+such as an identifier embedded in translated text that a source change renamed, and the machine drafts of a
+language that has no translators yet. Upload them to Weblate rather than committing them; committing is what
+the ownership rule forbids, and Weblate would overwrite it regardless.
 
 Choose the method by what is being asserted:
 
-- **`--method translate`** marks the entries translated. Use it only where the translation is a prior
-  human decision being carried across a mechanical change, not where anything about the wording is new.
-- **`--method fuzzy`** updates the text and leaves the entry needing review. Use it wherever the
-  correction is mechanical but the language has not been reviewed — for example correcting a catalogue in
-  a language nobody available can vouch for. It changes nothing about the review state, so it asserts
-  nothing.
+- **`--method translate`** marks the entries translated, so every output renders them. Two uses are right:
+  1. a prior human decision being carried across a mechanical change, with nothing new about the wording;
+  2. a machine draft made against recorded sources, for a language whose outputs say on their face that
+     they are unofficial machine translations.
+- **`--method fuzzy`** updates the text and leaves the entry needing review, so no output renders it. Use it
+  wherever the correction is mechanical but the language has not been reviewed, and nothing its outputs print
+  says so — for example correcting a catalogue in a language nobody available can vouch for. It changes
+  nothing about the review state, so it asserts nothing.
+- **`--method approve`** is never right for a file. An approval records that a person has read the string.
+
+Then choose what happens to what is already there:
+
+- **`--conflicts ignore`** keeps every translated and every approved entry. It does **not** keep an entry that
+  needs editing: that one is replaced. Download the catalogue first where such drafts may be worth keeping.
 - **`--conflicts replace-translated`** replaces translated entries but not approved ones. Prefer it to a
   blanket overwrite.
 
@@ -196,10 +204,44 @@ Choose the method by what is being asserted:
 landed. Verify by downloading the catalogue back and comparing entries, and by reading the per-language
 statistics before and after — the counts should move by exactly the number of entries sent.
 
-An upload matches on `msgid`, so an entry whose source string has since changed matches nothing and is
-silently dropped. Check a prepared file against the live catalogue before sending it: two entries in one
-73-entry upload here targeted msgids that a spelling fix had already retired, and would have vanished
-without a word.
+An upload matches an entry on its `msgctxt` and `msgid`, and failing that on the `msgid` alone. So an entry
+whose source string has since changed goes one of two ways, and `wlc` mentions neither:
+
+1. it matches nothing and is dropped. Two entries in one 73-entry upload here targeted msgids that a spelling
+   fix had already retired, and would have vanished without a word. Weblate's own answer counts such entries,
+   as `not_found`, but `wlc` does not print it;
+2. it lands on another string that has the same text, which nothing reports. The DHIS2 metadata catalogue
+   repeats many of its texts under several contexts, so an entry whose context is gone can overwrite a
+   different field.
+
+Check a prepared file against the live catalogue before sending it, by `msgctxt` and `msgid` together, and hold it
+to its English, so that no code, markup, or address comes in that the English does not hold:
+
+```sh
+python scripts/check-translated-code.py draft.po --template po/metadata.pot
+```
+
+Read what it lists as well as what it refuses: it only lists a finding in an entry that the file marks as needing
+editing. An upload leaves such an entry out, without a word, unless `--fuzzy process` takes it as needing editing or
+`--fuzzy approve` as translated.
+
+## Having an expert review a translation
+
+An expert who does not work in Weblate, such as a physician who checks the infection definitions, gets a document:
+
+```shell
+python scripts/build-review-document.py review.yaml --out review.pdf
+```
+
+It prints one numbered row per text, with the English, the translation, and an empty column, and is compiled like the
+collection sheets, as PDF/A-2a and PDF/UA-1. The YAML file names the catalogues and says which of their entries the
+document holds; `--help` describes it. Download the catalogues from Weblate first, since the committed ones hold only
+what has been drained. An entry that is untranslated or needs editing is refused, not left out.
+
+The expert answers by number. `review.pdf.rows.tsv`, written beside the document, leads from each number to the entries it
+stands for, which can be several, since a text that a section holds more than once with the same translation is one row.
+Enter the corrections in Weblate, and approve the strings that the expert has read, naming the review in a comment. The
+catalogues change afterwards and the numbers with them, so keep the row map with the document that was sent.
 
 ## What a change of renderer, or of source format, would do to all this
 
@@ -243,9 +285,9 @@ So the answer differs **by content type**, along a line this project has already
 | document prose — the protocol | worse, unless something segments it: a po4a module for the format, prose kept in a format po4a already reads, or a conversion step |
 
 One incidental gain worth recording, because it closes a gap this repository currently carries: Typst
-ships translations of its own generated text for **af, el, et and tr**, and for **he and ar** — three of
-the four target languages for which upstream Asciidoctor has no `attributes-<lang>.adoc` at all. The
-76-string caption gap noted above would shrink to at most Nepali.
+ships translations of its own generated text for **af, el, et and tr**, and for **he and ar** — four of
+the five target languages for which upstream Asciidoctor has no `attributes-<lang>.adoc` at all. The
+caption gap described below would shrink to at most Nepali.
 
 ## Rendering a translated document
 
@@ -281,8 +323,12 @@ Two consequences that are not obvious from the switches:
   definitions holds two untranslated strings; at the shared threshold po4a withholds that file and the
   whole German build fails on a missing include. Withholding a fragment protects nobody — it only decides
   whether the reader gets that paragraph in English or gets no document at all.
+- **The strings of the reports' dates and headers carry `--keep 100`** (`reports/common-basics.yaml`). A date
+  takes its order from one of them and its month from another, so a file that lacks a month prints dates in
+  two languages. They stand apart from `reports/common.yaml`, whose shared threshold would keep a report's
+  dates in English until most of its hundreds of strings are translated, however complete the report's own are.
 
-### The captions are translated outside this pipeline, and four languages have nobody to translate them
+### The captions are translated outside this pipeline, and five languages have nobody to translate them
 
 `doc/locale/attributes-<lang>.adoc` holds the 19 attributes Asciidoctor emits as generated text — *Figure*,
 *Table*, *Note*, *Caution*, *Appendix*, *Table of Contents* and the rest. Asciidoctor's own documentation is
@@ -291,10 +337,10 @@ but requires manual configuration for HTML/PDF output", which is why the selecto
 
 Two things about that set are worth knowing before a language is switched on.
 
-**They are vendored, not authored.** All five files here — `de`, `en`, `es`, `it`, `tr` — are byte-identical to
-Asciidoctor's own, so nothing has been translated locally and nothing needs reviewing. Of the five target
-languages with no file, **`fr` exists upstream** and is a copy away. **`af`, `el`, `et` and `ne` do not exist
-upstream at all**, so 19 strings each — 76 in total — have to be translated by someone, and they sit in no
+**They are vendored, not authored.** Every file here — `de`, `en`, `es`, `it`, `tr`, `uk` — is byte-identical to
+Asciidoctor's own, so nothing has been translated locally and nothing needs reviewing. Of the target
+languages with no file, **`fr` exists upstream** and is a copy away. **`af`, `el`, `et`, `he` and `ne` do not
+exist upstream at all**, so 19 strings each — 95 in total — have to be translated by someone, and they sit in no
 catalogue, no component and no gate. They are part of the translation surface that nothing currently counts.
 
 **A missing file fails the build rather than falling back.** The selector is
@@ -311,3 +357,58 @@ did not find it, and it names the languages held below the threshold on every ru
 because this failed silently for seven months: po4a moved its output into subdirectories, the builder kept
 globbing the flat name nothing writes any more, and a build that renders one culture exits exactly like
 one that renders ten.
+
+## Translating the text Quarto generates itself
+
+The reports have a second generator of boilerplate: **Quarto itself**. The cross-reference prefixes
+("Table 1"), the table-of-contents title and the callout titles are not strings in any report file and
+never reach the entries above; Quarto embeds them at render time from its own bundled language files,
+picked by the document's `lang`. It ships these files for most languages it supports but nothing usable
+for Afrikaans, Estonian, Nepali or Ukrainian, and its Ukrainian strings sit in `_language-ua.yml`, which a
+`lang: uk` document never applies — a variation is merged only where its name follows a `lang` subtag,
+and `ua` is a country, not a language. Those four languages therefore print English interface text while
+declaring another
+language.
+
+The repository holds the English source of the strings of this kind **a report can print** in
+`reports/common/_language.yml`, values as Quarto's own base file has them, and an entry in
+`po/reports.po4a.cfg` runs them through the same pipeline: po4a writes one generated sibling
+`_language-<lang>.yml` per language that `[po4a_langs]` names, dash-suffixed because
+that is how Quarto resolves siblings of the file named by a `language:` key. `Build-LocaleReportSources.ps1`
+wires the wrapper front matter to `../common/_language.yml` — for the languages in its `$QuartoLanguageGap`
+and **only** for those. Any other key of Quarto's base file is left out of the master on purpose, since no
+report prints it and Quarto's own English stands where one appears; the gate names every omission, so a key
+Quarto adds must be triaged rather than pass unremarked.
+
+Wiring only the languages Quarto lacks is not conservatism, it is the merge order. Quarto merges the named
+file's values **over its own translations** for the document's language, and the file's top-level values
+are English: a key the catalogue has not translated comes back as English, po4a falling back to the master.
+Wiring German today would therefore trade Quarto's existing translation for English on every key the German
+catalogue does not yet carry. The entry carries `--keep 0`, so po4a writes the sibling even at zero
+percent — an entirely untranslated sibling prints what no sibling would print, and a report of a gap
+language must not hinge on how far its translation has come. So `de`, `el`, `es`, `fr`, `it`, and `tr` keep
+Quarto's strings, and a language joins the wiring when its catalogue carries these keys complete, which is
+the point at which wiring stops losing anything. German, Spanish, French, and Italian already carry Quarto's
+own translations of `skip-to-content` and the two scrollable-region labels.
+
+The gap list and reality are asserted, not observed. `QuartoInterfaceTexts.Tests.ps1` compares the file's
+keys and values against the base language file of the installed Quarto — every omission by name, so a key
+Quarto adds or rewords fails until the file or the omissions list triages it — and compares
+`$QuartoLanguageGap` against the language files of the installed Quarto, so a language Quarto adds later
+must leave the list, where a kept wiring would beat Quarto's new translation with English, and a language
+Quarto drops must enter it. Every check that needs Quarto skips, visibly, without one — the toolkit's
+build ships no Quarto, so there they always skip. The same gate compares the po4a
+entry's key list with the file's own keys, which is what po4a's YAML module extracts, since
+`Update-Po4aYamlKeys.ps1` keeps that list for `[type: yaml]` masters and nothing else would for this
+entry. And one check builds for real rather than comparing files: it generates a sibling through the pinned
+po4a from this tracked master with an invented stub catalogue, and renders a small document through a real
+Quarto with it, because a generated file Quarto refuses stops every language — one bad file named by
+`language:` is read before any document builds, and po4a's YAML module writes an empty master value as a
+key without one. A wired wrapper whose sibling po4a has not yet written stays renderable — the file whose
+absence breaks a render is the one named by `language:`, and that one is tracked; the wrapper simply
+renders English until its sibling exists, which needs the language in `[po4a_langs]`.
+Ukrainian is named in the entry as the wiring for its future edition but stands outside `[po4a_langs]`,
+so po4a never attempts its sibling; a wired Ukrainian wrapper renders English until its edition joins the
+translated languages, which is why the gate fails only if a **committed** wrapper wires a language
+`[po4a_langs]` omits — a gap language with no wrapper, like Ukrainian today, is the entry's pre-wiring
+and is inert, not broken.

@@ -17,6 +17,7 @@ include_localised("_methods-risk-density.Rmd")
 
 ```{r}
 #| label: tbl-risk-density-rates
+#| eval: !expr 'params$includeRiskDensityRateTable'
 #| tbl-cap: !expr 'sR$`tbl-risk-density-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -33,11 +34,11 @@ tbl <- tbl_data |>
   dplyr::mutate(
     factor = dplyr::recode_values(
       as.character(.data$factor),
-      "cvc" ~ sR$cvc,
-      "pvc" ~ sR$pvc,
+      "cvc" ~ sR$cvc_sc,
+      "pvc" ~ sR$pvc_sc,
       "vs" ~ sR$`tbl-risk-density-rates`$any,
-      "inv" ~ sR$inv,
-      "niv" ~ sR$niv,
+      "inv" ~ sR$inv_sc,
+      "niv" ~ sR$niv_sc,
       "human_milk" ~ sR$human_milk_sc,
       "probiotic" ~ sR$probiotics_sc,
       "kangaroo_care" ~ sR$kangaroo_care_sc,
@@ -175,15 +176,15 @@ gt_tbl <- gt_tbl |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$vascular_catheter,
     rows = tidyselect::any_of(c(
-      sR$cvc,
-      sR$pvc)),
+      sR$cvc_sc,
+      sR$pvc_sc)),
     id = "grp_vc") |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$ventilatory_support,
     rows = tidyselect::any_of(c(
       sR$`tbl-risk-density-rates`$any,
-      sR$inv,
-      sR$niv)),
+      sR$inv_sc,
+      sR$niv_sc)),
     id = "grp_vs") |>
   tab_row_group(
     label = sR$other,
@@ -248,18 +249,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-   footnote = md(
-     paste0(
-       "$$\\text{",
-       sR$`tbl-risk-density-rates`$exposure_density_rate,
-       "} = \\frac{\\text{",
-       sR$`tbl-risk-density-rates`$days_with_risk_factor,
-       "}}{\\text{",
-       sR$patient_days,
-       "}} \\times ",
-       format(100L),
-       "$$"
-       )),
+   footnote = rate_formula(
+     name = sR$`tbl-risk-density-rates`$exposure_density_rate,
+     numerator = sR$`tbl-risk-density-rates`$days_with_risk_factor,
+     denominator = sR$patient_days,
+     factor = format_integer(100)),
    locations = cells_column_spanners(spanners = "exposure_density_rate"),
    placement = "right"
   ) |>
@@ -414,7 +408,8 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot: the exposure rows divide by patient-days and the

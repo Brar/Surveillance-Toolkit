@@ -123,10 +123,10 @@ property was twice looked for in the wrong file and the wrong language.
 | Approval state, comments, suggestions, votes | Weblate's database only | not represented in gettext at all |
 | Which languages a component has | Weblate's database only | yes, but nothing here can restore or assert it |
 
-**The language set is the one of those with no representation in this repository at all, and it drifted.**
-A component's languages are added one component at a time and do not propagate, so the six components had
-settled into three different sets: `he` and `uk` in the metadata component and the two glossaries only,
-`es` and `it` in everything *except* metadata. Nothing in git could have shown that, and no gate here can
+**The language set is the one of those with no representation in this repository at all, so it can drift
+unseen.** Every component carries the same eleven target languages: `af`, `de`, `el`, `es`, `et`, `fr`,
+`he`, `it`, `ne`, `tr`, and `uk`. A component's languages are added one component at a time and do not
+propagate, so the sets can part again. Nothing in git would show that, and no gate here can
 check it — which is the argument for the **Add missing languages** add-on
 ([`weblate.consistency.languages`](https://docs.weblate.org/en/latest/admin/addons.html#addon-weblate-consistency-languages))
 rather than for remembering to add each language six times. Unlike most add-ons it is scoped to the whole
@@ -138,7 +138,7 @@ limit is that components shared *from another project* are outside its reach; no
 apart.** Observed on the live instance, three independent ways agreeing:
 
 1. Every source unit of `neoipc-dhis2-metadata` carries the flag the template gives it
-   (`flags: "priority:10"`, `"priority:200"` — 2,714 of them). The template is parsed; the flags are real.
+   (`flags: "priority:10"`, `"priority:200"`). The template is parsed; the flags are real.
 2. The **target** units of the same strings carry `flags: ""` and `priority: 100`, the default — and the
    translate view's own string-information panel for `dataElements/NEOIPC_ADMISSION_DOL/NAME` in German
    reports no flags set at all.
@@ -170,7 +170,7 @@ value, untouched. Clearing `extra_flags` reverted all three. `needs_commit` was 
 field is Weblate's database, so it produces nothing for the repository to commit.
 
 Attempting the same on the *target* unit is refused outright — *"Source strings properties can be set only
-on source strings"* — so there is no per-language flag at all. One write per string covers all nine.
+on source strings"* — so there is no per-language flag at all. One write per string covers every language.
 
 | Route | Reaches the target? |
 |---|---|
@@ -221,7 +221,7 @@ reason is added below.
 | `license` | `CC-BY-4.0`, **inherited** | Set at project level; `effective_license` reads `CC-BY-4.0` on all five, which is what every catalogue's own PO header declares. **Do not put this field in a component-creation payload:** supplying it there unticks `inherit_license`, freezing a copy of what should follow the project — the same trap as [Message templates](#message-templates). Measured 2026-07-30, the state is not uniform and does not need to be: `neoipc-glossary`, created without the field, holds `license: ''`; the four older components hold a stored `CC-BY-4.0` **with `inherit_license` still true**, so that value is inert and they are *not* frozen — worth knowing before "correcting" them, since a stored value alone is not the defect. The `neoipc-app` component (other repository, out of scope above) is the one deliberate divergence: it stores `MIT` with `inherit_license` false, because its catalogues are licensed with the code rather than with the surveillance content. **The PO headers agree with this field today, and two of them once did not:** `reports` declared MIT and `infectious_agents` declared CC BY-NC-ND 4.0. The headers were the wrong side of that disagreement — a NoDerivatives term cannot govern a translation catalogue, since a translation is the paradigm derivative work — and they were corrected. Keep them in step: the header and this field are two statements of one fact, and a reader who finds only one of them must not be misled |
 | `report_source_bugs` | `NeoIPC-Support@charite.de` | Gives translators a route for source-string problems that is not a pull request comment |
 | `language_regex` | `^[^.]+$` | The filemask contains dots, so the language code must not swallow them |
-| `allow_translation_propagation` | `true` | The setting is **directional** — it controls whether updates in *other* components translate into *this* one. It matches on `(context, source)`, which is why the pair it was originally justified by cannot benefit: the protocol documentation and the DHIS2 metadata do share 33 source strings, including clinical definitions reproduced verbatim as form help text, but all 2 820 metadata units carry a `msgctxt` and all 689 documentation units carry none, so no key ever matches. Measured, the reach is **documentation↔reports (8 keys)** and **documentation↔infectious agents (6)**. The same reasoning makes it **inert for the glossary in both directions** — all 41 of its units carry a `msgctxt` and it shares no key with any other component — which is worth stating because the glossary looks like the component that would benefit most: it is the controlled vocabulary, and terms in it appear verbatim in the reports catalogue. What shares those is `is_glossary` and the terminology sidebar, not this setting. Keep it on for the pairs that can use it, and treat the protocol-to-form-text drift — a real quality problem, not a cosmetic inconsistency — as unsolved by it. Prospective in any case: enabling it does not backfill existing strings |
+| `allow_translation_propagation` | `true` | The setting is **directional** — it controls whether updates in *other* components translate into *this* one. It matches on `(context, source)`, which is why the pair it was originally justified by cannot benefit: the protocol documentation and the DHIS2 metadata do share 33 source strings, including clinical definitions reproduced verbatim as form help text, but every metadata unit carries a `msgctxt` and no documentation unit does, so no key ever matches. Measured, the reach is **documentation↔reports (8 keys)** and **documentation↔infectious agents (6)**. The same reasoning makes it **inert for the glossary in both directions** — all 41 of its units carry a `msgctxt` and it shares no key with any other component — which is worth stating because the glossary looks like the component that would benefit most: it is the controlled vocabulary, and terms in it appear verbatim in the reports catalogue. What shares those is `is_glossary` and the terminology sidebar, not this setting. Keep it on for the pairs that can use it, and treat the protocol-to-form-text drift — a real quality problem, not a cosmetic inconsistency — as unsolved by it. Prospective in any case: enabling it does not backfill existing strings |
 | `new_lang` | `contact` | Anyone signed in could otherwise create a new language file, and for the infectious-agent list that is over four thousand empty strings. Requesting contact keeps the door open while putting an administrator in the loop |
 | `secondary_language` | German | Shows translators a second reference rendering beside English, in the one language the maintainer can personally vet |
 | `file_format_params.po_set_last_translator` | `false` | Would write a contributor's e-mail address into the `Last-Translator` header. The contributor list maintained by the *Contributors in comment* add-on already records authorship, and the most recent single contributor is not interesting on its own |
@@ -288,8 +288,8 @@ have a further ordering *inside* them that component priority cannot express. Th
 priority.
 
 **Writing `priority:N` into the `.pot` does not deliver it**, and `metadata` is the proof rather than
-the exception. That catalogue carries 2,714 such flags (2,329 × `priority:10`, 293 × `priority:200`,
-92 × `priority:150`), emitted by the metadata pipeline — and it orders nobody's queue, because those
+the exception. Nearly every string of that catalogue carries such a flag (`priority:10`, `priority:150`, or
+`priority:200`), emitted by the metadata pipeline — and it orders nobody's queue, because those
 flags reach the source units and stop there. So **no catalogue has a working within-component ordering
 today**, including the one that looks configured. The measurements and the three-way confirmation are
 above, under *Where each kind of fact lives*.

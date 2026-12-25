@@ -299,6 +299,36 @@ jobs:
               # the violation count; a run that could not inspect anything still fails.
               run: ./scripts/Test-PoPlaceholders.ps1 -ReportOnly
 
+    translated-code:
+        # A translation may hold no code, markup, or address that its English does not hold, since a report, the
+        # protocol, or a DHIS2 instance reads it as it reads the English. This job refuses a pull request that
+        # brings such a translation, one of Weblate's as well as anyone else's, so a drain does not merge it.
+        #
+        # It compares with the base branch, whose own findings it lists without refusing them: most stand in
+        # catalogues that only Weblate may change, so another pull request could not answer for them. That needs
+        # the two sides of a pull request, so the job runs for nothing else.
+        if: github.event_name == 'pull_request'
+        runs-on: ubuntu-26.04
+        # A run takes well under a minute. The limit keeps one that hangs from holding the drain that waits for it.
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                submodules: false
+                # What is checked out is GitHub's merge of the pull request into its base branch, whose first
+                # parent is that branch: two commits hold both sides.
+                fetch-depth: 2
+
+            - uses: actions/setup-python@v6
+              with:
+                python-version: '3.13'
+
+            - name: Install the catalogue reader
+              run: python -m pip install 'polib>=1.2'
+
+            - name: Refuse code, markup, and addresses that the English does not hold
+              run: python scripts/check-translated-code.py --base HEAD^1
+
     python-tests:
         # The Python tools under scripts/ had no gate at all. That was defensible while there was one of
         # them and it was a developer-machine convenience; it stops being defensible as the Python surface
@@ -657,8 +687,9 @@ jobs:
                 # UID, and the protocol compiles the pathogen CSVs
                 # (New-PathogenList) — the legacy concept and synonym tables plus the two only the protocol
                 # reads. Both sources are tracked, so a change to EITHER forces a list re-release before
-                # either product ships it. The reporting classification is tracked too: the list's release
-                # bundles it, so the version a product incorporates names one classification. Translations
+                # either product ships it. The reporting classification is tracked too: the protocol prints it,
+                # with its members' types and addresses from the YAML (Build-NeoIPCReportingGroupDefinition), and
+                # the list's release bundles it, so the version a product incorporates names one classification. Translations
                 # (*.de.csv etc.) stay out of scope.
                 check_list infectious-agents \
                   metadata/common/infectious-agents/NeoIPC-Infectious-Agents.yaml \
@@ -798,7 +829,8 @@ jobs:
               # Generates the localized NeoIPC-Infectious-Agents.<lang>.yaml and
               # NeoIPC-Infectious-Agent-Reporting-Groups.<lang>.yaml overlays bundled into the infectious agent list
               # release. The protocol build does not read them: it compiles the list of infectious agents from the CSVs
-              # (see the incorporation check above), so a protocol tag skips this step.
+              # (see the incorporation check above), and the reporting groups from the canonical YAML and the
+              # catalogues themselves, so a protocol tag skips this step.
               if: github.ref_type != 'tag' || steps.rel.outputs.product == 'infectious-agents'
               shell: bash
               # PERL_UNICODE=SDA must match scripts/Invoke-Localization.ps1: it decodes @ARGV/open() as UTF-8 so
@@ -809,6 +841,12 @@ jobs:
               # hides drift instead of surfacing it. This is what Invoke-Localization.ps1 -Render does.
               run: PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a --verbose --no-update po/infectious_agents.po4a.cfg
 
+            - name: Install powershell-yaml
+              # NeoIPC-Tools reads the reporting classification with it, for the check below and for the protocol build.
+              if: github.ref_type != 'tag' || steps.rel.outputs.product == 'protocol' || steps.rel.outputs.product == 'infectious-agents'
+              shell: pwsh
+              run: Install-Module -Name powershell-yaml -RequiredVersion 0.4.12 -Force -Scope CurrentUser -SkipPublisherCheck
+
             - name: Check that the classification's translations change only its labels
               # A localized classification may differ from the canonical one only in the labels the catalogue offers:
               # a member's or an assignment's name that a translation changed would no longer name its ontology node.
@@ -817,7 +855,6 @@ jobs:
               if: github.ref_type != 'tag' || steps.rel.outputs.product == 'infectious-agents'
               shell: pwsh
               run: |
-                Install-Module -Name powershell-yaml -RequiredVersion 0.4.12 -Force -Scope CurrentUser -SkipPublisherCheck
                 Import-Module ./scripts/modules/NeoIPC-Tools
                 $directory = 'metadata/common/infectious-agents'
                 $translations = @(Get-ChildItem -Path $directory -Filter 'NeoIPC-Infectious-Agent-Reporting-Groups.*.yaml')
@@ -1228,12 +1265,19 @@ jobs:
               shell: pwsh
               run: |
                 # Render the importable DHIS2 metadata packages (install base + play) into the uploaded artifacts.
-                # Generated from the metadata/ directory alone — no DHIS2 API. NOT committed (undiffable compressed
+                # Generated from metadata/ and the catalogues of po/ — no DHIS2 API. NOT committed (undiffable compressed
                 # blobs): they ship as this build artifact, and as a Release asset on a manually-published release.
                 # The version is always explicit (the generator has no default): the metadata/VERSION file, the
                 # source of truth, which build-docs verifies against a metadata release's tag.
                 $version = (Get-Content -LiteralPath ./metadata/VERSION -Raw).Trim()
-                ./scripts/Build-NeoIPCMetadataDistribution.ps1 -OutputDirectory ./artifacts/metadata-package -Version $version
+                # A release carries finished languages alone. The build of its tag stops otherwise, and so does every
+                # build from the pull request that raises VERSION until that tag exists, since a tag that fails cannot
+                # be moved to a repaired commit. Any other build warns.
+                $releaseTag = git tag --list "metadata-v$version"
+                if ($LASTEXITCODE -ne 0) { throw 'Could not list the release tags.' }
+                $isRelease = $env:GITHUB_REF_TYPE -ceq 'tag' -or -not $releaseTag
+                ./scripts/Build-NeoIPCMetadataDistribution.ps1 -OutputDirectory ./artifacts/metadata-package `
+                  -Version $version -RequireCompleteTranslation:$isRelease
 
             - name: Fail when the build rewrote committed metadata
               # The distribution build regenerates the generated families into metadata/common/ and rewrites every

@@ -10,7 +10,8 @@
 test_that("the surgery opening agrees with the counts it reports", {
   local((function() {
     leaked <- c("params", "ref_counts", "dR", "sR", "show_section_surgical",
-                "opening", "surgical_procedures_recorded")
+                "opening", "surgical_procedures_recorded",
+                "surgery_prose_names_table")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     # The surgery table flag alone opens the section; the introductory texts
@@ -20,6 +21,10 @@ test_that("the surgery opening agrees with the counts it reports", {
                     includeSsiRateTable = FALSE)
     setup_definition("Reference-Report", "show_section_surgical")
     expect_true(show_section_surgical)
+    # The reference to the table's own print state: on here, so the sentence
+    # closes with the reference as it did before the string layer held it;
+    # its off state has a case of its own below.
+    surgery_prose_names_table <<- TRUE
     opening <- function() as.character(
       setup_definition("Reference-Report", "surgical_procedures_recorded"))
     # Several departments, several patients: the plural sentence with every
@@ -36,6 +41,14 @@ test_that("the surgery opening agrees with the counts it reports", {
       "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
       "least once, with 3.5 operations per patient operated on ",
       "(@tbl-surgical-procedure-rates)."))
+    # The table leaves and its reference goes with it: the same counts stand
+    # in the same sentence, which now closes on its period without a gap.
+    surgery_prose_names_table <<- FALSE
+    expect_identical(opening(), paste0(
+      "In the period, 3 of the 5 departments in this dataset (60%) recorded ",
+      "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
+      "least once, with 3.5 operations per patient operated on."))
+    surgery_prose_names_table <<- TRUE
     # One patient operated on: the sentence agrees with the patient count.
     ref_counts <<- list(n_surgical_departments = 3L, n_surgical_patients = 1L,
                         n_patients = 40L)
@@ -133,28 +146,35 @@ test_that("the surgery opening family carries one form per agreement", {
     forms <- lapply(keys, function(key) sR[[key]])
     names(forms) <- keys
     for (key in keys) expect_type(forms[[key]], "character")
-    # Every form gives every figure: the forms agree differently, they never
-    # leave a figure out.
+    # Every form gives every figure and the reference slot alike: the forms
+    # agree differently, they never leave a figure out.
     placeholders <- c("department_count", "department_total",
                       "department_share", "patient_count", "patient_total",
-                      "patient_share", "operations_per_patient")
+                      "patient_share", "operations_per_patient",
+                      "table_reference")
     for (key in keys) {
       for (placeholder in placeholders) {
         expect_match(forms[[key]], paste0("{", placeholder, "}"),
                      fixed = TRUE)
       }
-      # Nothing else waits to be filled: after the seven known placeholders
-      # stand removed, no brace survives in the form.
+      # Nothing else waits to be filled: after the known placeholders stand
+      # removed, no brace survives in the form.
       bare <- forms[[key]]
       for (placeholder in placeholders) {
         bare <- gsub(paste0("{", placeholder, "}"), "", bare, fixed = TRUE)
       }
       expect_no_match(bare, "{", fixed = TRUE)
-      # The cross-reference anchor is no prose to translate: every form
-      # carries it whole.
-      expect_match(forms[[key]], "(@tbl-surgical-procedure-rates)",
-                   fixed = TRUE)
+      # The reference to the table stands in the table's own string, which
+      # the code fills {table_reference} with where the table prints: no
+      # anchor may hide in the opening's forms, or it would print twice or
+      # point at a table the report left out.
+      expect_no_match(forms[[key]], "@tbl-surgical-procedure-rates",
+                      fixed = TRUE)
     }
+    # The reference the code fills in is the table's own string, anchor and
+    # leading space and parentheses whole.
+    expect_match(sR[["tbl-surgical-procedure-rates"]]$opening_cross_reference,
+                 "^ \\(@tbl-surgical-procedure-rates\\)$")
     # The patient count decides the verb: the plain form reads in the
     # plural and the one-patient form in the singular.
     expect_match(forms[["surgical_procedures_recorded"]], "were operated on",
