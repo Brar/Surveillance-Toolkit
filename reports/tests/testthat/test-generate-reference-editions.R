@@ -78,7 +78,10 @@ writeLines(
     "      stringsAsFactors = FALSE)",
     "  }",
     "  list(",
-    "    metadata = list(dataset_options = dataset_options),",
+    "    metadata = c(",
+    "      list(dataset_options = dataset_options),",
+    "      if (!is.null(edition))",
+    "        list(effective_analysis_period_is_whole_range_import = TRUE)),",
     "    calculated_edition = edition,",
     "    import_options = x$dataset_options,",
     "    withheld = withheld,",
@@ -99,9 +102,9 @@ writeLines(
 )
 
 # A second throwaway package, installed into a library of its own: the same
-# engine surface without the edition argument, the shape calculate_reference_data
-# had before the stratification work. The set mode's preflight is the only
-# thing that tells this engine from the one above, and only before the import.
+# engine surface, but a calculate_reference_data() without the edition argument.
+# The generator's check before the import is the only thing that tells this
+# engine from the one above.
 fake_legacy_pkg_dir <- file.path(fake_engine_root, "legacy", "neoipcr")
 fake_legacy_lib <- file.path(fake_engine_root, "legacy", "library")
 dir.create(fake_legacy_pkg_dir, recursive = TRUE, showWarnings = FALSE)
@@ -325,10 +328,12 @@ test_that("the edition-set mode calculates five editions on one import and
   }
 })
 
-# The specifications of `option` for `slugs`, each naming `<slug>.json` in `dir`.
+# The specifications of `option` for `slugs`, each naming `<slug>.json` in `dir`,
+# or `<slug>.UNWITHHELD.json` for a twin.
 edition_spec_args <- function(option, slugs, dir) {
+  ending <- if (option == "--unwithheld-twin") ".UNWITHHELD.json" else ".json"
   unlist(lapply(slugs, function(slug) {
-    c(option, paste0(slug, "=", file.path(dir, paste0(slug, ".json"))))
+    c(option, paste0(slug, "=", file.path(dir, paste0(slug, ending))))
   }))
 }
 
@@ -349,11 +354,11 @@ test_that("an unwithheld twin is written beside its edition, on the same
   expect_match(paste(run$output, collapse = "\n"),
                "Never publish or upload it", fixed = TRUE)
   for (slug in slugs) {
-    file <- paste0(slug, ".json")
-    twin <- read_serialized_dataset(file.path(audit, file))
+    twin <- read_serialized_dataset(
+      file.path(audit, paste0(slug, ".UNWITHHELD.json")))
     expect_identical(twin$metadata$edition_withholding, "unwithheld")
     expect_equal(twin$calculated_edition, reference_edition_bounds(slug))
-    dataset <- read_serialized_dataset(file.path(published, file))
+    dataset <- read_serialized_dataset(file.path(published, paste0(slug, ".json")))
     expect_null(dataset$metadata$edition_withholding)
   }
 })
@@ -371,8 +376,8 @@ test_that("a twin without the stamp is not written, and neither is the set", {
   expect_length(list.files(run_dir, recursive = TRUE), 0L)
 })
 
-test_that("a twin that no edition stands beside, and a neoipcr without the
-           twin's calculation, are refused before the import", {
+test_that("a twin that no edition stands beside, and a neoipcr that does not
+           withhold in a class or range, are refused before the import", {
   run_dir <- withr::local_tempdir()
   marker <- file.path(run_dir, "imports.log")
   specs <- edition_spec_args("--edition", "overall",
@@ -384,7 +389,9 @@ test_that("a twin that no edition stands beside, and a neoipcr without the
   expect_match(paste(run$output, collapse = "\n"), "without its", fixed = TRUE)
   expect_false(file.exists(marker))
 
-  # The stand-in engine again, without the export of the twin's calculation.
+  # The stand-in engine again, without the export of the twin's calculation: a
+  # neoipcr that takes the edition argument but does not withhold yet. Its
+  # dataset has the bounds of a published class and an index like any other.
   no_twin <- file.path(run_dir, "no-twin", "neoipcr")
   no_twin_lib <- file.path(run_dir, "no-twin", "library")
   dir.create(file.path(no_twin, "R"), recursive = TRUE)
@@ -400,14 +407,55 @@ test_that("a twin that no edition stands beside, and a neoipcr without the
                    "-l", paste0('"', no_twin_lib, '"'),
                    paste0('"', no_twin, '"')),
           stdout = TRUE, stderr = TRUE)
+  calls <- list(
+    set = specs,
+    twins = c(specs, edition_spec_args("--unwithheld-twin", "overall",
+                                       file.path(run_dir, "audit"))),
+    single = c("--file", file.path(run_dir, "single.json"),
+               "--birthWeightFrom", "500", "--birthWeightTo", "999"))
+  for (call in names(calls)) {
+    run <- run_generator(calls[[call]], import_marker = marker,
+                         engine_lib = no_twin_lib)
+    expect_false(identical(run$status, 0L), info = call)
+    expect_match(paste(run$output, collapse = "\n"),
+                 "calculate_unwithheld_reference_data()", fixed = TRUE,
+                 info = call)
+    expect_false(file.exists(marker), info = call)
+  }
+  # The overall report on its own needs none of it.
+  run <- run_generator(c("--file", file.path(run_dir, "overall.json")),
+                       engine_lib = no_twin_lib)
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+})
+
+test_that("a set that cannot be written whole leaves no file", {
+  run_dir <- withr::local_tempdir()
+  slugs <- c("overall", "500-999-g")
+  # A folder stands where the last twin belongs.
+  dir.create(file.path(run_dir, "audit", "500-999-g.UNWITHHELD.json"),
+             recursive = TRUE)
   run <- run_generator(
-    c(specs, edition_spec_args("--unwithheld-twin", "overall",
-                               file.path(run_dir, "audit"))),
-    import_marker = marker, engine_lib = no_twin_lib)
+    c(edition_spec_args("--edition", slugs, file.path(run_dir, "published")),
+      edition_spec_args("--unwithheld-twin", slugs, file.path(run_dir, "audit"))))
   expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"),
-               "calculate_unwithheld_reference_data()", fixed = TRUE)
+  expect_match(paste(run$output, collapse = "\n"), "none is", fixed = TRUE)
+  expect_length(list.files(run_dir, recursive = TRUE), 0L)
+})
+
+test_that("a folder that cannot take the twins ends the run before the import", {
+  run_dir <- withr::local_tempdir()
+  marker <- file.path(run_dir, "imports.log")
+  blocked <- file.path(run_dir, "audit")
+  writeLines("a file, no folder", blocked)
+  run <- run_generator(
+    c(edition_spec_args("--edition", "overall", file.path(run_dir, "published")),
+      edition_spec_args("--unwithheld-twin", "overall", blocked)),
+    import_marker = marker)
+  expect_false(identical(run$status, 0L))
+  expect_match(paste(run$output, collapse = "\n"), "cannot be created",
+               fixed = TRUE)
   expect_false(file.exists(marker))
+  expect_false(dir.exists(file.path(run_dir, "published")))
 })
 
 test_that("the edition-set mode refuses --file beside the set before the
@@ -448,16 +496,19 @@ test_that("the edition-set mode refuses a neoipcr without the edition
   marker <- file.path(run_dir, "imports-legacy.log")
   if (file.exists(marker)) file.remove(marker)
 
-  run <- run_generator(
-    c("--edition", paste0("overall=", file.path(run_dir, "report.json"))),
-    import_marker = marker,
-    engine_lib = fake_legacy_lib
-  )
-
-  expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"),
-               "edition argument", fixed = TRUE)
-  expect_false(file.exists(marker))
+  # A single report with bounds needs the argument as a set does.
+  calls <- list(
+    set = c("--edition", paste0("overall=", file.path(run_dir, "report.json"))),
+    single = c("--file", file.path(run_dir, "report.json"),
+               "--gestationWeeksFrom", "24", "--gestationWeeksTo", "27"))
+  for (call in names(calls)) {
+    run <- run_generator(calls[[call]], import_marker = marker,
+                         engine_lib = fake_legacy_lib)
+    expect_false(identical(run$status, 0L), info = call)
+    expect_match(paste(run$output, collapse = "\n"),
+                 "edition argument", fixed = TRUE, info = call)
+    expect_false(file.exists(marker), info = call)
+  }
 })
 
 test_that("the edition-set mode refuses a calculated edition that carries no
@@ -470,20 +521,21 @@ test_that("the edition-set mode refuses a calculated edition that carries no
   if (file.exists(dataset_path)) file.remove(dataset_path)
 
   # The child inherits this: the stand-in then calculates without ever
-  # mounting a withheld index, the shape of an engine that gained the edition
-  # argument before the withholding.
+  # mounting a withheld index.
   Sys.setenv(NEOIPC_EDITION_FAKE_NO_WITHHELD = "1")
   on.exit(Sys.unsetenv("NEOIPC_EDITION_FAKE_NO_WITHHELD"), add = TRUE)
-  run <- run_generator(
-    c("--edition", paste0("overall=", dataset_path)),
-    import_marker = marker
-  )
-
-  expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"),
-               "no withheld index", fixed = TRUE)
-  expect_true(file.exists(marker))
-  expect_false(file.exists(dataset_path))
+  calls <- list(
+    set = c("--edition", paste0("overall=", dataset_path)),
+    single = c("--file", dataset_path, "--birthWeightFrom", "500",
+               "--birthWeightTo", "999"))
+  for (call in names(calls)) {
+    run <- run_generator(calls[[call]], import_marker = marker)
+    expect_false(identical(run$status, 0L), info = call)
+    expect_match(paste(run$output, collapse = "\n"),
+                 "no withheld index", fixed = TRUE, info = call)
+    expect_true(file.exists(marker), info = call)
+    expect_false(file.exists(dataset_path), info = call)
+  }
 })
 
 test_that("the edition-set mode writes none of its datasets when a later
@@ -558,7 +610,21 @@ test_that("a single dataset with bounds is the same as its edition out of the se
     expect_equal(single$calculated_edition, reference_edition_bounds(slug))
     expect_false(any(grepl("birth_weight|gestational_age",
                            names(single$import_options))), info = slug)
+    expect_false(any(grepl("Do not publish", run$output, fixed = TRUE)),
+                 info = slug)
   }
+})
+
+test_that("a dataset with bounds of no published report is written with a caution", {
+  run_dir <- withr::local_tempdir()
+  path <- file.path(run_dir, "single.json")
+  run <- run_generator(c("--file", path, "--birthWeightFrom", "500",
+                         "--birthWeightTo", "1099"))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_true(file.exists(path))
+  # The log wraps no line, but the engine's own notices stand between them.
+  expect_match(paste(run$output, collapse = " "), "Do not publish it or its report",
+               fixed = TRUE)
 })
 
 test_that("bounds that bound nobody are refused before the import", {

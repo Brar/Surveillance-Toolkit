@@ -92,22 +92,24 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   editions. One whole-range import stands behind all five datasets:
   `Generate-ReferenceData.R` calculates each edition from that one import
   (`--edition <slug>=<path>`; each bounded calculation narrows the import to its
-  edition's bounds, the overall calculation takes none; a neoipcr without
-  the edition argument is refused before the import) and the build renders
+  edition's bounds, the overall calculation takes none; a neoipcr that takes no
+  edition, or withholds nothing in it for the published reports' sake, is refused
+  before the import) and the build renders
   every edition from its own dataset, the four class and range editions with the
   `class-range-edition` preset and the overall edition without it; a class or range
   render carries its slug in the output file name, the overall render keeps the plain
   name a single build writes. The floor of
-  contributing departments stays a hard stop for the overall edition; a single class or
-  range edition below the floor warns with its count, and the count
-  stands in the build report, since publishing such an edition is decided outside the
-  build. Every edition dataset stands beside the reports as an output: none of them is
+  contributing departments stays a hard stop for the overall edition; a class or
+  range edition of the set below the floor warns with its count, and the count
+  stands in the build report that `-JsonReport` writes, since publishing such an edition is
+  decided outside the build. Every edition dataset stands beside the reports as an output: none of them is
   intermediate. What `-EnableElements` or a named preset switches on stays with the overall
   report, since the dataset of a class or range holds no further table. `-EditionCitationDoi`
   gives each report the DOI its citation prints; `-CitationDoi`, whose one DOI all five
   would print, is refused. `-UnwithheldTwinDir` writes the unwithheld twin of each dataset,
   which only the audit of the withheld figures reads, into a folder outside the output
-  directory, and the build ends with the audit's command for these files.
+  directory, and the build ends with the audit's command for these files. No report is
+  rendered from a twin.
 - `Build-ReferenceReport.ps1` takes `-Preset`: a named preset of the report's
   `presets.json`, applied beneath the parameters named on the command line, so an explicit
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
@@ -589,12 +591,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
   calculation to the bounds. The import of a class's report therefore takes as long as the overall
   report's, where it read the class's patients alone. The bounds of a published class or range give the
-  report that `-EditionSet` builds for them, with the same figures withheld. Any other bounds withhold
-  nothing for the published reports' sake, so the build warns that neither such a report nor its dataset
-  is for publication. Every report with bounds, and every one rendered with `-DataFile` from the stored
-  dataset of one, takes the `class-range-edition` preset, since its dataset holds only the tables that
-  this preset leaves; rendered from the stored dataset of a published class or range, it carries the slug
-  in its file name.
+  report that `-EditionSet` builds for them, with the same figures withheld, and its slug stands in the
+  file names. Any other bounds withhold nothing for the published reports' sake, so neither such a report
+  nor its dataset is for publication: the build, the data generation, and the report's own import warn, and
+  the file names contain `NOT-FOR-PUBLICATION`. So do those of a report rendered with `-DataFile` from the
+  dataset of a class that an earlier neoipcr calculated without withholding anything. Every report with
+  bounds takes the `class-range-edition` preset, since its dataset holds only the tables that this preset
+  leaves, also with `-DataFile`.
 
 ### Removed
 

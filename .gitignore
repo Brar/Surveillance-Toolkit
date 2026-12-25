@@ -41,6 +41,10 @@ reports/**/*.md
 !reports/CHANGELOG.md
 reports/**/*_files/**
 reports/**/_output
+# Unwithheld twins of the Reference Reports' datasets and the findings of their audit, wherever a build
+# was told to write them: they hold the figures that the published reports withhold.
+*UNWITHHELD*.json
+*UNWITHHELD*.csv
 # Rendered documentation — the sources under docs/ are Markdown; anything Quarto or Pandoc produces
 # beside them is build output. Note the asymmetry with reports/ above, which also ignores *.md: here the
 # .md files ARE the source and must stay tracked.

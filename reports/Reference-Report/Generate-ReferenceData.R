@@ -317,28 +317,32 @@ singleEdition <- reference_edition_from_bounds(
   gestational_age_to = gestationWeeksTo
 )
 
-# The set names the edition argument on every calculation, and so does a single
-# report with bounds, so both need a neoipcr whose calculate_reference_data()
-# takes one; refusing a package that does not here ends the run before the
-# import it would otherwise pay for and fail only after.
-if ((length(editionSet) > 0L || !is.null(singleEdition)) &&
-    !"edition" %in% names(formals(neoipcr::calculate_reference_data))) {
-  rlang::abort(paste0(
-    "Calculating an edition set, or the report of a class or range, needs a ",
-    "neoipcr whose calculate_reference_data() takes an edition argument; the ",
-    "one loaded does not have one."
-  ))
+if (length(editionSet) > 0L || !is.null(singleEdition)) {
+  require_withholding_neoipcr()
+}
+validate_edition_twins(editionTwins, editionSet)
+# The twins are written last, after the published datasets, so a folder that
+# cannot take them ends the run here, before the import.
+for (twinDir in unique(dirname(vapply(editionTwins, `[[`, character(1), "path")))) {
+  dir.create(twinDir, recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(twinDir)) {
+    rlang::abort(paste0(
+      "The folder for the unwithheld twins, '", twinDir, "', cannot be created."
+    ))
+  }
 }
 
-# The twins come from a calculation of their own, refused here for the same
-# reason where the loaded neoipcr lacks it.
-validate_edition_twins(editionTwins, editionSet)
-if (length(editionTwins) > 0L &&
-    !"calculate_unwithheld_reference_data" %in% getNamespaceExports("neoipcr")) {
-  rlang::abort(paste0(
-    "Writing the unwithheld twins of an edition set needs a neoipcr with ",
-    "calculate_unwithheld_reference_data(); the one loaded does not have it."
-  ))
+# A calculation that carries no withheld index at all has marked nothing, and
+# the dataset it writes is the one the upload takes and the audit reads, both of
+# which need the file's index present even when it is empty. So the run says so
+# rather than let the reader of the dataset find the absence.
+refuse_without_withheld_index <- function(referenceData, name) {
+  if (is.null(referenceData[["withheld"]])) {
+    rlang::abort(paste0(
+      "The calculated ", name, " edition carries no withheld index; the ",
+      "loaded neoipcr does not withhold over its calculations."
+    ))
+  }
 }
 
 write_reference_data <- function(referenceData, path) {
@@ -402,17 +406,7 @@ if (length(editionSet) > 0L) {
       rawData,
       edition = edition$edition
     )
-    if (is.null(referenceData$withheld)) {
-      # A calculation that carries no withheld index at all has marked
-      # nothing, and the dataset it writes is the one the upload takes
-      # and the audit reads, both of which need the file's withheld
-      # index present even when it is empty. Say so here rather than
-      # let the reader of the dataset find the absence.
-      rlang::abort(paste0(
-        "The calculated ", edition$slug, " edition carries no withheld ",
-        "index; the loaded neoipcr does not withhold over its calculations."
-      ))
-    }
+    refuse_without_withheld_index(referenceData, edition$slug)
     logDebug("Reference data calculation completed for {edition$slug}.")
     calculated[[length(calculated) + 1L]] <- list(
       path = edition$path,
@@ -436,22 +430,38 @@ if (length(editionSet) > 0L) {
     }
     twins[[length(twins) + 1L]] <- list(path = twin$path, data = unwithheld)
   }
-  for (entry in calculated) {
-    write_reference_data(entry$referenceData, entry$path)
-  }
-  for (entry in twins) {
-    write_reference_data(entry$data, entry$path)
-    logInfo(paste("That file holds the figures its edition withholds, for the",
-                  "audit alone. Never publish or upload it."))
-  }
+  # A set that cannot be written whole leaves nothing: neither datasets that the
+  # failed run's build report does not name nor a twin that nobody looks for.
+  written <- character(0)
+  tryCatch({
+    for (entry in calculated) {
+      written <- c(written, entry$path)
+      write_reference_data(entry$referenceData, entry$path)
+    }
+    for (entry in twins) {
+      written <- c(written, entry$path)
+      write_reference_data(entry$data, entry$path)
+      logInfo(paste("That file holds the figures its edition withholds, for the",
+                    "audit alone. Never publish or upload it."))
+    }
+  }, error = function(e) {
+    unlink(written)
+    rlang::abort("The datasets of the edition set could not be written, so none is kept.",
+                 parent = e)
+  })
 } else {
-  referenceData <- if (is.null(singleEdition)) {
-    neoipcr::calculate_reference_data(rawData)
+  if (is.null(singleEdition)) {
+    referenceData <- neoipcr::calculate_reference_data(rawData)
   } else {
-    neoipcr::calculate_reference_data(rawData, edition = singleEdition)
+    referenceData <- neoipcr::calculate_reference_data(
+      rawData, edition = singleEdition)
+    refuse_without_withheld_index(referenceData, "class or range")
   }
 
   logDebug("Reference data calculation completed.")
 
   write_reference_data(referenceData, referenceDataFile)
+  if (reference_edition_slug_of(referenceData) == "other") {
+    logWarn(unpublished_edition_caution())
+  }
 }

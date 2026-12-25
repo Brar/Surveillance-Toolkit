@@ -291,22 +291,28 @@ Describe 'Get-NeoIPCReferenceDatasetEdition' {
         $gen = Join-Path $TestDrive 'make-edition-datasets.R'
         @'
 args <- commandArgs(trailingOnly = TRUE)
-write <- function(path, ...) {
+write <- function(path, ..., withheld = data.frame(cell = integer()), stamp = NULL) {
   writeLines(jsonlite::serializeJSON(structure(
-    list(n_departments = 26L, metadata = list(dataset_options = list(...))),
+    list(n_departments = 26L, withheld = withheld,
+         metadata = list(dataset_options = list(...), edition_withholding = stamp,
+                         effective_analysis_period_is_whole_range_import = TRUE)),
     class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))), path)
 }
 write(args[[1]], include_test_data = FALSE)
 write(args[[2]], gestational_age_from = 28L, gestational_age_to = 31L)
 write(args[[3]], birth_weight_from = 500L, birth_weight_to = 1499L)
+write(args[[4]], gestational_age_from = 28L, gestational_age_to = 31L, withheld = NULL)
+write(args[[5]], gestational_age_from = 28L, gestational_age_to = 31L, stamp = "unwithheld")
 '@ | Set-Content -LiteralPath $gen -Encoding utf8NoBOM
         $script:OverallDataset = Join-Path $TestDrive 'edition-overall.json'
         $script:RangeDataset = Join-Path $TestDrive 'edition-range.json'
         $script:OtherDataset = Join-Path $TestDrive 'edition-other.json'
+        $script:EarlierDataset = Join-Path $TestDrive 'edition-earlier.json'
+        $script:TwinDataset = Join-Path $TestDrive 'edition-twin.json'
         $script:NoDataset = Join-Path $TestDrive 'edition-none.json'
         'not json at all' | Set-Content -LiteralPath $NoDataset -Encoding utf8NoBOM
         if (Get-Command -Name Rscript -ErrorAction SilentlyContinue) {
-            & Rscript --vanilla $gen $OverallDataset $RangeDataset $OtherDataset
+            & Rscript --vanilla $gen $OverallDataset $RangeDataset $OtherDataset $EarlierDataset $TwinDataset
             if ($LASTEXITCODE -ne 0) {
                 throw "The R fixture writer failed with exit code $LASTEXITCODE."
             }
@@ -322,6 +328,11 @@ write(args[[3]], birth_weight_from = 500L, birth_weight_to = 1499L)
         Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $OtherDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'other'
     }
 
+    It 'takes neither a dataset without any withholding nor a twin for the published report of its bounds' -Skip:(-not $script:RscriptAvailable) {
+        Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $EarlierDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'other'
+        Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $TwinDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'unwithheld'
+    }
+
     It 'stops with an error that names the file on what is no serialized dataset' -Skip:(-not $script:RscriptAvailable) {
         { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $NoDataset -EditionTableFilePath $EditionTable } |
             Should -Throw "*'edition-none.json'*"
@@ -330,6 +341,38 @@ write(args[[3]], birth_weight_from = 500L, birth_weight_to = 1499L)
     It 'names a file that does not exist' {
         { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath (Join-Path $TestDrive 'absent.json') -EditionTableFilePath $EditionTable } |
             Should -Throw "*absent.json*does not exist*"
+    }
+}
+
+Describe 'Test-NeoIPCPathWithin' {
+    BeforeAll {
+        $script:Outer = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'outer/inner')).Parent.FullName
+        # A symbolic link needs a privilege on Windows that a junction does without.
+        $linkType = $IsWindows ? 'Junction' : 'SymbolicLink'
+        $script:Link = Join-Path $TestDrive 'link'
+        New-Item -ItemType $linkType -Path $Link -Target (Join-Path $Outer 'inner') | Out-Null
+        $script:LinkToLink = Join-Path $TestDrive 'link-to-link'
+        New-Item -ItemType $linkType -Path $LinkToLink -Target $Link | Out-Null
+    }
+
+    It 'finds the directory itself and whatever lies below it, there or not' {
+        foreach ($path in $Outer, "$Outer$([System.IO.Path]::DirectorySeparatorChar)", (Join-Path $Outer 'inner'), (Join-Path $Outer 'not/there/yet')) {
+            Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeTrue -Because $path
+        }
+    }
+
+    It 'follows links on either path' {
+        foreach ($path in $Link, $LinkToLink, (Join-Path $LinkToLink 'not/there/yet')) {
+            Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeTrue -Because $path
+        }
+        Test-NeoIPCPathWithin -Path (Join-Path $Outer 'inner/twins') -Directory $LinkToLink | Should -BeTrue
+    }
+
+    It 'takes neither the parent, a folder whose name begins alike, nor one named with dots for a part of it' {
+        foreach ($path in (Split-Path -Parent $Outer), "$Outer-audit", (Join-Path $TestDrive '..outer')) {
+            Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeFalse -Because $path
+        }
+        Test-NeoIPCPathWithin -Path (Join-Path $Outer '..twins') -Directory $Outer | Should -BeTrue
     }
 }
 
@@ -421,6 +464,7 @@ Describe 'Resolve-NeoIPCReferenceEditionDoi' {
         @{ Doi = 'https://doi.org/10.5281/zenodo.1' }
         @{ Doi = 'doi:10.5281/zenodo.1' }
         @{ Doi = 'zenodo.1' }
+        @{ Doi = '10.5281/zenodo.1,' }
     ) {
         { Resolve-NeoIPCReferenceEditionDoi -Value "overall=$Doi" -Slug 'overall' } | Should -Throw '*is no bare DOI*'
     }
@@ -435,12 +479,14 @@ Describe 'Get-NeoIPCReferenceEditionPresetConflict' {
     It 'names every parameter an edition-set build cannot forward' {
         $preset = @{
             BirthWeightFrom = 500
+            BirthWeightTo = 999
+            GestationWeeksFrom = 28
             GestationWeeksTo = 31
             Edition = 'overall=out.json'
             file = 'single.json'
         }
         $conflicts = @(Get-NeoIPCReferenceEditionPresetConflict -PresetParameters $preset)
-        @($conflicts | Sort-Object) | Should -BeExactly @('BirthWeightFrom', 'Edition', 'GestationWeeksTo', 'file' | Sort-Object) -Because 'the bound import, the edition specification, and the single --file output are each named, the file key in the spelling the preset carries it'
+        @($conflicts | Sort-Object) | Should -BeExactly @($preset.Keys | Sort-Object) -Because 'the bound import, the edition specification, and the single --file output are each named, the file key in the spelling the preset carries it'
     }
 
     It 'names a key whose value would reach the child as another option' {

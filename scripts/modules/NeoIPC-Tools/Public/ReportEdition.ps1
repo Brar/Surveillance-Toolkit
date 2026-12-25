@@ -71,10 +71,8 @@ arguments, the way it passes explicitly named parameters, so a preset must not c
 the child would read as its own: an import bound by birth weight or gestational age (which the
 set cannot cut its editions from whole), an edition parameter the child would take for another
 edition specification, a file parameter the child would take for a single --file output, or a
-parameter value starting with a dash, which the child would read as a further option of its own,
-a long --flag as the preceding option's value never being one and a short -x as an option in
-place of the value. The
-key comparison is case-insensitive as PowerShell hashtables are; a spelling the child would not
+parameter value starting with a dash: the child's parser takes no such word as a value, so it
+would arrive as an option of its own. The key comparison is case-insensitive as PowerShell hashtables are; a spelling the child would not
 bind at all is named too, the conservative direction. The call returns the offending parameter
 names, empty when the preset can be forwarded, so the caller can refuse with its own words.
 
@@ -108,11 +106,9 @@ function Get-NeoIPCReferenceEditionPresetConflict {
             $conflicts.Add($key)
             continue
         }
-        # A value starting with a dash reaches the child as one more option
-        # token of its own, whatever key carried it: the child's parser reads
-        # a --flag as an option's value but treats a following -x as a short
-        # option of its own, so either form forwards an option, not a value.
-        # Only string values can start so.
+        # The child's parser takes no word that starts with a dash as a value,
+        # so such a value arrives as an option of its own, whatever key
+        # carried it. Only string values can start so.
         if ($PresetParameters[$key] -is [string] -and $PresetParameters[$key].StartsWith('-')) {
             $conflicts.Add($key)
         }
@@ -172,8 +168,8 @@ function Resolve-NeoIPCReferenceEditionDoi {
         if ($given.ContainsKey($name)) {
             throw "The edition '$name' is given two DOIs."
         }
-        if ($doi -and $doi -notmatch '^10\.\d{4,9}/\S+$') {
-            throw "'$doi', given for the edition '$name', is no bare DOI, which starts with '10.' and carries neither 'doi:' nor an address before it."
+        if ($doi -and $doi -notmatch '^10\.\d{4,9}/\S*[^\s,;.]$') {
+            throw "'$doi', given for the edition '$name', is no bare DOI, which starts with '10.', carries neither 'doi:' nor an address before it, and ends in no comma, semicolon, or full stop."
         }
         if ($doi -and $given.Values -contains $doi) {
             throw "The DOI '$doi' is given to two editions; each report is deposited under its own."
@@ -307,8 +303,9 @@ The dataset's JSON file, path of an existing file.
 The path of reports/common/reference-editions.R.
 
 .OUTPUTS
-[System.String] The slug of a published report, 'overall' for a dataset without bounds, or 'other'
-for a class or range that no published report has.
+[System.String] The slug of a published report, 'overall' for a dataset without bounds, 'other' for
+a class or range that is no published report, by its bounds or because nothing was withheld in its
+calculation, or 'unwithheld' for a twin that exists for the audit of the withheld figures alone.
 
 .EXAMPLE
 $edition = Get-NeoIPCReferenceDatasetEdition -DatasetFilePath reference.json -EditionTableFilePath reports/common/reference-editions.R
@@ -342,4 +339,54 @@ function Get-NeoIPCReferenceDatasetEdition {
         throw "The report that the dataset file '$(Split-Path -Leaf $DatasetFilePath)' belongs to cannot be read (R reported: $(($reported | ForEach-Object { "$_" }) -join ' '))."
     }
     return $slug
+}
+
+<#
+.SYNOPSIS
+Tell whether a path lies in a directory, whatever links lead there.
+
+.DESCRIPTION
+Compares two paths after following every symbolic link and junction on them, so that a folder that
+is reached through a link counts as what it is. Neither path need exist: what does not exist yet is
+taken as it is written. The directory itself counts as lying in it.
+
+.PARAMETER Path
+The full path asked about.
+
+.PARAMETER Directory
+The full path of the directory.
+
+.OUTPUTS
+[System.Boolean] Whether the path is the directory or lies below it.
+
+.EXAMPLE
+Test-NeoIPCPathWithin -Path $twinDirPath -Directory $outputDirPath
+
+Tells whether the first folder lies in the second, also where one of them leads through a link.
+#>
+function Test-NeoIPCPathWithin {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Directory
+    )
+
+    $followLinks = {
+        param([string]$FullPath)
+        $root = [System.IO.Path]::GetPathRoot($FullPath)
+        $followed = $root
+        foreach ($segment in $FullPath.Substring($root.Length) -split '[\\/]' | Where-Object { $_ }) {
+            $followed = [System.IO.Path]::Combine($followed, $segment)
+            $target = if ([System.IO.Directory]::Exists($followed)) { [System.IO.Directory]::ResolveLinkTarget($followed, $true) }
+            # The target's own path can lead through a further link.
+            if ($target) { $followed = & $followLinks $target.FullName }
+        }
+        $followed
+    }
+    $relative = [System.IO.Path]::GetRelativePath((& $followLinks $Directory), (& $followLinks $Path))
+    return -not [System.IO.Path]::IsPathRooted($relative) -and ($relative -split '[\\/]')[0] -ne '..'
 }

@@ -157,7 +157,7 @@ test_that("a misspelling of the --edition flag is refused, not absorbed", {
   expect_error(split_edition_args(c("--editionxyz=1", "--quiet")),
                "no such option")
   expect_error(split_edition_args(c("--editionFoo")), "no such option")
-  # The accepted names are exact, but a capitalised near-miss is absorbed by
+  # The accepted names are exact, but a capitalized near-miss is absorbed by
   # parse_args() as an unknown option and drops its edition just the same.
   expect_error(split_edition_args(c("--Edition", "overall=a.json")),
                "no such option")
@@ -167,10 +167,17 @@ test_that("a misspelling of the --edition flag is refused, not absorbed", {
 
 test_that("two editions naming one output path are refused, not written over", {
   edition_helper_load()
-  expect_error(
-    parse_edition_specs(c("overall=out.json", "24-27-weeks=out.json")),
-    "one output path"
-  )
+  # However the path is spelled, in a folder that does not exist yet.
+  for (again in c("new/out.json", "new/./out.json", "other/../new/out.json",
+                  "New/OUT.json", file.path(getwd(), "new/out.json"))) {
+    expect_error(
+      parse_edition_specs(c("overall=new/out.json",
+                            paste0("24-27-weeks=", again))),
+      "one output path", info = again)
+  }
+  expect_length(
+    parse_edition_specs(c("overall=new/out.json", "24-27-weeks=other/out.json")),
+    2L)
 })
 
 test_that("split_edition_args lifts the twins apart from the editions", {
@@ -192,18 +199,26 @@ test_that("a twin needs its edition, and a path that no published dataset has", 
   edition_helper_load()
   editions <- parse_edition_specs(c("overall=out/a.json", "24-27-weeks=out/b.json"))
   twins <- function(...) parse_edition_specs(c(...))
-  expect_null(validate_edition_twins(twins("overall=audit/a.json"), editions))
+  expect_null(validate_edition_twins(
+    twins("overall=audit/a.UNWITHHELD.json"), editions))
   expect_null(validate_edition_twins(list(), editions))
-  expect_error(validate_edition_twins(twins("28-31-weeks=audit/c.json"), editions),
-               "without its edition")
-  # Whichever published dataset the path belongs to, and however it is written.
-  expect_error(validate_edition_twins(twins("overall=out/b.json"), editions),
-               "path of a published dataset")
-  expect_error(validate_edition_twins(twins("overall=out/../out/b.json"),
-                                      parse_edition_specs(paste0(
-                                        "overall=", normalizePath("."),
-                                        "/out/b.json"))),
-               "path of a published dataset")
+  expect_error(validate_edition_twins(
+    twins("28-31-weeks=audit/c.UNWITHHELD.json"), editions),
+    "without its edition")
+  # The name says what the file holds, whoever names it.
+  expect_error(validate_edition_twins(twins("overall=audit/a.json"), editions),
+               "must contain UNWITHHELD")
+  # Whichever published dataset the path belongs to, and however it is written:
+  # a file that does not exist yet keeps the case that it is given in.
+  published <- withr::local_tempdir()
+  editions <- parse_edition_specs(paste0(
+    "overall=", published, "/a.UNWITHHELD.json"))
+  for (path in c(file.path(published, "a.UNWITHHELD.json"),
+                 file.path(published, "..", basename(published), "a.UNWITHHELD.json"),
+                 file.path(published, "A.UNWITHHELD.JSON"))) {
+    expect_error(validate_edition_twins(twins(paste0("overall=", path)), editions),
+                 "path of a published dataset", info = path)
+  }
 })
 
 test_that("the bounds of a single report become the engine's edition, as they were given", {
@@ -230,7 +245,10 @@ test_that("a dataset is recognized as its report's by the bounds it stores", {
   edition_helper_load()
   slug_of <- function(...) {
     reference_edition_slug_of(
-      list(metadata = list(dataset_options = list(...))))
+      list(metadata = list(
+        dataset_options = list(...),
+        effective_analysis_period_is_whole_range_import = TRUE),
+        withheld = data.frame(cell = integer())))
   }
   for (slug in reference_edition_slugs()) {
     bounds <- lapply(reference_edition_bounds(slug), as.numeric)
@@ -244,16 +262,98 @@ test_that("a dataset is recognized as its report's by the bounds it stores", {
                            gestational_age_from = 24L), "other")
 })
 
+test_that("bounds alone make no published report of a dataset", {
+  edition_helper_load()
+  stored <- function(bounds, ...) {
+    list(metadata = list(dataset_options = bounds, ...))
+  }
+  class_bounds <- reference_edition_bounds("500-999-g")
+  # Calculated from an import of the class's patients alone, by a release that
+  # stored no index of withheld cells and by one that did.
+  whole_range <- stored(class_bounds,
+                        effective_analysis_period_is_whole_range_import = TRUE)
+  index <- list(withheld = data.frame(cell = integer()))
+  expect_identical(reference_edition_slug_of(whole_range), "other")
+  expect_identical(
+    reference_edition_slug_of(c(stored(class_bounds), index)), "other")
+  expect_identical(
+    reference_edition_slug_of(c(whole_range, index)), "500-999-g")
+  # The overall report of such a release stays what it is.
+  expect_identical(reference_edition_slug_of(stored(list())), "overall")
+  for (bounds in list(class_bounds, list())) {
+    twin <- c(stored(bounds, edition_withholding = "unwithheld"),
+              list(withheld = data.frame(cell = integer())))
+    expect_identical(reference_edition_slug_of(twin), "unwithheld")
+    expect_error(refuse_unwithheld_dataset(twin),
+                 class = "neoipc_unwithheld_dataset")
+  }
+  expect_null(refuse_unwithheld_dataset(stored(class_bounds)))
+})
+
+test_that("the report's own import hands the bounds to the calculation alone", {
+  before <- ls(globalenv())
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Reference-Report", "none")
+  given <- params
+  seen <- new.env()
+  testthat::local_mocked_bindings(
+    import_dhis2 = function(connection_options, dataset_options) {
+      seen$options <- dataset_options
+      "the import"
+    },
+    calculate_reference_data = function(x, edition = NULL, ...) {
+      seen$import <- x
+      seen$edition <- edition
+      list(metadata = list(
+        dataset_options = edition,
+        effective_analysis_period_is_whole_range_import = TRUE),
+        withheld = data.frame(cell = integer()))
+    },
+    .package = "neoipcr")
+  render_import <- function(...) {
+    params <<- modifyList(given, list(...))
+    setup_chunk("Reference-Report", "Importing data")
+  }
+  render_import(gestationWeeksFrom = 24, gestationWeeksTo = 27)
+  expect_identical(seen$import, "the import")
+  expect_equal(seen$edition, reference_edition_bounds("24-27-weeks"))
+  bounded <- unlist(seen$options[grepl("birth_weight|gestational_age",
+                                       names(seen$options))])
+  expect_true(all(is.na(bounded)))
+  render_import()
+  expect_null(seen$edition)
+  expect_warning(render_import(birthWeightFrom = 500, birthWeightTo = 1099),
+                 "Do not publish it or its report", fixed = TRUE)
+})
+
+test_that("the report refuses an unwithheld twin before it reads a figure from it", {
+  before <- ls(globalenv())
+  path <- withr::local_tempfile(fileext = ".json")
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  writeLines(jsonlite::serializeJSON(list(
+    metadata = list(edition_withholding = "unwithheld", dataset_options = list()))),
+    path)
+  install_render_setup("Reference-Report", "none")
+  params <<- modifyList(params, list(referenceDataFile = path))
+  expect_error(setup_chunk("Reference-Report", "Importing data"),
+               "unwithheld twin of a published one")
+})
+
 test_that("neoipcr calculates the same dataset from a report's bounds as from its published edition", {
   edition_helper_load()
-  import <- fixture_import_exposure_patients()
+  import <- fixture_import_repeated_network()
   calculated <- function(edition) {
     dataset <- neoipcr::calculate_reference_data(import, edition = edition,
                                                  use_cache = FALSE)
     dataset$metadata$calculated <- NULL
     dataset
   }
-  withheld <- 0L
   # One of each division: each calculation takes its time.
   for (slug in c("500-999-g", "28-31-weeks")) {
     bounds <- reference_edition_bounds(slug)
@@ -261,9 +361,12 @@ test_that("neoipcr calculates the same dataset from a report's bounds as from it
     given <- lapply(bounds, as.numeric)
     single <- calculated(do.call(reference_edition_from_bounds, given))
     expect_equal(single, calculated(bounds), info = slug)
-    withheld <- withheld + nrow(single$withheld)
+    # Both kinds of figures are compared, withheld ones and printed ones.
+    expect_gt(nrow(single$withheld), 0L)
+    expect_false(all(is.na(single$dev_ass_incidence_density_rate_table$pooled)))
+    # A dataset that neoipcr really makes is taken for the report it is.
+    expect_identical(reference_edition_slug_of(single), slug)
   }
-  expect_gt(withheld, 0L)
 })
 
 test_that("reference_edition_slugs lists the five slugs, overall first", {

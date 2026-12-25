@@ -5,8 +5,10 @@
 #' specifications out of the raw command arguments (`parse-args.R` keeps one
 #' value per key, so the repeats cannot pass through it), the table that turns an
 #' edition slug into the bounds `calculate_reference_data()` narrows the import
-#' to, and the refusals around them. `Generate-ReferenceData.R` sources this
-#' file; so do the tests.
+#' to, the bounds of a single report as the same edition, which published report
+#' a stored dataset is, and the refusals around them. `Generate-ReferenceData.R`,
+#' the Reference Report's `_setup.qmd`, and, through `Rscript`, the build script's
+#' `Get-NeoIPCReferenceDatasetEdition` read it.
 
 #' Split a repeated slug=path option out of raw arguments
 #'
@@ -53,8 +55,8 @@ split_edition_args <- function(args, option = "--edition") {
   # would absorb it into the parsed list unnoticed and a specification given
   # this way would silently drop its edition. The two accepted forms above
   # are exact, as parse_args() maps options case-sensitively; the refusal
-  # reads the prefix ignoring case, because the accepted names differ only
-  # in case and a capitalised misspelling drops its edition just the same.
+  # reads the prefix ignoring case, because a capitalized misspelling drops
+  # its edition just the same.
   near_miss <- kept[startsWith(tolower(kept), option)]
   if (length(near_miss) > 0L) {
     rlang::abort(paste0(
@@ -141,21 +143,12 @@ reference_edition_from_bounds <- function(
   if (length(bounds) > 0L) bounds else NULL
 }
 
-#' Which report a reference dataset belongs to
+#' Which published report has the given bounds
 #'
-#' Read from the bounds that the dataset's own options carry, so that a build
-#' from a stored dataset names and lays out the report as the one that
-#' calculated it did.
-#'
-#' @param dataset A reference dataset, as `calculate_reference_data()` returns
-#'   it or as a file stores it
-#' @return A slug of `reference_edition_slugs()`, or `"other"` for a class or
-#'   range that no published report has
-reference_edition_slug_of <- function(dataset) {
-  options <- dataset$metadata$dataset_options
-  bounds <- reference_edition_from_bounds(
-    options$birth_weight_from, options$birth_weight_to,
-    options$gestational_age_from, options$gestational_age_to)
+#' @param bounds The named list `reference_edition_from_bounds()` returns
+#' @return A slug of `reference_edition_slugs()`, or `"other"` for bounds that
+#'   no published report has
+reference_edition_slug_of_bounds <- function(bounds) {
   for (slug in reference_edition_slugs()) {
     published <- reference_edition_bounds(slug)
     if (setequal(names(bounds), names(published)) &&
@@ -164,6 +157,87 @@ reference_edition_slug_of <- function(dataset) {
     }
   }
   "other"
+}
+
+#' Which published report a reference dataset is
+#'
+#' Read from the bounds that the dataset's own options carry, so that a build
+#' from a stored dataset names and lays out the report as the one that
+#' calculated it did. The bounds alone make no published report: a class that
+#' neoipcr calculated from an import of its patients alone has nothing withheld
+#' for the published reports' sake, and gives the figures that the published one
+#' withholds. Such a dataset has no `withheld` index or does not record that its
+#' period is that of a whole-range import.
+#'
+#' @param dataset A reference dataset, as `calculate_reference_data()` returns
+#'   it or as a file stores it
+#' @return A slug of `reference_edition_slugs()`; `"other"` for a class or range
+#'   that is no published report; or `"unwithheld"` for the twin that
+#'   `calculate_unwithheld_reference_data()` stamps for the audit
+reference_edition_slug_of <- function(dataset) {
+  if (identical(dataset$metadata$edition_withholding, "unwithheld")) {
+    return("unwithheld")
+  }
+  options <- dataset$metadata$dataset_options
+  slug <- reference_edition_slug_of_bounds(reference_edition_from_bounds(
+    options$birth_weight_from, options$birth_weight_to,
+    options$gestational_age_from, options$gestational_age_to))
+  whole_range <- isTRUE(
+    dataset$metadata$effective_analysis_period_is_whole_range_import)
+  if (slug != "overall" && (is.null(dataset[["withheld"]]) || !whole_range)) {
+    return("other")
+  }
+  slug
+}
+
+#' Refuse a neoipcr that does not withhold in a class or range
+#'
+#' Asked before the import, which such a run would otherwise pay for. Taking the
+#' `edition` argument is not enough: neoipcr took it before it withheld what the
+#' published reports together give back, under the same version number, and
+#' exports `calculate_unwithheld_reference_data()` only since it does.
+require_withholding_neoipcr <- function() {
+  if (!"edition" %in% names(formals(neoipcr::calculate_reference_data)) ||
+      !"calculate_unwithheld_reference_data" %in% getNamespaceExports("neoipcr")) {
+    rlang::abort(paste0(
+      "The report of a birth-weight class or gestational-age range, alone or ",
+      "in an edition set, needs a neoipcr whose calculate_reference_data() ",
+      "takes an edition argument and withholds in it what the published ",
+      "reports together would give back. The one loaded does not: it lacks ",
+      "the argument or calculate_unwithheld_reference_data()."
+    ))
+  }
+  invisible(NULL)
+}
+
+#' What to say of a class's or range's dataset that is no published report
+#'
+#' @return The caution, as one string
+unpublished_edition_caution <- function() {
+  paste0(
+    "This dataset of a birth-weight class or gestational-age range belongs to ",
+    "no published report, so nothing is withheld in it for the published ",
+    "reports' sake. Do not publish it or its report: together with the ",
+    "published ones, they can give back figures that those withhold."
+  )
+}
+
+#' Refuse to render an unwithheld twin
+#'
+#' neoipcr's table functions refuse it too, but a report whose tables are all
+#' switched off calls none of them, and its case-mix figures and counts would
+#' print what the published report withholds.
+#'
+#' @param dataset A reference dataset
+refuse_unwithheld_dataset <- function(dataset) {
+  if (identical(reference_edition_slug_of(dataset), "unwithheld")) {
+    rlang::abort(paste0(
+      "This dataset is the unwithheld twin of a published one: it holds the ",
+      "figures that the published reports withhold, for their audit alone. No ",
+      "report is rendered from it."
+    ), class = "neoipc_unwithheld_dataset")
+  }
+  invisible(NULL)
 }
 
 #' The published edition slugs, in build order
@@ -175,6 +249,31 @@ reference_edition_slug_of <- function(dataset) {
 #' @return A character vector of the five slugs, overall first
 reference_edition_slugs <- function() {
   c("overall", "500-999-g", "1000-1499-g", "24-27-weeks", "28-31-weeks")
+}
+
+#' A path in the one spelling in which two paths of one file are the same
+#'
+#' `normalizePath()` leaves a path that does not exist yet as it was given: with
+#' its dots, on Linux without its directory, and on Windows in its case, though
+#' Windows and macOS take two spellings that differ in case for one file. So the
+#' three are settled here.
+#'
+#' @param path Character vector of file paths
+#' @return The paths to compare, none of them to open
+comparable_path <- function(path) {
+  directory <- normalizePath(dirname(path), winslash = "/", mustWork = FALSE)
+  relative <- !grepl("^(/|[A-Za-z]:)", directory)
+  directory[relative] <- file.path(getwd(), directory[relative])
+  parts <- strsplit(directory, "/", fixed = TRUE)
+  directory <- vapply(parts, function(part) {
+    kept <- character(0)
+    for (one in part) {
+      if (one == "..") kept <- utils::head(kept, -1L)
+      else if (one != ".") kept <- c(kept, one)
+    }
+    paste(kept, collapse = "/")
+  }, character(1))
+  tolower(file.path(directory, basename(path)))
 }
 
 #' Turn edition specifications into slug, path, and engine edition
@@ -211,7 +310,7 @@ parse_edition_specs <- function(specs) {
     }
     # Two editions writing one path lose the first dataset silently when the
     # loop overwrites it; the build names each edition its own file.
-    if (path %in% seen_paths) {
+    if (comparable_path(path) %in% seen_paths) {
       rlang::abort(paste0(
         "Edition '", slug, "' names output path '", path,
         "', already given to another edition; one output path per edition."
@@ -219,7 +318,7 @@ parse_edition_specs <- function(specs) {
     }
     edition <- reference_edition_bounds(slug)
     seen <- c(seen, slug)
-    seen_paths <- c(seen_paths, path)
+    seen_paths <- c(seen_paths, comparable_path(path))
     editions[[length(editions) + 1L]] <- list(
       slug = slug,
       path = path,
@@ -276,23 +375,30 @@ validate_edition_set <- function(
 #'
 #' The unwithheld twin of an edition holds the figures that the edition's
 #' published dataset withholds, and exists for the audit alone, which reads the
-#' two side by side. So a twin is written only beside its edition, and never
-#' over a published dataset's path. Both refusals stand before the import.
+#' two side by side. So a twin is written only beside its edition, never over a
+#' published dataset's path, and only to a file whose name says what it is. All
+#' refusals stand before the import.
 #'
 #' @param twins,editions The entries `parse_edition_specs()` returns for the
 #'   `--unwithheld-twin` and the `--edition` specifications
 validate_edition_twins <- function(twins, editions) {
   slugs <- vapply(editions, `[[`, character(1), "slug")
-  paths <- normalizePath(vapply(editions, `[[`, character(1), "path"),
-                         winslash = "/", mustWork = FALSE)
+  paths <- comparable_path(vapply(editions, `[[`, character(1), "path"))
   for (twin in twins) {
+    if (!grepl("UNWITHHELD", basename(twin$path), fixed = TRUE)) {
+      rlang::abort(paste0(
+        "The unwithheld twin of '", twin$slug, "' would be written to '",
+        twin$path, "', a name that does not tell what the file holds; the ",
+        "name must contain UNWITHHELD."
+      ))
+    }
     if (!twin$slug %in% slugs) {
       rlang::abort(paste0(
         "The unwithheld twin of '", twin$slug, "' is asked for without its ",
         "edition; the audit reads a twin beside its published dataset."
       ))
     }
-    if (normalizePath(twin$path, winslash = "/", mustWork = FALSE) %in% paths) {
+    if (comparable_path(twin$path) %in% paths) {
       rlang::abort(paste0(
         "The unwithheld twin of '", twin$slug, "' names the path of a ",
         "published dataset, '", twin$path, "'; it needs one of its own."

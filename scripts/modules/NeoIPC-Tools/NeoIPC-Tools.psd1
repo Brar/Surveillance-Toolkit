@@ -67,6 +67,7 @@
         'Get-NeoIPCReferenceDatasetEdition'
         'Get-NeoIPCReferenceEditionPresetConflict'
         'Resolve-NeoIPCReferenceEditionDoi'
+        'Test-NeoIPCPathWithin'
         # PAT
         'Read-DHIS2PersonalAccessToken'
         'Remove-DHIS2PersonalAccessToken'
