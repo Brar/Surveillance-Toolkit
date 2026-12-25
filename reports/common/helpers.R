@@ -3161,3 +3161,90 @@ no_data_table <- function(message = sR$no_data) {
     sep = "\n"
   )
 }
+
+# Expand a confidence-interval parameter into a report's components; both
+# report setups call this. `accepted` names the report's own components
+# ("pooled" and "quartiles" in the Reference Report, where "rate" arrives as
+# an alias because its only rate column IS the pooled rate; "rate", "pooled"
+# and "quartiles" in the Partner Report, where "rate" is the department's own
+# rate). The value is trimmed before anything is compared with it: "all" is
+# every accepted component and "none" is none, and both stand alone — either
+# name beside another part of the value asks for the whole setting and a
+# piece of it at once, and is refused. Anything else splits at commas, and
+# each part must name a component or an alias, so an empty part, from a
+# doubled, leading, or trailing comma, is refused. An alias name wins over an
+# accepted component it equals. The setting is one string: `NULL`, `NA`, and
+# multi-element values are no reader's setting but a caller's mistake, and
+# are refused outright.
+# A part the report does not know stops the render here with a message
+# naming the part and the accepted values: dropped in silence it renders
+# fewer intervals than the reader asked for. Returns the components without
+# duplicates: an alias beside its own component names that component once.
+resolve_ci_components <- function(config, accepted, aliases = NULL) {
+  quoted <- function(x) paste0('"', x, '"')
+  known <- c(accepted, names(aliases))
+  accepted_text <- paste(quoted(known), collapse = ", ")
+  if (!is.character(config) || length(config) != 1L || anyNA(config)) {
+    rlang::abort(paste0(
+      'Confidence-interval setting must be a single comma-separated string, got a ',
+      class(config)[[1]], ' of length ', length(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  # The trim happens once, here, so every comparison below — the convenience
+  # names included — sees the trimmed value. strsplit of the empty string
+  # yields no part at all, so the empty value, spaces included, is refused
+  # here, before the split.
+  trimmed <- trimws(config)
+  if (identical(trimmed, "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' names no component. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  if (identical(trimmed, "all")) return(accepted)
+  if (identical(trimmed, "none")) return(character(0))
+  # strsplit drops a trailing empty field without leaving a part to check, so
+  # the trailing comma is refused here, before the split.
+  if (grepl(",$", trimmed)) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  parts <- trimws(unlist(strsplit(trimmed, ",")))
+  # A leading or doubled comma leaves an empty part for strsplit to keep.
+  if (any(parts == "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  standalone_hits <- parts[parts %in% c("all", "none")]
+  if (length(standalone_hits) > 0L) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' uses ',
+      quoted(standalone_hits[[1]]),
+      ' beside other parts; "all" and "none" stand alone. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  unknown <- parts[!parts %in% known]
+  if (length(unknown) > 0L) {
+    rlang::abort(paste0(
+      'Unknown confidence-interval part ', quoted(unknown[[1]]),
+      ' in value ', quoted(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  mapped <- parts
+  aliased <- parts %in% names(aliases)
+  mapped[aliased] <- unname(aliases[parts[aliased]])
+  unique(mapped)
+}

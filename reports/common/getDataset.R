@@ -4,7 +4,7 @@ script_dir <- dirname(
   sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))
 suppressPackageStartupMessages({
   source(file.path(script_dir, "load-neoipcr.R"))
-  load_neoipcr(dev_pkg_path = file.path(script_dir, "../../neoipcr"))
+  load_neoipcr()
   source(file.path(script_dir, "parse-args.R"))
   source(file.path(script_dir, "helpers.R"))
   library(jsonlite)
