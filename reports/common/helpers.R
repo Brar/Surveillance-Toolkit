@@ -126,47 +126,26 @@ get_string_resources <- function(x) {
   # sentence-case form is derived below rather than translated separately.
   glossary_terms <- names(sR)
 
-  # Layer 1: common (overrides glossary)
+  # Layer 1: common (overrides glossary), with the strings of dates and the
+  # header in a file of their own, which a language can complete by itself
   sR <- modifyList(sR, yaml::read_yaml("../common.yaml", handlers = handlers))
+  sR <- modifyList(sR, yaml::read_yaml("../common-basics.yaml", handlers = handlers))
 
   # Layer 2: report-specific (overrides common)
   sR <- modifyList(sR, yaml::read_yaml("content/_sR.yaml", handlers = handlers))
 
-  # Language/territory overrides (glossary, then common, then report-specific)
-  yaml_path <- paste0("../../glossary.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../../glossary.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("../common.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../common.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("content.", localeObj$language, "/_sR.yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("content.", localeObj$language, "_", localeObj$territory, "/_sR.yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
+  # Language overrides in the order of the layers, each followed by the
+  # override for the language in its territory
+  tags <- c(localeObj$language,
+            if (!is.null(localeObj$territory))
+              paste0(localeObj$language, "_", localeObj$territory))
+  for (layer in c("../../glossary.%s.yaml", "../common.%s.yaml",
+                  "../common-basics.%s.yaml", "content.%s/_sR.yaml")) {
+    for (yaml_path in sprintf(layer, tags)) {
+      if (file.exists(yaml_path)) sR <- modifyList(
+        sR,
+        yaml::read_yaml(file = yaml_path, handlers = handlers))
+    }
   }
 
   # Derive the sentence-case variant of every glossary term, after the whole cascade so it is built from
@@ -326,6 +305,16 @@ interpolate_composed_translation <- function(.template, allowed) {
   glue::glue_data_safe(allowed, .template, .envir = emptyenv())
 }
 
+# Prepare a finished text for a Quarto chunk option, so that the text arrives
+# as it is written: every run of white space, line breaks included, becomes
+# one space, and every backslash is doubled. The doubling is what the option's
+# own reading undoes; quotation marks and everything else Quarto and Pandoc
+# carry unchanged, so nothing else is touched. Applied once, to the finished
+# text — never to parts, where a second pass would double the doubling.
+chunk_option_text <- function(text) {
+  gsub("\\", "\\\\", gsub("[[:space:]]+", " ", text), fixed = TRUE)
+}
+
 get_localised_path <- function(file_name, language, territory) {
   if (!is.null(territory)) {
     yaml_path <- paste0("content.", language, "_", territory, "/", file_name)
@@ -353,6 +342,69 @@ include_localised <- function(file_name) {
           localeObj$territory)),
       quiet = TRUE)
   )
+}
+
+#' Knit a report's shared file from reports/common/ by its path relative to the
+#' report directory
+#'
+#' get_localised_path() reaches only a report's own content.<language>[/
+#' _<territory>] and content/, so a file shared by all reports, whose prose comes from
+#' the string resources and so needs no localized copies, cannot go through
+#' include_localised(). Each report sits one level under reports/, so "../common/"
+#' resolves the same way from every report's directory.
+#'
+#' @param file_name The file's name as it stands in reports/common/
+#' @return Nothing; the knitted file is written to the output.
+include_shared <- function(file_name) {
+  cat(
+    sep = "\n",
+    knitr::knit_child(
+      text = readr::read_file(paste0("../common/", file_name)),
+      quiet = TRUE)
+  )
+}
+
+#' The shared source note under each infectious-agent table
+#'
+#' Names the closing section in words so a reader finds the sources' terms wherever
+#' the list's content is reproduced. The section name is filled from the report's own
+#' heading string, so the note and the heading stay in step through translation.
+#'
+#' @param gt_tbl The table the note goes under.
+#' @return The table with the note added.
+add_infectious_agents_source_note <- function(gt_tbl) {
+  gt::tab_source_note(
+    gt_tbl,
+    source_note = interpolate_translation(
+      sR$infectious_agents_source_note,
+      section = sR$headings$sources_and_attributions))
+}
+
+#' The formula of a rate, as a table's footnote prints it
+#'
+#' "name = numerator / denominator × factor". A formula never wraps by itself,
+#' so a long one runs over the edge of the page. A numerator or a denominator
+#' that would make the formula longer than a line of a portrait page therefore
+#' stands in lines of its own, broken where the language allows it.
+#'
+#' @param name,numerator,denominator The formula's words, as translated.
+#' @param factor The number the fraction is multiplied by, as printed.
+#' @return The formula as Markdown, for `gt::tab_footnote()`.
+rate_formula <- function(name, numerator, denominator, factor) {
+  # A portrait page's text is 160 mm wide. In the footnotes' type, a line of
+  # 110 characters takes up to 135 mm in Latin script and up to 150 mm in
+  # Cyrillic, the equals sign and the factor included.
+  width <- max(40L, 110L - nchar(name, type = "width"))
+  in_lines <- function(text) {
+    lines <- strsplit(stringr::str_wrap(text, width), "\n", fixed = TRUE)[[1L]]
+    lines <- paste0("\\text{", lines, "}")
+    if (length(lines) == 1L) return(lines)
+    paste0("\\begin{gathered}", paste(lines, collapse = "\\\\"),
+           "\\end{gathered}")
+  }
+  gt::md(paste0(
+    "$$\\text{", name, "} = \\frac{", in_lines(numerator), "}{",
+    in_lines(denominator), "} \\times ", factor, "$$"))
 }
 
 # The World Bank income classes' codes, as neoipcr reads them, and the keys their
@@ -1757,8 +1809,8 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #' the departments that reach the quartiles' minimum. Where the table's rows
 #' differ in the departments entering their quartiles, the statement gives
 #' the rule and each row's count, the rows named as the table prints them;
-#' where the table pools two measures whose counts differ between them, it
-#' gives one clause per measure. Every count agrees with the noun after it:
+#' where the table pools measures whose entering departments differ between
+#' them, it gives one clause per measure. Every count agrees with the noun after it:
 #' English takes the singular where a stored count is exactly one number
 #' equal to one, zero and a count that is not one number taking the plural,
 #' and the Quartiles half of one entering department reads "1 department
@@ -1769,7 +1821,7 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #' patients out of the sentence, the form a report of a class or range takes
 #' where its division's joint rule withholds the counts. A withheld or
 #' missing patient count takes that departments-only form wherever it falls,
-#' so on a table pooling two measures the sentence loses the measures'
+#' so on a table pooling measures the sentence loses the measures'
 #' clauses along with the patients.
 #' @param contrib The dataset's contributors slot, NULL where it has none.
 #' @param table The slot of the table the statement stands beneath.
@@ -1787,10 +1839,19 @@ overview_quartiles <- function(count, n_departments, range_edition = FALSE) {
 #'   table's rows each own their denominator, and "share" in the share
 #'   table. The per-row list reads it as "for each row" or "for each
 #'   share".
-#' @param measures NULL, or a list of per-measure inclusions for a table
-#'   pooling two measures whose counts differ between them, each as
-#'   `inclusion` with a `measure` naming it in words and the measure's
-#'   `labels` and `counts`. It then carries the statement's Quartiles half.
+#' @param measures NULL, or a list of per-measure inclusions for a table that
+#'   pools measures whose entering departments differ between them. Each item
+#'   carries a `rule` and its `counts`, and is otherwise as `inclusion`
+#'   carries it: a `measure` names the clause in words where the measures
+#'   must be told apart, and `labels` stand with the per-row `counts` of a
+#'   measure whose printed rows differ, named as the table prints them. A
+#'   measure with one shared count needs no `labels`, and the pooled figure a
+#'   single entry stands for needs no `measure` name. The shared `"days"` and
+#'   `"count"` rules interpolate the measure's `units`; a `rule` that is
+#'   neither is a key naming a template of its own in the `sR` contributors
+#'   block, which words the rule and needs no `units` — the surgery share's
+#'   `inclusionSurgeryShare` among them. The list then carries the
+#'   statement's Quartiles half.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_statement <- function(contrib, table, patients_withheld, sR,
                                    abr = NULL, row = NULL,
@@ -2134,7 +2195,7 @@ contributors_row_counts <- function(sR, labels, counts) {
         collapse = sR$contributors$separatorList)
 }
 
-#' The per-measure clauses of a two-measure table's statement
+#' The per-measure clauses of a table pooling measures
 #'
 #' A measure whose named rows share one count names that count, a measure
 #' whose named rows differ names each named row's count at nought included,
@@ -2142,7 +2203,11 @@ contributors_row_counts <- function(sR, labels, counts) {
 #' row the wiring left unnamed enters none of it, though its count still
 #' stands in the pooled figures. A measure given no `measure` word — the
 #' table's own measure — needs none, as its clause is the first.
-#' @param measures The list the wiring gave `contributors_statement()`.
+#' @param measures The list the wiring gave `contributors_statement()`. Each
+#'   measure's `rule` is either the shared `"days"` or `"count"`, interpolated
+#'   over that measure's `units`, or a key naming a template of its own in the
+#'   `sR` contributors block, which words the rule and carries no `{units}`
+#'   placeholder — the surgery share's `inclusionSurgeryShare` among them.
 #' @param sR The string resources.
 #' @return The clauses, empty where no measure has quartiles.
 contributors_measure_clauses <- function(measures, sR) {
@@ -2154,9 +2219,16 @@ contributors_measure_clauses <- function(measures, sR) {
     if (length(present) == 0L) {
       next
     }
-    rule <- interpolate_translation(
-      if (identical(m$rule, "days")) sR$contributors$inclusionDays
-      else sR$contributors$inclusionCount, units = m$units)
+    rule <- if (identical(m$rule, "days") || identical(m$rule, "count")) {
+      interpolate_translation(
+        if (identical(m$rule, "days")) sR$contributors$inclusionDays
+        else sR$contributors$inclusionCount, units = m$units)
+    } else {
+      # A rule that is neither "days" nor "count" names a key of its own. Its
+      # wording is inside the template, which carries no placeholder to fill, so
+      # this branch hands the interpolation no units.
+      interpolate_translation(sR$contributors[[m$rule]])
+    }
     entered <- unique(present)
     # A measure-less clause takes no `measure` argument at all:
     # interpolate_translation() rejects a zero-length argument outright,
@@ -2241,7 +2313,7 @@ contributors_entry <- function(dataset) {
 #' @param abr,row The category and row of a per-row entry.
 #' @param row_labels The rows' labels as the table prints them, where its
 #'   rows can differ in their entering departments.
-#' @param measures The per-measure inclusions of a table pooling two, as
+#' @param measures The per-measure inclusions of a table pooling measures, as
 #'   `contributors_statement()` takes them.
 #' @param scope How the Quartiles half opens, with `rule` and `units`, as
 #'   `contributors_inclusion()` takes it.
@@ -2367,7 +2439,7 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #' Where the table has an inclusion rule, the same statement carries a
 #' Quartiles half per row, "Quartiles, per row: …, those with …", naming each
 #' row its own entering departments; it is the one statement beneath the table,
-#' not a second. A table pooling two measures carries the Quartiles half once per
+#' not a second. A table pooling measures carries the Quartiles half once per
 #' measure instead, worded as [contributors_note()] words it for such a table, so
 #' neither measure's entering departments drop from the report. At the wiring a
 #' table whose dataset carries per-row entries prints this statement in place of
@@ -2401,15 +2473,19 @@ contributors_per_row_quartiles_rows <- function(sR, row_ids, row_labels,
 #'   that is neither one shared number nor one number per row aborts the render.
 #'   NULL, or a rule of NULL, gives the statement its counts half alone, which is
 #'   also the form a table without quartiles takes. Ignored where `measures`
-#'   carries a table pooling two, which then words the Quartiles half.
+#'   carries a table pooling measures, which then words the Quartiles half.
 #' @param measures NULL, or a list of per-measure inclusions for a table pooling
-#'   two measures, each as `inclusion` carries it but with a `measure` naming it
-#'   in words and the measure's own `labels` and `counts`, exactly as
-#'   [contributors_statement()] takes them. Where it is non-empty the statement
-#'   gives one Quartiles clause per measure — worded as the whole-table statement
-#'   of such a table words it, through [contributors_measure_clauses()] — beside
-#'   the per-row counts; the counts half stays measure-agnostic, since the slot
-#'   carries one entry per row. `inclusion` stands aside for this case.
+#'   measures, each as `inclusion` carries it — a `rule` and its `counts`, with a
+#'   `measure` naming a clause where the measures must be told apart and
+#'   `labels` with the per-row `counts` of a measure whose rows differ —
+#'   exactly as [contributors_statement()] takes them, where a measure's `rule`
+#'   may be a key naming a template of its own in the `sR` contributors block
+#'   rather than the shared `"days"` or `"count"`. Where it is non-empty the
+#'   statement gives one Quartiles clause per measure — worded as the
+#'   whole-table statement of such a table words it, through
+#'   [contributors_measure_clauses()] — beside the per-row counts; the counts
+#'   half stays measure-agnostic, since the slot carries one entry per row.
+#'   `inclusion` stands aside for this case.
 #' @return The statement, or `character(0)` where the slot carries no per-row
 #'   entries for the table.
 contributors_per_row_statement <- function(contrib, table, sR, row_ids,
@@ -2491,7 +2567,7 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
   # Every printed row listed a clause or aborted, so the list is never empty
   # here.
   rows <- paste(clauses, collapse = sR$contributors$separatorClauses)
-  # A table pooling two measures words its Quartiles half once per measure,
+  # A table pooling measures words its Quartiles half once per measure,
   # exactly as the whole-table statement of such a table words it; the counts
   # half above already carries each row its own departments and patients. Where
   # it pools none, a single `inclusion` rule gives the per-row Quartiles half,
@@ -2534,7 +2610,7 @@ contributors_per_row_statement <- function(contrib, table, sR, row_ids,
 #'   [contributors_per_row_statement()] takes them. The wiring builds
 #'   `inclusion` from the table's own `quartile_departments` column, aligned to
 #'   the printed `row_ids`, and gives NULL where the table prints no quartiles;
-#'   a table pooling two measures passes them as `measures`, as
+#'   a table pooling measures passes them as `measures`, as
 #'   [contributors_note()] does today.
 #' @return The statement, or `character(0)` where the dataset has no
 #'   contributors or the slot carries no per-row entries for the table.
@@ -3084,4 +3160,91 @@ no_data_table <- function(message = sR$no_data) {
     ":::",
     sep = "\n"
   )
+}
+
+# Expand a confidence-interval parameter into a report's components; both
+# report setups call this. `accepted` names the report's own components
+# ("pooled" and "quartiles" in the Reference Report, where "rate" arrives as
+# an alias because its only rate column IS the pooled rate; "rate", "pooled"
+# and "quartiles" in the Partner Report, where "rate" is the department's own
+# rate). The value is trimmed before anything is compared with it: "all" is
+# every accepted component and "none" is none, and both stand alone — either
+# name beside another part of the value asks for the whole setting and a
+# piece of it at once, and is refused. Anything else splits at commas, and
+# each part must name a component or an alias, so an empty part, from a
+# doubled, leading, or trailing comma, is refused. An alias name wins over an
+# accepted component it equals. The setting is one string: `NULL`, `NA`, and
+# multi-element values are no reader's setting but a caller's mistake, and
+# are refused outright.
+# A part the report does not know stops the render here with a message
+# naming the part and the accepted values: dropped in silence it renders
+# fewer intervals than the reader asked for. Returns the components without
+# duplicates: an alias beside its own component names that component once.
+resolve_ci_components <- function(config, accepted, aliases = NULL) {
+  quoted <- function(x) paste0('"', x, '"')
+  known <- c(accepted, names(aliases))
+  accepted_text <- paste(quoted(known), collapse = ", ")
+  if (!is.character(config) || length(config) != 1L || anyNA(config)) {
+    rlang::abort(paste0(
+      'Confidence-interval setting must be a single comma-separated string, got a ',
+      class(config)[[1]], ' of length ', length(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  # The trim happens once, here, so every comparison below — the convenience
+  # names included — sees the trimmed value. strsplit of the empty string
+  # yields no part at all, so the empty value, spaces included, is refused
+  # here, before the split.
+  trimmed <- trimws(config)
+  if (identical(trimmed, "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' names no component. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  if (identical(trimmed, "all")) return(accepted)
+  if (identical(trimmed, "none")) return(character(0))
+  # strsplit drops a trailing empty field without leaving a part to check, so
+  # the trailing comma is refused here, before the split.
+  if (grepl(",$", trimmed)) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  parts <- trimws(unlist(strsplit(trimmed, ",")))
+  # A leading or doubled comma leaves an empty part for strsplit to keep.
+  if (any(parts == "")) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' contains an empty part. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  standalone_hits <- parts[parts %in% c("all", "none")]
+  if (length(standalone_hits) > 0L) {
+    rlang::abort(paste0(
+      'Confidence-interval value ', quoted(config), ' uses ',
+      quoted(standalone_hits[[1]]),
+      ' beside other parts; "all" and "none" stand alone. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  unknown <- parts[!parts %in% known]
+  if (length(unknown) > 0L) {
+    rlang::abort(paste0(
+      'Unknown confidence-interval part ', quoted(unknown[[1]]),
+      ' in value ', quoted(config), '. ',
+      'Accepted values are "all", "none", and the components ', accepted_text,
+      ', combined with commas.'
+    ))
+  }
+  mapped <- parts
+  aliased <- parts %in% names(aliases)
+  mapped[aliased] <- unname(aliases[parts[aliased]])
+  unique(mapped)
 }

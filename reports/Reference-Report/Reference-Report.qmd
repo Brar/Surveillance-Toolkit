@@ -7,6 +7,21 @@ params:
   # @type character
   referenceDataFile: NULL
 
+  # The report's title for its citation, which the build forwards from this
+  # locale's Quarto profile; NULL leaves the citation out.
+  # @type character
+  citationTitle: NULL
+
+  # The DOI this edition reserved for its release render; NULL omits the DOI
+  # clause from the citation.
+  # @type character
+  citationDoi: NULL
+
+  # This edition's label, printed after the title in the citation of the overall
+  # edition; NULL leaves it out.
+  # @type character
+  citationEdition: NULL
+
   # Start of the reporting period (inclusive).
   # @type Date
   reportingPeriodFrom: NULL
@@ -84,7 +99,8 @@ params:
   # @values [groups, ontology]
   infectiousAgentRows: "groups"
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "pooled"
+  # and "quartiles" are accepted too, with "rate" as an alias for "pooled".
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "all"

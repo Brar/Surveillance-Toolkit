@@ -35,43 +35,15 @@ include_localised("_methods-surgical-procedures.Rmd")
 #| label: tbl-surgical-procedure-rates
 #| tbl-cap: !expr 'sR$`tbl-surgical-procedure-rates`$`tbl-cap`'
 #| tbl-cap-location: top
-# The benchmark join appends each dataset's name to every column, so the joined
-# surgery table carries the department's `..._own` figures beside the reference's
-# `..._ref` pooled and quartile figures, both measures suffixed `_share` or
-# `_operations`. NEOIPC-PERMANENT(dataset-format): never let this read fail. A
-# stored dataset outlives every release, and one stored before the current
-# shape of the two-measure table existed has its slot filled under older
-# names: the single-rate engine writes `n_own`, its one measure — `pooled_own`,
-# or `rate_own` in the last state before the two measures — and the measure's
-# interval and quartile
-# columns, and neoipcr's join keeps a side's share columns absent rather
-# than filling them; a two-measure side lacking the sparse-data flag columns
-# is an older form too — this report renders only the current shape, and the
-# Reference Report's check rejects a side without the flags for the same
-# reason. This check likewise names every own-side column the table
-# path reads, so a side missing one prints the sentence naming the older
-# release instead of a print that aborts or silently loses a measure's marks.
-# The department's own columns therefore tell the shapes
-# apart — the current shape renders the table or, with no operations, prints
-# the no-data sentence; an older stored shape prints the sentence naming the
-# older release; a slot the join hands over without any own-side surgery table
-# prints the no-data sentence too.
+# Whether this table prints, and whether an older release's table stands in
+# the slot, is read once from the stored dataset in the report's `_setup.qmd`
+# (`surgery_table_state`); the section's prose reads the derived
+# `surgery_prose_names_table`, that state and the table's own switch together,
+# and names this table only where it stands.
 surgery_data <- benchmark_data$surgery_rate_table
-own_shape_columns <- c(
-  "pro_cat", "n_patients_operated_own", "n_operations_own",
-  "pooled_share_own", "ci_lower_share_own", "ci_upper_share_own",
-  "sparse_data_share_own", "pooled_operations_own",
-  "ci_lower_operations_own", "ci_upper_operations_own",
-  "sparse_data_operations_own")
-own_shape_present <- all(own_shape_columns %in% names(surgery_data))
-has_data <- own_shape_present &&
-  sum(surgery_data$n_patients_operated_own, na.rm = TRUE) > 0
-older_stored <- !own_shape_present &&
-  any(c("pooled_own", "rate_own", "pooled_share_own",
-        "pooled_operations_own") %in% names(surgery_data))
 check_outlier_interpretation <- FALSE
 
-if (has_data) {
+if (surgery_table_state$printed) {
   # The reference block stands wherever the join ran and was not refused.
   # A refused join still contributes all-NA `_ref` columns for the table, so
   # the record in `not_comparable` — not a column name — is what stands this
@@ -166,6 +138,26 @@ if (has_data) {
       q3_ref_operations = "q3_operations_ref")
     tbl_data <- tbl_data |>
       dplyr::rename(!!!rename_ref[rename_ref %in% names(tbl_data)])
+
+    # The departments behind the reference's quartiles, read before the
+    # column order drops them. The engine stores the share's count the same
+    # in every row — a department enters the share's quartiles on its
+    # patients in the period — and cell withholding blanks it with any row
+    # it blanks, so the first row that carries it speaks. The operations'
+    # counts are one per row, read in the order the table prints. The engine
+    # co-writes each count with its measure's quartiles, never one without
+    # the other (neoipcr pull request 74, squash dce4e0b); the gate above
+    # already requires the reference side's share quartiles, which a side
+    # stored before that shape does not carry; and the benchmark join keeps a
+    # withheld reference row figureless, its counts blanked with it
+    # (neoipcr R/calc-api.R:1770-1781, at the pinned commit). So a reference
+    # standing here carries both count columns, and neither needs a presence
+    # check of its own.
+    ref_share_counts <- surgery_data$quartile_departments_share_ref
+    ref_quartile_departments_share <-
+      ref_share_counts[!is.na(ref_share_counts)][1]
+    ref_quartile_departments_operations <-
+      surgery_data$quartile_departments_operations_ref
   }
 
   cols_to_drop <- character(0)
@@ -455,86 +447,53 @@ if (has_data) {
 
   # Each measure is classified against its own reference measure, so a
   # department that departs on one but not the other is named only for the one.
-  # The shared classify_metrics reads `pooled_own` and `q1_ref`/`q3_ref`; each
-  # measure is projected onto those names and classified, once per measure.
-  # A department-only join carries no reference columns at all; the renames take
-  # only the columns the join actually carries, and the classification of a
-  # measure without reference quartiles answers empty. The overall row leaves
+  # The shared classify_metrics reads each figure under its bare name with the
+  # side it belongs to, `q1_ref` for `q1_share_ref`; each measure is projected
+  # onto those names, the reference's flags included, and classified.
+  # A department-only join carries no reference columns at all; the projection
+  # takes only the columns the join actually carries, and the classification of
+  # a measure without reference quartiles answers empty. The overall row leaves
   # the classification: the notes name procedure groups, and the overall row
   # aggregates over them, so a departure of the whole stays a table observation
   # rather than becoming a group the note misnames.
-  share_rename <- c(
-    pooled_own = "pooled_share_own",
-    ci_lower_own = "ci_lower_share_own",
-    ci_upper_own = "ci_upper_share_own",
-    pooled_ref = "pooled_share_ref",
-    ci_lower_ref = "ci_lower_share_ref",
-    ci_upper_ref = "ci_upper_share_ref",
-    q1_ref = "q1_share_ref", q2_ref = "q2_share_ref", q3_ref = "q3_share_ref",
-    q1_ci_lower_ref = "q1_ci_lower_share_ref",
-    q1_ci_upper_ref = "q1_ci_upper_share_ref",
-    q2_ci_lower_ref = "q2_ci_lower_share_ref",
-    q2_ci_upper_ref = "q2_ci_upper_share_ref",
-    q3_ci_lower_ref = "q3_ci_lower_share_ref",
-    q3_ci_upper_ref = "q3_ci_upper_share_ref")
-  operations_rename <- c(
-    pooled_own = "pooled_operations_own",
-    pooled_ref = "pooled_operations_ref",
-    q1_ref = "q1_operations_ref", q2_ref = "q2_operations_ref",
-    q3_ref = "q3_operations_ref")
-  surgery_share_map <- classify_metrics(
+  classify_measure <- function(measure) {
+    bare <- c("pooled_own", "ci_lower_own", "ci_upper_own",
+              "pooled_ref", "ci_lower_ref", "ci_upper_ref",
+              "no_interval_ref", "df_low_ref", "sparse_data_ref",
+              "q1_ref", "q2_ref", "q3_ref")
+    columns <- stats::setNames(
+      sub("_(own|ref)$", paste0("_", measure, "_\\1"), bare), bare)
     surgery_data |>
       dplyr::filter(.data$pro_cat != "overall") |>
-      dplyr::rename(!!!share_rename[share_rename %in% names(surgery_data)]) |>
-      dplyr::select("pro_cat", tidyselect::any_of(c(
-        "pooled_own", "ci_lower_own", "ci_upper_own",
-        "pooled_ref", "ci_lower_ref", "ci_upper_ref",
-        "q1_ref", "q2_ref", "q3_ref",
-        "q1_ci_lower_ref", "q1_ci_upper_ref",
-        "q2_ci_lower_ref", "q2_ci_upper_ref",
-        "q3_ci_lower_ref", "q3_ci_upper_ref"))),
-    identifier_col = "pro_cat")
-  surgery_operations_map <- classify_metrics(
-    surgery_data |>
-      dplyr::filter(.data$pro_cat != "overall") |>
-      dplyr::rename(!!!operations_rename[operations_rename %in%
-                                           names(surgery_data)]) |>
-      dplyr::select("pro_cat", tidyselect::any_of(c(
-        "pooled_own", "pooled_ref", "q1_ref", "q2_ref", "q3_ref"))),
-    identifier_col = "pro_cat")
-  # One interpolation call per measure and direction, each naming its template
-  # as a literal path under `sR`: the interpolation hygiene check follows
-  # every template to its string statically, and a path computed through a
-  # loop variable is one it cannot read.
+      dplyr::select("pro_cat", tidyselect::any_of(columns)) |>
+      classify_metrics(identifier_col = "pro_cat")
+  }
+  # Every sentence is named by its literal path under `sR`: the interpolation
+  # hygiene check follows each template to its string statically, and a path
+  # put together from the loop's variables is one it cannot read.
   surgery_outlier_texts <- character(0)
-  share_above <- get_outliers_above(surgery_share_map)
-  share_below <- get_outliers_below(surgery_share_map)
-  operations_above <- get_outliers_above(surgery_operations_map)
-  operations_below <- get_outliers_below(surgery_operations_map)
-  if (length(share_above) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_share_above, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(share_above, sR), sR))))
-  if (length(share_below) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_share_below, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(share_below, sR), sR))))
-  if (length(operations_above) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_operations_above, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(operations_above, sR), sR))))
-  if (length(operations_below) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_operations_below, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(operations_below, sR), sR))))
+  for (measure in c("share", "operations")) {
+    outliers <- get_outliers(classify_measure(measure))
+    for (direction in names(outliers)) {
+      if (length(outliers[[direction]]) == 0L) next
+      surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+        interpolate_translation(
+          switch(paste0(measure, "_", direction),
+            share_above_q3 = sR$outlier$surgery_share_above,
+            share_above_pooled = sR$outlier$surgery_share_above_pooled,
+            share_below_q1 = sR$outlier$surgery_share_below,
+            share_below_pooled = sR$outlier$surgery_share_below_pooled,
+            operations_above_q3 = sR$outlier$surgery_operations_above,
+            operations_above_pooled =
+              sR$outlier$surgery_operations_above_pooled,
+            operations_below_q1 = sR$outlier$surgery_operations_below,
+            operations_below_pooled =
+              sR$outlier$surgery_operations_below_pooled),
+          .open = "{", .close = "}",
+          groups = join_group_names(
+            localize_procedure_groups(outliers[[direction]], sR), sR))))
+    }
+  }
 
   # The reference's withheld rows stand noted on their blanked figures, at
   # the reference columns of both measures under their spanners.
@@ -626,8 +585,38 @@ if (has_data) {
           sR$reference_lacking_table_note else
           sR$reference_lacking_dataset_note)
 
+  # The contributors' statement of the joined reference, worded as the
+  # Reference Report words the same entry under its own surgery table: the
+  # pooled sentence from the benchmark's stored entry, then the two
+  # measures' clauses over the departments entering the quartiles the
+  # reference columns print. A measure whose quartiles show nowhere
+  # contributes no clause, as its gate reads the printed cells; a row whose
+  # figures stand withheld names no count in the operations clause, as cell
+  # withholding blanks its entering count with the row. A department-only
+  # table prints no pooled reference figure to speak of, and a benchmark
+  # stored without the entry prints no note.
+  if (has_reference) {
+    share_shown <- any(!is.na(tbl_data$q1))
+    operations_shown <- any(!is.na(tbl_data$q1_ref_operations))
+    contrib <- contributors_note(
+      benchmark_data, "surgery_rate_table", sR,
+      measures = list(
+        list(rule = "inclusionSurgeryShare",
+             counts = if (share_shown)
+               ref_quartile_departments_share else NA_real_),
+        list(measure = sR$contributors$measureSurgeryOperations,
+             rule = "count",
+             units = sR$contributors$unitsPatientsOperatedInGroup,
+             labels = tbl_data$pro_cat,
+             counts = if (operations_shown)
+               ref_quartile_departments_operations
+             else rep(NA_real_, nrow(tbl_data)))))
+    if (length(contrib))
+      tbl <- tbl |> gt::tab_source_note(source_note = contrib)
+  }
+
   tbl
-} else if (older_stored) {
+} else if (surgery_table_state$older_stored) {
   surgery_outlier_texts <- character(0)
   no_data_table(sR$`tbl-surgical-procedure-rates`$older_release)
 } else {

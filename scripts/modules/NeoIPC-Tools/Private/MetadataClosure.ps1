@@ -162,7 +162,7 @@ function Get-NeoIPCMetadataClosure {
     }
 
     # 2. Seed at the program with the requested code.
-    $seed = @($Package[$SeedType]) | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['code'] -eq $SeedCode } | Select-Object -First 1
+    $seed = @($Package[$SeedType]) | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['code'] -ceq $SeedCode } | Select-Object -First 1
     if (-not $seed) { throw "Closure seed not found: type '$SeedType', code '$SeedCode'." }
 
     $included = [System.Collections.Generic.HashSet[string]]::new()

@@ -142,23 +142,58 @@ a feature (a translation that adds a cross-reference is a defect) but it means e
 placeholders:r"[#AV]\{[^}]+\}"
 ```
 
-A different regex from the reports one, so this cannot be a project-level flag. Covers 177 of 2820 strings
-(267 tokens). The character class is minimal by measurement rather than guesswork: a census of the
-character before every `{` in the catalogue returns exactly `#`, `V` and `A`.
+A different regex from the reports one, so this cannot be a project-level flag. It covers the notification
+messages, the only strings of the catalogue that hold such tokens. The character class is minimal by
+measurement rather than guesswork: a census of the character before every `{` in the catalogue returns
+exactly `#`, `V` and `A`.
 
-### `c-format` — reports, until `placeholders` is enabled
+### `c-format` — not on the reports, whose `placeholders` flag covers it
 
 No reports source string carries a C-printf placeholder: every placeholder is named, and
 `ReportInterpolationHygiene.Tests.ps1` fails the build on a printf placeholder in the string resources and
-on `sprintf()` over one. The translations are another matter. A translation written before the change
-still carries its `%s` against a source that now names the value, and Weblate's format check counts a token
-in the translation as extra even when the source has none, fuzzy units included — so until the
-`placeholders` flag with its glue alternative is enabled, this flag is what reports those units. Enable
-`placeholders` first, since it flags the same units by the missing `{name}`, and remove `c-format` then.
+on `sprintf()` over one. A translation can still carry a `%s` against a source that names the value, and the
+glue alternative of the `placeholders` flag reports it, by the `{name}` it lacks.
 
-What the flag reports beyond those units is noise: three tokens that are not placeholders — a `% a`
-inside "Values above 100% are expected", a msgid that is literally `%`, and a `%x` inside an inline R span.
-Left on for good, it would teach translators that the check cries wolf.
+What `c-format` would report beyond those units is noise: tokens that are not placeholders, such as the `% a`
+inside "Values above 100% are expected", which would teach translators that the check cries wolf.
+
+### `regex` — the whole project, for Ukrainian's apostrophe and quotation marks
+
+```
+regex:r"\A(?:[^\u0400-\u04FF]*|(?![\s\S]*[\u0400-\u04FF]\xAD?[\x27\x60\xB4\u2018\u2019\u201B\u2032]\xAD?[\u0400-\u04FF])(?![^\u201E]*\u201C|[\s\S]*\u201C[^\u201E]*\u201C)(?:[^\x22\x27\x60=s\u2018\u2019\u201D]|\x60r [^\x60]*\x60|\x60(?!r )|(?<=[^\W\d_])[\x27\u2018\u2019](?=[^\W\d_])|stem:\[[^\]]*\]|s(?!tem:\[)|=(?!\x22)|=\x22(?:[^\x22\x27\x60\u2018\u2019\u201D]|\x60r [^\x60]*\x60|\x60(?!r )|(?<=[^\W\d_])[\x27\u2018\u2019](?=[^\W\d_]))*\x22(?=\}))*)\Z"
+```
+
+Ukrainian writes its apostrophe as U+02BC, a letter, and quotes with «…», and with „…“ inside those. A keyboard
+offers `'` and `"`, and they print as typed. This flag tells the translator while they type;
+`scripts/check-catalogue-typography.py` checks the same on a prepared file and on the committed catalogues.
+
+**Set it on the project**, under *Project → Settings*. Weblate has no setting that gives a flag to one whole
+language, so the pattern does the scoping: it passes every string without a Cyrillic letter, and no other target
+language here writes one. A component's own flags are merged with the project's, and none of ours uses `regex`.
+
+**It describes the whole string, because the check fails a string in which the pattern finds *nothing*.** So it
+finds a string with Cyrillic letters only if all of these hold:
+
+1. nothing stands in for the apostrophe between two of them, with a soft hyphen beside it or without;
+2. every `“` closes a `„`;
+3. there is no `”`, and a `'`, `‘`, or `’` stands only between two letters, as in a name kept in Latin script;
+4. a `"` stands only in markup: in an inline R span, in a formula (`stem:["…"]`), and around the value of a
+   figure's `fig-alt="…"`.
+
+What it lets through is left to the script:
+
+1. a string without a Cyrillic letter, such as a quoted Latin name and nothing else;
+2. the glossary, where Weblate runs only the checks written for glossaries.
+
+Neither checks that « and » come in pairs, or that „…“ stands inside «…».
+
+`scripts/test_check_catalogue_typography.py` reads the flag from this file and holds it to the script's answer, on
+cases of its own and on every source string of the reports, the protocol, and the DHIS2 metadata with a Ukrainian
+word put in front. So change the flag here first.
+
+**The same test checks the committed catalogues, and it blocks**, since none of them breaks the rules. A string that
+does therefore stops the drain that would bring it into the repository, and every language of its component with it,
+until it is corrected in Weblate. Run the script on a download of the component's Ukrainian catalogue before a drain.
 
 ### `xml-text` — no longer applicable, and worth knowing why
 
@@ -394,6 +429,22 @@ below are fixed through Weblate. The switch waives the violation count and nothi
 no files, or a catalogue it could not parse, still fails. That is deliberate — waiving the failure with the
 workflow's own `continue-on-error` would have waived those too, and a gate reporting success having
 inspected nothing is the failure shape this repository has already been bitten by.
+
+`scripts/check-translated-code.py` asks the narrower question that has to block: whether a translation holds
+**code, markup, or an address that its English does not hold**. It runs in CI as the `translated-code` job, on
+Weblate's pull requests as on any other, and refuses the pull request that brings such a translation, so a drain
+does not merge it. Weblate's checks do not answer this: each compares one kind of markup, a translator can dismiss
+it, and a string that fails it is pushed all the same.
+
+- What it lets differ is what a reader reads: the label of a link or of a footnote, the terms of a formula, the
+  description of a figure, and emphasis. A dropped link or placeholder is no finding here; that is
+  `Test-PoPlaceholders.ps1`'s.
+- It counts the characters that begin or end code and markup, and line breaks, wherever no piece of the English
+  explains them, so that it does not depend on knowing every form that a renderer reads.
+- A pull request answers only for what it brings: a finding that the base branch already holds is listed and does
+  not refuse, since most of them only Weblate can correct.
+- A string that needs editing is listed too, since nothing published holds it. It is checked again when somebody
+  marks it as translated, by the drain that brings it.
 
 ## Fixups: no decision to make, but you must know
 

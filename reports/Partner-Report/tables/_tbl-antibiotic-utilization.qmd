@@ -408,11 +408,11 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       else ed_tbl$days_of_therapy_footnote_no_risk_factors_table,
       scale = ed_scale)
   } else {
-    md(paste0(
-      "$$\\text{", ed_tbl$exposure_density_rate_stored,
-      "} = \\frac{\\text{", ed_tbl$substance_days,
-      "}}{\\text{", sR$patient_days,
-      "}} \\times ", ed_scale, "$$"))
+    rate_formula(
+      name = ed_tbl$exposure_density_rate_stored,
+      numerator = ed_tbl$substance_days,
+      denominator = sR$patient_days,
+      factor = ed_scale)
   }
   # Each shape's call passes the placeholders its own template names: the days-of-therapy
   # footnotes add {scale} to the {column} both shapes carry, so scale stands on the
@@ -596,6 +596,41 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         has_reference = has_reference,
         suffix = "_share_ref",
         column = "share_q1")
+    # The share's stored flags choose the share's own notes, on the share's
+    # own columns. Its sparse-data note names what the share counts: the
+    # patients given any antibiotic, as `sparse_units` words it. A dataset
+    # stored before the share flags has the raw count of patients given any
+    # antibiotic choose the note, as the rate's own notes above do
+    # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+    # reports/common/interval-flags.R).
+    share_sparse_text_own <- interpolate_translation(
+      if (include_rate_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-antibiotic-utilization`$sparse_units,
+      threshold = sparse_threshold)
+    gt_tbl <- gt_tbl |>
+      partner_own_notes(
+        tbl_data, sR, sparse_threshold,
+        include_rate_ci = include_rate_ci,
+        figure = !is.na(tbl_data$pooled_share_own),
+        count_column = "share_count",
+        value_column = "share_rate",
+        raw = tbl_data$n_any_antibiotic_own,
+        suffix = "_share_own",
+        sparse_text_flag = share_sparse_text_own,
+        sparse_text_fallback = share_sparse_text_own)
+    gt_tbl <- gt_tbl |>
+      partner_ref_notes(
+        tbl_data, sR, sparse_threshold,
+        include_pooled_ci = include_pooled_ci,
+        has_reference = has_reference,
+        sparse_text = interpolate_translation(
+          if (include_pooled_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-antibiotic-utilization`$sparse_units,
+          threshold = sparse_threshold),
+        suffix = "_share_ref",
+        column = "share_pooled")
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at
@@ -726,13 +761,15 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
        list(measure = sR$contributors$measureReceiving, rule = "count",
             units = sR$contributors$unitsPatientsGivenAntibiotic,
             labels = ab_labels,
-            counts = ab_slot$share_quartile_departments_ref)))
+            counts = ab_slot$quartile_departments_share_ref)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref", "_share_ref"))
+  gt_tbl <- hide_engine_columns(
+    gt_tbl, suffixes = c("_own", "_ref", "_share_ref")) |>
+    open_limit_note(sR)
 
   gt_tbl
 } else {
@@ -777,14 +814,16 @@ if (exists("has_reference") && has_reference &&
     !is.null(benchmark_data$antibiotic_utilization_table)) {
   atc5_rows <- benchmark_data$antibiotic_utilization_table |>
     dplyr::filter(.data$row_type == "atc5")
+  framings <- function(prefix) stats::setNames(
+    sR$outlier[paste0(prefix, names(outlier_directions))],
+    names(outlier_directions))
   sections <- c(
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_table, atc5_rows,
-      sR$outlier$framing_above_q3, sR$outlier$framing_below_q1),
+      framings("framing_")),
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_share, atc5_rows,
-      sR$outlier$share_framing_above_q3, sR$outlier$share_framing_below_q1,
-      q1_column = "q1_share_ref"))
+      framings("share_framing_")))
 
   if (length(sections) > 0) {
     cat("\n\n::: {.callout-tip}\n")

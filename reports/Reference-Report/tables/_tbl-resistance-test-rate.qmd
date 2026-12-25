@@ -17,6 +17,7 @@ include_localised("_methods-resistance-test.Rmd")
 
 ```{r}
 #| label: tbl-resistance-test-rate
+#| eval: !expr 'params$includeAntibioticResistanceTestRateTable'
 #| tbl-cap: !expr 'sR$`tbl-resistance-test-rate`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -196,18 +197,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-resistance-test-rate`$`rate_name`,
-        "} = \\frac{\\text{",
-        sR$`tbl-resistance-test-rate`$`rate_numerator`,
-        "}}{\\text{",
-        sR$`tbl-resistance-test-rate`$`rate_denominator`,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-resistance-test-rate`$rate_name,
+      numerator = sR$`tbl-resistance-test-rate`$rate_numerator,
+      denominator = sR$`tbl-resistance-test-rate`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "antibiotic_resistance_test_rate"),
     placement = "right"
   ) |>
@@ -319,7 +313,8 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot, naming the rows as the stub prints them where they

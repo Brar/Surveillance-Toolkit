@@ -76,6 +76,13 @@
 
 .EXAMPLE
     ./scripts/Build-PatientDataReport.ps1 'NEOIPC-000123' -DepartmentCode 'NEO_DE_01' -OutputFormat html
+
+.NOTES
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+read a neoipcr checkout: the builder starts its R generators with R --vanilla, which skips
+the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+the document and not the figures. Each render names in the build log which neoipcr it
+loaded.
 #>
 
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Render')]
@@ -276,14 +283,14 @@ try {
             $quartoArgs = @('render', $quartoFile,
                 '--profile', $localeParts.Language,
                 '--to', $OutputFormat,
-                '-P', "patientId:$PatientId",
-                '-P', "departmentCode:$DepartmentCode",
+                '-P', "patientId:$(Format-QmdParamValue -Name patientId -Value $PatientId)",
+                '-P', "departmentCode:$(Format-QmdParamValue -Name departmentCode -Value $DepartmentCode)",
                 '-o', $outFileName)
             if ($outputDirExplicit) { $quartoArgs += @('--output-dir', $outputDirPath) }
-            if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$Dhis2Scheme") }
-            if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$Dhis2Hostname") }
+            if ($Dhis2Scheme) { $quartoArgs += @('-P', "dhis2Scheme:$(Format-QmdParamValue -Name dhis2Scheme -Value $Dhis2Scheme)") }
+            if ($Dhis2Hostname) { $quartoArgs += @('-P', "dhis2Hostname:$(Format-QmdParamValue -Name dhis2Hostname -Value $Dhis2Hostname)") }
             if ($Dhis2Port) { $quartoArgs += @('-P', "dhis2Port:$Dhis2Port") }
-            if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$Dhis2Path") }
+            if ($Dhis2Path) { $quartoArgs += @('-P', "dhis2Path:$(Format-QmdParamValue -Name dhis2Path -Value $Dhis2Path)") }
             $quartoArgs += $quartoVerbosityArgs
             $result = Invoke-QuartoRender -Arguments $quartoArgs -Description "patient data report for $PatientId" -InformationAction $moduleInformationAction
             if ($result.Status -eq 'Error') {

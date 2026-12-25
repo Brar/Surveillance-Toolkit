@@ -23,7 +23,7 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 # read out of the case's environment before it is cleaned.
 # `localize_procedure_groups` and `join_group_names` are read out of the
 # report's _setup.qmd like the width helpers, as the chunk calls both.
-render_partner_case <- function(ci, table) {
+render_partner_case <- function(ci, table, contributors = NULL) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -37,13 +37,37 @@ render_partner_case <- function(ci, table) {
   # width helpers from _setup.qmd by name but not this standalone file, so it is
   # sourced whole here too — the same code the render loads.
   source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
-  assign("benchmark_data", list(surgery_rate_table = table),
+  assign("benchmark_data",
+         c(list(surgery_rate_table = table),
+           if (is.null(contributors)) list() else
+             list(table_contributors = list(ref = contributors))),
          envir = globalenv())
+  # The chunk reads whether its table prints from `_setup.qmd`, as the
+  # section's introduction does; pull that same reading for the case.
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates")
   list(
     tbl = tbl,
     outlier_texts = get0("surgery_outlier_texts", envir = globalenv()),
     check = get0("check_outlier_interpretation", envir = globalenv()))
+}
+
+# The contributors' entry the reference of this benchmark carries for the
+# surgery table, as `neoipcr` writes it: the surgery entry stands over the
+# population, the same departments and patients as the patients-exposed table,
+# not the surgical pool. The Partner table reads it through the benchmark's
+# `table_contributors$ref`, the slot the engine fills when it joins a
+# reference that carries one.
+ref_benchmark_contributors_entry <- function(pool) {
+  pop_patients <- pool$n_patients
+  data.frame(
+    table = "surgery_rate_table",
+    abr = NA_character_,
+    row = NA_character_,
+    n_departments = pool$n_departments,
+    n_patients = if (is.list(pop_patients)) pop_patients$total
+                 else pop_patients,
+    stringsAsFactors = FALSE)
 }
 
 test_that("the Partner surgery table renders both measures with the reference
@@ -213,6 +237,10 @@ test_that("the Partner surgery table renders both measures with the reference
   # stands.
   expect_identical(case$check, TRUE)
   expect_length(case$outlier_texts, 0L)
+  # The joined reference here carries no contributors entry: the note prints
+  # nowhere, while the reference's own quartiles print on these rows — the
+  # entry's absence keeps it out, not a missing reference.
+  expect_length(tbl$`_source_notes`, 0L)
 })
 
 test_that("the Partner surgery table drops the intervals the configuration
@@ -240,6 +268,88 @@ test_that("the Partner surgery table drops the intervals the configuration
     "The equivalent of fewer than 16 independent patients in the denominator; the share is uncertain."))
 })
 
+test_that("the Partner surgery table stands the contributors note over the
+           joined reference, worded as the Reference Report words its own", {
+   # The benchmark joins the mixed_quartiles reference, whose share quartiles
+   # show on two rows while its operations quartiles show nowhere: the note
+   # gives the entry's pooled sentence and the share's clause, and no
+   # operations clause. The numbers are the fixture's: seven departments,
+   # forty-two patients, seven departments entering the share's quartiles.
+   pool <- surgery_engine_fixtures$reference$mixed_quartiles
+   case <- render_partner_case(
+     "all", surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table,
+     contributors = ref_benchmark_contributors_entry(pool))
+   source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
+   expect_identical(source, paste0(
+     "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
+     "those with at least 5 patients and a surgical procedure in the period."))
+ })
+
+test_that("the Partner surgery table prints the pooled contributors sentence
+           when no row shows its quartiles", {
+   # The benchmark over the no_quartiles reference: the share's and the
+   # operations' quartiles stand blanked on every row, so neither measure
+   # earns a clause, while the entry still stands and the pooled sentence
+   # prints with it. This reference has five departments and twenty-eight
+   # patients, so the sentence's numbers come from the entry, not the table.
+   pool <- surgery_engine_fixtures$reference$no_quartiles
+   table <- surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table
+   blanked <- c("q1", "q2", "q3")
+   for (side in c("share", "operations")) {
+     for (q in blanked)
+       table[[paste0(q, "_", side, "_ref")]] <- NA_real_
+   }
+   case <- render_partner_case("all", table,
+                               contributors = ref_benchmark_contributors_entry(pool))
+   source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
+   expect_identical(source, "Pooled: 5 departments, 28 patients.")
+ })
+
+test_that("the Partner surgery note's operations clause names each printed
+           row's own count, skipping a row whose count stands blanked", {
+    # The stored operations quartiles show nowhere and every stored count
+    # reads 0, so quartiles and counts are both overwritten here: a join over
+    # a reference whose departments enter the operations quartiles stands
+    # them the same way. The
+    # clause lists every row that carries a count, printed rows and rows the
+    # engine stores a count for alike — only a blanked count drops its row,
+    # as cell withholding blanks it — so the overall row leaves the list and
+    # the eight groups that remain stand in the printed order, each naming
+    # its own count. The overall row's share count stands blanked with it,
+    # as every figure of a withheld row goes together; the share clause then
+    # reads the pooled count from the first row that still carries one. The
+    # labels are the displayed ones, so a misaligned
+    # count or label fails this whole-note match.
+    pool <- surgery_engine_fixtures$reference$mixed_quartiles
+    table <- surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table
+    rows <- as.character(table$pro_cat)
+    q1 <- rep(NA_real_, nrow(table))
+    q1[rows %in% c("overall", "abdominal_surgery",
+                    "inguinal_umbilical_hernia_repair")] <- 0
+    table$q1_operations_ref <- q1
+    table$q2_operations_ref <- q1
+    table$q3_operations_ref <- q1
+    counts <- rep(1L, nrow(table))
+    counts[rows == "overall"] <- NA
+    counts[rows == "abdominal_surgery"] <- 4L
+    counts[rows == "inguinal_umbilical_hernia_repair"] <- 2L
+    table$quartile_departments_operations_ref <- counts
+    table$quartile_departments_share_ref[rows == "overall"] <- NA
+    case <- render_partner_case("all", table,
+                                contributors = ref_benchmark_contributors_entry(pool))
+    source <- paste(unlist(case$tbl$`_source_notes`), collapse = "\n")
+    expect_identical(source, paste0(
+      "Pooled: 7 departments, 42 patients. Quartiles: 7 departments, ",
+      "those with at least 5 patients and a surgical procedure in the period; ",
+      "for the operations per patient operated on, for each row, the ",
+      "departments with at least 5 patients operated on in the group: ",
+      "Neurosurgery 1, Cardiac and great-vessel surgery 1, ",
+      "Non-cardiac thoracic surgery 1, Abdominal surgery 4, Abdominal wall ",
+      "surgery 1, Inguinal and umbilical hernia repair 2, Head, neck, and ",
+      "upper airway surgery 1, Skin, soft tissue, perineal, and urogenital ",
+      "surgery 1."))
+  })
+
 test_that("the Partner surgery table renders the department-only join without
            any reference block or outlier note", {
   case <- render_partner_case("all",
@@ -258,6 +368,8 @@ test_that("the Partner surgery table renders the department-only join without
   expect_equal(unname(body_cells(tbl, header_en$pooled, nth = 2L)[1]), "1.5")
   expect_length(case$outlier_texts, 0L)
   expect_identical(case$check, FALSE)
+  # No reference block, and no contributors entry in the benchmark: no note.
+  expect_length(tbl$`_source_notes`, 0L)
 })
 
 test_that("the Partner surgery table prints its no-data note for a stored
@@ -269,6 +381,7 @@ test_that("the Partner surgery table prints its no-data note for a stored
   })
   install_render_setup("Partner-Report", "all")
   assign("benchmark_data", list(), envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -301,6 +414,7 @@ test_that("the Partner surgery table names the older release for a stored
   install_render_setup("Partner-Report", "all")
   assign("benchmark_data", list(surgery_rate_table = old_shape),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -331,6 +445,7 @@ test_that("the Partner surgery table names the older release for a stored
   install_render_setup("Partner-Report", "all")
   assign("benchmark_data", list(surgery_rate_table = released_shape),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -376,6 +491,7 @@ test_that("the Partner surgery table prints its no-data note for a dataset
   install_render_setup("Partner-Report", "all")
   assign("benchmark_data", list(surgery_rate_table = no_operations),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -413,6 +529,7 @@ test_that("the Partner surgery table names the older release for a stored
   source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
   assign("benchmark_data", list(surgery_rate_table = no_flags),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -444,6 +561,7 @@ test_that("the Partner surgery table names the older release for a stored
   source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
   assign("benchmark_data", list(surgery_rate_table = no_pooled_ops),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -476,6 +594,7 @@ test_that("the Partner surgery table names the older release for a stored
   source(report_path("Partner-Report", "metric-states.R"), local = FALSE)
   assign("benchmark_data", list(surgery_rate_table = operations_only),
          envir = globalenv())
+  setup_definition("Partner-Report", "surgery_table_state")
   tbl <- NULL
   printed <- capture.output(
     tbl <- build_table_chunk("Partner-Report", "tbl-surgical-procedure-rates"))
@@ -567,6 +686,56 @@ test_that("the share outlier notes join their groups with the string layer's
     fixed = TRUE)
   expect_false(any(grepl("Operations per patient", case$outlier_texts,
                          fixed = TRUE)))
+})
+
+test_that("a group without reference quartiles is set against the pooled figure
+           of its measure", {
+  # Both measures stand far from the reference's pooled figure, above it in
+  # abdominal wall surgery and below it in hernia repair, with intervals apart
+  # and no quartile to compare with. No other group has a figure.
+  table <- surgery_engine_fixtures$benchmark$with_share_outliers$surgery_rate_table
+  row <- function(group) which(table$pro_cat == group)
+  for (measure in c("share", "operations")) {
+    set <- function(rows, column, side, value) {
+      name <- paste(column, measure, side, sep = "_")
+      table[[name]][rows] <<- value
+    }
+    set(TRUE, "pooled", "own", NA_real_)
+    for (quartile in c("q1", "q2", "q3")) set(TRUE, quartile, "ref", NA_real_)
+    for (flag in c("no_interval", "df_low", "sparse_data")) set(TRUE, flag, "ref", FALSE)
+    set(TRUE, "pooled", "ref", 5)
+    set(TRUE, "ci_lower", "ref", 4)
+    set(TRUE, "ci_upper", "ref", 6)
+    above <- row("abdominal_wall_surgery")
+    set(above, "pooled", "own", 60)
+    set(above, "ci_lower", "own", 40)
+    set(above, "ci_upper", "own", 80)
+    below <- row("inguinal_umbilical_hernia_repair")
+    set(below, "pooled", "own", 0.4)
+    set(below, "ci_lower", "own", 0.1)
+    set(below, "ci_upper", "own", 1)
+  }
+  expect_identical(render_partner_case("all", table)$outlier_texts, c(
+    paste("The share of patients operated on is more than ten times the pooled",
+          "share of the reference population in Abdominal wall surgery, where the",
+          "reference gives no quartiles. This may reflect a higher-acuity case mix",
+          "or a surgical referral centre profile."),
+    paste("The share of patients operated on is below a tenth of the pooled share",
+          "of the reference population in Inguinal and umbilical hernia repair,",
+          "where the reference gives no quartiles. This may reflect patients",
+          "transferred elsewhere for surgery."),
+    paste("Operations per patient operated on are more than ten times the pooled",
+          "number of the reference population in Abdominal wall surgery, where the",
+          "reference gives no quartiles. This may reflect complex cases or staged",
+          "and repeated procedures."),
+    paste("Operations per patient operated on are below a tenth of the pooled",
+          "number of the reference population in Inguinal and umbilical hernia",
+          "repair, where the reference gives no quartiles. This may reflect fewer",
+          "staged or repeated procedures.")))
+  # A pooled figure that the engine flags carries no verdict.
+  table$df_low_share_ref[] <- TRUE
+  table$no_interval_operations_ref[] <- TRUE
+  expect_length(render_partner_case("all", table)$outlier_texts, 0L)
 })
 
 test_that("the operations outlier notes carry their own departing groups and

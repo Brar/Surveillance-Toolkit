@@ -1,0 +1,51 @@
+# NeoIPC Surveillance — What Every Report Needs to Write a Date and Its Header
+#
+# Beside common.yaml, layer 2 in the string resource cascade, and used by all
+# reports as common.yaml is. These strings stand in a file of their own
+# because po4a writes a language's file only once enough of its strings are
+# translated: beside the hundreds of strings of common.yaml, a report whose own
+# texts are complete in a language would go on printing English dates in them.
+#
+# A date takes its order from one string and its month from another, so po4a
+# writes this file only where a language has every string of it (--keep 100 in
+# po/reports.po4a.cfg): a list that lacks a month would print dates in two
+# languages. Keep the file as small as that asks; other shared strings go in
+# common.yaml.
+#
+# Translated via po4a (po/reports.po4a.cfg) and Weblate.
+# Do not edit generated files (common-basics.<lang>.yaml) — edit .po files
+# instead.
+#
+# Language: en
+
+# Translators: the form of a printed date; {day} is the day of the month
+# without a leading zero, {month} the month's name from the months block,
+# {year} the four-digit year. English reads "2 December 2026"; your
+# language sets its own order of the three parts.
+date_format: "{day} {month} {year}"
+header:
+  department: Department
+headerList:
+  created: Created
+# Translators: the month's name, standing in place of the month number in
+# every printed date; the name enters the date at the position the
+# date_format string gives it.
+months:
+  january: January
+  february: February
+  march: March
+  april: April
+  may: May
+  june: June
+  july: July
+  august: August
+  september: September
+  october: October
+  november: November
+  december: December
+# Translators:
+# The label of an entry in a report's header or overview list, such as "Created" or "Number of patient
+# records", followed by the value on the next line. `{term}` is replaced by the entry's name. Keep it
+# as written, with the punctuation your language puts after a label: French, for example, writes a
+# no-break space before the colon.
+term_label: "{term}:"

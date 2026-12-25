@@ -51,14 +51,14 @@ ref_layer_present <- function(plot) {
 
 join_state_cases <- list(
   list(file = "_fig-bw.qmd", label = "fig-bw", figure = "fig-bw",
-       slot = "birth_weight_figure", gate = "has_bw",
+       slot = "birth_weight_figure",
        verdict = "birth_weight_figure_ref_withheld",
        state = "birth_weight_figure_ref_state",
        note = "bw_reference_note", step_n = 50L,
        unit_key = "gramm_abbreviation",
        absent_string = "figure_reference_absent_birth_weight"),
   list(file = "_fig-ga.qmd", label = "fig-ga", figure = "fig-ga",
-       slot = "gestational_age_figure", gate = "has_ga",
+       slot = "gestational_age_figure",
        verdict = "gestational_age_figure_ref_withheld",
        state = "gestational_age_figure_ref_state",
        note = "ga_reference_note", step_n = 7L,
@@ -80,9 +80,22 @@ test_that("an absent or refused reference case-mix figure prints its department'
     suppressMessages(library(ggplot2))
     suppressMessages(library(dplyr))
     install_render_setup("Partner-Report", "none")
+    install_case_mix_figure_definitions()
     pal <<- c("#E0D3DE", "#0083C1", "#1F271B")
     base <- withheld_base()
+    # The figures below draw, and the stored base's five own records do not
+    # reach the floor the drawn pieces ask.
+    base$benchmark <- withheld_benchmark_figures_at(base$benchmark)
     for (case in join_state_cases) {
+      if (case$figure == "fig-bw") {
+        own_alt <- list(q1 = gram_label(800), q2 = gram_label(1000),
+                        q3 = gram_label(1200), mean = gram_label(1000),
+                        from = gram_label(500), to = gram_label(1500))
+      } else {
+        own_alt <- list(q1 = week_label(34), q2 = week_label(36),
+                        q3 = week_label(38), mean = week_label(36),
+                        from = week_label(30), to = week_label(43))
+      }
       for (state in c("absent", "refused")) {
         benchmark_data <<- join_state_benchmark(base, case$slot, state)
         setup_definition("Partner-Report", case$verdict)
@@ -101,9 +114,17 @@ test_that("an absent or refused reference case-mix figure prints its department'
                      info = paste(case$figure, state))
         expect_false(check_figure_interpretation,
                      info = paste(case$figure, state))
-        expect_identical(figure_option(case$file, "fig-alt"),
-                         sR$`fig-alt`[[case$figure]]$`no-bnch`,
-                         info = paste(case$figure, state))
+        expect_identical(
+          figure_option(case$file, "fig-alt"),
+          paste(
+            sR$`fig-alt`[[case$figure]]$`no-bnch`,
+            interp_alt("count-department", count = format_integer(10L)),
+            interp_alt("values-department", q1 = own_alt$q1,
+                       q2 = own_alt$q2, q3 = own_alt$q3,
+                       mean = own_alt$mean),
+            interp_alt("curve-department", from = own_alt$from,
+                       to = own_alt$to)),
+          info = paste(case$figure, state))
         expect_match(
           figure_option(case$file, "fig-cap"),
           interpolate_translation(sR$`fig-cap`$panels$`no-bnch`,
@@ -111,7 +132,7 @@ test_that("an absent or refused reference case-mix figure prints its department'
                                                  sR$unit_separator,
                                                  sR[[case$unit_key]])),
           fixed = TRUE, info = paste(case$figure, state))
-        sentence <- run_figure_sentence(case$file, case$gate, case$note, TRUE)
+        sentence <- run_figure_sentence(case$file, case$note, TRUE)
         expected <- if (state == "absent") {
           paste0(sR[[case$absent_string]], ".")
         } else {
@@ -135,7 +156,7 @@ test_that("an absent or refused reference case-mix figure prints its department'
       expect_true(check_figure_interpretation,
                   info = paste(case$figure, "shown"))
       expect_equal(
-        run_figure_sentence(case$file, case$gate, case$note, TRUE), "",
+        run_figure_sentence(case$file, case$note, TRUE), "",
         info = paste(case$figure, "shown"))
     }
   })())
@@ -161,14 +182,12 @@ test_that("the two join readings name their own reason under the figure", {
       setup_definition("Partner-Report", case$verdict)
       setup_definition("Partner-Report", case$state)
       setup_definition("Partner-Report", case$note)
-      absent_sentence <- run_figure_sentence(case$file, case$gate,
-                                             case$note, TRUE)
+      absent_sentence <- run_figure_sentence(case$file, case$note, TRUE)
       benchmark_data <<- join_state_benchmark(base, case$slot, "refused")
       setup_definition("Partner-Report", case$verdict)
       setup_definition("Partner-Report", case$state)
       setup_definition("Partner-Report", case$note)
-      refused_sentence <- run_figure_sentence(case$file, case$gate,
-                                              case$note, TRUE)
+      refused_sentence <- run_figure_sentence(case$file, case$note, TRUE)
       expect_match(absent_sentence, paste0(sR[[case$absent_string]], "."),
                    fixed = TRUE, info = case$figure)
       expect_match(refused_sentence,

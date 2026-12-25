@@ -163,6 +163,7 @@ Describe 'Report interpolation hygiene' {
         $sources = @(
             Join-Path $repoRoot 'glossary.yaml'
             Join-Path $reportsDir 'common.yaml'
+            Join-Path $reportsDir 'common-basics.yaml'
             Get-ChildItem -LiteralPath $reportsDir -Recurse -File -Filter '_sR.yaml' |
                 Where-Object { $_.Directory.Name -eq 'content' } |
                 ForEach-Object FullName
@@ -425,6 +426,8 @@ declared <- list(
                              "_departments_one_quartile_departments_one",
                              "_patients_one_quartile_departments_one",
                              "_departments_one_patients_one_quartile_departments_one"), 3))),
+  "common/helpers.R in contributors_measure_clauses(): sR$contributors[[m$rule]]" = list(
+    templates = "contributors$inclusionSurgeryShare"),
   "common/helpers.R in contributors_per_row_statement(): contributors_clause_row_key(sR, entry)" = list(
     templates = paste0("contributors$clauseRow", c(
       "", "_departments_one", "_patients_one", "_departments_one_patients_one"))),

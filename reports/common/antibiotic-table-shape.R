@@ -150,12 +150,11 @@ risk_density_not_classified <- "nc"
 
 # The outlier callout text for one antibiotic metric. `states` is the metric's
 # state map from `classify_metrics()`, keyed by the folded row identity;
-# `group_rows` are the ATC5-group rows of the same table; `q1_column` names that
-# metric's first quartile within `group_rows` — `q1_share_ref` for the share.
+# `group_rows` are the ATC5-group rows of the same table. `framings` holds the
+# text above the list of each of `outlier_directions`, by the direction's name.
 # Returns one framing + bullets string per direction the groups fall outside the
 # reference, or `character(0)` when no group is an outlier.
-antibiotic_outlier_sections <- function(states, group_rows, framing_above, framing_below,
-                                        q1_column = "q1_ref") {
+antibiotic_outlier_sections <- function(states, group_rows, framings) {
   if (is.null(states) || !has_outliers(states)) return(character(0))
   # `classify_metrics()` keys its state map by `ia_fold_identifier(row_id)`,
   # which folds to lower case; match the group rows on the same fold. The group
@@ -176,24 +175,10 @@ antibiotic_outlier_sections <- function(states, group_rows, framing_above, frami
   keep <- state_id %in% group_id
   sub_states <- states[keep]
   names(sub_states) <- state_id[keep]
-  if (!has_outliers(sub_states)) return(character(0))
-  above <- names(sub_states[sub_states == "above_q3"])
-  # `classify_metrics()` names a zero own value `zero` before comparing it with
-  # the quartiles. A metric used by fewer than three quarters of the departments
-  # stands at a first quartile of 0, and such a row equals that quartile — it is
-  # below it only where the quartile stands above 0.
-  below <- names(sub_states[sub_states == "below_q1"])
-  q1_by_id <- stats::setNames(as.numeric(group_rows[[q1_column]]), group_id)
-  zero_ids <- names(sub_states[sub_states == "zero"])
-  below <- c(below, zero_ids[!is.na(q1_by_id[zero_ids]) & q1_by_id[zero_ids] > 0])
-  sections <- character(0)
-  if (length(above) > 0) {
-    sections <- c(sections, paste(framing_above,
-      paste("-", unname(name_lookup[above]), collapse = "\n"), sep = "\n\n"))
-  }
-  if (length(below) > 0) {
-    sections <- c(sections, paste(framing_below,
-      paste("-", unname(name_lookup[below]), collapse = "\n"), sep = "\n\n"))
-  }
-  sections
+  listed <- get_outliers(sub_states)
+  listed <- listed[lengths(listed) > 0L]
+  unlist(lapply(names(listed), function(direction)
+    paste(framings[[direction]],
+          paste("-", unname(name_lookup[listed[[direction]]]), collapse = "\n"),
+          sep = "\n\n"))) %||% character(0)
 }

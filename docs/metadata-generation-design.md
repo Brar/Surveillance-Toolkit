@@ -316,8 +316,9 @@ code-less by decision — see the workspace `docs/dhis2-code-on-first-class-type
 it, so the generator and the translation-key index cannot drift: `Get-NeoIPCGeneratedCode` maps a
 data-element-scheme semantic key (`NEOIPC_BSI_PATHOGEN_1_SET_3GCR`) to the code by applying the NeoIPC
 rule/variable vocabulary, and `Get-NeoIPCGeneratedObjectCode` derives that key from a plan descriptor +
-family. Because `code` outranks the UID in the msgctxt (`Get-NeoIPCMetadataTranslationKey`), **an object's
-code and its gettext msgctxt are the same string** by construction.
+family. The index calls the same function, so **a generated rule's code is the first segment of the gettext
+msgctxt of its actions**, whose messages are translated, by construction. The rules and variables themselves
+are not translated and have no msgctxt.
 
 The vocabulary — data elements keep their deployed tokens, while rule/variable/config codes lead with the
 target vocabulary (the two converge when the planned name/data-element migration lands):

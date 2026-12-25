@@ -16,42 +16,20 @@ include_localised("_methods-surgical-procedures.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-surgical-procedure-rates
+#| eval: !expr 'params$includeSurgicalProcedureRateTable'
 #| tbl-cap: !expr 'sR$`tbl-surgical-procedure-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
-# The table stands in a slot of its own of the calculated datasets, in the
-# two-measure shape of the shared engine; the report release that reads it pins
-# the neoipcr release that computes it. A dataset without the slot, or holding
-# the single-rate table an older engine stored under it, offers nothing this
-# reading can print, and the table prints its no-data note then. The slot is
-# read directly: the engine's getter hands a stored reference dataset's own
-# table back unchanged, and the only shape this reading prints is the one the
-# slot itself holds.
-# NEOIPC-PERMANENT(dataset-format): never let this read fail on such a dataset.
-# A stored reference dataset outlives every release, and this report renders
-# one saved before the two-measure table existed no matter how far
-# compatibility moves on.
-# The check names every column whose absence would abort this reading — the
-# renames, the pulled department count, and the one drop the reading cannot
-# skip — so a slot holding any other shape, a two-measure table of the
-# department edition without the quartiles or one of an older engine release
-# without the sparse-data flags, prints the note instead of aborting.
-.surgery_two_measure <- function(x) {
-  !is.null(x) && all(c(
-    "pro_cat", "n_patients_operated", "n_operations",
-    "pooled_share", "q1_share", "q2_share", "q3_share",
-    "q1_ci_lower_share", "q1_ci_upper_share",
-    "q2_ci_lower_share", "q2_ci_upper_share",
-    "q3_ci_lower_share", "q3_ci_upper_share",
-    "pooled_operations", "q1_operations", "q2_operations", "q3_operations",
-    "sparse_data_share", "sparse_data_operations",
-    "quartile_departments_share") %in% names(x))
-}
+# Whether the stored slot holds a table this chunk can print is read once in
+# the report's `_setup.qmd` (`surgery_table_printed`); the section's opening
+# sentence reads the derived `surgery_prose_names_table`, that state and the
+# table's own switch together, and names this table by a cross-reference only
+# where it stands.
 sr_data <- reference_data$surgery_rate_table
-if (!.surgery_two_measure(sr_data)) sr_data <- NULL
 
-if (is.null(sr_data)) {
+if (!surgery_table_printed) {
   no_data_table(sR$`tbl-surgical-procedure-rates`$no_data)
 } else {
   # Each measure keeps its own short columns: the share's pooled and quartiles,
@@ -71,6 +49,20 @@ if (is.null(sr_data)) {
     dplyr::arrange(.data$pro_cat) |>
     dplyr::pull("quartile_departments_share")
   n_quartile_departments <- n_quartile_departments[!is.na(n_quartile_departments)][1]
+  # The departments behind the operations quartiles, one count per row. Unlike
+  # the share's, this count differs by group: a department enters the operations
+  # quartiles on the patients it operated on within a group, so each row names
+  # its own count. The engine co-writes this count with the operations measure,
+  # never one without the other (neoipcr pull request 74, squash dce4e0b), and
+  # the `surgery_table_printed` gate in `_setup.qmd` already requires the operations
+  # quartiles: where the table carries the measure it carries the count, so the
+  # count's column needs no separate check. Cell withholding can blank a row's
+  # count with that row, and that row then names no count and stands out of the
+  # clause's list. Read in the `pro_cat` order the table prints, so the counts
+  # stay aligned with the rows' displayed labels.
+  n_quartile_departments_operations <- sr_data |>
+    dplyr::arrange(.data$pro_cat) |>
+    dplyr::pull("quartile_departments_operations")
 
   tbl_data <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
@@ -271,17 +263,38 @@ if (is.null(sr_data)) {
       footnote = sR$`tbl-surgical-procedure-rates`$procedure_counting_footnote,
       locations = NULL, placement = "right")
 
-  # The engine leaves a row that meets no display test with em-dashed
-  # quartiles; the source note explains shown quartiles over the departments
-  # behind them, so it stands only where some row shows its quartiles of
-  # either measure and cell withholding has not blanked the department count
-  # everywhere.
-  if (!is.na(n_quartile_departments) &&
-      (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations)))) {
-    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = interpolate_translation(
-      sR$`tbl-surgical-procedure-rates`$contributors_footnote,
-      departments = n_quartile_departments))
-  }
+  # The contributors' statement for the two measures, read from the whole
+  # reference dataset. The note always states the pooled figures the entry
+  # carries for the table, so it stands over any table with rows and its entry;
+  # an empty table prints no figures, and a contributors statement describes
+  # the figures the table it stands under shows, so none stands there. The two
+  # gates that decide a measure's Quartiles clause below still key on the
+  # displayed first-quartile cells, not the stored department counts, because a
+  # stored count above 0 does not mean a quartile shows: the engine stores a
+  # measure's entering-department count on every row even where that measure
+  # prints no first quartile, so the count can stand above 0 on rows that print
+  # no quartile of it. Only a shown first-quartile cell earns a clause. Two
+  # cases leave a clause out, while the note stands on its pooled sentence:
+  # condition 1, a measure whose quartiles show nowhere contributes no clause;
+  # condition 2, cell withholding can blank the department count in every row
+  # while quartiles still show on some, and a clause that could name no
+  # department behind a quartile is none.
+  share_shown <- any(!is.na(tbl_data$q1))
+  operations_shown <- any(!is.na(tbl_data$q1_operations))
+  quartile_departments_share <-
+    if (share_shown) n_quartile_departments else NA_real_
+  contrib <- contributors_note(
+    reference_data, "surgery_rate_table", sR,
+    measures = list(
+      list(rule = "inclusionSurgeryShare",
+           counts = quartile_departments_share),
+      list(measure = sR$contributors$measureSurgeryOperations, rule = "count",
+           units = sR$contributors$unitsPatientsOperatedInGroup,
+           labels = tbl_data$pro_cat,
+           counts = if (operations_shown)
+             n_quartile_departments_operations else rep(NA_real_, nrow(tbl_data)))))
+  if (length(contrib) && nrow(tbl_data) > 0)
+    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = contrib)
 
   # The sparse-data note under a flagged measure's pooled figure. The
   # operations flag tests events and takes the shared event note, bare

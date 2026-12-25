@@ -836,7 +836,7 @@ ab_utilization_fixture <- function() {
     ci_df_share = c(2.5, 2.4, NA_real_),
     no_interval_share = c(FALSE, FALSE, TRUE),
     sparse_data_share = c(FALSE, TRUE, TRUE),
-    df_low_share = rep(FALSE, 3),
+    df_low_share = c(TRUE, FALSE, FALSE),
     few_patients_share = rep(FALSE, 3),
     n_contributing_patients_share = c(10L, 9L, 1L),
     q1_share = c(30.0, 29.5, 40.0),
@@ -870,6 +870,79 @@ test_that("the antibiotic-utilization table merges the stored intervals", {
   expect_equal(body_cells(tbl, header_en$pooled)[[3]], "0.2")
   text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   expect_match(text, "cannot be estimated", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The share's own flags choose its own notes, on its own cells: the row with
+# an interval but a sparse denominator takes the share form of the sparse-data
+# note on the share's count, naming the patients given any antibiotic as the
+# denominator it counts; the row without an interval stands under the share's
+# figure with the no-interval note, and the degrees-of-freedom flag stands on
+# the first row's figure.
+test_that("the antibiotic-utilization table notes the share's stored flags", {
+  local_requireNamespace_neoipcr()
+  tbl <- render_case("Reference-Report", "all", "reference_data", structure(
+    list(antibiotic_utilization_table = ab_utilization_fixture()),
+    class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+    "tbl-antibiotic-utilization")
+  expect_equal(
+    cell_footnotes(tbl, "share_count")[["2"]],
+    "The equivalent of fewer than 16 independent patients given any antibiotic in the denominator; the share is uncertain, as its confidence interval shows.")
+  expect_equal(
+    cell_footnotes(tbl, "share_pooled")[["3"]],
+    "Its uncertainty cannot be estimated from the data, so it has no confidence interval.")
+  expect_match(cell_footnotes(tbl, "share_pooled")[["1"]],
+               "fewer than 8 degrees of freedom", fixed = TRUE)
+  # The no-interval row's sparse flag stands excluded: no sparse note reaches
+  # the share's count there.
+  expect_false("3" %in% names(cell_footnotes(tbl, "share_count")))
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# A dataset stored before the share flags chose the note from the raw count
+# of patients given any antibiotic — the denominator the note names, as the
+# engine flags on it too (neoipcr's `.figure_flags()` on the share's
+# effective denominator) — never from the smaller receiving count: a row with
+# few receivers among many patients given any antibiotic stands without a
+# note, and only a row whose denominator is sparse takes one.
+test_that("the antibiotic-utilization share falls back to the raw denominator without stored flags", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the dataset's rendering
+  # from before the share flags; see the marker at the head of
+  # reports/common/interval-flags.R.
+  local_requireNamespace_neoipcr()
+  t <- dplyr::select(ab_utilization_fixture(), -dplyr::any_of(c(
+    "sparse_data_share", "no_interval_share", "df_low_share",
+    "few_patients_share")))
+  t$n_receiving[2] <- 4L
+  t$pooled_share[2] <- 1.38
+  t$n_receiving[3] <- 9L
+  t$n_any_antibiotic[3] <- 9L
+  t$pooled_share[3] <- 100
+  tbl <- render_case("Reference-Report", "all", "reference_data", structure(
+    list(antibiotic_utilization_table = t),
+    class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+    "tbl-antibiotic-utilization")
+  expect_false("2" %in% names(cell_footnotes(tbl, "share_count")))
+  expect_equal(
+    cell_footnotes(tbl, "share_count")[["3"]],
+    "The equivalent of fewer than 16 independent patients given any antibiotic in the denominator; the share is uncertain, as its confidence interval shows.")
+})
+
+test_that("the antibiotic-utilization table gives the share short notes when no interval prints", {
+  local_requireNamespace_neoipcr()
+  tbl <- render_case("Reference-Report", "none", "reference_data", structure(
+    list(antibiotic_utilization_table = ab_utilization_fixture()),
+    class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+    "tbl-antibiotic-utilization")
+  expect_equal(
+    cell_footnotes(tbl, "share_count")[["2"]],
+    "The equivalent of fewer than 16 independent patients given any antibiotic in the denominator; the share is uncertain.")
+  expect_equal(
+    cell_footnotes(tbl, "share_pooled")[["3"]],
+    "Its uncertainty cannot be estimated from the data.")
+  text <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
+  expect_no_match(text, "degrees of freedom", fixed = TRUE)
+  expect_no_match(text, "as its confidence interval shows", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 

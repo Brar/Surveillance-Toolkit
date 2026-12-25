@@ -43,8 +43,8 @@ InModuleScope 'NeoIPC-Tools' {
         function New-LanguagePoText {
             param(
                 [Parameter(Mandatory)][string]$Locale,
-                # msgctxt -> msgstr, or msgctxt -> @{ Msgid; Msgstr; Fuzzy } when the entry needs a source string
-                # distinct from its translation, or the needs-editing flag.
+                # msgctxt -> @{ Msgid; Msgstr; Fuzzy }, Fuzzy being the needs-editing flag. Msgid is the object's English,
+                # without which the injection takes the entry for the translation of another text.
                 [Parameter(Mandatory)][hashtable]$Translation
             )
             $sb = [System.Text.StringBuilder]::new()
@@ -55,13 +55,9 @@ InModuleScope 'NeoIPC-Tools' {
                 "`"MIME-Version: 1.0\n`"`n`"Content-Type: text/plain; charset=UTF-8\n`"`n")
             foreach ($ctx in $Translation.Keys) {
                 $v = $Translation[$ctx]
-                $isMap = $v -is [System.Collections.IDictionary]
-                $msgstr = if ($isMap) { [string]$v.Msgstr } else { [string]$v }
-                # Default the source to the msgctxt's trailing token, so a caller that only cares about the
-                # translation still produces a well-formed entry; supply Msgid to control it.
-                $msgid = if ($isMap -and $v.Contains('Msgid')) { [string]$v.Msgid } else { ($ctx -split '/')[-1] }
-                if ($isMap -and $v.Fuzzy) { [void]$sb.Append("`n#, fuzzy`n") } else { [void]$sb.Append("`n") }
-                [void]$sb.Append("msgctxt `"$ctx`"`nmsgid `"$msgid`"`nmsgstr `"$msgstr`"`n")
+                if ($v -isnot [System.Collections.IDictionary] -or -not $v.Msgid) { throw "The entry '$ctx' names no English text (Msgid)." }
+                if ($v.Fuzzy) { [void]$sb.Append("`n#, fuzzy`n") } else { [void]$sb.Append("`n") }
+                [void]$sb.Append("msgctxt `"$ctx`"`nmsgid `"$($v.Msgid)`"`nmsgstr `"$($v.Msgstr)`"`n")
             }
             return $sb.ToString()
         }
@@ -1504,6 +1500,14 @@ InModuleScope 'NeoIPC-Tools' {
             $r.IncludedIds.Contains('deOrphan001') | Should -BeFalse
             @($r.Package['dataElements'] | ForEach-Object { $_['id'] }) | Should -Not -Contain 'deOrphan001'
             @($r.Package['dataElements'] | ForEach-Object { $_['id'] }) | Should -Contain 'deUsed00001'
+        }
+        It 'fails loud when the seed entry''s code differs from the seed code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548): the twin
+            # is a different program, so the seed is not found — a case-folded lookup would close over the wrong
+            # program's dependency tree in silence.
+            $pkg = New-ClosureFixture
+            $pkg['programs'][0]['code'] = 'neoipc_core'
+            { Get-NeoIPCMetadataClosure -Package $pkg } | Should -Throw "*Closure seed not found*"
         }
         It 'reaches program rules / indicators by the reverse-by-program edge' {
             $r = Get-Closure
@@ -3081,6 +3085,56 @@ InModuleScope 'NeoIPC-Tools' {
         It 'returns no fields for a non-translatable type' {
             (Get-NeoIPCMetadataTranslatableField -Type 'analyticsPeriodBoundaries').Count | Should -Be 0
         }
+        It 'offers a rule''s messages for translation, but not the names of rules and rule variables' {
+            # A translated variable name stops every rule that uses the variable: Capture and Tracker Capture look it
+            # up by its displayName, while the rule's expression names it in English. The content of an ASSIGN action
+            # is such a name as well.
+            $pkg = [ordered]@{
+                programRules         = @([ordered]@{ id = 'prRule00001'; code = 'NEOIPC_RULE'; name = 'Rule name'; description = 'Rule description' })
+                programRuleVariables = @([ordered]@{ id = 'pvVar000001'; code = 'NEOIPC_VAR'; name = 'Variable name' })
+                programRuleActions   = @(
+                    [ordered]@{ id = 'paAction001'; content = 'Message'; programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'prRule00001' } }
+                    [ordered]@{ id = 'paAssign001'; content = '#{Variable name}'; programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'prRule00001' } }
+                )
+            }
+            @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt }) |
+                Should -Be @('programRuleActions/paAction001/CONTENT')
+        }
+        It 'offers a user role''s name for translation, but not its description, which DHIS2 shows untranslated' {
+            $role = [ordered]@{ id = 'urReports01'; code = 'NEOIPC_REPORTS'; name = 'Reports'; description = 'Reads the reports' }
+            @(Get-NeoIPCMetadataTranslationUnit -Package ([ordered]@{ userRoles = @($role) }) | ForEach-Object { $_.Msgctxt }) |
+                Should -Be @('userRoles/NEOIPC_REPORTS/NAME')
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
+                    'userRoles/NEOIPC_REPORTS/NAME'        = @{ Msgid = 'Reports'; Msgstr = 'Berichte' }
+                    'userRoles/NEOIPC_REPORTS/DESCRIPTION' = @{ Msgid = 'Reads the reports'; Msgstr = 'Liest die Berichte' } })
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package ([ordered]@{ userRoles = @($role) }) -PoByLocale @{ de = $po }
+            @($translated['userRoles'][0]['translations'] | ForEach-Object { "$($_['property'])=$($_['value'])" }) | Should -Be @('NAME=Berichte')
+        }
+        It 'leaves a rule, a rule variable, and an assignment without a translation, whether the catalogue or the package <Source> one' -ForEach @(
+            @{ Source = 'holds' }, @{ Source = 'brings along' }
+        ) {
+            $brought = { param($property, $value) if ($Source -ceq 'brings along') { @([ordered]@{ property = $property; locale = 'de'; value = $value }) } }
+            $pkg = [ordered]@{
+                programRules         = @([ordered]@{ id = 'prRule00001'; code = 'NEOIPC_RULE'; name = 'Rule name'; translations = (& $brought 'NAME' 'Regelname') })
+                programRuleVariables = @([ordered]@{ id = 'pvVar000001'; code = 'NEOIPC_VAR'; name = 'Variable name'; translations = (& $brought 'NAME' 'Variablenname') })
+                programRuleActions   = @(
+                    [ordered]@{ id = 'paAction001'; content = 'Message'; programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'prRule00001' }; translations = (& $brought 'CONTENT' 'Alte Meldung') }
+                    [ordered]@{ id = 'paAssign001'; content = '#{Variable name}'; programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'prRule00001' }; translations = (& $brought 'CONTENT' '#{Variablenname}') }
+                )
+            }
+            $catalogue = @{ 'programRuleActions/paAction001/CONTENT' = @{ Msgid = 'Message'; Msgstr = 'Meldung' } }
+            if ($Source -ceq 'holds') {
+                $catalogue['programRules/NEOIPC_RULE/NAME'] = @{ Msgid = 'Rule name'; Msgstr = 'Regelname' }
+                $catalogue['programRuleVariables/NEOIPC_VAR/NAME'] = @{ Msgid = 'Variable name'; Msgstr = 'Variablenname' }
+                $catalogue['programRuleActions/paAssign001/CONTENT'] = @{ Msgid = '#{Variable name}'; Msgstr = '#{Variablenname}' }
+            }
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation $catalogue)
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package $pkg -PoByLocale @{ de = $po }
+            @($translated['programRuleActions'][0]['translations'] | ForEach-Object { $_['value'] }) | Should -Be @('Meldung')
+            $translated['programRuleActions'][1].Contains('translations') | Should -BeFalse
+            $translated['programRules'][0].Contains('translations') | Should -BeFalse
+            $translated['programRuleVariables'][0].Contains('translations') | Should -BeFalse
+        }
     }
 
     Describe 'Translation msgctxt key (stable, code-based)' {
@@ -3106,7 +3160,7 @@ InModuleScope 'NeoIPC-Tools' {
             Get-NeoIPCMetadataTranslationKey -Type 'organisationUnitGroups' -Object ([ordered]@{ code = 'NEO_DEPARTMENT'; name = 'Departments' }) | Should -BeExactly 'NEO_DEPARTMENT'
         }
         It 'keys a code-less object by its UID, not the name (DHIS2 names are not unique)' {
-            Get-NeoIPCMetadataTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'PRabc123XYZ'; name = 'Rule X' }) | Should -BeExactly 'PRabc123XYZ'
+            Get-NeoIPCMetadataTranslationKey -Type 'validationRules' -Object ([ordered]@{ id = 'VRabc123XYZ'; name = 'Rule X' }) | Should -BeExactly 'VRabc123XYZ'
         }
         It 'returns null when an option cannot resolve its set code (no stable identity)' {
             Get-NeoIPCMetadataTranslationKey -Type 'options' -Object ([ordered]@{ code = '1'; optionSet = [ordered]@{ id = 'OSunknown01' } }) | Should -BeNullOrEmpty
@@ -3114,17 +3168,9 @@ InModuleScope 'NeoIPC-Tools' {
     }
 
     Describe 'Generated-family translation keys (stable semantic msgctxt — change-locality)' {
-        It 'derives stable DE-code-scheme keys for every generated PRV / rule family (name- and UID-independent)' {
+        It 'derives stable DE-code-scheme keys for every generated rule family (name- and UID-independent)' {
             $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            # Resistance PRVs (primary + secondary), field-gating PRV, substance PRV (slot-padding-normalized lookup).
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 value'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_VAL'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 may be 3GCR'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_MAYBE_3GCR'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 may be carbapenem-resistant'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_MAYBE_CAR'
-            $idx.VariableKeyByName['NeoIPC HAP Secondary BSI pathogen 1 value'] | Should -BeExactly 'NEOIPC_HAP_SEC_BSI_AGENT_1_VAL'
-            $idx.VariableKeyByName['NeoIPC BSI Pathogen 1 is recognized pathogen'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_IS_NCC'
-            $idx.VariableKeyByName['NeoIPC Surveillance end Antibiotic substance 1 - current event value'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_VAL'
-            $idx.VariableKeyByName['NeoIPC Surveillance end Antibiotic substance 1 days - current event value'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_DAYS_VAL'
-            # Rules: the resistance triple, the field-gating kinds, the substance cluster — keyed by their AUTHORED CODE
+            # The resistance triple, the field-gating kinds, the substance cluster — keyed by their AUTHORED CODE
             # (PATHOGEN->AGENT, SURVEILLANCE_END->SURV_END, WHEN_*->IF_*, RECOGNIZED->NCC, DAYS_VALIDATE->DAYS_VR).
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - set 3GCR'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - not VRE'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_NOT_VRE'
@@ -3132,12 +3178,6 @@ InModuleScope 'NeoIPC-Tools' {
             $idx.RuleKeyByName['NeoIPC BSI Pathogen 1 - set recognized pathogen'] | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_NCC'
             $idx.RuleKeyByName['NeoIPC Surveillance end Antibiotic substance 1 - hide'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_01_HIDE'
             $idx.RuleKeyByName['NeoIPC Surveillance end Antibiotic substance days - validate'] | Should -BeExactly 'NEOIPC_SURV_END_AB_SUBST_DAYS_VR'
-        }
-        It 'resolves a generated rule / variable to its semantic key and a hand-authored code-less object to null' {
-            $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'rl1'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleVariables' -Object ([ordered]@{ id = 'pv1'; name = 'NeoIPC BSI Pathogen 1 value' }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_VAL'
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'rlx'; name = 'NeoIPC BSI infection present' }) -Index $idx | Should -BeNullOrEmpty
         }
         It 'keys a generated action by owning-rule key + action type (+ target DE code), unique across a multi-action rule' {
             $pkg = [ordered]@{
@@ -3150,35 +3190,42 @@ InModuleScope 'NeoIPC-Tools' {
                 )
             }
             $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package (ConvertFrom-NeoIPCMetadataJsonText -Json ($pkg | ConvertTo-Json -Depth 40))
-            # ASSIGN with no DE target -> <ruleKey>/ASSIGN
-            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'ASSIGN'; programRule = [ordered]@{ id = 'rlSet1' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR/ASSIGN'
+            # SHOWERROR with no DE target -> <ruleKey>/SHOWERROR
+            Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'SHOWERROR'; programRule = [ordered]@{ id = 'rlSet1' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWERROR'
             # HIDEFIELD with a DE target -> <ruleKey>/HIDEFIELD/<deCode>
             Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'HIDEFIELD'; programRule = [ordered]@{ id = 'rlWE1' }; dataElement = [ordered]@{ id = 'deNam2' } }) -Index $idx | Should -BeExactly 'NEOIPC_BSI_AGENT_1_IF_EMPTY/HIDEFIELD/NEOIPC_BSI_PATHOGEN_2_NAME'
             # an action on a non-generated rule -> null (it keeps its UID key)
             Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRuleActions' -Object ([ordered]@{ programRuleActionType = 'HIDEFIELD'; programRule = [ordered]@{ id = 'rlUnknown' } }) -Index $idx | Should -BeNullOrEmpty
         }
-        It 'extract: a generated code-less object keys by the semantic key; a hand-authored one keeps its UID' {
-            $pkg = [ordered]@{
-                programRuleVariables = @(
-                    [ordered]@{ id = 'pvGen00001'; name = 'NeoIPC BSI Pathogen 1 may be MRSA' }    # generated
-                    [ordered]@{ id = 'pvHand0001'; name = 'NeoIPC custom hand-authored variable' }  # hand-authored
-                )
+        It 'extract: the message of a generated rule keys by the semantic key, whatever the UIDs; that of a hand-authored rule keeps its UID' {
+            foreach ($uid in 'realUID0001', 'mintedXYZ99') {
+                $pkg = [ordered]@{
+                    programRules       = @(
+                        [ordered]@{ id = $uid; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }            # generated
+                        [ordered]@{ id = 'rlHand00001'; name = 'NeoIPC BSI infection present' }       # hand-authored
+                    )
+                    programRuleActions = @(
+                        [ordered]@{ id = "a$uid"; content = 'Generated'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = $uid } }
+                        [ordered]@{ id = 'paHand00001'; content = 'Authored'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = 'rlHand00001' } }
+                    )
+                }
+                @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt }) | Should -Be @(
+                    'programRuleActions/NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWWARNING/CONTENT', 'programRuleActions/paHand00001/CONTENT')
             }
-            $msgctxts = @(Get-NeoIPCMetadataTranslationUnit -Package $pkg | ForEach-Object { $_.Msgctxt })
-            $msgctxts | Should -Contain 'programRuleVariables/NEOIPC_BSI_AGENT_1_MAYBE_MRSA/NAME'
-            $msgctxts | Should -Contain 'programRuleVariables/pvHand0001/NAME'
         }
-        It 'the generated key is independent of the object UID (no churn when a deployed UID is reused vs minted)' {
-            $idx = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{})
-            $a = Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'realUID0001'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx
-            $b = Get-NeoIPCMetadataGeneratedTranslationKey -Type 'programRules' -Object ([ordered]@{ id = 'mintedXYZ99'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' }) -Index $idx
-            $a | Should -BeExactly $b
-            $a | Should -BeExactly 'NEOIPC_BSI_AGENT_1_SET_3GCR'
+        It 'inject: the message of a generated rule finds its translation by the semantic key' {
+            $pkg = [ordered]@{
+                programRules       = @([ordered]@{ id = 'realUID0001'; name = 'NeoIPC BSI Pathogen 1 - set 3GCR' })
+                programRuleActions = @([ordered]@{ id = 'paGen000001'; content = 'Generated'; programRuleActionType = 'SHOWWARNING'; programRule = [ordered]@{ id = 'realUID0001' } })
+            }
+            $po = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
+                    'programRuleActions/NEOIPC_BSI_AGENT_1_SET_3GCR/SHOWWARNING/CONTENT' = @{ Msgid = 'Generated'; Msgstr = 'Erzeugt' } })
+            $translated = Add-NeoIPCMetadataTranslationToPackage -Package $pkg -PoByLocale @{ de = $po }
+            $translated['programRuleActions'][0]['translations'][0]['value'] | Should -BeExactly 'Erzeugt'
         }
         It 'adding a slot is additive: every key from a smaller slot count survives unchanged (bounded diff)' {
             $idx3 = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{}) -PathogenCount 3 -SubstanceCount 9
             $idx4 = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package ([ordered]@{}) -PathogenCount 4 -SubstanceCount 9
-            foreach ($n in $idx3.VariableKeyByName.Keys) { $idx4.VariableKeyByName[$n] | Should -BeExactly $idx3.VariableKeyByName[$n] }
             foreach ($n in $idx3.RuleKeyByName.Keys) { $idx4.RuleKeyByName[$n] | Should -BeExactly $idx3.RuleKeyByName[$n] }
             $idx4.RuleKeyByName.Count | Should -BeGreaterThan $idx3.RuleKeyByName.Count   # slot 4 only ADDS entries
         }
@@ -3219,11 +3266,11 @@ InModuleScope 'NeoIPC-Tools' {
                 # Weblate-shaped per-locale PO -> parse -> inject into a translations-stripped copy. Returns the package.
                 $po = @{
                     de = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
-                            'options/NEOIPC_ASA_SCORE/1/NAME'             = 'ASA I (de)'
-                            'organisationUnitGroups/NEO_DEPARTMENT/NAME'  = 'Abteilungen'
+                            'options/NEOIPC_ASA_SCORE/1/NAME'            = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' }
+                            'organisationUnitGroups/NEO_DEPARTMENT/NAME' = @{ Msgid = 'Departments'; Msgstr = 'Abteilungen' }
                         })
                     es = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'es' -Translation @{
-                            'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (es)'
+                            'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (es)' }
                         })
                 }
                 $clean = ConvertFrom-NeoIPCMetadataJsonText -Json (New-TranslationFixture | ConvertTo-Json -Depth 40)
@@ -3310,7 +3357,7 @@ InModuleScope 'NeoIPC-Tools' {
         }
         It 'parses a language catalogue back, skipping the header entry' {
             $entries = Read-NeoIPCMetadataPoText -Text (New-LanguagePoText -Locale 'de' -Translation @{
-                    'organisationUnitGroups/NEO_DEPARTMENT/NAME' = 'Abteilungen'
+                    'organisationUnitGroups/NEO_DEPARTMENT/NAME' = @{ Msgid = 'Departments'; Msgstr = 'Abteilungen' }
                 })
             @($entries | Where-Object { -not $_.Msgctxt }).Count | Should -Be 0          # no empty-context header entry
             ($entries | Where-Object { $_.Msgctxt -eq 'organisationUnitGroups/NEO_DEPARTMENT/NAME' }).Msgstr | Should -BeExactly 'Abteilungen'
@@ -3410,7 +3457,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-existing'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             $de = Join-Path $dir 'metadata.de.po'
-            $before = New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }
+            $before = New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }
             [System.IO.File]::WriteAllText($de, $before, [System.Text.UTF8Encoding]::new($false))
             Export-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir
             [System.IO.File]::ReadAllText($de) | Should -BeExactly $before
@@ -3456,7 +3503,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-import'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $dir 'metadata.de.po'),
-                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }),
+                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }),
                 [System.Text.UTF8Encoding]::new($false))
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -PassThru
             $opt = @($inj['options'])[0]
@@ -3470,7 +3517,7 @@ InModuleScope 'NeoIPC-Tools' {
             Export-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir
             foreach ($loc in 'de', 'pt_BR') {
                 [System.IO.File]::WriteAllText((Join-Path $dir "metadata.$loc.po"),
-                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = "ASA I ($loc)" }),
+                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = "ASA I ($loc)" } }),
                     [System.Text.UTF8Encoding]::new($false))
             }
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -PassThru
@@ -3518,7 +3565,7 @@ InModuleScope 'NeoIPC-Tools' {
             $dir = Join-Path $TestDrive 'tr-case'
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             [System.IO.File]::WriteAllText((Join-Path $dir 'metadata.de.po'),
-                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = 'ASA I (de)' }),
+                (New-LanguagePoText -Locale 'de' -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = 'ASA I (de)' } }),
                 [System.Text.UTF8Encoding]::new($false))
             $inj = Import-NeoIPCMetadataTranslation -Path $script:trExport -PoDirectory $dir -Locale DE -PassThru
             # -BeExactly, not -Be: Should -Be is case-INSENSITIVE, so it would accept the very 'DE' this test
@@ -3530,7 +3577,7 @@ InModuleScope 'NeoIPC-Tools' {
             New-Item -ItemType Directory -Path $dir -Force | Out-Null
             foreach ($loc in 'de', 'fr') {
                 [System.IO.File]::WriteAllText((Join-Path $dir "metadata.$loc.po"),
-                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = "ASA I ($loc)" }),
+                    (New-LanguagePoText -Locale $loc -Translation @{ 'options/NEOIPC_ASA_SCORE/1/NAME' = @{ Msgid = 'ASA I'; Msgstr = "ASA I ($loc)" } }),
                     [System.Text.UTF8Encoding]::new($false))
             }
             # 'el' is named but has no catalogue — skipped, not an error.
@@ -3559,7 +3606,7 @@ InModuleScope 'NeoIPC-Tools' {
             ($units | Where-Object { $_.Token -eq 'NAME' }).Priority | Should -Be 10          # internal name (deprioritized)
         }
         It 'deprioritizes an entirely unlisted type to the low priority' {
-            $pkg = [ordered]@{ programRuleVariables = @( [ordered]@{ id = 'PRVaaaaaaa1'; name = 'myVariable' } ) }
+            $pkg = [ordered]@{ userRoles = @( [ordered]@{ id = 'URaaaaaaaa1'; name = 'Internal role name' } ) }
             (Get-NeoIPCMetadataTranslationUnit -Package $pkg)[0].Priority | Should -Be 10
         }
         It 'emits a priority flag only for non-default values and round-trips it through read' {
@@ -3595,6 +3642,19 @@ InModuleScope 'NeoIPC-Tools' {
                     [ordered]@{ id = 'OGaaaaaaaa1'; code = 'DUP'; name = 'A' }
                     [ordered]@{ id = 'OGaaaaaaaa2'; code = 'DUP'; name = 'B' } ) }
             { Get-NeoIPCMetadataTranslationUnit -Package $pkg } | Should -Throw '*Duplicate translation msgctxt*'
+        }
+        It 'names BOTH colliding UIDs when they differ only in case' {
+            # The thrown detail must name every colliding object, and two UIDs differing only in case name two
+            # distinct objects (DHIS2 keeps UIDs case-exactly); the detail's UID de-duplication is ORDINAL
+            # (case-exact, culture-free), so neither UID is dropped and the report reads the same on every machine,
+            # not by the running culture (da-DK orders the twins the other way round).
+            $pkg = [ordered]@{ organisationUnitGroups = @(
+                    [ordered]@{ id = 'OGdupTwins1'; code = 'DUP'; name = 'A' }
+                    [ordered]@{ id = 'OGDUPTWINS1'; code = 'DUP'; name = 'B' } ) }
+            $message = { Get-NeoIPCMetadataTranslationUnit -Package $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -MatchExactly 'OGdupTwins1'
+            $message | Should -MatchExactly 'OGDUPTWINS1'
+            $message | Should -MatchExactly 'OGDUPTWINS1 \+ OGdupTwins1'
         }
         It 'excludes the domain option sets (pathogens / substances) from extraction' {
             $pkg = [ordered]@{
@@ -3838,6 +3898,27 @@ Hierarchies:
             }
             { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } | Should -Throw '*9999*'
         }
+        It 'fails loud when the export option set code differs from the target code only in case' {
+            # A code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548): the twin set is a
+            # different object, so the supplied package carries no deployed set and the lookup must fail loud,
+            # not reconcile against the twin's sharing.
+            $existing = @{
+                optionSets = @([ordered]@{ id = 'osPathogn01'; code = 'neoipc_pathogens'; name = 'old'; sharing = @{ public = 'rw------' } })
+                options    = @([ordered]@{ id = 'optExist001'; code = '11'; name = 'old'; optionSet = [ordered]@{ id = 'osPathogn01' } })
+            }
+            { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } |
+                Should -Throw '*was not found in the supplied*'
+        }
+        It 'does not fold an option owned by a case twin of the option set UID into the deployed code set' {
+            # The owner reference decides ownership by UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548); the ghost option belongs to another set and must
+            # stay out of this set's deployed-code accounting, not fail it with a drop.
+            $existing = @{
+                optionSets = @([ordered]@{ id = 'osPathogn01'; code = 'NEOIPC_PATHOGENS'; name = 'old' })
+                options    = @([ordered]@{ id = 'optGhost002'; code = '9998'; name = 'ghost'; optionSet = [ordered]@{ id = 'ospathogn01' } })
+            }
+            { New-NeoIPCPathogenOptionSet -Path $script:GenYaml -ExistingPackage $existing } | Should -Not -Throw
+        }
         It 'fails loud on a duplicate Id in the ontology' {
             # In a directory of its own, so that no sidecar lies beside it for the generator to read first.
             $dupDirectory = Join-Path $TestDrive 'onto-duplicate'
@@ -3971,6 +4052,12 @@ msgstr ""
             $map.Contains('obsolete-key') | Should -BeFalse
             $map.Contains('synonym') | Should -BeFalse    # fuzzy msgmerge guess — skipped, like gettext
             $map.Count | Should -Be 2
+
+            $withIdentical = Get-NeoIPCPoTranslationMap -Path $po -IncludeIdentical
+            $withIdentical['Identical'] | Should -BeExactly 'Identical'
+            $withIdentical.Contains('Untranslated') | Should -BeFalse
+            $withIdentical.Contains('synonym') | Should -BeFalse
+            $withIdentical.Count | Should -Be 3
         }
         It 'Get-NeoIPCPoTranslationMap returns an empty map for an absent catalogue' {
             $map = Get-NeoIPCPoTranslationMap -Path (Join-Path $TestDrive 'no-such.po')
@@ -4353,6 +4440,12 @@ Hierarchies:
             $pkg = @{ programs = @(); dataElements = $script:PrvPackage['dataElements']; programRuleVariables = @() }
             { New-NeoIPCPathogenVariable -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every reference against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); dataElements = $script:PrvPackage['dataElements']; programRuleVariables = @() }
+            { New-NeoIPCPathogenVariable -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'fails loud when a base data element is absent from the package' {
             $pkg = @{
                 programs             = $script:PrvPackage['programs']
@@ -4598,6 +4691,12 @@ Hierarchies:
             $pkg = @{ programs = @(); programStages = $script:RulePkg['programStages']; dataElements = $script:RulePkg['dataElements']; programRules = @(); programRuleActions = @() }
             { New-NeoIPCPathogenRule -Path $script:RuleYaml -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:RulePkg['programStages']; dataElements = $script:RulePkg['dataElements']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenRule -Path $script:RuleYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
     }
 
     Describe 'Substance cluster generation (surveillance-end)' {
@@ -4802,6 +4901,35 @@ Hierarchies:
             $act['programRuleActionType'] | Should -BeExactly 'SETMANDATORYFIELD'
             $act['dataElement']['id'] | Should -BeExactly (& $script:SubDeId 'NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS')
         }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = $script:SubPkg.Clone()
+            $pkg['programs'] = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' })
+            { New-NeoIPCSubstanceRule -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
+        It 'rule generator: does not reuse a deployed action whose data element UID differs from the target only in case' {
+            # The deployed action's dataElement reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): the twin-targeted action belongs to another data
+            # element; taking its UID would silently bind the generated action to a UID that is not it on the
+            # instance. The action must be minted from its natural key instead.
+            $pkg = $script:SubPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC Surveillance end Antibiotic substance 01 days - require'; id = 'SubRuleTwn1' })
+            $pkg['programRuleActions'] = @([ordered]@{
+                id = 'SubActTwn01'; programRule = [ordered]@{ id = 'SubRuleTwn1' }; programRuleActionType = 'SETMANDATORYFIELD'
+                dataElement = [ordered]@{ id = (& $script:SubDeId 'NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS').ToLowerInvariant() } })
+            $frag = New-NeoIPCSubstanceRule -ExistingPackage $pkg
+            $rules = @{}; foreach ($r in @($frag['programRules'])) { $rules[[string]$r['name']] = $r }
+            $acts = @{}; foreach ($a in @($frag['programRuleActions'])) { $acts[[string]$a['id']] = $a }
+            $dr = $rules['NeoIPC Surveillance end Antibiotic substance 01 days - require']
+            @($dr['programRuleActions'])[0]['id'] |
+                Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC Surveillance end Antibiotic substance 01 days - require|SETMANDATORYFIELD|NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS')
+        }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); dataElements = $script:SubPkg['dataElements']; programRuleVariables = @() }
+            { New-NeoIPCSubstanceVariable -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'PRV generator: fail-loud paths (program / base DE absent; invalid id re-mints)' {
             $noProg = @{ programs = @(); dataElements = $script:SubPkg['dataElements']; programRuleVariables = @() }
             { New-NeoIPCSubstanceVariable -ExistingPackage $noProg } | Should -Throw '*NEOIPC_CORE*'
@@ -4998,6 +5126,11 @@ Hierarchies:
         It 'variable generator: fails loud when the program is absent' {
             { New-NeoIPCPathogenVirusVariable -ExistingPackage @{ programs = @(); programRuleVariables = @() } } | Should -Throw '*NEOIPC_CORE*'
         }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            { New-NeoIPCPathogenVirusVariable -ExistingPackage @{ programs = @([ordered]@{ id = 'progCore001'; code = 'neoipc_core' }); programRuleVariables = @() } } |
+                Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
 
         # ---- rule generator ----------------------------------------------------------------------------------------
         It 'rule generator: one HAP rule (condition true, priority 0) with one positive-membership ASSIGN per slot' {
@@ -5027,8 +5160,26 @@ Hierarchies:
             @($frag['programRules'])[0]['description'] | Should -BeExactly 'Deployed virus rule description (preserved verbatim).'
             (@($frag['programRuleActions'] | Where-Object { $_['content'] -eq '#{NeoIPC HAP Pathogen 2 is virus}' })[0])['id'] | Should -BeExactly 'virActP2AAA'
         }
+        It 'rule generator: does not take another rule''s actions — an owning rule UID differing only in case is not the deployed rule' {
+            # The action's programRule reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): those actions belong to another rule, their UIDs
+            # must not be reused here — the action is minted from its natural key instead.
+            $pkg = $script:VirusPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC HAP - set virus'; id = 'virRuleAAAA' })
+            $pkg['programRuleActions'] = @([ordered]@{ id = 'virActTwn01'; programRuleActionType = 'ASSIGN'; content = '#{NeoIPC HAP Pathogen 2 is virus}'; programRule = [ordered]@{ id = 'virRuleAAAA'.ToUpperInvariant() } })
+            $frag = New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $pkg
+            $a2 = @($frag['programRuleActions'] | Where-Object { $_['content'] -eq '#{NeoIPC HAP Pathogen 2 is virus}' })[0]
+            $a2['id'] | Should -Not -BeExactly 'virActTwn01'
+            $a2['id'] | Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC HAP - set virus|ASSIGN|#{NeoIPC HAP Pathogen 2 is virus}')
+        }
         It 'rule generator: PathogenCount drives slot expansion (1 -> a single ASSIGN)' {
             @((New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $script:VirusPkg -PathogenCount 1)['programRuleActions']).Count | Should -Be 1
+        }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit the rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:VirusPkg['programStages']; programRuleVariables = $script:VirusPkg['programRuleVariables']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenVirusRule -Path $script:VirusYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
         }
         It 'rule generator: fails loud when the HAP stage anchor is unresolvable' {
             $noStage = $script:VirusPkg.Clone(); $noStage['programStages'] = @()
@@ -5043,8 +5194,8 @@ Hierarchies:
     }
 
     Describe 'Get-NeoIPCGeneratedCode (generated-code vocabulary)' {
-        # The single derivation the generators (minting `code`) and the translation-key index (msgctxt) both call, so
-        # generated codes == msgctxt keys by construction. Maps a DE-code-scheme semantic key to the finalized
+        # The single derivation the generators (minting `code`) and the translation-key index (the msgctxt of a rule's
+        # actions) both call, so the two agree by construction. Maps a DE-code-scheme semantic key to the finalized
         # rule/variable-code vocabulary. Guards each transform, every generated family, and the identity case.
         It 'applies the finalized vocabulary to each generated family' {
             InModuleScope NeoIPC-Tools {
@@ -5252,6 +5403,11 @@ Hierarchies:
             $byName['NeoIPC BSI Pathogen 2 is recognized pathogen']['id'] |
                 Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleVariables' -NaturalKey 'NeoIPC BSI Pathogen 2 is recognized pathogen')
         }
+        It 'variable generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548).
+            { New-NeoIPCPathogenFieldGatingVariable -ExistingPackage @{ programs = @([ordered]@{ id = 'progCore001'; code = 'neoipc_core' }); programRuleVariables = @() } } |
+                Should -Throw "*Program 'NEOIPC_CORE' not found*"
+        }
         It 'variable generator: fail-loud paths (program absent; invalid id re-mints; duplicate name; UID collision)' {
             { New-NeoIPCPathogenFieldGatingVariable -ExistingPackage @{ programs = @(); programRuleVariables = @() } } | Should -Throw '*NEOIPC_CORE*'
             $badId = $script:FgPkg.Clone()
@@ -5362,6 +5518,21 @@ Hierarchies:
             @($minted['programRuleActions'])[0]['id'] |
                 Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC BSI Pathogen 1 - when not listed|SETMANDATORYFIELD|NEOIPC_BSI_PATHOGEN_1_NAME')
         }
+        It 'rule generator: does not reuse a deployed action whose data element UID differs from the target only in case' {
+            # The deployed action's dataElement reference names a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): the twin-targeted action belongs to another data
+            # element; taking its UID would silently bind the generated action to a UID that is not it on the
+            # instance. The action must be minted from its natural key instead.
+            $pkg = $script:FgPkg.Clone()
+            $pkg['programRules'] = @([ordered]@{ name = 'NeoIPC BSI Pathogen 1 - when set'; id = 'RULEseed001' })
+            $pkg['programRuleActions'] = @([ordered]@{
+                id = 'ACTseedTwn1'; programRule = [ordered]@{ id = 'RULEseed001' }; programRuleActionType = 'SETMANDATORYFIELD'
+                dataElement = [ordered]@{ id = (New-NeoIPCMetadataUid -Type 'dataElements' -NaturalKey 'NEOIPC_BSI_PATHOGEN_1_SOURCE').ToLowerInvariant() } })
+            $frag = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg
+            $rules = @{}; foreach ($r in @($frag['programRules'])) { $rules[[string]$r['name']] = $r }
+            @($rules['NeoIPC BSI Pathogen 1 - when set']['programRuleActions'])[0]['id'] |
+                Should -BeExactly (New-NeoIPCMetadataUid -Type 'programRuleActions' -NaturalKey 'NeoIPC BSI Pathogen 1 - when set|SETMANDATORYFIELD|NEOIPC_BSI_PATHOGEN_1_SOURCE')
+        }
         It 'rule generator: mints deterministically across runs' {
             $a = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $script:FgPkg
             $b = New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $script:FgPkg
@@ -5371,6 +5542,12 @@ Hierarchies:
         It 'rule generator: fails loud when the program is absent' {
             $pkg = @{ programs = @(); programStages = $script:FgPkg['programStages']; dataElements = $script:FgPkg['dataElements']; programRules = @(); programRuleActions = @() }
             { New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg } | Should -Throw '*NEOIPC_CORE*'
+        }
+        It 'rule generator: fails loud when the package program code differs from the requested code only in case' {
+            # A program code is case-exact in DHIS2 (typedEquals, BaseIdentifiableObject.java:547-548); resolving
+            # the twin would emit every rule against a program the caller never asked for.
+            $pkg = @{ programs = @([ordered]@{ code = 'neoipc_core'; id = 'progCore001' }); programStages = $script:FgPkg['programStages']; dataElements = $script:FgPkg['dataElements']; programRules = @(); programRuleActions = @() }
+            { New-NeoIPCPathogenFieldGatingRule -Path $script:FgYaml -ExistingPackage $pkg } | Should -Throw "*Program 'NEOIPC_CORE' not found*"
         }
         It 'rule generator: fails loud when a program stage is absent (stage unresolvable)' {
             $pkg = $script:FgPkg.Clone()
@@ -5573,7 +5750,8 @@ Hierarchies:
 
             Update-NeoIPCGeneratedMetadataDirectory -MetadataDirectory $md -Confirm:$false
 
-            Should -Invoke New-NeoIPCMetadataPackage -Times 1 -Exactly -ParameterFilter { $MetadataDirectory -eq $md }
+            # In no language, since common/ holds no translation: an absent -Language would read the package's list.
+            Should -Invoke New-NeoIPCMetadataPackage -Times 1 -Exactly -ParameterFilter { $MetadataDirectory -eq $md -and $null -ne $Language -and $Language.Count -eq 0 }
             Should -Invoke ConvertTo-NeoIPCMetadataJson -Times 1 -Exactly -ParameterFilter { $Path -eq $common }
             # Export is the assembled install base; Config is the committed common/ tree (not the other way round).
             Should -Invoke Add-NeoIPCGeneratedMetadata -Times 1 -Exactly -ParameterFilter {
@@ -5714,6 +5892,20 @@ Hierarchies:
             $f = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage (New-AbxExport)
             @($f['options'] | Sort-Object { $_['sortOrder'] } | ForEach-Object { $_['name'] })[0] | Should -BeExactly 'Amikacin'
         }
+        It 'option set: the order is the English one whatever the session''s culture' {
+            # Estonian sorts Z before T.
+            $csv = Join-Path $TestDrive 'order.csv'
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Tigecycline,J01AA,Watch,OptAbxAA011',
+                'J01AA02,J01AA02,Zoliflodacin,J01AA,Watch,OptAbxAA021') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $session = [CultureInfo]::CurrentCulture
+            try {
+                [CultureInfo]::CurrentCulture = 'et-EE'
+                $f = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            }
+            finally { [CultureInfo]::CurrentCulture = $session }
+            @($f['options'] | Sort-Object { $_['sortOrder'] } | ForEach-Object { $_['name'] }) | Should -BeExactly @('Tigecycline', 'Zoliflodacin')
+        }
         It 'option set: fails loud when a deployed code is absent from the source' {
             $pkg = New-AbxExport
             $pkg['options'] = @($pkg['options']) + @([ordered]@{ id = 'GhostOpt001'; code = 'J01ZZ99'; optionSet = [ordered]@{ id = 'OptSetAbx01' } })
@@ -5732,6 +5924,25 @@ Hierarchies:
             $message = { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
             $message | Should -Match 'Regeneration would drop 1 deployed option code'
             $message | Should -MatchExactly 'j01aa01'
+        }
+        It 'option set: fails loud when the export carries only an option set whose code differs from the target only in case' {
+            # DHIS2 compares an option set's code case-exactly (typedEquals, BaseIdentifiableObject.java:547-548),
+            # so the case-twin set is a different object and the package carries no deployed set to reconcile
+            # against. A case-insensitive comparison resolves the twin, takes its valueType and validates against
+            # the wrong set instead of failing.
+            $pkg = New-AbxExport
+            $pkg['optionSets'][0]['code'] = 'neoipc_antimicrobial_substances'
+            { New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg } |
+                Should -Throw '*was not found in the supplied*'
+        }
+        It 'option set: an option whose optionSet reference names a case twin of the deployed set UID is not the deployed set''s option' {
+            # The reference carries a UID, so an option owned by 'optsetabx01' belongs to another object (DHIS2
+            # resolves the reference case-exactly); it must not enter this set's deployed-code accounting and
+            # block regeneration with a drop warning for a code that was never this set's.
+            $pkg = New-AbxExport
+            $pkg['options'] = @($pkg['options']) + @([ordered]@{ id = 'GhostTwinn1'; code = 'J01ZZ99'; optionSet = [ordered]@{ id = 'optsetabx01' } })
+            $f = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage $pkg
+            @($f['options']).Count | Should -Be 5
         }
         It 'option set: localizes option names from the antibiotic catalogue (property NAME)' {
             $poDir = Join-Path $TestDrive 'abxpo'; New-Item -ItemType Directory -Path $poDir -Force | Out-Null
@@ -5774,6 +5985,49 @@ Hierarchies:
             }
             # the real failure mode: a single-member group must serialize as "options":[ ... ], not "options":{ ... }
             (@($singles)[0] | ConvertTo-Json -Depth 6) | Should -Match '"options":\s*\['
+        }
+        It 'option groups: ATC group codes differing only in case keep distinct memberships (ordinal key)' {
+            # A source can carry two ATC group rows whose codes differ only in case ('J01AA' / 'j01AA'); the
+            # membership map is keyed ORDINALLY like every other code index in this module, so each group
+            # resolves to its own substances. A case-insensitive map (a plain @{ }) folds the two keys into one
+            # merged list and hands each group the other's substances in silence. The case-twin codes are a
+            # synthetic source condition — real ATC codes are case-fixed.
+            $csv = Join-Path $TestDrive 'abx-twins.csv'
+            # one substance per AWaRe category (the generator always builds all three AWaRe groups)
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Demeclocycline,J01AA,Watch,OptAbxTwn01',
+                'J01AA03,J01AA03,Chlortetracycline,J01AA,Reserve,OptAbxTwn03',
+                'J01AA08,J01AA08,Minocycline,j01AA,Access,OptAbxTwn02') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $grpCsv = Join-Path $TestDrive 'abx-twins-groups.csv'
+            @('code,name,shortName,description,uid',
+                'J01AA,Tetracyclines,Tetracyclines,Tetracycline antibacterials.,GrpAtcTwn01',
+                'j01AA,Tetracyclines twin,Tetracyclines t,Case-twin group shell.,GrpAtcTwn02') | Set-TestFileContent -LiteralPath $grpCsv -Encoding utf8NoBOM
+            $os = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            $og = New-NeoIPCAntibioticOptionGroup -OptionSet $os -SubstancePath $csv -GroupPath $grpCsv
+            $upper = @($og['optionGroups'] | Where-Object { [string]$_['code'] -ceq 'J01AA' })
+            $lower = @($og['optionGroups'] | Where-Object { [string]$_['code'] -ceq 'j01AA' })
+            $upper.Count | Should -Be 1
+            $lower.Count | Should -Be 1
+            @($upper[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn01', 'OptAbxTwn03')
+            @($lower[0]['options'] | ForEach-Object { $_['id'] }) | Should -Be @('OptAbxTwn02')
+        }
+        It 'option groups: fails loud when a substance atc_group matches no group row case-exactly' {
+            # Under the ordinal membership map a substance whose atc_group differs from a group row's code only in
+            # letter case matches no group and stands in no ATC group in silence — the group-side throw only sees
+            # empty groups, and a case-insensitive map folds such a substance into its group without a word. The
+            # substance side carries the same drift check: a substance no group row names case-exactly is drift,
+            # not something to drop silently.
+            $csv = Join-Path $TestDrive 'abx-orphan.csv'
+            @('id,atc_code,name,atc_group,aware_category,uid',
+                'J01AA01,J01AA01,Demeclocycline,J01AA,Watch,OptAbxOrp01',
+                'J01AA03,J01AA03,Chlortetracycline,J01AA,Reserve,OptAbxOrp02',
+                'J01AA08,J01AA08,Minocycline,J01Aa,Access,OptAbxOrp03') | Set-TestFileContent -LiteralPath $csv -Encoding utf8NoBOM
+            $grpCsv = Join-Path $TestDrive 'abx-orphan-groups.csv'
+            @('code,name,shortName,description,uid',
+                'J01AA,Tetracyclines,Tetracyclines,Tetracycline antibacterials.,GrpOrp0001') | Set-TestFileContent -LiteralPath $grpCsv -Encoding utf8NoBOM
+            $os = New-NeoIPCAntimicrobialOptionSet -Path $csv
+            $message = { New-NeoIPCAntibioticOptionGroup -OptionSet $os -SubstancePath $csv -GroupPath $grpCsv } | Should -Throw -PassThru | ForEach-Object { $_.Exception.Message }
+            $message | Should -MatchExactly 'atc_group ''J01Aa'''
         }
         It 'option groups: each option in <=1 group per group-set (the pivot_wider invariant)' {
             $os = New-NeoIPCAntimicrobialOptionSet -Path $script:abxCsv -ExistingPackage (New-AbxExport)
@@ -5969,6 +6223,24 @@ Hierarchies:
             (HasC 'optionGroups' 'Changed' 'GroupMembership') | Should -BeGreaterThan 0
             (HasC 'optionGroupSets' 'Changed' 'GroupSetNormalisation') | Should -BeGreaterThan 0
             @($r | Where-Object { $_.Class -eq 'Unclassified' }).Count | Should -Be 0
+        }
+        It 'classifies a generated option by its option set UID case-exactly (pathogen twin of the antibiotic set is no antibiotic option)' {
+            # Which generated set owns an option is a UID question (typedEquals,
+            # BaseIdentifiableObject.java:547-548): a pathogen set whose UID differs from the antibiotic set's
+            # only in case is a different set, so a name change on its option is the pathogen rename bucket, not
+            # the antibiotic one. A case-insensitive comparison of the generated option's owner to the antibiotic
+            # set id files it under the wrong bucket and the gate reads the diff through the wrong rules.
+            Mock New-NeoIPCPathogenOptionSet { [ordered]@{
+                    optionSets = @([ordered]@{ id = 'optsetabx01'; code = 'NEOIPC_PATHOGENS'; valueType = 'INTEGER_ZERO_OR_POSITIVE' })
+                    options    = @([ordered]@{ id = 'PathTwinn01'; code = '77'; name = 'Twin-set organism'; sortOrder = 1; optionSet = [ordered]@{ id = 'optsetabx01' } }) } }
+            $dep = New-AbxDiffDeployed
+            $dep['optionSets'] = @($dep['optionSets']) + @([ordered]@{ id = 'optsetabx01'; code = 'NEOIPC_PATHOGENS'; valueType = 'INTEGER_ZERO_OR_POSITIVE' })
+            $dep['options'] = @($dep['options']) + @([ordered]@{ id = 'PathTwinn01'; code = '77'; name = 'Original name'; sortOrder = 1; optionSet = [ordered]@{ id = 'optsetabx01' } })
+            $genResult = Compare-NeoIPCGeneratedMetadata -ExistingPackage $dep
+            $r = @($genResult)
+            $e = @($r | Where-Object { $_.Type -eq 'options' -and $_.Id -eq 'PathTwinn01' })
+            $e.Count | Should -Be 1
+            $e[0].Class | Should -BeExactly 'TaxonomicNaming'
         }
         It 'flags an UNDOCUMENTED antibiotic code change as Unclassified (not a benign SubstanceCodeMigration)' {
             Mock New-NeoIPCAntimicrobialOptionSet { [ordered]@{

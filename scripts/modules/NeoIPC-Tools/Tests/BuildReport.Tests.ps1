@@ -243,6 +243,24 @@ Describe 'Test-NeoIPCRenderWarningHead' {
     }
 }
 
+Describe 'Test-NeoIPCRenderAnnouncement' {
+    It 'names the loader line as expected' -TestCases @(
+        @{ Line = 'Loading neoipcr from source: /neoipcr'; Expected = $true }
+        @{ Line = 'Loading neoipcr 1.4.0 from /usr/lib/R/site-library'; Expected = $true }
+        @{ Line = 'WARN [partner-report] Loading neoipcr failed'; Expected = $false }
+        @{ Line = 'Loading tidyverse quietly'; Expected = $false }
+        @{ Line = ''; Expected = $false }
+    ) {
+        Test-NeoIPCRenderAnnouncement -Line $Line | Should -Be $Expected
+    }
+
+    # A case of its own, since Pester writes a case's values into its XML report, where the escape
+    # character is not allowed.
+    It 'names the loader line behind a colour sequence' {
+        Test-NeoIPCRenderAnnouncement -Line "$([char]27)[31mLoading neoipcr from source: C:\src\neoipcr" | Should -BeTrue
+    }
+}
+
 Describe 'Invoke-QuartoRender' {
     BeforeAll {
         # The helper runs the `quarto` executable. A global stub stands in for it
@@ -268,6 +286,19 @@ Describe 'Invoke-QuartoRender' {
         $result.Status | Should -BeExactly 'Success'
         $result.ExitCode | Should -Be 0
         $result.Messages | Should -Contain 'Output created: report.pdf'
+    }
+    # The loader names the neoipcr it loaded on stderr, with no level word; the build log
+    # must show that one line at the verbosity people actually run, where the other
+    # unclassified lines stay on Write-Verbose.
+    It 'shows the loader announcement at normal verbosity' {
+        Mock -ModuleName NeoIPC-Tools -CommandName quarto -MockWith {
+            $global:LASTEXITCODE = 0
+            'Loading neoipcr from source: /src/neoipcr'
+            'Output created: report.html'
+        }
+        $records = @(Invoke-QuartoRender -Arguments @('render', 'r.qmd') 6>&1)
+        @($records | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } |
+            ForEach-Object { "$_" }) | Should -Contain 'Loading neoipcr from source: /src/neoipcr'
     }
     It 'reports Error for a non-zero exit code' {
         Mock -ModuleName NeoIPC-Tools -CommandName quarto -MockWith {
@@ -463,5 +494,20 @@ Describe 'Invoke-Rscript' {
         }
         $records = @(Invoke-Rscript -Arguments @('a.R') 6>&1)
         @($records | Where-Object { $_ -is [System.Management.Automation.InformationRecord] }).Count | Should -Be 0
+    }
+
+    # The loader names the neoipcr it loaded on stderr, with no level word; a generator run
+    # through this function must show that one line at the verbosity people actually run,
+    # where the other unclassified lines stay on Write-Verbose. Red without the announcement
+    # branch in the loop.
+    It 'shows the loader announcement at normal verbosity' {
+        Mock -ModuleName NeoIPC-Tools -CommandName Rscript -MockWith {
+            $global:LASTEXITCODE = 0
+            'Loading neoipcr 1.4.0 from C:/lib'
+            'writing output'
+        }
+        $records = @(Invoke-Rscript -Arguments @('a.R') 6>&1)
+        @($records | Where-Object { $_ -is [System.Management.Automation.InformationRecord] } |
+            ForEach-Object { "$_" }) | Should -Contain 'Loading neoipcr 1.4.0 from C:/lib'
     }
 }

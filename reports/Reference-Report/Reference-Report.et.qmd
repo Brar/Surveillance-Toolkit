@@ -1,7 +1,11 @@
 ---
 lang: et
+language: ../common/_language.yml
 params:
   referenceDataFile: NULL
+  citationTitle: NULL
+  citationDoi: NULL
+  citationEdition: NULL
   reportingPeriodFrom: NULL
   reportingPeriodTo: NULL
   birthWeightFrom: NULL

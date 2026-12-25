@@ -136,6 +136,11 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 .NOTES
 - Cleans Quarto temporary files before each render to avoid cross-iteration contamination.
 - Streams and parses Quarto output to detect and report errors and warnings.
+- NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+  read a neoipcr checkout: this builder starts its R generators with R --vanilla, which skips
+  the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+  the document and not the figures. Each render names in the build log which neoipcr it
+  loaded.
 
 .EXAMPLE
     .\Build-PartnerReport.ps1 -SiteCodeFilter 'NEO_.*' -OutputLocales @('en','de') -OutputDir 'C:\tmp\partner-reports' -ReferenceDataFile '2026-01-28_124237Z.Reference-Report.json' -IncludeNonCorePatients -Verbose
@@ -345,6 +350,14 @@ Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose
 # One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
 try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
 
 # --- Runtime validation ---
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
@@ -679,10 +692,10 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     if ($GestationWeeksFrom -ne $null) { $qmdParams['gestationWeeksFrom'] = $GestationWeeksFrom }
                     if ($GestationWeeksTo -ne $null) { $qmdParams['gestationWeeksTo'] = $GestationWeeksTo }
                     if ($includeNonCorePatientsRequested) {
-                        $qmdParams['includeNonCorePatients'] = if ($IncludeNonCorePatients) { 'true' } else { 'false' }
+                        $qmdParams['includeNonCorePatients'] = [bool]$IncludeNonCorePatients
                     }
                     if ($includeTestDataRequested) {
-                        $qmdParams['includeTestData'] = if ($IncludeTestData) { 'true' } else { 'false' }
+                        $qmdParams['includeTestData'] = [bool]$IncludeTestData
                     }
                     if ($resolvedValidationExceptionFilePath) { $qmdParams['validationExceptionFile'] = $resolvedValidationExceptionFilePath }
                     if ($Dhis2Scheme) { $qmdParams['dhis2Scheme'] = $Dhis2Scheme }
@@ -696,22 +709,22 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # names the parameter explicitly and must forward the keeping value rather
                 # than be ignored, so the call wins in both directions.
                 if ($hideIntroductionTextsRequested) {
-                    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { 'false' } else { 'true' }
+                    $qmdParams['includeIntroductionTexts'] = if ($HideIntroductionTexts) { $false } else { $true }
                 }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased values it takes.
                 if ($ConfidenceIntervals) { $qmdParams['includeConfidenceIntervals'] = ($ConfidenceIntervals | ForEach-Object { $_.ToLowerInvariant() }) -join ',' }
                 if ($hideMethodsTextsRequested) {
-                    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { 'false' } else { 'true' }
+                    $qmdParams['includeMethodsTexts'] = if ($HideMethodsTexts) { $false } else { $true }
                 }
                 if ($includeSsiRateGroupsAndStrataRequested) {
-                    $qmdParams['includeSsiRateGroupsAndStrata'] = if ($IncludeSsiRateGroupsAndStrata) { 'true' } else { 'false' }
+                    $qmdParams['includeSsiRateGroupsAndStrata'] = [bool]$IncludeSsiRateGroupsAndStrata
                 }
                 # Parameter binding is not case-sensitive, the report setup's
                 # comparison is: forward the lower-cased value it takes.
                 if ($InfectiousAgentRows) { $qmdParams['infectiousAgentRows'] = $InfectiousAgentRows.ToLowerInvariant() }
                 if ($hideOutlierInterpretationRequested) {
-                    $qmdParams['includeOutlierInterpretation'] = if ($HideOutlierInterpretation) { 'false' } else { 'true' }
+                    $qmdParams['includeOutlierInterpretation'] = if ($HideOutlierInterpretation) { $false } else { $true }
                 }
 
                 # Apply per-element overrides on top of QMD defaults.
@@ -719,10 +732,10 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # Elements in neither list keep their QMD defaults (no -P flag emitted).
                 # If an element appears in both lists, -DisableElements wins (disables run second).
                 foreach ($element in $EnableElements) {
-                    $qmdParams[$elementMapping[$element]] = 'true'
+                    $qmdParams[$elementMapping[$element]] = $true
                 }
                 foreach ($element in $DisableElements) {
-                    $qmdParams[$elementMapping[$element]] = 'false'
+                    $qmdParams[$elementMapping[$element]] = $false
                 }
 
                 $paramPairs = Build-QmdParamPairs -Values $qmdParams
@@ -737,6 +750,10 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
 
                     # Build Quarto argument list for this format
                     $quartoArgs = @('render', '--profile', $lang, $qmdFilePath, '--to', $format, '-o', $outFileName)
+                    # Quarto names an HTML report's figure files after the .qmd, not after the
+                    # output, so the reports of several departments in one folder would all show
+                    # the figures of the department rendered last.
+                    if ($format -eq 'html') { $quartoArgs += '--embed-resources' }
                     if ($outputDirPath) {
                         $quartoArgs += '--output-dir'
                         $quartoArgs += $outputDirPath
@@ -785,6 +802,11 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                             }
                             elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
                                 $s | Write-Warning
+                            }
+                            elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
+                                # The loader's line naming the neoipcr it
+                                # loaded, shown as in Invoke-QuartoRender.
+                                $s | Write-Host
                             }
                             else {
                                 $s | Write-Verbose

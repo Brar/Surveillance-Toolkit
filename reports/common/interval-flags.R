@@ -32,6 +32,17 @@ stored_flag <- function(data, column) {
   ifelse(is.na(flag), TRUE, as.logical(flag))
 }
 
+# The rows of a department's own figures whose interval has an uncertain width
+# itself: few infants carry the figure, or they contribute so unequally that
+# its design effect rests on few degrees of freedom. The engine flags the two
+# apart; for a department, whose clusters are its infants, both mean what
+# `few_patients_footnote` says, while `df_low_footnote` speaks of departments
+# and belongs to a pooled figure alone.
+few_infants_rows <- function(data, prefix = "", suffix = "_own") {
+  stored_flag(data, paste0(prefix, "few_patients", suffix)) |
+    stored_flag(data, paste0(prefix, "df_low", suffix))
+}
+
 # The sparse-data threshold the data's rows were flagged against, which the
 # sparse footnotes name: `calculate_reference_data()` and
 # `calculate_department_data()` store it in the dataset's metadata, and
@@ -137,6 +148,25 @@ interval_display <- function(lower, upper, lower_open, upper_open, minimum,
       paste0(lo, "–", up)
     }
   }, character(1))
+}
+
+# The note that says what an open upper limit means, beneath a table that
+# prints one. A merged cell alone shows its interval's text, so the merges
+# decide and not the columns behind them, which a setting can leave unprinted.
+open_limit_note <- function(gt_tbl, sR) {
+  ending <- paste0("–", sR$interval_open)
+  prints_open <- function(merge) {
+    any(vapply(merge$vars[-1L], function(column) {
+      any(endsWith(as.character(gt_tbl$`_data`[[column]][merge$rows]), ending),
+          na.rm = TRUE)
+    }, logical(1)))
+  }
+  if (!any(vapply(gt_tbl$`_col_merge`, prints_open, logical(1)))) {
+    return(gt_tbl)
+  }
+  gt_tbl |>
+    gt::tab_source_note(source_note = interpolate_translation(
+      sR$interval_open_note, open = sR$interval_open))
 }
 
 # The columns the interval engine stores beside the figures — the effective
@@ -275,18 +305,25 @@ partner_ref_ci_merge <- function(tbl, tbl_data, sR, ci_pattern_text,
 # where the measure's denominator counts units and the share form applies;
 # `sparse_total_rows` names the rows that are a ratio flagged on a count, not
 # a share — a table whose Total mixes the two passes them so those rows take
-# the rate keys while the share rows take `sparse_text`.
+# the rate keys while the share rows take `sparse_text`. `suffix` spells the
+# flag and pooled-figure columns, `"_ref"` for the reference's rates and the
+# share set's `"_share_ref"` for the reference's share; `column` names the
+# display column the notes mark.
 partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_pooled_ci, has_reference,
-                              sparse_text = NULL, sparse_total_rows = NULL) {
-  if (!isTRUE(has_reference) || !("sparse_data_ref" %in% names(tbl_data))) {
+                              sparse_text = NULL, sparse_total_rows = NULL,
+                              suffix = "_ref",
+                              column = sR$table_headers$pooled) {
+  if (!isTRUE(has_reference) ||
+      !(paste0("sparse_data", suffix) %in% names(tbl_data))) {
     return(tbl)
   }
-  ref_figure <- !is.na(tbl_data$pooled_ref)
-  ref_no_interval <- stored_flag(tbl_data, "no_interval_ref") & ref_figure
-  ref_sparse <- stored_flag(tbl_data, "sparse_data_ref") & ref_figure &
-    !ref_no_interval
-  ref_df_low <- stored_flag(tbl_data, "df_low_ref") & ref_figure &
+  ref_figure <- !is.na(tbl_data[[paste0("pooled", suffix)]])
+  ref_no_interval <- stored_flag(tbl_data, paste0("no_interval", suffix)) &
+    ref_figure
+  ref_sparse <- stored_flag(tbl_data, paste0("sparse_data", suffix)) &
+    ref_figure & !ref_no_interval
+  ref_df_low <- stored_flag(tbl_data, paste0("df_low", suffix)) & ref_figure &
     !ref_no_interval
   sparse_rate_form <- interpolate_translation(
     if (include_pooled_ci) sR$sparse_data_footnote
@@ -302,7 +339,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
         gt::tab_footnote(
           footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
           locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_share_sparse),
+            columns = column, rows = ref_share_sparse),
           placement = "right")
     }
     if (any(ref_total_sparse, na.rm = TRUE)) {
@@ -310,7 +347,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
         gt::tab_footnote(
           footnote = sparse_rate_form,
           locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_total_sparse),
+            columns = column, rows = ref_total_sparse),
           placement = "right")
     }
   } else if (any(ref_sparse)) {
@@ -318,7 +355,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
       gt::tab_footnote(
         footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
         locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_sparse),
+          columns = column, rows = ref_sparse),
         placement = "right")
   }
   if (any(ref_no_interval)) {
@@ -327,7 +364,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
         footnote = if (include_pooled_ci) sR$no_interval_note
                    else sR$no_interval_note_short,
         locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_no_interval),
+          columns = column, rows = ref_no_interval),
         placement = "right")
   }
   if (include_pooled_ci && any(ref_df_low)) {
@@ -335,7 +372,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
       gt::tab_footnote(
         footnote = sR$df_low_footnote,
         locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_df_low),
+          columns = column, rows = ref_df_low),
         placement = "right")
   }
   tbl
@@ -375,48 +412,37 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
 }
 
 # The department's own flags, on its count cell (sparse data) and its figure
-# cell (no interval, few degrees of freedom, few infants). `figure` is the
-# non-null own figure; `raw` is the raw count that chose the sparse note
-# before the engine stored flags, or NULL for a table whose own figure never
-# carried a sparse note. `count_column` and `value_column` name the two
-# columns the notes mark. `prefix` names a second share's flags, as the
-# tested share's `tested_*`; `sparse_text_flag` replaces the sparse wording
-# where the flags decide, for a table whose denominator is named by its own
-# footnote; `sparse_text_fallback` is the wording where the raw count decides,
-# on a table stored with the tested columns but before the engine flags
+# cell (no interval, few infants). `figure` is the non-null own figure; `raw`
+# is the raw count that chose the sparse note before the engine stored flags,
+# or NULL for a table whose own figure never carried a sparse note.
+# `count_column` and `value_column` name the two columns the notes mark.
+# `prefix` names a second share's flags, as the tested share's `tested_*`;
+# `suffix` spells the flag columns, `"_own"` for the measure's own flags and
+# `"_share_own"` for a share's own; `sparse_text_flag` replaces the sparse
+# wording where the flags decide, for a table whose denominator is named by
+# its own footnote; `sparse_text_fallback` is the wording where the raw count
+# decides, on a table stored with the tested columns but before the engine flags
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
 partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_rate_ci, figure, count_column,
                               value_column, raw = NULL, prefix = "",
+                              suffix = "_own",
                               sparse_text_flag = NULL,
                               sparse_text_fallback = NULL) {
-  use_flags <- paste0(prefix, "sparse_data_own") %in% names(tbl_data)
+  use_flags <- paste0(prefix, "sparse_data", suffix) %in% names(tbl_data)
   own_no_interval <- if (use_flags &&
-                         paste0(prefix, "no_interval_own") %in%
+                         paste0(prefix, "no_interval", suffix) %in%
                            names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "no_interval_own")) & figure
+    stored_flag(tbl_data, paste0(prefix, "no_interval", suffix)) & figure
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  own_df_low <- if (use_flags &&
-                    paste0(prefix, "df_low_own") %in% names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "df_low_own")) & figure &
-      !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
-  own_few_patients <- if (use_flags &&
-                          paste0(prefix, "few_patients_own") %in%
-                            names(tbl_data)) {
-    # The note speaks of the width of the interval, so a row the engine
-    # stored without one carries the no-interval note alone.
-    stored_flag(tbl_data, paste0(prefix, "few_patients_own")) & figure &
-      !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
+  # The note speaks of the width of the interval, so a row the engine stored
+  # without one carries the no-interval note alone.
+  own_few_infants <- few_infants_rows(tbl_data, prefix, suffix) & figure &
+    !own_no_interval
   own_sparse <- if (use_flags) {
-    stored_flag(tbl_data, paste0(prefix, "sparse_data_own")) & figure
+    stored_flag(tbl_data, paste0(prefix, "sparse_data", suffix)) & figure
   } else if (!is.null(raw)) {
     figure & raw < sparse_threshold
   } else {
@@ -449,20 +475,12 @@ partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
           columns = value_column, rows = own_no_interval),
         placement = "right")
   }
-  if (include_rate_ci && any(own_df_low)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = value_column, rows = own_df_low),
-        placement = "right")
-  }
-  if (include_rate_ci && any(own_few_patients)) {
+  if (include_rate_ci && any(own_few_infants)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sR$few_patients_footnote,
         locations = cells_body(
-          columns = value_column, rows = own_few_patients),
+          columns = value_column, rows = own_few_infants),
         placement = "right")
   }
   tbl

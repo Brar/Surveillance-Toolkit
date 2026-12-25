@@ -53,6 +53,10 @@ function New-NeoIPCAntimicrobialOptionSet {
         per-locale option-name translations[] are composed from those catalogues. Omit for English-only output.
     .PARAMETER PoBaseName
         Base name of the locale catalogues under -PoDirectory. Default: antibiotics.
+    .PARAMETER Language
+        The languages to take from -PoDirectory: a table of each one, spelled as its catalogue spells it, and the DHIS2
+        locale to write its translations under, such as @{ de = 'de'; uk = 'uk_UA' }; an empty table takes none.
+        Default: every language that has a catalogue there, under the catalogue's own spelling.
     .OUTPUTS
         [ordered] hashtable with keys 'optionSets' (one object) and 'options' (one per substance).
     #>
@@ -67,7 +71,8 @@ function New-NeoIPCAntimicrobialOptionSet {
         [string]$OptionSetName = 'NeoIPC Antimicrobial Substances',
         [string]$ValueType = 'TEXT',
         [string]$PoDirectory,
-        [string]$PoBaseName = 'antibiotics'
+        [string]$PoBaseName = 'antibiotics',
+        [AllowNull()][System.Collections.IDictionary]$Language
     )
 
     $substances = @(Get-NeoIPCAntibioticSubstance -Path $Path)
@@ -88,7 +93,7 @@ function New-NeoIPCAntimicrobialOptionSet {
     if ($ExistingPackage) {
         $existingOsUid = $null
         foreach ($os in @($ExistingPackage['optionSets'])) {
-            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -eq $OptionSetCode) {
+            if ($os -is [System.Collections.IDictionary] -and [string]$os['code'] -ceq $OptionSetCode) {
                 $existingOsUid = [string]$os['id']
                 if ($os.Contains('sharing')) { $existingSharing = Convert-NeoIPCSharing $os['sharing'] }
                 if ($os['valueType']) { $existingValueType = [string]$os['valueType'] }
@@ -101,7 +106,7 @@ function New-NeoIPCAntimicrobialOptionSet {
         foreach ($opt in @($ExistingPackage['options'])) {
             if ($opt -isnot [System.Collections.IDictionary]) { continue }
             $osRef = $opt['optionSet']
-            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -eq $existingOsUid) {
+            if ($osRef -is [System.Collections.IDictionary] -and [string]$osRef['id'] -ceq $existingOsUid) {
                 [void]$existingCodes.Add((ConvertTo-NeoIPCAntibioticCanonicalCode -Code ([string]$opt['code'])))
             }
         }
@@ -124,12 +129,13 @@ function New-NeoIPCAntimicrobialOptionSet {
     if ($existingValueType) { $ValueType = $existingValueType }
 
     # Optional localization: english-name -> localized-name maps from the bilingual antibiotic catalogues.
-    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName
+    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName -Language $Language
 
     # Build options + the option-set's ordered option-ref list. sortOrder = 1-based alphabetical by name (the
-    # deployed convention). The invariant culture keeps the order independent of the machine's locale; it compares
-    # linguistically and ignores case, unlike an ordinal sort.
-    $ordered = @($substances | Sort-Object -Property @{ Expression = { $_.Name } } -Culture '')
+    # deployed convention). A named culture keeps the order independent of the machine's locale, where Sort-Object takes
+    # the invariant culture's empty name for no culture; it compares linguistically and ignores case, unlike an ordinal
+    # sort.
+    $ordered = @($substances | Sort-Object -Property @{ Expression = { $_.Name } } -Culture 'en-GB')
     $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     [void]$seen.Add($osUid)
     $options = [System.Collections.Generic.List[object]]::new()
@@ -184,8 +190,9 @@ function New-NeoIPCAntibioticOptionGroup {
         -PoDirectory each group's full translatable surface (name/shortName/description) gets localized translations[]
         from the antibiotic catalogue.
 
-        Fail-loud: an ATC group with no member options throws (the source and the group list have drifted), as does a
-        UID collision across the generated groups. Returns { optionGroups }.
+        Fail-loud cases: (1) a group with no member options, (2) a substance atc_group that no group row names
+        case-exactly, (3) a UID collision across the generated groups — cases 1 and 2 mean the substance table and
+        the group list have drifted. Returns { optionGroups }.
     .PARAMETER OptionSet
         The fragment from New-NeoIPCAntimicrobialOptionSet ({ optionSets; options }), supplying the option set UID
         and the option-code -> UID map for membership.
@@ -203,6 +210,10 @@ function New-NeoIPCAntibioticOptionGroup {
         localized from. Omit for unlocalized groups.
     .PARAMETER PoBaseName
         Catalogue base name inside -PoDirectory. Default 'antibiotics'.
+    .PARAMETER Language
+        The languages to take from -PoDirectory: a table of each one, spelled as its catalogue spells it, and the DHIS2
+        locale to write its translations under, such as @{ de = 'de'; uk = 'uk_UA' }; an empty table takes none.
+        Default: every language that has a catalogue there, under the catalogue's own spelling.
     .OUTPUTS
         [ordered] hashtable with key 'optionGroups' (37 at the canonical counts).
     #>
@@ -215,7 +226,8 @@ function New-NeoIPCAntibioticOptionGroup {
         [string]$AwareGroupPath = (Join-Path $PSScriptRoot '..' '..' '..' '..' 'metadata' 'common' 'antibiotics' 'NeoIPC-Antibiotic-AWaRe-Groups.csv'),
         [System.Collections.IDictionary]$ExistingPackage,
         [string]$PoDirectory,
-        [string]$PoBaseName = 'antibiotics'
+        [string]$PoBaseName = 'antibiotics',
+        [AllowNull()][System.Collections.IDictionary]$Language
     )
 
     $substances = @(Get-NeoIPCAntibioticSubstance -Path $SubstancePath)
@@ -234,7 +246,7 @@ function New-NeoIPCAntibioticOptionGroup {
         }
     }
 
-    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName
+    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName -Language $Language
     $seenUid = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
     # Resolve a group's UID from its source `uid` (mint deterministically from the code when blank) and guard collisions.
     $groupUid = {
@@ -244,8 +256,12 @@ function New-NeoIPCAntibioticOptionGroup {
         $u
     }
 
-    # membership: ATC group code -> [option codes]; AWaRe category -> [option codes]
-    $atcMembers = @{}; $awMembers = @{}
+    # membership: ATC group code -> [option codes]; AWaRe category -> [option codes]. The ATC map is keyed
+    # ORDINALLY like every other code index in this module: a case-insensitive map folds two source codes that
+    # differ only in case ('J01AA' / 'j01AA') into one entry, silently giving each ATC group the other's
+    # substances.
+    $atcMembers = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+    $awMembers = @{}
     foreach ($s in $substances) {
         if ($s.AtcGroup) {
             if (-not $atcMembers.ContainsKey($s.AtcGroup)) { $atcMembers[$s.AtcGroup] = [System.Collections.Generic.List[string]]::new() }
@@ -279,6 +295,16 @@ function New-NeoIPCAntibioticOptionGroup {
         if ($dep) { $obj = Add-NeoIPCAntibioticGroupSharing -Group $obj -Deployed $dep }
         $obj = Add-NeoIPCAntibioticTranslations -Object $obj -EnglishValue $fields -LocaleMaps $localeMaps
         $groups.Add($obj)
+    }
+
+    # Substance-side drift check: the empty-group throws in the ATC and AWaRe group loops only fire when a group
+    # ends without members. A substance whose atc_group matches no group row case-exactly — a letter-case twin of
+    # a group code included — keys no group and stands in no ATC group in silence; only a case-insensitive map
+    # would hide that by folding it into the group's entry.
+    $atcRowCodes = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($g in $atcGroups) { [void]$atcRowCodes.Add($g.Code) }
+    foreach ($key in $atcMembers.Keys) {
+        if (-not $atcRowCodes.Contains($key)) { throw "No ATC group row matches substance atc_group '$key' — the substance table and the group list have drifted." }
     }
 
     # AWaRe groups: name/shortName/description + UID come from NeoIPC-Antibiotic-AWaRe-Groups.csv (an abstract
@@ -324,6 +350,10 @@ function New-NeoIPCAntibioticOptionGroupSet {
         from. Omit for unlocalized group-sets.
     .PARAMETER PoBaseName
         Catalogue base name inside -PoDirectory. Default 'antibiotics'.
+    .PARAMETER Language
+        The languages to take from -PoDirectory: a table of each one, spelled as its catalogue spells it, and the DHIS2
+        locale to write its translations under, such as @{ de = 'de'; uk = 'uk_UA' }; an empty table takes none.
+        Default: every language that has a catalogue there, under the catalogue's own spelling.
     .OUTPUTS
         [ordered] hashtable with key 'optionGroupSets' (2).
     #>
@@ -333,7 +363,8 @@ function New-NeoIPCAntibioticOptionGroupSet {
         [Parameter(Mandatory)][System.Collections.IDictionary]$OptionGroup,
         [System.Collections.IDictionary]$ExistingPackage,
         [string]$PoDirectory,
-        [string]$PoBaseName = 'antibiotics'
+        [string]$PoBaseName = 'antibiotics',
+        [AllowNull()][System.Collections.IDictionary]$Language
     )
 
     # classify generated groups: ATC-4 (5-char ATC code) vs AWaRe (WHO_AWARE_*); the generated antimicrobial option
@@ -356,7 +387,7 @@ function New-NeoIPCAntibioticOptionGroupSet {
         }
     }
 
-    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName
+    $localeMaps = Get-NeoIPCAntibioticLocaleMap -PoDirectory $PoDirectory -PoBaseName $PoBaseName -Language $Language
 
     $build = {
         param($code, $memberIds)

@@ -49,6 +49,7 @@ install_render_setup <- function(report, ci) {
   source("../common/interval-flags.R")
   source("../common/withheld.R")
   source("../common/antibiotic-table-shape.R")
+  source("../common/legacy-dataset.R")
   # The Partner Report's setup sources its outlier framework whole at the top,
   # so every table chunk can classify measures with `classify_metrics()`; the
   # harness sources it the same way the render does, standing in the global
@@ -88,11 +89,19 @@ install_render_setup <- function(report, ci) {
     reference_data <<- NULL
   setup_src <- knitr::purl("_setup.qmd", quiet = TRUE,
                            output = tempfile(fileext = ".R"))
-  setup_def <- function(name) setup_definition(report, name, src = setup_src)
+  setup_def <- function(name, optional = FALSE) {
+    setup_definition(report, name, src = setup_src, optional = optional)
+  }
   setup_def("compute_col_widths")
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")
+  # The Reference header's licence imprint reads the copyright holder and the
+  # citation its _setup.qmd defines; the Partner setup defines neither, so
+  # these two reads install where the report's file has them and pass over
+  # where it has none.
+  setup_def("copyright_holder", optional = TRUE)
+  setup_def("citation_text", optional = TRUE)
   setup_def("ci_pattern_text_wrap")
   setup_def("ci_pattern_text_default")
   setup_def("ci_pattern_text")
@@ -113,9 +122,11 @@ install_render_setup <- function(report, ci) {
 # table chunk needs, offered to the tests that pin the shape flags and the
 # introductory sentences _setup.qmd computes for the prose files. The name
 # must be assigned exactly once at the file's top level, or the read refuses.
+# Where `optional` is set and the file assigns the name not at all, the read
+# returns nothing instead; more than one top-level assignment still refuses.
 # `src` is an already-purled _setup.qmd; without one the function purls the
 # report's own, resolved from the test working directory.
-setup_definition <- function(report, name, src = NULL) {
+setup_definition <- function(report, name, src = NULL, optional = FALSE) {
   if (is.null(src)) {
     src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
                        output = tempfile(fileext = ".R"))
@@ -124,12 +135,47 @@ setup_definition <- function(report, name, src = NULL) {
     is.call(x) && identical(as.character(x[[1]]), "<-") &&
       identical(as.character(x[[2]]), name)
   }, as.list(parse(src)))
+  if (length(e) == 0L && optional) {
+    return(invisible(NULL))
+  }
   if (length(e) != 1L) {
     rlang::abort(c(
       paste0("`", name, "` is not assigned exactly once at the top level"),
       i = "_setup.qmd must assign the name read once, for the harness to read it."))
   }
   eval(e[[1]], envir = globalenv())
+}
+
+# One labelled chunk of a report's _setup.qmd, whole, evaluated in the global
+# environment as the render evaluates it: purl turns each chunk's label into
+# the `## ----` separator heading that opens its region, and one labelled
+# chunk fills the region up to the next separator — which this refuses when
+# the label turns up other than exactly once, or opens a region without code.
+# The label is matched literally, and a chunk option moved into the fence
+# header reaches the separator and fails the refusal loudly rather than
+# matching wrongly. The stored-path tests read the reports' own stored reads
+# this way, because those reads are a branch, not a name: `setup_definition`
+# reads assignments assigned exactly once at the top level, and a stored path
+# assigns its name on two branches.
+setup_chunk <- function(report, label) {
+  src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                     output = tempfile(fileext = ".R"))
+  lines <- readLines(src, warn = FALSE)
+  seps <- which(startsWith(lines, "## ----"))
+  starts <- which(startsWith(lines, paste0("## ----", label, "----")))
+  if (length(starts) != 1L) {
+    rlang::abort(c(
+      paste0("`", label, "` does not open exactly one region of the purled file"),
+      i = "_setup.qmd must hold the labelled chunk once, for the harness to read it."))
+  }
+  end <- min(c(seps[seps > starts], length(lines) + 1L)) - 1L
+  body <- parse(text = paste(lines[(starts + 1L):end], collapse = "\n"))
+  if (length(body) == 0L) {
+    rlang::abort(c(
+      paste0("the region of `", label, "` holds no code"),
+      i = "an emptied chunk would leave its names unassigned; the test would fail on 'object not found'."))
+  }
+  eval(body, envir = globalenv())
 }
 
 # The English table headers, read the way a render reads them: the shared
@@ -202,6 +248,11 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
     setup_definition(report, "not_comparable_tables")
+    # The surgery chunk reads whether its table prints from `_setup.qmd`
+    # (the section's prose reads the derived `surgery_prose_names_table`
+    # there); the harness pulls that same reading so a surgery case built
+    # through it sees the state the render would.
+    setup_definition(report, "surgery_table_state")
   }
   stem <- if (is.null(table)) label else table
   build_labelled_chunk(
@@ -222,10 +273,11 @@ build_figure_chunk <- function(report, label) {
 
 # The region of a figure file's purled form that cats the sentence under the
 # figure: the plain chunk whose condition tests the reference-side note,
-# evaluated as the render evaluates it after the figure chunk, with the
-# chunk's own gate for the figure having printed standing in for the data
-# reading above it. The printed sentence comes back.
-run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
+# evaluated as the render evaluates it after the figure chunk. The harness
+# stands in for the data reading above the sentence with the one marks field
+# the sentence chunk reads, `marks$bars`; the marks a real figure chunk
+# assigns hold more fields. The printed sentence comes back.
+run_figure_sentence <- function(file, note_name, figure_printed) {
   purled <- knitr::purl(report_path("Partner-Report", "figures", file),
                         quiet = TRUE, output = tempfile(fileext = ".R"))
   lines <- readLines(purled, warn = FALSE)
@@ -235,7 +287,7 @@ run_figure_sentence <- function(file, gate_name, note_name, figure_printed) {
     paste0("nzchar(", note_name, ")"),
     lines[(sep[i] + 1L):(ends[i] - 1L)], fixed = TRUE)), logical(1)))
   expect_length(region, 1L)
-  assign(gate_name, figure_printed, envir = globalenv())
+  assign("marks", list(bars = figure_printed), envir = globalenv())
   paste(capture.output(suppressWarnings(suppressMessages(
     eval(parse(text = paste(lines[(sep[region] + 1L):(ends[region] - 1L)],
                             collapse = "\n")), envir = globalenv())))),
@@ -281,6 +333,17 @@ render_case <- function(report, ci, data_name, data_value, label,
   # environment; `data_name` is the name that assignment reads, which every
   # render case gives it.
   setup_definition(report, "sparse_threshold")
+  # The Reference Report's surgery chunk reads whether its table prints from
+  # `_setup.qmd` (the section's prose reads the derived
+  # `surgery_prose_names_table` there); the harness pulls that same reading so
+  # a surgery case built through it sees the state the render would. The
+  # Partner Report's reading sits beside the `not_comparable_tables`
+  # derivation in `build_table_chunk`, which evaluates it for every Partner
+  # chunk.
+  if (identical(report, "Reference-Report") &&
+      exists("reference_data", envir = globalenv(), inherits = FALSE)) {
+    setup_definition(report, "surgery_table_printed")
+  }
   build_table_chunk(report, label, table = table, preceding = preceding)
 }
 

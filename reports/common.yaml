@@ -2,7 +2,8 @@
 #
 # Layer 2 in the string resource cascade (after glossary.yaml).
 # Shared domain terms, table headers, footnotes, and labels used by
-# multiple reports. Report-specific strings go in content/_sR.yaml.
+# multiple reports. Report-specific strings go in content/_sR.yaml, and what
+# a date and a report's header need in common-basics.yaml.
 #
 # Translated via po4a (po/reports.po4a.cfg) and Weblate.
 # Do not edit generated files (common.<lang>.yaml) — edit .po files instead.
@@ -74,12 +75,6 @@ countryNames:
   Spain: Spain
   Switzerland: Switzerland
   UnitedKingdom: United Kingdom
-# Translators: the form of a printed date; {day} is the day of the month
-# without a leading zero, {month} the month's name from the months block,
-# {year} the four-digit year. English reads "2 December 2026"; your
-# language sets its own order of the three parts.
-date_format: >-
-  {day} {month} {year}
 day: "day"
 digit_group_separator: " "
 # fig-cap: a mapping keyed by name, never a list. The string cascade merges each layer with modifyList(),
@@ -90,22 +85,180 @@ fig-cap:
   panels:
     bnch: "A is a histogram in {step} steps with a density curve of your own department’s data and a density curve of the reference data and B are two boxplots, one of your own department’s data and one of the reference data."
     no-bnch: "A is a histogram in {step} steps with a density curve and B is a boxplot."
+    # Translators: this describes the Partner Report's figure when fewer than
+    # ten patients carry the measurement for the department: the
+    # density curve and the marks of a dataset print only from ten records
+    # with the measurement, so panel A then shows the department's bars
+    # without a curve of its own, and the reference data's curve, and panel B
+    # the reference's box plot alone.
+    bars-and-bnch: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot of the reference data; your own department’s data have no density curve, since a curve needs at least ten records and over fewer would peak at each one’s value."
+    # Translators: this describes the Partner Report's figure when fewer than
+    # ten patients carry the measurement for the department and the
+    # reference data store no density curve either, because the records beyond
+    # either end of the reference's span are not spread over enough departments
+    # to publish: panel A then shows the department's bars alone, without a
+    # density curve, and panel B the reference's box plot.
+    bars-and-bnch-no-curve: "A is a histogram in {step} steps without a density curve, since your own department holds fewer than the ten records a curve needs and the reference’s records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot of the reference data."
+    # Translators: this describes the Partner Report's figure when fewer
+    # than ten patients carry the measurement for the department and no
+    # box plot prints for the reference either, the report joining no
+    # reference data or that data too holding fewer than ten: panel A
+    # then shows the department's bars alone, without a density curve,
+    # and no box plot prints at all.
+    bars-only: "A is a histogram in {step} steps without a density curve, and there is no boxplot: no dataset the figure draws has the ten records that the boxplot’s marks and the curve need, and a curve over fewer records would peak at each one’s value."
+    # Translators: this describes the Partner Report's figure when the
+    # reference data store no density curve, because the records beyond
+    # either end of the reference's span are not spread over enough
+    # departments to publish: the engine stores a curve only across a span
+    # where each tail holds records of at least three departments, none of
+    # them holding more than half, and those besides the two largest
+    # together at least a tenth of the largest one's part; the department's
+    # own histogram and curve and both box plots still print.
+    bnch-no-curve: "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
+    # Translators: this describes the Reference Report's figure: it shows
+    # the reference data alone, its density curve as panel A and its
+    # boxplot as panel B, and this caption carries no step value, unlike
+    # the Partner Report's panel captions.
+    reference: "A is a smoothed density curve of the reference data across its records, and B is a boxplot."
+    # Translators: this describes the Reference Report's figure when the
+    # reference data store no density curve, because the records beyond
+    # either end of the reference's span are not spread over enough
+    # departments to publish: the engine stores a curve only across a span
+    # where each tail holds records of at least three departments, none of
+    # them holding more than half, and those besides the two largest
+    # together at least a tenth of the largest one's part; the box plot
+    # with its marks still prints.
+    reference-no-curve: "A shows no density curve of the reference data, whose records near both ends are not spread over enough departments for the engine to draw one, and B is a boxplot."
   markers:
-    bnch: "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
-    no-bnch: "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50} and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
+    bnch: "Vertical lines in the boxplots represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamonds represent the pooled arithmetic means."
+    no-bnch: "Vertical lines in the boxplot represent the {quantile_25}, {quantile_50}, and {quantile_75} quantiles, the diamond represents the pooled arithmetic mean."
 # fig-alt: concise screen-reader / PDF/UA + axe descriptions of the two distribution figures. Describes the
 # chart type/structure only; the fig-cap above carries the own-vs-reference detail (a screen reader reads both).
 fig-alt:
   fig-bw:
-    bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
-    no-bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+    bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    no-bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the birth-weight figure when fewer than ten
+    # patients carry the birth weight for the department: panel A then
+    # shows the department's bars and the reference data's curve, and panel B
+    # the reference's box plot alone.
+    bars-and-bnch: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the birth-weight figure when fewer than ten
+    # patients carry the birth weight for the department and the reference
+    # data store no density curve: panel A then shows the department's bars
+    # alone, without a density curve, and panel B the reference's box plot.
+    bars-and-bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the birth-weight figure when the
+    # department falls below the ten records its marks and curve need and
+    # no reference box plot prints, the report joining no reference data
+    # or that data too falling below the ten: panel A then shows the
+    # department's bars alone, and no box plot prints.
+    bars-only: "Distribution of birth weight, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the figure when the reference data store no density
+    # curve, because the records beyond either end of the reference's span are
+    # not spread over enough departments to publish: at least three
+    # departments, none holding more than half, and those besides the two
+    # largest together at least a tenth of the largest one's part are needed
+    # in each tail; panel A of the birth-weight figure then shows the
+    # department's own bars and curve, never a reference curve.
+    bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the birth-weight figure of the Reference
+    # Report: it shows the reference data alone, its density curve as
+    # panel A and its box plot with its marks as panel B.
+    reference: "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: this describes the screen-reader text of the birth-weight
+    # figure when the reference data store no density curve, because the
+    # records beyond either end of the reference's span are not spread over
+    # enough departments to publish: at least three departments, none holding
+    # more than half, and those besides the two largest together at least a
+    # tenth of the largest one's part are needed in each tail; panel A then
+    # carries no curve, only the reference box plot and its marks in panel B.
+    reference-no-curve: "Distribution of birth weight, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
   fig-ga:
-    bnch: "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median and third quartile, with the mean shown as a diamond."
-    no-bnch: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median and third quartile, with the mean shown as a diamond."
+    bnch: "Distribution of gestational age, shown as two panels: panel A a histogram with two smoothed density curves, one for this department and one for the reference data; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    no-bnch: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the gestational-age figure when fewer than ten
+    # patients carry the gestational age for the department: panel A
+    # then shows the department's bars and the reference data's curve, and
+    # panel B the reference's box plot alone.
+    bars-and-bnch: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for the reference data; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the gestational-age figure when fewer than ten
+    # patients carry the gestational age for the department and the
+    # reference data store no density curve: panel A then shows the department's
+    # bars alone, without a density curve, and panel B the reference's box plot.
+    bars-and-bnch-no-curve: "Distribution of gestational age, shown as two panels: panel A a histogram without a smoothed density curve; panel B a horizontal box plot of the reference data marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the gestational-age figure when the
+    # department falls below the ten records its marks and curve need and
+    # no reference box plot prints, the report joining no reference data
+    # or that data too falling below the ten: panel A then shows the
+    # department's bars alone, and no box plot prints.
+    bars-only: "Distribution of gestational age, shown as a single panel: a histogram without a smoothed density curve and without a box plot."
+    # Translators: as for the panels key of the same name, this describes the
+    # screen-reader text of the figure when the reference data store no density
+    # curve, because the records beyond either end of the reference's span are
+    # not spread over enough departments to publish: at least three
+    # departments, none holding more than half, and those besides the two
+    # largest together at least a tenth of the largest one's part are needed
+    # in each tail; panel A of the gestational-age figure then shows the
+    # department's own bars and curve, never a reference curve.
+    bnch-no-curve: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the gestational-age figure of the Reference
+    # Report: it shows the reference data alone, its density curve as
+    # panel A and its box plot with its marks as panel B.
+    reference: "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: this describes the screen-reader text of the gestational-age
+    # figure when the reference data store no density curve, because the
+    # records beyond either end of the reference's span are not spread over
+    # enough departments to publish: at least three departments, none holding
+    # more than half, and those besides the two largest together at least a
+    # tenth of the largest one's part are needed in each tail; panel A then
+    # carries no curve, only the reference box plot and its marks in panel B.
+    reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+  # Translators: the value sentences that follow the construction sentence of
+  # the case-mix figures' screen-reader text above, one per drawn part. Each
+  # stands only where the figure draws its part: the count where the figure
+  # prints, the quartiles and mean wherever that dataset's box plot prints,
+  # and the span wherever its curve prints. "This department" is the report's
+  # department; "the reference data" is the network's reference dataset, a
+  # Partner Report's benchmark and what the Reference Report draws. The count
+  # sentences agree with their number and carry a `_one` sibling, as the
+  # families in docs/count-dependent-strings.md do. Values are the figure's
+  # own stored numbers under its axis labels: birth weights in whole grams,
+  # gestational ages in completed weeks.
+  data:
+    count-department: "The figure shows {count} patients of this department."
+    count-department_one: "The figure shows {count} patient of this department."
+    count-reference: "The figure shows {count} patients of the reference data."
+    count-reference_one: "The figure shows {count} patient of the reference data."
+    values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    values-reference: "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    curve-department: "The density curve of this department spans {from} to {to}."
+    curve-reference: "The density curve of the reference data spans {from} to {to}."
 fig_sample_size: "(N = {count} patients)"
+# Translators: the leading line of the notes that stand in a case-mix
+# figure; the condition, and for the reference note its reason, follow as
+# the figure's caption.
+fig_not_enough_data: "Not enough data."
+# Translators: the caption of the note standing in a Partner Report case-mix
+# figure when no patient in the filtered data carries this measurement at
+# all; the figure would have nothing to draw.
+fig_no_records: "Your filter settings must include at least one patient with this measurement for the figure to display."
+# Translators: the caption of the note standing in a Reference Report
+# case-mix figure when fewer than 10 patients carry this measurement; the
+# marks and density curve print only from 10 patients, and the reference
+# figure has no bars to fall back on. The curve is why the figure waits for
+# the tenth: over fewer infants it peaks at each one's own value.
+fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 gramm_abbreviation: "g"
-header:
-  department: Department
 headings:
   antibiotic_utilization: Antibiotic Utilization
   antimicrobial_susceptibility_testing: Antimicrobial Susceptibility Testing
@@ -125,6 +278,7 @@ headings:
   secondary_bsi: Secondary Bloodstream Infections
   severe_infections_and_nec: >
     Severe Neonatal Infections and Necrotizing Enterocolitis
+  sources_and_attributions: Sources and Attributions
   ssi_rate: Surgical Site Infections
 headerList:
   allBirthweights: "All eligible birth weights"
@@ -139,7 +293,6 @@ headerList:
   birthweightFilter: "Birth weight filter"
   countries: Countries
   country: Country
-  created: Created
   dataUpTo: "Data up to"
   reportingPeriod: "Reporting period"
   effectiveAnalysisPeriod: "Effective analysis period"
@@ -189,6 +342,25 @@ headerList:
   specialAnalysisHint: "This is a special analysis that"
   admissionsExceedRecordsNote: "Admissions may exceed records when a patient had more than one admission episode during the surveillance period"
   sumOfPatientDays: Sum of patient days
+  # Page-1 imprint. The licence, the copyright holder, and the citation stand with
+  # the dataset facts above; each is a label whose value the header sets — the
+  # citation's title from the build and its DOI from the edition's render
+  # parameter. The licence reads in three parts: this text CC BY 4.0 and, as the
+  # third-party content it reproduces is non-commercial, the report as a whole
+  # non-commercial only; and that the third-party content keeps its own terms.
+  citeAs: "Cite as"
+  copyrightHolderLabel: "Copyright holder"
+  licenceLabel: "Licence"
+  licenceText: >-
+    The report's own text is licensed under the Creative Commons Attribution 4.0
+    International (CC BY 4.0) licence; as the third-party content it reproduces is
+    licensed for non-commercial use, the report as a whole may be used only for
+    non-commercial purposes.
+  # Translators: the {section} placeholder names the report's closing section, whose
+  # own heading is "Sources and Attributions"; the code fills it from that heading, so
+  # the note names the section by its translated title. Keep {section} as written.
+  thirdPartyTermsNote: >-
+    Third-party content is reproduced under its own terms, listed under {section}.
 contributors:
   # Translators:
   # The statement beneath each table naming how many departments and patients
@@ -437,6 +609,13 @@ contributors:
   inclusionDays: "at least 50 {units}"
   inclusionCount: "at least 5 {units}"
   # Translators:
+  # The surgery share's own inclusion rule. A department enters the share's
+  # quartiles on its patients in the period together with a procedure it
+  # performed, so the rule names both, not a bare count; the clause reads it
+  # after "those with". It takes no {units} placeholder.
+  inclusionSurgeryShare: >-
+    at least 5 patients and a surgical procedure in the period
+  # Translators:
   # The name of a row's denominator in the quartiles' inclusion rule. The
   # sentences that divide by patient-days name the period in their body.
   # A name stands in both shapes of the rule: in the shared-count sentence,
@@ -470,6 +649,11 @@ contributors:
   # The antibiotic table's second measure counts the patients given an
   # antibiotic.
   unitsPatientsGivenAntibiotic: "patients given an antibiotic"
+  # Translators:
+  # The surgery operations measure counts the patients operated on within the
+  # group its row names. The Quartiles sentence reads this name after
+  # "at least 5", in the rule the operations clause carries.
+  unitsPatientsOperatedInGroup: "patients operated on in the group"
   unitsExposedPatients: "exposed patients"
   # Translators:
   # As `pooledPatients`, but the table's rows differ in the departments
@@ -568,6 +752,11 @@ contributors:
   # substance.
   measureReceiving: "the patients receiving a substance"
   # Translators:
+  # Names the surgery table's second measure — the operations per patient
+  # operated on — in the shared Quartiles sentence, lowercased to read inside
+  # the sentence.
+  measureSurgeryOperations: "the operations per patient operated on"
+  # Translators:
   # As `pooledPatients`, followed by one clause per measure of a table
   # pooling two, the clauses joined with a semicolon.
   pooledPatientsQuartilesMeasures: >-
@@ -602,22 +791,6 @@ contributors:
   # Greek the semicolon reads as a question mark; Greek takes the middle
   # dot (·) here.
   separatorClauses: "; "
-# Translators: the month's name, standing in place of the month number in
-# every printed date; the name enters the date at the position the
-# date_format string gives it.
-months:
-  january: January
-  february: February
-  march: March
-  april: April
-  may: May
-  june: June
-  july: July
-  august: August
-  september: September
-  october: October
-  november: November
-  december: December
 mrsa_label: "Methicillin-resistant Staphylococcus aureus (MRSA)"
 no_data: No data.
 not_available: Not available.
@@ -701,7 +874,7 @@ severe_infection_counts_omitted_sentence: "No figures can be given for the refer
 # open as the clause the sentence goes on with, the opening's own lead
 # sentence closes it.
 opening_counts_validation_hint: "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
-nos_footnote: "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
+nos_footnote: "n.o.s. = not otherwise specified; at a genus or a group within it, the infectious agents identified that far but not to the species."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate
   definitions than the department's data, so the two cannot be compared here.
@@ -709,6 +882,16 @@ not_comparable_note: >-
 residual_above_genus_footnote: >-
   Above the genus, a row marked n.o.s. counts the infectious agents recorded
   at its node that no row beneath it counts.
+# The source note printed under each infectious-agent table, in both reports, naming
+# the closing section in words so a reader can find the sources' terms. Shared because
+# both reports reproduce the list's content and the CDC requirements apply wherever
+# NHSN-derived content is reproduced.
+# Translators: the {section} placeholder names the report's closing section, whose own
+# heading is "Sources and Attributions"; the code fills it from that heading, so the note
+# names the section by its translated title. Keep {section} as written.
+infectious_agents_source_note: >-
+  The infectious agents' names and groups come from the NeoIPC list of infectious
+  agents, whose sources and their terms are listed under {section}.
 # The footnotes of the intervals and flags the analysis package stores beside
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator — the
@@ -750,6 +933,12 @@ no_interval_note_short: "Its uncertainty cannot be estimated from the data."
 # as "(2.5–open)"; the open lower limit prints the minimum of the measure
 # instead, so it needs no word.
 interval_open: "open"
+# Translators: the note beneath a table that prints an open upper limit. The
+# placeholder {open} is the word above, as the interval prints it; put it in
+# your language's own quotation marks.
+interval_open_note: >-
+  An interval that ends in “{open}” has no upper limit: too few departments
+  enter the quartile to give one.
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
   requirement, apart from the groups; its rows therefore count infections
@@ -884,6 +1073,12 @@ tbl-antibiotic-utilization:
   pooled_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated across all infants
     from all departments in the reference data.
+  # Translators: this names what the patients-receiving-it share counts
+  # among. It fills the placeholder {units} in the sentence "The equivalent
+  # of fewer than {threshold} independent {units} in the denominator" of the
+  # sparse-data footnote, so the value must be the plural term for the
+  # patients that sentence counts.
+  sparse_units: "patients given any antibiotic"
   substance_days: "Substance-days"
   tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:
@@ -1081,11 +1276,11 @@ tbl-infectious-agent-detection-rate:
   # "Unidentifiable", "Not listed", and a code the released list lacks
   # included; a slot holding only a source or a resistance category does not.
   tested_footnote: >-
-    {column}: Tested is the share of the type's infections whose
-    microbiological test, and whose culture at the depth the infection type
-    records, is recorded positive or negative. The share in the rate columns
-    is that of the tested infections whose test recorded an infectious
-    agent, "Unidentifiable" and "Not listed" and a code the released list
+    {column}: Tested is the share of the type's infections whose test is
+    recorded positive or negative: the microbiological test of a pneumonia,
+    the culture of an SSI at the depth of its type. The share in the rate
+    columns is that of the tested infections whose test recorded an infectious
+    agent, “Unidentifiable” and “Not listed” and a code the released list
     lacks included.
 tbl-patients-exposed:
   abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
@@ -1194,7 +1389,7 @@ tbl-reconciliation-summary:
 tbl-resistance-test-rate:
   carbr_if_3gcr: "in case of 3GCR"
   colr_if_3gcr_and_carbr: "in case of 3GCR and CARBR"
-  n_footnote: "{column}: The aggregated number of antibiotic-resistant infectious agents that have a documented test for antibiotic resistance."
+  n_footnote: "{column}: The aggregated number of infectious agents that have a documented test for antibiotic resistance."
   no_data: "No antibiotic resistance diagnostics data available for these report settings."
   pooled_footnote: "{column}: The antibiotic resistance test rate calculated across all infants from all departments."
   rate_denominator: "Number of infectious agents eligible for antibiotic resistance test recording"
@@ -1253,6 +1448,9 @@ tbl-risk-density-rates:
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
   vascular_catheter: "Vascular catheter"
   ventilatory_support: "Ventilatory support"
+  # Translators: the name of this section's row `any` in a list beneath the
+  # table, where the heading "Ventilatory support" does not stand above it.
+  vs: "Any ventilatory support"
 tbl-secondary-bsi-rates:
   # Translators: a footnote beside the Followed up column of the table of
   # secondary bloodstream infections in both reports. It states that the
@@ -1408,13 +1606,6 @@ tbl-surgical-procedure-rates:
     operation unknown. A procedure none of whose codes a group takes, such as
     one holding only a malformed code, is left out of this table and of the SSI
     rate until its codes are corrected.
-  # Beneath the table: which departments enter each measure's quartiles.
-  # Translators: the count {departments} is the number of departments.
-  contributors_footnote: >-
-    Quartiles: for the share, the {departments} departments that
-    operated in the period with at least 5 patients; for the operations
-    per patient operated on, those with at least 5 patients operated on in
-    the group, at least 5 departments wherever quartiles show.
 tbl-validation-summary:
   tbl-cap: "Records Flagged by the Validation Rules"
   # Translators:
@@ -1504,12 +1695,6 @@ tbl-validation-summary:
   reference_pass_not_run: >-
     The validation rules were not applied to the reference data: they were
     built with the records the rules would remove kept in.
-# Translators:
-# The label of an entry in a report's header or overview list, such as "Created" or "Number of patient
-# records", followed by the value on the next line. `{term}` is replaced by the entry's name. Keep it
-# as written, with the punctuation your language puts after a label: French, for example, writes a
-# no-break space before the colon.
-term_label: "{term}:"
 total: "Total"
 unit_separator: " "
 methods:
@@ -1540,20 +1725,64 @@ methods:
     resampled 2,000 times using non-informative prior distributions, and quartiles
     are recalculated for each iteration. The reported bounds represent the 2.5th
     and 97.5th percentiles of the bootstrap distribution.
-  ci_quartile_auto_note: >-
-    Bootstrap confidence intervals for reference quartiles are displayed only for
-    metrics where quartile values are not suppressed.
   sparse_data: >-
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
     flagged accordingly.
+  no_interval_rule: >-
+    Where the uncertainty of a figure cannot be estimated from the data, the
+    figure prints without a confidence interval and its row carries a note
+    that says so. Where a table prints no interval, the flags on small counts
+    call the figure uncertain without reference to an interval.
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are
     associated with increased vulnerability to healthcare-associated infections.
-    The figures show both the frequency distribution (histogram with density
-    curve) and summary statistics (boxplot with quartiles and pooled arithmetic
-    mean).
+    The figures show the distribution as a density curve and the summary
+    statistics (boxplot with quartiles and pooled arithmetic mean); the
+    Partner Report draws the department's counts per bin as bars beneath its
+    curve.
+  crude_rates: >-
+    The rates of this edition are crude: they carry no adjustment for the
+    differences in case mix between the departments they compare. The NeoIPC
+    Core Protocol's stratified comparison and its standardized infection rate
+    (version 1.2, pp. 43 and 46) are not yet implemented.
+  class_reports_protection: >-
+    The reports of the birth-weight classes and gestational-age ranges, the
+    overall report among them, protect this: no reader, a participating
+    department included with its own figures subtracted, can work out from the
+    edition's reports together a single department's events, days, or patients
+    in a class or range, or attribute a row's events there to one department.
+    Two limits belong to the edition: where only two departments contribute to
+    a span of birth weights or gestational ages, either can work out from the
+    case-mix figures how many of the other's infants fall in each bin of it,
+    and where one alone contributes, anyone can work out how many of its
+    infants do. In neither case can a reader tell, from the reports alone,
+    which department it is. The overall report protects only how its own rows
+    divide among the classes and ranges: the SSI rate's minimum cell aside,
+    it prints its rows in every case, a row that every report of a division
+    withholds included, flagged where the figure is small.
+  class_reports_read_back: >-
+    Where only one or two departments contribute to a case-mix figure, the
+    overall report's figures give that figure's counts per bin back, and a
+    report of a range gives its patient records back as the overall sum. The
+    edition accepts this, because no figure singles out the individual infant
+    closer than its bin.
+  class_reference_price: >-
+    Comparing a department with patients like its own comes at a price in
+    statistical power: with fewer departments and patients, its intervals
+    widen, more quartiles fail the display test, and more rows carry a flag or
+    are withheld.
+  classes_without_report: >-
+    The protocol's birth-weight classes below 500 g and of 1500 g or more hold
+    too few patients for a reference of their own, so no report is published
+    for them. A department in one of these classes compares with the overall
+    reference.
+  report_floor_departments: >-
+    No Reference Report is published unless at least five actively
+    participating departments contribute patient records with a stay ending in
+    the period to what it covers; where a report is not published, its
+    reference dataset is not uploaded either.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
@@ -1686,12 +1915,36 @@ methods:
     calendar day. Antibiotic days are counted from the first dose to the last
     dose of a therapy inclusive, including days where doses were skipped, but not
     days after the last dose. Antibiotic exposure is recorded per individual
-    substance. For reporting, substance-days are aggregated into WHO AWaRe
-    categories (Access, Watch, and Reserve); combination therapy means a single
-    patient-day may contribute substance-days to multiple categories.
+    substance. For reporting, substance-days are aggregated into the 2025 WHO
+    AWaRe categories (Access, Watch, and Reserve); combination therapy means a
+    single patient-day may contribute substance-days to multiple categories.
   surgical_procedures: >-
-    Surgical procedure rates are calculated per 100 patients, not per 1,000
-    patient-days. One patient may contribute multiple procedures.
+    The table gives the share of patients with at least one surgical procedure
+    of the group and the operations per patient operated on, by procedure
+    group.
+sourceLabels:
+  # The only translatable word in the closing section's per-source entries. Each
+  # source's citation, URL, licence designation, and terms live in
+  # reports/common/_sources.yaml, which no translation pipeline reads; that file holds
+  # each source's own wording, or the report's own reproduction statement where a
+  # source states no quotable terms of its own.
+  licence: Licence
+sourcesAttributions:
+  intro: >-
+    The classifications, names, and figures this report presents draw on the sources
+    named below. The report attributes every source it draws on and reproduces each
+    source's material under the terms that source sets; those terms stay the source's
+    own.
+  infectiousAgentSources: Sources of the Infectious-Agent Classification
+  antibioticSources: Sources of the Antibiotic Classification
+  # Shown only in a translated edition. The citations and licence notices stand in
+  # their original wording; what a reader reads here was translated from English.
+  # Translators: the {licence} placeholder is filled with the licence's own
+  # designation, CC BY 4.0, linked to the licence text; do not translate those
+  # letters.
+  translationCatalogue: >-
+    The infectious-agent names of this edition were translated from English through
+    Weblate and are published under the terms of the translation catalogue ({licence}).
 vre_label: "Vancomycin-resistant Enterococcus (VRE)"
 # Translators: the abbreviation of "week" a table or figure prints after a
 # count ("28 wk"); running text spells the word out. It is never
