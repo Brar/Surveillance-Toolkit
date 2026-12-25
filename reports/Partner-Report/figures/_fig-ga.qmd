@@ -17,7 +17,7 @@ include_localised("_fig-intro-gestational-age.Rmd")
 
 ```{r}
 #| label: fig-ga
-#| fig-alt: !expr 'sR$`fig-alt`$`fig-ga`[[case_mix_figure_panels(benchmark_data$gestational_age_figure, if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own")$panel]]'
+#| fig-alt: !expr 'case_mix_figure_description(benchmark_data$gestational_age_figure, if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own", week_labels, "gestational_age", "fig-ga", round_values = FALSE)'
 #| results: asis
 #| fig-cap: !expr '{p <- case_mix_figure_panels(benchmark_data$gestational_age_figure, if (gestational_age_figure_ref_state == "shown") benchmark_data$dataset_names else "own"); paste(c(list(sR$`fig-cap`$`fig-ga`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(benchmark_data$gestational_age_figure, "own"))), interpolate_translation(if (p$panel == "bnch") sR$`fig-cap`$panels$bnch else if (p$panel == "bnch-no-curve") sR$`fig-cap`$panels$`bnch-no-curve` else if (p$panel == "no-bnch") sR$`fig-cap`$panels$`no-bnch` else if (p$panel == "bars-and-bnch") sR$`fig-cap`$panels$`bars-and-bnch` else if (p$panel == "bars-and-bnch-no-curve") sR$`fig-cap`$panels$`bars-and-bnch-no-curve` else sR$`fig-cap`$panels$`bars-only`, step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))), if (is.null(p$markers)) list() else list(interpolate_translation(if (p$markers == "bnch") sR$`fig-cap`$markers$bnch else sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))), collapse = " ")}'
 
@@ -68,16 +68,6 @@ if (!marks$bars) {
                     as.integer((x[1] - ga_break_offset) / 7)) / 2)
     ) * 7 + ga_break_offset
   }
-  week_labels <- function(x) {
-    paste(
-      format(
-        as.integer(x / 7),
-        big.mark = sR$digit_group_separator
-      ),
-      sR$week_abbreviation,
-      sep = sR$unit_separator)
-  }
-
   density_data <- benchmark_data$gestational_age_figure$density |>
     dplyr::filter(dataset == "own")
 

@@ -15,6 +15,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The birth-weight and gestational-age case-mix figures of the Partner and
+  Reference Reports describe their values to a screen reader, not just their
+  construction. Where a figure prints, its description states the patient
+  count of the dataset it draws, that dataset's quartiles and mean as its own
+  axis labels show them, and, wherever its density curve draws, the span that
+  curve covers. A joined reference is described by its own sentences beside
+  the department's, and a reference that is withheld, refused, or absent adds
+  no word, so the withheld figure and the one without a reference read alike.
+  A figure too small to draw stands a note in its place, and that note states
+  no values. A count of one patient reads in the singular.
 - The Partner Report and the Reference Report now carry their licence. The
   Reference Report's first page names the copyright holder and states that the
   report's own text stands under CC BY 4.0 while the report as a whole, which
@@ -30,6 +40,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   reports say where the names they print come from. The Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
+- The text Quarto generates when a report renders — the contents
+  title, figure and table captions, the equation, section, and
+  appendix prefixes, the callout titles, the title-block labels, and
+  the labels a screen reader announces — can now follow the report's
+  language. These strings travel through the same translation
+  catalogues as a report's own text and switch to the report's
+  language as translations arrive; a string not yet translated prints
+  in English, as it does today. They stood fixed in English wherever
+  Quarto carries no translation of its own.
 - A note beneath each table of the Partner and Reference Reports that pools
   departments says what its pooled column pools: how many departments the
   pooled figures come from and how many patients stand behind them, and,
@@ -140,6 +159,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedures of one date hold together (rule 71), and an infection that a surgical procedure form's
   window holds although no counted procedure takes it (rule 72). A new problem detail explains the
   attribution by date once and then says what each warning asks the team to look at.
+- The Validation Report warns of each day count that a completed surveillance end form leaves blank
+  (rule 74), such as the CVC days or the antibiotic days. A new problem detail says why a blank does
+  not mean 0 and how to complete the form, and the note on warnings now covers a missing value that
+  only some of the analyses need.
 - The reports say what a reference dataset leaves out. A withheld reference figure of the
   Partner Report's tables prints as an em dash footnoted as withheld, and a withheld quartile
   keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on
@@ -199,6 +222,24 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Partner Report prints the tables of nosocomial and of device-associated infections for a
+  department that recorded no such infection, with its zeros beside the reference, where it printed
+  "No data.": no infection over the department's patient-days or device-days is a result to compare.
+  Only a department without such days gets no table.
+- The Partner Report's comparison with the reference shows a rate that stands far from the pooled rate
+  where the reference gives no quartiles. Such a rate raises the callout by itself and stands in a list
+  of its own, of what is more than ten times the pooled rate or below a tenth of it; it was mentioned
+  only where another metric raised the callout, and in no list. The lists of the antibiotic groups and
+  the sentences on surgical procedures follow the same rule.
+- The Partner Report's comparison texts name possible reasons for a result and judge no result as good
+  or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
+  the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". No
+  text says any more which antibiotics work: where third-generation cephalosporin resistance alone is
+  high, it points to the susceptibility results of each infection.
+- Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
+  Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
+  data, or credited prevention and referred to a table that is empty for such a department. The
+  sentence follows the lists of what is high, which it preceded.
 - The Validation Report's message on a sepsis form without an infectious agent that does not meet the
   definition of clinical sepsis names systemic antibiotic therapy, as the protocol's definition does,
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an
@@ -616,7 +657,35 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that a high sepsis/BSI rate may come from infections without a device is said only where the rate
   of every catheter in use is known and contradicts it, and where the department used none, which
   read the advice on catheters before. In the same way, a rate associated with invasive or
-  non-invasive ventilation that is above its range speaks first beside a low pneumonia rate.
+  non-invasive ventilation that is above its range speaks before the rate for any ventilatory
+  support where that one is not, and a department that supported nobody's breathing is no longer
+  advised on ventilator care.
+- Every row that the Partner Report compares with the reference is listed where it stands outside. A
+  total, such as any ventilatory support or any antibiotic, was left out as soon as one of its parts
+  was listed or spoken of, so that an excess in it stood nowhere; it is listed with its parts now, and
+  every metric that no text of its group speaks of is named in the general sentence. The overall row
+  of the surgical procedures and the single substances of the antibiotic table have no comparison
+  text, as before. In the list the use of any ventilatory support carried the name of the pneumonia
+  associated with it, and any antibiotic the bare code "ab"; by reporting group, Enterobacterales
+  stood twice.
+- The Partner Report's comparison texts claim only what the reference shows. They say "reference
+  range" of no metric that was judged by the pooled rate for want of quartiles, "across infection
+  types" of no single type, and nothing of the Access or Watch group, or of carbapenem resistance,
+  where the reference gives nothing to compare it with. A missing quartile is no longer "not yet
+  available", since a row of rare events may never have one, and the note under the table of secondary
+  bloodstream infections no longer lays it to fewer than 5 contributing departments, which it said
+  whatever their number. The note that resistant infectious agents can explain an antibiotic rate
+  prints only where the Watch or the Reserve group is high. A high positive share is laid to the
+  choice of the infections tested and to sampling, where the text named thorough workup, which for
+  pneumonia and surgical site infections tends to lower that share.
+- The Partner Report's texts on the AWaRe groups no longer contradict each other. Little use of the
+  Watch group is not called conservative beside much use of the Reserve group, a Reserve group that is
+  high alone is not followed by a shift towards broader spectrum, nor three high groups by a signal of
+  the Watch group, and a group that the department did not give is not said to stand higher than
+  another.
+- Where the rates of both catheters, or of both kinds of ventilation beside an ordinary rate for any
+  ventilatory support, compare alike in the Partner Report, the text gives the advice on each. It gave
+  that on the first alone.
 - The Partner Report leaves the devices out of the explanation of a high sepsis/BSI or pneumonia rate
   only where the department is known to have used them no more than the reference does. These rates
   are per patient-day and the device-associated ones per device-day, so much use can carry the whole

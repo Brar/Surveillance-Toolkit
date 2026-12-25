@@ -38,9 +38,11 @@ include_localised("_methods-device-associated.Rmd")
 
 check_outlier_interpretation <- FALSE
 
-# Conditionally render table only if department data exists
-if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) && 
-    sum(benchmark_data$dev_ass_incidence_density_rate_table$n_own, na.rm = TRUE) > 0) {
+# The table prints wherever the department has a rate, one of 0 included: no
+# recorded infection over its device-days is a result to compare. It stays
+# away only from a department that used none of the devices, which has no rate.
+if (any(!is.na(
+      benchmark_data$dev_ass_incidence_density_rate_table$pooled_own))) {
   
   # The reference block stands wherever the join ran and was not refused.
   # The withheld marks are read measure by measure below, and one measure's

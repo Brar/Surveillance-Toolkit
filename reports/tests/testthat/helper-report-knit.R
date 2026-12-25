@@ -1,6 +1,6 @@
-# Knits the whole Reference Report over one stored dataset, as a render does
-# before Pandoc: every chunk of every included file, in order, under the
-# report's own parameters. The table tests build one chunk at a time, so what
+# Knits the whole Reference Report or Partner Report over one stored dataset,
+# as a render does before Pandoc: every chunk of every included file, in order,
+# under the report's own parameters. The table tests build one chunk at a time, so what
 # happens between the chunks, or in one whose table the report does not show,
 # is seen here alone.
 #
@@ -34,6 +34,19 @@ knit_reference_report <- function(dataset, preset = NULL, params = list(),
   callr::r(knit_report_here, args = list(
     dir = normalizePath(report_path("Reference-Report"), winslash = "/"),
     file = "Reference-Report.qmd", changed = params, to = to),
+    env = c(callr::rcmd_safe_env(), NEOIPCR_DEV_PATH = "", LANGUAGE = "en"))
+}
+
+# The same for the Partner Report over a department's data joined with its
+# reference, as `get_benchmark_data()` hands them over and a build stores them.
+knit_partner_report <- function(benchmark, params = list()) {
+  data_file <- tempfile(fileext = ".json")
+  on.exit(unlink(data_file))
+  write_lf(as.character(jsonlite::serializeJSON(benchmark)), data_file)
+  params$partnerDataFile <- normalizePath(data_file, winslash = "/")
+  callr::r(knit_report_here, args = list(
+    dir = normalizePath(report_path("Partner-Report"), winslash = "/"),
+    file = "Partner-Report.qmd", changed = params),
     env = c(callr::rcmd_safe_env(), NEOIPCR_DEV_PATH = "", LANGUAGE = "en"))
 }
 
@@ -100,6 +113,35 @@ landscape_pages <- function(knitted) {
   parts <- strsplit(knitted$text, "\\begin{landscape}", fixed = TRUE)[[1]][-1]
   vapply(strsplit(parts, "\\end{landscape}", fixed = TRUE), `[[`,
          character(1), 1L)
+}
+
+# The boxes that compare the department with the reference in a knitted Partner
+# Report, each under the label of the table it stands beneath: its lines from
+# the heading on, without the empty ones. The report hides a part that its
+# parameters turn off in a division of its own, and what stands there is left
+# out.
+knitted_comparisons <- function(knitted) {
+  boxes <- list()
+  table <- NA_character_
+  open <- character(0)
+  for (line in trimws(strsplit(knitted$text, "\n", fixed = TRUE)[[1]])) {
+    if (grepl("^:::+ *\\{", line)) {
+      open <- c(open, line)
+      if (grepl(".callout-tip", line, fixed = TRUE))
+        boxes[[length(boxes) + 1L]] <- list(
+          table = table, lines = character(0),
+          hidden = any(grepl("content-hidden", open, fixed = TRUE)))
+    } else if (grepl("^:::+$", line)) {
+      open <- utils::head(open, -1L)
+    } else if (grepl("^\\[table .+: \\d+ rows\\]$", line)) {
+      table <- sub("^\\[table (.+): \\d+ rows\\]$", "\\1", line)
+    } else if (nzchar(line) && any(grepl(".callout-tip", open, fixed = TRUE))) {
+      boxes[[length(boxes)]]$lines <- c(boxes[[length(boxes)]]$lines, line)
+    }
+  }
+  shown <- Filter(function(box) !box$hidden, boxes)
+  stats::setNames(lapply(shown, `[[`, "lines"),
+                  vapply(shown, `[[`, character(1), "table"))
 }
 
 # The tables that the dataset of a birth-weight class or a gestational-age

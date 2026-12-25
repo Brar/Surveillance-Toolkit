@@ -693,7 +693,8 @@ test_that("the antibiotic outlier callout names the fixture's group of no ATC co
   label <- as.character(no_atc$display_name)
   expect_gt(no_atc$pooled_share_own, no_atc$q3_share_ref)
   sections <- antibiotic_outlier_sections(
-    classify_antibiotic_share(aut), atc5_rows, "above the reference", "below the reference")
+    classify_antibiotic_share(aut), atc5_rows,
+    stats::setNames(names(outlier_directions), names(outlier_directions)))
   text <- paste(sections, collapse = "\n")
   expect_match(text, label, fixed = TRUE)
   expect_false(grepl("(^|[^A-Za-z])NA([^A-Za-z]|$)", text))

@@ -841,14 +841,16 @@ if (exists("has_reference") && has_reference &&
     !is.null(benchmark_data$antibiotic_utilization_table)) {
   atc5_rows <- benchmark_data$antibiotic_utilization_table |>
     dplyr::filter(.data$row_type == "atc5")
+  framings <- function(prefix) stats::setNames(
+    sR$outlier[paste0(prefix, names(outlier_directions))],
+    names(outlier_directions))
   sections <- c(
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_table, atc5_rows,
-      sR$outlier$framing_above_q3, sR$outlier$framing_below_q1),
+      framings("framing_")),
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_share, atc5_rows,
-      sR$outlier$share_framing_above_q3, sR$outlier$share_framing_below_q1,
-      q1_column = "q1_share_ref"))
+      framings("share_framing_")))
 
   if (length(sections) > 0) {
     cat("\n\n::: {.callout-tip}\n")

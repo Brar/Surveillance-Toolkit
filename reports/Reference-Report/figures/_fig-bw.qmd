@@ -1,6 +1,6 @@
 ```{r}
 #| label: fig-bw
-#| fig-alt: !expr 'if (figure_record_count(reference_data$birth_weight_figure) >= 10L && nrow(reference_data$birth_weight_figure$density) > 1L) sR$`fig-alt`$`fig-bw`$reference else sR$`fig-alt`$`fig-bw`$`reference-no-curve`'
+#| fig-alt: !expr 'case_mix_figure_description(reference_data$birth_weight_figure, labels_bw, "birth_weight", "fig-bw", round_values = TRUE)'
 #| results: asis
 #| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-bw`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(reference_data$birth_weight_figure))), (if (nrow(reference_data$birth_weight_figure$density) > 1L) interpolate_translation(sR$`fig-cap`$panels$reference) else interpolate_translation(sR$`fig-cap`$panels$`reference-no-curve`)), interpolate_translation(sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 

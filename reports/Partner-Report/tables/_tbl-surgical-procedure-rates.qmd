@@ -443,86 +443,53 @@ if (surgery_table_state$printed) {
 
   # Each measure is classified against its own reference measure, so a
   # department that departs on one but not the other is named only for the one.
-  # The shared classify_metrics reads `pooled_own` and `q1_ref`/`q3_ref`; each
-  # measure is projected onto those names and classified, once per measure.
-  # A department-only join carries no reference columns at all; the renames take
-  # only the columns the join actually carries, and the classification of a
-  # measure without reference quartiles answers empty. The overall row leaves
+  # The shared classify_metrics reads each figure under its bare name with the
+  # side it belongs to, `q1_ref` for `q1_share_ref`; each measure is projected
+  # onto those names, the reference's flags included, and classified.
+  # A department-only join carries no reference columns at all; the projection
+  # takes only the columns the join actually carries, and the classification of
+  # a measure without reference quartiles answers empty. The overall row leaves
   # the classification: the notes name procedure groups, and the overall row
   # aggregates over them, so a departure of the whole stays a table observation
   # rather than becoming a group the note misnames.
-  share_rename <- c(
-    pooled_own = "pooled_share_own",
-    ci_lower_own = "ci_lower_share_own",
-    ci_upper_own = "ci_upper_share_own",
-    pooled_ref = "pooled_share_ref",
-    ci_lower_ref = "ci_lower_share_ref",
-    ci_upper_ref = "ci_upper_share_ref",
-    q1_ref = "q1_share_ref", q2_ref = "q2_share_ref", q3_ref = "q3_share_ref",
-    q1_ci_lower_ref = "q1_ci_lower_share_ref",
-    q1_ci_upper_ref = "q1_ci_upper_share_ref",
-    q2_ci_lower_ref = "q2_ci_lower_share_ref",
-    q2_ci_upper_ref = "q2_ci_upper_share_ref",
-    q3_ci_lower_ref = "q3_ci_lower_share_ref",
-    q3_ci_upper_ref = "q3_ci_upper_share_ref")
-  operations_rename <- c(
-    pooled_own = "pooled_operations_own",
-    pooled_ref = "pooled_operations_ref",
-    q1_ref = "q1_operations_ref", q2_ref = "q2_operations_ref",
-    q3_ref = "q3_operations_ref")
-  surgery_share_map <- classify_metrics(
+  classify_measure <- function(measure) {
+    bare <- c("pooled_own", "ci_lower_own", "ci_upper_own",
+              "pooled_ref", "ci_lower_ref", "ci_upper_ref",
+              "no_interval_ref", "df_low_ref", "sparse_data_ref",
+              "q1_ref", "q2_ref", "q3_ref")
+    columns <- stats::setNames(
+      sub("_(own|ref)$", paste0("_", measure, "_\\1"), bare), bare)
     surgery_data |>
       dplyr::filter(.data$pro_cat != "overall") |>
-      dplyr::rename(!!!share_rename[share_rename %in% names(surgery_data)]) |>
-      dplyr::select("pro_cat", tidyselect::any_of(c(
-        "pooled_own", "ci_lower_own", "ci_upper_own",
-        "pooled_ref", "ci_lower_ref", "ci_upper_ref",
-        "q1_ref", "q2_ref", "q3_ref",
-        "q1_ci_lower_ref", "q1_ci_upper_ref",
-        "q2_ci_lower_ref", "q2_ci_upper_ref",
-        "q3_ci_lower_ref", "q3_ci_upper_ref"))),
-    identifier_col = "pro_cat")
-  surgery_operations_map <- classify_metrics(
-    surgery_data |>
-      dplyr::filter(.data$pro_cat != "overall") |>
-      dplyr::rename(!!!operations_rename[operations_rename %in%
-                                           names(surgery_data)]) |>
-      dplyr::select("pro_cat", tidyselect::any_of(c(
-        "pooled_own", "pooled_ref", "q1_ref", "q2_ref", "q3_ref"))),
-    identifier_col = "pro_cat")
-  # One interpolation call per measure and direction, each naming its template
-  # as a literal path under `sR`: the interpolation hygiene check follows
-  # every template to its string statically, and a path computed through a
-  # loop variable is one it cannot read.
+      dplyr::select("pro_cat", tidyselect::any_of(columns)) |>
+      classify_metrics(identifier_col = "pro_cat")
+  }
+  # Every sentence is named by its literal path under `sR`: the interpolation
+  # hygiene check follows each template to its string statically, and a path
+  # put together from the loop's variables is one it cannot read.
   surgery_outlier_texts <- character(0)
-  share_above <- get_outliers_above(surgery_share_map)
-  share_below <- get_outliers_below(surgery_share_map)
-  operations_above <- get_outliers_above(surgery_operations_map)
-  operations_below <- get_outliers_below(surgery_operations_map)
-  if (length(share_above) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_share_above, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(share_above, sR), sR))))
-  if (length(share_below) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_share_below, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(share_below, sR), sR))))
-  if (length(operations_above) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_operations_above, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(operations_above, sR), sR))))
-  if (length(operations_below) > 0)
-    surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
-      interpolate_translation(
-        sR$outlier$surgery_operations_below, .open = "{", .close = "}",
-        groups = join_group_names(
-          localize_procedure_groups(operations_below, sR), sR))))
+  for (measure in c("share", "operations")) {
+    outliers <- get_outliers(classify_measure(measure))
+    for (direction in names(outliers)) {
+      if (length(outliers[[direction]]) == 0L) next
+      surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
+        interpolate_translation(
+          switch(paste0(measure, "_", direction),
+            share_above_q3 = sR$outlier$surgery_share_above,
+            share_above_pooled = sR$outlier$surgery_share_above_pooled,
+            share_below_q1 = sR$outlier$surgery_share_below,
+            share_below_pooled = sR$outlier$surgery_share_below_pooled,
+            operations_above_q3 = sR$outlier$surgery_operations_above,
+            operations_above_pooled =
+              sR$outlier$surgery_operations_above_pooled,
+            operations_below_q1 = sR$outlier$surgery_operations_below,
+            operations_below_pooled =
+              sR$outlier$surgery_operations_below_pooled),
+          .open = "{", .close = "}",
+          groups = join_group_names(
+            localize_procedure_groups(outliers[[direction]], sR), sR))))
+    }
+  }
 
   # The reference's withheld rows stand noted on their blanked figures, at
   # the reference columns of both measures under their spanners.

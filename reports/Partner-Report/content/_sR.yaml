@@ -153,35 +153,36 @@ outlier:
   agent_detection_per_inf_type_interpretation_all_above: >-
     Shares of infections with an infectious agent recorded are above the
     reference range across infection types. Higher shares may reflect
-    thorough microbiological workup practices.
+    extensive microbiological workup.
   agent_detection_per_inf_type_interpretation_all_below: >-
     Shares of infections with an infectious agent recorded are below the
     reference range across infection types. Lower shares may reflect
     differences in microbiological sampling practices or laboratory capacity.
   agent_detection_per_inf_type_interpretation_some_above: >-
     Higher shares of infections with an infectious agent recorded may reflect
-    thorough microbiological workup practices for these infection types.
+    extensive microbiological workup.
   agent_detection_per_inf_type_interpretation_some_below: >-
     Lower shares of infections with an infectious agent recorded may reflect
-    differences in microbiological sampling practices or laboratory capacity
-    for these infection types.
+    differences in microbiological sampling practices or laboratory capacity.
   # Translators: the callouts of the engine's positive share, printed in the
   # same places as the four sentences above; the table above them gives no
-  # detection rate, only the share of the tested infections.
+  # detection rate, only the share of the tested infections. More testing does
+  # not raise that share: for pneumonia and surgical site infections, testing
+  # only the clear cases does.
   agent_detection_per_inf_type_interpretation_all_above_engine: >-
     Positive shares are above the reference range across infection types.
-    Higher positive shares may reflect thorough microbiological workup
-    practices.
+    Higher positive shares may reflect which infections are tested and how
+    samples are taken.
   agent_detection_per_inf_type_interpretation_all_below_engine: >-
     Positive shares are below the reference range across infection types.
     Lower positive shares may reflect differences in microbiological sampling
     practices or laboratory capacity.
   agent_detection_per_inf_type_interpretation_some_above_engine: >-
-    Higher positive shares may reflect thorough microbiological workup
-    practices for these infection types.
+    Higher positive shares may reflect which infections are tested and how
+    samples are taken.
   agent_detection_per_inf_type_interpretation_some_below_engine: >-
     Lower positive shares may reflect differences in microbiological sampling
-    practices or laboratory capacity for these infection types.
+    practices or laboratory capacity.
 
   # ── Surgery interpretation (per measure) ───────────────────────────
   # The surgery table gives two measures, so a department can depart from the
@@ -190,28 +191,46 @@ outlier:
   # Translators: the placeholder {groups} lists the departing procedure
   # groups joined into a sentence by the listJoin, listSeparator, and
   # conjunction strings of the headerList section, so the joining follows
-  # the report's own language; keep the reading that follows.
+  # the report's own language; keep the reading that follows. The four texts
+  # that speak of the pooled share or the pooled number print for the groups
+  # for which the reference gives no quartiles, and so no reference range.
   surgery_share_above: >-
     The share of patients operated on is above the reference range in {groups}.
     This may reflect a higher-acuity case mix or a surgical referral centre
     profile.
+  surgery_share_above_pooled: >-
+    The share of patients operated on is more than ten times the pooled share
+    of the reference population in {groups}, where the reference gives no
+    quartiles. This may reflect a higher-acuity case mix or a surgical
+    referral centre profile.
   surgery_share_below: >-
     The share of patients operated on is below the reference range in {groups}.
     This may reflect patients transferred elsewhere for surgery.
+  surgery_share_below_pooled: >-
+    The share of patients operated on is below a tenth of the pooled share of
+    the reference population in {groups}, where the reference gives no
+    quartiles. This may reflect patients transferred elsewhere for surgery.
   surgery_operations_above: >-
     Operations per patient operated on are above the reference range in
     {groups}. This may reflect complex cases or staged and repeated procedures.
+  surgery_operations_above_pooled: >-
+    Operations per patient operated on are more than ten times the pooled
+    number of the reference population in {groups}, where the reference gives
+    no quartiles. This may reflect complex cases or staged and repeated
+    procedures.
   surgery_operations_below: >-
     Operations per patient operated on are below the reference range in
     {groups}. This may reflect fewer staged or repeated procedures.
+  surgery_operations_below_pooled: >-
+    Operations per patient operated on are below a tenth of the pooled number
+    of the reference population in {groups}, where the reference gives no
+    quartiles. This may reflect fewer staged or repeated procedures.
 
   # ── Zero early-exit strings (only for hierarchical total metrics) ─
   antibiotic_rate_ab_zero: >-
-    No antibiotic exposure was recorded during the surveillance period
-    despite available patient day data. This is unusual in a neonatal
-    setting and may indicate incomplete data capture, a very small
-    population resulting from narrow filter criteria, or generation of
-    the report very early after starting surveillance.
+    No antibiotic exposure was recorded during the surveillance period. How
+    much this says depends on how completely antibiotics were recorded, on
+    the number of patients, and on how long surveillance has run.
 
   # ── Antibiotic rates interpretation ────────────────────────────────
   antibiotic_rate_interpretation_all_above: >-
@@ -240,22 +259,25 @@ outlier:
     pattern is typically associated with documented resistant
     infectious agents rather than empirical prescribing.
   antibiotic_rate_interpretation_review_resistance: >-
-    This may be considered together with resistance and infectious-agent
-    detection results, as Watch- and Reserve-group use may be expected
-    to increase where resistant or multidrug-resistant infectious agents
-    are common.
+    Elevated Watch- or Reserve-group exposure may be considered together
+    with resistance and infectious-agent detection results, as it may be
+    expected where resistant or multidrug-resistant infectious agents are
+    common.
   antibiotic_rate_interpretation_watch_high: >-
     Elevated Watch-group exposure may reflect broader-spectrum
     empirical prescribing. De-escalation practices and indication
     quality may be relevant considerations.
   antibiotic_rate_interpretation_watch_low: >-
     Low Watch-group exposure may reflect conservative prescribing
-    that favours Access-group agents. This may be consistent with
-    appropriate antibiotic stewardship practices.
+    that favours Access-group agents.
+  # Stands alone under the table of secondary bloodstream infections where the
+  # reference gives quartiles for none of its rows. How many departments a row
+  # needs for them differs between releases, so the text gives no number.
   caution_limited_data: >-
-    The reference data is based on fewer than 5 contributing
-    departments. Comparisons should be interpreted with caution due
-    to limited sample size.
+    The reference gives no quartiles for these rates, because too few
+    departments have enough infections of these types or because secondary
+    bloodstream infections after them are too rare. A comparison with the
+    pooled rates calls for caution.
   # ── Composable interpretation framework ───────────────────────
   composed:
     # Stands under a low device-associated rate beside little use of its
@@ -264,6 +286,14 @@ outlier:
     # few device-days, which it need not in a large department.
     # Translators: "this" is the low use that the sentence before names.
     action_few_device_days: "Where this means few device-days, a low rate may also be due to chance."
+    # Translators: stands under a rate of 0, for every infection and every
+    # device, in place of the possible reasons for a low rate. The sentence
+    # before names the rate: "The CVC-associated sepsis/BSI rate is below the
+    # reference range."
+    action_none_recorded: >-
+      No such infection was recorded. How much this says depends on how
+      completely infections were recorded and on how many days the rate rests
+      on.
     # Translators: in every clause, {paired_label} is the name of a measure:
     # one without a plural, as in "CVC utilization", one rate, as in
     # "CVC-associated sepsis/BSI rate", or several rates, as in
@@ -279,25 +309,24 @@ outlier:
     # utilization"; each reference is empty or a table in brackets with a
     # space before it, " (Table 8)".
     clause_fallback_above: >-
-      . Reference quartiles for the
-      {primary_paired_label}{primary_paired_ref} are not yet available,
-      while the {fallback_paired_label} is above the reference
+      . The reference gives no quartiles for the
+      {primary_paired_label}{primary_paired_ref}, while the
+      {fallback_paired_label} is above the reference
       range{fallback_paired_ref}
     clause_fallback_below: >-
-      . Reference quartiles for the
-      {primary_paired_label}{primary_paired_ref} are not yet available,
-      while the {fallback_paired_label} is below the reference
+      . The reference gives no quartiles for the
+      {primary_paired_label}{primary_paired_ref}, while the
+      {fallback_paired_label} is below the reference
       range{fallback_paired_ref}
     clause_fallback_within: >-
-      . Reference quartiles for the
-      {primary_paired_label}{primary_paired_ref} are not yet available,
-      while the {fallback_paired_label} is within the reference
+      . The reference gives no quartiles for the
+      {primary_paired_label}{primary_paired_ref}, while the
+      {fallback_paired_label} is within the reference
       range{fallback_paired_ref}
     clause_no_quartiles: >-
-      . Reference quartiles for the {paired_label}{paired_ref} are
-      not yet available
-    # Withheld and refused quartiles are the dataset's decision, not a
-    # delivery that has not happened: the table's own note carries which
+      . The reference gives no quartiles for the {paired_label}{paired_ref}
+    # Withheld and refused quartiles are the dataset's decision, not a lack
+    # of departments or events: the table's own note carries which
     # row or measure the dataset withholds; a translation should match
     # the wording of that note.
     clause_reference_withheld: >-
@@ -308,15 +337,13 @@ outlier:
       were calculated under other rate definitions and cannot be
       compared here
     clause_concordant_high_pooled: >-
-      , consistent with the elevated {paired_label}{paired_ref},
-      noting that reference quartiles for this metric are not
-      yet available
+      , consistent with the elevated {paired_label}{paired_ref}, for which
+      the reference gives no quartiles
     clause_concordant_low_pooled: >-
-      , consistent with the low {paired_label}{paired_ref},
-      noting that reference quartiles for this metric are not
-      yet available
-    clause_discordant_high_pooled: " despite the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
-    clause_discordant_low_pooled: " despite the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+      , consistent with the low {paired_label}{paired_ref}, for which the
+      reference gives no quartiles
+    clause_discordant_high_pooled: " despite the elevated {paired_label}{paired_ref}, for which the reference gives no quartiles"
+    clause_discordant_low_pooled: " despite the low {paired_label}{paired_ref}, for which the reference gives no quartiles"
     # Translators: follows an opening in one sentence: "The necrotizing
     # enterocolitis rate is above the reference range, with the human milk
     # exposure within the reference range (Table 8)".
@@ -339,15 +366,25 @@ outlier:
     similar_pattern: "A similar pattern is observed for the {metric_labels}."
 
   dev_ass_ventilatory_support_vs_zero: >-
-    No ventilatory support-associated infections were recorded during
-    the surveillance period despite available denominator data.
+    No infections associated with ventilatory support were recorded during
+    the surveillance period. How much this says depends on how completely
+    infections were recorded and on the number of days of ventilatory
+    support.
+  # ── Universal framing and fallback ────────────────────────────────
+  # One text above the list of each direction in which a metric can stand
+  # outside the reference, in the order in which the callout prints them.
   framing_above_q3: >-
     The following metrics are above the 75th percentile of the
     reference population:
-  # ── Universal framing and fallback ────────────────────────────────
+  framing_above_pooled: >-
+    The following metrics are more than ten times the pooled rate of the
+    reference population. The reference gives no quartiles for them:
   framing_below_q1: >-
     The following metrics are below the 25th percentile of the
     reference population:
+  framing_below_pooled: >-
+    The following metrics are below a tenth of the pooled rate of the
+    reference population. The reference gives no quartiles for them:
   # ── Antibiotic share framing ────────────────────────────────────────
   # The share of the patients given any antibiotic who received each group is its
   # own metric beside the days-of-therapy rate (the days-of-therapy shape's use
@@ -358,10 +395,20 @@ outlier:
     For each of the following groups, the share of the patients given any
     antibiotic who were given one of the group is above the 75th percentile
     of the reference population:
+  share_framing_above_pooled: >-
+    For each of the following groups, the share of the patients given any
+    antibiotic who were given one of the group is more than ten times the
+    pooled share of the reference population. The reference gives no
+    quartiles for them:
   share_framing_below_q1: >-
     For each of the following groups, the share of the patients given any
     antibiotic who were given one of the group is below the 25th percentile
     of the reference population:
+  share_framing_below_pooled: >-
+    For each of the following groups, the share of the patients given any
+    antibiotic who were given one of the group is below a tenth of the pooled
+    share of the reference population. The reference gives no quartiles for
+    them:
   generic_summary: >-
     The values for {metric_names} are notably different from the
     reference population and should be reviewed in the context of
@@ -380,9 +427,8 @@ outlier:
     microbiome-supportive strategies and may also reflect limited
     availability of approved probiotic products.
   intestinal_microbiome_interpretation_hm_high: >-
-    High human milk feeding may reflect strong implementation of a
-    protective feeding strategy associated with lower infection and
-    NEC risk.
+    High human milk feeding may reflect an established feeding strategy
+    associated with lower infection and NEC risk.
   intestinal_microbiome_interpretation_hm_high_pro_low: >-
     Human milk feeding is above the reference range while probiotic
     use is below it. In settings with high human milk exposure, the
@@ -409,8 +455,7 @@ outlier:
     neonatal probiotic products.
   kangaroo_care_interpretation_high: >-
     High uptake of kangaroo mother care (KMC), a protective intervention
-    that WHO recommends, is a positive finding and may reflect strong
-    implementation of skin-to-skin care practices.
+    that WHO recommends, may reflect established skin-to-skin care.
 
   # ── Kangaroo care interpretation ───────────────────────────────────
   kangaroo_care_interpretation_low: >-
@@ -571,14 +616,14 @@ outlier:
       this is supported by thorough microbiological workup.
     metric_label: "overall severe infection rate"
   resistance_test_interpretation_routine_high: >-
-    High resistance testing rates suggest thorough screening
-    practices, which may improve detection of resistant organisms.
+    High resistance testing rates suggest extensive testing, which may
+    improve detection of resistant infectious agents.
 
   # ── Resistance testing interpretation ──────────────────────────────
   resistance_test_interpretation_routine_low: >-
     Low resistance testing rates may limit the ability to detect
-    resistant organisms. This could affect both clinical management
-    and the accuracy of reported resistance rates.
+    resistant infectious agents. This could affect both clinical
+    management and the accuracy of reported resistance rates.
 
   # ── Secondary BSI interpretation ───────────────────────────────────
   secondary_bsi_interpretation_multiple_above: >-
@@ -590,9 +635,9 @@ outlier:
   # ── Severe infection ───────────────────────────────────────────────
   severe_infection_si_zero: >-
     No severe infections (primary sepsis/BSI or pneumonia) were recorded during the
-    surveillance period despite available patient day data. This may
-    indicate incomplete data capture, a very small population, or
-    generation of the report very early after starting surveillance.
+    surveillance period. How much this says depends on how completely
+    infections were recorded, on the number of patients, and on how long
+    surveillance has run.
 
   vascular_catheter_interpretation_both_above: >-
     Both CVC and PVC utilization are above the reference range,
@@ -600,7 +645,7 @@ outlier:
     reflect case mix or clinical practice differences.
   vascular_catheter_interpretation_both_below: >-
     Both CVC and PVC utilization are below the reference range. This
-    may reflect lower acuity or successful line-reduction strategies.
+    may reflect lower acuity or line-reduction strategies.
   vascular_catheter_interpretation_cvc_high_pvc_low: >-
     CVC utilization is above the reference range while PVC
     utilization is below it. This may suggest greater reliance on
@@ -643,10 +688,10 @@ outlier:
     invasive ventilation is within it. This may reflect broader use
     of non-invasive respiratory support relative to the reference.
   ventilatory_support_vs_zero: >-
-    No ventilatory support exposure was recorded during the
-    surveillance period despite available patient day data. This may
-    indicate incomplete data capture, a very small population, or
-    generation of the report very early after starting surveillance.
+    No ventilatory support was recorded during the surveillance period. How
+    much this says depends on how completely ventilatory support was
+    recorded, on the number of patients, and on how long surveillance has
+    run.
 
   # ── Infectious agent groupings (tbl-agent-per-infection-rate) ───
   agent_staphylococci_cns_low: >-
@@ -678,21 +723,32 @@ outlier:
     patterns, or microbiological sampling practices.
 
   # ── Resistance groupings (tbl-abr-infection-rate) ───────────────
+  # No text says which antibiotics work: a rate beside the reference range
+  # does not tell, and the susceptibility results of an infection do.
   abr_gram_negative_3gcr_high_only: >-
     Elevated third-generation cephalosporin resistance (3GCR) without
-    corresponding carbapenem resistance elevation may indicate
-    extended-spectrum beta-lactamase (ESBL) production. Carbapenems
-    may remain effective for these organisms.
+    a corresponding elevation of carbapenem resistance may indicate
+    extended-spectrum beta-lactamase (ESBL) production. Which antibiotics
+    remain effective is shown by the susceptibility results of each
+    infection.
+  abr_gram_negative_3gcr_high_car_no_quartiles: >-
+    Elevated third-generation cephalosporin resistance (3GCR) may
+    indicate extended-spectrum beta-lactamase (ESBL) production. The
+    reference gives no quartiles for carbapenem resistance.
+  abr_gram_negative_3gcr_high_car_unknown: >-
+    Elevated third-generation cephalosporin resistance (3GCR) may
+    indicate extended-spectrum beta-lactamase (ESBL) production.
+    Carbapenem resistance could not be compared with the reference.
   abr_gram_negative_3gcr_and_car_high: >-
     Both third-generation cephalosporin resistance (3GCR) and
     carbapenem resistance (CARBR) are elevated, indicating broad
-    Gram-negative resistance. This significantly limits treatment
-    options and may warrant enhanced infection control measures and
-    antimicrobial stewardship review.
+    Gram-negative resistance. This may limit treatment options and may
+    warrant enhanced infection control measures and antimicrobial
+    stewardship review.
   abr_gram_negative_cor_high: >-
-    Elevated colistin resistance (COLR) is a critical concern as
-    colistin is often a last-resort agent for multidrug-resistant
-    Gram-negative infections.
+    Elevated colistin resistance (COLR) may limit treatment, as colistin
+    is often a last-resort agent for multidrug-resistant Gram-negative
+    infections.
   abr_gram_positive_mrsa_high: >-
     Elevated methicillin-resistant Staphylococcus aureus (MRSA)
     rates may warrant review of screening, decolonization, and

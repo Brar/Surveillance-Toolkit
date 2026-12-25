@@ -53,10 +53,38 @@ test_that("the state query helpers report the outliers", {
   states <- classify_metrics(
     make_benchmark_fixture(), identifiers = letters[1:7])
   expect_true(has_outliers(states))
-  expect_setequal(get_outliers_below(states), c("a", "d"))
-  expect_setequal(get_outliers_above(states), "c")
+  expect_identical(get_outliers(states), list(
+    above_q3 = "c", above_pooled = "e", below_q1 = c("a", "d"),
+    below_pooled = character(0)))
+  # A row far from the pooled rate counts by itself: without quartiles, no
+  # other sign of an excess stands beside it.
+  expect_true(has_outliers(states["e"]))
+  expect_false(has_outliers(states[c("b", "f", "g")]))
   empty <- classify_metrics(tibble::tibble())
   expect_false(has_outliers(empty))
+  expect_false(has_outliers(NULL))
+})
+
+test_that("a figure of 0 is known as one whatever the reference gives", {
+  # No state tells a 0 where the reference gives no quartiles or a Q1 of 0. A
+  # figure that merely prints as 0.0 has an event behind it.
+  tbl <- tibble::tribble(
+    ~row, ~pooled_own, ~ci_lower_own, ~ci_upper_own, ~pooled_ref, ~ci_lower_ref,
+    ~ci_upper_ref, ~q1_ref, ~q2_ref, ~q3_ref,
+    "Q1 above", 0, 0, 1, 10, 8, 12, 8, 10, 12,
+    "Q1 at 0", 0, 0, 1, 10, 8, 12, 0, 1, 2,
+    "far away", 0, 0, 1, 10, 9, 11, NA, NA, NA,
+    "too few days", 0, 0, 40, 10, 9, 11, NA, NA, NA,
+    "prints as 0", 0.04, 0.01, 0.2, 10, 8, 12, 8, 10, 12,
+    "not measured", NA, NA, NA, 10, 8, 12, 8, 10, 12)
+  states <- classify_metrics(tbl, identifier_col = "row")
+  expect_identical(as.character(states), c(
+    "zero", "q1_to_q2", "extreme_below_pooled", "no_benchmark", "below_q1", "na"))
+  expect_identical(is_at_zero(states, names(states)),
+                   c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE))
+  expect_false(is_at_zero(states, "no such row"))
+  # A map written by hand says it by its state alone.
+  expect_true(is_at_zero(factor(c(x = "zero"), levels = metric_state_levels), "x"))
 })
 
 test_that("a zero against a reference whose Q1 is itself 0 stands within the range", {
@@ -76,7 +104,7 @@ test_that("a zero against a reference whose Q1 is itself 0 stands within the ran
     "z3", "Z3", 0.0, 10, 8, 12, NA_real_, NA_real_, 8, 10, 12)
   states <- classify_metrics(tbl)
   expect_identical(as.character(states), c("q1_to_q2", "q1_to_q2", "zero"))
-  expect_setequal(get_outliers_below(states), "z3")
+  expect_identical(unlist(get_outliers(states), use.names = FALSE), "z3")
 })
 
 test_that("a figure is compared with the reference as the table prints both", {
