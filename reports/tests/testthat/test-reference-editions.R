@@ -173,6 +173,39 @@ test_that("two editions naming one output path are refused, not written over", {
   )
 })
 
+test_that("split_edition_args lifts the twins apart from the editions", {
+  edition_helper_load()
+  args <- c("--edition", "overall=a.json", "--unwithheld-twin", "overall=b.json",
+            "--unwithheld-twin=24-27-weeks=c.json", "--quiet")
+  editions <- split_edition_args(args)
+  expect_identical(editions$specs, "overall=a.json")
+  twins <- split_edition_args(editions$kept, option = "--unwithheld-twin")
+  expect_identical(twins$specs, c("overall=b.json", "24-27-weeks=c.json"))
+  expect_identical(twins$kept, "--quiet")
+  expect_error(
+    split_edition_args(c("--unwithheld-twins", "overall=b.json"),
+                       option = "--unwithheld-twin"),
+    "no such option")
+})
+
+test_that("a twin needs its edition, and a path that no published dataset has", {
+  edition_helper_load()
+  editions <- parse_edition_specs(c("overall=out/a.json", "24-27-weeks=out/b.json"))
+  twins <- function(...) parse_edition_specs(c(...))
+  expect_null(validate_edition_twins(twins("overall=audit/a.json"), editions))
+  expect_null(validate_edition_twins(list(), editions))
+  expect_error(validate_edition_twins(twins("28-31-weeks=audit/c.json"), editions),
+               "without its edition")
+  # Whichever published dataset the path belongs to, and however it is written.
+  expect_error(validate_edition_twins(twins("overall=out/b.json"), editions),
+               "path of a published dataset")
+  expect_error(validate_edition_twins(twins("overall=out/../out/b.json"),
+                                      parse_edition_specs(paste0(
+                                        "overall=", normalizePath("."),
+                                        "/out/b.json"))),
+               "path of a published dataset")
+})
+
 test_that("reference_edition_slugs lists the five slugs, overall first", {
   edition_helper_load()
   expect_equal(reference_edition_slugs(),

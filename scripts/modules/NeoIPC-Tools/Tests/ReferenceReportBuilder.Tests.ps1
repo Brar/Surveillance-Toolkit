@@ -1283,6 +1283,11 @@ for ($i = 0; $i -lt $args.Count; $i++) {
             Copy-Item -LiteralPath $src -Destination $dest -Force
         }
     }
+    if ($args[$i] -eq '--unwithheld-twin' -and $i + 1 -lt $args.Count) {
+        $dest = "$($args[$i + 1])" -replace '^[^=]+=', ''
+        [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dest))
+        Set-Content -LiteralPath $dest -Value 'twin'
+    }
 }
 exit 0
 '@ | Set-Content -LiteralPath (Join-Path $StubsDir 'Rscript.ps1') -Encoding utf8NoBOM
@@ -1593,6 +1598,87 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             foreach ($slug in $script:PublishedEditionSlugs) {
                 $report.editions.$slug.citationDoi | Should -BeExactly $Dois[$slug]
             }
+        }
+    }
+
+    Context 'An edition set build with the unwithheld twins' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-set-twins'
+            # A blank and an apostrophe, which the audit's command has to survive.
+            $script:Twins = Join-Path $TestDrive "the audit's twins"
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $Out, '-JsonReport', '-UnwithheldTwinDir', $Twins
+            ) $null
+            $script:Report = & $ReadBuildReport $Out
+        }
+
+        It 'asks the one import for a twin of every edition, in the folder named for them' {
+            $Result.Exit | Should -Be 0
+            $generation = @(& $CallGroups $RscriptLog '--vanilla' | Where-Object { $_ -like '*Generate-ReferenceData.R' })
+            $generation | Should -HaveCount 1
+            $specs = @(for ($i = 0; $i -lt $generation[0].Count; $i++) {
+                if ($generation[0][$i] -eq '--unwithheld-twin') { $generation[0][$i + 1] }
+            })
+            @($specs | ForEach-Object { $_.Split('=')[0] }) | Should -BeExactly $script:PublishedEditionSlugs
+            foreach ($spec in $specs) {
+                $path = $spec -replace '^[^=]+=', ''
+                Split-Path -Parent $path | Should -Be $Twins
+                $path | Should -Match '\.UNWITHHELD-TWIN\.json$' -Because 'the name has to say what the file is wherever it is copied to'
+            }
+        }
+
+        It 'keeps the twins out of the outputs, the output directory, and the renders' {
+            $Report.status | Should -BeExactly 'success'
+            @($Report.outputFilePaths) -match 'UNWITHHELD' | Should -BeNullOrEmpty -Because 'the outputs are what a build made for publication'
+            @(Get-ChildItem -LiteralPath $Out -Recurse -File | Where-Object Name -Match 'UNWITHHELD') | Should -BeNullOrEmpty
+            Get-Content -LiteralPath $QuartoLog -Raw | Should -Not -Match 'UNWITHHELD'
+        }
+
+        It 'names each twin in the build report as what it is' {
+            $Report.unwithheldTwins.purpose | Should -Match 'Never publish or upload them'
+            @($Report.unwithheldTwins.filePaths.PSObject.Properties.Name) | Should -BeExactly $script:PublishedEditionSlugs
+            foreach ($path in $Report.unwithheldTwins.filePaths.PSObject.Properties.Value) {
+                Test-Path -LiteralPath $path | Should -BeTrue
+            }
+        }
+
+        It 'prints an audit command that reads each dataset beside its twin and writes into the twins'' folder' {
+            $command = $Report.unwithheldTwins.auditCommand
+            & $ChildText $Result.Lines | Should -Match ([regex]::Escape($command))
+            $parsed = [System.Management.Automation.Language.Parser]::ParseInput($command, [ref]$null, [ref]$null)
+            $words = @($parsed.Find({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true).CommandElements |
+                ForEach-Object { if ($_ -is [System.Management.Automation.Language.StringConstantExpressionAst]) { $_.Value } else { $_.Extent.Text } })
+            Test-Path -LiteralPath $words[2] | Should -BeTrue -Because 'the command names the audit script'
+            Test-Path -LiteralPath $words[$words.IndexOf('--identities') + 1] | Should -BeTrue
+            $editions = @(for ($i = 0; $i -lt $words.Count; $i++) { if ($words[$i] -eq '--edition') { $words[$i + 1] } })
+            $editions | Should -BeExactly @($script:PublishedEditionSlugs | ForEach-Object {
+                "$_=$($Report.editions.$_.datasetFilePath),$($Report.unwithheldTwins.filePaths.$_)"
+            })
+            Split-Path -Parent $words[$words.IndexOf('--output') + 1] | Should -Be $Twins -Because 'the findings name withheld figures as the twins do'
+        }
+    }
+
+    Context 'A folder for the twins that cannot be theirs' {
+        It 'refuses <What> before any child runs' -ForEach @(
+            @{ What = 'the output directory itself'; Folder = 'out-twins-refused'; Set = $true; Message = 'lies in the output directory' }
+            @{ What = 'a folder within the output directory'; Folder = 'out-twins-refused/audit/twins'; Set = $true; Message = 'lies in the output directory' }
+            @{ What = 'a folder for a build without a set'; Folder = 'twins'; Set = $false; Message = 'no other build writes any' }
+        ) {
+            Remove-Item -LiteralPath $RscriptLog, $QuartoLog -ErrorAction SilentlyContinue
+            $arguments = @('-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-twins-refused'), '-UnwithheldTwinDir', (Join-Path $TestDrive $Folder))
+            if ($Set) { $arguments += '-EditionSet' }
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 $arguments $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+        }
+
+        It 'takes a folder beside the output directory whose name begins like it' {
+            $out = Join-Path $TestDrive 'out-twins'
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $out, '-UnwithheldTwinDir', "$out-audit") $null
+            $result.Exit | Should -Be 0
         }
     }
 

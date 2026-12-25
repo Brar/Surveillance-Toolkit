@@ -64,6 +64,16 @@
     editions and the build report's editions field belong to this Reference Report wrapper alone;
     the other Build-* wrappers do not carry them.
 
+.PARAMETER UnwithheldTwinDir
+    With -EditionSet, the folder for the unwithheld twin of each edition's dataset: the same calculation
+    before the edition's withholding, which scripts/Audit-WithheldRecoveries.R reads beside the published
+    dataset to find a withheld figure that the printed ones give back. A twin holds the very figures that the
+    edition withholds, so it is never published, uploaded, or rendered. The folder must lie outside the output
+    directory, whose content is for publication; each file's name ends in UNWITHHELD-TWIN.json; and the build
+    report names the twins in a field of their own, not among its outputs. The build ends with the audit's
+    command for these files, whose findings, which name withheld figures too, go into the same folder. A
+    relative path resolves as that of -OutputDir does. Omitted, no twin is calculated.
+
 .PARAMETER OutputDir
     Directory the reports, the generated data, and the build report are written to. A relative path resolves
     against the caller's current location, and the directory is created when it does not exist yet. Defaults
@@ -225,6 +235,8 @@ param(
     [string]$Preset,
     [Parameter()]
     [switch]$EditionSet,
+    [Parameter(ParameterSetName='Online')]
+    [string]$UnwithheldTwinDir,
     [Parameter()]
     [string]$OutputDir = $null,
     [Parameter(ParameterSetName='Online')]
@@ -444,18 +456,33 @@ if ($EditionSet) {
 }
 
 # Resolve OutputDir relative to the caller's location ($PWD); fall back to the report's _output.
-if ($OutputDir) {
-    # Resolve a relative -OutputDir against the caller's location ($PWD), not .NET's
-    # [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-    # back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-    # PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-    $base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-    $outputDirPath = [System.IO.Path]::GetFullPath($OutputDir, $base)
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
+# A relative path resolves against the caller's location ($PWD), not .NET's
+# [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
+# back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
+# PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
+$base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
+$outputDirPath = if ($OutputDir) { [System.IO.Path]::GetFullPath($OutputDir, $base) } else { Join-Path $reportDirPath '_output' }
+
+# The twins' folder, refused inside the output directory: whoever publishes or uploads the
+# output directory's content would take the withheld figures along.
+$twinDirPath = $null
+if ($UnwithheldTwinDir) {
+    if (-not $EditionSet) {
+        throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
     }
-} else {
-    $outputDirPath = Join-Path $reportDirPath '_output'
+    $twinDirPath = [System.IO.Path]::GetFullPath($UnwithheldTwinDir, $base)
+    $twinFromOutput = [System.IO.Path]::GetRelativePath($outputDirPath, $twinDirPath)
+    if (-not [System.IO.Path]::IsPathRooted($twinFromOutput) -and ($twinFromOutput -split '[\\/]')[0] -ne '..') {
+        throw "The folder for the unwithheld twins, '$twinDirPath', lies in the output directory, whose content is for publication. Name one outside it."
+    }
+    # The audit separates a dataset's path from its twin's at the first comma.
+    if ($outputDirPath.Contains(',')) {
+        throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
+    }
+}
+
+if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
+    New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
 }
 
 $buildReportFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report-Build.json"
@@ -514,10 +541,16 @@ if ($isDataFileMode) {
     $jsonIntermediate = $needsJson -and (-not $wantsJson) -and (-not $EditionSet)
     $backupFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report.dataset.json.7z"
     $editionDatasetPaths = $null
+    $editionTwinPaths = [ordered]@{}
     if ($EditionSet) {
         $editionDatasetPaths = [ordered]@{ overall = $jsonFilePath }
         foreach ($editionSlug in $referenceEditionSlugs) {
             $editionDatasetPaths[$editionSlug] = Join-Path $outputDirPath "$reportNameStem.$editionSlug.json"
+        }
+        if ($twinDirPath) {
+            foreach ($editionSlug in $editionDatasetPaths.Keys) {
+                $editionTwinPaths[$editionSlug] = Join-Path $twinDirPath "$reportNameStem.$editionSlug.UNWITHHELD-TWIN.json"
+            }
         }
     }
 }
@@ -708,9 +741,10 @@ if ($EditionSet) {
 if ($needsJson) { $totalSteps++ }
 $totalSteps += ($renderFormats.Count * $OutputLocales.Count * $renderEditions.Count)
 
-# The finally below reads this even when the build threw before the edition
-# report was assembled, so the variable must exist ahead of the try.
+# The finally below reads these even when the build threw before they were
+# assembled, so the variables must exist ahead of the try.
 $editionReport = $null
+$twinReport = $null
 
 try {
     if ($needsJson) {
@@ -737,6 +771,9 @@ try {
                 foreach ($editionEntry in $editionDatasetPaths.GetEnumerator()) {
                     $rArgs += @('--edition', "$($editionEntry.Key)=$($editionEntry.Value)")
                 }
+                foreach ($twinEntry in $editionTwinPaths.GetEnumerator()) {
+                    $rArgs += @('--unwithheld-twin', "$($twinEntry.Key)=$($twinEntry.Value)")
+                }
             } else {
                 $rArgs += @('--file', $jsonFilePath)
             }
@@ -761,6 +798,23 @@ try {
                 $outputFiles += @($editionDatasetPaths.Values)
                 foreach ($editionName in $editionDatasetPaths.Keys) {
                     Write-Verbose "Generated output: $($editionDatasetPaths[$editionName])"
+                }
+                if ($editionTwinPaths.Count -gt 0) {
+                    # The twins stand in a field of their own, never among the outputs, which
+                    # are what a build made for publication. The audit's findings name withheld
+                    # figures as the twins do, so its command writes them beside the twins.
+                    $quoteForCommand = { param($Text) "'" + ($Text -replace "'", "''") + "'" }
+                    $auditCommand = @('Rscript', '--vanilla', (& $quoteForCommand (Join-Path $PSScriptRoot 'Audit-WithheldRecoveries.R')))
+                    foreach ($editionName in $editionDatasetPaths.Keys) {
+                        $auditCommand += @('--edition', (& $quoteForCommand "$editionName=$($editionDatasetPaths[$editionName]),$($editionTwinPaths[$editionName])"))
+                    }
+                    $auditCommand += @('--identities', (& $quoteForCommand (Join-Path $PSScriptRoot 'audit-identities-example.R')))
+                    $auditCommand += @('--output', (& $quoteForCommand (Join-Path $twinDirPath "$reportNameStem.UNWITHHELD-audit-findings.csv")))
+                    $twinReport = [ordered]@{
+                        purpose = 'For the audit alone: these files hold the figures that the editions withhold. Never publish or upload them.'
+                        filePaths = $editionTwinPaths
+                        auditCommand = $auditCommand -join ' '
+                    }
                 }
             } else {
                 if (-not $jsonIntermediate) {
@@ -1050,6 +1104,7 @@ finally {
         # contributing-department count.
         $extraFields['editions'] = $editionReport
     }
+    if ($null -ne $twinReport) { $extraFields['unwithheldTwins'] = $twinReport }
     $buildReportArgs = @{
         Name                 = 'Reference Report Build'
         StartedAt            = $startedAt
@@ -1068,6 +1123,11 @@ finally {
         ExtraFields          = $extraFields
     }
     $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
+    if ($null -ne $twinReport) {
+        Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
+        Write-Host 'The audit of the withheld figures:'
+        Write-Host "  $($twinReport.auditCommand)"
+    }
 
     if ($status -ne 'success') {
         exit 1

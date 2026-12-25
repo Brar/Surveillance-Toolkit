@@ -1,62 +1,64 @@
 #' Edition sets of one whole-range import
 #'
 #' The shared part of building the reference report's edition set: splitting the
-#' repeated `--edition slug=path` specifications out of the raw command
-#' arguments (`parse-args.R` keeps one value per key, so the repeats cannot pass
-#' through it), the table that turns an edition slug into the bounds
-#' `calculate_reference_data()` narrows the import to, and the refusals around
-#' them. `Generate-ReferenceData.R` sources this file; so do the tests.
+#' repeated `--edition slug=path` and `--unwithheld-twin slug=path`
+#' specifications out of the raw command arguments (`parse-args.R` keeps one
+#' value per key, so the repeats cannot pass through it), the table that turns an
+#' edition slug into the bounds `calculate_reference_data()` narrows the import
+#' to, and the refusals around them. `Generate-ReferenceData.R` sources this
+#' file; so do the tests.
 
-#' Split the repeated --edition specifications out of raw arguments
+#' Split a repeated slug=path option out of raw arguments
 #'
 #' Takes the raw trailing arguments and returns the `slug=path`
-#' specifications that follow each `--edition` (in either the separate-word
-#' or the `--edition=spec` form) together with the remaining arguments, so
+#' specifications that follow each `option` (in either the separate-word
+#' or the `option=spec` form) together with the remaining arguments, so
 #' the rest can go through `parse_args()` untouched.
 #'
 #' @param args Character vector of raw trailing arguments
+#' @param option The repeated option, `--edition` or `--unwithheld-twin`
 #' @return A list with `specs`, the specification strings in command-line
-#'   order, and `kept`, the arguments that are not edition specifications
-split_edition_args <- function(args) {
+#'   order, and `kept`, the arguments that are not such specifications
+split_edition_args <- function(args, option = "--edition") {
   specs <- character(0)
   kept <- character(0)
   i <- 1L
   while (i <= length(args)) {
     arg <- args[[i]]
-    if (identical(arg, "--edition")) {
+    if (identical(arg, option)) {
       if (i == length(args)) {
-        rlang::abort("--edition requires a slug=path specification.")
+        rlang::abort(paste(option, "requires a slug=path specification."))
       }
       # An option token is no specification, long or short: swallowing it
       # would push the real specification into parse_args() unnoticed and
       # report the refusal against the wrong token.
       if (startsWith(args[[i + 1L]], "-")) {
         rlang::abort(paste0(
-          "--edition requires a slug=path specification, not the option '",
+          option, " requires a slug=path specification, not the option '",
           args[[i + 1L]], "'."
         ))
       }
       specs <- c(specs, args[[i + 1L]])
       i <- i + 2L
-    } else if (startsWith(arg, "--edition=")) {
-      specs <- c(specs, sub("^--edition=", "", arg))
+    } else if (startsWith(arg, paste0(option, "="))) {
+      specs <- c(specs, substring(arg, nchar(option) + 2L))
       i <- i + 1L
     } else {
       kept <- c(kept, arg)
       i <- i + 1L
     }
   }
-  # A token that still starts with --edition after the two forms above were
-  # taken is a misspelling of the flag, not some other option: parse_args()
+  # A token that still starts with the option after the two forms above were
+  # taken is a misspelling of it, not some other option: parse_args()
   # would absorb it into the parsed list unnoticed and a specification given
   # this way would silently drop its edition. The two accepted forms above
   # are exact, as parse_args() maps options case-sensitively; the refusal
   # reads the prefix ignoring case, because the accepted names differ only
   # in case and a capitalised misspelling drops its edition just the same.
-  near_miss <- kept[startsWith(tolower(kept), "--edition")]
+  near_miss <- kept[startsWith(tolower(kept), option)]
   if (length(near_miss) > 0L) {
     rlang::abort(paste0(
-      "'--edition' takes a slug=path specification; '", near_miss[[1]],
+      "'", option, "' takes a slug=path specification; '", near_miss[[1]],
       "' is no such option."
     ))
   }
@@ -189,6 +191,36 @@ validate_edition_set <- function(
       "Each edition specification names its own output file; --file is ",
       "not combined with --edition."
     ))
+  }
+  invisible(NULL)
+}
+
+#' Refuse a twin that no edition of the set stands beside
+#'
+#' The unwithheld twin of an edition holds the figures that the edition's
+#' published dataset withholds, and exists for the audit alone, which reads the
+#' two side by side. So a twin is written only beside its edition, and never
+#' over a published dataset's path. Both refusals stand before the import.
+#'
+#' @param twins,editions The entries `parse_edition_specs()` returns for the
+#'   `--unwithheld-twin` and the `--edition` specifications
+validate_edition_twins <- function(twins, editions) {
+  slugs <- vapply(editions, `[[`, character(1), "slug")
+  paths <- normalizePath(vapply(editions, `[[`, character(1), "path"),
+                         winslash = "/", mustWork = FALSE)
+  for (twin in twins) {
+    if (!twin$slug %in% slugs) {
+      rlang::abort(paste0(
+        "The unwithheld twin of '", twin$slug, "' is asked for without its ",
+        "edition; the audit reads a twin beside its published dataset."
+      ))
+    }
+    if (normalizePath(twin$path, winslash = "/", mustWork = FALSE) %in% paths) {
+      rlang::abort(paste0(
+        "The unwithheld twin of '", twin$slug, "' names the path of a ",
+        "published dataset, '", twin$path, "'; it needs one of its own."
+      ))
+    }
   }
   invisible(NULL)
 }

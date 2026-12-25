@@ -33,7 +33,8 @@ writeLines(
     "export(dhis2_connection_options)",
     "export(dhis2_dataset_options)",
     "export(import_dhis2)",
-    "export(calculate_reference_data)"
+    "export(calculate_reference_data)",
+    "export(calculate_unwithheld_reference_data)"
   ),
   file.path(fake_engine_pkg_dir, "NAMESPACE")
 )
@@ -82,6 +83,15 @@ writeLines(
     "    withheld = withheld,",
     "    antibiotic_utilization_table = data.frame(row = 1L)",
     "  )",
+    "}",
+    "",
+    "calculate_unwithheld_reference_data <- function(x, edition = NULL,",
+    "                                                use_cache = TRUE) {",
+    "  dataset <- calculate_reference_data(x, edition = edition)",
+    "  if (!nzchar(Sys.getenv('NEOIPC_EDITION_FAKE_NO_STAMP', unset = ''))) {",
+    "    dataset$metadata$edition_withholding <- 'unwithheld'",
+    "  }",
+    "  dataset",
     "}"
   ),
   file.path(fake_engine_pkg_dir, "R", "fake-engine.R")
@@ -312,6 +322,91 @@ test_that("the edition-set mode calculates five editions on one import and
     expect_equal(nrow(dataset$withheld), 0L,
       info = paste(slug, "withholds nothing on this engine"))
   }
+})
+
+# The specifications of `option` for `slugs`, each naming `<slug>.json` in `dir`.
+edition_spec_args <- function(option, slugs, dir) {
+  unlist(lapply(slugs, function(slug) {
+    c(option, paste0(slug, "=", file.path(dir, paste0(slug, ".json"))))
+  }))
+}
+
+test_that("an unwithheld twin is written beside its edition, on the same
+           import, and stamped as what it is", {
+  edition_helper_load()
+  slugs <- c("overall", "500-999-g")
+  run_dir <- withr::local_tempdir()
+  published <- file.path(run_dir, "published")
+  audit <- file.path(run_dir, "audit")
+  marker <- file.path(run_dir, "imports.log")
+  run <- run_generator(
+    c(edition_spec_args("--edition", slugs, published),
+      edition_spec_args("--unwithheld-twin", slugs, audit)),
+    import_marker = marker)
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_length(readLines(marker, warn = FALSE), 1L)
+  expect_match(paste(run$output, collapse = "\n"),
+               "Never publish or upload it", fixed = TRUE)
+  for (slug in slugs) {
+    file <- paste0(slug, ".json")
+    twin <- read_serialized_dataset(file.path(audit, file))
+    expect_identical(twin$metadata$edition_withholding, "unwithheld")
+    expect_equal(twin$calculated_edition, reference_edition_bounds(slug))
+    dataset <- read_serialized_dataset(file.path(published, file))
+    expect_null(dataset$metadata$edition_withholding)
+  }
+})
+
+test_that("a twin without the stamp is not written, and neither is the set", {
+  withr::local_envvar(NEOIPC_EDITION_FAKE_NO_STAMP = "1")
+  run_dir <- withr::local_tempdir()
+  run <- run_generator(
+    c(edition_spec_args("--edition", "overall", file.path(run_dir, "published")),
+      edition_spec_args("--unwithheld-twin", "overall",
+                        file.path(run_dir, "audit"))))
+  expect_false(identical(run$status, 0L))
+  expect_match(paste(run$output, collapse = "\n"), "carries no stamp",
+               fixed = TRUE)
+  expect_length(list.files(run_dir, recursive = TRUE), 0L)
+})
+
+test_that("a twin that no edition stands beside, and a neoipcr without the
+           twin's calculation, are refused before the import", {
+  run_dir <- withr::local_tempdir()
+  marker <- file.path(run_dir, "imports.log")
+  specs <- edition_spec_args("--edition", "overall",
+                             file.path(run_dir, "published"))
+  run <- run_generator(
+    c(specs, edition_spec_args("--unwithheld-twin", "500-999-g", run_dir)),
+    import_marker = marker)
+  expect_false(identical(run$status, 0L))
+  expect_match(paste(run$output, collapse = "\n"), "without its", fixed = TRUE)
+  expect_false(file.exists(marker))
+
+  # The stand-in engine again, without the export of the twin's calculation.
+  no_twin <- file.path(run_dir, "no-twin", "neoipcr")
+  no_twin_lib <- file.path(run_dir, "no-twin", "library")
+  dir.create(file.path(no_twin, "R"), recursive = TRUE)
+  dir.create(no_twin_lib)
+  file.copy(file.path(fake_engine_pkg_dir, "DESCRIPTION"), no_twin)
+  file.copy(file.path(fake_engine_pkg_dir, "R", "fake-engine.R"),
+            file.path(no_twin, "R"))
+  exports <- readLines(file.path(fake_engine_pkg_dir, "NAMESPACE"))
+  writeLines(grep("unwithheld", exports, invert = TRUE, value = TRUE),
+             file.path(no_twin, "NAMESPACE"))
+  system2(file.path(R.home("bin"), "R"),
+          args = c("CMD", "INSTALL", "--no-docs", "--no-byte-compile",
+                   "-l", paste0('"', no_twin_lib, '"'),
+                   paste0('"', no_twin, '"')),
+          stdout = TRUE, stderr = TRUE)
+  run <- run_generator(
+    c(specs, edition_spec_args("--unwithheld-twin", "overall",
+                               file.path(run_dir, "audit"))),
+    import_marker = marker, engine_lib = no_twin_lib)
+  expect_false(identical(run$status, 0L))
+  expect_match(paste(run$output, collapse = "\n"),
+               "calculate_unwithheld_reference_data()", fixed = TRUE)
+  expect_false(file.exists(marker))
 })
 
 test_that("the edition-set mode refuses --file beside the set before the

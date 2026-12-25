@@ -42,6 +42,10 @@ printUsage <- function() {
     "                                       (", paste(reference_edition_slugs(), collapse = ", "), ").\n",
     "                                       Not combined with --file or the birth\n",
     "                                       weight and gestational age bounds.\n",
+    "  --unwithheld-twin <slug>=<path>      Beside an --edition of the same slug, write\n",
+    "                                       the same calculation without withholding,\n",
+    "                                       which only the audit reads; it is never\n",
+    "                                       published or uploaded. Repeat per edition.\n",
     "  --quiet, -q                          Suppress non-critical output\n",
     "  --verbose, -V                        Verbose output\n",
     "  --debug, -D                          Debug output\n",
@@ -245,13 +249,16 @@ if (any(rawArgs %in% c("--help", "-h"))) {
   quit(status = 0)
 }
 
-# The repeated --edition specifications leave parse_args() before it runs: that
-# parser keeps one value per key, so the editions would arrive as a single spec.
+# The repeated --edition and --unwithheld-twin specifications leave parse_args()
+# before it runs: that parser keeps one value per key, so the editions would
+# arrive as a single spec.
 splitArgs <- split_edition_args(rawArgs)
+splitTwinArgs <- split_edition_args(splitArgs$kept, option = "--unwithheld-twin")
 
-args <- parse_args(splitArgs$kept,
+args <- parse_args(splitTwinArgs$kept,
   long_map = long_map, short_map = short_map)
 editionSet <- parse_edition_specs(splitArgs$specs)
+editionTwins <- parse_edition_specs(splitTwinArgs$specs)
 
 # Verbosity precedence: an explicit CLI flag wins; otherwise inherit
 # NEOIPC_LOG_LEVEL (set by the PowerShell wrapper or the .NET service);
@@ -314,6 +321,17 @@ if (length(editionSet) > 0L &&
     "Calculating an edition set needs a neoipcr whose ",
     "calculate_reference_data() takes an edition argument; the one loaded ",
     "does not have one."
+  ))
+}
+
+# The twins come from a calculation of their own, refused here for the same
+# reason where the loaded neoipcr lacks it.
+validate_edition_twins(editionTwins, editionSet)
+if (length(editionTwins) > 0L &&
+    !"calculate_unwithheld_reference_data" %in% getNamespaceExports("neoipcr")) {
+  rlang::abort(paste0(
+    "Writing the unwithheld twins of an edition set needs a neoipcr with ",
+    "calculate_unwithheld_reference_data(); the one loaded does not have it."
   ))
 }
 
@@ -399,8 +417,30 @@ if (length(editionSet) > 0L) {
       referenceData = referenceData
     )
   }
+  twins <- list()
+  for (twin in editionTwins) {
+    logVerbose("Calculating the unwithheld twin of the {twin$slug} edition...")
+    unwithheld <- neoipcr::calculate_unwithheld_reference_data(
+      rawData,
+      edition = twin$edition
+    )
+    # The stamp is what every route to published output refuses the file by, so
+    # a twin without it is not written.
+    if (!identical(unwithheld$metadata$edition_withholding, "unwithheld")) {
+      rlang::abort(paste0(
+        "The unwithheld twin of the ", twin$slug, " edition carries no stamp ",
+        "that marks it as unwithheld, so it is not written."
+      ))
+    }
+    twins[[length(twins) + 1L]] <- list(path = twin$path, data = unwithheld)
+  }
   for (entry in calculated) {
     write_reference_data(entry$referenceData, entry$path)
+  }
+  for (entry in twins) {
+    write_reference_data(entry$data, entry$path)
+    logInfo(paste("That file holds the figures its edition withholds, for the",
+                  "audit alone. Never publish or upload it."))
   }
 } else {
   referenceData <- neoipcr::calculate_reference_data(rawData)
