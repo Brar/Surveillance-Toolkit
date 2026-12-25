@@ -590,6 +590,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner and Reference Reports say what "open" means where a quartile's confidence interval
   prints it for its upper limit, as in "3.2 (2.5–open)": too few departments enter the quartile to
   give a limit.
+- A report in another language prints its dates in that language as soon as the date's form, the names
+  of the months, and the few other strings of its header that every report shares are translated. They
+  stood in English, even in a report whose own texts were complete, until most of the hundreds of
+  strings that all reports share were translated too.
 - The Partner Report explains the uncertain width of a department's own interval by its infants,
   who are few or contribute very unequally. A row whose estimate rests on few degrees of freedom
   carried the note on the pooled figure instead, which speaks of few departments.
