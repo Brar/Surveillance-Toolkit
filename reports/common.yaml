@@ -1749,9 +1749,8 @@ methods:
     at least 5 patients, infections, procedures, or infectious agents. Quartiles
     are displayed only where at least 15 departments enter and where, at the
     pooled rate, a typical one of them would be expected to record at least one
-    event. Otherwise they are left out: with few departments, the quartiles could
-    reveal single departments' rates, and with few events, they say little about
-    how the departments differ.
+    event. Otherwise they are left out, since few departments or few events say
+    little about how the departments differ.
   # The text above for a dataset stored by an earlier release, which holds
   # quartiles of 5 departments or more.
   quartiles_stored: >-
