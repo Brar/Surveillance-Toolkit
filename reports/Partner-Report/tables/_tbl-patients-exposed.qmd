@@ -243,6 +243,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
     gt(rowname_col = "factor") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = if (has_reference) 8 else 10,

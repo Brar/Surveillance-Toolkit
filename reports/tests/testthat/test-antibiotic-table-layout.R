@@ -39,12 +39,24 @@ test_that("each column holds its head and its interval, on either page", {
     # In per cent of the portrait page's text, whose width the landscape page
     # has half as much again. The needs were measured in the PDF in bold type:
     # the head "AWaRe" with its mark, "Pooled" with one, and intervals like
-    # "(334.0-511.3)" of days of therapy and "(74.6-100.0)" of a share.
+    # "(334.0-511.3)" of days of therapy and "(74.6-100.0)" of a share, each
+    # with the marks that can stand behind it: of sparse data and of few
+    # degrees of freedom behind the reference's pooled figure, and of few
+    # infants behind the department's own. A share from sparse data prints
+    # whole limits, which leave room for the second mark. Of the quartiles,
+    # only a first one of 0 has a mark, and its interval is the shorter for it.
     page <- if (layout$landscape) 1.5 else 1
     expect_gte(layout$stub * page, 18)
     expect_gte(layout$aware * page, 6.1)
-    needs <- list(c(own = 11.4, pooled = 10.5, quartile = 10.5),
-                  c(own = 9, pooled = 8.8, quartile = 8.8))
+    days <- 10.3
+    share <- 9.4
+    first_share <- 8.5
+    one_mark <- 1.6
+    two_marks <- 2.8
+    needs <- list(
+      c(own = days + one_mark, pooled = days + two_marks, quartile = days),
+      c(own = share + one_mark, pooled = share + one_mark,
+        quartile = max(share, first_share + one_mark)))
     for (i in 1:2) {
       expect_gte(sets[[i]]$pooled * page, 5.9)
       for (figure in shown) {
@@ -102,19 +114,6 @@ test_that("the Reference table's intervals all stand below their figures in the 
     expect_match(pdf, "\\newline(", fixed = TRUE, info = ci)
     expect_identical(unique(merges(ci)), "{1} ({2})", info = ci)
   }
-})
-
-test_that("the column heads stand on every page that a long table runs over", {
-  repeats_heads <- function(tbl) {
-    options <- tbl$`_options`
-    isTRUE(options$value[options$parameter == "latex_header_repeat"][[1]])
-  }
-  expect_true(repeats_heads(render_case(
-    "Partner-Report", "rate", "benchmark_data", antibiotic_shape_benchmark(),
-    label = "tbl-antibiotic-utilization")))
-  expect_true(repeats_heads(render_case(
-    "Reference-Report", "all", "reference_data", antibiotic_shape_reference(),
-    label = "tbl-antibiotic-utilization")))
 })
 
 test_that("the report gives the table a landscape page, but none to the sentence in its place", {

@@ -129,6 +129,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
     gt(rowname_col = "ssi_row") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,

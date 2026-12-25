@@ -580,9 +580,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   those of the share of patients operated on. The three columns for the quartiles of the operations
   are left out where no procedure group has them.
 - In the PDF, the table of antibiotic use of both reports stands on a landscape page of its own where
-  it prints the confidence intervals of its quartiles, and has new column widths on the portrait page
+  it prints the confidence intervals of its quartiles, or in the Partner Report those of both the
+  department's and the reference's pooled figures, and has new column widths on the portrait page
   otherwise. Its intervals and the heads "AWaRe" and "Pooled" printed over the columns beside them.
-  Its column heads stand on every page it runs over.
+- In the PDF, every table of both reports repeats its column heads on each page it runs over. In most of
+  them, rows on a further page stood without heads, or the heads alone at the foot of a page.
 - The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
   them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
 - The methods of both reports say that the overall Reference Report withholds a figure of exposure
@@ -643,7 +645,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical procedures.
 - In the PDF, the columns of three more tables no longer run into one another: the quartiles' intervals
   of the patients exposed to risk and protective factors in both reports, the intervals by infection type
-  in the Reference Report's table of infectious agents, and the reference's pooled rate and quartiles in
+  in both reports' tables of infectious agents, and the reference's pooled rate and quartiles in
   the Partner Report's tables of secondary bloodstream infections and of microbiological testing.
 - Every HTML report that `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` write holds its own
   figures of birth weight and gestational age, and is a single file. The figures stood in files beside

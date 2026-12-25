@@ -1288,6 +1288,7 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
     gt::gt(rowname_col = "label") |>
     gt::sub_missing(missing_text = "") |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = gt::pct(100),
       table.font.size = font_size,
@@ -1512,6 +1513,7 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
     gt::gt(rowname_col = "label") |>
     gt::sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = gt::pct(100),
       table.font.size = font_size,

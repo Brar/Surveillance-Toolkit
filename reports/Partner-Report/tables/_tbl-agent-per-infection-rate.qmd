@@ -370,8 +370,10 @@ if (!is.null(tbl_data) &&
   }
 
   # The infection-type columns take fixed widths, the stub gives up the
-  # space; a share with its interval needs the wider inline pattern.
-  ia_type_w <- if (length(ia_types) > 0) 8 else 0
+  # space. On the landscape page, each holds an interval of the Total as wide
+  # as one or two infants give, such as "(100.0–5,375.8)", with the marks of
+  # two notes behind it.
+  ia_type_w <- if (length(ia_types) == 0) 0 else if (ia_landscape) 11 else 8
   ia_stub_w <- max(cw$stub - length(ia_types) * ia_type_w, 22)
 
   # The widths of the other columns together with the type columns stand

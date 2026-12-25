@@ -207,6 +207,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
     gt(rowname_col = "factor") |>
     sub_missing() |>
     gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
