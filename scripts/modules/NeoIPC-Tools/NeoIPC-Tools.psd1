@@ -65,6 +65,7 @@
         'Get-NeoIPCReportPreset'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
         'Get-NeoIPCReferenceEditionPresetConflict'
+        'Resolve-NeoIPCReferenceEditionDoi'
         # PAT
         'Read-DHIS2PersonalAccessToken'
         'Remove-DHIS2PersonalAccessToken'

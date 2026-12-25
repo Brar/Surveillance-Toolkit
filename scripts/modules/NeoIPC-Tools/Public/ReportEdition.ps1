@@ -122,6 +122,76 @@ function Get-NeoIPCReferenceEditionPresetConflict {
 
 <#
 .SYNOPSIS
+Read the digital object identifiers given for the reports of an edition set.
+
+.DESCRIPTION
+Each report of an edition set is deposited under a digital object identifier (DOI) of its own, which
+its citation prints. This reads them from entries of the form slug=doi, given as an array or, since
+pwsh -File hands an array over as one string, joined by commas. Every edition of the set must be
+named once, so that no report prints without its DOI unnoticed: an edition that has none is given as
+'slug=', with nothing behind the sign. An unknown or repeated edition, a value that is no bare DOI,
+and one DOI given to two editions end the call with an error.
+
+.PARAMETER Value
+The entries, as slug=doi.
+
+.PARAMETER Slug
+The slugs of the editions that the set holds.
+
+.OUTPUTS
+[System.Collections.Specialized.OrderedDictionary] The DOI of each edition by its slug, in the order
+of -Slug, an empty string for an edition without one.
+
+.EXAMPLE
+$dois = Resolve-NeoIPCReferenceEditionDoi -Value 'overall=10.5281/zenodo.1', '500-999-g=' -Slug 'overall', '500-999-g'
+
+Gives the overall report its DOI and states that the other one has none.
+#>
+function Resolve-NeoIPCReferenceEditionDoi {
+    [CmdletBinding()]
+    [OutputType([System.Collections.Specialized.OrderedDictionary])]
+    param(
+        [Parameter(Mandatory)]
+        [string[]]$Value,
+
+        [Parameter(Mandatory)]
+        [string[]]$Slug
+    )
+
+    $given = @{}
+    # A comma separates two entries only where a further slug= follows, since a DOI may hold one.
+    $entries = @($Value | ForEach-Object { $_ -split ',(?=[^,=]+=)' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($entry in $entries) {
+        $name, $doi = $entry -split '=', 2 | ForEach-Object { $_.Trim() }
+        if ($null -eq $doi) {
+            throw "'$entry' is not of the form slug=doi. Name each edition with its DOI, as in 'overall=10.5281/zenodo.1234567'."
+        }
+        if ($Slug -cnotcontains $name) {
+            throw "'$name' is no edition of the set. Its editions: $($Slug -join ', ')."
+        }
+        if ($given.ContainsKey($name)) {
+            throw "The edition '$name' is given two DOIs."
+        }
+        if ($doi -and $doi -notmatch '^10\.\d{4,9}/\S+$') {
+            throw "'$doi', given for the edition '$name', is no bare DOI, which starts with '10.' and carries neither 'doi:' nor an address before it."
+        }
+        if ($doi -and $given.Values -contains $doi) {
+            throw "The DOI '$doi' is given to two editions; each report is deposited under its own."
+        }
+        $given[$name] = $doi
+    }
+    $missing = @($Slug | Where-Object { -not $given.ContainsKey($_) })
+    if ($missing) {
+        throw "No DOI is given for: $($missing -join ', '). Name every edition of the set; one without a DOI is given as '$($missing[0])='."
+    }
+
+    $dois = [ordered]@{}
+    foreach ($name in $Slug) { $dois[$name] = $given[$name] }
+    return $dois
+}
+
+<#
+.SYNOPSIS
 Read the number of departments a serialized reference dataset was built from.
 
 .DESCRIPTION

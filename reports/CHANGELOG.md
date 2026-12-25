@@ -102,7 +102,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   range edition below the floor warns with its count, and the count
   stands in the build report, since publishing such an edition is decided outside the
   build. Every edition dataset stands beside the reports as an output: none of them is
-  intermediate.
+  intermediate. What `-EnableElements` or a named preset switches on stays with the overall
+  report, since the dataset of a class or range holds no further table. `-EditionCitationDoi`
+  gives each report the DOI its citation prints; `-CitationDoi`, whose one DOI all five
+  would print, is refused.
 - `Build-ReferenceReport.ps1` takes `-Preset`: a named preset of the report's
   `presets.json`, applied beneath the parameters named on the command line, so an explicit
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the

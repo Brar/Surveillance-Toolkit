@@ -48,7 +48,9 @@
     writing each edition's dataset beside the overall one, and each edition renders from its own
     dataset — the four class and range editions with the class-range-edition preset, the overall
     edition without it. An explicitly named -Preset reaches every render, the overall among them;
-    the class and range editions additionally apply class-range-edition beneath it. The overall
+    the class and range editions additionally apply class-range-edition beneath it. Only what a
+    -Preset or -EnableElements switches on stays with the overall edition: the dataset of a class or
+    range holds no table beyond those its report prints. -DisableElements reaches every render. The overall
     edition's render outputs keep the unslugged names; the class and range editions carry their
     slug. The floor of contributing departments stays a hard stop for the overall edition; a class
     or range edition below the floor warns with its count, and the count stands in the build
@@ -130,6 +132,14 @@
     The edition's Zenodo digital object identifier, printed in the report's citation. The release render
     gives it — the maintainer reserves it before that render, so the PDF prints its own DOI — and a test
     render leaves it out, where the citation prints without the DOI clause.
+
+.PARAMETER EditionCitationDoi
+    With -EditionSet, the Zenodo digital object identifier of each report of the set, as
+    'overall=10.5281/zenodo.1234567','500-999-g=...', for the editions overall, 500-999-g, 1000-1499-g,
+    24-27-weeks, and 28-31-weeks. The set refuses -CitationDoi, whose one DOI all five would print, and a
+    list that leaves an edition out, so that no report prints without its DOI unnoticed; one that has none
+    is named with nothing behind the sign, as '24-27-weeks='. Omitted, no citation prints a DOI. Under
+    pwsh -File, which hands over no array, the entries join into one value with commas.
 
 .PARAMETER CitationEdition
     The edition's label, as in "December 2026", printed after the report title in the citation of the
@@ -259,6 +269,9 @@ param(
     # gives it, a test render leaves it out and the citation prints without the DOI.
     [Parameter()]
     [string]$CitationDoi,
+    # The same for each report of an edition set, as slug=doi.
+    [Parameter(ParameterSetName='Online')]
+    [string[]]$EditionCitationDoi,
     # The edition's label ("December 2026"), printed after the report title in the
     # citation of the overall edition; a range-narrowed edition keeps its ranges there.
     [Parameter()]
@@ -389,6 +402,18 @@ $minimumContributingDepartments = 5
 # Generate-ReferenceData.R maps to the engine's edition bounds, the file names of the edition
 # datasets, and the suffix of the edition render outputs.
 $referenceEditionSlugs = @('500-999-g', '1000-1499-g', '24-27-weeks', '28-31-weeks')
+
+# The DOI that each report of the set prints in its citation, by its slug.
+$editionDois = $null
+if ($EditionSet -and $CitationDoi) {
+    throw '-CitationDoi gives one DOI, which all five reports of an -EditionSet build would print. Give each its own with -EditionCitationDoi.'
+}
+if ($EditionCitationDoi) {
+    if (-not $EditionSet) {
+        throw '-EditionCitationDoi names the DOI of each report of an -EditionSet build; a single report takes its own with -CitationDoi.'
+    }
+    $editionDois = Resolve-NeoIPCReferenceEditionDoi -Value $EditionCitationDoi -Slug (@('overall') + $referenceEditionSlugs)
+}
 
 # Resolve the named preset to its render parameters here, so a name the presets file
 # does not carry ends the build before it starts asking for credentials. The
@@ -642,6 +667,7 @@ $elementMapping = @{
     'SurgicalSiteInfectionRates'        = @('includeSsiRateTable')
     'SecondaryBloodstreamInfectionRates' = @('includeSecondaryBsiRateTable')
 }
+$elementParameterNames = @($elementMapping.Values | ForEach-Object { $_ } | Select-Object -Unique)
 
 # Apply per-element overrides on top of QMD defaults.
 # -EnableElements forces listed elements ON; -DisableElements forces them OFF.
@@ -794,6 +820,11 @@ try {
             }
             $editionReport[$editionSlug] = $editionEntry
         }
+        if ($editionDois) {
+            foreach ($editionSlug in @($editionReport.Keys)) {
+                $editionReport[$editionSlug]['citationDoi'] = $editionDois[$editionSlug]
+            }
+        }
     }
 
     if ($null -ne $contributingDepartments -and $contributingDepartments -lt $minimumContributingDepartments) {
@@ -892,21 +923,31 @@ try {
                 # The class and range editions render with the edition preset seeded beneath every
                 # $qmdParams entry — a parameter named on the command line, the -Preset's own, and the
                 # filters the build forces all outrank it; the overall edition renders from $qmdParams
-                # alone.
+                # alone. One thing does not outrank the edition preset: an element switched on. The
+                # dataset of a class or range holds only the tables its report prints, so a further
+                # one would stop the render, and -EnableElements names the overall report's.
+                $isClassOrRangeRound = $null -ne $editionRound -and $editionRound -ne 'overall'
                 $editionParams = @{}
-                if ($null -ne $editionRound -and $editionRound -ne 'overall') {
+                if ($isClassOrRangeRound) {
                     foreach ($presetParameter in $editionPresetParameters.GetEnumerator()) {
                         $editionParams[$presetParameter.Key] = $presetParameter.Value
                     }
                 }
                 foreach ($paramEntry in $qmdParams.GetEnumerator()) {
+                    if ($isClassOrRangeRound -and $paramEntry.Value -eq $true -and $elementParameterNames -contains $paramEntry.Key) {
+                        continue
+                    }
                     $editionParams[$paramEntry.Key] = $paramEntry.Value
+                }
+                if ($EditionSet) {
+                    # Each report cites its own DOI or none, whatever a preset carries.
+                    $editionParams['citationDoi'] = if ($editionDois) { $editionDois[$editionRound] } else { $null }
                 }
                 $editionDataFile = if ($null -ne $editionRound) { $editionDatasetPaths[$editionRound] } else { $jsonFilePath }
                 # The overall edition renders under the unslugged name, the name a
                 # single build has always written: the slug marks a class or range
                 # edition off from it, and there is nothing to mark off in itself.
-                $editionNameSuffix = if ($null -ne $editionRound -and $editionRound -ne 'overall') { ".$editionRound" } else { '' }
+                $editionNameSuffix = if ($isClassOrRangeRound) { ".$editionRound" } else { '' }
 
                 foreach ($format in $renderFormats) {
                     $completedSteps++

@@ -1519,6 +1519,98 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'An edition set build that switches elements on and off' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            # The full preset switches tables on, and so does the element; both name tables that
+            # the dataset of a class or range does not hold.
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', (Join-Path $TestDrive 'out-set-elements'),
+                '-Preset', 'full', '-EnableElements', 'SurgicalSiteInfectionRates', '-DisableElements', 'RiskDensityRates'
+            ) $null
+            $script:Calls = & $CallGroups $QuartoLog 'render'
+            $script:Overall = @($Calls | Where-Object { $_[$_.IndexOf('-o') + 1] -match '_NeoIPC-Surveillance-Reference-Report\.en\.pdf$' })
+            $script:Others = @($Calls | Where-Object { $_[$_.IndexOf('-o') + 1] -notmatch '_NeoIPC-Surveillance-Reference-Report\.en\.pdf$' })
+        }
+
+        It 'renders the whole set' {
+            $Result.Exit | Should -Be 0
+            $Overall | Should -HaveCount 1
+            $Others | Should -HaveCount $script:ClassEditionSlugs.Count
+        }
+
+        It 'switches the elements on in the overall report' {
+            foreach ($key in @((Get-NeoIPCReportPreset -PresetsFilePath $PresetsFile -Name 'full').Keys) + 'includeSsiRateTable') {
+                $pair = @($Overall[0] | Where-Object { $_ -like "${key}:*" })
+                $pair | Should -HaveCount 1
+                & $ReadQuartoParamValue $pair[0] | Should -BeTrue
+            }
+        }
+
+        It 'switches none on in the report of a class or range' {
+            foreach ($call in $Others) {
+                @($call | Where-Object { $_ -match '^include\w+(Table|Figure):' -and (& $ReadQuartoParamValue $_) }) |
+                    Should -BeNullOrEmpty -Because 'the dataset of a class or range holds no table beyond those its report prints'
+                $call | Should -Contain 'includeSsiRateTable:false' -Because 'the edition preset keeps the table off that the call switches on'
+            }
+        }
+
+        It 'switches the disabled element off in every report' {
+            foreach ($call in $Calls) {
+                $call | Should -Contain 'includeRiskDensityRateTable:false'
+            }
+        }
+    }
+
+    Context 'An edition set build with a DOI for each report' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-set-dois'
+            # One edition has none, which the call has to say.
+            $script:Dois = [ordered]@{}
+            foreach ($slug in $script:PublishedEditionSlugs) { $Dois[$slug] = "10.5281/zenodo.$($Dois.Count + 1)" }
+            $Dois['28-31-weeks'] = ''
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $Out, '-JsonReport',
+                '-EditionCitationDoi', (($Dois.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ',')
+            ) $null
+        }
+
+        It 'hands each render its own DOI, and none to the edition without one' {
+            $Result.Exit | Should -Be 0
+            $calls = & $CallGroups $QuartoLog 'render'
+            $calls.Count | Should -Be $script:PublishedEditionSlugs.Count
+            foreach ($call in $calls) {
+                $outName = $call[$call.IndexOf('-o') + 1]
+                $slug = @($script:ClassEditionSlugs | Where-Object { $outName -like "*.$_.en.pdf" }) + 'overall' | Select-Object -First 1
+                $printed = @($call | Where-Object { $_ -like 'citationDoi:*' } | ForEach-Object { & $ReadQuartoParamValue $_ })
+                if ($Dois[$slug]) { $printed | Should -BeExactly $Dois[$slug] } else { $printed | Should -BeNullOrEmpty }
+            }
+        }
+
+        It 'lists each DOI with its edition in the build report' {
+            $report = & $ReadBuildReport $Out
+            foreach ($slug in $script:PublishedEditionSlugs) {
+                $report.editions.$slug.citationDoi | Should -BeExactly $Dois[$slug]
+            }
+        }
+    }
+
+    Context 'A DOI given in the wrong place' {
+        It 'refuses <What> before any child runs' -ForEach @(
+            @{ What = 'one DOI for the whole set'; Arguments = @('-EditionSet', '-CitationDoi', '10.5281/zenodo.1'); Message = 'all five reports' }
+            @{ What = 'the DOIs of a set for a single report'; Arguments = @('-EditionCitationDoi', 'overall=10.5281/zenodo.1'); Message = 'takes its own with -CitationDoi' }
+            @{ What = 'a set whose list leaves editions out'; Arguments = @('-EditionSet', '-EditionCitationDoi', 'overall=10.5281/zenodo.1'); Message = 'No DOI is given for' }
+        ) {
+            Remove-Item -LiteralPath $RscriptLog, $QuartoLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-doi-refused')) + $Arguments) $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+        }
+    }
+
     Context 'An edition set build with one edition below the floor' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue

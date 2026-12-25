@@ -332,6 +332,56 @@ Describe 'The Reference Report edition preset' {
     }
 }
 
+Describe 'Resolve-NeoIPCReferenceEditionDoi' {
+    BeforeAll {
+        $script:Slugs = @('overall', '500-999-g', '24-27-weeks')
+        $script:Complete = @('24-27-weeks=10.5281/zenodo.3', 'overall=10.5281/zenodo.1', '500-999-g=10.5281/zenodo.2')
+    }
+
+    It 'gives each edition its DOI in the order of the set, whether the entries come as an array or joined by commas' {
+        foreach ($value in $Complete, @($Complete -join ','), @(($Complete -join ', '))) {
+            $dois = Resolve-NeoIPCReferenceEditionDoi -Value $value -Slug $Slugs
+            @($dois.Keys) | Should -BeExactly $Slugs
+            @($dois.Values) | Should -BeExactly @('10.5281/zenodo.1', '10.5281/zenodo.2', '10.5281/zenodo.3')
+        }
+    }
+
+    It 'takes an edition without a DOI only where the call says so' {
+        $dois = Resolve-NeoIPCReferenceEditionDoi -Value 'overall=10.5281/zenodo.1', '500-999-g=', '24-27-weeks=10.5281/zenodo.3' -Slug $Slugs
+        $dois['500-999-g'] | Should -BeExactly ''
+        { Resolve-NeoIPCReferenceEditionDoi -Value $Complete[0, 1] -Slug $Slugs } |
+            Should -Throw '*No DOI is given for: 500-999-g.*' -Because 'a report would print without its DOI and nobody would notice'
+    }
+
+    It 'keeps a comma that belongs to a DOI' {
+        $dois = Resolve-NeoIPCReferenceEditionDoi -Value 'overall=10.1000/a,b,500-999-g=10.1000/c' -Slug 'overall', '500-999-g'
+        $dois['overall'] | Should -BeExactly '10.1000/a,b'
+        $dois['500-999-g'] | Should -BeExactly '10.1000/c'
+    }
+
+    It 'refuses <What>' -ForEach @(
+        @{ What = 'an edition the set does not hold'; Entry = '999-g=10.5281/zenodo.9'; Message = "*'999-g' is no edition of the set.*" }
+        @{ What = 'an edition in another case'; Entry = 'Overall=10.5281/zenodo.9'; Message = "*'Overall' is no edition of the set.*" }
+        @{ What = 'an edition given twice'; Entry = 'overall=10.5281/zenodo.9'; Message = "*'overall' is given two DOIs.*" }
+        @{ What = 'an entry without an edition'; Entry = '10.5281/zenodo.9'; Message = '*is not of the form slug=doi.*' }
+    ) {
+        { Resolve-NeoIPCReferenceEditionDoi -Value (@($Complete) + $Entry) -Slug $Slugs } | Should -Throw $Message
+    }
+
+    It 'refuses the value <Doi>, which the citation would print after its own "doi:"' -ForEach @(
+        @{ Doi = 'https://doi.org/10.5281/zenodo.1' }
+        @{ Doi = 'doi:10.5281/zenodo.1' }
+        @{ Doi = 'zenodo.1' }
+    ) {
+        { Resolve-NeoIPCReferenceEditionDoi -Value "overall=$Doi" -Slug 'overall' } | Should -Throw '*is no bare DOI*'
+    }
+
+    It 'refuses one DOI for two reports' {
+        { Resolve-NeoIPCReferenceEditionDoi -Value 'overall=10.5281/zenodo.1', '500-999-g=10.5281/ZENODO.1' -Slug 'overall', '500-999-g' } |
+            Should -Throw '*is given to two editions*'
+    }
+}
+
 Describe 'Get-NeoIPCReferenceEditionPresetConflict' {
     It 'names every parameter an edition-set build cannot forward' {
         $preset = @{
