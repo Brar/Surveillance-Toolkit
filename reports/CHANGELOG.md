@@ -568,8 +568,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - Where a department has too few infants to show how much their events cluster, the confidence interval
   of its own figure in the Partner Report follows the clustering of the same events over all patients
   of the reference dataset. Those intervals were often too narrow. A figure that enough infants carry
-  keeps the interval of its own data, and so does every figure against the reference of a birth-weight
-  class or a gestational-age range, which holds no such information.
+  keeps the interval of its own data. The reference of a birth-weight class or a gestational-age range
+  holds no such information, so `Build-PartnerReport.ps1` takes the overall one beside it, with
+  `-OverallReferenceDataFile`, for these intervals alone; without it, every figure keeps the interval
+  of its own data, and the build warns.
 - Both reports print the confidence limits of a reference's share from sparse data as whole percents,
   "33.3 (14–57)", since its dataset stores them so: in so small a row, a decimal would still tell
   which counts the other departments can have. A dataset that holds such limits with decimals prints

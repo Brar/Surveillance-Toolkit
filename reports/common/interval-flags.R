@@ -87,35 +87,86 @@ sparse_threshold_from <- function(dataset) {
 # benchmarked against a reference stored at another; where no reference
 # stands, the calculation's own default stands.
 #
-# The reference itself goes to the calculation as well: a figure of a
-# department that too few of its infants carry to show how much their events
-# cluster takes the design effect that the reference stores over all its
-# patients, while a figure on 8 degrees of freedom or more keeps its own
-# (API-DESIGN.md §13.1.4, item 4). Two references hold no such effects, and
-# the engine refuses each under its own class, so that the department's
-# figures then keep the effect of its own data:
-#   1. The reference of a birth-weight class or a gestational-age range
-#      (`neoipcr_ref_not_whole_range`).
+# A reference goes to the calculation as well: a figure of a department that
+# too few of its infants carry to show how much their events cluster takes the
+# design effect that the reference stores over all its patients, while a
+# figure on 8 degrees of freedom or more keeps its own (API-DESIGN.md §13.1.4,
+# item 4). The reference of a birth-weight class or a gestational-age range
+# stores none, since beside those over all patients they would tell of the
+# patients outside it. So `overall_reference_data` takes the overall reference
+# beside it, which lends its design effects alone: the department is compared
+# with `reference_data`.
+#
+# Without it, a reference that holds no such effects leaves the department's
+# figures the effect of its own data. The engine refuses each of the two under
+# its own class:
+#   1. The reference of a class or range (`neoipcr_ref_not_whole_range`).
 #   2. A dataset calculated before the reference stored the table of the
 #      surgical site infection rate (`neoipcr_table_not_in_dataset`).
 #      NEOIPC-PERMANENT(dataset-format): never drop this fallback. A stored
 #      dataset outlives every release, and without it a Partner Report
 #      against such a reference no longer renders.
+# A dataset that was given as the overall reference and is one of the two is
+# refused, since the caller asked for its effects.
 calculate_partner_department_data <- function(imported_data,
-                                              reference_data = NULL) {
+                                              reference_data = NULL,
+                                              overall_reference_data = NULL) {
   if (is.null(reference_data)) {
+    if (!is.null(overall_reference_data)) {
+      rlang::abort(
+        paste0("The overall reference lends its design effects to a comparison ",
+               "with the reference of a class or range, and no such reference ",
+               "was given."),
+        class = "neoipc_overall_reference_alone")
+    }
     return(neoipcr::calculate_department_data(imported_data))
   }
+  threshold <- sparse_threshold_from(reference_data)
   calculate <- function(ref) {
     neoipcr::calculate_department_data(
-      imported_data, ref = ref,
-      sparse_threshold = sparse_threshold_from(reference_data))
+      imported_data, ref = ref, sparse_threshold = threshold)
+  }
+  if (!is.null(overall_reference_data)) {
+    overall_threshold <- sparse_threshold_from(overall_reference_data)
+    if (overall_threshold != threshold) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references were calculated at different sparse-data ",
+          "thresholds, %d for the one compared with and %d for the overall ",
+          "one, so they are not of one edition."),
+          threshold, overall_threshold),
+        class = "neoipc_overall_reference_threshold")
+    }
+    return(calculate(overall_reference_data))
   }
   without_effects <- function(cnd) calculate(NULL)
   tryCatch(
     calculate(reference_data),
     neoipcr_ref_not_whole_range = without_effects,
     neoipcr_table_not_in_dataset = without_effects)
+}
+
+# What whoever builds a Partner Report should know where the figures of its
+# department took no design effects of the network, or NULL where they did or
+# where the report compares with no reference. `benchmark` is what
+# `get_benchmark_data()` gave, whose metadata name the reference that lent the
+# effects.
+# NEOIPC-PERMANENT(dataset-format): a dataset stored before the metadata named
+# it took none, and reads so here.
+network_effects_caution <- function(benchmark) {
+  effects <- benchmark$metadata$own$network_effects
+  if (!"ref" %in% benchmark$dataset_names ||
+      !(is.null(effects) || is.na(effects))) {
+    return(NULL)
+  }
+  paste0(
+    "The department's figures were calculated without the network's design ",
+    "effects, so the confidence intervals of those that few infants carry may ",
+    "be too narrow.",
+    if (reference_records_range_bound(benchmark, "ref")) paste0(
+      " The reference of a birth-weight class or gestational-age range holds ",
+      "none; the calculation takes them from the overall reference, where it ",
+      "is given that beside it."))
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the

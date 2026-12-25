@@ -1641,16 +1641,14 @@ stored_sparse_threshold <- function(ds) {
   if (is.null(threshold)) 16 else threshold
 }
 
-if (!is.null(params$referenceDataFile)) {
-  if (!file.exists(params$referenceDataFile))
-    rlang::abort(sprintf("The file '%s' does not exist.", params$referenceDataFile))
-  reference_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
-    readChar(
-        params$referenceDataFile,
-        file.info(params$referenceDataFile)$size)))
-} else {
-  reference_data <- NULL
+read_reference_file <- function(path) {
+  if (is.null(path)) return(NULL)
+  if (!file.exists(path))
+    rlang::abort(sprintf("The file '%s' does not exist.", path))
+  rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
+    readChar(path, file.info(path)$size)))
 }
+reference_data <- read_reference_file(params$referenceDataFile)
 
 # The bounds stand as their own top-level assignment so the render
 # tests can read it by name, as the harness reads setup definitions.
@@ -1680,6 +1678,9 @@ benchmark_threshold_mismatch <- NULL
 if (!is.null(params$partnerDataFile)) {
   if (!file.exists(params$partnerDataFile))
     rlang::abort(sprintf("The file '%s' does not exist.", params$partnerDataFile))
+  # The figures of a stored file are calculated already.
+  if (!is.null(params$overallReferenceDataFile))
+    logWarn("partnerDataFile holds calculated figures; ignoring overallReferenceDataFile.")
   partner_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
     readChar(params$partnerDataFile,
              file.info(params$partnerDataFile)$size)))
@@ -1750,7 +1751,8 @@ if (!is.null(params$partnerDataFile)) {
     typedParams$unitCodes <- data_unit_codes
   }
 } else {
-  get_unit_data <- function(reference_data) with_error_trace(neoipcr::import_dhis2(
+  overall_reference_data <- read_reference_file(params$overallReferenceDataFile)
+  unit_data <- with_error_trace(neoipcr::import_dhis2(
       connection_options = get_connection_options(
         scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
         port = params$dhis2Port, path = params$dhis2Path),
@@ -1774,17 +1776,19 @@ if (!is.null(params$partnerDataFile)) {
         include_event = "full",
         include_test_data = isTRUE(params$includeTestData)
         )) |>
-    calculate_partner_department_data(reference_data = reference_data))
+    calculate_partner_department_data(
+      reference_data = reference_data,
+      overall_reference_data = overall_reference_data))
 
   benchmark_data <- if (is.null(reference_data)) {
-    neoipcr::get_benchmark_data(
-      own = get_unit_data(NULL))
+    neoipcr::get_benchmark_data(own = unit_data)
   } else {
-    neoipcr::get_benchmark_data(
-      own = get_unit_data(reference_data),
-      ref = reference_data)
+    neoipcr::get_benchmark_data(own = unit_data, ref = reference_data)
   }
 }
+
+effects_caution <- network_effects_caution(benchmark_data)
+if (!is.null(effects_caution)) logWarn(effects_caution)
 
 # The threshold the sparse footnotes name is the one the calculation stored:
 # in the dataset's metadata, or on the benchmark join built over two datasets

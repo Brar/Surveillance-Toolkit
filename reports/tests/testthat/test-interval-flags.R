@@ -415,6 +415,96 @@ test_that("calculate_partner_department_data still calculates against a referenc
   }
 })
 
+test_that("a department over a class takes the design effects of the overall reference beside the class's", {
+  raw <- fixture_import_exposure_patients()
+  overall <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
+  of_a_class <- overall
+  of_a_class$metadata$dataset_options$birth_weight_from <- 500L
+  paired <- calculate_partner_department_data(
+    raw, of_a_class, overall_reference_data = overall)
+  against_overall <- calculate_partner_department_data(raw, overall)
+  expect_false(is.na(paired$metadata$network_effects))
+  expect_identical(paired$metadata$network_effects,
+                   against_overall$metadata$network_effects)
+  expect_identical(paired$metadata$sparse_threshold, 20L)
+  expect_identical(paired$usage_density_rate_table,
+                   against_overall$usage_density_rate_table)
+
+  # Whoever builds the report hears of the missing effects, and of the remedy
+  # where there is one.
+  caution <- function(own, ref) {
+    network_effects_caution(neoipcr::get_benchmark_data(own = own, ref = ref))
+  }
+  expect_null(caution(paired, of_a_class))
+  expect_null(caution(against_overall, overall))
+  without <- calculate_partner_department_data(raw, of_a_class)
+  expect_match(caution(without, of_a_class),
+               "without the network's design effects", fixed = TRUE)
+  expect_match(caution(without, of_a_class), "from the overall reference",
+               fixed = TRUE)
+  expect_no_match(caution(without, overall), "from the overall reference",
+                  fixed = TRUE)
+  expect_null(network_effects_caution(
+    neoipcr::get_benchmark_data(own = without)))
+})
+
+test_that("an overall reference that cannot lend its design effects is refused", {
+  raw <- fixture_import_exposure_patients()
+  overall <- neoipcr::calculate_reference_data(raw)
+  of_a_class <- overall
+  of_a_class$metadata$dataset_options$birth_weight_from <- 500L
+  expect_error(
+    calculate_partner_department_data(raw, NULL, overall),
+    class = "neoipc_overall_reference_alone")
+  expect_error(
+    calculate_partner_department_data(
+      raw, of_a_class, neoipcr::calculate_reference_data(
+        raw, sparse_threshold = 20L)),
+    class = "neoipc_overall_reference_threshold")
+  # One that is itself a class's was named by mistake, so its figures must not
+  # go out without the effects that were asked for.
+  expect_error(
+    calculate_partner_department_data(raw, of_a_class, of_a_class),
+    class = "neoipcr_ref_not_whole_range")
+})
+
+# Neither script can run here without a DHIS2 instance, and a call that leaves
+# a reference out still gives a dataset and a join.
+test_that("both scripts hand both references to the calculation", {
+  find_calls <- function(e) {
+    if (!is.call(e)) return(list())
+    c(if (identical(e[[1]], quote(calculate_partner_department_data))) list(e),
+      unlist(lapply(as.list(e)[-1], find_calls), recursive = FALSE))
+  }
+  purled <- knitr::purl(report_path("Partner-Report", "_setup.qmd"),
+                        quiet = TRUE, output = tempfile(fileext = ".R"))
+  on.exit(unlink(purled))
+  for (script in list(
+    list(file = report_path("Partner-Report", "Generate-PartnerData.R"),
+         paths = list(quote(referenceDataFile),
+                      quote(overallReferenceDataFile))),
+    list(file = purled,
+         paths = list(quote(params$referenceDataFile),
+                      quote(params$overallReferenceDataFile))))) {
+    expressions <- parse(script$file, keep.source = FALSE)
+    calls <- unlist(lapply(expressions, find_calls), recursive = FALSE)
+    expect_length(calls, 1L)
+    expect_identical(calls[[1]]$reference_data, quote(reference_data))
+    expect_identical(calls[[1]]$overall_reference_data,
+                     quote(overall_reference_data))
+    source_text <- paste(vapply(expressions, function(e) {
+      paste(deparse(e), collapse = "\n")
+    }, character(1)), collapse = "\n")
+    for (read in c(
+      call("<-", quote(reference_data),
+           call("read_reference_file", script$paths[[1]])),
+      call("<-", quote(overall_reference_data),
+           call("read_reference_file", script$paths[[2]])))) {
+      expect_match(source_text, deparse(read), fixed = TRUE)
+    }
+  }
+})
+
 test_that("calculate_partner_department_data passes on every other refusal of a reference", {
   # A reference whose list of withheld cells is damaged could hide a withheld
   # effect, so the calculation stops instead of leaving the effects out.
