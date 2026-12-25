@@ -1578,6 +1578,45 @@ compute_col_widths <- function(tbl_data, stub_min, has_reference = TRUE,
   )
 }
 
+# The widths of a table that prints a second share beside its rate, such as the
+# share of the infections that were tested: one column in the department's block
+# (`own`) and one in the reference's (`reference`). `cw` holds the widths that
+# compute_col_widths() gives the table without them. The two columns are as wide
+# as the rate's and the pooled figure's, whose settings decide whether they print
+# an interval, but beside a reference no wider than they need: for the share with
+# its interval on one line or, in the smaller type beside the quartiles'
+# intervals, on two, and for the head of a share that never prints one
+# (`interval`). The stub gives up that room as far as 22, and the other columns
+# share the rest in proportion: `scale` is the factor to their widths, so that
+# all add up to 100.
+share_col_widths <- function(cw, own, reference, interval = TRUE) {
+  most <- if (!reference) {
+    cw$rate
+  } else if (!interval) {
+    10
+  } else if (include_quartile_ci) {
+    11
+  } else {
+    17
+  }
+  own_w <- if (own) min(cw$rate, most) else 0
+  reference_w <- if (!reference) {
+    0
+  } else if (interval) {
+    min(cw$pooled, most)
+  } else {
+    most
+  }
+  shares <- own_w + reference_w
+  stub <- if (shares > 0) max(cw$stub - shares, 22) else cw$stub
+  list(
+    stub      = stub,
+    own       = own_w,
+    reference = reference_w,
+    scale     = (100 - stub - shares) / (100 - cw$stub)
+  )
+}
+
 # The data-validation section's summary tables show counts without a
 # confidence interval, so they take the font size compute_col_widths() gives
 # a table without one.

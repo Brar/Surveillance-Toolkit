@@ -266,7 +266,9 @@ if ("q1_ci_lower" %in% colnames(gt_tbl$`_data`)) {
 }
 
 # The infection-type columns take fixed widths, the stub gives up the space.
-ia_type_w <- if (length(ia_types) > 0) 8 else 0
+# On the landscape page, each holds an interval of the Total above 100, such as
+# "(100.0–211.5)", with a mark behind it.
+ia_type_w <- if (length(ia_types) > 0) 9 else 0
 ia_stub_w <- max(cw$stub - length(ia_types) * ia_type_w, 24)
 
 # The widths of the other columns together with the type columns stand past

@@ -374,7 +374,18 @@ if (all(pe_own_columns %in% names(pe_data))) {
       locations = cells_column_spanners(spanners = "span_exposed"),
       placement = "right")
 
-  if (has_reference) {
+  if (has_reference && include_quartile_ci &&
+      any_quartile_interval(tbl_data, c("_exp", "_days"))) {
+    # Each column that prints an interval holds "(100.0–100.0)" on a line of
+    # its own, and one of the mean's quartiles "(10.0–20.0)".
+    tbl <- tbl |>
+      cols_width(
+        stub() ~ pct(14.6),
+        count_exp ~ pct(5), rate_exp ~ pct(8.6), pooled_exp ~ pct(7.4),
+        q1_exp ~ pct(8.5), q2_exp ~ pct(8.5), q3_exp ~ pct(8.5),
+        count_days ~ pct(5), rate_days ~ pct(7), pooled_days ~ pct(6.5),
+        q1_days ~ pct(6.8), q2_days ~ pct(6.8), q3_days ~ pct(6.8))
+  } else if (has_reference) {
     tbl <- tbl |>
       cols_width(
         stub() ~ pct(16),

@@ -236,12 +236,14 @@ if (is.null(pe_data)) {
       "q1_ci_text_days", "q2_ci_text_days", "q3_ci_text_days")))
   }
 
+  # A quartile of the share holds "(100.0–100.0)" on a line of its own. The mean
+  # prints without an interval and needs less than the share beside it.
   tbl <- tbl |>
     cols_width(
       stub() ~ pct(16),
       count_exp ~ pct(7), pooled_exp ~ pct(11),
-      q1_exp ~ pct(8), q2_exp ~ pct(8), q3_exp ~ pct(8),
-      count_days ~ pct(7), pooled_days ~ pct(11),
+      q1_exp ~ pct(9.2), q2_exp ~ pct(9.2), q3_exp ~ pct(9.2),
+      count_days ~ pct(7), pooled_days ~ pct(7.4),
       q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8)) |>
     tab_footnote(
       footnote = sR$`tbl-patients-exposed`$abbreviations_footnote,

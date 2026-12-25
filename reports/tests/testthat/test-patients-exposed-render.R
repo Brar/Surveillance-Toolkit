@@ -114,12 +114,6 @@ test_that("the Partner exposed-patients table renders the benchmark join over
                fixed = TRUE)
   expect_match(notes, "cannot be estimated", fixed = TRUE)
   expect_match(notes, "fewer than 8 degrees of freedom", fixed = TRUE)
-
-  # The distribution, not only its total: the pool's columns are wide,
-  # the quartiles narrow, and the two blocks mirror each other.
-  expect_equal(unname(declared_widths(tbl)),
-               c(16, 6, 12, 12, 4, 4, 4, 6, 12, 12, 4, 4, 4),
-               tolerance = 1e-6)
 })
 
 test_that("the Partner exposed-patients table keeps only the intervals its
@@ -293,9 +287,6 @@ test_that("the Reference exposed-patients table renders the reference table
   expect_match(notes, "16 independent exposed patients; the mean is uncertain.",
                fixed = TRUE)
   expect_match(notes, "fewer than 8 degrees of freedom", fixed = TRUE)
-  expect_equal(unname(declared_widths(tbl)),
-               c(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8),
-               tolerance = 1e-6)
 })
 
 test_that("the Reference exposed-patients table prints its shares bare when
@@ -437,4 +428,39 @@ test_that("the Reference exposed-patients table notes a zero first quartile
   expect_equal(names(days_notes), "6")
   expect_equal(unname(days_notes[["6"]]),
                "None recorded in 1 of 5 departments.")
+})
+
+test_that("the columns that print an interval are wide enough for it", {
+  # The widths, in per cent of the text's, from which on "(100.0-100.0)" and,
+  # for the mean days, "(10.2-14.1)" stand clear of the next column's in the PDF:
+  # 9 and 7.5 in the Reference Report's type, 8.4 and 6.7 in the smaller one of
+  # the Partner Report, whose more columns lose more to the space between them.
+  widths <- function(tbl) {
+    by_column <- stats::setNames(tbl$`_boxhead`$column_width,
+                                 tbl$`_boxhead`$var)
+    all_widths <- declared_widths(tbl)
+    expect_equal(sum(all_widths), 100)
+    function(columns) {
+      as.numeric(sub("%$", "", unlist(by_column[columns])))
+    }
+  }
+  shares <- c("q1_exp", "q2_exp", "q3_exp")
+  means <- c("q1_days", "q2_days", "q3_days")
+
+  reference <- widths(render_case("Reference-Report", "all", "reference_data", list(
+    patients_exposed_table = fixture_patients_exposed_reference_only()),
+    label = "tbl-patients-exposed"))
+  expect_true(all(reference(c("pooled_exp", shares)) >= 9))
+  expect_true(all(reference(means) >= 7.5))
+
+  joined <- list(
+    patients_exposed_table = fixture_patients_exposed_benchmark_with_reference())
+  partner <- widths(render_case("Partner-Report", "all", "benchmark_data", joined,
+                                label = "tbl-patients-exposed"))
+  expect_true(all(partner(c("rate_exp", shares)) >= 8.4))
+  expect_true(all(partner(means) >= 6.7))
+  # Without the quartiles' intervals, the two rates have the room.
+  bare <- widths(render_case("Partner-Report", "rate", "benchmark_data", joined,
+                             label = "tbl-patients-exposed"))
+  expect_true(all(bare(c("rate_exp", "pooled_exp")) > 10))
 })

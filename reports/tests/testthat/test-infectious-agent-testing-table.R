@@ -404,3 +404,24 @@ test_that("a Reference testing table from before the engine prints no
 
   expect_equal(sum(declared_widths(gt_tbl)), 100, tolerance = 1e-6)
 })
+
+test_that("a Partner table with a second share leaves the reference's columns their room", {
+  tables <- list(
+    `tbl-infectious-agent-detection-rate` = list(
+      infectious_agent_detection_rate_per_inf_type_table = fixture_detection_own()),
+    `tbl-secondary-bsi-rates` = list(
+      secondary_bsi_rate_table = fixture_secbsi_own()))
+  # In per cent of the text's width, a column holds the head "Pooled" in bold
+  # with its mark from 6.5 on, and "(100.0-100.0)" on a line of its own from 10
+  # on in the smaller type of the table with every interval.
+  needs <- c(none = 6.5, rate = 6.5, all = 10)
+  for (label in names(tables)) for (ci in names(needs)) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data", tables[[label]],
+                       label = label)
+    info <- paste(label, ci)
+    widths <- declared_widths(tbl)
+    expect_equal(sum(widths), 100, tolerance = 1e-6, info = info)
+    reference <- c(header_en$pooled, header_en$q1, header_en$q2, header_en$q3)
+    expect_true(all(widths[reference] >= needs[[ci]]), info = info)
+  }
+})

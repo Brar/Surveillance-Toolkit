@@ -785,26 +785,28 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             $text = Get-ReportSource 'Reference-Report/tables/_tbl-patients-exposed.qmd'
             $block = [regex]::Match($text, '(?s)cols_width\(.*?\) \|>').Value
             $block | Should -Not -BeNullOrEmpty -Because 'the table sizes its columns'
-            $widths = @([regex]::Matches($block, 'pct\((\d+)\)') | ForEach-Object { [int]$_.Groups[1].Value })
-            $widths | Should -Be @(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8) -Because 'the stub and the two sides of five columns fill exactly the 100 % of the text width'
+            [decimal[]]$widths = [regex]::Matches($block, 'pct\(([\d.]+)\)') | ForEach-Object { [decimal]::Parse($_.Groups[1].Value, [cultureinfo]::InvariantCulture) }
+            $widths.Count | Should -Be 11 -Because 'the stub and the two sides of five columns each have a width'
+            [System.Linq.Enumerable]::Sum($widths) | Should -Be 100 -Because 'they fill exactly the 100 % of the text width'
         }
     }
 
     Context 'the Partner exposed-patients table fits the text width' {
 
-        It 'both width blocks of the Partner table total the whole text width' {
-            # The Partner table sizes its columns in two blocks, one with the
-            # interval columns and one without. Each block must fill the
+        It 'every width block of the Partner table totals the whole text width' {
+            # The Partner table sizes its columns in three blocks: beside a
+            # reference with the quartiles' intervals, beside one without
+            # them, and without a reference. Each block must fill the
             # whole width on its own: gt reads pct() against the text area
             # and sums no column widths, so a block under 100 % prints an
             # under-filled table and gt never says so.
             $text = Get-ReportSource 'Partner-Report/tables/_tbl-patients-exposed.qmd'
             $blocks = @([regex]::Matches($text, '(?s)cols_width\((.*?)\)\r?\n'))
-            $blocks.Count | Should -Be 2 -Because 'the table sizes its columns once with the interval columns and once without'
+            $blocks.Count | Should -Be 3 -Because 'the table sizes its columns once for each of the three'
             foreach ($block in $blocks) {
-                $sum = 0
-                foreach ($pct in [regex]::Matches($block.Groups[1].Value, 'pct\((\d+)\)')) {
-                    $sum += [int]$pct.Groups[1].Value
+                $sum = [decimal]0
+                foreach ($pct in [regex]::Matches($block.Groups[1].Value, 'pct\(([\d.]+)\)')) {
+                    $sum += [decimal]::Parse($pct.Groups[1].Value, [cultureinfo]::InvariantCulture)
                 }
                 $sum | Should -Be 100 -Because 'each width block fills exactly the 100 % of the text width'
             }

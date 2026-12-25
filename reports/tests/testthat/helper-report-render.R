@@ -98,6 +98,8 @@ install_render_setup <- function(report, ci) {
     setup_definition(report, name, src = setup_src, optional = optional)
   }
   setup_def("compute_col_widths")
+  # The Partner Report alone prints a department's second share.
+  setup_def("share_col_widths", optional = TRUE)
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")

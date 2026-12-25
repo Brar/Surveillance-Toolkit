@@ -592,6 +592,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   combined denominator. They called it a mean over the patients, which it is not.
 - The quartiles' confidence intervals no longer run into one another in the Partner Report's table of
   surgical procedures.
+- In the PDF, the columns of three more tables no longer run into one another: the quartiles' intervals
+  of the patients exposed to risk and protective factors in both reports, the intervals by infection type
+  in the Reference Report's table of infectious agents, and the reference's pooled rate and quartiles in
+  the Partner Report's tables of secondary bloodstream infections and of microbiological testing.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
