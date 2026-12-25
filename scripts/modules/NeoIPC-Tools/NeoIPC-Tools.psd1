@@ -64,6 +64,8 @@
         # ReportEdition
         'Get-NeoIPCReportPreset'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
+        # ConfidenceIntervals
+        'Assert-NeoIPCConfidenceIntervalsValue'
         # PAT
         'Read-DHIS2PersonalAccessToken'
         'Remove-DHIS2PersonalAccessToken'

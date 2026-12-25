@@ -346,6 +346,14 @@ Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
 try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
 
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
+
 # --- Runtime validation ---
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
 

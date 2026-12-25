@@ -24,14 +24,21 @@ BeforeAll {
     # A child pwsh whose PATH leads with the stub quarto, run with -File; returns the child's
     # exit code and output lines. The fake environment variable tells the stub where to log.
     # The caller's PATH is restored in finally, as in-process environment assignments persist.
+    # $RunScript replaces the builder file when a test must invoke it through a script of its
+    # own — the way a typed command line reaches an array parameter as an array literal, which
+    # -File's own binder does not do.
     $script:InvokeBuilder = {
-        param($StubsDir, $QuartoLog, $Arguments)
+        param($StubsDir, $QuartoLog, $Arguments, $RunScript)
         $savedPath = $env:PATH
         $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
         try {
             $env:PATH = "$StubsDir$([System.IO.Path]::PathSeparator)$savedPath"
             ${env:NEOIPC_FAKE_QUARTO_LOG} = $QuartoLog
-            $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            if ($RunScript) {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $RunScript @Arguments 2>&1
+            } else {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            }
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
                 Lines = @($stdout | ForEach-Object { "$_" })
@@ -249,6 +256,35 @@ writeLines(jsonlite::serializeJSON(structure(
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeSsiRateGroupsAndStrata:*' }) |
                 Should -BeExactly 'includeSsiRateGroupsAndStrata:false'
+        }
+    }
+
+    Context 'An interval list mixing none with a component stops the build' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-mixed-ci'
+            # The typed command line's `none,rate` is an array literal to its parser;
+            # -File's binder does not form one from separate arguments (it reports a
+            # positional parameter instead), so the invocation goes through this
+            # script, which spells the literal as a person types it.
+            $wrapperText = ('& ''__BUILDER'' -DataFile ''__DATA'' -OutputDir ''__OUT'' -ConfidenceIntervals none,rate' + "`n" + 'exit $LASTEXITCODE')
+            $wrapperText = $wrapperText.
+                Replace('__BUILDER', $BuilderPath.Replace("'", "''")).
+                Replace('__DATA', $Dataset.Replace("'", "''")).
+                Replace('__OUT', $Out.Replace("'", "''"))
+            $script:MixedWrapper = Join-Path $TestDrive 'invoke-mixed-ci.ps1'
+            [System.IO.File]::WriteAllText($MixedWrapper, $wrapperText)
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @() $MixedWrapper
+        }
+
+        It 'ends the build with a message naming the stand-alone rule' {
+            $Result.Exit | Should -Not -Be 0
+            ($Result.Lines -join "`n") | Should -Match 'stand alone' -Because 'the mixed list must say what is wrong with it'
+        }
+
+        It 'stops before the render' {
+            $quartoCalls = if (Test-Path -LiteralPath $QuartoLog) { @(Get-Content -LiteralPath $QuartoLog) } else { @() }
+            $quartoCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the render'
         }
     }
 }

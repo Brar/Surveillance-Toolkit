@@ -26,13 +26,20 @@
        naming the part and the accepted values, instead of printing fewer
        intervals than the reader asked for without a word. An empty part —
        from an empty value, blank with spaces, or a doubled, leading, or
-       trailing comma — is one such value: it used to read as "none". A
-       setting that is not one string — no value, NA, or several values — is
-       refused as a caller's mistake rather than choosing a display for it.
+       trailing comma — is one such value. "all" and "none" are the whole
+       setting and stand alone: beside another value they name themselves
+       and stop, and spaces around a value are trimmed before it is
+       compared. A setting that is not one string — no value, NA, or several
+       values — is refused as a caller's mistake rather than choosing a
+       display for it.
+    3. The same mix is refused at the start of a build, before any data
+       step: Assert-NeoIPCConfidenceIntervalsValue in the NeoIPC-Tools
+       module, which both builders call and whose mixed list the builders'
+       own gates below run end to end.
 
     The behavioural half executes under Rscript and is skipped where Rscript
-    is absent; on CI its presence assertion makes an absent R a failure, not
-    a silence.
+    is absent; in continuous integration its presence assertion makes an
+    absent R a failure, not a silence.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ConfidenceIntervalComponents.Tests.ps1
@@ -101,7 +108,7 @@ cat(outcome, "\n")
 
 Describe 'The Reference Report''s interval value prints its flags' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
 
-    It 'Rscript is present on CI because this gate needs it' {
+    It 'Rscript is present because this continuous-integration gate needs it' {
         $rscript | Should -Not -BeNullOrEmpty -Because 'the gate runs the setups'' blocks under R'
     }
 
@@ -146,6 +153,20 @@ Describe 'The Reference Report''s interval value prints its flags' -Skip:(-not $
             $out | Should -Match 'include_pooled_ci = TRUE'
             $out | Should -Match 'include_quartile_ci = TRUE'
             $out | Should -Match 'EVALUATED'
+        }
+
+        It 'spaces around the convenience all keep it whole' {
+            $out = Invoke-CiBlock -Setup $setupReference -ValueR '" all "'
+            $out | Should -Match 'include_pooled_ci = TRUE'
+            $out | Should -Match 'include_quartile_ci = TRUE'
+            $out | Should -Match 'EVALUATED' -Because 'the value is trimmed before "all" is compared'
+        }
+
+        It 'spaces around the convenience none keep it whole' {
+            $out = Invoke-CiBlock -Setup $setupReference -ValueR '" none "'
+            $out | Should -Match 'include_pooled_ci = FALSE'
+            $out | Should -Match 'include_quartile_ci = FALSE'
+            $out | Should -Match 'EVALUATED' -Because 'the value is trimmed before "none" is compared'
         }
 
         It 'the omitted parameter keeps the default of all' {
@@ -217,9 +238,28 @@ Describe 'The Reference Report''s interval value prints its flags' -Skip:(-not $
             $out | Should -Match 'REFUSED' -Because 'a blank trims to the empty value, which names no component'
         }
 
-        It 'the convenience all mixed with a component is refused' {
+        It 'the convenience all mixed with a component is refused as standing alone' {
             $out = Invoke-CiBlock -Setup $setupReference -ValueR '"pooled,all"'
             $out | Should -Match 'REFUSED'
+            $out | Should -Match 'stand alone' -Because 'the message says all is the whole setting'
+        }
+
+        It 'a leading comma is refused with its empty part named' {
+            $out = Invoke-CiBlock -Setup $setupReference -ValueR '",rate"'
+            $out | Should -Match 'REFUSED'
+            $out | Should -Match 'empty part' -Because 'strsplit keeps the leading empty field, and the part check must refuse it'
+        }
+
+        It 'a misspelt part is named even beside valid parts' {
+            $out = Invoke-CiBlock -Setup $setupReference -ValueR '"rate,quartile"'
+            $out | Should -Match 'REFUSED'
+            $out | Should -Match 'part "quartile"' -Because 'the message names the part it refused'
+            $out | Should -Not -Match 'Unknown confidence-interval part "rate"' -Because 'rate is an accepted alias, and the message must not blame a part it did not refuse'
+        }
+
+        It 'the refusal lists the accepted values in full' {
+            $out = Invoke-CiBlock -Setup $setupReference -ValueR '"rate,quartile"'
+            $out | Should -Match 'Accepted values are "all", "none", and the components "pooled", "quartiles", "rate", combined with commas\.'
         }
     }
 }
@@ -304,6 +344,13 @@ Describe 'The Partner Report''s interval value keeps printing what it printed' -
         It 'a trailing comma is refused, where strsplit would drop the empty part' {
             $out = Invoke-CiBlock -Setup $setupPartner -ValueR '"pooled,"'
             $out | Should -Match 'REFUSED' -Because 'strsplit leaves no empty part to check, so the split itself must refuse'
+            $out | Should -Match 'empty part' -Because 'the message names the empty part as the reason'
+        }
+
+        It 'the convenience none mixed with a component is refused as standing alone' {
+            $out = Invoke-CiBlock -Setup $setupPartner -ValueR '"none,rate"'
+            $out | Should -Match 'REFUSED'
+            $out | Should -Match 'stand alone' -Because 'the message says none is the whole setting'
         }
     }
 }
@@ -379,5 +426,52 @@ refused <- inherits(try(resolve_ci_components("   ", accepted = c("rate", "poole
 cat("RES", refused, "\n")
 '@
         $out | Should -Match 'RES TRUE'
+    }
+}
+
+Describe 'The builders'' shared interval-value check' {
+
+    BeforeAll {
+        Import-Module (Join-Path $repoRoot 'scripts' 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+    }
+
+    It 'a lone all passes' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('all') } | Should -Not -Throw
+    }
+
+    It 'a lone none passes' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('none') } | Should -Not -Throw
+    }
+
+    It 'components combined pass' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('rate', 'quartiles') } | Should -Not -Throw
+    }
+
+    It 'all beside a component is refused as standing alone' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('all', 'rate') } | Should -Throw '*stand alone*'
+    }
+
+    It 'none beside a component is refused as standing alone' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('rate', 'none') } | Should -Throw '*stand alone*'
+    }
+
+    It 'all named twice is refused, as the joined value is refused by the render' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('all', 'all') } | Should -Throw '*stand alone*'
+    }
+
+    It 'a case variant of all is refused beside a component' {
+        { Assert-NeoIPCConfidenceIntervalsValue -Value @('ALL', 'rate') } | Should -Throw '*stand alone*'
+    }
+
+    It 'the refusal names the value and the token that stands alone' {
+        $failure = $null
+        try {
+            Assert-NeoIPCConfidenceIntervalsValue -Value @('ALL', 'Rate')
+        } catch {
+            $failure = $_
+        }
+        $failure | Should -Not -BeNullOrEmpty
+        $failure.Exception.Message | Should -Match '"all,rate"' -Because 'the refusal names the value trimmed and lower-cased'
+        $failure.Exception.Message | Should -Match 'uses "all"' -Because 'the message names the token that stands alone'
     }
 }
