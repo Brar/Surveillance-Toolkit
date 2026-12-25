@@ -326,6 +326,16 @@ interpolate_composed_translation <- function(.template, allowed) {
   glue::glue_data_safe(allowed, .template, .envir = emptyenv())
 }
 
+# Prepare a finished text for a Quarto chunk option, so that the text arrives
+# as it is written: every run of white space, line breaks included, becomes
+# one space, and every backslash is doubled. The doubling is what the option's
+# own reading undoes; quotation marks and everything else Quarto and Pandoc
+# carry unchanged, so nothing else is touched. Applied once, to the finished
+# text — never to parts, where a second pass would double the doubling.
+chunk_option_text <- function(text) {
+  gsub("\\", "\\\\", gsub("[[:space:]]+", " ", text), fixed = TRUE)
+}
+
 get_localised_path <- function(file_name, language, territory) {
   if (!is.null(territory)) {
     yaml_path <- paste0("content.", language, "_", territory, "/", file_name)
@@ -353,6 +363,69 @@ include_localised <- function(file_name) {
           localeObj$territory)),
       quiet = TRUE)
   )
+}
+
+#' Knit a report's shared file from reports/common/ by its path relative to the
+#' report directory
+#'
+#' get_localised_path() reaches only a report's own content.<language>[/
+#' _<territory>] and content/, so a file shared by all reports, whose prose comes from
+#' the string resources and so needs no localized copies, cannot go through
+#' include_localised(). Each report sits one level under reports/, so "../common/"
+#' resolves the same way from every report's directory.
+#'
+#' @param file_name The file's name as it stands in reports/common/
+#' @return Nothing; the knitted file is written to the output.
+include_shared <- function(file_name) {
+  cat(
+    sep = "\n",
+    knitr::knit_child(
+      text = readr::read_file(paste0("../common/", file_name)),
+      quiet = TRUE)
+  )
+}
+
+#' The shared source note under each infectious-agent table
+#'
+#' Names the closing section in words so a reader finds the sources' terms wherever
+#' the list's content is reproduced. The section name is filled from the report's own
+#' heading string, so the note and the heading stay in step through translation.
+#'
+#' @param gt_tbl The table the note goes under.
+#' @return The table with the note added.
+add_infectious_agents_source_note <- function(gt_tbl) {
+  gt::tab_source_note(
+    gt_tbl,
+    source_note = interpolate_translation(
+      sR$infectious_agents_source_note,
+      section = sR$headings$sources_and_attributions))
+}
+
+#' The formula of a rate, as a table's footnote prints it
+#'
+#' "name = numerator / denominator × factor". A formula never wraps by itself,
+#' so a long one runs over the edge of the page. A numerator or a denominator
+#' that would make the formula longer than a line of a portrait page therefore
+#' stands in lines of its own, broken where the language allows it.
+#'
+#' @param name,numerator,denominator The formula's words, as translated.
+#' @param factor The number the fraction is multiplied by, as printed.
+#' @return The formula as Markdown, for `gt::tab_footnote()`.
+rate_formula <- function(name, numerator, denominator, factor) {
+  # A portrait page's text is 160 mm wide. In the footnotes' type, a line of
+  # 110 characters takes up to 135 mm in Latin script and up to 150 mm in
+  # Cyrillic, the equals sign and the factor included.
+  width <- max(40L, 110L - nchar(name, type = "width"))
+  in_lines <- function(text) {
+    lines <- strsplit(stringr::str_wrap(text, width), "\n", fixed = TRUE)[[1L]]
+    lines <- paste0("\\text{", lines, "}")
+    if (length(lines) == 1L) return(lines)
+    paste0("\\begin{gathered}", paste(lines, collapse = "\\\\"),
+           "\\end{gathered}")
+  }
+  gt::md(paste0(
+    "$$\\text{", name, "} = \\frac{", in_lines(numerator), "}{",
+    in_lines(denominator), "} \\times ", factor, "$$"))
 }
 
 # The World Bank income classes' codes, as neoipcr reads them, and the keys their

@@ -17,6 +17,7 @@ include_localised("_methods-device-associated.Rmd")
 
 ```{r}
 #| label: tbl-device-associated-incidence-density-rates
+#| eval: !expr 'params$includeDeviceAssociatedIncidenceDensityTable'
 #| tbl-cap: !expr 'sR$`tbl-device-associated-incidence-density-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -170,18 +171,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-device-associated-incidence-density-rates`$dev_ass_incidence_density_rate,
-        "} = \\frac{\\text{",
-        sR$`tbl-device-associated-incidence-density-rates`$n_dev_ass_inf,
-        "}}{\\text{",
-        sR$`tbl-device-associated-incidence-density-rates`$n_dev_days,
-        "}} \\times ",
-        format_integer(1000),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-device-associated-incidence-density-rates`$dev_ass_incidence_density_rate,
+      numerator = sR$`tbl-device-associated-incidence-density-rates`$n_dev_ass_inf,
+      denominator = sR$`tbl-device-associated-incidence-density-rates`$n_dev_days,
+      factor = format_integer(1000)),
     locations = cells_column_spanners(spanners = "da_incidence_density_rate"),
     placement = "right"
   ) |>
@@ -284,7 +278,8 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot, naming the rows as the stub prints them where they

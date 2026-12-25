@@ -16,6 +16,8 @@ include_localised("_methods-agent-per-infection.Rmd")
 ```
 
 ```{r}
+#| eval: !expr 'params$includeAgentPerInfectionRateTable'
+
 # The version of the table the report renders: the reporting groups of the
 # released classification, or the full ontology when the parameter asks for
 # it. A dataset saved before the classification engine carries no ontology
@@ -32,18 +34,10 @@ if (is.null(tbl_data)) {
   ia_slot <- "infectious_agent_detection_rate_per_agent_table"
   tbl_data <- reference_data[[ia_slot]]
 }
-if (is.null(tbl_data)) {
-  rlang::abort(
-    c(gettextf("The calculated dataset has no table %s.",
-               paste0("`", ia_slot, "`")),
-      "i" = gettext("It was calculated by a version of neoipcr that did not compute this table; calculate it again from its raw dataset.")),
-    class = "neoipcr_table_not_in_dataset")
-}
+if (is.null(tbl_data)) abort_table_not_stored(reference_data, ia_slot)
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
-# their printed label come from the taxonomy that preceded it. This stands in
-# its own chunk because knitr evaluates a `!expr` chunk option before the
-# chunk's own code, and the caption reads it.
+# their printed label come from the taxonomy that preceded it.
 ia_engine <- "node_id" %in% names(tbl_data)
 ia_groups <- identical(ia_slot, "infectious_agent_detection_rate_per_agent_table")
 
@@ -69,9 +63,10 @@ ia_landscape <- knitr::is_latex_output() && length(ia_types) > 0
 
 ```{r}
 #| label: tbl-agent-per-infection-rate
-#| tbl-cap: !expr 'if (ia_engine) sR$`tbl-agent-per-infection-rate`$tbl_cap_engine else sR$`tbl-agent-per-infection-rate`$`tbl-cap`'
+#| eval: !expr 'params$includeAgentPerInfectionRateTable'
+#| tbl-cap: !expr 'if (agent_per_infection_engine) sR$`tbl-agent-per-infection-rate`$tbl_cap_engine else sR$`tbl-agent-per-infection-rate`$`tbl-cap`'
 #| tbl-cap-location: top
-#| landscape: !expr 'ia_landscape'
+#| landscape: !expr 'params$includeAgentPerInfectionRateTable && ia_landscape'
 
 cw <- compute_col_widths(tbl_data, stub_min = 34)
 
@@ -96,6 +91,7 @@ fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(".ontology_path")) |>
   dplyr::mutate(
+    group = ia_printed_names(tbl_data, sR$total),
     group = dplyr::if_else(
       !ia_engine & stringr::str_detect(group, "spp."),
       paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -314,20 +310,15 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-agent-per-infection-rate`$rate_name,
-        "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_numerator,
-        "}}{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_denominator,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-agent-per-infection-rate`$rate_name,
+      numerator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_numerator,
+      denominator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
     placement = "right"
   ) |>
@@ -508,6 +499,8 @@ if (ia_engine) {
   }
 }
 
+gt_tbl <- add_infectious_agents_source_note(gt_tbl)
+
 # n.o.s. definition source note: the engine marks a residual row by its
 # identity, the older table by its taxon. The footnote beside `nos_footnote`
 # explains residuals above the genus, where the genus footnote stops short.
@@ -552,7 +545,8 @@ gt_tbl <- gt_tbl |>
 # stand beside the figures it stores under every infection type too, and are
 # never printed.
 gt_tbl <- hide_engine_columns(
-  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi"))
+  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi")) |>
+  open_limit_note(sR)
 
 gt_tbl
 ```

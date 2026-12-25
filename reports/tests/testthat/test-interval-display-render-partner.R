@@ -156,7 +156,6 @@ test_that("the Partner Report calculates its department data at the reference's 
   reference_file <- tempfile(fileext = ".json")
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
   params <<- modifyList(params, list(referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "reference_overridden")
@@ -219,7 +218,6 @@ test_that("the Partner Report renders a stored department dataset whose
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")
@@ -274,7 +272,6 @@ test_that("the Partner Report reads a stored department dataset without a
   writeBin(charToRaw(jsonlite::serializeJSON(stored_ref)), reference_file)
   params <<- modifyList(params, list(
     partnerDataFile = partner_file, referenceDataFile = reference_file))
-  setup_definition("Partner-Report", "rename_legacy_antibiotic_table")
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "stored_sparse_threshold")
@@ -455,12 +452,14 @@ test_that("the Partner testing table notes the reference's sparse share short wh
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
-# The antibiotic-utilization table: a flagged row still carrying its interval
-# takes the rate-form note; the row without one stands bare with the
-# no-interval note.
-test_that("the Partner antibiotic-utilization table merges the joined figures", {
+# The antibiotic-utilization table as the benchmark join hands it: the
+# department's own share is sparse on the second row and stands without an
+# interval on the third, the first row's share interval rests on few degrees
+# of freedom, and the reference's share is sparse on the third row. The table
+# prints none of the share's engine columns.
+ab_partner_utilization_fixture <- function() {
   n <- 3L
-  t <- tibble::tibble(
+  tibble::tibble(
     row_id = c("A01", "A01AB", "G01"),
     atc5_group = c("A01", "A01", "G01"),
     row_type = c("atc5", "substance", "atc5"),
@@ -499,7 +498,7 @@ test_that("the Partner antibiotic-utilization table merges the joined figures", 
       ci_df_share_own = c(2.5, 2.4, NA_real_),
       no_interval_share_own = c(FALSE, FALSE, TRUE),
       sparse_data_share_own = c(FALSE, TRUE, TRUE),
-      df_low_share_own = c(FALSE, FALSE, FALSE),
+      df_low_share_own = c(TRUE, FALSE, FALSE),
       few_patients_share_own = c(FALSE, FALSE, FALSE),
       n_contributing_patients_share_own = c(10L, 9L, 1L),
       pooled_share_ref = c(38.0, 37.2, 45.0),
@@ -507,6 +506,12 @@ test_that("the Partner antibiotic-utilization table merges the joined figures", 
       q1_share_ref = c(30.0, 29.5, 40.0),
       q1_ci_lower_open_share_ref = c(FALSE, FALSE, FALSE),
       quartile_departments_share_ref = c(6L, 6L, 2L)))
+}
+
+# A flagged row still carrying its interval takes the rate-form note; the row
+# without one stands bare with the no-interval note.
+test_that("the Partner antibiotic-utilization table merges the joined figures", {
+  t <- ab_partner_utilization_fixture()
   tbl <- render_case("Partner-Report", "all", "benchmark_data",
                      join("antibiotic_utilization_table", t),
                      "tbl-antibiotic-utilization")
@@ -516,6 +521,79 @@ test_that("the Partner antibiotic-utilization table merges the joined figures", 
   text <- notes_text(tbl)
   expect_match(text, rate_note, fixed = TRUE)
   expect_match(text, "cannot be estimated", fixed = TRUE)
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The share's stored flags choose the share's own notes, on the share's own
+# cells: the department's second row takes the share form of the sparse-data
+# note on its share count, naming the patients given any antibiotic as the
+# denominator; its third row stands under its share with the no-interval note
+# and its first row's figure with the few-infants width note, the department's
+# few-degrees-of-freedom flag read as that width, the department's clusters
+# being its infants; the reference's sparse share row stands under the
+# reference's share figure.
+test_that("the Partner antibiotic-utilization table notes the share's stored flags", {
+  t <- ab_partner_utilization_fixture()
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("antibiotic_utilization_table", t),
+                     "tbl-antibiotic-utilization")
+  expect_equal(cell_footnotes(tbl, "share_count")[["2"]],
+               share_note("patients given any antibiotic"))
+  expect_equal(
+    cell_footnotes(tbl, "share_rate")[["3"]],
+    "Its uncertainty cannot be estimated from the data, so it has no confidence interval.")
+  expect_match(
+    cell_footnotes(tbl, "share_rate")[["1"]],
+    "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain.",
+    fixed = TRUE)
+  expect_equal(cell_footnotes(tbl, "share_pooled")[["3"]],
+               share_note("patients given any antibiotic"))
+  # The no-interval row's sparse flag stands excluded: no sparse note reaches
+  # the share's own count there.
+  expect_false("3" %in% names(cell_footnotes(tbl, "share_count")))
+  expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# A dataset stored before the share flags chose the note from the raw count
+# of patients given any antibiotic — the denominator the note names — never
+# from the smaller receiving count: a row with few receivers among many
+# patients given any antibiotic stands without a note, and only a row whose
+# denominator is sparse takes one, as the rate's own fallback does.
+test_that("the Partner antibiotic-utilization share falls back to the raw denominator without stored flags", {
+  # NEOIPC-PERMANENT(dataset-format): this test pins the dataset's rendering
+  # from before the share flags; see the marker at the head of
+  # reports/common/interval-flags.R.
+  t <- ab_partner_utilization_fixture()
+  t <- dplyr::select(t, -dplyr::any_of(c(
+    "sparse_data_share_own", "no_interval_share_own", "df_low_share_own",
+    "few_patients_share_own")))
+  t$n_receiving_own[2] <- 4L
+  t$pooled_share_own[2] <- 1.38
+  t$n_receiving_own[3] <- 9L
+  t$n_any_antibiotic_own[3] <- 9L
+  t$pooled_share_own[3] <- 100
+  tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                     join("antibiotic_utilization_table", t),
+                     "tbl-antibiotic-utilization")
+  expect_false("2" %in% names(cell_footnotes(tbl, "share_count")))
+  expect_equal(cell_footnotes(tbl, "share_count")[["3"]],
+               share_note("patients given any antibiotic"))
+})
+
+test_that("the Partner antibiotic-utilization table notes the share short when no interval prints", {
+  t <- ab_partner_utilization_fixture()
+  tbl <- render_case("Partner-Report", "none", "benchmark_data",
+                     join("antibiotic_utilization_table", t),
+                     "tbl-antibiotic-utilization")
+  share_short <- "The equivalent of fewer than 16 independent patients given any antibiotic in the denominator; the share is uncertain."
+  expect_equal(cell_footnotes(tbl, "share_count")[["2"]], share_short)
+  expect_equal(cell_footnotes(tbl, "share_pooled")[["3"]], share_short)
+  expect_equal(
+    cell_footnotes(tbl, "share_rate")[["3"]],
+    "Its uncertainty cannot be estimated from the data.")
+  text <- notes_text(tbl)
+  expect_no_match(text, "as its confidence interval", fixed = TRUE)
+  expect_no_match(text, "degrees of freedom", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 

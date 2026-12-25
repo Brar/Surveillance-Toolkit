@@ -281,6 +281,9 @@ Public/PlayData.ps1|Export-NeoIPCPlayDataCsv|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|query|query
 Public/PlayData.ps1|New-NeoIPCPlayDataPackage|endpoint|splat
+Public/RecordedOptionCodes.ps1|Find-NeoIPCUnresolvedOptionValue|endpoint|splat
+Public/RecordedOptionCodes.ps1|Remove-NeoIPCUnlistedOption|endpoint|splat
+Public/RecordedOptionCodes.ps1|Update-NeoIPCRecordedOptionCode|endpoint|splat
 Public/Regeneration.ps1|Update-NeoIPCGeneratedMetadataDirectory|genArgs|splat
 Public/ReportEdition.ps1|Get-NeoIPCReportPreset|parameters|shape
 Public/ReportHelpers.ps1|Invoke-WithNeoIPCAuth|saved|handle
@@ -385,6 +388,12 @@ Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|ProgramId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|ConvertFrom-NeoIPCTrackerImportResponse|StatusCode|null
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramId|key
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramStageId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCEventSnapshot|ProgramId|key
+Private/RecordedOptionCodes.ps1|ConvertFrom-NeoIPCTrackerEventImportResponse|StatusCode|null
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|TrackedEntityTypeId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key

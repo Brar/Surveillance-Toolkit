@@ -56,12 +56,32 @@ ia_row_identities <- function(table_data) {
   ids
 }
 
+# True for the table's Total, or the Total of each resistance category's
+# block. The engine's tables name it by its identity.
+# NEOIPC-PERMANENT(dataset-format): never drop the label branch. A dataset
+# stored before the engine arrived names the row by its English label alone,
+# and outlives every release.
+ia_total_rows <- function(table_data) {
+  if ("node_id" %in% names(table_data)) {
+    return(grepl("(^|:)total$",
+                 ia_fold_identifier(ia_row_identities(table_data))))
+  }
+  as.character(table_data$group) == "Total"
+}
+
+# The names the tables print for their rows. A dataset names its Total in
+# English whatever the report's language is, so the Total takes `total`, the
+# report's own word for it; every other row keeps the name the dataset gives.
+ia_printed_names <- function(table_data, total) {
+  ifelse(ia_total_rows(table_data), total, as.character(table_data$group))
+}
+
 # The printed label of every row, under its lowercased identity: the state
 # maps of the outlier framework are keyed lowercased, and the texts quote the
-# table by these labels.
-ia_metric_labels <- function(table_data) {
+# table by these labels. `total` is the report's word for the Total.
+ia_metric_labels <- function(table_data, total) {
   stats::setNames(
-    as.character(table_data$group),
+    ia_printed_names(table_data, total),
     ia_fold_identifier(ia_row_identities(table_data)))
 }
 
@@ -112,7 +132,9 @@ not_comparable_here <- function(slot, not_comparable) {
 # label the reports keyed it by before the engine tables arrived: whichever of
 # the two the table was built with is present, the other is not, and the
 # interpretation reads the one that is. The state map folds its keys with
-# `ia_fold_identifier()`, so the lookup folds the candidate keys alike.
+# `ia_fold_identifier()`, so the lookup folds the candidate keys alike. A
+# table that the reference dataset lacks has an empty state map, which holds
+# none of its rows.
 first_state <- function(state_map, keys) {
   folded <- ia_fold_identifier(keys)
   hit <- folded[folded %in% names(state_map)]
