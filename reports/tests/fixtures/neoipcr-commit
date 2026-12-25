@@ -4,7 +4,10 @@
 # So all fixtures that follow the present engine stand at this one commit, and
 # moving it moves CI's install and every regeneration together. The families
 # that stand for a dataset stored by an earlier release stay at that release's
-# tag, which their generators name.
+# tag, which their generators name. The tables written out in
+# testthat/helper-patients-exposed-fixtures.R and helper-ssi-rate-fixtures.R
+# have no generator: they stand at the earlier commits that these files name,
+# and do not follow the engine.
 #
 # To move it, name the new commit below, regenerate the fixtures by their
 # generators, and in the same commit look at what restates the engine:

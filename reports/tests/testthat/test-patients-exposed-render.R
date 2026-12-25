@@ -1,6 +1,7 @@
 # Pins the exposed-patients tables of both reports as they render from the
-# dataset slots neoipcr's own builders generate (`helper-patients-exposed-
-# fixtures.R`): the department's count and share beside the reference's
+# dataset slots neoipcr's own builders generated (`helper-patients-exposed-
+# fixtures.R`, which says how the present engine's differ): the department's
+# count and share beside the reference's
 # pooled share and quartiles, the department's own mean bare (the engine
 # stores no interval on a mean) beside the reference's mean quartiles with
 # their order-statistic intervals, the own-only variant without a reference

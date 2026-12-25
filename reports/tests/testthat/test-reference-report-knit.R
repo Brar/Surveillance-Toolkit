@@ -120,6 +120,36 @@ test_that("each table prints for its own parameter, under its own caption and wi
   }
 })
 
+test_that("the advice to compare with the median and the introduction follow each table alone", {
+  # Each of these tables has a median, and prints it where it is switched on.
+  medians <- c(includeIncidenceDensityTable = "incidence_density_rate_table",
+               includeDeviceAssociatedIncidenceDensityTable =
+                 "dev_ass_incidence_density_rate_table",
+               includeSecondaryBsiRateTable = "secondary_bsi_rate_table")
+  dataset <- withheld_base()$ref
+  for (slot in medians) dataset[[slot]]$q2 <- 7.1
+  # Each of these is a table on infectious agents in the section on
+  # diagnostics, which the report may print without the section on the agents.
+  diagnostics <- c("includeInfectiousAgentDetectionRateTable",
+                   "includeAntibioticResistanceTestRateTable")
+  switches <- unique(report_tables)
+  for (switch in c(names(medians), diagnostics)) {
+    report <- knit_reference_report(
+      dataset, params = as.list(stats::setNames(switches == switch,
+                                                switches)))
+    expect_null(report$message)
+    text <- paste(visible_lines(report), collapse = "\n")
+    expect_identical(
+      grepl("For benchmarking at unit level, the departmental median", text,
+            fixed = TRUE),
+      switch %in% names(medians), info = switch)
+    expect_identical(
+      grepl("nosocomial infections, their causative infectious agents,", text,
+            fixed = TRUE),
+      switch %in% diagnostics, info = switch)
+  }
+})
+
 test_that("the report of a class or range needs none of the tables its dataset leaves out, and names none", {
   report <- knit_reference_report(fixture_class_edition(),
                                   preset = "class-range-edition")

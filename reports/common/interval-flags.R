@@ -19,11 +19,9 @@
 # A column the dataset does not carry is no flag at all — the older shape
 # keeps the flag off, and its rows come to no note here
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
-# A rename of an
-# engine column would read as this older shape and silently drop a footnote;
-# the patients-exposed test fixtures are captured from the engine's own
-# builders, so a rename turns red at their capture before any render trusts
-# it; the other test fixtures name the engine columns as literals.
+# A rename of an engine column would read as this older shape and silently
+# drop a footnote, so test-pooled-figure-flags.R asks the tables that the
+# engine itself calculated for each flag by its name.
 stored_flag <- function(data, column) {
   if (!column %in% names(data)) {
     return(rep(FALSE, nrow(data)))

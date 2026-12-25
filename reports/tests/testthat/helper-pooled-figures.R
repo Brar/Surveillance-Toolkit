@@ -158,10 +158,7 @@ render_pooled_figure <- function(figure, ci, rewrite) {
   spec <- figure$spec
   side <- if (partner) "_ref" else ""
   base <- withheld_base()
-  dataset <- if (identical(slot, "ssi_rate_table")) {
-    list(ssi_rate_table = if (partner) fixture_ssi_rate_benchmark()
-                          else fixture_ssi_rate_reference())
-  } else if (partner) {
+  dataset <- if (partner) {
     c(base$benchmark[slot], list(dataset_names = c("own", "ref")))
   } else {
     structure(base$ref[slot],

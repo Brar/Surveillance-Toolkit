@@ -26,6 +26,9 @@ with_flag <- function(flag, spec) {
     flagged <- c(standing[is_share[standing]][c(TRUE, FALSE)],
                  standing[!is_share[standing]][c(TRUE, FALSE)])
     flagged <- flagged[!is.na(flagged)]
+    # The table is the engine's own, so a flag that it renames is missed here
+    # and not only in a report, which reads a missing flag as one not set.
+    expect_true(name(flag) %in% names(table), info = name(flag))
     table[[name(flag)]] <- seq_len(nrow(table)) %in% flagged
     table[[name("pooled")]][flagged] <-
       ifelse(is_share[flagged], flagged_share, flagged_other)
