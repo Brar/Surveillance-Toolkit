@@ -50,13 +50,15 @@ principles, the capability matrix, and the verification gates — lives in
 | `Public/MetadataCountry.ps1` + `Private/MetadataCountry.ps1` | **Add a country to the org-unit scaffold** (`Add-NeoIPCMetadataCountry`): a random UID, the English name .NET gives the region, a World Bank income-class membership for each fiscal year the groups cover (the World Bank's API, and its historical classification workbook, read with `DocumentFormat.OpenXml`), and the country's test units in the play package |
 | `Public/UserRoleMigration.ps1` | **Move users to the current roles** (`Update-NeoIPCUserRoleAssignment`): after a deployment that carries the roles of `metadata/common/README.md`, take the retired roles from every user in one update of the user, which marks its sessions as expired, adding the reopen role to the delete role's holders when asked to, disable instead an account they would leave without a role, and delete the retired roles and groups, asking once, after DHIS2 has validated each role change without writing it ([Moving Users to the Current Roles](#moving-users-to-the-current-roles)) |
 | `Public/PatientRemoval.ps1` + `Private/PatientRemoval.ps1` | **Remove patients** entered in error (`Remove-NeoIPCPatient`): select them by department and patient ID or by UID, refuse what a deletion would take with it unseen, preview with DHIS2's own dry run, confirm once, delete one patient per request, and prove each deletion by reading it back; the planning half is free of I/O ([Removing Patients](#removing-patients)) |
+| `Public/RecordedOptionCodes.ps1` + `Private/RecordedOptionCodes.ps1` + `NeoIPC-Tools.format.ps1xml` | **Check and correct recorded option codes** (`Find-NeoIPCUnresolvedOptionValue`, `Update-NeoIPCRecordedOptionCode`, `Remove-NeoIPCUnlistedOption`): every value recorded under an option-set data element or attribute of `NEOIPC_CORE` that resolves to no current option of its set, read as a superuser in every org unit, in pages or by UID, and checked against an inventory of the records' UIDs; the rewrite of event values from old codes to new ones, validated by DHIS2 before one confirmation, written in requests of 100 events, and read back; and the delete of options no set lists, refused while a set, an option group, a program rule action, or a recorded value names them, and read back; the reader, the metadata scope, the tally of recorded values, the event-update payload, the reading of DHIS2's import report, and the reads of options and what names them live in the private half ([Checking and Correcting Recorded Option Codes](#checking-and-correcting-recorded-option-codes)) |
 | `Public/ReportHelpers.ps1` | Report-build helpers — scoped auth env vars, Quarto/Rscript invocation, locale resolution, build summaries |
 | `Public/BuildReport.ps1` | The build report every report wrapper writes (`Write-NeoIPCBuildReport`), its steps, and the parameters it records, with the report's JSON schema owned in one place |
 | `Public/ReportEdition.ps1` | The report edition surface: the render parameters of one preset in a report's `presets.json` (`Get-NeoIPCReportPreset`), and the number of departments a serialized reference dataset was built from (`Get-NeoIPCReferenceDatasetDepartmentCount`), which R decodes with `jsonlite::unserializeJSON` and which `Build-ReferenceReport.ps1` gates its floor of contributing departments on |
 | `Public/CallSurface.ps1` + `NeoIPC-Tools.format.ps1xml` | The neoipcr call-surface check (`Get-ReportNeoipcrCallSurface`): every call the reports make into neoipcr read from the R parse trees and told against a NAMESPACE at a tag, each finding returned as a `NeoIPC.ReportCallSurfaceFinding` object whose default view — a wrapped table, one row per finding — the module's format file registers |
-| `Private/TextFile.ps1` | The module's one write point for generated text files (`Write-NeoIPCTextFile`): UTF-8 without a BOM, with LF line endings, on every platform; the reader of the files a caller hashes (`Read-NeoIPCTextFile`), which returns a file's bytes and text from one read and refuses a byte order mark or invalid UTF-8; the resolution of a path to the file-system path both hand to .NET, refusing a path on a drive of another provider or one that cannot be resolved, and never handing on a path it refused (`Resolve-NeoIPCFileSystemPath`); and the refusal of a text that is not valid YAML, naming the line and the column where the parser stopped, or the end of the file (`Get-NeoIPCYamlRefusalMessage`) |
+| `Private/TextFile.ps1` | The module's one write point for generated text files (`Write-NeoIPCTextFile`): UTF-8 without a BOM, with LF line endings, on every platform; the reader of the files a caller hashes (`Read-NeoIPCTextFile`), which returns a file's bytes and text from one read and refuses a byte order mark or invalid UTF-8; the resolution of a path to the file-system path both hand to .NET, refusing a path on a drive of another provider or one that cannot be resolved, and never handing on a path it refused (`Resolve-NeoIPCFileSystemPath`); the refusal of an output path that is one of the files read, or holds the bytes of one (`Confirm-NeoIPCOutputPath`); and the refusal of a text that is not valid YAML, naming the line and the column where the parser stopped, or the end of the file (`Get-NeoIPCYamlRefusalMessage`) |
 | `Public/InfectiousAgents.ps1` + `Private/InfectiousAgentValidation.ps1` | Infectious-agent ontology helpers (the next free `Id`, a random UID in the sidecar for each `Id` without one, and the option codes and the code sets the generated rules enumerate, with each `Id`'s reporting group and attribute values from the reporting classification, returned or written as JSON with the SHA-256 of the list and of the classification) and the list's checks: its keys, structure, and value forms, its nodes, the option labels, the UID sidecar, append-only releases against the `infectious-agents-v*` tags, the frozen CSVs, the identity of its nodes, and where its common-commensal flags sit, with the reasons for them, all of which `MetadataContent.Tests.ps1` applies to the committed list |
 | `Private/InfectiousAgentReportingGroupValidation.ps1` | The reporting classification's checks: its keys and structure, its groups' keys, names, and ECDC categories, the evidence of every group, member, and attribute assignment, and that every `Id`-bearing node of the ontology but the `Id`s 0 and 3561 takes one leaf group, and every bacterium one value of each attribute, through placements that each name one node, give a reason where they override or where their group shares its ECDC category with another, and serve some `Id`; that the po4a configuration offers the translation catalogue the classification's labels and the list's names, ranks, and terms, by path; and that a localized classification differs from the canonical one only in its labels. `MetadataContent.Tests.ps1` applies all but the last to the committed files, and CI applies the last to the localized classifications po4a writes. It also finds the classification `Get-NeoIPCInfectiousAgentCodeSet` reads, the one beside the list or the one `-ClassificationPath` names (`Resolve-NeoIPCReportingClassificationPath`), and hands on each `Id`'s group and attribute values from the one resolution the member and attribute checks judge (`Resolve-NeoIPCReportingGroupMember`, `Resolve-NeoIPCReportingGroupAttribute`, `Get-NeoIPCInfectiousAgentClassificationRow`) |
+| `Public/ReportingGroupDefinition.ps1` + `Private/AsciiDoc.ps1` | The reporting classification as the AsciiDoc tables the Core Protocol prints, for one culture (`Build-NeoIPCReportingGroupDefinition`): the groups with their definitions, their members, and the assignments of each attribute, with links to the taxa's records and the evidence, translated from the list's catalogue, and with the labels no catalogue translates reported to the caller; and the writing of a text or a link as AsciiDoc that prints it as it is (`ConvertTo-NeoIPCAsciiDocText`, `ConvertTo-NeoIPCAsciiDocLink`) |
 | `Private/YamlPortability.ps1` | The check that a YAML text keeps to YAML 1.2.2's portable subset (`Get-NeoIPCYamlPortabilityFinding`): plain scalars typed alike under YAML 1.1 and 1.2.2 and by powershell-yaml, R's yaml, yaml12, and ruamel.yaml, plain keys that read as strings, block scalars that R's yaml reads as strings, none ending the text but one that strips its final line break, and no anchor, alias, tag, directive, second document, key that is a collection, or repeated or case-variant key. `YamlPortability.Tests.ps1` holds every committed YAML file to it and each reader's model to the reader, and the sharing-profile writer checks its output with it |
 | `Public/AntibioticGeneration.ps1` + `Private/AntibioticGeneration.ps1` | The antibiotic-domain generators — the `NEOIPC_ANTIMICROBIAL_SUBSTANCES` option set, its option groups, and the group set — built from the reconciled sources in `metadata/common/antibiotics/` |
 | `Public/AntibioticTranslation.ps1` + `Private/AntibioticTranslation.ps1` | The antibiotic translation catalogue (`Export-NeoIPCAntibioticTranslation`): `po/antibiotics.pot` from the canonical sources, and the per-locale catalogues merged up to it |
@@ -77,6 +79,7 @@ principles, the capability matrix, and the verification gates — lives in
 | `Private/MetadataAuthoring.ps1` | Read the UID-keyed directory's authored content — org units, users (+ role/org-unit assignments), org-unit-group + user-group memberships |
 | `Private/MetadataAssembly.ps1` | Stitch closure config + authored content into the final package (`Join-NeoIPCMetadataPackage`) |
 | `Private/MetadataTranslation.ps1` | The gettext-PO subsystem — translation-unit extraction, PO emit/parse/merge, inject `translations[]` |
+| `Private/MetadataPackageLanguage.ps1` | The languages a package carries — the list in `metadata/package-languages.yml`, the catalogues each needs, and the texts without a finished translation |
 | `Private/PoHeader.ps1` | The one definition of a NeoIPC gettext catalogue's header (`Write-NeoIPCPoHeader`), its languages' names, and the check that a credit names no non-human identity |
 | `Private/MetadataGeneration.ps1` | The generation **plans** — pathogen/substance/field-gating DE+PRV+rule plans, resistance + common-commensal + **virus** effective-flag/code-set computation, the per-slot capability matrix |
 | `Public/DataDictionary.ps1` + `Private/DataDictionary.ps1` | The **data-dictionary** generator (`Export-NeoIPCDataDictionary`) — flattens the assembled package into a technology-agnostic spreadsheet (patient attributes, per-stage data elements, the event dates, and every code list in full) as CSV + a multi-tab `.xlsx` (via `DocumentFormat.OpenXml`, provisioned under `lib/`) |
@@ -250,8 +253,10 @@ $auth = Resolve-NeoIPCAuth -UserName admin
 
 The cmdlets that talk to DHIS2 read the instance's version
 (`/api/system/info`) and speak each release's request dialect. They are
-verified against DHIS2 2.40.12, 2.41.10, 2.42.6, and 2.43.2, the newest patch
-of each line. What you see differs between releases in these ways:
+verified against DHIS2 2.40.12, 2.41.10, 2.42.6, and 2.43.2. The three cmdlets
+for recorded option codes are verified against other releases, which
+[their section](#checking-and-correcting-recorded-option-codes) names, and stop
+on the rest. What you see differs between releases in these ways:
 
 1. **Links.** `DashboardUrl` (`Read-EnrolmentInfo`) opens Tracker Capture's
    dashboard on 2.41 and earlier, and the Capture app's enrolment page
@@ -726,6 +731,288 @@ verified; any other release is refused before a patient is read, unless
 unverified as well: should its answer report any patient as deleted, the run
 ends at once, though what the dry run did cannot be undone.
 
+## Checking and Correcting Recorded Option Codes
+
+The reports join a recorded value to its option by the option's code, exactly,
+so a value that no current option of its element's option set carries drops out
+of their tables. Such a value is left behind when an option's code changes, and
+DHIS2's import lets one in that matches a code only ignoring case.
+
+`Find-NeoIPCUnresolvedOptionValue` lists them. It reads every value recorded
+under an option-set data element of `NEOIPC_CORE`'s stages and under an
+option-set attribute of the program, and returns one
+`NeoIPC.RecordedOptionValue` per element and distinct value that resolves to
+no current option, with the number of records holding it under that element.
+It writes nothing.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+
+# Every recorded value that resolves to no current option; one error at the end when there is any.
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org
+
+# Count the records holding given codes as well, and end a script when any value resolves to nothing.
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org `
+  -CountCode 'Doxycilin', 'Metacylin' -ErrorAction Stop
+```
+
+**What it returns.** A record carries `Source` (`Event` or `Attribute`),
+`Element` and `OptionSet` (codes), `Value`, `Count` (records holding it under
+the element), `Resolves`, `IgnoringCase`, and `Counted`:
+
+1. a value that is no current option code of the set, compared exactly, does
+   not resolve; one that matches a code only ignoring case names that code in
+   `IgnoringCase`;
+2. with `-CountCode`, every element and recorded value equal to a code given
+   is returned too, with `Counted` set, whether it resolves or not.
+
+After the records it writes a summary to the host (the records read, the values
+checked, the distinct values resolving to nothing and the records holding one
+or more of them, and the records holding each counted code, none included) and,
+when any value resolves to nothing, one error,
+`NeoIPCUnresolvedOptionValueFound`, so that `-ErrorAction Stop` ends a script
+there. A value counts once however many elements record it, and a record once
+however many of its values count, so these figures are not the sums of the
+records' `Count`.
+
+**What it reads.** The account must be a superuser (`ALL`): the run stops
+before any other read otherwise. The reads take the org-unit mode `ALL`, since
+DHIS2 2.40 to 2.42 read a `CLOSED` program's events under `ACCESSIBLE` only
+within the account's data-capture org units, even for a superuser. They read
+every event of each stage that holds an option-set data element, and every
+patient with a `NEOIPC_CORE` record, in pages or by UID, so that no response
+holds the whole instance, and check each read:
+
+1. against an inventory of the records' UIDs, reading any inventoried record a
+   page missed by its UID;
+2. for the patients, against the patients of the events read as well, which are
+   read whether the inventory holds them or not. When it lacks any, a warning
+   gives their number: the inventory then has a gap, and a patient it lacks who
+   has no event is not read.
+
+A record that cannot be read again, one DHIS2 returns although the read did
+not ask for it, and one that lacks the list of its values (an event's
+`dataValues`, a patient's `attributes`) or, being an event or an enrolment, its
+patient, all of which DHIS2 writes for every such record, stop the run.
+Soft-deleted records are not read, nor is a patient whose every `NEOIPC_CORE`
+enrolment was deleted, although DHIS2 keeps the patient and the patient's
+attributes. From 2.41 a read of `NEOIPC_CORE`'s records
+reaches only patients with a program-owner record for it, which DHIS2 writes
+with each enrolment; on 2.40 the patients are found through their enrolments,
+which need one too. From 2.41, a read of the patients outside the account's
+data-capture org units stops with DHIS2's `maxteicountreached` when
+`NEOIPC_CORE`'s `maxTeiCountToReturn` is above zero and the patients outnumber
+it, and with "At least N attributes should be mentioned in the search
+criteria." when its `minAttributesRequiredToSearch` is above zero; and the
+paged read of the patients' inventory stops with "Invalid page size: 5000. It
+must not exceed the system limit of KeyTrackedEntityMaxLimit N." when that
+system setting is above zero and below the inventory's page size of 5000. On
+2.40 none of these applies, since the patients are inventoried through their
+enrolments and read by UID without the program.
+
+**Verified releases.** The reads rely on DHIS2 behaviour read in the source of
+2.40.12, 2.41.11, 2.42.7, and 2.43.3. On 2.40.12 and 2.41.11, runs against local
+instances with synthetic records also returned exactly the values planted there;
+2.42.7 and 2.43.3 had no such run. A later patch of one of these lines counts as
+verified; any other release stops the run before a record is read, unless
+`-AllowUnverifiedVersion` is given.
+
+### Rewriting Old Codes in the Events
+
+`Update-NeoIPCRecordedOptionCode` corrects such values after a deployment that
+changed option codes in place: every value of the data elements given, in every
+non-deleted `NEOIPC_CORE` event, that equals an old code of `-CodeMap`, compared
+exactly, is set to its new code. A value that matches an old code only ignoring
+case is left as it is, for the audit to report. It corrects a recorded code that
+no option of the set carries, such as that of an option its set has dropped, in
+the same way and at any time. It changes no patient's attribute, and removes no
+value.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+$slots = 1..9 | ForEach-Object { 'NEOIPC_SURVEILLANCE_END_AB_SUBST_{0:d2}' -f $_ }
+$map = @{ 'J01AA08' = 'J01AA08_P'; 'J01XX01' = 'J01XX01_P'; 'Cefoselis' = 'tmp_002'; 'Micronomicin' = 'tmp_001' }
+
+# The plan, which DHIS2 has validated, without writing.
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname neoipc.example.org -CodeMap $map -DataElementCode $slots -WhatIf
+
+# The rewrite, after one confirmation; then the audit, which must find nothing.
+Update-NeoIPCRecordedOptionCode -Auth $auth -Hostname neoipc.example.org -CodeMap $map -DataElementCode $slots
+Find-NeoIPCUnresolvedOptionValue -Auth $auth -Hostname neoipc.example.org -ErrorAction Stop
+```
+
+**What is refused before any write.** The run stops, naming every problem:
+
+1. before any request, when the map is empty, holds a blank code, maps a code
+   to itself, or maps a code to one that is an old code as well;
+2. before any other read, when the account is no superuser (`ALL`);
+3. on a release it is not verified on (below);
+4. when a data element given is no data element with an option set in
+   `NEOIPC_CORE`'s stages, a new code is no current option code of its set, or
+   an old code still is one: the deployment has then not changed it yet;
+5. before any import request (`POST api/tracker`), so before any validation or
+   write, under `-WhatIf` too, naming each event, when an event to rewrite is
+   stored as `VISITED`, which DHIS2 turns into `ACTIVE` on any update, or is not
+   completed but holds a completion date (`completedAt`) or user
+   (`completedBy`), both of which DHIS2 clears on any update of an event that
+   is not completed;
+6. when DHIS2's validation (`importMode=VALIDATE`) refuses any change, under
+   `-WhatIf` too, or answers without an import report of its own.
+
+**Program rules.** DHIS2 2.40.12 evaluates none of `NEOIPC_CORE`'s program rules
+in an import, and its answer does not say so. So the validation finds no event
+that breaks a rule, and such an event is rewritten like any other; what it
+breaks stays as it was entered. The entry forms, which evaluate the rules
+themselves, are not affected.
+
+The validation leaves the rules on all the same. By DHIS2's source, a release
+whose import evaluates them checks the whole event, its stored data values
+merged with the changed ones, and a rule's error then refuses the event before
+any write. Such a release also adds the value an `ASSIGN` rule computes to the
+event and validates it against its data element, so a refusal such as E1302 may
+name a data element the rewrite does not send. An example is a Surveillance-End
+event dated before its enrolment, whose computed patient days are negative; it
+needs a correction by hand.
+
+The writes skip the rules (`skipRuleEngine`), so that no rule can change a
+value: where DHIS2 evaluates them, it would write the values its `ASSIGN` rules
+compute, such as the patient days of a completed Surveillance-End event, each
+without the user who stored it.
+
+**How it writes.** It reads the events as the audit does, then each event that
+holds an old code by itself, with every field DHIS2 stores for it but the times
+and users that every update sets and the users it holds as the creator of the
+event and as the creator and last editor of each value, which an update leaves
+as they are by DHIS2's source. DHIS2 then
+validates every change before any write. A warning of the validation is shown as
+a PowerShell warning naming the event, its code, and DHIS2's message, under
+`-WhatIf` too, and the run goes on; E1308, which announces a value a program
+rule would assign, is passed over, since the writes run no program rule.
+DHIS2 then writes only the changed values. Each request carries 100 events at
+most, as an atomic update (`atomicMode=ALL`) that also skips DHIS2's side
+effects of an import (`skipSideEffects`), such as the notifications of its
+program rules. An event's update sends the fields DHIS2 2.40.12 overwrites on
+an update whatever the request holds, as read, and only the values that
+change, each with the user it was stored by; DHIS2 keeps every value a request
+leaves out. Beyond the event's values and its own last update, each rewrite
+sets the `lastUpdated` and `lastUpdatedBy` of the event's patient (tracked
+entity) to the run's time and account, as 2.40.12 does for the patient of every
+event it updates, whatever `skipSideEffects` says; and DHIS2's change log of
+tracker data, which 2.40.12 keeps by default, records each changed value with
+the run's account. It asks once, listing the number of values per old and new
+code. Directly before each request it reads the request's events again and
+stops, writing nothing of that request, when any field or value read before
+has changed; after each request it reads its events back and checks that every
+changed value holds its new code and that everything else read before is
+unchanged.
+
+**Outcomes.** One `NeoIPC.RecordedOptionCodeChange` per value: `Event`,
+`OrgUnit`, `DataElement`, `OldCode`, `NewCode`, and `Done`, which `-WhatIf` and
+a No answer leave false. A request that fails, a write whose report carries any
+warning, or a read-back that differs stops the run, naming how many values were
+rewritten and read back; a later run reads the instance afresh and rewrites only
+what still carries an old code. Unless DHIS2's error report proves that it wrote
+nothing, each event of the request is read back whatever DHIS2 answered. What
+the stop then lists needs a look by hand before the next run, which reads only
+events that still hold an old code:
+
+1. what a read-back found changed beside the codes, with what it was before, and
+   a warning of the report;
+2. the events that could not be read back, each with the codes it was to get, to
+   be compared with the backup;
+3. the events that still held their old codes when the request drew no answer of
+   DHIS2's own. DHIS2 may still be writing them, since it carries an import to
+   its end even when its answer reaches no one. Once the import has ended, at
+   the latest after a restart of DHIS2, a run with `-WhatIf` no longer lists
+   those that were written after all, to be compared with the backup too.
+
+Run it while no one enters data: an edit since the first read of an event stops
+the run before the event's request, but an edit in the moment between the read
+before a request and the write is still set back to what the first read found,
+and the read-back, which compares with that read, cannot see it. A host that
+cannot ask ends the run with `NeoIPCConfirmationUnavailable` before any write;
+`-Confirm:$false` writes without asking.
+
+**Verified releases.** The update relies on DHIS2 behaviour read in the source
+of 2.40.12; a run against a local instance of it with synthetic records also
+rewrote every old code and changed nothing else of the events. A later patch of
+the 2.40 line counts as verified; any other release stops the run before an
+event is read, unless `-AllowUnverifiedVersion` is given. DHIS2 2.41.10,
+2.42.6, 2.43.1, and the later releases of their lines refuse to update an event
+that is completed and stays completed in a stage that blocks its entry form
+after completion (E1326), which every `NEOIPC_CORE` stage does; their
+validation names every such event, as it did in a run on 2.41.11, which wrote
+nothing.
+
+### Deleting Options No Set Lists
+
+`Remove-NeoIPCUnlistedOption` deletes options by their codes, each an option
+that no option set lists any more: a deployment does not delete single options
+(`Deploy-NeoIPCMetadata` refuses them in `-Delete`), and an option its set drops
+stays behind. It deletes an option only when nothing would change with it but
+the option itself.
+
+```powershell
+$auth = Resolve-NeoIPCAuth
+$codes = 'Doxycilin', 'Metacylin', 'Piperacillin', 'AEN', 'ACI'
+
+# Every check, and the options it would delete, without deleting one.
+Remove-NeoIPCUnlistedOption -Auth $auth -Hostname neoipc.example.org -Code $codes -WhatIf
+
+# The deletes, after one confirmation, each read back as gone.
+Remove-NeoIPCUnlistedOption -Auth $auth -Hostname neoipc.example.org -Code $codes
+```
+
+**What is refused before any delete.** The run stops, naming every problem:
+
+1. before any other read, when the account is no superuser (`ALL`);
+2. on a release it is not verified on (below);
+3. when a code is the code of no option, compared exactly, or of more than one;
+4. when an option belongs to an option set, by its own reference to the set or
+   in the set's list of options;
+5. when a program rule action names an option: DHIS2's database refuses the
+   delete then (`fk_programruleaction_option`);
+6. when an option group lists an option: DHIS2 would drop the option from the
+   group without a word, changing a group a deployment may own;
+7. when a value recorded in an event of any `NEOIPC_CORE` stage or for a patient
+   of the program carries a code, compared ignoring case, since DHIS2's import
+   took such a value for the option while a set listed it. The records are read as
+   the audit reads them, and every value counts, whatever its data element or
+   attribute: one that has left its stage or lost its option set keeps the codes
+   recorded under it. So does a value that equals the code by chance, such as a
+   number under a data element that never had an option set. Only of an attribute
+   that belongs to no tracked-entity type and no program does DHIS2 return no
+   value;
+8. when DHIS2's list of the patients has a gap, of which the audit only warns.
+   An enrolment deleted while the run read is one cause, and the next run then
+   goes through. An enrolment without a program owner is another, and stops
+   every run; the options can stay, which does no harm.
+
+**How it deletes.** It writes the options to the host, asks once, and deletes
+them one by one (`DELETE api/options/{id}`), reading each back, which must
+answer HTTP 404: DHIS2 runs the delete as a metadata import and answers HTTP 200
+also when the import deleted nothing.
+
+**Outcomes.** One `NeoIPC.UnlistedOptionRemoval` per code: `Code`, `Option`
+(its UID), `Name`, and `Outcome`, which is `Deleted`, `WouldDelete` under
+`-WhatIf`, or `Declined` after a No answer. A delete that fails, or that the
+read-back does not show as gone, stops the run, naming the options deleted
+before it; a code whose option is gone is the code of no option and stops a
+later run, so run it again with the codes it names as not deleted yet. The
+read-back decides also when the delete itself failed or drew no answer; a 404
+then counts only if DHIS2's list of the options lacks the option too, since a
+proxy can answer 404 as well. Where it tells nothing either, the code is left
+out of them, and the error says where to look. A host that cannot ask ends the
+run with `NeoIPCConfirmationUnavailable` before any delete; `-Confirm:$false`
+deletes without asking.
+
+**Verified releases.** The checks and the delete rely on DHIS2 behaviour read
+in the source of 2.40.12 and 2.41.11. On both, runs against local instances with
+synthetic records also deleted an option, and refused one that a set lists, one
+that a group lists, and one whose code a record carries. A later patch of one of
+these lines counts as verified; any other release stops the run before an option
+is read, unless `-AllowUnverifiedVersion` is given.
+
 ## Personal Access Token Lifecycle Management
 
 `Read-DHIS2PersonalAccessToken` lists your own tokens: DHIS2 lists every
@@ -893,26 +1180,38 @@ msgstr  = the translated value (empty in the .pot)
 ```
 
 The msgctxt is code-based where a code exists (so it survives UID regeneration and
-never orphans a translation in Weblate). The ontology/matrix-**generated** code-less
-families (resistance / field-gating / substance program-rule variables, rules and their
-actions) key on a **stable semantic key** mirroring the DE code scheme
-(`NEOIPC_BSI_PATHOGEN_1_SET_3GCR`, …; actions `<ruleKey>/<TYPE>[/<targetDEcode>]`), derived
+never orphans a translation in Weblate). The actions of the ontology/matrix-**generated**
+program rules (resistance / field-gating / substance), which carry no code, key on a
+**stable semantic key** `<ruleKey>/<TYPE>[/<targetDEcode>]` mirroring the DE code scheme
+(`NEOIPC_SURV_END_AB_SUBST_DAYS_VR/SHOWERROR/NEOIPC_SURVEILLANCE_END_AB_DAYS`), derived
 from the generator plans and independent of both the UID and the display name — so a
 generator reword or slot-add yields a *local* `.pot` diff. Any **other** code-less object
-(program stages / sections, validation rules, hand-authored rules — whose names are not
-unique) falls back to the object UID, so its msgctxt is not regeneration-stable and the
+(the action of a hand-authored rule, a validation rule) falls back to the object UID, so
+its msgctxt is not regeneration-stable and the
 English msgid carries the readable meaning. The two
 domain-authored option sets
 (`NEOIPC_PATHOGENS`, `NEOIPC_ANTIMICROBIAL_SUBSTANCES`) are excluded — their
 translations belong with the option generation from the canonical YAML /
 antibiotics CSV.
 
-DHIS2 marks `name` translatable on every object, so the **full** surface is large
-and mostly internal labels. Nothing is dropped; instead each string gets a Weblate
+**Program rules and program rule variables are not translated**
+(`$NeoIPCMetadataUntranslatedTypes`). Only administrators see their names and
+descriptions, in DHIS2's maintenance app, while the messages of a rule, which the person
+entering data sees, are its actions' `content` and are translated. A variable's name must
+stay as it is in any case: a rule's expression refers to it in English, but Capture and
+Tracker Capture look it up by its `displayName`, the translated name, and do not find it.
+A rule that needs the variable's value then has no effect, and one that asks whether the
+variable is empty (`!d2:hasValue`) always has: it hides its fields, and Tracker Capture
+clears what was entered in them. For the same reason, an action that assigns
+a value is left out: its `content` is the name of the variable it writes to. Putting a
+catalogue onto a package removes any translation that the package carries of these.
+
+DHIS2 marks `name` translatable on every object, so the surface is large even so, and
+much of it is internal labels. Each string gets a Weblate
 **priority** (`#, priority:NNN`) from `$NeoIPCMetadataTranslationPriorities`, so
 translators clear the user-facing strings first: form-entry labels (`200`) > option
 values / notifications (`150`) > user-facing titles (`100`, the default) > the internal
-remainder (program-rule / data-element names, `10`). Org units are not in the catalogue
+remainder (such as data-element names, `10`). Org units are not in the catalogue
 at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never reach it. Retune
 that table as needs change. The flag goes in the template and nowhere else: Weblate
 treats `po/metadata.pot` as this bilingual component's source translation, reads the
@@ -931,7 +1230,7 @@ takes either `-Package` (a parsed package) or `-Path` (a raw export). The commit
 component must be regenerated from **`New-NeoIPCMetadataPackage`'s output**, because the
 `metadata/` directory is *not* a complete translation source on its own: the
 ontology/matrix-generated families (the per-slot pathogen / substance data elements and
-their rules / variables) and the antibiotic domain are deliberately absent from it (the
+the messages of their rules) and the antibiotic domain are deliberately absent from it (the
 generators and `po/antibiotics.*` own them). The assembler regenerates those families
 with their corrected names, so feeding its package is what carries the fixed strings into
 the `.pot`; a raw `-Path ./metadata.json` extract would instead capture the *stale deployed*
@@ -943,18 +1242,42 @@ objects), so re-running the refresh produces a minimal, reviewable diff.
 
 ```powershell
 # Canonical refresh of the committed component, from the assembled package (the install base; -Play serves as well).
-$pkg = (New-NeoIPCMetadataPackage -MetadataDirectory ./metadata -PassThru).Package
+# The template holds English alone, so the package needs no language.
+$pkg = (New-NeoIPCMetadataPackage -MetadataDirectory ./metadata -Language @{} -PassThru).Package
 Export-NeoIPCMetadataTranslation -Package $pkg -PoDirectory ./po -Validate   # regenerates po/metadata.pot only
 
 # Quick ad-hoc extract from a raw export (NOT for the committed component — stale family names):
 Export-NeoIPCMetadataTranslation -Path ./metadata.json -PoDirectory ./po
 
 # Apply: every language catalogue present under -PoDirectory back onto a package as
-# translations[] (fuzzy and empty entries skipped), emitting the importable JSON. Which
+# translations[], emitting the importable JSON. Fuzzy and empty entries are skipped, and so
+# is one that translates an earlier English than the package's. Which
 # languages exist is Weblate's decision, so they are discovered rather than listed; pass
-# -Locale to narrow to a subset.
+# -Locale to narrow to a subset. Each is written under its catalogue's own name (uk), which
+# DHIS2 may be unable to offer; a package build writes the locale it is given (uk_UA).
 Import-NeoIPCMetadataTranslation -Path ./metadata.json -PoDirectory ./po -OutputPath ./metadata.translated.json
 ```
+
+**A package names its languages.** `New-NeoIPCMetadataPackage` does not take every language
+that has a catalogue but those that `metadata/package-languages.yml` lists (or `-Language`
+names), and for them all three catalogues: `metadata`, `antibiotics`, and `infectious_agents`.
+It writes each language under the DHIS2 locale the list gives it, and refuses a locale that no
+DHIS2 release up to 2.41 can register: `uk` is one, `uk_UA` is not.
+
+Two things in a package's translations draw a warning, and with `-RequireCompleteTranslation`,
+with which CI builds a release, stop the build:
+
+1. A text without a finished translation, which stays English. The finding counts these texts by
+   reason (absent, empty, in need of editing, or made for another English text) and names the
+   first of each catalogue. What counts are the package's texts, not the templates' entries: a
+   text that no template has taken in yet counts too, and an entry that no package shows, such as
+   a column heading of the printed antibiotic list, does not. A translation that reads like its
+   English, such as a Latin name, is finished.
+2. Two options of one option set that show the same name in a language. Tracker Capture finds an
+   option by the name it shows and takes the first, so it would store one for the other.
+
+The names of the two generated option sets and of the org units have no catalogue and stay
+English.
 
 PO emit, parse and inject are pure PowerShell (Pester-tested), mirroring how
 the reports' glossary PO is managed in `scripts/update-glossary-po.py`. `-Validate`
@@ -968,11 +1291,12 @@ runs `msgfmt -c` (via WSL on Windows) when gettext is available.
 | OrgUnits | `Get-NeoIPCDepartments`, `Get-NeoIPCServerKey`, `Read-OrgUnitInfo` |
 | Onboarding | `New-NeoIPCHospitalCode`, `Resolve-NeoIPCHospitalCode`, `Get-NeoIPCMapCoordinates`, `Add-NeoIPCPartnerSite`, `Add-NeoIPCMetadataCountry` |
 | Tracker | `Read-PatientInfo`, `Read-EnrolmentInfo`, `Read-EventInfo`, `Remove-NeoIPCPatient` |
+| Recorded option codes | `Find-NeoIPCUnresolvedOptionValue`, `Update-NeoIPCRecordedOptionCode`, `Remove-NeoIPCUnlistedOption` |
 | DataElements | `Get-NeoIPCDataElementCodes` |
 | PAT | `Read-DHIS2PersonalAccessToken`, `Remove-DHIS2PersonalAccessToken`, `Clear-DHIS2PersonalAccessTokens` |
 | User | `Read-UserInfo`, `Update-NeoIPCUserRoleAssignment` |
 | Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Format-QmdParamValue`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderAnnouncement`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd` |
-| InfectiousAgents | `Find-NextFreeInfectiousAgentId`, `Add-NeoIPCInfectiousAgentUid`, `Get-NeoIPCInfectiousAgentCodeSet`, `Export-NeoIPCInfectiousAgentCodeSet` |
+| InfectiousAgents | `Find-NextFreeInfectiousAgentId`, `Add-NeoIPCInfectiousAgentUid`, `Get-NeoIPCInfectiousAgentCodeSet`, `Export-NeoIPCInfectiousAgentCodeSet`, `Build-NeoIPCReportingGroupDefinition` |
 | Metadata pipeline | `ConvertFrom-NeoIPCMetadataJson`, `ConvertTo-NeoIPCMetadataJson`, `Compare-NeoIPCMetadata`, `Test-NeoIPCMetadataRoundTrip`, `Merge-NeoIPCMetadataJson`, `Select-NeoIPCMetadataClosure`, `Test-NeoIPCMetadataExpression`, `Update-NeoIPCMetadata`, `New-NeoIPCMetadataPackage`, `Export-NeoIPCMetadataTranslation`, `Import-NeoIPCMetadataTranslation`, `Update-NeoIPCMetadataDirectory` |
 | Metadata deployment | `Deploy-NeoIPCMetadata`, `Import-NeoIPCMetadata`, `Test-NeoIPCMetadataImport`, `Test-NeoIPCProgramRuleActionServed` |
 | Play data | `New-NeoIPCPlayDataPackage`, `Import-NeoIPCPlayData`, `Export-NeoIPCPlayDataCsv` |

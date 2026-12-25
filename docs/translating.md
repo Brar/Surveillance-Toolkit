@@ -105,13 +105,22 @@ source, even where it looks like a word.
   report string carries a positional `%s` any more; where an earlier translation still has one, put the
   name the English source uses in its place.
 
-**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and
-`#{NeoIPC HAP Virus detected}`. All three are identifiers; keep them verbatim, braces included. The last
-form is the one to watch, and it is common: the text inside those braces is an English phrase naming a
-field, not a phrase for the reader, so it looks translatable and is not. Translating it does not produce
-an awkward sentence — it stops the rule from finding the field at all.
+**In the DHIS2 metadata** — tokens like `V{program_name}`, `A{yQwpowV0o08}` and `#{S7Dulo4dt8O}`, in the
+messages that DHIS2 sends. All three are identifiers, for which DHIS2 puts in a name, a date, or a value when
+it sends the message; keep them verbatim, braces included. The words inside `V{…}` look translatable and are
+not.
 
 **In the glossary** — nothing. Plain terms.
+
+**Add none of your own, in any catalogue**: no link, address, macro, tag, or placeholder, no code, and no line break
+that the English does not have. The repository refuses a translation that adds one, and the whole catalogue waits until
+it is taken out. Take care with text that you paste from another program: it can bring characters that nobody sees, and
+the repository refuses those too.
+
+A remark in parentheses is always fine. One in square brackets, as in *früh auftretende [early-onset] Infektionen*, is
+fine inside a sentence, as long as every bracket has its partner. Use parentheses where a line would begin and end with
+a square bracket, since the whole line can then vanish, and where a colon, another bracket, or a mark of emphasis would
+follow directly, since the brackets are then read as markup.
 
 ## The Checks, and What They Are Telling You
 
@@ -124,7 +133,7 @@ but each one exists because the corresponding mistake has shipped here at least 
 | **AsciiDoc markup** | An anchor, cross-reference or macro differs from the source | Restore the identifier exactly; translate only the visible text |
 | **Markdown** | A link or formatting delimiter was dropped or added | Restore it. Dropping one link out of two passes silently, so check them all |
 | **Placeholders** | A `{name}`, `@ref` or inline R span is missing or invented | Restore it exactly. An invented one fires too, which is intentional |
-| **C format** | Your translation still has a `%s` where the English source now names the value | Put the name the source uses in place of the `%s` |
+| **Regular expression** | A Ukrainian translation has an apostrophe or a quotation mark that Ukrainian does not write | Type the right one; *Style* below shows which |
 | **Unchanged translation** | Your translation is identical to the English | Often correct here — an initialism or a scientific name may be right unchanged. Ignore it in that case |
 
 **One check rewrites your text rather than warning you, and it is on for French.** Weblate inserts a
@@ -156,21 +165,30 @@ per-string one. Ask rather than improvising per string.
 CVC and the rest reach you in Latin, and what to do with them differs by language rather than by taste:
 
 1. **Your language has its own abbreviation.** Use it. Ukrainian writes *СРБ* for CRP, *НЕК* for NEC,
-   *ЦВК* for CVC, *ІОХВ* for a surgical site infection — those are in ministry documents, not coined.
-2. **Your language writes the Latin one.** Keep it. The same Ukrainian sources print *MRSA*, *CPAP*,
-   *HFNC* and *ASA* untranslated, and Israeli clinical documentation keeps almost all of them.
+   *ЦВК* for CVC, *НКВП* for HFNC, *ІОХВ* for a surgical site infection — those are in ministry documents,
+   not coined.
+2. **Your language writes the Latin one.** Keep it. The same Ukrainian sources print *MRSA*, *CPAP* and
+   *ASA* untranslated, and Israeli clinical documentation keeps almost all of them.
 3. **Your language spells it out letter by letter.** Nepali does this: *सीआरपी*, *एमआरएसए*.
 
 **What none of them is: an abbreviation you build yourself from a translated expansion.** A form printed
 with a plausible-looking abbreviation nobody recognizes is worse than one printed in English, because the
-reader cannot tell it is wrong. Where your language has no established form — Ukrainian has none for
-*3GCR* or *VPT*, and does not abbreviate either — say so in a comment and leave the Latin.
+reader cannot tell it is wrong. Where your language has the term but no abbreviation, write the term out:
+Ukrainian writes *інфекція кровотоку* for BSI. Where it has no established form at all, as Ukrainian has none
+for *3GCR* or *VPT*, say so in a comment and leave the Latin.
 
 **One trap, and it is invisible.** On a Cyrillic or Greek keyboard the Latin letters cost a layout switch
 while *С Р А О Е Т* sit under your fingers and are pixel-identical to *C P A O E T*. Typing CPAP as
 *СРАР* looks exactly right and is a different string: search will not find it, sorting misplaces it, and
 a screen reader reads it in the wrong language. If an abbreviation stays in Latin, type it in Latin.
 `scripts/check-mixed-script.py` catches this, but it is much easier not to do.
+
+**Ukrainian has its own apostrophe and quotation marks, and the keyboard offers neither.** Write the
+apostrophe as **ʼ** (U+02BC, a letter to the computer), not as `'` or `’`: a word like *здоровʼя* then stays
+one word to a search and to hyphenation. Write quotations as **«…»**, and as **„…“** inside those, whichever
+marks the English has: `"…"`, `'…'`, `“…”`, or `‘…’`. Leave a `"` alone where it is markup: inside `` `r …` ``
+and `stem:[…]`, and around the value of `fig-alt="…"`. A name kept in Latin script keeps its own apostrophe
+(*O'Meara*).
 
 ## Long Words, and How to Tell Us Where They May Break
 

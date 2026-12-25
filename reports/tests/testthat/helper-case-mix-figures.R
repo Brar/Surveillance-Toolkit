@@ -129,9 +129,27 @@ run_figure_case <- function(report, file, label, data_name, data_value,
 # install_render_setup gives the prose helpers but not the figures'.
 install_case_mix_figure_definitions <- function() {
   for (name in c("figure_record_count", "case_mix_figure_marks",
-                 "case_mix_figure_panels")) {
+                 "case_mix_figure_panels", "case_mix_figure_description",
+                 "label_bw", "week_labels")) {
     setup_definition("Partner-Report", name)
   }
+}
+
+# One value of a case-mix figure as its own axis label states it: the
+# screen-reader description's value sentences stand under these labels, so a
+# test that pins the description formats its literals the same way. sR is
+# read when the test calls these, after install_render_setup has put it.
+gram_label <- function(grams) {
+  sprintf("%i%s%s", grams, sR$unit_separator, sR$gramm_abbreviation)
+}
+
+week_label <- function(weeks) {
+  sprintf("%i%s%s", weeks, sR$unit_separator, sR$week_abbreviation)
+}
+
+# One value sentence of a case-mix description, by its catalogue key.
+interp_alt <- function(key, ...) {
+  interpolate_translation(sR$`fig-alt`$data[[key]], ...)
 }
 
 # Whether a built panel draws a legend: the table keeps all five guide-box

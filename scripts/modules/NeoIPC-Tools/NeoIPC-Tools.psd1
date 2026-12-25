@@ -73,6 +73,10 @@
         'Read-UserInfo'
         # UserRoleMigration
         'Update-NeoIPCUserRoleAssignment'
+        # RecordedOptionCodes
+        'Find-NeoIPCUnresolvedOptionValue'
+        'Update-NeoIPCRecordedOptionCode'
+        'Remove-NeoIPCUnlistedOption'
         # Tracker
         'Read-PatientInfo'
         'Read-EnrolmentInfo'
@@ -83,6 +87,8 @@
         'Add-NeoIPCInfectiousAgentUid'
         'Get-NeoIPCInfectiousAgentCodeSet'
         'Export-NeoIPCInfectiousAgentCodeSet'
+        # ReportingGroupDefinition
+        'Build-NeoIPCReportingGroupDefinition'
         # Metadata pipeline
         'ConvertFrom-NeoIPCMetadataJson'
         'ConvertTo-NeoIPCMetadataJson'
