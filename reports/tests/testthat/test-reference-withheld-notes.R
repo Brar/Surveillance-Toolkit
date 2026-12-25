@@ -184,11 +184,16 @@ test_that("an empty table is withheld only where the dataset says so", {
   empty$withheld <- removal
   expect_true(withheld_table_whole(empty, "abr_infection_rate_table"))
   expect_false(withheld_table_whole(empty, "resistance_test_rate_table"))
-  # A removal recorded under the keys of its row says the same.
+  # A removal recorded under the keys of its row says the same, and so does a
+  # mark over a column, which the table has with or without such a removal.
   empty$withheld <- withheld_mark_cells(
     withheld_mark_cells_empty_index(), "abr_infection_rate_table",
     part = "row_removed",
     keys = c(abr = "mrsa", node_id = "total", group = "Total"))
+  expect_true(withheld_table_whole(empty, "abr_infection_rate_table"))
+  empty$withheld <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), "abr_infection_rate_table",
+    part = "pooled")
   expect_true(withheld_table_whole(empty, "abr_infection_rate_table"))
   # The same record beside standing rows says that others left the table.
   standing <- list(abr_infection_rate_table = rows, withheld = removal)

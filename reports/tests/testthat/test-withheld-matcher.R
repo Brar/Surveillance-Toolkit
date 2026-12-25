@@ -116,38 +116,27 @@ removal_index <- function(slot, keys = character()) {
   withheld_mark_cells(NULL, slot, part = "row_removed", keys = keys)
 }
 
-# neoipcr records the rows it takes out of a reference's table without a key,
-# since a key would name what the removal hides. In a joined table the removed
-# rows are those on which the reference has no figure at all, so that a row
-# the reference prints, one of whose figures it withholds, stands apart.
-test_that("a keyless removal covers the joined rows the reference lacks", {
+# A removal from a table that keeps rows, recorded without a key or under the
+# keys of the row that left, singles out no row of the department's table:
+# neither the one it took nor another that the reference lacks.
+test_that("a removal from a table that keeps rows covers none of them", {
   slot <- "infectious_agent_detection_rate_per_agent_table"
   joined <- removal_joined()
   keys <- list(node_id = joined$node_id, group = joined$group)
-  index <- removal_index(slot)
-  expect_identical(
-    withheld_reference_rows(index, slot, keys, joined = joined),
-    c(FALSE, TRUE, FALSE, TRUE))
-  # The figures of a standing row are not covered by it: a mark of their own
-  # would have to name them.
-  expect_identical(
-    withheld_reference_measure(index, slot, "q1", keys), rep(FALSE, 4))
-  expect_identical(
-    unname(withheld_reference_columns(index, slot, c("n", "q1"))),
-    c(FALSE, FALSE))
-  expect_identical(
-    withheld_reference_quartile_rows(index, slot, joined),
-    c(FALSE, TRUE, FALSE, TRUE))
-  # Another table's removal reaches no row of this one.
-  expect_identical(
-    withheld_reference_rows(removal_index("resistance_test_rate_table"), slot,
-                            keys, joined = joined),
-    rep(FALSE, 4))
-  # Without a removal in the index, a row the reference lacks is not withheld.
-  expect_identical(
-    withheld_reference_rows(withheld_mark_cells_empty_index(), slot, keys,
-                            joined = joined),
-    rep(FALSE, 4))
+  for (index in list(removal_index(slot),
+                     removal_index(slot, c(node_id = "2",
+                                           group = "E. coli")))) {
+    expect_identical(
+      withheld_reference_rows(index, slot, keys, joined = joined),
+      rep(FALSE, 4))
+    expect_identical(
+      withheld_reference_measure(index, slot, "q1", keys), rep(FALSE, 4))
+    expect_identical(
+      unname(withheld_reference_columns(index, slot, c("n", "q1"))),
+      c(FALSE, FALSE))
+    expect_identical(
+      withheld_reference_quartile_rows(index, slot, joined), rep(FALSE, 4))
+  }
 })
 
 test_that("a table removed whole is withheld in every joined row", {
@@ -170,22 +159,16 @@ test_that("a table removed whole is withheld in every joined row", {
     withheld_reference_rows(index, slot,
                             list(cond = joined$cond, abr = joined$abr)),
     c(TRUE, TRUE))
-})
-
-# NEOIPC-PERMANENT(dataset-format): this test pins a removal recorded under
-# the row's keys, as some stored datasets hold it; see
-# `withheld_removed_row_part` in reports/common/withheld.R.
-test_that("a keyed removal covers its row alone", {
-  slot <- "infectious_agent_detection_rate_per_agent_table"
-  joined <- removal_joined()
-  keys <- list(node_id = joined$node_id, group = joined$group)
-  index <- removal_index(slot, c(node_id = "2", group = "E. coli"))
-  expect_identical(
-    withheld_reference_rows(index, slot, keys, joined = joined),
-    c(FALSE, TRUE, FALSE, FALSE))
-  expect_identical(
-    withheld_reference_quartile_rows(index, slot, joined),
-    c(FALSE, TRUE, FALSE, FALSE))
+  # Another table's removal reaches no row of this one, and without a removal
+  # in the index, the reference merely lacks the rows.
+  for (other in list(removal_index("secondary_bsi_rate_table"),
+                     withheld_mark_cells_empty_index())) {
+    expect_identical(
+      withheld_reference_rows(other, slot,
+                              list(cond = joined$cond, abr = joined$abr),
+                              joined = joined),
+      c(FALSE, FALSE))
+  }
 })
 
 # The reports' mirror of the engine's key columns: the reading above locates

@@ -1309,43 +1309,68 @@ test_that("the Partner surgical-procedure table notes its Pooled column for a
   expect_true(column_note %in% fn[names(fn) == "pooled_ref"])
 })
 
-# The calculation records a row that it takes out of the reference's table
-# without a key, and the join leaves that row without any figure of the
-# reference. The table notes that row alone, and not the rows beside it on
-# which the reference has figures.
-test_that("the Partner tables note the row that a removal without a key took out, and no other", {
-  base <- withheld_base()
-  tables <- c(
-    infectious_agent_detection_rate_per_agent_table =
-      "tbl-agent-per-infection-rate",
-    abr_infection_rate_table = "tbl-abr-infection-rate",
-    infectious_agent_resistance_rate_table = "tbl-organism-resistance-rate",
-    resistance_test_rate_table = "tbl-resistance-test-rate")
-  for (slot in names(tables)) {
-    joined <- withheld_reference_join(base$benchmark, slot)
-    standing <- which(!is.na(joined$pooled_ref))
-    expect_gt(length(standing), 1L)
-    taken <- standing[[2L]]
-    joined[taken, endsWith(names(joined), "_ref")] <- NA
-    # Rows that the reference has no figure on for other reasons would count
-    # as taken out as well.
-    joined <- joined[rowSums(!is.na(
-      joined[endsWith(names(joined), "_ref")])) > 0L |
-        seq_len(nrow(joined)) == taken, ]
-    tbl <- render_case("Partner-Report", "none", "benchmark_data", c(
-      stats::setNames(list(joined), slot),
-      list(dataset_names = c("own", "ref"),
-           withheld = list(ref = withheld_mark_cells(
-             withheld_mark_cells_empty_index(), slot, part = "row_removed")))),
-      label = tables[[slot]])
-    notes <- cell_footnotes(tbl, header_en$pooled)
-    row <- which(rowSums(!is.na(
-      joined[endsWith(names(joined), "_ref")])) == 0L)
-    expect_length(row, 1L)
-    expect_identical(
-      names(notes)[notes == "The reference dataset withholds this row."],
-      as.character(row), info = slot)
+# Where the calculation withholds the overall rate of surgical site infections,
+# it takes the rows of the infectious agents that these infections alone grew
+# out of the reference's tables, since such a row says as much by standing
+# there. So neither report may tell such an agent from one that the reference
+# never recorded: the reference in which it stood is set against the same one
+# without its rows.
+test_that("no report tells an agent of the withheld infections alone from one never recorded", {
+  agent_slots <- c("infectious_agent_detection_rate_per_agent_table",
+                   "infectious_agent_detection_rate_per_agent_ontology_table")
+  overall_rate <- list(list(
+    table = "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA)))
+  found_alone <- never_found <- withheld_base("bsi")
+  for (slot in agent_slots) {
+    agents <- withheld_base("bsi")$ref[[slot]]
+    # The Gram-positive agents, which the fixture has in 6 pneumonias.
+    rows <- which(agents$n_hap == 6L)
+    expect_gt(length(rows), 0L)
+    never_found$ref[[slot]] <- agents[-rows, ]
+    agents[rows, "n_hap"] <- 0L
+    found_alone$ref[[slot]] <- agents
   }
+  references <- lapply(list(found_alone, never_found),
+                       withheld_marked_reference, marks = overall_rate)
+  # The case is one only where the calculation did take rows out.
+  expect_identical(nrow(references[[1]][[agent_slots[[1]]]]),
+                   nrow(references[[2]][[agent_slots[[1]]]]))
+  expect_true(any(!is.na(references[[1]]$withheld$key_column) &
+                    references[[1]]$withheld$part == "row_removed"))
+
+  printed <- function(report, data_name, data, rows) {
+    tbl <- render_case(report, "all", data_name, data,
+                       label = "tbl-agent-per-infection-rate",
+                       extras = list(infectiousAgentRows = rows))
+    notes <- tbl$`_footnotes`
+    list(as.character(gt::as_latex(tbl)),
+         notes[c("locname", "colname", "rownum", "footnotes")])
+  }
+  benchmarks <- lapply(references, function(ref) {
+    neoipcr::get_benchmark_data(own = withheld_base("bsi")$own, ref = ref)
+  })
+  for (rows in c("groups", "ontology")) {
+    expect_identical(
+      printed("Reference-Report", "reference_data", references[[1]], rows),
+      printed("Reference-Report", "reference_data", references[[2]], rows),
+      info = rows)
+    expect_identical(
+      printed("Partner-Report", "benchmark_data", benchmarks[[1]], rows),
+      printed("Partner-Report", "benchmark_data", benchmarks[[2]], rows),
+      info = rows)
+  }
+  # Nor do the texts that compare the department with the reference, whose
+  # reasons for a missing benchmark follow the same record.
+  texts <- lapply(benchmarks, function(benchmark) {
+    report <- knit_partner_report(
+      benchmark, list(includeOutlierInterpretation = TRUE))
+    expect_null(report$message)
+    # Without the time of the report and the place of its figures' files.
+    lines <- visible_lines(report)
+    sub("src=\"[^\"]*\"", "", lines[!grepl("UTC$", lines)])
+  })
+  expect_identical(texts[[1]], texts[[2]])
 })
 
 # A bound of the operations' intervals is named with the measure after it, and
