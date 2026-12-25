@@ -1095,14 +1095,15 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     bench$table_contributors <- list(
       ref = fixture_calc_reference_dataset()$table_contributors)
     # The partner pool of the calc import carries no resistance table of
-    # its own; the reference's rows stand in as the partner's, suffixed as
-    # a joined benchmark table keeps its own side and with the counts the
-    # table's own guard asks for. The statement reads its joined counts
-    # under the `_ref` name the join gives them.
+    # its own; the reference's rows stand in on both sides, suffixed as a
+    # joined benchmark table keeps them and with the counts the table's own
+    # guard asks for. The statement reads its joined counts under the `_ref`
+    # name the join gives them.
     bench_slot <- fixture_calc_reference_dataset()$abr_infection_rate_table
     bench_slot$quartile_departments <- NULL
     own_keys <- c("node_id", "parent_id", "rank", "group", "abr", "level")
     suffixed <- setdiff(names(bench_slot), own_keys)
+    bench_slot[paste0(suffixed, "_ref")] <- bench_slot[suffixed]
     names(bench_slot)[names(bench_slot) %in% suffixed] <-
       paste0(suffixed, "_own")
     bench_slot$n_own <- seq_len(nrow(bench_slot)) %% 5L + 1L

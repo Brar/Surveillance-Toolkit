@@ -621,7 +621,7 @@ if (!is.null(iad_table) &&
     rule = "count", units = sR$contributors$unitsDenominatorInfections,
     scope = "share",
     row_labels = as.character(tbl$`_data`$inf))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

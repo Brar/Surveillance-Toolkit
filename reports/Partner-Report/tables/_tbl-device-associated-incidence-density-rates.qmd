@@ -435,7 +435,7 @@ if (any(!is.na(
     row_labels = dplyr::recode_values(
       as.character(tbl_data$dev),
       from = names(dev_factor_labels), to = unname(dev_factor_labels)))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

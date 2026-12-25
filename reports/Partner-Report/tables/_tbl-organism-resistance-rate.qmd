@@ -631,7 +631,7 @@ if (!is.null(tbl_data) &&
                                   units = sR$contributors$unitsTestedInfectionsWithAgent,
                                   scope = "row",
                                   row_labels = as.character(tbl$`_data`$group))
-  if (length(ia_contrib))
+  if (has_reference && length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)
 

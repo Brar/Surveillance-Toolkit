@@ -385,7 +385,7 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
                                  benchmark_data$resistance_test_rate_table$abr,
                                  "_",
                                  benchmark_data$resistance_test_rate_table$cond)])
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = gt::md(contrib))
 

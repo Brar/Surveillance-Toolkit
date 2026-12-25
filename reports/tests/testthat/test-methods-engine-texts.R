@@ -312,15 +312,27 @@ test_that("the infectious-agent openings keep their words out of inline R", {
 # `_engine` variant selected on the shape flags.
 test_that("the Reference introduction states the denominators the data's tables compute", {
   local((function() {
-    leaked <- c("detection_rate_engine", "abr_rate_engine")
+    leaked <- c("detection_rate_engine", "abr_rate_engine", "params",
+                "reference_data", "surgery_prose_names_table",
+                "rates_denominators", "introduction_contents")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
-    detection_rate_engine <<- FALSE
-    abr_rate_engine <<- FALSE
-    out <- methods_text("Reference-Report", "_introduction.Rmd")
-    detection_rate_engine <<- TRUE
-    abr_rate_engine <<- TRUE
-    engine_out <- methods_text("Reference-Report", "_introduction.Rmd")
+    params <<- list(includeInfectiousAgentDetectionRateTable = TRUE,
+                    includeResistantPathogenInfectionRateTable = TRUE)
+    reference_data <<- list(
+      infectious_agent_detection_rate_per_inf_type_table =
+        data.frame(inf = "bsi"),
+      abr_infection_rate_table = data.frame(group = "Total"))
+    surgery_prose_names_table <<- TRUE
+    introduction_contents <<- sR$introduction_contents
+    introduction <- function(detection, resistance) {
+      detection_rate_engine <<- detection
+      abr_rate_engine <<- resistance
+      setup_definition("Reference-Report", "rates_denominators")
+      methods_text("Reference-Report", "_introduction.Rmd")
+    }
+    out <- introduction(FALSE, FALSE)
+    engine_out <- introduction(TRUE, TRUE)
     expect_match(collapse_ws(out),
                  "per infections in which an infectious agent was detected")
     expect_match(collapse_ws(engine_out),
@@ -334,14 +346,21 @@ test_that("the Reference introduction states the denominators the data's tables 
     # The engine's sentence names the testing measure by its engine name.
     expect_match(collapse_ws(engine_out),
                  "the positive share: the share of the tested infections")
-    # The engine's sentence waits for both tables: where only the testing
-    # table is the engine's, the ABR table still counts per detected
-    # infections and the overview names that denominator.
-    detection_rate_engine <<- TRUE
-    abr_rate_engine <<- FALSE
-    mixed_out <- methods_text("Reference-Report", "_introduction.Rmd")
+    # Each sentence follows its own table: where only the testing table is the
+    # engine's, the resistance table still counts per detected infections and
+    # the overview names that denominator.
+    mixed_out <- introduction(TRUE, FALSE)
     expect_match(collapse_ws(mixed_out),
                  "per infections in which an infectious agent was detected")
+    expect_match(collapse_ws(mixed_out),
+                 "the positive share: the share of the tested infections")
+    # A table that the dataset leaves out has neither definition.
+    reference_data <<- list()
+    surgery_prose_names_table <<- FALSE
+    absent_out <- introduction(FALSE, FALSE)
+    expect_no_match(collapse_ws(absent_out),
+                    "detection rates|resistant infectious agents|[Ss]urgical")
+    expect_match(collapse_ws(absent_out), "per patient-days. +Each table")
   })())
 })
 

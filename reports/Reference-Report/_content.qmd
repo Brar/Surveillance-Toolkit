@@ -367,7 +367,9 @@ if (show_section_risk)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts && show_section_risk)
+# The text is about the table that it points to, and the section also stands
+# for the tables of antibiotic use and of surgery.
+.show(params$includeIntroductionTexts && params$includeRiskDensityRateTable)
 ```
 
 ```{r}

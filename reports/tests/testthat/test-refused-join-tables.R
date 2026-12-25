@@ -55,7 +55,12 @@ render_refusal_case <- function(slot, data, label, table_file) {
   benchmark_data <<- c(
     stats::setNames(list(data), slot),
     list(dataset_names = c("own", "ref"),
-         not_comparable = data.frame(table = slot, dataset = "ref")))
+         not_comparable = data.frame(table = slot, dataset = "ref"),
+         # The benchmark carries the reference's contributors whatever became
+         # of the join.
+         table_contributors = list(ref = data.frame(
+           table = slot, abr = NA_character_, row = NA_character_,
+           n_departments = 15L, n_patients = 500L))))
   # The refusals come out of the benchmark through the setup's own
   # statement, so the render's single derivation is what the case reads; a
   # change to that statement reaches these tests.
@@ -186,6 +191,10 @@ test_that("each Partner table with a refused join prints its department's rows
     notes <- paste(unlist(res$tbl$`_source_notes`), collapse = "\n")
     expect_equal(length(grep("carries only the tables|does not carry this table",
                              notes)), 0L, info = case$slot)
+
+    # Who contributed to the reference says nothing of a table that shows none
+    # of its figures.
+    expect_no_match(notes, "departments", fixed = TRUE, info = case$slot)
 
     # The callout the setup promises stands under the table, naming the
     # refusal in words.

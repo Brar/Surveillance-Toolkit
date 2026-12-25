@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-25 08:29+0100\n"
+"POT-Creation-Date: 2026-12-25 15:40+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -835,12 +835,6 @@ msgstr ""
 msgid "United Kingdom"
 msgstr ""
 
-#. type: Hash Value: date_format
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{day} {month} {year}"
-msgstr ""
-
 #. type: Hash Value: day
 #: reports/common.yaml:1
 #, no-wrap
@@ -1123,12 +1117,6 @@ msgstr ""
 msgid "g"
 msgstr ""
 
-#. type: Hash Value: header department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Department"
-msgstr ""
-
 #. type: Hash Value: headerList admissionsExceedRecordsNote
 #: reports/common.yaml:1
 #, no-wrap
@@ -1187,12 +1175,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Country"
-msgstr ""
-
-#. type: Hash Value: headerList created
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Created"
 msgstr ""
 
 #. type: Hash Value: headerList dataUpTo
@@ -1685,78 +1667,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The table gives the share of patients with at least one surgical procedure of the group and the operations per patient operated on, by procedure group."
-msgstr ""
-
-#. type: Hash Value: months april
-#: reports/common.yaml:1
-#, no-wrap
-msgid "April"
-msgstr ""
-
-#. type: Hash Value: months august
-#: reports/common.yaml:1
-#, no-wrap
-msgid "August"
-msgstr ""
-
-#. type: Hash Value: months december
-#: reports/common.yaml:1
-#, no-wrap
-msgid "December"
-msgstr ""
-
-#. type: Hash Value: months february
-#: reports/common.yaml:1
-#, no-wrap
-msgid "February"
-msgstr ""
-
-#. type: Hash Value: months january
-#: reports/common.yaml:1
-#, no-wrap
-msgid "January"
-msgstr ""
-
-#. type: Hash Value: months july
-#: reports/common.yaml:1
-#, no-wrap
-msgid "July"
-msgstr ""
-
-#. type: Hash Value: months june
-#: reports/common.yaml:1
-#, no-wrap
-msgid "June"
-msgstr ""
-
-#. type: Hash Value: months march
-#: reports/common.yaml:1
-#, no-wrap
-msgid "March"
-msgstr ""
-
-#. type: Hash Value: months may
-#: reports/common.yaml:1
-#, no-wrap
-msgid "May"
-msgstr ""
-
-#. type: Hash Value: months november
-#: reports/common.yaml:1
-#, no-wrap
-msgid "November"
-msgstr ""
-
-#. type: Hash Value: months october
-#: reports/common.yaml:1
-#, no-wrap
-msgid "October"
-msgstr ""
-
-#. type: Hash Value: months september
-#: reports/common.yaml:1
-#, no-wrap
-msgid "September"
 msgstr ""
 
 #. type: Hash Value: mrsa_label
@@ -3517,12 +3427,6 @@ msgstr ""
 msgid "{column}: Records a rule that is only a warning flagged, since such a record may be correct as entered; the validation kept each in the dataset, unless another rule removed it."
 msgstr ""
 
-#. type: Hash Value: term_label
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{term}:"
-msgstr ""
-
 #. type: Hash Value: total
 #: reports/common.yaml:1
 #, no-wrap
@@ -3569,6 +3473,102 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Upper middle income"
+msgstr ""
+
+#. type: Hash Value: date_format
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{day} {month} {year}"
+msgstr ""
+
+#. type: Hash Value: header department
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Department"
+msgstr ""
+
+#. type: Hash Value: headerList created
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Created"
+msgstr ""
+
+#. type: Hash Value: months april
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "April"
+msgstr ""
+
+#. type: Hash Value: months august
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "August"
+msgstr ""
+
+#. type: Hash Value: months december
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "December"
+msgstr ""
+
+#. type: Hash Value: months february
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "February"
+msgstr ""
+
+#. type: Hash Value: months january
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "January"
+msgstr ""
+
+#. type: Hash Value: months july
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "July"
+msgstr ""
+
+#. type: Hash Value: months june
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "June"
+msgstr ""
+
+#. type: Hash Value: months march
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "March"
+msgstr ""
+
+#. type: Hash Value: months may
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "May"
+msgstr ""
+
+#. type: Hash Value: months november
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "November"
+msgstr ""
+
+#. type: Hash Value: months october
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "October"
+msgstr ""
+
+#. type: Hash Value: months september
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "September"
+msgstr ""
+
+#. type: Hash Value: term_label
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{term}:"
 msgstr ""
 
 #. type: Hash Value: format pdf author-meta
@@ -5674,6 +5674,18 @@ msgstr ""
 msgid "no figures are given, because this report withholds the counts of infectious agents, so that no department's figures can be worked out from them"
 msgstr ""
 
+#. type: Hash Value: introduction_contents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
+#. type: Hash Value: introduction_contents_no_agents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
 #. type: Hash Value: nosocomial_opening_overall
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5734,16 +5746,34 @@ msgstr ""
 msgid "the sum of patient days"
 msgstr ""
 
-#. type: Hash Value: rates_denominators
+#. type: Hash Value: rates_denominators_detection
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious agent detection rates are expressed per infections, and infection rates with resistant infectious agents per infections in which an infectious agent was detected."
+msgid "Infectious agent detection rates are expressed per infections."
 msgstr ""
 
-#. type: Hash Value: rates_denominators_engine
+#. type: Hash Value: rates_denominators_detection_engine
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent; infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per infections in which an infectious agent was detected."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance_engine
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_surgery
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Surgical procedure rates are expressed per patient."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization n_footnote
@@ -5809,7 +5839,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:2
 #, markdown-text, no-wrap
-msgid "This document is a reference report on the NeoIPC Surveillance. It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance. If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
+msgid "This document is a reference report on the NeoIPC Surveillance. `r introduction_contents` If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
 msgstr ""
 
 #. type: Plain text
@@ -5821,7 +5851,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:5
 #, markdown-text, no-wrap
-msgid "Rates in this report use different denominators depending on the metric. Incidence density rates and risk and protective factor rates are expressed per patient-days. `r if (detection_rate_engine && abr_rate_engine) sR$rates_denominators_engine else sR$rates_denominators` Surgical procedure rates are expressed per patient. Each table's formula footnote specifies the exact denominator used.\n"
+msgid "Rates in this report use different denominators depending on the metric. Incidence density rates and risk and protective factor rates are expressed per patient-days. `r rates_denominators` Each table's formula footnote specifies the exact denominator used.\n"
 msgstr ""
 
 #. type: Plain text
