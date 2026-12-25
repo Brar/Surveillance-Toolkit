@@ -200,7 +200,11 @@ public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public override void WriteProgress(long sourceId, ProgressRecord record) { }
     public override void WriteVerboseLine(string message) { }
     public override void WriteWarningLine(string message) { }
-    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) => throw new NotSupportedException();
+    // Read-Host -AsSecureString asks through this; an empty password is the answer.
+    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) =>
+        descriptions.All(d => d.ParameterTypeFullName == typeof(SecureString).FullName)
+            ? descriptions.ToDictionary(d => d.Name, d => PSObject.AsPSObject(new SecureString()))
+            : throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t) => throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t, PSCredentialTypes a, PSCredentialUIOptions o) => throw new NotSupportedException();
     public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice) {
@@ -1305,6 +1309,9 @@ for ($i = 0; $i -lt $args.Count; $i++) {
             Copy-Item -LiteralPath $src -Destination $dest -Force
         }
     }
+    if ($args[$i] -eq '--backup-dataset' -and $i + 1 -lt $args.Count) {
+        Set-Content -LiteralPath "$($args[$i + 1])" -Value 'archive'
+    }
     if ($args[$i] -eq '--unwithheld-twin' -and $i + 1 -lt $args.Count) {
         $dest = "$($args[$i + 1])" -replace '^[^=]+=', ''
         [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($dest))
@@ -1952,23 +1959,94 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             "28-31-weeks`t$Dataset4" | Set-Content -LiteralPath $map -Encoding utf8NoBOM
             $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
                 '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $Out, '-JsonReport',
+                '-UnwithheldTwinDir', (Join-Path $TestDrive 'twins-set-floor'),
                 '-ReportingPeriodFrom', '2024-01-01', '-ReportingPeriodTo', '2026-10-31'
             ) $map
+            $script:Report = & $ReadBuildReport $Out
         }
 
-        It 'warns with the edition and its count and continues' {
+        It 'renders it all the same, and says before the renders and at the end that it is not for publication' {
             $Result.Exit | Should -Be 0
-            @($Result.Lines | Where-Object { $_ -match '28-31-weeks' -and $_ -match 'found 4' }) |
-                Should -Not -BeNullOrEmpty -Because 'the warning names the edition and the department count that fell below five'
-            $calls = & $CallGroups $QuartoLog 'render'
-            $calls.Count | Should -Be $script:PublishedEditionSlugs.Count -Because 'publication stays the principal investigator''s call, so the build renders the below-floor edition too'
+            & $CallGroups $QuartoLog 'render' | Should -HaveCount $script:PublishedEditionSlugs.Count -Because 'a rehearsal looks at every report of the set'
+            $text = & $ChildText $Result.Lines
+            [regex]::Matches($text, 'contribute to the 28-31-weeks edition \(found 4\)\. No Reference Report is published from so few').Count | Should -Be 2
         }
 
-        It 'records the count in the build report' {
-            $report = & $ReadBuildReport $Out
-            $report.status | Should -BeExactly 'success'
-            $report.editions.'28-31-weeks'.contributingDepartments | Should -Be 4
-            $report.editions.overall.contributingDepartments | Should -Be 5 -Because 'the sound overall count stands beside the one that fell below the floor'
+        It 'says so in the names of the report and of its dataset, and in no other name' {
+            $marked = '_NeoIPC-Surveillance-Reference-Report\.28-31-weeks\.NOT-FOR-PUBLICATION\.'
+            $calls = & $CallGroups $QuartoLog 'render'
+            $render = @($calls | Where-Object { $_[$_.IndexOf('-o') + 1] -match $marked })
+            $render | Should -HaveCount 1
+            & $ReadQuartoParamValue @($render[0] | Where-Object { $_ -like 'referenceDataFile:*' })[0] |
+                Should -Match "${marked}json$" -Because 'the report renders from the dataset under its new name'
+            @(Get-ChildItem -LiteralPath $Out -File | Where-Object Name -Match '28-31-weeks').Name |
+                Should -Match "${marked}json$" -Because 'no copy of the dataset is left under the published name'
+            @($Report.outputFilePaths) -match 'NOT-FOR-PUBLICATION' | Should -HaveCount 2
+            foreach ($slug in $script:PublishedEditionSlugs | Where-Object { $_ -ne '28-31-weeks' }) {
+                $Report.editions.$slug.datasetFilePath | Should -Not -Match 'NOT-FOR-PUBLICATION'
+                Test-Path -LiteralPath $Report.editions.$slug.datasetFilePath | Should -BeTrue
+            }
+        }
+
+        It 'records the count and the reason in the build report' {
+            $Report.status | Should -BeExactly 'success'
+            $Report.editions.'28-31-weeks'.contributingDepartments | Should -Be 4
+            $Report.editions.'28-31-weeks'.notForPublication | Should -Match 'Do not publish this report or its dataset'
+            Test-Path -LiteralPath $Report.editions.'28-31-weeks'.datasetFilePath | Should -BeTrue
+            $Report.editions.overall.contributingDepartments | Should -Be 5 -Because 'the sound overall count stands beside the one that fell below the floor'
+            $Report.editions.overall.PSObject.Properties.Name | Should -Not -Contain 'notForPublication'
+        }
+
+        It 'leaves it out of the audit, which reads the reports that are published together' {
+            $Report.unwithheldTwins.auditCommand | Should -Not -Match '28-31-weeks='
+            [regex]::Matches($Report.unwithheldTwins.auditCommand, '--edition ').Count | Should -Be 4
+            $Report.unwithheldTwins.filePaths.'28-31-weeks' | Should -Not -BeNullOrEmpty -Because 'its twin was written and holds withheld figures like the others'
+        }
+    }
+
+    Context 'The archive of the patients'' records' {
+        BeforeAll {
+            $script:BuildWithBackup = {
+                param([string]$Name, [string]$MoreArguments)
+                Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+                $out = Join-Path $TestDrive $Name
+                # The answering host gives an empty password at the prompt, which the stand-in does not read.
+                $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (
+                    "& $(& $Quote $BuilderPath) -Token $SyntheticToken -OutputDir $(& $Quote $out) -BackupDataset -JsonReport $MoreArguments"
+                ) @()
+                [pscustomobject]@{ Out = $out; Result = $result; Report = (Test-Path -LiteralPath $out) ? (& $ReadBuildReport $out) : $null }
+            }
+        }
+
+        It 'goes into <What>, and never among the outputs' -ForEach @(
+            @{ What = 'the folder named for it'; Folder = 'archive'; Arguments = "-EditionSet -UnwithheldTwinDir 'TESTDRIVE/twins-backup' -BackupDir 'TESTDRIVE/archive'" }
+            @{ What = 'the twins'' folder without one'; Folder = 'twins-backup-alone'; Arguments = "-EditionSet -UnwithheldTwinDir 'TESTDRIVE/twins-backup-alone'" }
+            @{ What = 'the folder named for it by a single build'; Folder = 'archive-single'; Arguments = "-BackupDir 'TESTDRIVE/archive-single'" }
+        ) {
+            $build = & $BuildWithBackup "out-backup-$Folder" ($Arguments -replace 'TESTDRIVE', "$TestDrive")
+            $build.Result.Thrown | Should -BeNullOrEmpty
+            $build.Result.Errors | Should -BeNullOrEmpty
+            $build.Report.status | Should -BeExactly 'success'
+            $archive = @(Get-ChildItem -LiteralPath (Join-Path $TestDrive $Folder) -Filter '*.dataset.json.7z')
+            $archive | Should -HaveCount 1
+            $build.Report.backup.filePath | Should -Be $archive[0].FullName
+            @($build.Report.outputFilePaths) -match '\.7z$' | Should -BeNullOrEmpty
+            @(Get-ChildItem -LiteralPath $build.Out -Recurse -Filter '*.7z') | Should -BeNullOrEmpty
+        }
+
+        It 'refuses <What> before any child runs' -ForEach @(
+            @{ What = 'a set without a folder for it'; Arguments = @('-EditionSet', '-BackupDataset'); Message = 'Name a folder for the archive with -BackupDir' }
+            @{ What = 'a single build without a folder for it'; Arguments = @('-BackupDataset'); Message = 'Name a folder for the archive with -BackupDir' }
+            @{ What = 'a folder in the output directory'; Arguments = @('-BackupDataset', '-BackupDir', 'TESTDRIVE/out-backup-refused/archive'); Message = 'lies in the output directory' }
+            @{ What = 'a folder without an archive'; Arguments = @('-BackupDir', 'TESTDRIVE/archive'); Message = 'which this build does not write' }
+        ) {
+            Remove-Item -LiteralPath $RscriptLog, $QuartoLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-backup-refused')
+            ) + @($Arguments -replace 'TESTDRIVE', "$TestDrive")) $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
     }
 

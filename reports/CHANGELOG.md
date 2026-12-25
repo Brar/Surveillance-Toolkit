@@ -99,10 +99,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `class-range-edition` preset and the overall edition without it; a class or range
   render carries its slug in the output file name, the overall render keeps the plain
   name a single build writes. The floor of
-  contributing departments stays a hard stop for the overall edition; a class or
-  range edition of the set below the floor warns with its count, and the count
-  stands in the build report that `-JsonReport` writes, since publishing such an edition is
-  decided outside the build. Every edition dataset stands beside the reports as an output: none of them is
+  contributing departments stays a hard stop for the overall edition. A class or range
+  edition of the set below the floor renders, but is not for publication: the build warns
+  with its count, and its report and dataset have `NOT-FOR-PUBLICATION` in their names.
+  Every edition dataset stands beside the reports as an output: none of them is
   intermediate. What `-EnableElements` or a named preset switches on stays with the overall
   report, since the dataset of a class or range holds no further table. `-EditionCitationDoi`
   gives each report the DOI its citation prints; `-CitationDoi`, whose one DOI all five
@@ -598,6 +598,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   dataset of a class that an earlier neoipcr calculated without withholding anything. Every report with
   bounds takes the `class-range-edition` preset, since its dataset holds only the tables that this preset
   leaves, also with `-DataFile`.
+- `Build-ReferenceReport.ps1` writes the archive of `-BackupDataset`, which holds the records of every
+  patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
+  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
+  reports, in the directory from which they are published.
 
 ### Removed
 
