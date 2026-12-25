@@ -683,6 +683,37 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'A build of two HTML locales' {
+        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The stubbed Quarto command records the requested profile; it does not render that locale.
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$QuartoLog.metafile" -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+            $script:Result = & $InvokeBuilderScript $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+            )
+        }
+
+        It 'asks each locale''s HTML render to embed its figures once' {
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $renderStarts = @(0..($words.Count - 1) | Where-Object { $words[$_] -eq 'render' })
+            $renderStarts.Count | Should -Be 2 -Because 'both locales must reach Quarto'
+
+            $profiles = @()
+            for ($i = 0; $i -lt $renderStarts.Count; $i++) {
+                $end = if ($i + 1 -lt $renderStarts.Count) { $renderStarts[$i + 1] } else { $words.Count }
+                $command = @($words[$renderStarts[$i]..($end - 1)])
+                $command[$command.IndexOf('--to') + 1] | Should -BeExactly 'html'
+                @($command | Where-Object { $_ -eq '--embed-resources' }).Count |
+                    Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
+                $profiles += $command[$command.IndexOf('--profile') + 1]
+            }
+            $profiles | Sort-Object | Should -Be @('en', 'fr')
+        }
+    }
+
     Context 'The citation title and DOI reach the render' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue

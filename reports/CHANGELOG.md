@@ -16,8 +16,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Added
 
 - The birth-weight and gestational-age case-mix figures of the Partner and
-  Reference Reports describe their values to a screen reader, not just their
-  construction. Where a figure prints, its description states the patient
+  Reference Reports describe their values to a screen reader in the HTML reports,
+  not just their construction. The PDFs carry no structure tags, so the
+  descriptions do not reach a screen reader there. Where a figure prints, its
+  description states the patient
   count of the dataset it draws, that dataset's quartiles and mean as its own
   axis labels show them, and, wherever its density curve draws, the span that
   curve covers. A joined reference is described by its own sentences beside
@@ -571,11 +573,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Fixed
 
 - Every HTML report that `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` write holds its own
-  figures of birth weight and gestational age, and is a single file. The figures stood in files beside
+  figures of birth weight and gestational age in one file. The figures stood in files beside
   the report, named alike for every report in a folder, so that after a build of several departments, or
   a further build into the same folder, all HTML reports there showed the figures of the last one.
   Reports in languages without a source file of their own shared them with the English report too. PDF
-  and DOCX files always held their own figures.
+  and DOCX files always held their own figures. The single HTML file is not wholly self-contained: its
+  display-math formulas load MathJax from the web when the report is opened.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
