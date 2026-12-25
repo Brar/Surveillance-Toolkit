@@ -2,14 +2,17 @@
 # assigns, in every agreement the family selects and in the states where the
 # sentence stands blank. The counts behind the figures are hand-built as
 # format_dataset_resources leaves them — formatted figures in dR, raw counts
-# in ref_counts — so a disagreement between the two states shows here. A
-# figure the dataset lacks or a share whose denominator left it empty takes
+# in ref_counts — so a disagreement between the two states shows here; the
+# surgery table whose print state the prose derives its reference from is the
+# shared engine fixture. A figure the dataset lacks or a share whose
+# denominator left it empty takes
 # the whole sentence: the public report never prints a sentence with holes,
 # and the helper's own guard is what these last cases pin.
 
 test_that("the surgery opening agrees with the counts it reports", {
   local((function() {
-    leaked <- c("params", "ref_counts", "dR", "sR", "show_section_surgical",
+    leaked <- c("params", "reference_data", "ref_counts", "dR", "sR",
+                "show_section_surgical", "surgery_table_printed",
                 "opening", "surgical_procedures_recorded",
                 "surgery_prose_names_table")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
@@ -21,10 +24,17 @@ test_that("the surgery opening agrees with the counts it reports", {
                     includeSsiRateTable = FALSE)
     setup_definition("Reference-Report", "show_section_surgical")
     expect_true(show_section_surgical)
-    # The reference to the table's own print state: on here, so the sentence
-    # closes with the reference as it did before the string layer held it;
-    # its off state has a case of its own below.
-    surgery_prose_names_table <<- TRUE
+    # The engine's two-measure table stands in the dataset: the print gate
+    # reads its shape, and the prose derives its reference from gate and
+    # switch together, so the sentence closes with the reference. Its off
+    # state has a case of its own below.
+    surgery_table <- surgery_engine_fixtures$reference$mixed_quartiles$
+      surgery_rate_table
+    reference_data <<- list(surgery_rate_table = surgery_table)
+    setup_definition("Reference-Report", "surgery_table_printed")
+    expect_true(surgery_table_printed)
+    setup_definition("Reference-Report", "surgery_prose_names_table")
+    expect_true(surgery_prose_names_table)
     opening <- function() as.character(
       setup_definition("Reference-Report", "surgical_procedures_recorded"))
     # Several departments, several patients: the plural sentence with every
@@ -43,12 +53,20 @@ test_that("the surgery opening agrees with the counts it reports", {
       "(@tbl-surgical-procedure-rates)."))
     # The table leaves and its reference goes with it: the same counts stand
     # in the same sentence, which now closes on its period without a gap.
-    surgery_prose_names_table <<- FALSE
+    reference_data <<- list()
+    setup_definition("Reference-Report", "surgery_table_printed")
+    expect_false(surgery_table_printed)
+    setup_definition("Reference-Report", "surgery_prose_names_table")
+    expect_false(surgery_prose_names_table)
     expect_identical(opening(), paste0(
       "In the period, 3 of the 5 departments in this dataset (60%) recorded ",
       "surgical procedures, and 2 of 40 patients (5%) were operated on at ",
       "least once, with 3.5 operations per patient operated on."))
-    surgery_prose_names_table <<- TRUE
+    reference_data <<- list(surgery_rate_table = surgery_table)
+    setup_definition("Reference-Report", "surgery_table_printed")
+    expect_true(surgery_table_printed)
+    setup_definition("Reference-Report", "surgery_prose_names_table")
+    expect_true(surgery_prose_names_table)
     # One patient operated on: the sentence agrees with the patient count.
     ref_counts <<- list(n_surgical_departments = 3L, n_surgical_patients = 1L,
                         n_patients = 40L)

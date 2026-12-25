@@ -728,9 +728,10 @@ nosocomial_overall_sentence <- if (!show_nosocomial_opening ||
 
 # The surgery section's opening sentence, in the form that agrees with the
 # patient count it reports; the helper holds the selection, and the dataset's
-# formatted figures fill it. The assignment stands empty where no surgical
-# table shows or the introduction texts are off, because the content file
-# still evaluates the expression in it under `.show(FALSE)`'s inclusion, and
+# formatted figures fill it. The assignment stands empty where the
+# section closes with both surgical tables' switches off or the
+# introduction texts are off, because the content file still
+# evaluates the expression in it under `.show(FALSE)`'s inclusion, and
 # the helper answers empty wherever a figure is missing or NA, so the section
 # opens with its table rather than a sentence with holes.
 surgical_procedures_recorded <- if (!show_section_surgical ||
