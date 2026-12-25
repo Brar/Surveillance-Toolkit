@@ -126,47 +126,26 @@ get_string_resources <- function(x) {
   # sentence-case form is derived below rather than translated separately.
   glossary_terms <- names(sR)
 
-  # Layer 1: common (overrides glossary)
+  # Layer 1: common (overrides glossary), with the strings of dates and the
+  # header in a file of their own, which a language can complete by itself
   sR <- modifyList(sR, yaml::read_yaml("../common.yaml", handlers = handlers))
+  sR <- modifyList(sR, yaml::read_yaml("../common-basics.yaml", handlers = handlers))
 
   # Layer 2: report-specific (overrides common)
   sR <- modifyList(sR, yaml::read_yaml("content/_sR.yaml", handlers = handlers))
 
-  # Language/territory overrides (glossary, then common, then report-specific)
-  yaml_path <- paste0("../../glossary.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../../glossary.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("../common.", localeObj$language, ".yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("../common.", localeObj$language, "_", localeObj$territory, ".yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
-  }
-
-  yaml_path <- paste0("content.", localeObj$language, "/_sR.yaml")
-  if(file.exists(yaml_path)) sR <- modifyList(
-    sR,
-    yaml::read_yaml(file = yaml_path, handlers = handlers))
-
-  if (!is.null(localeObj$territory)) {
-    yaml_path <- paste0("content.", localeObj$language, "_", localeObj$territory, "/_sR.yaml")
-    if(file.exists(yaml_path)) sR <- modifyList(
-      sR,
-      yaml::read_yaml(file = yaml_path, handlers = handlers))
+  # Language overrides in the order of the layers, each followed by the
+  # override for the language in its territory
+  tags <- c(localeObj$language,
+            if (!is.null(localeObj$territory))
+              paste0(localeObj$language, "_", localeObj$territory))
+  for (layer in c("../../glossary.%s.yaml", "../common.%s.yaml",
+                  "../common-basics.%s.yaml", "content.%s/_sR.yaml")) {
+    for (yaml_path in sprintf(layer, tags)) {
+      if (file.exists(yaml_path)) sR <- modifyList(
+        sR,
+        yaml::read_yaml(file = yaml_path, handlers = handlers))
+    }
   }
 
   # Derive the sentence-case variant of every glossary term, after the whole cascade so it is built from

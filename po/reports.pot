@@ -835,12 +835,6 @@ msgstr ""
 msgid "United Kingdom"
 msgstr ""
 
-#. type: Hash Value: date_format
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{day} {month} {year}"
-msgstr ""
-
 #. type: Hash Value: day
 #: reports/common.yaml:1
 #, no-wrap
@@ -1123,12 +1117,6 @@ msgstr ""
 msgid "g"
 msgstr ""
 
-#. type: Hash Value: header department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Department"
-msgstr ""
-
 #. type: Hash Value: headerList admissionsExceedRecordsNote
 #: reports/common.yaml:1
 #, no-wrap
@@ -1187,12 +1175,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Country"
-msgstr ""
-
-#. type: Hash Value: headerList created
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Created"
 msgstr ""
 
 #. type: Hash Value: headerList dataUpTo
@@ -1685,78 +1667,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The table gives the share of patients with at least one surgical procedure of the group and the operations per patient operated on, by procedure group."
-msgstr ""
-
-#. type: Hash Value: months april
-#: reports/common.yaml:1
-#, no-wrap
-msgid "April"
-msgstr ""
-
-#. type: Hash Value: months august
-#: reports/common.yaml:1
-#, no-wrap
-msgid "August"
-msgstr ""
-
-#. type: Hash Value: months december
-#: reports/common.yaml:1
-#, no-wrap
-msgid "December"
-msgstr ""
-
-#. type: Hash Value: months february
-#: reports/common.yaml:1
-#, no-wrap
-msgid "February"
-msgstr ""
-
-#. type: Hash Value: months january
-#: reports/common.yaml:1
-#, no-wrap
-msgid "January"
-msgstr ""
-
-#. type: Hash Value: months july
-#: reports/common.yaml:1
-#, no-wrap
-msgid "July"
-msgstr ""
-
-#. type: Hash Value: months june
-#: reports/common.yaml:1
-#, no-wrap
-msgid "June"
-msgstr ""
-
-#. type: Hash Value: months march
-#: reports/common.yaml:1
-#, no-wrap
-msgid "March"
-msgstr ""
-
-#. type: Hash Value: months may
-#: reports/common.yaml:1
-#, no-wrap
-msgid "May"
-msgstr ""
-
-#. type: Hash Value: months november
-#: reports/common.yaml:1
-#, no-wrap
-msgid "November"
-msgstr ""
-
-#. type: Hash Value: months october
-#: reports/common.yaml:1
-#, no-wrap
-msgid "October"
-msgstr ""
-
-#. type: Hash Value: months september
-#: reports/common.yaml:1
-#, no-wrap
-msgid "September"
 msgstr ""
 
 #. type: Hash Value: mrsa_label
@@ -3517,12 +3427,6 @@ msgstr ""
 msgid "{column}: Records a rule that is only a warning flagged, since such a record may be correct as entered; the validation kept each in the dataset, unless another rule removed it."
 msgstr ""
 
-#. type: Hash Value: term_label
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{term}:"
-msgstr ""
-
 #. type: Hash Value: total
 #: reports/common.yaml:1
 #, no-wrap
@@ -3569,6 +3473,102 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Upper middle income"
+msgstr ""
+
+#. type: Hash Value: date_format
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{day} {month} {year}"
+msgstr ""
+
+#. type: Hash Value: header department
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Department"
+msgstr ""
+
+#. type: Hash Value: headerList created
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Created"
+msgstr ""
+
+#. type: Hash Value: months april
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "April"
+msgstr ""
+
+#. type: Hash Value: months august
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "August"
+msgstr ""
+
+#. type: Hash Value: months december
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "December"
+msgstr ""
+
+#. type: Hash Value: months february
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "February"
+msgstr ""
+
+#. type: Hash Value: months january
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "January"
+msgstr ""
+
+#. type: Hash Value: months july
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "July"
+msgstr ""
+
+#. type: Hash Value: months june
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "June"
+msgstr ""
+
+#. type: Hash Value: months march
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "March"
+msgstr ""
+
+#. type: Hash Value: months may
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "May"
+msgstr ""
+
+#. type: Hash Value: months november
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "November"
+msgstr ""
+
+#. type: Hash Value: months october
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "October"
+msgstr ""
+
+#. type: Hash Value: months september
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "September"
+msgstr ""
+
+#. type: Hash Value: term_label
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{term}:"
 msgstr ""
 
 #. type: Hash Value: format pdf author-meta

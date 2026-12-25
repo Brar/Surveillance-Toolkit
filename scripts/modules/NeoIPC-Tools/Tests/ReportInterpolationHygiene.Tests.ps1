@@ -163,6 +163,7 @@ Describe 'Report interpolation hygiene' {
         $sources = @(
             Join-Path $repoRoot 'glossary.yaml'
             Join-Path $reportsDir 'common.yaml'
+            Join-Path $reportsDir 'common-basics.yaml'
             Get-ChildItem -LiteralPath $reportsDir -Recurse -File -Filter '_sR.yaml' |
                 Where-Object { $_.Directory.Name -eq 'content' } |
                 ForEach-Object FullName

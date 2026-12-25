@@ -650,6 +650,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   has their notes now: on a first quartile of 0 that rests on zeros and on an interval of uncertain
   width, and in the Partner Report on a reference figure from sparse data and on a department's own
   share without an interval or from few infants.
+- A report in another language prints its dates in that language as soon as the date's form, the names
+  of the months, and the few other strings of its header that every report shares are translated. They
+  stood in English, even in a report whose own texts were complete, until most of the hundreds of
+  strings that all reports share were translated too.
 - The Partner Report explains the uncertain width of a department's own interval by its infants,
   who are few or contribute very unequally. A row whose estimate rests on few degrees of freedom
   carried the note on the pooled figure instead, which speaks of few departments.

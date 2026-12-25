@@ -323,6 +323,10 @@ Two consequences that are not obvious from the switches:
   definitions holds two untranslated strings; at the shared threshold po4a withholds that file and the
   whole German build fails on a missing include. Withholding a fragment protects nobody — it only decides
   whether the reader gets that paragraph in English or gets no document at all.
+- **The strings of the reports' dates and headers carry `--keep 100`** (`reports/common-basics.yaml`). A date
+  takes its order from one of them and its month from another, so a file that lacks a month prints dates in
+  two languages. They stand apart from `reports/common.yaml`, whose shared threshold would keep a report's
+  dates in English until most of its hundreds of strings are translated, however complete the report's own are.
 
 ### The captions are translated outside this pipeline, and five languages have nobody to translate them
 

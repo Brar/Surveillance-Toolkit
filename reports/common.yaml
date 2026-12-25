@@ -2,7 +2,8 @@
 #
 # Layer 2 in the string resource cascade (after glossary.yaml).
 # Shared domain terms, table headers, footnotes, and labels used by
-# multiple reports. Report-specific strings go in content/_sR.yaml.
+# multiple reports. Report-specific strings go in content/_sR.yaml, and what
+# a date and a report's header need in common-basics.yaml.
 #
 # Translated via po4a (po/reports.po4a.cfg) and Weblate.
 # Do not edit generated files (common.<lang>.yaml) — edit .po files instead.
@@ -74,12 +75,6 @@ countryNames:
   Spain: Spain
   Switzerland: Switzerland
   UnitedKingdom: United Kingdom
-# Translators: the form of a printed date; {day} is the day of the month
-# without a leading zero, {month} the month's name from the months block,
-# {year} the four-digit year. English reads "2 December 2026"; your
-# language sets its own order of the three parts.
-date_format: >-
-  {day} {month} {year}
 day: "day"
 digit_group_separator: " "
 # fig-cap: a mapping keyed by name, never a list. The string cascade merges each layer with modifyList(),
@@ -264,8 +259,6 @@ fig_no_records: "Your filter settings must include at least one patient with thi
 # the tenth: over fewer infants it peaks at each one's own value.
 fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 gramm_abbreviation: "g"
-header:
-  department: Department
 headings:
   antibiotic_utilization: Antibiotic Utilization
   antimicrobial_susceptibility_testing: Antimicrobial Susceptibility Testing
@@ -300,7 +293,6 @@ headerList:
   birthweightFilter: "Birth weight filter"
   countries: Countries
   country: Country
-  created: Created
   dataUpTo: "Data up to"
   reportingPeriod: "Reporting period"
   effectiveAnalysisPeriod: "Effective analysis period"
@@ -792,22 +784,6 @@ contributors:
   # Greek the semicolon reads as a question mark; Greek takes the middle
   # dot (·) here.
   separatorClauses: "; "
-# Translators: the month's name, standing in place of the month number in
-# every printed date; the name enters the date at the position the
-# date_format string gives it.
-months:
-  january: January
-  february: February
-  march: March
-  april: April
-  may: May
-  june: June
-  july: July
-  august: August
-  september: September
-  october: October
-  november: November
-  december: December
 mrsa_label: "Methicillin-resistant Staphylococcus aureus (MRSA)"
 no_data: No data.
 not_available: Not available.
@@ -1728,12 +1704,6 @@ tbl-validation-summary:
   reference_pass_not_run: >-
     The validation rules were not applied to the reference data: they were
     built with the records the rules would remove kept in.
-# Translators:
-# The label of an entry in a report's header or overview list, such as "Created" or "Number of patient
-# records", followed by the value on the next line. `{term}` is replaced by the entry's name. Keep it
-# as written, with the punctuation your language puts after a label: French, for example, writes a
-# no-break space before the colon.
-term_label: "{term}:"
 total: "Total"
 unit_separator: " "
 methods:
