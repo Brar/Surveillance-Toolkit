@@ -9,6 +9,8 @@ configure_logging(report = "partner-certificate")
 # inside it); the chunk therefore needs no `warning: false` of its own (adding
 # it back would drop the condition before the hook can log it).
 source("../common/helpers.R")
+source("../common/load-neoipcr.R")
+load_neoipcr()
 
 locale <- Sys.getenv("LC_ALL")
 localeObj <- parse_locales(locale)[[1]]

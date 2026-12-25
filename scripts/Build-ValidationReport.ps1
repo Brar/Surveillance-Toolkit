@@ -116,6 +116,12 @@ A department without findings renders a report saying so.
 
 .EXAMPLE
     .\Build-ValidationReport.ps1 -Combined -OutputDir ./data -ValidationExceptionFile ../NeoIPC/validation-exceptions_ref.csv -JsonReport
+
+.NOTES
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+read a neoipcr checkout: Quarto starts its R engine without startup flags, so a variable
+set in the user's .Renviron does reach these renders, but the shell is the setting that
+covers every builder alike. Each render names in the build log which neoipcr it loaded.
 #>
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'PerSite')]
 param(
