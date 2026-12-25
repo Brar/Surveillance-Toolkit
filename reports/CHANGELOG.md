@@ -514,6 +514,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - In the PDF, the table of antibiotic use of both reports stands on a landscape page of its own where
   it prints the confidence intervals of its quartiles, and has new column widths on the portrait page
   otherwise. Its intervals and the heads "AWaRe" and "Pooled" printed over the columns beside them.
+- The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
+  them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
 - The methods of both reports say that the overall Reference Report withholds a figure of exposure
   that would tell how many patient-days the stays without its day count have, where these come from
   fewer than 5 departments.

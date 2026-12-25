@@ -375,7 +375,8 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   # benchmark saved without them prints none. The statement reads the
   # benchmark's own rows, named as the stub prints them: its counts are the
   # stored rows' and the labels pair with them by position, so the stored
-  # slot — not the table's arranged frame — names the rows here.
+  # slot — not the table's arranged frame — names the rows here. A label can
+  # hold Markdown ("3^rd^ gen."), so the note is read as the stub is.
   contrib <- contributors_note(benchmark_data, "resistance_test_rate_table",
                                sR, rule = "count",
                                units = sR$contributors$unitsApplicableDetections,
@@ -386,7 +387,7 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
                                  benchmark_data$resistance_test_rate_table$cond)])
   if (length(contrib))
     tbl <- tbl |>
-      gt::tab_source_note(source_note = contrib)
+      gt::tab_source_note(source_note = gt::md(contrib))
 
   # The reference's withheld rows stand noted on their blanked figures, at
   # the pooled column and the quartiles under the reference spanner.

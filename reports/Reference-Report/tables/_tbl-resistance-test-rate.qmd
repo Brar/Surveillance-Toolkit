@@ -309,7 +309,8 @@ gt_tbl <- hide_engine_columns(gt_tbl) |>
 # them for this slot, naming the rows as the stub prints them where they
 # differ in the departments that enter their quartiles. The table arranges
 # its rows by the printed order, so the labels are taken back to the slot's
-# own order, which is the order of the entering counts.
+# own order, which is the order of the entering counts. A label can hold
+# Markdown ("3^rd^ gen."), so the note is read as the stub is.
 rtr_slot_rank <- match(paste0(tbl_data$abr, "_", tbl_data$cond), rtr_levels)
 contrib <- contributors_note(reference_data, "resistance_test_rate_table", sR,
                              rule = "count",
@@ -319,7 +320,7 @@ contrib <- contributors_note(reference_data, "resistance_test_rate_table", sR,
                                                         order(rtr_slot_rank))])
 if (length(contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = contrib)
+    gt::tab_source_note(source_note = gt::md(contrib))
 
 table_unless_withheld(gt_tbl, reference_data, "resistance_test_rate_table", sR)
 ```

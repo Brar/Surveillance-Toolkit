@@ -23,6 +23,18 @@ if (!requireNamespace("neoipcr", quietly = TRUE)) {
   stop("neoipcr is required to render the pooled tables these tests read; the CI step installs the commit named in reports/tests/fixtures/neoipcr-commit")
 }
 
+# A row's name as the statement takes it from the stub: without the dash of a
+# row that belongs to the one above it.
+name_in_text <- function(labels) sub("\\- ", "", labels, fixed = TRUE)
+
+# The notes beneath a table that hold Markdown and are not read as such, so
+# that its marks would print.
+raw_markdown_notes <- function(gt_tbl) {
+  plain <- Filter(function(note) !inherits(note, "from_markdown"),
+                  gt_tbl$`_source_notes`)
+  grep("[\\^*\\\\]", unlist(plain), value = TRUE)
+}
+
 test_that("the contributors' statement words the table's entry and leaves out what it lacks", {
   contrib <- data.frame(
     table = c("usage_density_rate_table", "abr_infection_rate_table",
@@ -789,9 +801,12 @@ test_that("the resistance table names the per-row counts under the printed label
       cS$pooledPatientsQuartilesPerRow, departments = "0", patients = "0",
       inclusion_rule = interpolate_translation(
         cS$inclusionCount, units = "applicable detections"),
-      counts = paste0(labels_printed[match(counts, counts_printed)], " ",
-                      counts, collapse = ", ")))
+      counts = paste0(
+        name_in_text(labels_printed[match(counts, counts_printed)]), " ",
+        counts, collapse = ", ")))
     expect_identical(notes_of(gt_tbl), expected)
+    expect_match(expected, "3^rd^ gen. cephalosporin", fixed = TRUE)
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
   })())
   # The same misnaming test for the Partner Report's four remaining
   # wirings. The wiring reads the counts from the benchmark's stored frame
@@ -878,11 +893,13 @@ test_that("the resistance table names the per-row counts under the printed label
     expect_identical(
       notes_of(gt_tbl),
       per_row_partner(
-        printed_labels[match(paste0(stored$abr, "_", stored$cond), rtr_keys)],
+        name_in_text(printed_labels[
+          match(paste0(stored$abr, "_", stored$cond), rtr_keys)]),
         counts_of(stored), "count", cS$unitsApplicableDetections,
         departments = "1", patients = "1",
         form =
           cS$pooledPatientsQuartilesPerRow_departments_one_patients_one))
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
     bench$infectious_agent_resistance_rate_table <- joined(
       ref$infectious_agent_resistance_rate_table,
       c("node_id", "parent_id", "rank", "group", "abr", "level"))
@@ -967,8 +984,20 @@ test_that("the Partner device and secondary-BSI tables state their benchmark's c
 # A row whose count the wiring could not name enters no clause, and where
 # the printed rows agree the statement gives the rule and the one count
 # they share.
+test_that("the statement leaves out what sets a name back in the stub", {
+  local((function() {
+    install_render_setup("Reference-Report", "none")
+    expect_identical(
+      contributors_row_counts(
+        sR, c("Bacteria", ia_indent_labels("Escherichia coli", 7L),
+              "\\- in case of 3GCR", "Non-fermenting"), 3:6),
+      "Bacteria 3, Escherichia coli 4, in case of 3GCR 5, Non-fermenting 6")
+  })())
+})
+
 test_that("the infectious-agent tables name each row's count when the stored counts differ", {
   last_note <- function(gt_tbl) {
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
     notes <- unlist(gt_tbl$`_source_notes`)
     notes[length(notes)]
   }

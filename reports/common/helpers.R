@@ -2139,7 +2139,10 @@ contributors_inclusion <- function(dataset, table, rule, units,
 #' A row whose entering count is missing stands no name, and a label the
 #' wiring could not resolve stands no name either: no unnamed count enters
 #' the list. A row at zero names its nought, so its blank quartiles print
-#' their reason.
+#' their reason. What only sets a name back in the stub is left out: the dash
+#' of a row that belongs to the one above it, and the en spaces that
+#' `ia_indent_labels()` in infectious-agent-rows.R puts before a tree's deep
+#' rows.
 #' @param sR The string resources, which carry the separator between a
 #'   label and its count and between the list's entries.
 #' @param labels,counts The rows' printed labels and counts, aligned.
@@ -2150,7 +2153,8 @@ contributors_row_counts <- function(sR, labels, counts) {
   # pads a vector to the width of its widest element and would write
   # "INV  0" beside a two-digit row.
   counts_txt <- vapply(counts[keep], format_integer, character(1L))
-  paste(paste0(labels[keep], sR$contributors$joinLabelCount, counts_txt),
+  names_txt <- sub("^(\u2002+|\\\\- )", "", labels[keep])
+  paste(paste0(names_txt, sR$contributors$joinLabelCount, counts_txt),
         collapse = sR$contributors$separatorList)
 }
 
