@@ -77,6 +77,16 @@ noted_tables <- list(
        keys = c(node_id = "gram_reaction|negative"),
        columns = c(rates, "Primary sepsis/BSI", "Pneumonia",
                    "Necrotizing enterocolitis", "SSI")),
+  list(label = "tbl-abr-infection-rate", slot = "abr_infection_rate_table",
+       keys = c(abr = "mrsa", node_id = "gram_reaction|positive"),
+       columns = rates),
+  list(label = "tbl-organism-resistance-rate",
+       slot = "infectious_agent_resistance_rate_table",
+       keys = c(abr = "mrsa", node_id = "gram_reaction|positive"),
+       columns = c(rates, "Tested")),
+  list(label = "tbl-resistance-test-rate",
+       slot = "resistance_test_rate_table",
+       keys = c(cond = "if_3gcr", abr = "car"), columns = rates),
   list(label = "tbl-patients-exposed", slot = "patients_exposed_table",
        keys = c(factor = "ab", measure = "patients_exposed"),
        columns = c("count_exp", "pooled_exp", "q1_exp", "q2_exp", "q3_exp")),
@@ -95,8 +105,12 @@ reference_table <- function(case, marks, ci = "all") {
 # The number of the printed row that a case names.
 printed_row <- function(case) {
   stored <- withheld_base()$ref[[case$slot]]
-  key <- names(case$keys)[[1]]
-  which(unique(as.character(stored[[key]])) == case$keys[[1]])
+  if (case$slot == "patients_exposed_table") {
+    return(which(unique(as.character(stored$factor)) == case$keys[["factor"]]))
+  }
+  which(Reduce(`&`, lapply(names(case$keys), function(key) {
+    as.character(stored[[key]]) %in% case$keys[[key]]
+  })))
 }
 
 notes_of <- function(tbl) {
@@ -206,6 +220,13 @@ test_that("a table of which every row is withheld gives way to a sentence", {
     expect_output(
       expect_null(reference_table(case, list(list(table = case$slot)))),
       table_note, fixed = TRUE)
+    # And the texts that speak of the table can tell.
+    expect_true(table_prints_figures(TRUE, withheld_base()$ref, case$slot),
+                info = case$slot)
+    expect_false(table_prints_figures(
+      TRUE, withheld_marked_reference(withheld_base(),
+                                      list(list(table = case$slot))),
+      case$slot), info = case$slot)
   }
   # Marks over each row, which is how a class withholds its exposures.
   usage <- withheld_base()$ref$usage_density_rate_table

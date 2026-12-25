@@ -323,14 +323,14 @@ exit 0
             # named below resolves nowhere, so a stand-in that fails can reach no instance.
             $tree = Join-Path $TestDrive 'tree'
             $moduleCopy = Join-Path $tree 'scripts/modules/NeoIPC-Tools'
-            $reportCopy = Join-Path $tree 'reports/Partner-Report'
-            $null = New-Item -ItemType Directory -Path $moduleCopy, $reportCopy
+            $script:ReportCopy = Join-Path $tree 'reports/Partner-Report'
+            $null = New-Item -ItemType Directory -Path $moduleCopy, $ReportCopy
             $module = Join-Path $ScriptsDir 'modules/NeoIPC-Tools'
             Get-ChildItem -LiteralPath $module | Where-Object Name -NE 'Tests' |
                 Copy-Item -Destination $moduleCopy -Recurse
             Add-Content -LiteralPath (Join-Path $moduleCopy 'Public/OrgUnits.ps1') -Value "`nfunction Get-NeoIPCDepartments { 'NEO_TEST_A' }"
             Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Partner-Report') -File |
-                Copy-Item -Destination $reportCopy
+                Copy-Item -Destination $ReportCopy
             $script:BuilderCopy = Join-Path $tree 'scripts/Build-PartnerReport.ps1'
             Copy-Item -LiteralPath $BuilderPath -Destination $BuilderCopy
             $script:OnlineStubs = Join-Path $TestDrive 'stubs-online'
@@ -366,9 +366,14 @@ exit 0
                 $rArgs | Should -Contain $file.Key
                 [System.IO.Path]::GetFullPath($rArgs[$rArgs.IndexOf($file.Key) + 1]) | Should -Be $file.Value
             }
+            # The render reads the files from the report's directory.
             $params = & $QuartoParams $QuartoLog
-            @($params | Where-Object { $_ -like 'referenceDataFile:*class-reference.json''' }) | Should -HaveCount 1
-            @($params | Where-Object { $_ -like 'overallReferenceDataFile:*overall-reference.json''' }) | Should -HaveCount 1
+            foreach ($file in @{ referenceDataFile = $ClassReference; overallReferenceDataFile = $OverallReference }.GetEnumerator()) {
+                $value = @($params | Where-Object { $_ -like "$($file.Key):*" })
+                $value | Should -HaveCount 1
+                $path = $value[0].Substring($file.Key.Length + 1).Trim("'")
+                [System.IO.Path]::GetFullPath($path, $ReportCopy) | Should -Be $file.Value
+            }
         }
 
         It 'is refused <What>' -ForEach @(

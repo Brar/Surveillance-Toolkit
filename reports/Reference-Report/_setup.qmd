@@ -354,7 +354,7 @@ surgery_table_printed <- local({
 # such read, as it stands inside the switch's `.show()` already.
 surgery_prose_names_table <- surgery_table_printed &&
   table_prints_figures(params$includeSurgicalProcedureRateTable,
-                       reference_data, "surgery_rate_table", "pro_cat")
+                       reference_data, "surgery_rate_table")
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the table's shape: the days-of-therapy shape counts days of therapy per
@@ -598,13 +598,13 @@ refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
 # each where the report prints figures in it.
 incidence_table_prints <- table_prints_figures(
   params$includeIncidenceDensityTable, reference_data,
-  "incidence_density_rate_table", "inf")
+  "incidence_density_rate_table")
 device_table_prints <- table_prints_figures(
   params$includeDeviceAssociatedIncidenceDensityTable, reference_data,
-  "dev_ass_incidence_density_rate_table", "dev")
+  "dev_ass_incidence_density_rate_table")
 risk_table_prints <- table_prints_figures(
   params$includeRiskDensityRateTable, reference_data,
-  "usage_density_rate_table", "factor")
+  "usage_density_rate_table")
 
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The
@@ -616,9 +616,10 @@ introduction_contents <- if (show_section_infectious || show_section_diagnostics
 rates_denominators <- local({
   detection_printed <- table_prints_figures(
     params$includeInfectiousAgentDetectionRateTable, reference_data,
-    "infectious_agent_detection_rate_per_inf_type_table", "inf")
-  resistance_printed <- params$includeResistantPathogenInfectionRateTable &&
-    NROW(reference_data$abr_infection_rate_table) > 0L
+    "infectious_agent_detection_rate_per_inf_type_table")
+  resistance_printed <- table_prints_figures(
+    params$includeResistantPathogenInfectionRateTable, reference_data,
+    "abr_infection_rate_table")
   paste(c(
     if (incidence_table_prints && device_table_prints) {
       sR$rates_denominators_incidence_and_devices

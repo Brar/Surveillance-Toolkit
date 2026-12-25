@@ -248,6 +248,16 @@ withheld_slot_key_columns <- list(
   table_contributors = c("table", "abr", "row")
 )
 
+# The values that name the rows of a dataset's table to the readings below, by
+# the engine's key columns, as far as the table carries them: a table from
+# before the classification engine has no node id, and no mark either.
+withheld_key_values <- function(table_data, table) {
+  lapply(
+    table_data[intersect(withheld_slot_key_columns[[table]],
+                         names(table_data))],
+    as.character)
+}
+
 # Which printed rows of one table the index withholds the reference quartiles
 # of: the answer is TRUE where it covers the row's `q1` or its `q3` — either
 # one blanked leaves no interquartile range to classify against — read through
@@ -373,8 +383,9 @@ withheld_figure <- function(dataset, figure) {
 #      so that the sentence does not tell whether a row had stood there.
 #   2. It left the rows standing blanked, which the marks over them say.
 #      `key_values` names the rows that the report prints of the table, as in
-#      `withheld_reference_measure()`; without it, no row is asked about.
-withheld_table_whole <- function(dataset, table, key_values = list()) {
+#      `withheld_reference_measure()`; without it, every row is asked about.
+withheld_table_whole <- function(
+    dataset, table, key_values = withheld_key_values(dataset[[table]], table)) {
   held <- dataset[[table]]
   if (!is.data.frame(held)) {
     return(FALSE)
@@ -389,12 +400,10 @@ withheld_table_whole <- function(dataset, table, key_values = list()) {
 
 # Whether a report prints figures in a table, which a text that speaks of the
 # table asks first: the report shows the table, and the dataset has rows for it
-# and does not withhold all of them. `key` names the column that tells the
-# table's rows apart.
-table_prints_figures <- function(shown, dataset, table, key) {
-  rows <- dataset[[table]]
-  isTRUE(shown) && NROW(rows) > 0L &&
-    !withheld_table_whole(dataset, table, as.list(rows[key]))
+# and does not withhold all of them.
+table_prints_figures <- function(shown, dataset, table) {
+  isTRUE(shown) && NROW(dataset[[table]]) > 0L &&
+    !withheld_table_whole(dataset, table)
 }
 
 # The notes of a table of the Reference Report on what its dataset withholds,
@@ -466,8 +475,9 @@ withheld_rate_columns <- function(
 # in its place the sentence that the report withholds it, since dashes alone,
 # or no rows at all, read as if nothing had been recorded. The caption stays,
 # so that a text may refer to the table all the same.
-table_unless_withheld <- function(gt_tbl, dataset, table, sR,
-                                  key_values = list()) {
+table_unless_withheld <- function(
+    gt_tbl, dataset, table, sR,
+    key_values = withheld_key_values(dataset[[table]], table)) {
   if (!withheld_table_whole(dataset, table, key_values)) {
     return(gt_tbl)
   }

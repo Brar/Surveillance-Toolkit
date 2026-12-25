@@ -92,12 +92,13 @@ sparse_threshold_from <- function(dataset) {
 # item 4). The reference of a birth-weight class or a gestational-age range
 # stores none, since beside those over all patients they would tell of the
 # patients outside it. So `overall_reference_data` takes the overall reference
-# beside it, which lends its design effects alone: the department is compared
-# with `reference_data`.
+# of the same edition beside it, which lends its design effects alone: the
+# department is compared with `reference_data`. A reference that holds effects
+# itself gives its own, whatever stands beside it.
 #
-# Without it, a reference that holds no such effects leaves the department's
-# figures the effect of its own data. The engine refuses each of the two under
-# its own class:
+# Without the overall one, a reference that holds no such effects leaves the
+# department's figures the effect of its own data. The engine refuses each of
+# the two under its own class:
 #   1. The reference of a class or range (`neoipcr_ref_not_whole_range`).
 #   2. A dataset calculated before the reference stored the table of the
 #      surgical site infection rate (`neoipcr_table_not_in_dataset`).
@@ -135,13 +136,33 @@ calculate_partner_department_data <- function(imported_data,
           threshold, overall_threshold),
         class = "neoipc_overall_reference_threshold")
     }
-    return(calculate(overall_reference_data))
+    period <- reference_period(reference_data)
+    overall_period <- reference_period(overall_reference_data)
+    if (!identical(overall_period, period)) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references are of different periods, %s for the one ",
+          "compared with and %s for the overall one, so they are not of one ",
+          "edition."),
+          period, overall_period),
+        class = "neoipc_overall_reference_period")
+    }
   }
-  without_effects <- function(cnd) calculate(NULL)
+  # Without an overall reference, this calculates without any.
+  with_overall <- function(cnd) calculate(overall_reference_data)
   tryCatch(
     calculate(reference_data),
-    neoipcr_ref_not_whole_range = without_effects,
-    neoipcr_table_not_in_dataset = without_effects)
+    neoipcr_ref_not_whole_range = with_overall,
+    neoipcr_table_not_in_dataset = with_overall)
+}
+
+# The period a reference was asked for, by the end of the infants' surveillance,
+# as "2024-01-01 to 2024-12-31"; a side without a limit reads as "open".
+reference_period <- function(dataset) {
+  options <- dataset$metadata$dataset_options
+  limits <- lapply(c("surveillance_end_from", "surveillance_end_to"),
+                   function(name) options[[name]] %||% "open")
+  paste(vapply(limits, format, character(1)), collapse = " to ")
 }
 
 # What whoever builds a Partner Report should know where the figures of its

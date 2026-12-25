@@ -20,8 +20,7 @@ cat(antibiotic_methods, "", sep = "\n")
 
 tbl_data <- reference_data |>
   neoipcr::get_antibiotic_utilization_table()
-abx_row_keys <- list(row_id = as.character(tbl_data$row_id),
-                     atc5_group = as.character(tbl_data$atc5_group))
+abx_row_keys <- withheld_key_values(tbl_data, "antibiotic_utilization_table")
 abx_withheld <- withheld_table_whole(
   reference_data, "antibiotic_utilization_table", abx_row_keys)
 # A count is missing only where the dataset withholds it.

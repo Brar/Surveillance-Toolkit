@@ -360,9 +360,19 @@ test_that("the Reference introduction states the denominators the data's tables 
                  "per infections in which an infectious agent was detected")
     expect_match(collapse_ws(mixed_out),
                  "the positive share: the share of the tested infections")
+    # A table that the dataset withholds whole prints no rate.
+    slots <- names(reference_data)
+    for (slot in slots) {
+      reference_data[[slot]] <<- data.frame(
+        inf = "bsi", abr = "mrsa", group = "Total")
+      reference_data$withheld <<- withheld_mark_cells(
+        reference_data$withheld, slot)
+    }
+    surgery_prose_names_table <<- FALSE
+    expect_match(collapse_ws(introduction(TRUE, TRUE)),
+                 "depending on the metric. +Where a formula")
     # A table that the dataset leaves out has neither definition.
     reference_data <<- list()
-    surgery_prose_names_table <<- FALSE
     absent_out <- introduction(FALSE, FALSE)
     expect_no_match(collapse_ws(absent_out),
                     "detection rates|resistant infectious agents|[Ss]urgical")

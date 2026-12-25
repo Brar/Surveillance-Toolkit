@@ -1071,6 +1071,25 @@ test_that("the statement leaves out what sets a name back in the stub", {
   })())
 })
 
+# A row that the department alone has takes no count from the reference.
+test_that("a row without a count leaves the others under their own category", {
+  local((function() {
+    install_render_setup("Partner-Report", "none")
+    expect_identical(
+      contributors_row_counts(
+        sR, labels = c("Total", "Gram-negative", "Total", "Gram-positive"),
+        counts = c(NA, 20L, 18L, 15L),
+        groups = c("CARBR", "CARBR", "MRSA", "MRSA")),
+      "CARBR: Gram-negative 20; MRSA: Total 18, Gram-positive 15")
+    # Nor does a category stand without any row.
+    expect_identical(
+      contributors_row_counts(
+        sR, labels = c("Total", "Total"), counts = c(NA, 18L),
+        groups = c("CARBR", "MRSA")),
+      "MRSA: Total 18")
+  })())
+})
+
 test_that("the infectious-agent tables name each row's count when the stored counts differ", {
   last_note <- function(gt_tbl) {
     expect_identical(raw_markdown_notes(gt_tbl), character(0))

@@ -153,6 +153,16 @@ test_that("a table removed whole is withheld in every joined row", {
     c(TRUE, TRUE))
   expect_identical(withheld_reference_quartile_rows(index, slot, joined),
                    c(TRUE, TRUE))
+  # A removal under the keys of one row takes no table, even where the
+  # department's rows have no counterpart in the reference.
+  one_row <- removal_index(slot, c(cond = "routine", abr = "3gcr"))
+  expect_identical(
+    withheld_reference_rows(one_row, slot,
+                            list(cond = joined$cond, abr = joined$abr),
+                            joined = joined),
+    c(FALSE, FALSE))
+  expect_identical(withheld_reference_quartile_rows(one_row, slot, joined),
+                   c(FALSE, FALSE))
   # A caller without the joined table in hand cannot tell the rows apart and
   # takes the engine's own answer, which covers them all.
   expect_identical(
