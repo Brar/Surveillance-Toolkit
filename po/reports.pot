@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-25 15:40+0100\n"
+"POT-Creation-Date: 2026-12-25 21:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -5009,7 +5009,7 @@ msgstr ""
 #: reports/Partner-Report/content/_introduction.Rmd:3
 #: reports/Partner-Report/content/_introduction_no_reference.Rmd:3
 #, markdown-text, no-wrap
-msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; each table's formula footnote specifies the exact denominator used.\n"
+msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5671,7 +5671,13 @@ msgstr ""
 #. type: Hash Value: infectious_agent_counts_withheld
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "no figures are given, because this report withholds the counts of infectious agents, so that no department's figures can be worked out from them"
+msgid "This report withholds the counts of infectious agents, so that no department's figures can be worked out from them."
+msgstr ""
+
+#. type: Hash Value: infectious_opening_overall
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In total, {counts}"
 msgstr ""
 
 #. type: Hash Value: introduction_contents
@@ -5758,6 +5764,24 @@ msgstr ""
 msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent."
 msgstr ""
 
+#. type: Hash Value: rates_denominators_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Device-associated incidence density rates are expressed per device-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence_and_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days, device-associated ones per device-days."
+msgstr ""
+
 #. type: Hash Value: rates_denominators_resistance
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5768,6 +5792,12 @@ msgstr ""
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_risk
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Risk and protective factor rates are expressed per patient-days."
 msgstr ""
 
 #. type: Hash Value: rates_denominators_surgery
@@ -5851,7 +5881,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:5
 #, markdown-text, no-wrap
-msgid "Rates in this report use different denominators depending on the metric. Incidence density rates and risk and protective factor rates are expressed per patient-days. `r rates_denominators` Each table's formula footnote specifies the exact denominator used.\n"
+msgid "Rates in this report use different denominators depending on the metric. `r rates_denominators` Where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5901,7 +5931,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:5
 #, markdown-text, no-wrap
-msgid "In total, `r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
+msgid "`r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""
 
 #. type: Plain text

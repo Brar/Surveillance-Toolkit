@@ -529,7 +529,8 @@ test_that("the Reference opening renders its counts and clauses on both shapes",
       out, "confirmed infections, in the primary infection or a secondary ",
       fixed = TRUE)
     expect_match(
-      out, "bloodstream infection following it.", fixed = TRUE)
+      out, "bloodstream infection following it. Of the 100 bloodstream ",
+      fixed = TRUE)
     # The opening passes the clauses through unchanged, closing table
     # reference included; the setup's own wiring of that tail is pinned
     # textually by the ReworkInfectionReads gate.
