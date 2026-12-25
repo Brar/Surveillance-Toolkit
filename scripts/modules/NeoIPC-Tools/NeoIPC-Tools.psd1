@@ -46,7 +46,8 @@
         # DataElements
         'Get-NeoIPCDataElementCodes'
         # QuartoHelpers
-        'Get-NeoIPCRenderLogLevel'
+        'Get-NeoIPCRenderLogLevel',
+        'Test-NeoIPCRenderAnnouncement'
         'Test-NeoIPCRenderWarningHead'
         'Resolve-NeoIPCReportHostname'
         'Invoke-WithNeoIPCAuth'
