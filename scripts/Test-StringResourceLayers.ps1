@@ -6,9 +6,9 @@
     Detects duplicate string values across YAML string resource layers.
 
 .DESCRIPTION
-    Scans glossary.yaml, reports/common.yaml, and each report's content/_sR.yaml
-    for string values that appear in more than one layer, across different reports,
-    or at multiple key paths within the same file.
+    Scans glossary.yaml, reports/common.yaml, reports/common-basics.yaml, and each
+    report's content/_sR.yaml for string values that appear in more than one layer,
+    across different reports, or at multiple key paths within the same file.
 
     In detection mode (default), prints duplicate groups with R code references
     and exits with non-zero status if violations are found.
@@ -48,6 +48,7 @@ if (-not (Test-Path (Join-Path $repoRoot 'glossary.yaml'))) {
 
 $glossaryPath = Join-Path $repoRoot 'glossary.yaml'
 $commonPath   = Join-Path $repoRoot 'reports' 'common.yaml'
+$basicsPath   = Join-Path $repoRoot 'reports' 'common-basics.yaml'
 $reportsDir   = Join-Path $repoRoot 'reports'
 
 if (-not $AllowlistPath) {
@@ -132,7 +133,7 @@ function Get-FlattenedStrings {
 function Get-YamlEntries {
     param(
         [string]$FilePath,
-        [string]$Layer,       # 'glossary', 'common', or 'report'
+        [string]$Layer,       # 'glossary', 'common', 'common-basics', or 'report'
         [string]$ReportName   # only for report layer
     )
 
@@ -817,8 +818,10 @@ $allEntries = @()
 # Glossary
 $allEntries += Get-YamlEntries -FilePath $glossaryPath -Layer 'glossary' -ReportName ''
 
-# Common
+# Common, and beside it the strings of dates and headers: a layer name of its own, so that a value
+# standing in both files is found
 $allEntries += Get-YamlEntries -FilePath $commonPath -Layer 'common' -ReportName ''
+$allEntries += Get-YamlEntries -FilePath $basicsPath -Layer 'common-basics' -ReportName ''
 
 # Report-specific
 $reportDirs = Get-ChildItem -Path $reportsDir -Directory |
@@ -904,10 +907,10 @@ foreach ($entry in $allEntries) {
 # -------------------------------------------------
 $missingKeys = @()
 
-# Build per-report key sets (union of glossary + common + report-specific)
+# Build per-report key sets (union of the shared layers + report-specific)
 $sharedKeyPaths = @{}
 foreach ($entry in $allEntries) {
-    if ($entry.Layer -eq 'glossary' -or $entry.Layer -eq 'common') {
+    if ($entry.Layer -ne 'report') {
         $sharedKeyPaths[$entry.KeyPath] = $true
     }
 }
@@ -1579,7 +1582,7 @@ if ($missingKeys.Count -gt 0) {
         }
 
         # Show which layers were checked
-        Write-Host "    Not found in: glossary.yaml, common.yaml, $($mk.Report)/_sR.yaml" -ForegroundColor DarkYellow
+        Write-Host "    Not found in: glossary.yaml, common.yaml, common-basics.yaml, $($mk.Report)/_sR.yaml" -ForegroundColor DarkYellow
 
         # Show cross-report suggestions
         if ($mk.FoundInOtherReports.Count -gt 0) {

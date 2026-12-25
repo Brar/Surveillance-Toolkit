@@ -545,6 +545,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- A report in another language prints its dates in that language as soon as the date's form, the names
+  of the months, and the few other strings of its header that every report shares are translated. They
+  stood in English, even in a report whose own texts were complete, until most of the hundreds of
+  strings that all reports share were translated too.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
