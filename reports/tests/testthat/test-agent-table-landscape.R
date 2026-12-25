@@ -73,17 +73,16 @@ test_that("the same table keeps the portrait widths where there is no landscape 
 
 test_that("the sentence in place of a withheld table takes no landscape page", {
   slot <- "infectious_agent_detection_rate_per_agent_table"
-  landscape <- "\\begin{landscape}"
+  sentence <- "This report withholds this table"
   knitted <- function(dataset) {
     report <- knit_reference_report(dataset, preset = "full", to = "latex")
     expect_null(report$message)
     report
   }
-  # The table is the report's only one on such a page.
   dataset <- withheld_marked_reference(withheld_base(), list())
-  standing <- knitted(dataset)
-  expect_true("tbl-agent-per-infection-rate" %in% knitted_tables(standing))
-  expect_match(standing$text, landscape, fixed = TRUE)
+  expect_match(landscape_pages(knitted(dataset)),
+               "[table tbl-agent-per-infection-rate:", fixed = TRUE,
+               all = FALSE)
   # A dataset withholds the whole table by leaving its rows blank or by
   # taking them out.
   emptied <- dataset
@@ -94,9 +93,8 @@ test_that("the sentence in place of a withheld table takes no landscape page", {
                                        list(list(table = slot)))
   for (withheld in lapply(list(emptied, blanked), knitted)) {
     expect_false("tbl-agent-per-infection-rate" %in% knitted_tables(withheld))
-    expect_match(withheld$text, "This report withholds this table",
-                 fixed = TRUE)
-    expect_no_match(withheld$text, landscape, fixed = TRUE)
+    expect_match(withheld$text, sentence, fixed = TRUE)
+    expect_false(any(grepl(sentence, landscape_pages(withheld), fixed = TRUE)))
   }
 })
 

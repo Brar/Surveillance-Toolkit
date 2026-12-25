@@ -31,14 +31,36 @@ cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
+# Conditionally render table only if department data exists
+abx_prints <- !is.null(benchmark_data$antibiotic_utilization_table) &&
+  sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0
+
+# The layout stands in this chunk because the option deciding the landscape page
+# reads it, and knitr evaluates a `!expr` chunk option before the chunk's own
+# code. Its reference columns are those of `has_reference` below.
+abx_layout <- local({
+  table <- benchmark_data$antibiotic_utilization_table
+  abx_pdf_layout(
+    table, prints = abx_prints, own = TRUE,
+    reference = "pooled_ref" %in% names(table) &&
+      !not_comparable_here("antibiotic_utilization_table",
+                           not_comparable_tables),
+    intervals = c(
+      own = include_rate_ci && abx_has_interval(table, "ci_lower_own"),
+      pooled = include_pooled_ci && abx_has_interval(table, "ci_lower_ref"),
+      quartile = include_quartile_ci &&
+        abx_has_interval(table, "q1_ci_lower_ref")))
+})
+```
+
+```{r}
 #| output: asis
 #| label: tbl-antibiotic-utilization
 #| tbl-cap: !expr 'sR$`tbl-antibiotic-utilization`$`tbl-cap`'
 #| tbl-cap-location: top
+#| landscape: !expr 'isTRUE(abx_layout$landscape)'
 
-# Conditionally render table only if department data exists
-if (!is.null(benchmark_data$antibiotic_utilization_table) &&
-    sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0) {
+if (abx_prints) {
 
   # The reference block stands wherever the join ran and was not refused.
   # A department earlier than the network is not comparable with it:
@@ -283,26 +305,30 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
       min_sep_threshold = 2) |>
     gt::fmt_markdown(columns = "aware")
 
-  # Set the column widths. The AWaRe column holds only a narrow badge/letter,
-  # so 3% suits the PDF; the "AWaRe" header needs more room in HTML or it
-  # clips, so widen it there — taken from the stub, keeping the row total
-  # unchanged. PDF layout is untouched.
+  # The AWaRe column holds only a narrow badge or letter, taken from the stub, so
+  # that the row's total stays unchanged; its head needs more room in HTML or it
+  # clips. The two sets of the PDF have widths of their own.
   aware_w <- if (knitr::is_html_output()) 5 else 3
-  w_n <- cw$n * half
-  w_val <- (cw$rate %||% cw$pooled %||% 0) * half
-  w_pooled <- (cw$pooled %||% 0) * half
-  w_q <- (cw$q %||% 0) * half
+  layout <- if (is.null(abx_layout)) {
+    set <- list(count = cw$n * half, own = cw$rate * half,
+                pooled = cw$pooled * half, quartile = cw$q * half)
+    list(font_size = cw$font_size, stub = cw$stub - aware_w, aware = aware_w,
+         rate = set, share = set)
+  } else {
+    abx_layout
+  }
   gt_tbl <- gt_tbl |>
+    gt::tab_options(table.font.size = layout$font_size) |>
     gt::cols_label(aware = sR$aware) |>
     cols_width(
-      stub() ~ pct(cw$stub - aware_w),
-      "aware" ~ pct(aware_w),
-      sR$table_headers$count ~ pct(w_n),
-      sR$table_headers$rate ~ pct(w_val),
-      tidyselect::any_of(sR$table_headers$pooled) ~ pct(w_pooled),
-      tidyselect::any_of(sR$table_headers$q1) ~ pct(w_q),
-      tidyselect::any_of(sR$table_headers$q2) ~ pct(w_q),
-      tidyselect::any_of(sR$table_headers$q3) ~ pct(w_q))
+      stub() ~ pct(layout$stub),
+      "aware" ~ pct(layout$aware),
+      sR$table_headers$count ~ pct(layout$rate$count),
+      sR$table_headers$rate ~ pct(layout$rate$own),
+      tidyselect::any_of(sR$table_headers$pooled) ~ pct(layout$rate$pooled),
+      tidyselect::any_of(sR$table_headers$q1) ~ pct(layout$rate$quartile),
+      tidyselect::any_of(sR$table_headers$q2) ~ pct(layout$rate$quartile),
+      tidyselect::any_of(sR$table_headers$q3) ~ pct(layout$rate$quartile))
   if (new_shape) {
     # The share set's leaf headers are the report's common column words,
     # identical to the rate set's; the measure spanner above each set is what
@@ -322,12 +348,12 @@ if (!is.null(benchmark_data$antibiotic_utilization_table) &&
         tidyselect::any_of("share_q2") ~ sR$table_headers$q2,
         tidyselect::any_of("share_q3") ~ sR$table_headers$q3) |>
       cols_width(
-        "share_count" ~ pct(w_n),
-        "share_rate" ~ pct(w_val),
-        tidyselect::any_of("share_pooled") ~ pct(w_pooled),
-        tidyselect::any_of("share_q1") ~ pct(w_q),
-        tidyselect::any_of("share_q2") ~ pct(w_q),
-        tidyselect::any_of("share_q3") ~ pct(w_q))
+        "share_count" ~ pct(layout$share$count),
+        "share_rate" ~ pct(layout$share$own),
+        tidyselect::any_of("share_pooled") ~ pct(layout$share$pooled),
+        tidyselect::any_of("share_q1") ~ pct(layout$share$quartile),
+        tidyselect::any_of("share_q2") ~ pct(layout$share$quartile),
+        tidyselect::any_of("share_q3") ~ pct(layout$share$quartile))
   }
 
   # Bold ATC5 rows, indent substance rows

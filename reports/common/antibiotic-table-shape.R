@@ -100,6 +100,49 @@ abx_rate_scale <- function(table_data) {
   if (abx_new_shape(table_data)) 1000L else 100L
 }
 
+# The columns of the days-of-therapy table in the PDF, where its two sets, the
+# days of therapy and the share of patients, stand side by side: their widths,
+# the type, and whether the table needs a landscape page. NULL leaves the table
+# to the report's usual widths: in HTML, where the browser sizes the columns by
+# what they hold, for the earlier shape with its single set, and where `prints`
+# is FALSE because a sentence takes the table's place.
+#
+# `own` and `reference` say whose columns the table prints, `intervals` which of
+# its figures (`own`, `pooled`, `quartile`) print a confidence interval. In
+# per cent of a portrait page's text, a column holds its head with a mark, or
+# its interval on a line of its own, with days of therapy below 1,000. The names
+# of the substances take the rest up to 26. Where fewer than 18 are left for
+# them, the table takes a landscape page, whose text is half as wide again,
+# through the chunk option that `ia_landscape_wrap()` in infectious-agent-rows.R
+# reads.
+abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
+  if (!knitr::is_latex_output() || !prints || !abx_new_shape(table_data)) {
+    return(NULL)
+  }
+  figures <- c("own", "pooled", "quartile")
+  set <- function(count, bare, with_interval) {
+    c(count = count, ifelse(intervals[figures], with_interval, bare))
+  }
+  aware <- 7
+  rate <- set(5, c(6.3, 7.2, 4.7), c(11.8, 11.6, 11.6))
+  share <- set(4.5, c(6, 6.6, 4.5), c(9.5, 9.2, 9.2))
+  columns <- aware + sum((rate + share) * c(1, own, reference, 3 * reference))
+  landscape <- 100 - columns < 18
+  page <- if (landscape) 150 else 100
+  stub <- min(page - columns, 26)
+  scale <- ia_landscape_scale(page)
+  column_scale <- scale * (page - stub) / columns
+  list(landscape = landscape, font_size = 10L, stub = stub * scale,
+       aware = aware * column_scale, rate = as.list(rate * column_scale),
+       share = as.list(share * column_scale))
+}
+
+# Whether any row of the table carries the interval whose lower limit stands in
+# `column`.
+abx_has_interval <- function(table_data, column) {
+  any(!is.na(table_data[[column]]))
+}
+
 # The AWaRe badge letters, in column order, with their codes as names.
 abx_aware_badges <- c(
   WHO_AWARE_ACCESS = "A",

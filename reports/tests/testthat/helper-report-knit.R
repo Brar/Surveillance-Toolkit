@@ -95,6 +95,13 @@ knitted_tables <- function(knitted) {
   regmatches(knitted$text, hits)[[1]]
 }
 
+# What stands on each landscape page of a report knitted for the PDF.
+landscape_pages <- function(knitted) {
+  parts <- strsplit(knitted$text, "\\begin{landscape}", fixed = TRUE)[[1]][-1]
+  vapply(strsplit(parts, "\\end{landscape}", fixed = TRUE), `[[`,
+         character(1), 1L)
+}
+
 # The tables that the dataset of a birth-weight class or a gestational-age
 # range stores as NULL, since the report of a class or range does not print
 # them (neoipcr's API-DESIGN.md, §13.11.2).
