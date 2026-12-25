@@ -610,6 +610,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Access share had none or one that spoke of events. The Partner Report also says of a
   department's own rate of surgical site infections, and of its own shares of the infectious agents by
   type of infection, when it has no interval, its data are sparse, or few infants carry it.
+- Both reports say beneath the table of infections with resistant infectious agents which departments a
+  row leaves out: those that found infectious agents of the row to which its resistance category applies,
+  but tested none of them for this resistance. The note there gives the departments of the whole table.
 - Both reports state beneath the table of surgical site infections how many departments and patients
   contributed to the reference's rates, as they do beneath every other table.
 - Where the note beneath a table gives each row's number of departments, both reports name the rows so

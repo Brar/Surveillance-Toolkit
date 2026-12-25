@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-25 21:45+0100\n"
+"POT-Creation-Date: 2026-12-26 00:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -313,54 +313,6 @@ msgstr ""
 msgid "for each row, the departments with {inclusion_rule}: {counts}"
 msgstr ""
 
-#. type: Hash Value: contributors clauseRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} departments, those with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles_quartile_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} department with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patient"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patient"
-msgstr ""
-
 #. type: Hash Value: contributors clauseShared
 #: reports/common.yaml:1
 #, no-wrap
@@ -431,24 +383,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "the operations per patient operated on"
-msgstr ""
-
-#. type: Hash Value: contributors perRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowMeasures
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles: {clauses}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles, per row: {quartile_rows}."
 msgstr ""
 
 #. type: Hash Value: contributors pooledOnly
@@ -2045,6 +1979,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The Total row counts infections in which at least one resistant infectious agent of this resistance category was detected. Because a single infection may involve resistant infectious agents from more than one infectious-agent group, the infectious-agent-level subtotals may sum to more than the Total."
+msgstr ""
+
+#. type: Hash Value: tbl-abr-infection-rate untested_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A row leaves out the departments that found infectious agents of the row to which its resistance category applies, but tested none of them for this resistance."
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote
