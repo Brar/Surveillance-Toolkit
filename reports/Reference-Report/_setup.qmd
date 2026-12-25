@@ -788,10 +788,11 @@ citation_publisher <- "NeoIPC Surveillance Network"
 # after the DOI. The title is the report's, which the build hands in (no documented
 # route reaches a Quarto profile's merged metadata from here), with the edition's
 # narrowed ranges after it in the header's own words; the overall edition carries
-# the edition label the build gave it. AMA's year is that of publication, and an
-# edition publishes for the year its analysis period ends in, so the citation's year
-# is the period's end year, falling back to the current date when the dataset names
-# no period end. The DOI and the edition label ride only when the render was given
+# the edition label the build gave it. AMA's year is that of publication, which the
+# dataset does not know and the day of the render does not give, since a stored
+# dataset renders again later: the build names it. Without it, the citation prints the
+# year in which the analysis period ends, or the current one when the dataset names no
+# period end. The DOI and the edition label ride only when the render was given
 # one. Without a title from the build, the citation is left out.
 citation_text <- NULL
 # A Quarto -P value is YAML-parsed from the text after the first ':' or '=', so a title
@@ -829,8 +830,8 @@ if (!is.null(citation_title)) {
     if (bw_narrowed) dR$birthweightFilter,
     if (ga_narrowed) dR$gestationalAgeFilter)
   # The narrowed editions carry their narrowed ranges after the title; the
-  # overall edition carries the edition label the build gave it ("December
-  # 2026"), and without one the title stands alone.
+  # overall edition carries the edition label the build gave it ("January
+  # 2027"), and without one the title stands alone.
   cite_title <- if (length(range_terms) > 0L) {
     paste0(citation_title, ": ", paste(range_terms, collapse = sR$headerList$and))
   } else if (!is.null(citation_edition)) {
@@ -838,8 +839,20 @@ if (!is.null(citation_title)) {
   } else {
     citation_title
   }
-  eap <- reference_data$metadata$effective_analysis_period
-  year <- if (!is.null(eap$to)) format(eap$to, "%Y") else format(Sys.Date(), "%Y")
+  period_end <- reference_data$metadata$effective_analysis_period$to
+  year <- params$citationYear
+  if (is.null(year)) {
+    year <- format(if (is.null(period_end)) Sys.Date() else period_end, "%Y")
+  } else if (!rlang::is_integerish(year, n = 1L, finite = TRUE) ||
+             (!is.null(period_end) && year < as.integer(format(period_end, "%Y")))) {
+    # A report cannot appear before the period it reports on has ended.
+    rlang::abort(
+      paste0("The render parameter `citationYear` must be the year of publication, a whole ",
+             "number not before the year in which the analysis period ends",
+             if (!is.null(period_end)) paste0(" (", format(period_end), ")"),
+             ". It holds: ", paste(utils::capture.output(str(year)), collapse = " ")),
+      class = "neoipcr_citation_year_refused")
+  }
   doi_clause <- if (!is.null(citation_doi)) paste0(" doi:", citation_doi) else ""
   citation_text <- paste0(
     citation_author, ". *", cite_title, "*. ",

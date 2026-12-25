@@ -110,6 +110,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   which only the audit of the withheld figures reads, into a folder outside the output
   directory, and the build ends with the audit's command for these files. No report is
   rendered from a twin.
+- `Build-ReferenceReport.ps1` takes `-CitationYear`, the year of publication that the
+  citation of the Reference Report prints. Without it, the citation prints the year in which
+  the analysis period ends, as before, which is wrong for an edition that appears in the year
+  after.
 - `Build-ReferenceReport.ps1` takes `-Preset`: a named preset of the report's
   `presets.json`, applied beneath the parameters named on the command line, so an explicit
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the

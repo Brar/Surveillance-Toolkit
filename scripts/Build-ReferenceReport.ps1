@@ -186,9 +186,15 @@
     pwsh -File, which hands over no array, the entries join into one value with commas.
 
 .PARAMETER CitationEdition
-    The edition's label, as in "December 2026", printed after the report title in the citation of the
+    The edition's label, as in "January 2027", printed after the report title in the citation of the
     overall edition. A range-narrowed edition already carries its narrowed ranges after the title, so the
     label joins the citation only there. Omitted, the citation keeps what it had without it.
+
+.PARAMETER CitationYear
+    The year of publication, printed in the citation of every report of the build. Omitted, the citation
+    prints the year in which the analysis period ends, which is the wrong one for an edition that appears
+    in the year after; the render refuses a year before that one. The dataset stores neither the year nor
+    the label or the DOI, so a later render of it with -DataFile needs all three again.
 
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
@@ -327,10 +333,14 @@ param(
     [Parameter(ParameterSetName='Online')]
     [ValidateNotNullOrWhiteSpace()]
     [string[]]$EditionCitationDoi,
-    # The edition's label ("December 2026"), printed after the report title in the
+    # The edition's label ("January 2027"), printed after the report title in the
     # citation of the overall edition; a range-narrowed edition keeps its ranges there.
     [Parameter()]
     [string]$CitationEdition,
+    # The year of publication, printed in every report's citation.
+    [Parameter()]
+    [ValidateRange(1000, 9999)]
+    [int]$CitationYear,
     [Parameter()]
     [ValidateSet('all', 'none', 'pooled', 'quartiles')]
     [string[]]$ConfidenceIntervals,
@@ -761,6 +771,7 @@ if ($CitationDoi) { $qmdParams['citationDoi'] = $CitationDoi }
 # The edition's label, likewise the same in every locale; it joins the citation's
 # title only in the overall edition, which the report's setup decides.
 if ($CitationEdition) { $qmdParams['citationEdition'] = $CitationEdition }
+if ($CitationYear) { $qmdParams['citationYear'] = $CitationYear }
 # Parameter binding is not case-sensitive, the report setup's comparison is:
 # forward the lower-cased values it takes.
 if ($ConfidenceIntervals) {

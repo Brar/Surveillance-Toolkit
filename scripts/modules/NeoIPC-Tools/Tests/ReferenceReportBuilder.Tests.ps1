@@ -778,7 +778,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $script:Out = Join-Path $TestDrive 'out-citation'
             $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
                 '-DataFile', $Dataset5, '-OutputDir', $Out, '-CitationDoi', '10.5281/neoipc.1234567',
-                '-CitationEdition', 'December 2026'
+                '-CitationEdition', 'January 2027', '-CitationYear', '2027'
             )
         }
 
@@ -791,7 +791,12 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         It 'forwards the edition label the release names the edition by' {
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'citationEdition:*' }) |
-                Should -BeExactly 'citationEdition:''December 2026'''
+                Should -BeExactly 'citationEdition:''January 2027'''
+        }
+
+        It 'forwards the year of publication as a number' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'citationYear:*' }) | Should -BeExactly 'citationYear:2027'
         }
 
         It 'forwards the title the render''s own Quarto profile carries' {
@@ -1154,6 +1159,8 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                 'clause rather than with an empty one')
             @($params | Where-Object { $_ -like 'citationEdition:*' }).Count | Should -Be 0 -Because (
                 'a build that names no edition must hand the render no edition label')
+            @($params | Where-Object { $_ -like 'citationYear:*' }).Count | Should -Be 0 -Because (
+                'a build that names no year leaves it to the report, which reads the analysis period')
         }
 
         It 'hands no title metadata to a render whose own profile carries the title' {
@@ -1606,8 +1613,18 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $Dois['28-31-weeks'] = ''
             $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
                 '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $Out, '-JsonReport',
+                '-CitationEdition', 'January 2027', '-CitationYear', '2027',
                 '-EditionCitationDoi', (($Dois.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ',')
             ) $null
+        }
+
+        It 'hands every render the edition''s label and its year of publication' {
+            $calls = & $CallGroups $QuartoLog 'render'
+            $calls.Count | Should -Be $script:PublishedEditionSlugs.Count
+            foreach ($call in $calls) {
+                $call | Should -Contain 'citationEdition:''January 2027'''
+                $call | Should -Contain 'citationYear:2027'
+            }
         }
 
         It 'hands each render its own DOI, and none to the edition without one' {
@@ -1934,8 +1951,9 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
         }
     }
 
-    Context 'A DOI given in the wrong place' {
+    Context 'A DOI given in the wrong place, or a value that cannot be right' {
         It 'refuses <What> before any child runs' -ForEach @(
+            @{ What = 'a year of publication with two digits'; Arguments = @('-CitationYear', '27'); Message = 'CitationYear' }
             @{ What = 'one DOI for the whole set'; Arguments = @('-EditionSet', '-CitationDoi', '10.5281/zenodo.1'); Message = 'all five reports' }
             @{ What = 'the DOIs of a set for a single report'; Arguments = @('-EditionCitationDoi', 'overall=10.5281/zenodo.1'); Message = 'takes its own with -CitationDoi' }
             @{ What = 'a set whose list leaves editions out'; Arguments = @('-EditionSet', '-EditionCitationDoi', 'overall=10.5281/zenodo.1'); Message = 'No DOI is given for' }
