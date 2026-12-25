@@ -170,6 +170,7 @@ if (abx_prints) {
       "n_any_antibiotic", "quartile_departments",
       "quartile_departments_share"))) |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,

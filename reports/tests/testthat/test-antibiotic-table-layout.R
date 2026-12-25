@@ -104,6 +104,19 @@ test_that("the Reference table's intervals all stand below their figures in the 
   }
 })
 
+test_that("the column heads stand on every page that a long table runs over", {
+  repeats_heads <- function(tbl) {
+    options <- tbl$`_options`
+    isTRUE(options$value[options$parameter == "latex_header_repeat"][[1]])
+  }
+  expect_true(repeats_heads(render_case(
+    "Partner-Report", "rate", "benchmark_data", antibiotic_shape_benchmark(),
+    label = "tbl-antibiotic-utilization")))
+  expect_true(repeats_heads(render_case(
+    "Reference-Report", "all", "reference_data", antibiotic_shape_reference(),
+    label = "tbl-antibiotic-utilization")))
+})
+
 test_that("the report gives the table a landscape page, but none to the sentence in its place", {
   slot <- "antibiotic_utilization_table"
   pages <- function(dataset, intervals = "all") {

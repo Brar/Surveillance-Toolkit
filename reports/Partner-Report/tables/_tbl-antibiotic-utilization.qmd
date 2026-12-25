@@ -282,6 +282,7 @@ if (abx_prints) {
       "n_any_antibiotic_own", "n_receiving_ref", "n_any_antibiotic_ref",
       "quartile_departments_ref", "quartile_departments_share_ref"))) |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
