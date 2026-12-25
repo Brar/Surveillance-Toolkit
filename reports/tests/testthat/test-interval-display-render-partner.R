@@ -597,6 +597,27 @@ test_that("the Partner antibiotic-utilization table notes the share short when n
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+# The department's intervals and the reference's print or not by themselves,
+# so a note speaks of an interval only where that of its own figure prints.
+test_that("the Partner antibiotic shares' notes follow the interval of their own figure", {
+  units <- "patients given any antibiotic"
+  short <- sub(", as its confidence interval shows", "", share_note(units),
+               fixed = TRUE)
+  for (printed in c("rate", "pooled")) {
+    tbl <- render_case("Partner-Report", printed, "benchmark_data",
+                       join("antibiotic_utilization_table",
+                            ab_partner_utilization_fixture()),
+                       "tbl-antibiotic-utilization")
+    own <- printed == "rate"
+    expect_equal(cell_footnotes(tbl, "share_count")[["2"]],
+                 if (own) share_note(units) else short, info = printed)
+    expect_identical("1" %in% names(cell_footnotes(tbl, "share_rate")), own,
+                     info = printed)
+    expect_equal(cell_footnotes(tbl, "share_pooled")[["3"]],
+                 if (own) short else share_note(units), info = printed)
+  }
+})
+
 # The resistance-test table: the department's share is a percentage over the
 # infectious agents eligible for a resistance test, so its sparse-data note
 # takes the share form and names that denominator.
