@@ -544,8 +544,10 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
           zeros = format(tbl_data[[paste0("zero_departments", suffix)]][i]),
           departments = format(
             tbl_data[[paste0("entering_departments", suffix)]][i])),
+        # gt reads a name in `rows` as a column of the table before it looks
+        # for a variable, and the table of resistance testing has a column `i`.
         locations = cells_body(
-          columns = column, rows = i),
+          columns = column, rows = !!i),
         placement = "right")
   }
   tbl

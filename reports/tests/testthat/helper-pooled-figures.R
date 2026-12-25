@@ -122,6 +122,24 @@ printed_pooled_figures <- function() {
   figures
 }
 
+# The variables under which the built table prints the quartiles of a figure of
+# `printed_pooled_figures()`, or NULL where it prints none beside the figure.
+printed_quartiles <- function(figure) {
+  if (figure$column %in% header_en$pooled) {
+    return(unlist(header_en[c("q1", "q2", "q3")]))
+  }
+  if (!grepl("pooled", figure$column, fixed = TRUE) ||
+      nzchar(figure$spec$prefix) || figure$case$slot == "ssi_rate_table") {
+    return(NULL)
+  }
+  # The department's own share of patients operated on has the plain name.
+  column <- if (figure$column == "pooled_ref") "pooled" else figure$column
+  quartiles <- c("q1", "q2", "q3")
+  stats::setNames(
+    vapply(quartiles, sub, character(1), pattern = "pooled", x = column),
+    quartiles)
+}
+
 # Which rows of a slot's table are shares under a figure's `spec`.
 pooled_share_rows <- function(table, spec) {
   if (is.function(spec$share)) spec$share(table)
