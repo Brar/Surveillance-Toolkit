@@ -56,7 +56,10 @@ if (abx_prints) {
       not_classified = sR$not_classified))
 
   cw <- compute_col_widths(tbl_data, stub_min = 30)
-  ci_pattern_text <- ci_pattern_text_inline
+  # In the two sets of the PDF, a column holds an interval beside a short figure
+  # and not beside a long one, so all of them stand below their figures.
+  ci_pattern_text <- if (is.null(abx_layout)) ci_pattern_text_inline else
+    ci_pattern_text_wrap
   # The days-of-therapy reference table carries, beside the use rate, the share of the
   # patients given any antibiotic who received each substance, rendered as a
   # second column set under its own measure spanner, using the same column

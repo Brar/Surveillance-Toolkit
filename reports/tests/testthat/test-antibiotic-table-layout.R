@@ -88,6 +88,22 @@ test_that("both tables take the widths over in every setting of the intervals", 
   }
 })
 
+test_that("the Reference table's intervals all stand below their figures in the PDF alone", {
+  merges <- function(ci) {
+    tbl <- render_case("Reference-Report", ci, "reference_data",
+                       antibiotic_shape_reference(),
+                       label = "tbl-antibiotic-utilization")
+    vapply(tbl$`_col_merge`, `[[`, character(1), "pattern")
+  }
+  for (ci in c("pooled", "all")) {
+    pdf <- for_pdf(merges(ci))
+    # The pooled figure of each set, and each of its quartiles.
+    expect_length(pdf, if (ci == "all") 8L else 2L)
+    expect_match(pdf, "\\newline(", fixed = TRUE, info = ci)
+    expect_identical(unique(merges(ci)), "{1} ({2})", info = ci)
+  }
+})
+
 test_that("the report gives the table a landscape page, but none to the sentence in its place", {
   slot <- "antibiotic_utilization_table"
   pages <- function(dataset, intervals = "all") {
