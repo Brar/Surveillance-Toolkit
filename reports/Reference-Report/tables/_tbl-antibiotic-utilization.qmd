@@ -31,7 +31,7 @@ abx_layout <- abx_pdf_layout(
     own = FALSE,
     pooled = include_pooled_ci && abx_has_interval(tbl_data, "ci_lower"),
     quartile = include_quartile_ci &&
-      abx_has_interval(tbl_data, "q1_ci_lower")))
+      any_quartile_interval(tbl_data, c("", "_share"))))
 ```
 
 ```{r}

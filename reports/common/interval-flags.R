@@ -187,6 +187,18 @@ interval_display <- function(lower, upper, lower_open, upper_open, minimum,
   }, character(1))
 }
 
+# Whether any quartile of a table prints an interval, which decides how wide its
+# columns are. `suffix` is what the table's columns carry behind the name of the
+# limit, one or several. Every limit counts, since an open one is stored as
+# missing: with 15 departments, the first quartile has no lower limit in any row,
+# and the third no upper one.
+any_quartile_interval <- function(data, suffix = "") {
+  limits <- outer(
+    paste0(rep(c("q1", "q2", "q3"), each = 2L), c("_ci_lower", "_ci_upper")),
+    suffix, paste0)
+  any(!is.na(unlist(data[intersect(limits, names(data))])))
+}
+
 # The rows of a reference's shares whose limits print as whole percents: those
 # that its dataset flags as sparse. The engine stores the limits of such a row
 # in whole percents, since one decimal in so small a row still tells which

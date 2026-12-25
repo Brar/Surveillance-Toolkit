@@ -51,6 +51,23 @@ test_that("interval_display leaves no text for a limit the row does not flag ope
     NA_character_)
 })
 
+test_that("a table prints quartile intervals although one limit is open in every row", {
+  # With 15 departments, the engine gives the first quartile no lower limit and
+  # the third no upper one, in every row.
+  open_ended <- tibble::tibble(
+    q1_ci_lower = c(NA_real_, NA_real_), q1_ci_upper = c(NA_real_, 9.1),
+    q1_ci_lower_open = TRUE)
+  expect_true(any_quartile_interval(open_ended))
+  expect_false(any_quartile_interval(open_ended[1L, ]))
+  joined <- stats::setNames(open_ended, paste0(names(open_ended), "_share_ref"))
+  expect_false(any_quartile_interval(joined))
+  expect_true(any_quartile_interval(joined, c("_ref", "_share_ref")))
+  # An earlier dataset has no such column, and a report without a reference no
+  # such table.
+  expect_false(any_quartile_interval(tibble::tibble(q1 = 2)))
+  expect_false(any_quartile_interval(NULL))
+})
+
 test_that("format_ci_number prints limits as gt's own formatter renders them", {
   # The limits go through gt's own vector formatter on the report's locale,
   # so the interval text carries gt's rounding, decimal mark, and grouping.

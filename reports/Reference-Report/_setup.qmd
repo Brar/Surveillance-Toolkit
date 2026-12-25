@@ -190,8 +190,7 @@ compute_col_widths <- function(tbl_data, stub_min = 25,
                                bare_w = 15, n_w = 8) {
   pooled_has_ci <- include_pooled_ci &&
     "ci_lower" %in% names(tbl_data) && any(!is.na(tbl_data$ci_lower))
-  q_has_ci <- include_quartile_ci &&
-    "q1_ci_lower" %in% names(tbl_data) && any(!is.na(tbl_data$q1_ci_lower))
+  q_has_ci <- include_quartile_ci && any_quartile_interval(tbl_data)
 
   n_data_cols <- 4L  # pooled + q1 + q2 + q3
   n_ci      <- sum(pooled_has_ci) + 3 * sum(q_has_ci)

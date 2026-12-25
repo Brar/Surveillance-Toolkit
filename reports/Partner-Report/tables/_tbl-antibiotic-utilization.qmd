@@ -49,7 +49,7 @@ abx_layout <- local({
       own = include_rate_ci && abx_has_interval(table, "ci_lower_own"),
       pooled = include_pooled_ci && abx_has_interval(table, "ci_lower_ref"),
       quartile = include_quartile_ci &&
-        abx_has_interval(table, "q1_ci_lower_ref")))
+        any_quartile_interval(table, c("_ref", "_share_ref"))))
 })
 ```
 

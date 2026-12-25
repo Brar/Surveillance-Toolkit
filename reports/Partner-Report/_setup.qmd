@@ -1544,8 +1544,7 @@ compute_col_widths <- function(tbl_data, stub_min, has_reference = TRUE,
   if (has_reference) {
     pooled_has_ci <- include_pooled_ci &&
       "ci_lower_ref" %in% names(tbl_data) && any(!is.na(tbl_data$ci_lower_ref))
-    q_has_ci <- include_quartile_ci &&
-      "q1_ci_lower_ref" %in% names(tbl_data) && any(!is.na(tbl_data$q1_ci_lower_ref))
+    q_has_ci <- include_quartile_ci && any_quartile_interval(tbl_data, "_ref")
     n_data_cols <- 5L
   } else {
     pooled_has_ci <- FALSE

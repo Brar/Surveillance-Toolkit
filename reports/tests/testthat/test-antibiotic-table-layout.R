@@ -133,6 +133,10 @@ test_that("the report gives the table a landscape page, but none to the sentence
   dataset[[slot]] <- antibiotic_shape_reference()[[slot]]
   expect_match(pages(dataset), label, fixed = TRUE, all = FALSE)
   expect_false(any(grepl(label, pages(dataset, "pooled"), fixed = TRUE)))
+  # With 15 departments, the first quartile's interval is open below throughout.
+  dataset[[slot]][c("q1_ci_lower", "q1_ci_lower_share")] <- NA_real_
+  dataset[[slot]][c("q1_ci_lower_open", "q1_ci_lower_open_share")] <- TRUE
+  expect_match(pages(dataset), label, fixed = TRUE, all = FALSE)
   # The infectious agents' table keeps its page.
   dataset[[slot]] <- dataset[[slot]][0L, ]
   expect_match(pages(dataset), "[table tbl-agent-per-infection-rate:",
