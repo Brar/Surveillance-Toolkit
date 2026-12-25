@@ -21,11 +21,9 @@
 #   NEOIPC_SRC=<neoipcr checkout> Rscript --vanilla \
 #     reports/tests/tools/generate-case-mix-fixtures.R
 #
-# It needs a checkout of neoipcr main sitting exactly at the commit named as
-# case_mix_engine_commit below, with a clean tree, which the generator
-# requires; at that commit the reference case-mix figures store no counts,
-# and the trimmed curve stands at its true height. There is no default for
-# NEOIPC_SRC: it
+# It needs a checkout of neoipcr sitting exactly at the commit named in
+# reports/tests/fixtures/neoipcr-commit, with a clean tree, which the generator
+# requires. There is no default for NEOIPC_SRC: it
 # would name a path that does not exist outside one machine. The reports'
 # figure tests themselves read the committed fixtures and install no neoipcr.
 # This generator reads neoipcr only to run its calculations, never to change
@@ -47,18 +45,14 @@ if (nzchar(neoipcr_src)) {
 }
 if (!nzchar(neoipcr_src) || !dir.exists(file.path(neoipcr_src, "R"))) {
   rlang::abort(paste0("set NEOIPC_SRC to a neoipcr checkout with an R/ ",
-                     "directory, checked out at the commit this file names ",
-                     "as case_mix_engine_commit."))
+                     "directory, checked out at the commit named in ",
+                     "reports/tests/fixtures/neoipcr-commit."))
 }
 
-# The commit these fixtures' case-mix figures stand at, named here alone:
-# reports/tests/fixtures/neoipcr-commit names the commit CI installs, which
-# stores the trimmed reference curve renormalized to unit area, so this
-# generator cannot require that pointer; a regeneration moves this constant
-# along with the fixtures it writes.
-case_mix_engine_commit <- "db97d6380cc0d5c050b3d42c23bb01b5d1f5015b"
 source(file.path(tool_dir, "fixture-commit-check.R"))
-require_fixture_commit(neoipcr_src, commit = case_mix_engine_commit)
+require_fixture_commit(neoipcr_src,
+                       file.path(test_dir, "fixtures", "neoipcr-commit"),
+                       "reports/tests/fixtures")
 
 # The working directory stays inside the checkout until the process ends, as
 # pkgload resolves the package's paths against it. The load carries the

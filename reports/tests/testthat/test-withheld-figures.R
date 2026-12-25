@@ -350,15 +350,15 @@ test_that("the captions and alt texts of the case-mix figures describe the
                         q3 = gram_label(1200), mean = gram_label(1000),
                         from = gram_label(500), to = gram_label(1500))
         ref_alt <- list(q1 = gram_label(900), q2 = gram_label(1300),
-                        q3 = gram_label(1650), mean = gram_label(1250),
-                        from = gram_label(676), to = gram_label(1824))
+                        q3 = gram_label(1650), mean = gram_label(1266),
+                        from = gram_label(627), to = gram_label(1923))
       } else {
         own_alt <- list(q1 = week_label(34), q2 = week_label(36),
                         q3 = week_label(38), mean = week_label(36),
                         from = week_label(30), to = week_label(43))
         ref_alt <- list(q1 = week_label(35), q2 = week_label(38),
                         q3 = week_label(42), mean = week_label(38),
-                        from = week_label(34), to = week_label(43))
+                        from = week_label(31), to = week_label(43))
       }
       for (state in c("withheld", "no-reference")) {
         index <- if (state == "withheld") {
@@ -421,7 +421,7 @@ test_that("the captions and alt texts of the case-mix figures describe the
                      q3 = own_alt$q3, mean = own_alt$mean),
           interp_alt("curve-department", from = own_alt$from,
                      to = own_alt$to),
-          interp_alt("count-reference", count = format_integer(25L)),
+          interp_alt("count-reference", count = format_integer(75L)),
           interp_alt("values-reference", q1 = ref_alt$q1, q2 = ref_alt$q2,
                      q3 = ref_alt$q3, mean = ref_alt$mean),
           interp_alt("curve-reference", from = ref_alt$from,
