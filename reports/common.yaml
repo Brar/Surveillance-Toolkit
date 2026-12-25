@@ -1472,6 +1472,9 @@ tbl-risk-density-rates:
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
   vascular_catheter: "Vascular catheter"
   ventilatory_support: "Ventilatory support"
+  # Translators: the name of this section's row `any` in a list beneath the
+  # table, where the heading "Ventilatory support" does not stand above it.
+  vs: "Any ventilatory support"
 tbl-secondary-bsi-rates:
   # Translators: a footnote beside the Followed up column of the table of
   # secondary bloodstream infections in both reports. It states that the

@@ -38,11 +38,13 @@ with_interpretation <- function(code, edit = identity) {
   })
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
-                 "select_action", "assemble_interpretation",
+                 "select_action", "with_zero_advice", "resolve_table_refs",
+                 "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
                  "rates_in_use", "with_one_clause", "device_rate_names",
-                 "speaking_catheters", "used_no_more",
+                 "speaking_catheters", "used_no_more", "speaking_of",
+                 "positions", "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
                  "interpret_dev_ass_vascular_catheter",
@@ -107,6 +109,9 @@ advice_words <- list(
     action_elevated_narrowed = "Case mix, feeding advancement protocols",
     action_elevated_secondary = "probiotic administration practices",
     action_low = "effective feeding and protective care"))
+
+# What stands in place of every advice on a low rate where the rate is 0.
+none_recorded <- "No such infection was recorded."
 
 test_that("each advice is about what its case calls for", {
   with_interpretation(function() {
@@ -206,8 +211,8 @@ rate_words <- c(
 side <- c(above_q3 = "high", extreme_above_pooled = "high", below_q1 = "low",
           zero = "low", extreme_below_pooled = "low",
           q1_to_q2 = "mid", q2_to_q3 = "mid")
-reservation <- "noting that reference quartiles for this metric are not yet available"
-reasons <- c(no_benchmark = "not yet available",
+reservation <- "for which the reference gives no quartiles"
+reasons <- c(no_benchmark = "The reference gives no quartiles for the",
              reference_withheld = "withheld by the reference dataset",
              reference_refused = "calculated under other rate definitions")
 
@@ -298,7 +303,7 @@ test_that("the partner that explains enterocolitis goes before the one that cont
       advice("pairing_nec", "action_elevated_secondary")))
     expect_identical(nec_text("above_q3", "no_benchmark", "above_q3"), paste0(
       opening[["high"]], " despite the elevated probiotic exposure. ",
-      "Reference quartiles for the human milk exposure are not yet available. ",
+      "The reference gives no quartiles for the human milk exposure. ",
       advice("pairing_nec", "action_elevated")))
   })
 })
@@ -346,7 +351,9 @@ test_that("the enterocolitis text is true of both partners in every state", {
           # known, or little use of probiotics explains the rate.
           "lactation support" = side[[rate]] == "low" ||
             has("lactation support") == lactation,
-          "the low rate's advice" = has("effective feeding") == (side[[rate]] == "low")),
+          "the low rate's advice" =
+            has("effective feeding") == (side[[rate]] == "low" && rate != "zero"),
+          "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", milk, "and", probiotic))
       }
     expect_identical(wrong, character(0))
@@ -402,7 +409,7 @@ test_that("pneumonia is compared with the rate under ventilatory support, not wi
   })
 })
 
-test_that("a kind of support above its range speaks first beside a low pneumonia rate", {
+test_that("a kind of support above its range speaks before the rate of any support", {
   with_interpretation(function() {
     below <- "The pneumonia rate is below the reference range despite the elevated "
     names <- c(inv = "INV-associated pneumonia rate", niv = "NIV-associated pneumonia rate")
@@ -416,6 +423,15 @@ test_that("a kind of support above its range speaks first beside a low pneumonia
     expect_identical(
       hap_text("below_q1", "below_q1", inv = "extreme_above_pooled", niv = "above_q3"),
       paste0(below, names[["niv"]], ". ", advice("pairing_hap", "action_low_narrowed")))
+    # Beside a high rate, a low rate of any support does not lay the excess to
+    # pneumonia without support where one kind stands above its range. The rate
+    # of any support speaks for its kinds where it is above its range itself.
+    above <- "The pneumonia rate is above the reference range, consistent with the elevated "
+    expect_identical(hap_text("above_q3", "below_q1", "q2_to_q3", inv = "above_q3"), paste0(
+      above, names[["inv"]], ". ", advice("pairing_hap", "action_elevated")))
+    expect_identical(hap_text("above_q3", "above_q3", "q2_to_q3", inv = "above_q3"), paste0(
+      above, "ventilatory support-associated pneumonia rate. ",
+      advice("pairing_hap", "action_elevated")))
     wrong <- character(0)
     kinds <- c("above_q3", "extreme_above_pooled", "zero", "q1_to_q2", "reference_withheld", "na")
     for (rate in names(rate_words))
@@ -425,15 +441,17 @@ test_that("a kind of support above its range speaks first beside a low pneumonia
           raised <- c(inv = inv, niv = niv)
           raised <- raised[raised %in% c("above_q3", "extreme_above_pooled")]
           if ("above_q3" %in% raised) raised <- raised[raised == "above_q3"]
-          if (side[[rate]] == "high") raised <- character(0)
+          high <- side[[rate]] == "high"
+          if (high && vs == "above_q3") raised <- character(0)
           named <- names(names)[vapply(names, grepl, logical(1), text, fixed = TRUE)]
           wrong <- c(wrong, broken(text, c(
             "a placeholder left" = !grepl("[{}]", text),
             "whom it names" = setequal(named, names(raised)),
-            "an excess" = length(raised) == 0L ||
-              grepl("despite the elevated", text, fixed = TRUE),
-            "no all-clear over an excess" =
-              !(length(raised) > 0L && grepl("effective respiratory care", text, fixed = TRUE))),
+            "an excess" = length(raised) == 0L || grepl(
+              if (high) "consistent with the elevated" else "despite the elevated",
+              text, fixed = TRUE),
+            "no all-clear over an excess" = !(length(raised) > 0L && grepl(
+              "effective respiratory care|not associated with", text))),
             rate, "with", vs, inv, niv))
         }
     expect_identical(wrong, character(0))
@@ -472,7 +490,13 @@ test_that("pneumonia without a ventilated infant is compared with the use itself
     text <- hap_text("above_q3", vs = "na", use = "zero")
     expect_reads(text, "despite the low ventilatory support utilization",
                  advice("pairing_hap", "action_elevated_narrowed"))
-    expect_no_match(text, "not yet available", fixed = TRUE)
+    expect_no_match(text, "gives no quartiles", fixed = TRUE)
+    # Whatever the reference holds of the use, nothing advises a department
+    # that supported nobody's breathing on its support.
+    for (use in metric_state_levels)
+      expect_true(endsWith(hap_text("above_q3", "na", use, "na", "na"),
+                           advice("pairing_hap", "action_elevated_narrowed")),
+                  info = use)
   })
 })
 
@@ -592,8 +616,9 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
             !("high" %in% stands && has("effective prevention")),
           "the devices ruled out" = has("concentrated in non-device-associated") ==
             (side[[rate]] == "high" && all(stands %in% "low")),
-          "a low rate's advice" = side[[rate]] == "high" ||
-            has("effective prevention") != ("high" %in% stands)),
+          "a low rate's advice" = side[[rate]] == "high" || rate == "zero" ||
+            has("effective prevention") != ("high" %in% stands),
+          "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", cvc, "and", pvc))
       }
     expect_identical(wrong, character(0))
@@ -663,14 +688,25 @@ test_that("two catheters share one text only where their use tells the same", {
         list(usage_density_rate_table = states(cvc = cvc_use, pvc = pvc_use)))
     alike <- says("above_q3", "above_q3")
     expect_length(alike, 1L)
-    expect_match(alike, "A similar pattern is observed for the PVC-associated sepsis/BSI rate.",
-                 fixed = TRUE)
+    # The first text's advice is for the central line alone, so that for the
+    # peripheral one follows.
+    expect_true(endsWith(alike, paste(
+      advice("pairing_dev_ass_cvc", "action_elevated"),
+      "A similar pattern is observed for the PVC-associated sepsis/BSI rate.",
+      advice("pairing_dev_ass_pvc", "action_elevated"))), info = alike)
     apart <- says("above_q3", "below_q1")
     expect_length(apart, 2L)
     expect_match(apart[[1L]], "consistent with the elevated CVC utilization", fixed = TRUE)
     expect_match(apart[[2L]], "despite the low PVC utilization", fixed = TRUE)
     # A use judged by the pooled rate carries a reservation of its own.
     expect_length(says("above_q3", "extreme_above_pooled"), 2L)
+    # An advice that both share stands once.
+    low <- interpret_dev_ass_vascular_catheter(
+      table_states(device_rows, cvc = "below_q1", pvc = "below_q1"), sR,
+      list(usage_density_rate_table = states(cvc = "below_q1", pvc = "below_q1")))
+    expect_length(gregexpr(sR$outlier$composed$action_few_device_days, low,
+                           fixed = TRUE)[[1L]], 1L)
+    expect_true(endsWith(low, "for the PVC-associated sepsis/BSI rate."), info = low)
   })
 })
 
@@ -731,7 +767,7 @@ test_that("a reference without a table of devices leaves each rate to speak alon
       expect_reads(severe("hap", registry), "is above the reference range.",
                    advice("pairing_hap", "action_elevated"))
     expect_reads(interpret_nec(states(nec = "above_q3"), sR, without_use),
-                 "Reference quartiles for the human milk exposure are not yet available",
+                 "The reference gives no quartiles for the human milk exposure",
                  advice("pairing_nec", "action_elevated"))
   })
 })
@@ -753,12 +789,15 @@ test_that("the AWaRe gradient sets the Access group apart from both others", {
       if (text("gradient_descending") %in% says)
         expect_true(all(others < position[[a]]), info = info)
       # Little use of the Watch group favours an Access group that is not
-      # used little itself.
-      expect_identical(text("watch_low") %in% says, w == "low" && a != "low",
-                       info = info)
+      # used little itself, which the gradient says where it stands, unless
+      # the Reserve group is used much.
+      expect_identical(
+        text("watch_low") %in% says || text("gradient_descending") %in% says,
+        (w == "low" && a != "low" && r != "high") || all(others < position[[a]]),
+        info = info)
     }
     expect_true(text("gradient_ascending") %in% interpret_antibiotic_rates(
-      states(a = "below_q1", w = "q2_to_q3", r = "above_q3"), sR))
+      states(a = "below_q1", w = "above_q3", r = "above_q3"), sR))
     expect_true(text("gradient_descending") %in% interpret_antibiotic_rates(
       states(a = "above_q3", w = "q2_to_q3", r = "q2_to_q3"), sR))
   })
