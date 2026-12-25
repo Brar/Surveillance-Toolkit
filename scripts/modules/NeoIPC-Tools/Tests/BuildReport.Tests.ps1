@@ -247,12 +247,17 @@ Describe 'Test-NeoIPCRenderAnnouncement' {
     It 'names the loader line as expected' -TestCases @(
         @{ Line = 'Loading neoipcr from source: /neoipcr'; Expected = $true }
         @{ Line = 'Loading neoipcr 1.4.0 from /usr/lib/R/site-library'; Expected = $true }
-        @{ Line = "$([char]27)[31mLoading neoipcr from source: C:\src\neoipcr"; Expected = $true }
         @{ Line = 'WARN [partner-report] Loading neoipcr failed'; Expected = $false }
         @{ Line = 'Loading tidyverse quietly'; Expected = $false }
         @{ Line = ''; Expected = $false }
     ) {
         Test-NeoIPCRenderAnnouncement -Line $Line | Should -Be $Expected
+    }
+
+    # A case of its own, since Pester writes a case's values into its XML report, where the escape
+    # character is not allowed.
+    It 'names the loader line behind a colour sequence' {
+        Test-NeoIPCRenderAnnouncement -Line "$([char]27)[31mLoading neoipcr from source: C:\src\neoipcr" | Should -BeTrue
     }
 }
 
