@@ -457,7 +457,7 @@ test_that("the columns that print an interval are wide enough for it", {
     patients_exposed_table = fixture_patients_exposed_benchmark_with_reference())
   partner <- widths(render_case("Partner-Report", "all", "benchmark_data", joined,
                                 label = "tbl-patients-exposed"))
-  expect_true(all(partner(c("rate_exp", shares)) >= 8.4))
+  expect_true(all(partner(c("rate_exp", "pooled_exp", shares)) >= 8.4))
   expect_true(all(partner(means) >= 6.7))
   # Without the quartiles' intervals, the two rates have the room.
   bare <- widths(render_case("Partner-Report", "rate", "benchmark_data", joined,
