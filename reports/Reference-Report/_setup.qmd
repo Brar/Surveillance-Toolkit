@@ -3,7 +3,7 @@
 #| warning: false
 #| include: false
 source("../common/load-neoipcr.R")
-load_neoipcr(dev_pkg_path = "../../../neoipcr")
+load_neoipcr()
 library(tidyverse, warn.conflicts = FALSE, quietly = TRUE)
 library(smplot2, warn.conflicts = FALSE, quietly = TRUE)
 library(scales, warn.conflicts = FALSE, quietly = TRUE)
@@ -133,20 +133,21 @@ check_reconciliation_labels(sR)
 
 # ── Confidence interval display ─────────────────────────────────────
 # Composable CI components: "pooled", "quartiles".
+# "rate" selects the pooled interval: this report's only rate column IS the
+# pooled rate, and no separate "own" rate column exists.
 # Pass individually or combined (comma-separated).
 # Convenience values: "all" (= pooled,quartiles), "none" (= empty).
+# A part the report does not know stops the render, naming it and the
+# accepted values; resolve_ci_components() checks that.
 # Default: "all" (Reference Report shows everything).
 ci_config <- params$includeConfidenceIntervals
 if (is.null(ci_config)) ci_config <- "all"
 
-# Expand convenience values and split comma-separated components
-ci_components <- if (identical(ci_config, "all")) {
-  c("pooled", "quartiles")
-} else if (identical(ci_config, "none")) {
-  character(0)
-} else {
-  trimws(unlist(strsplit(as.character(ci_config), ",")))
-}
+ci_components <- resolve_ci_components(
+  ci_config,
+  accepted = c("pooled", "quartiles"),
+  aliases = c(rate = "pooled")
+)
 
 # Granular flags — Reference Report has no separate "own" rate column.
 # The only rate column IS the pooled rate, controlled by include_pooled_ci.

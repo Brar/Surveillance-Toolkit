@@ -197,17 +197,13 @@ run_generator <- function(spec_args, import_marker = NULL,
     restore_envvar("NEOIPC_EDITION_FAKE_IMPORT_MARKER", old_marker)
     restore_envvar("NEOIPC_DHIS2_HOST", old_host)
   })
-  # load_neoipcr() reads NEOIPCR_DEV_PATH only when it is non-empty, and an
-  # empty value is indistinguishable from unset: the child would then consult
-  # the sibling checkout Generate-ReferenceData.R names, which the main
-  # checkout has and a worktree lacks. Pointing the variable at the throwaway
-  # library, whose top level holds no DESCRIPTION, forces the library route
-  # where the stand-in is installed; the fallback notice that route prints on
-  # stderr is harmless for the substring assertions here. R_LIBS goes first
-  # and leaves the rest of the child's library search (jsonlite, glue,
-  # logger) untouched; the flags mirror --vanilla, whose --no-environ keeps a
-  # user .Renviron from overwriting that library while still honouring R_LIBS.
-  Sys.setenv(NEOIPCR_DEV_PATH = engine_lib)
+  # Without NEOIPCR_DEV_PATH, load_neoipcr() loads the installed package, so
+  # the child finds the stand-in in the library that R_LIBS puts first; a
+  # checkout that the caller's variable names would win over it. R_LIBS leaves
+  # the rest of the child's library search (jsonlite, glue, logger) untouched;
+  # the flags mirror --vanilla, whose --no-environ keeps a user .Renviron from
+  # overwriting that library while still honouring R_LIBS.
+  Sys.unsetenv("NEOIPCR_DEV_PATH")
   # helpers.R's get_connection_options() names the production host when
   # NEOIPC_DHIS2_HOST stands unset, and the child only reaches the stand-in
   # through the library search below. Were another neoipcr to win that

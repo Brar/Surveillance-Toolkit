@@ -169,8 +169,9 @@
     omitted, the table renders the overall row and its depths only.
 
 .PARAMETER ConfidenceIntervals
-    Which confidence intervals the report shows: all, none, or the families pooled and quartiles, one or
-    more. Passed to the report as a comma-joined display mode; omitted, the report keeps its own default.
+    Which confidence intervals the report shows: all, none, or the families rate, pooled, and quartiles,
+    one or more. "rate" is the interval of the pooled rate, the report's only rate column. Passed to
+    the report as a comma-joined display mode; omitted, the report keeps its own default.
 
 .PARAMETER CitationDoi
     The edition's Zenodo digital object identifier, printed in the report's citation. The release render
@@ -241,6 +242,13 @@
 
 .EXAMPLE
     ./scripts/Build-ReferenceReport.ps1 ./reference-data.json -OutputFormats pdf
+
+.NOTES
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+read a neoipcr checkout: the builder starts its R generators with R --vanilla, which skips
+the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+the document and not the figures. Each render names in the build log which neoipcr it
+loaded.
 #>
 
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Online')]
@@ -342,7 +350,7 @@ param(
     [ValidateRange(1000, 9999)]
     [int]$CitationYear,
     [Parameter()]
-    [ValidateSet('all', 'none', 'pooled', 'quartiles')]
+    [ValidateSet('all', 'none', 'rate', 'pooled', 'quartiles')]
     [string[]]$ConfidenceIntervals,
     [Parameter()]
     [switch]$JsonReport,
@@ -420,6 +428,14 @@ Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose
 # One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
 try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
 
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
 

@@ -83,7 +83,8 @@ params:
   # @type character
   dhis2Path: NULL
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "rate",
+  # "pooled", and "quartiles" are accepted too.
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "rate"

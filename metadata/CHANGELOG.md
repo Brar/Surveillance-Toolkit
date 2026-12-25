@@ -50,6 +50,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   antibiotic treatment, which the rules check, and those that count the features say that all laboratory findings
   together count as 1. No rule's condition changes.
 
+### Removed
+
+- `NEOIPC_BSI_IRRITABILITY`, `NEOIPC_BSI_INTERLEUKIN`, `NEOIPC_HAP_PURULENT_TRACHEAL_ASPIRATE`, and
+  `NEOIPC_NEC_ABDOMINAL_DISTENSION` have no description any more, and so no help text in the forms: it only repeated the
+  field's label.
+
 ### Fixed
 
 - The message on an admission date that differs from the enrolment's shows the admission date recorded with the

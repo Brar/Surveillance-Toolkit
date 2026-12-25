@@ -276,6 +276,22 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   protocol's criteria: the infectious agent from the blood matches one from the primary infection site
   where one was identified there, and otherwise meets a definition of a laboratory-confirmed bloodstream
   infection. The text asked for a match in every case.
+- A report now loads neoipcr from a source checkout only when the environment variable
+  `NEOIPCR_DEV_PATH` names one, and otherwise from the installed package; the reports no longer
+  carry a path into a sibling `neoipcr` checkout of their own. Rendering the sources straight
+  from a shell against a checkout therefore needs `NEOIPCR_DEV_PATH` set to that checkout, as
+  the reporting image's service already sets it in its workspace mode; a standalone install
+  renders unchanged. Before, the checkout beside the Surveillance-Toolkit was the default where
+  it existed, and the dataset export's default named `Surveillance-Toolkit/neoipcr`, one
+  directory short of that sibling checkout, so on a machine without an installed neoipcr the
+  Patient Data Report's JSON export failed while its own PDF path loaded the checkout. A value
+  naming a folder that holds no neoipcr, or a checkout of another package, now stops the render
+  rather than going on with the installed package, naming the variable, the path as given and
+  the folder the path was read from: the builders start the generator in the caller's folder and
+  Quarto in the report's, so a build that fell back midway would calculate with a checkout and
+  render with the installed package. Every load names the neoipcr it brought — the source load
+  its folder, the installed load its version and its library — and the builders show that line
+  in the build log at normal verbosity.
 - The builders now quote every string value they hand to Quarto as a `-P` parameter, so the value reaches
   the report as the text it was given: a name or path holding `: ` once read as a nested key, one ending
   in ` #` once lost its tail, one starting with a space once lost it, and an identifier like `2024` once
@@ -554,6 +570,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical procedure of the group and the operations per patient operated on, in place of the
   earlier single rate per 100 patients; the risk-factor methods name the 2025 edition of the
   WHO AWaRe classification.
+- Unknown interval-setting values now stop the render with a message naming the part
+  and the accepted values: an unknown part, an empty value, and an empty part left by a
+  doubled, leading, or trailing comma. Before, a part a report did not know fell away in
+  silence and the report printed fewer intervals than the reader asked for. The convenience
+  values "all" and "none" stand alone: beside another value they are refused, by the build
+  scripts at the start of the build and by the reports in the render. A value is trimmed
+  before it is compared, so " all " with its spaces selects everything. Every value in
+  use stands: the reports' own defaults, the presets, and the values the build scripts
+  and the NeoIPC apps pass.
 - Of a patient's attributes, the Partner and Reference Reports now import only birth weight,
   gestational age, and siblings: their render and data generation steps named the patient's id,
   sex, and delivery mode as well, which nothing in either report reads — the engine joins the
@@ -777,6 +802,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   now read their stored datasets through the rename in
   `common/legacy-dataset.R`, where the permanent-compatibility reasoning
   stands for all three.
+- A Reference Report ordered with the interval setting "rate" — what the NeoIPC apps send
+  for the rate interval — now prints the interval of the pooled rate, the report's only
+  rate column: "rate" named no component the report knew, so the report printed no interval
+  at all, exactly as with "none", and nothing said so.
 - The Partner Report's note standing in a case-mix figure without records no longer asks for
   "at least two birthweight measurements" in the birth-weight figure or "at least two gestational
   age measurements" in the gestational-age one: it states the condition that holds, that the

@@ -88,8 +88,10 @@ BeforeAll {
     # persist.
     # $EditionMap is the stand-in's slug-to-dataset map of an -EditionSet run;
     # every render-decisions call leaves it $null, which clears the variable.
-    # $BuilderPathOverride runs a copy of the builder from another tree, so a
-    # test can point it at a scratch presets.json; it defaults to the real one.
+    # $BuilderPathOverride runs another script in the builder's place; it defaults to the
+    # real one. A test gives a copy of the builder from another tree, to point it at a
+    # scratch presets.json, or a script that calls the builder with an array literal, as a
+    # typed command line does and the replayed arguments cannot.
     $script:InvokeBuilder = {
         param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $Arguments, $EditionMap, $BuilderPathOverride)
         $builderToRun = if ($BuilderPathOverride) { $BuilderPathOverride } else { $BuilderPath }
@@ -109,7 +111,7 @@ BeforeAll {
             if ($EditionMap) { ${env:NEOIPC_FAKE_RSCRIPT_EDITION_MAP} = $EditionMap }
             else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_EDITION_MAP', [NullString]::Value, 'Process') }
             $argumentsFile = Join-Path $TestDrive ('builder-arguments-' + [guid]::NewGuid().ToString('N') + '.json')
-            [System.IO.File]::WriteAllText($argumentsFile, (@($Arguments) | ConvertTo-Json -Compress -Depth 100))
+            [System.IO.File]::WriteAllText($argumentsFile, (ConvertTo-Json -InputObject @($Arguments) -Compress -Depth 100))
             $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderCaller -Builder $builderToRun -ArgumentsFile $argumentsFile 2>&1
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
@@ -610,6 +612,60 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
                 Should -BeExactly 'includeConfidenceIntervals:''all'''
+        }
+    }
+
+    Context 'The rate interval mode reaches the render' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-cirate'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-ConfidenceIntervals', 'rate'
+            )
+        }
+
+        It 'the build accepts rate' {
+            $Result.Exit | Should -Be 0
+        }
+
+        It 'hands the render rate, which the setup reads as the pooled rate''s interval' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
+                Should -BeExactly 'includeConfidenceIntervals:''rate'''
+        }
+    }
+
+    Context 'An interval list mixing all with a component stops the build' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-mixed-ci'
+            # The typed command line's `all,rate` is an array literal to its parser;
+            # -File's binder does not form one from separate arguments (it reports a
+            # positional parameter instead), so the invocation goes through this
+            # script, which spells the literal as a person types it.
+            $wrapperText = ('& ''__BUILDER'' -DataFile ''__DATA'' -OutputDir ''__OUT'' -ConfidenceIntervals all,rate' + "`n" + 'exit $LASTEXITCODE')
+            $wrapperText = $wrapperText.
+                Replace('__BUILDER', $BuilderPath.Replace("'", "''")).
+                Replace('__DATA', $Dataset5.Replace("'", "''")).
+                Replace('__OUT', $Out.Replace("'", "''"))
+            $script:MixedWrapper = Join-Path $TestDrive 'invoke-mixed-ci.ps1'
+            [System.IO.File]::WriteAllText($MixedWrapper, $wrapperText)
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @() $null $MixedWrapper
+        }
+
+        It 'ends the build with a message naming the stand-alone rule' {
+            $Result.Exit | Should -Not -Be 0
+            ($Result.Lines -join "`n") | Should -Match 'stand alone' -Because 'the mixed list must say what is wrong with it'
+        }
+
+        It 'stops before any data or render step' {
+            # The floor gate decodes the dataset through the real Rscript behind
+            # the stub, so an empty log means no data step ran at all.
+            $quartoCalls = if (Test-Path -LiteralPath $QuartoLog) { @(Get-Content -LiteralPath $QuartoLog) } else { @() }
+            $rscriptCalls = if (Test-Path -LiteralPath $RscriptLog) { @(Get-Content -LiteralPath $RscriptLog) } else { @() }
+            $quartoCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the render'
+            $rscriptCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the data step'
         }
     }
 

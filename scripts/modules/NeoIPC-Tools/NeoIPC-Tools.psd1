@@ -46,7 +46,8 @@
         # DataElements
         'Get-NeoIPCDataElementCodes'
         # QuartoHelpers
-        'Get-NeoIPCRenderLogLevel'
+        'Get-NeoIPCRenderLogLevel',
+        'Test-NeoIPCRenderAnnouncement'
         'Test-NeoIPCRenderWarningHead'
         'Resolve-NeoIPCReportHostname'
         'Invoke-WithNeoIPCAuth'
@@ -68,6 +69,8 @@
         'Get-NeoIPCReferenceEditionPresetConflict'
         'Resolve-NeoIPCReferenceEditionDoi'
         'Test-NeoIPCPathWithin'
+        # ConfidenceIntervals
+        'Assert-NeoIPCConfidenceIntervalsValue'
         # PAT
         'Read-DHIS2PersonalAccessToken'
         'Remove-DHIS2PersonalAccessToken'

@@ -136,6 +136,11 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 .NOTES
 - Cleans Quarto temporary files before each render to avoid cross-iteration contamination.
 - Streams and parses Quarto output to detect and report errors and warnings.
+- NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+  read a neoipcr checkout: this builder starts its R generators with R --vanilla, which skips
+  the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+  the document and not the figures. Each render names in the build log which neoipcr it
+  loaded.
 
 .EXAMPLE
     .\Build-PartnerReport.ps1 -SiteCodeFilter 'NEO_.*' -OutputLocales @('en','de') -OutputDir 'C:\tmp\partner-reports' -ReferenceDataFile '2026-01-28_124237Z.Reference-Report.json' -IncludeNonCorePatients -Verbose
@@ -345,6 +350,14 @@ Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose
 # One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
 try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
 
 # --- Runtime validation ---
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
@@ -789,6 +802,11 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                             }
                             elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
                                 $s | Write-Warning
+                            }
+                            elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
+                                # The loader's line naming the neoipcr it
+                                # loaded, shown as in Invoke-QuartoRender.
+                                $s | Write-Host
                             }
                             else {
                                 $s | Write-Verbose

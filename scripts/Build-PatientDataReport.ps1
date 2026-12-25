@@ -76,6 +76,13 @@
 
 .EXAMPLE
     ./scripts/Build-PatientDataReport.ps1 'NEOIPC-000123' -DepartmentCode 'NEO_DE_01' -OutputFormat html
+
+.NOTES
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+read a neoipcr checkout: the builder starts its R generators with R --vanilla, which skips
+the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+the document and not the figures. Each render names in the build log which neoipcr it
+loaded.
 #>
 
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Render')]
