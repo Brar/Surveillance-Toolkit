@@ -12,10 +12,12 @@
 # reads the variables of a table's column widths.
 
 # `params` changes the report's defaults; `preset` names one of its
-# `presets.json` and is laid under them. The answer holds the knitted `text`,
-# or, where the report stopped, `text` as NULL and the `message` and `class` of
-# the error that stopped it.
-knit_reference_report <- function(dataset, preset = NULL, params = list()) {
+# `presets.json` and is laid under them. `to` is the format of Pandoc that the
+# report is knitted for, as "latex" for the PDF. The answer holds the knitted
+# `text`, or, where the report stopped, `text` as NULL and the `message` and
+# `class` of the error that stopped it.
+knit_reference_report <- function(dataset, preset = NULL, params = list(),
+                                  to = "html") {
   data_file <- tempfile(fileext = ".json")
   on.exit(unlink(data_file))
   write_lf(as.character(jsonlite::serializeJSON(dataset)), data_file)
@@ -31,14 +33,15 @@ knit_reference_report <- function(dataset, preset = NULL, params = list()) {
   params$referenceDataFile <- normalizePath(data_file, winslash = "/")
   callr::r(knit_report_here, args = list(
     dir = normalizePath(report_path("Reference-Report"), winslash = "/"),
-    file = "Reference-Report.qmd", changed = params),
+    file = "Reference-Report.qmd", changed = params, to = to),
     env = c(callr::rcmd_safe_env(), NEOIPCR_DEV_PATH = "", LANGUAGE = "en"))
 }
 
 # The knit itself, which runs alone in the new process and so names every
 # function it takes from a package.
-knit_report_here <- function(dir, file, changed) {
+knit_report_here <- function(dir, file, changed, to = "html") {
   setwd(dir)
+  knitr::opts_knit$set(rmarkdown.pandoc.to = to)
   expand <- function(path) {
     lines <- readLines(path, warn = FALSE, encoding = "UTF-8")
     target <- regmatches(

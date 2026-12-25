@@ -71,6 +71,35 @@ test_that("the same table keeps the portrait widths where there is no landscape 
   expect_gt(sum(declared_widths(gt_tbl)), 100)
 })
 
+test_that("the sentence in place of a withheld table takes no landscape page", {
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  landscape <- "\\begin{landscape}"
+  knitted <- function(dataset) {
+    report <- knit_reference_report(dataset, preset = "full", to = "latex")
+    expect_null(report$message)
+    report
+  }
+  # The table is the report's only one on such a page.
+  dataset <- withheld_marked_reference(withheld_base(), list())
+  standing <- knitted(dataset)
+  expect_true("tbl-agent-per-infection-rate" %in% knitted_tables(standing))
+  expect_match(standing$text, landscape, fixed = TRUE)
+  # A dataset withholds the whole table by leaving its rows blank or by
+  # taking them out.
+  emptied <- dataset
+  emptied[[slot]] <- emptied[[slot]][0L, ]
+  emptied$withheld <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), slot, part = "row_removed")
+  blanked <- withheld_marked_reference(withheld_base(),
+                                       list(list(table = slot)))
+  for (withheld in lapply(list(emptied, blanked), knitted)) {
+    expect_false("tbl-agent-per-infection-rate" %in% knitted_tables(withheld))
+    expect_match(withheld$text, "This report withholds this table",
+                 fixed = TRUE)
+    expect_no_match(withheld$text, landscape, fixed = TRUE)
+  }
+})
+
 test_that("the Partner table without a reference keeps the portrait budget", {
   gt_tbl <- render_case(
     "Partner-Report", "all", "benchmark_data",
