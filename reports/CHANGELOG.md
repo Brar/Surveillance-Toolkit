@@ -585,6 +585,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
+- `Build-ReferenceReport.ps1` with `-BirthWeightFrom`, `-BirthWeightTo`, `-GestationWeeksFrom`, or
+  `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
+  calculation to the bounds. The import of a class's report therefore takes as long as the overall
+  report's, where it read the class's patients alone. The bounds of a published class or range give the
+  report that `-EditionSet` builds for them, with the same figures withheld. Any other bounds withhold
+  nothing for the published reports' sake, so the build warns that neither such a report nor its dataset
+  is for publication. Every report with bounds, and every one rendered with `-DataFile` from the stored
+  dataset of one, takes the `class-range-edition` preset, since its dataset holds only the tables that
+  this preset leaves; rendered from the stored dataset of a published class or range, it carries the slug
+  in its file name.
 
 ### Removed
 

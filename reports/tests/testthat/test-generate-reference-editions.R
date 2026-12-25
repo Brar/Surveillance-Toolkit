@@ -80,6 +80,7 @@ writeLines(
     "  list(",
     "    metadata = list(dataset_options = dataset_options),",
     "    calculated_edition = edition,",
+    "    import_options = x$dataset_options,",
     "    withheld = withheld,",
     "    antibiotic_utilization_table = data.frame(row = 1L)",
     "  )",
@@ -534,6 +535,44 @@ test_that("the single-dataset mode still writes the dataset --file names", {
     label = "the single dataset carries its withheld index")
   expect_equal(length(readLines(marker, warn = FALSE)), 1L,
     label = "import_dhis2() calls — one import for one dataset")
+})
+
+test_that("a single dataset with bounds is the same as its edition out of the set", {
+  edition_helper_load()
+  run_dir <- withr::local_tempdir()
+  range_args <- list(
+    "500-999-g" = c("--birthWeightFrom", "500", "--birthWeightTo", "999"),
+    "28-31-weeks" = c("--gestationWeeksFrom", "28", "--gestationWeeksTo", "31"))
+  set <- run_generator(edition_spec_args("--edition", names(range_args), run_dir))
+  expect_identical(set$status, 0L, info = paste(set$output, collapse = "\n"))
+  for (slug in names(range_args)) {
+    path <- file.path(run_dir, "single.json")
+    run <- run_generator(c("--file", path, range_args[[slug]]))
+    expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+    single <- read_serialized_dataset(path)
+    expect_equal(single,
+                 read_serialized_dataset(file.path(run_dir, paste0(slug, ".json"))),
+                 info = slug)
+    # The bounds narrow the calculation alone: the engine takes no import that
+    # is bound already.
+    expect_equal(single$calculated_edition, reference_edition_bounds(slug))
+    expect_false(any(grepl("birth_weight|gestational_age",
+                           names(single$import_options))), info = slug)
+  }
+})
+
+test_that("bounds that bound nobody are refused before the import", {
+  run_dir <- withr::local_tempdir()
+  marker <- file.path(run_dir, "imports.log")
+  for (bounds in list(c("--birthWeightFrom", "999", "--birthWeightTo", "500"),
+                      c("--gestationWeeksFrom", "27.5"))) {
+    run <- run_generator(c("--file", file.path(run_dir, "x.json"), bounds),
+                         import_marker = marker)
+    expect_false(identical(run$status, 0L), info = bounds[[2]])
+    expect_match(paste(run$output, collapse = "\n"),
+                 "lies above the upper bound|is no bound of", info = bounds[[2]])
+  }
+  expect_false(file.exists(marker))
 })
 
 test_that("the edition-set mode refuses an unknown edition slug before the

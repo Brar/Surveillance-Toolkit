@@ -21,7 +21,9 @@
 .PARAMETER DataFile
     Render from this previously exported dataset rather than querying DHIS2. The floor of
     contributing departments counts this file just as it counts an online build's, which R
-    reads, so this mode needs Rscript too.
+    reads, so this mode needs Rscript too. A dataset of a birth-weight class or gestational-age
+    range, as -EditionSet writes them, renders as that report does, with the class-range-edition
+    preset, and one of a published report carries its slug in the output's file name.
 
 .PARAMETER OutputFormats
     One or more of pdf, html, docx, json. Defaults to pdf.
@@ -89,7 +91,13 @@
     -ReportingPeriodFrom is. Online set.
 
 .PARAMETER BirthWeightFrom
-    Minimal included birth weight. Online set.
+    Minimal included birth weight, in whole grams. This bound and the three that follow narrow what the
+    report is calculated from, not the import: it reads the patients of every birth weight and gestational
+    age, so the report of a class takes as long to import as the overall one. The bounds of a published
+    class or range (500 to 999 g, 1000 to 1499 g, 24 to 27 weeks, 28 to 31 weeks) give the same report that
+    -EditionSet builds, with the figures withheld that the published reports together would give back. For
+    any other bounds none of these is withheld, and the build warns: do not publish such a report or its
+    dataset. Online set.
 
 .PARAMETER BirthWeightTo
     Maximal included birth weight. Online set.
@@ -886,6 +894,23 @@ try {
         return
     }
 
+    # A single report over the bounds of a class or range, or over the stored dataset of
+    # one, is laid out as such a report in a set is, which its dataset decides: it holds
+    # the same few tables, whatever the bounds.
+    $singleEdition = 'overall'
+    if (-not $EditionSet -and (Test-Path -LiteralPath $floorDatasetPath)) {
+        $singleEdition = Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $floorDatasetPath -EditionTableFilePath (Join-Path $repoRootDirPath 'reports/common/reference-editions.R')
+        if ($singleEdition -ne 'overall') {
+            $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
+            if ($EnableElements) {
+                Write-Warning "The report of a class or range prints the tables that its dataset holds and no other, so -EnableElements switches nothing on in it."
+            }
+        }
+        if ($singleEdition -eq 'other') {
+            Write-Warning "No published report has this dataset's bounds, so neoipcr withheld nothing for the published ones' sake. Do not publish this report or its dataset: together with them, it can give back figures that they withhold."
+        }
+    }
+
     $quartoArgsCommon = @()
     $quartoArgsCommon += $quartoVerbosityArgs
     $outputDirRelative = [System.IO.Path]::GetRelativePath($reportDirPath, $outputDirPath)
@@ -980,7 +1005,8 @@ try {
                 # alone. One thing does not outrank the edition preset: an element switched on. The
                 # dataset of a class or range holds only the tables its report prints, so a further
                 # one would stop the render, and -EnableElements names the overall report's.
-                $isClassOrRangeRound = $null -ne $editionRound -and $editionRound -ne 'overall'
+                $roundEdition = if ($null -ne $editionRound) { $editionRound } else { $singleEdition }
+                $isClassOrRangeRound = $roundEdition -ne 'overall'
                 $editionParams = @{}
                 if ($isClassOrRangeRound) {
                     foreach ($presetParameter in $editionPresetParameters.GetEnumerator()) {
@@ -1001,7 +1027,10 @@ try {
                 # The overall edition renders under the unslugged name, the name a
                 # single build has always written: the slug marks a class or range
                 # edition off from it, and there is nothing to mark off in itself.
-                $editionNameSuffix = if ($isClassOrRangeRound) { ".$editionRound" } else { '' }
+                # A report rendered from the stored dataset of such an edition
+                # carries the slug as well, so that the four stand apart.
+                $namesEdition = $null -ne $editionRound -or ($isDataFileMode -and $roundEdition -ne 'other')
+                $editionNameSuffix = if ($isClassOrRangeRound -and $namesEdition) { ".$roundEdition" } else { '' }
 
                 foreach ($format in $renderFormats) {
                     $completedSteps++

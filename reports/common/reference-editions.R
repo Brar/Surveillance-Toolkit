@@ -89,6 +89,83 @@ reference_edition_bounds <- function(slug) {
   )
 }
 
+#' The engine's edition for the bounds of a single report
+#'
+#' A report of a birth-weight class or gestational-age range is calculated from
+#' a whole-range import, whose other patients decide what the report withholds.
+#' So its bounds go to `calculate_reference_data()` as the `edition`, never to
+#' the import, which the calculation would refuse. Bounds that no published
+#' report has are taken as well, and nothing is withheld for them: such a report
+#' beside the published ones can give withheld figures back, so it is not for
+#' publication.
+#'
+#' @param birth_weight_from,birth_weight_to The birth weights in whole grams, or
+#'   NULL for an open side
+#' @param gestational_age_from,gestational_age_to The gestational ages in
+#'   completed weeks, or NULL for an open side
+#' @return The named list of the bounds given, or NULL where none is
+reference_edition_from_bounds <- function(
+  birth_weight_from = NULL,
+  birth_weight_to = NULL,
+  gestational_age_from = NULL,
+  gestational_age_to = NULL
+) {
+  bounds <- list(
+    birth_weight_from = birth_weight_from,
+    birth_weight_to = birth_weight_to,
+    gestational_age_from = gestational_age_from,
+    gestational_age_to = gestational_age_to
+  )
+  # The calculation refuses such bounds too, but only after the import.
+  values <- lapply(bounds, function(bound) {
+    if (is.null(bound)) return(NULL)
+    value <- suppressWarnings(as.numeric(bound))
+    if (length(value) != 1L || is.na(value) || value < 0 || value %% 1 != 0) {
+      rlang::abort(paste0(
+        "'", paste(bound, collapse = ", "), "' is no bound of a birth weight ",
+        "in whole grams or of a gestational age in completed weeks."
+      ))
+    }
+    value
+  })
+  for (of in c("birth_weight", "gestational_age")) {
+    from <- values[[paste0(of, "_from")]]
+    to <- values[[paste0(of, "_to")]]
+    if (!is.null(from) && !is.null(to) && from > to) {
+      rlang::abort(paste0(
+        "The lower bound ", from, " lies above the upper bound ", to, "."
+      ))
+    }
+  }
+  bounds <- bounds[!vapply(bounds, is.null, logical(1))]
+  if (length(bounds) > 0L) bounds else NULL
+}
+
+#' Which report a reference dataset belongs to
+#'
+#' Read from the bounds that the dataset's own options carry, so that a build
+#' from a stored dataset names and lays out the report as the one that
+#' calculated it did.
+#'
+#' @param dataset A reference dataset, as `calculate_reference_data()` returns
+#'   it or as a file stores it
+#' @return A slug of `reference_edition_slugs()`, or `"other"` for a class or
+#'   range that no published report has
+reference_edition_slug_of <- function(dataset) {
+  options <- dataset$metadata$dataset_options
+  bounds <- reference_edition_from_bounds(
+    options$birth_weight_from, options$birth_weight_to,
+    options$gestational_age_from, options$gestational_age_to)
+  for (slug in reference_edition_slugs()) {
+    published <- reference_edition_bounds(slug)
+    if (setequal(names(bounds), names(published)) &&
+        all(unlist(bounds[names(published)]) == unlist(published))) {
+      return(slug)
+    }
+  }
+  "other"
+}
+
 #' The published edition slugs, in build order
 #'
 #' The five editions of the reference report, overall first: the name each

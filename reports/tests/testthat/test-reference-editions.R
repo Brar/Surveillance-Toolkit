@@ -206,6 +206,66 @@ test_that("a twin needs its edition, and a path that no published dataset has", 
                "path of a published dataset")
 })
 
+test_that("the bounds of a single report become the engine's edition, as they were given", {
+  edition_helper_load()
+  expect_null(reference_edition_from_bounds())
+  expect_identical(reference_edition_from_bounds(gestational_age_from = 24),
+                   list(gestational_age_from = 24))
+  # Bounds of no published report are taken as well.
+  expect_identical(reference_edition_from_bounds(0, 499),
+                   list(birth_weight_from = 0, birth_weight_to = 499))
+  for (bad in list(-1, 500.5, "many", NA, c(1, 2))) {
+    expect_error(reference_edition_from_bounds(birth_weight_from = bad),
+                 "is no bound of")
+  }
+  expect_error(reference_edition_from_bounds(birth_weight_from = 999,
+                                             birth_weight_to = 500),
+               "lies above the upper bound")
+  expect_error(reference_edition_from_bounds(gestational_age_from = 31,
+                                             gestational_age_to = 28),
+               "lies above the upper bound")
+})
+
+test_that("a dataset is recognized as its report's by the bounds it stores", {
+  edition_helper_load()
+  slug_of <- function(...) {
+    reference_edition_slug_of(
+      list(metadata = list(dataset_options = list(...))))
+  }
+  for (slug in reference_edition_slugs()) {
+    bounds <- lapply(reference_edition_bounds(slug), as.numeric)
+    expect_identical(do.call(slug_of, c(rev(bounds), include_test_data = FALSE)),
+                     slug)
+  }
+  expect_identical(slug_of(birth_weight_from = 500L), "other")
+  expect_identical(slug_of(birth_weight_from = 500L, birth_weight_to = 998L),
+                   "other")
+  expect_identical(slug_of(birth_weight_from = 500L, birth_weight_to = 999L,
+                           gestational_age_from = 24L), "other")
+})
+
+test_that("neoipcr calculates the same dataset from a report's bounds as from its published edition", {
+  edition_helper_load()
+  import <- fixture_import_exposure_patients()
+  calculated <- function(edition) {
+    dataset <- neoipcr::calculate_reference_data(import, edition = edition,
+                                                 use_cache = FALSE)
+    dataset$metadata$calculated <- NULL
+    dataset
+  }
+  withheld <- 0L
+  # One of each division: each calculation takes its time.
+  for (slug in c("500-999-g", "28-31-weeks")) {
+    bounds <- reference_edition_bounds(slug)
+    # As the command line and Quarto hand them over.
+    given <- lapply(bounds, as.numeric)
+    single <- calculated(do.call(reference_edition_from_bounds, given))
+    expect_equal(single, calculated(bounds), info = slug)
+    withheld <- withheld + nrow(single$withheld)
+  }
+  expect_gt(withheld, 0L)
+})
+
 test_that("reference_edition_slugs lists the five slugs, overall first", {
   edition_helper_load()
   expect_equal(reference_edition_slugs(),

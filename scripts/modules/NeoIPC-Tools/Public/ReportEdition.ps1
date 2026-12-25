@@ -288,3 +288,58 @@ function Get-NeoIPCReferenceDatasetDepartmentCount {
     }
     return [int]$count
 }
+
+<#
+.SYNOPSIS
+Tell which report a serialized reference dataset belongs to.
+
+.DESCRIPTION
+Reads the birth-weight and gestational-age bounds that a serialized NeoIPC reference dataset
+carries in its options and compares them with those of the published reports, whose one table,
+reports/common/reference-editions.R, does the comparison. The dataset is decoded in R, as
+Get-NeoIPCReferenceDatasetDepartmentCount decodes it and for the same reason, so Rscript must
+be on PATH and its R must carry jsonlite.
+
+.PARAMETER DatasetFilePath
+The dataset's JSON file, path of an existing file.
+
+.PARAMETER EditionTableFilePath
+The path of reports/common/reference-editions.R.
+
+.OUTPUTS
+[System.String] The slug of a published report, 'overall' for a dataset without bounds, or 'other'
+for a class or range that no published report has.
+
+.EXAMPLE
+$edition = Get-NeoIPCReferenceDatasetEdition -DatasetFilePath reference.json -EditionTableFilePath reports/common/reference-editions.R
+
+Reads whether the dataset is the overall report's, and whose it is otherwise.
+#>
+function Get-NeoIPCReferenceDatasetEdition {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$DatasetFilePath,
+
+        [Parameter(Mandatory)]
+        [string]$EditionTableFilePath
+    )
+
+    foreach ($path in $DatasetFilePath, $EditionTableFilePath) {
+        if (-not (Test-Path -LiteralPath $path)) {
+            throw "The file '$path' does not exist."
+        }
+    }
+    $reader = 'a <- commandArgs(trailingOnly = TRUE); source(a[[1]]); cat(reference_edition_slug_of(jsonlite::unserializeJSON(readLines(a[[2]], warn = FALSE))))'
+    # The exit code is judged below, so a global native-command error preference must not
+    # throw over it; the assignment is local to this function's scope.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $reported = @(& (Get-Command -Name Rscript -ErrorAction Stop).Source --vanilla -e $reader $EditionTableFilePath $DatasetFilePath 2>&1)
+    $exitCode = $LASTEXITCODE
+    $slug = (@($reported | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join '').Trim()
+    if ($exitCode -ne 0 -or -not $slug) {
+        throw "The report that the dataset file '$(Split-Path -Leaf $DatasetFilePath)' belongs to cannot be read (R reported: $(($reported | ForEach-Object { "$_" }) -join ' '))."
+    }
+    return $slug
+}

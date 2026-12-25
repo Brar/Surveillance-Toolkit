@@ -64,6 +64,7 @@
         # ReportEdition
         'Get-NeoIPCReportPreset'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
+        'Get-NeoIPCReferenceDatasetEdition'
         'Get-NeoIPCReferenceEditionPresetConflict'
         'Resolve-NeoIPCReferenceEditionDoi'
         # PAT

@@ -8,8 +8,7 @@
     editions render from.
 
 .DESCRIPTION
-    Covers Get-NeoIPCReportPreset and Get-NeoIPCReferenceDatasetDepartmentCount of
-    Public/ReportEdition.ps1, and the class-range-edition entry of
+    Covers the functions of Public/ReportEdition.ps1 and the class-range-edition entry of
     reports/Reference-Report/presets.json. The floor of 5 contributing departments a
     Reference Report edition may publish under is decided by the edition's design; this
     file pins what the helpers read, the builder decides whether to stop on it.
@@ -281,6 +280,56 @@ writeLines(jsonlite::serializeJSON(5L), args[[6]])
         } finally {
             $env:PATH = $savedPath
         }
+    }
+}
+
+Describe 'Get-NeoIPCReferenceDatasetEdition' {
+    $script:RscriptAvailable = [bool](Get-Command -Name Rscript -ErrorAction SilentlyContinue)
+
+    BeforeAll {
+        $script:EditionTable = Join-Path $RepoRoot 'reports/common/reference-editions.R'
+        $gen = Join-Path $TestDrive 'make-edition-datasets.R'
+        @'
+args <- commandArgs(trailingOnly = TRUE)
+write <- function(path, ...) {
+  writeLines(jsonlite::serializeJSON(structure(
+    list(n_departments = 26L, metadata = list(dataset_options = list(...))),
+    class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))), path)
+}
+write(args[[1]], include_test_data = FALSE)
+write(args[[2]], gestational_age_from = 28L, gestational_age_to = 31L)
+write(args[[3]], birth_weight_from = 500L, birth_weight_to = 1499L)
+'@ | Set-Content -LiteralPath $gen -Encoding utf8NoBOM
+        $script:OverallDataset = Join-Path $TestDrive 'edition-overall.json'
+        $script:RangeDataset = Join-Path $TestDrive 'edition-range.json'
+        $script:OtherDataset = Join-Path $TestDrive 'edition-other.json'
+        $script:NoDataset = Join-Path $TestDrive 'edition-none.json'
+        'not json at all' | Set-Content -LiteralPath $NoDataset -Encoding utf8NoBOM
+        if (Get-Command -Name Rscript -ErrorAction SilentlyContinue) {
+            & Rscript --vanilla $gen $OverallDataset $RangeDataset $OtherDataset
+            if ($LASTEXITCODE -ne 0) {
+                throw "The R fixture writer failed with exit code $LASTEXITCODE."
+            }
+        }
+    }
+
+    It 'names the published report whose bounds the dataset stores' -Skip:(-not $script:RscriptAvailable) {
+        Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $OverallDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'overall'
+        Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $RangeDataset -EditionTableFilePath $EditionTable | Should -BeExactly '28-31-weeks'
+    }
+
+    It 'tells bounds that no published report has from those of one' -Skip:(-not $script:RscriptAvailable) {
+        Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $OtherDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'other'
+    }
+
+    It 'stops with an error that names the file on what is no serialized dataset' -Skip:(-not $script:RscriptAvailable) {
+        { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $NoDataset -EditionTableFilePath $EditionTable } |
+            Should -Throw "*'edition-none.json'*"
+    }
+
+    It 'names a file that does not exist' {
+        { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath (Join-Path $TestDrive 'absent.json') -EditionTableFilePath $EditionTable } |
+            Should -Throw "*absent.json*does not exist*"
     }
 }
 

@@ -22,6 +22,7 @@ source("../common/interval-flags.R")
 source("../common/withheld.R")
 source("../common/antibiotic-table-shape.R")
 source("../common/legacy-dataset.R")
+source("../common/reference-editions.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -240,6 +241,12 @@ if (!is.null(params$referenceDataFile)) {
         params$referenceDataFile,
         file.info(params$referenceDataFile)$size)))
 } else {
+  # The bounds of a class or range narrow the calculation and not the import.
+  reference_edition <- reference_edition_from_bounds(
+    birth_weight_from = params$birthWeightFrom,
+    birth_weight_to = params$birthWeightTo,
+    gestational_age_from = params$gestationWeeksFrom,
+    gestational_age_to = params$gestationWeeksTo)
   reference_data <- with_error_trace(
     neoipcr::import_dhis2(
       connection_options = get_connection_options(
@@ -248,16 +255,12 @@ if (!is.null(params$referenceDataFile)) {
       dataset_options = get_dataset_options(
         reportingPeriodFrom = params$reportingPeriodFrom,
         reportingPeriodTo = params$reportingPeriodTo,
-        birthWeightFrom = params$birthWeightFrom,
-        birthWeightTo = params$birthWeightTo,
-        gestationWeeksFrom = params$gestationWeeksFrom,
-        gestationWeeksTo = params$gestationWeeksTo,
         reportingCountries = params$reportingCountries,
         departmentFilter = params$departmentFilter,
         testUnitFilter = params$testUnitFilter,
         defaultPatientFilter = params$defaultPatientFilter,
         validationExceptionFile = params$validationExceptionFile)) |>
-      neoipcr::calculate_reference_data())
+      neoipcr::calculate_reference_data(edition = reference_edition))
 }
 
 # The threshold the sparse footnotes name is the one the calculation stored

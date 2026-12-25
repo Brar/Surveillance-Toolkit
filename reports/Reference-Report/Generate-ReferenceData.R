@@ -30,6 +30,12 @@ printUsage <- function() {
     "  --birthWeightTo, -W <number>         Maximal included birth weight\n",
     "  --gestationWeeksFrom, -g <number>    Minimal included gestational age\n",
     "  --gestationWeeksTo, -G <number>      Maximal included gestational age\n",
+    "                                       These four narrow the calculation, not\n",
+    "                                       the import, which reads every patient.\n",
+    "                                       Only for the bounds of a published edition\n",
+    "                                       does the dataset withhold what the other\n",
+    "                                       reports would give back; do not publish\n",
+    "                                       one with other bounds.\n",
     "  --reportingCountries, -c <list>      Comma-separated ISO codes\n",
     "  --departmentFilter, -d <list>        Comma-separated department codes\n",
     "  --includeTestUnits, -t               Include test departments\n",
@@ -87,10 +93,6 @@ short_map <- list(
 getDatasetOptions <- function(
   reportingPeriodFrom,
   reportingPeriodTo,
-  birthWeightFrom,
-  birthWeightTo,
-  gestationWeeksFrom,
-  gestationWeeksTo,
   reportingCountries,
   departmentFilter,
   includeTestUnits,
@@ -122,10 +124,6 @@ getDatasetOptions <- function(
     include_event = "full",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
-    birth_weight_from = birthWeightFrom,
-    birth_weight_to = birthWeightTo,
-    gestational_age_from = gestationWeeksFrom,
-    gestational_age_to = gestationWeeksTo,
     country_filter = reportingCountries,
     department_filter = departmentFilter,
     include_test_data = isTRUE(includeTestUnits),
@@ -311,16 +309,24 @@ validate_edition_set(
   output_file = args$file
 )
 
-# The set names the edition argument on every calculation, so it needs a
-# neoipcr whose calculate_reference_data() takes one; refusing a package that
-# does not here ends the run before the import it would otherwise pay for and
-# fail only after.
-if (length(editionSet) > 0L &&
+# The bounds of a single report narrow its calculation and not the import.
+singleEdition <- reference_edition_from_bounds(
+  birth_weight_from = birthWeightFrom,
+  birth_weight_to = birthWeightTo,
+  gestational_age_from = gestationWeeksFrom,
+  gestational_age_to = gestationWeeksTo
+)
+
+# The set names the edition argument on every calculation, and so does a single
+# report with bounds, so both need a neoipcr whose calculate_reference_data()
+# takes one; refusing a package that does not here ends the run before the
+# import it would otherwise pay for and fail only after.
+if ((length(editionSet) > 0L || !is.null(singleEdition)) &&
     !"edition" %in% names(formals(neoipcr::calculate_reference_data))) {
   rlang::abort(paste0(
-    "Calculating an edition set needs a neoipcr whose ",
-    "calculate_reference_data() takes an edition argument; the one loaded ",
-    "does not have one."
+    "Calculating an edition set, or the report of a class or range, needs a ",
+    "neoipcr whose calculate_reference_data() takes an edition argument; the ",
+    "one loaded does not have one."
   ))
 }
 
@@ -360,10 +366,6 @@ connectionOptions <- get_connection_options(
 datasetOptions <- getDatasetOptions(
   reportingPeriodFrom = reportingPeriodFrom,
   reportingPeriodTo = reportingPeriodTo,
-  birthWeightFrom = birthWeightFrom,
-  birthWeightTo = birthWeightTo,
-  gestationWeeksFrom = gestationWeeksFrom,
-  gestationWeeksTo = gestationWeeksTo,
   reportingCountries = reportingCountries,
   departmentFilter = departmentFilter,
   includeTestUnits = includeTestUnits,
@@ -443,7 +445,11 @@ if (length(editionSet) > 0L) {
                   "audit alone. Never publish or upload it."))
   }
 } else {
-  referenceData <- neoipcr::calculate_reference_data(rawData)
+  referenceData <- if (is.null(singleEdition)) {
+    neoipcr::calculate_reference_data(rawData)
+  } else {
+    neoipcr::calculate_reference_data(rawData, edition = singleEdition)
+  }
 
   logDebug("Reference data calculation completed.")
 

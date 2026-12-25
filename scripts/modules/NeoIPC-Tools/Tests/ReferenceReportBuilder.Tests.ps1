@@ -1682,6 +1682,85 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'A single report of a class or range' {
+        BeforeAll {
+            # Datasets of five departments with the bounds that a class report stores, that no published
+            # report has, and that the overall report lacks.
+            $generator = Join-Path $TestDrive 'make-bounded.R'
+            @'
+for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
+  options <- if (length(spec) > 1L) as.list(as.integer(strsplit(spec[[2]], "-")[[1]])) else list()
+  if (length(options)) names(options) <- c("birth_weight_from", "birth_weight_to")
+  writeLines(jsonlite::serializeJSON(structure(
+    list(n_departments = 5L, metadata = list(dataset_options = options)),
+    class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))), spec[[1]])
+}
+'@ | Set-Content -LiteralPath $generator -Encoding utf8NoBOM
+            $script:Bounded = @{
+                Published = Join-Path $TestDrive 'bounded-published.json'
+                Other = Join-Path $TestDrive 'bounded-other.json'
+                Overall = Join-Path $TestDrive 'bounded-none.json'
+            }
+            & $RealRscript --vanilla $generator "$($Bounded.Published)|500-999" "$($Bounded.Other)|0-499" $Bounded.Overall
+            if ($LASTEXITCODE -ne 0) { throw 'The bounded datasets could not be written.' }
+            $script:RenderSingle = {
+                param($Arguments, $Dataset)
+                Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+                $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset ($Arguments + @('-OutputDir', (Join-Path $TestDrive 'out-single-class'))) $null
+                $calls = @(& $CallGroups $QuartoLog 'render')
+                [pscustomobject]@{
+                    Exit = $result.Exit
+                    Text = & $ChildText $result.Lines
+                    Calls = $calls.Count
+                    Words = $calls[0]
+                    Output = $calls[0][$calls[0].IndexOf('-o') + 1]
+                }
+            }
+        }
+
+        It 'renders a stored dataset of a published class as the set does, and names it in the output' {
+            $render = & $RenderSingle @('-DataFile', $Bounded.Published) $null
+            $render.Exit | Should -Be 0
+            $render.Calls | Should -Be 1
+            $render.Output | Should -Match '_NeoIPC-Surveillance-Reference-Report\.500-999-g\.en\.pdf$'
+            foreach ($key in (Get-NeoIPCReportPreset -PresetsFilePath $PresetsFile -Name 'class-range-edition').Keys) {
+                $render.Words | Should -Contain "${key}:false"
+            }
+            $render.Text | Should -Not -Match 'Do not publish'
+        }
+
+        It 'renders one of the overall report as before' {
+            $render = & $RenderSingle @('-DataFile', $Bounded.Overall, '-EnableElements', 'SecondaryBloodstreamInfectionRates') $null
+            $render.Output | Should -Match '_NeoIPC-Surveillance-Reference-Report\.en\.pdf$'
+            $render.Words | Should -Contain 'includeSecondaryBsiRateTable:true'
+            @($render.Words) -like 'includeSsiRateTable:*' | Should -BeNullOrEmpty
+        }
+
+        It 'switches nothing on in it, and says so' {
+            $render = & $RenderSingle @('-DataFile', $Bounded.Published, '-EnableElements', 'SecondaryBloodstreamInfectionRates') $null
+            $render.Exit | Should -Be 0
+            $render.Words | Should -Not -Contain 'includeSecondaryBsiRateTable:true'
+            $render.Text | Should -Match '-EnableElements switches nothing on in it'
+        }
+
+        It 'warns that a report with bounds of its own is not for publication' {
+            $render = & $RenderSingle @('-DataFile', $Bounded.Other) $null
+            $render.Exit | Should -Be 0
+            $render.Output | Should -Match '_NeoIPC-Surveillance-Reference-Report\.en\.pdf$'
+            $render.Words | Should -Contain 'includeSsiRateTable:false' -Because 'its dataset lacks the same tables'
+            $render.Text | Should -Match 'Do not publish this report or its dataset'
+        }
+
+        It 'lays an online build with bounds out in the same way, and hands the bounds to the data step' {
+            $render = & $RenderSingle @('-Token', $SyntheticToken, '-BirthWeightFrom', '500', '-BirthWeightTo', '999') $Bounded.Published
+            $render.Exit | Should -Be 0
+            $render.Words | Should -Contain 'includeSsiRateTable:false'
+            $generation = @(& $CallGroups $RscriptLog '--vanilla' | Where-Object { $_ -like '*Generate-ReferenceData.R' })
+            $generation[0][$generation[0].IndexOf('--birthWeightFrom') + 1] | Should -BeExactly '500'
+            $generation[0][$generation[0].IndexOf('--birthWeightTo') + 1] | Should -BeExactly '999'
+        }
+    }
+
     Context 'A DOI given in the wrong place' {
         It 'refuses <What> before any child runs' -ForEach @(
             @{ What = 'one DOI for the whole set'; Arguments = @('-EditionSet', '-CitationDoi', '10.5281/zenodo.1'); Message = 'all five reports' }
