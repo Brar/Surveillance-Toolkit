@@ -262,6 +262,12 @@ if (!is.null(tbl_data)) {
           ssi_s$present)),
       sR, pooled_ci = include_pooled_ci)
 
+  # The reference's contributors beneath the table, which prints no quartiles.
+  contrib <- contributors_note(reference_data, "ssi_rate_table", sR)
+  if (length(contrib))
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note = contrib)
+
   table_unless_withheld(gt_tbl, reference_data, "ssi_rate_table", sR,
                         ssi_key_values)
 } else {

@@ -174,7 +174,8 @@ test_that("the Partner Report calculates its department data at the reference's 
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
@@ -236,7 +237,8 @@ test_that("the Partner Report renders a stored department dataset whose
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
@@ -290,7 +292,8 @@ test_that("the Partner Report reads a stored department dataset without a
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   mismatch <- get("benchmark_threshold_mismatch", envir = globalenv())
   expect_equal(mismatch, list(own = 16, reference = 20))

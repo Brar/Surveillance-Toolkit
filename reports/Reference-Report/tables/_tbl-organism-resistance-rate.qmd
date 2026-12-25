@@ -516,10 +516,11 @@ if (any(ia_residual, na.rm = TRUE)) {
 ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "count",
                                 units = sR$contributors$unitsTestedInfectionsWithAgent,
                                 scope = "row",
-                                row_labels = as.character(gt_tbl$`_data`$group))
+                                row_labels = as.character(gt_tbl$`_data`$group),
+                                row_groups = ia_category_labels(tbl_data$abr, sR))
 if (length(ia_contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = ia_contrib)
+    gt::tab_source_note(source_note = gt::md(ia_contrib))
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.

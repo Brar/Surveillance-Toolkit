@@ -606,7 +606,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the infectious agents by type of infection in the Reference Report, under the share of infections
   tested in the Partner Report, and under the rate of surgical site infections in both, and the
   Access share had none or one that spoke of events. The Partner Report also says of a
-  department's own rate of surgical site infections when it has no interval or few infants carry it.
+  department's own rate of surgical site infections, and of its own shares of the infectious agents by
+  type of infection, when it has no interval, its data are sparse, or few infants carry it.
+- Both reports state beneath the table of surgical site infections how many departments and patients
+  contributed to the reference's rates, as they do beneath every other table.
+- Where the note beneath a table gives each row's number of departments, both reports name the rows so
+  that they can be told apart: the tables of resistant infections and of resistance rates repeat their
+  rows under several resistance categories, which the note now names, and any ventilatory support stood
+  there as "Any".
 - The Reference Report's table on resistance testing no longer prints an unexplained column "total".
 - Both reports print that table with the confidence intervals of its quartiles also where a first
   quartile of 0 has its note. They stopped there.

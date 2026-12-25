@@ -409,14 +409,17 @@ gt_tbl <- hide_engine_columns(gt_tbl) |>
 # them for this slot: the exposure rows divide by patient-days and the
 # Access share by days of therapy, so its statement gives one clause per
 # rule, naming the rows as the stub prints them where they differ in the
-# departments that enter their quartiles.
+# departments that enter their quartiles. The row of any ventilatory support
+# is "Any" beneath its heading, which the statement does not have.
 us_rows <- as.character(tbl_data$factor)
 us_days <- us_rows != "access_share"
+us_labels <- as.character(tbl$factor)
+us_labels[us_rows == "vs"] <- sR$`tbl-risk-density-rates`$vs
 contrib <- contributors_note(
   reference_data, "usage_density_rate_table", sR,
   measures = list(
     list(rule = "days", units = sR$contributors$unitsPatientDays,
-         labels = tbl$factor[us_days],
+         labels = us_labels[us_days],
          counts = tbl_data$quartile_departments[us_days]),
     list(measure = sR$contributors$measureAccessShare,
          rule = "days", units = sR$contributors$unitsDaysOfTherapy,

@@ -1861,7 +1861,8 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
                             units = inclusion$units)
   }
   if (!is.null(inclusion$labels)) {
-    counts <- contributors_row_counts(sR, inclusion$labels, inclusion$counts)
+    counts <- contributors_row_counts(sR, inclusion$labels, inclusion$counts,
+                                      inclusion$groups)
     if (!nzchar(counts)) {
       return(interpolate_translation(
         contributors_pooled_patients_key(sR, entry),
@@ -2090,9 +2091,12 @@ table_quartile_departments <- function(dataset, table) {
 #' @param scope How the statement opens its Quartiles half: "plain",
 #'   "row" or "share", as the table's unit refers to the row; it rides the
 #'   list on to `contributors_statement()`.
+#' @param row_groups The heading that each row stands under, aligned to the
+#'   labels, in a table that repeats its row names under several headings.
 #' @return The list `contributors_statement()` expects, or NULL.
 contributors_inclusion <- function(dataset, table, rule, units,
-                                   row_labels = NULL, scope = "plain") {
+                                   row_labels = NULL, scope = "plain",
+                                   row_groups = NULL) {
   entered <- table_quartile_departments(dataset, table)
   if (is.null(entered)) {
     return(NULL)
@@ -2120,7 +2124,7 @@ contributors_inclusion <- function(dataset, table, rule, units,
     return(NULL)
   }
   list(rule = rule, units = units, labels = row_labels,
-       counts = entered$counts, scope = scope)
+       counts = entered$counts, groups = row_groups, scope = scope)
 }
 
 #' The labels and counts of the rows that print quartiles
@@ -2135,16 +2139,27 @@ contributors_inclusion <- function(dataset, table, rule, units,
 #' @param sR The string resources, which carry the separator between a
 #'   label and its count and between the list's entries.
 #' @param labels,counts The rows' printed labels and counts, aligned.
-#' @return "label n, label n" of the named rows, or "".
-contributors_row_counts <- function(sR, labels, counts) {
+#' @param groups The headings the rows stand under, aligned to the labels, or
+#'   NULL where no row name repeats.
+#' @return "label n, label n" of the named rows, under each of their headings
+#'   as "heading: label n, label n; heading: label n", or "".
+contributors_row_counts <- function(sR, labels, counts, groups = NULL) {
   keep <- !is.na(counts) & !is.na(labels)
   # Format each count on its own: `format_integer` reaches format(), which
   # pads a vector to the width of its widest element and would write
   # "INV  0" beside a two-digit row.
   counts_txt <- vapply(counts[keep], format_integer, character(1L))
   names_txt <- sub("^(\u2002+|\\\\- )", "", labels[keep])
-  paste(paste0(names_txt, sR$contributors$joinLabelCount, counts_txt),
-        collapse = sR$contributors$separatorList)
+  entries <- paste0(names_txt, sR$contributors$joinLabelCount, counts_txt)
+  in_list <- function(x) paste(x, collapse = sR$contributors$separatorList)
+  if (is.null(groups)) {
+    return(in_list(entries))
+  }
+  headings <- unique(groups[keep])
+  paste(vapply(headings, function(heading) {
+    paste(interpolate_translation(sR$term_label, term = heading),
+          in_list(entries[groups[keep] == heading]))
+  }, character(1L)), collapse = sR$contributors$separatorClauses)
 }
 
 #' The per-measure clauses of a table pooling measures
@@ -2269,11 +2284,13 @@ contributors_entry <- function(dataset) {
 #'   `contributors_statement()` takes them.
 #' @param scope How the Quartiles half opens, with `rule` and `units`, as
 #'   `contributors_inclusion()` takes it.
+#' @param row_groups The headings the rows stand under, with `row_labels`, as
+#'   `contributors_inclusion()` takes them.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_note <- function(dataset, table, sR, rule = NULL,
                               units = NULL, abr = NULL, row = NULL,
                               row_labels = NULL, measures = NULL,
-                              scope = "plain") {
+                              scope = "plain", row_groups = NULL) {
   contrib <- contributors_entry(dataset)
   if (is.null(contrib)) {
     return(character(0))
@@ -2281,7 +2298,8 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
   inclusion <- if (is.null(rule) || !is.null(measures)) {
     NULL
   } else {
-    contributors_inclusion(dataset, table, rule, units, row_labels, scope)
+    contributors_inclusion(dataset, table, rule, units, row_labels, scope,
+                           row_groups)
   }
   contributors_statement(
     contrib, table, FALSE,

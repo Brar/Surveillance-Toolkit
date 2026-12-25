@@ -599,14 +599,19 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
   # benchmark saved without them prints none. The statement is the joined
   # reference's, so its rows are the benchmark's own, named as the stub
   # prints them; its clauses follow the two rules, the exposure rows'
-  # patient-days and the Access share's days of therapy.
+  # patient-days and the Access share's days of therapy. The row of any
+  # ventilatory support is "Any" beneath its heading, which the statement does
+  # not have.
   usd_slot <- benchmark_data$usage_density_rate_table
   us_days <- as.character(usd_slot$factor) != "access_share"
+  us_labels <- as.character(tbl$`_data`$factor)
+  us_labels[as.character(usd_slot$factor) == "vs"] <-
+    sR$`tbl-risk-density-rates`$vs
   contrib <- contributors_note(
     benchmark_data, "usage_density_rate_table", sR,
     measures = list(
       list(rule = "days", units = sR$contributors$unitsPatientDays,
-           labels = as.character(tbl$`_data`$factor)[us_days],
+           labels = us_labels[us_days],
             counts = usd_slot$quartile_departments_ref[us_days]),
        list(measure = sR$contributors$measureAccessShare,
             rule = "days", units = sR$contributors$unitsDaysOfTherapy,

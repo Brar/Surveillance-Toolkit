@@ -31,6 +31,14 @@ ia_engine_table <- function(data, slots) {
   FALSE
 }
 
+# The headings of the resistance categories in the tables that repeat their
+# rows under each, by the engine's codes. The labels are Markdown.
+ia_category_labels <- function(abr, sR) {
+  labels <- c("3gcr" = sR$`3gcr_label`, car = sR$carbr_label,
+              cor = sR$colr_label, mrsa = sR$mrsa_label, vre = sR$vre_label)
+  unname(labels[as.character(abr)])
+}
+
 # The lower-cased form of an identity. The locale-aware `tolower()` must not
 # fold identifiers: its case tables are the platform's, and a Turkish casing
 # would map the capital I to a dotless letter, leaving an identity like
