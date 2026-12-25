@@ -66,8 +66,24 @@ denominator_sentences <- c(
   "tbl-abr-infection-rate" = paste(
     "Infection rates with resistant infectious agents are expressed per 1000",
     "patient-days."),
+  "tbl-risk-density-rates" =
+    "Risk and protective factor rates are expressed per patient-days.",
   "tbl-surgical-procedure-rates" =
     "Surgical procedure rates are expressed per patient.")
+
+# The sentences on the two tables of incidence densities, one for each alone
+# and one for both.
+density_sentences <- c(
+  "Incidence density rates are expressed per patient-days.",
+  paste("Device-associated incidence density rates are expressed per",
+        "device-days."),
+  paste("Incidence density rates are expressed per patient-days,",
+        "device-associated ones per device-days."))
+
+contains <- function(text, sentences) {
+  vapply(sentences, grepl, logical(1), x = text, fixed = TRUE,
+         USE.NAMES = FALSE)
+}
 
 test_that("each table prints for its own parameter, under its own caption and with its own denominator", {
   switches <- unique(report_tables)
@@ -90,6 +106,10 @@ test_that("each table prints for its own parameter, under its own caption and wi
       found <- grepl(denominator_sentences[[table]], text, fixed = TRUE)
       expect_identical(found, table %in% expected, info = table)
     }
+    densities <- names(report_tables)[1:2] %in% expected
+    expect_identical(contains(text, density_sentences),
+                     if (all(densities)) c(FALSE, FALSE, TRUE) else
+                       c(densities, FALSE))
     # And no text points to a table that is switched off.
     pointers <- unlist(regmatches(
       text, gregexpr("@tbl-[a-z0-9-]*[a-z0-9]", text)))
@@ -109,8 +129,12 @@ test_that("the report of a class or range needs none of the tables its dataset l
   introduction <- lines[seq(match("## Introduction", lines) + 1L,
                             match("## Methodology", lines) - 1L)]
   expect_length(grep("infectious agent|[Ss]urgical", introduction), 0L)
-  expect_match(introduction, "Incidence density rates and risk", all = FALSE,
-               fixed = TRUE)
+  expect_match(introduction, paste(
+    "Rates in this report use different denominators depending on the metric.",
+    density_sentences[[3L]],
+    denominator_sentences[["tbl-risk-density-rates"]],
+    "Where a formula stands beneath a table, it gives the exact denominator."),
+    all = FALSE, fixed = TRUE)
 })
 
 test_that("a table without data prints its sentence, not the sentence's markup", {

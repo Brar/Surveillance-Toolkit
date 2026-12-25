@@ -387,6 +387,16 @@ withheld_table_whole <- function(dataset, table, key_values = list()) {
   length(rows) > 0L && all(rows)
 }
 
+# Whether a report prints figures in a table, which a text that speaks of the
+# table asks first: the report shows the table, and the dataset has rows for it
+# and does not withhold all of them. `key` names the column that tells the
+# table's rows apart.
+table_prints_figures <- function(shown, dataset, table, key) {
+  rows <- dataset[[table]]
+  isTRUE(shown) && NROW(rows) > 0L &&
+    !withheld_table_whole(dataset, table, as.list(rows[key]))
+}
+
 # The notes of a table of the Reference Report on what its dataset withholds,
 # each figure under one of them alone: a row noted on every figure it prints,
 # a column at its label, and a single figure at its cell. `key_values` names

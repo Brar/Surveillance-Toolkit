@@ -54,13 +54,17 @@ nosocomial_severe_infections_withheld_clause: >-
 nosocomial_severe_infections_withheld_clause_one: >-
   {patient_count} patient was included, but this report withholds its
   severe-infection figures
-# Translators: this sentence follows the lead-in "In total," in the place of
-# the numbers of infectious agents and of infections with one; begin
-# lowercase and leave no period at the end, since the code closes it.
+# Translators: this sentence stands in the place of the one that opens with
+# "In total," and gives the numbers of infectious agents and of infections
+# with one.
 infectious_agent_counts_withheld: >-
-  no figures are given, because this report withholds the counts of
-  infectious agents, so that no department's figures can be worked out from
-  them
+  This report withholds the counts of infectious agents, so that no
+  department's figures can be worked out from them.
+# Translators: the sentence that opens the section on infectious agents. The
+# placeholder {counts} holds the rest of the sentence with its full stop: the
+# text whose key begins with "infectious_agents_recorded" or, without figures,
+# "opening_counts_omitted".
+infectious_opening_overall: "In total, {counts}"
 # Translators: the second sentence of the report's introduction, after "This
 # document is a reference report on the NeoIPC Surveillance." The one whose key
 # ends in "_no_agents" prints in a report without a table on infectious agents.
@@ -100,10 +104,18 @@ overview_withheld_names:
   numberOfPatients: the number of patient records
   sumOfPatientDays: the sum of patient days
 # Translators: the introduction says what the rates of the report are expressed
-# per. Each of the five sentences below prints only where the report shows the
-# table it speaks of, so any of them can stand without the others. The keys
-# with "_engine" speak of the tables as they are calculated today, the ones
-# without of the same tables in a dataset of an earlier release.
+# per. Each of the sentences below prints only where the report shows the table
+# it speaks of, so any of them can stand without the others. The keys with
+# "_engine" speak of the tables as they are calculated today; the ones with the
+# same name without it speak of the same tables in a dataset of an earlier
+# release.
+rates_denominators_incidence: Incidence density rates are expressed per patient-days.
+rates_denominators_devices: Device-associated incidence density rates are expressed per device-days.
+# Translators: the two sentences above in one, for a report with both tables.
+rates_denominators_incidence_and_devices: >-
+  Incidence density rates are expressed per patient-days, device-associated
+  ones per device-days.
+rates_denominators_risk: Risk and protective factor rates are expressed per patient-days.
 rates_denominators_detection: Infectious agent detection rates are expressed per infections.
 rates_denominators_detection_engine: >-
   The infectious-agent figures give, for each infection type, the positive

@@ -593,6 +593,18 @@ abr_table_withheld <- withheld_table_whole(
 refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
   !withheld_table_whole(reference_data, "resistance_test_rate_table")
 
+# The tables that the texts of their sections and the introduction speak of,
+# each where the report prints figures in it.
+incidence_table_prints <- table_prints_figures(
+  params$includeIncidenceDensityTable, reference_data,
+  "incidence_density_rate_table", "inf")
+device_table_prints <- table_prints_figures(
+  params$includeDeviceAssociatedIncidenceDensityTable, reference_data,
+  "dev_ass_incidence_density_rate_table", "dev")
+risk_table_prints <- table_prints_figures(
+  params$includeRiskDensityRateTable, reference_data,
+  "usage_density_rate_table", "factor")
+
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The
 # dataset of a class or range leaves tables out: such a table is of neither
@@ -601,15 +613,20 @@ refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
 introduction_contents <- if (show_section_infectious || show_section_diagnostics)
   sR$introduction_contents else sR$introduction_contents_no_agents
 rates_denominators <- local({
-  detection <- reference_data$infectious_agent_detection_rate_per_inf_type_table
-  detection_printed <- params$includeInfectiousAgentDetectionRateTable &&
-    NROW(detection) > 0L &&
-    !withheld_table_whole(
-      reference_data, "infectious_agent_detection_rate_per_inf_type_table",
-      list(inf = detection$inf))
+  detection_printed <- table_prints_figures(
+    params$includeInfectiousAgentDetectionRateTable, reference_data,
+    "infectious_agent_detection_rate_per_inf_type_table", "inf")
   resistance_printed <- params$includeResistantPathogenInfectionRateTable &&
     NROW(reference_data$abr_infection_rate_table) > 0L
   paste(c(
+    if (incidence_table_prints && device_table_prints) {
+      sR$rates_denominators_incidence_and_devices
+    } else if (incidence_table_prints) {
+      sR$rates_denominators_incidence
+    } else if (device_table_prints) {
+      sR$rates_denominators_devices
+    },
+    if (risk_table_prints) sR$rates_denominators_risk,
     if (detection_printed) {
       if (detection_rate_engine) sR$rates_denominators_detection_engine else
         sR$rates_denominators_detection
@@ -696,13 +713,15 @@ nosocomial_severe_infections_clause <- if (!show_nosocomial_opening) "" else
           patient_count = dR$numberOfPatients) else ""
     } else opening_omitted(sR, opening_flags_records, "clause")
 infectious_agents_recorded <- if (!show_infectious_opening) "" else
-  if (infectious_opening_printable)
-    infectious_agents_opening(
-      ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
-      dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR) else
-    if (infectious_agent_counts_withheld)
-      paste0(sR$infectious_agent_counts_withheld, ".") else
-      opening_omitted(sR, opening_flags_records, "opening")
+  if (!infectious_opening_printable && infectious_agent_counts_withheld)
+    sR$infectious_agent_counts_withheld else
+    interpolate_translation(
+      sR$infectious_opening_overall,
+      counts = if (infectious_opening_printable)
+        infectious_agents_opening(
+          ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
+          dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR) else
+        opening_omitted(sR, opening_flags_records, "opening"))
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among all patients, where the opening prints

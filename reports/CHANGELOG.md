@@ -627,7 +627,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The introduction of the Reference Report gives the denominator of a rate only where the report prints
   that rate's table, and speaks of infectious agents only where the report has a table on them. The report
   of a birth-weight class or gestational-age range has none on infectious agents or surgery, yet gave the
-  denominators of three such rates, two of them as an earlier release defined them.
+  denominators of three such rates, two of them as an earlier release defined them. The introduction now
+  names device-days for the device-associated incidence densities, for which it named patient-days.
+- The introductions of both reports no longer say that every table has a formula that gives its
+  denominator. The tables of the patients exposed and of the surgical procedures have none.
 - Where the Partner Report cannot compare a table with the reference, it no longer says beneath the table
   how many departments and patients contributed to that reference.
 - The Partner Report prints the opening texts on diagnostics, on risk and protective factors, and on
