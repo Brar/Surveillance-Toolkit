@@ -593,6 +593,35 @@ abr_table_withheld <- withheld_table_whole(
 refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
   !withheld_table_whole(reference_data, "resistance_test_rate_table")
 
+# What the introduction says of the report's contents and of the rates'
+# denominators, each only where the report prints the table spoken of. The
+# dataset of a class or range leaves tables out: such a table is of neither
+# definition, while `detection_rate_engine` and `abr_rate_engine` are FALSE
+# for it as for a table of the earlier one.
+introduction_contents <- if (show_section_infectious || show_section_diagnostics)
+  sR$introduction_contents else sR$introduction_contents_no_agents
+rates_denominators <- local({
+  detection <- reference_data$infectious_agent_detection_rate_per_inf_type_table
+  detection_printed <- params$includeInfectiousAgentDetectionRateTable &&
+    NROW(detection) > 0L &&
+    !withheld_table_whole(
+      reference_data, "infectious_agent_detection_rate_per_inf_type_table",
+      list(inf = detection$inf))
+  resistance_printed <- params$includeResistantPathogenInfectionRateTable &&
+    NROW(reference_data$abr_infection_rate_table) > 0L
+  paste(c(
+    if (detection_printed) {
+      if (detection_rate_engine) sR$rates_denominators_detection_engine else
+        sR$rates_denominators_detection
+    },
+    if (resistance_printed) {
+      if (abr_rate_engine) sR$rates_denominators_resistance_engine else
+        sR$rates_denominators_resistance
+    },
+    if (surgery_prose_names_table) sR$rates_denominators_surgery),
+    collapse = " ")
+})
+
 # Each opening prints only where the section shows it, the introduction
 # texts are asked for, and the dataset carries its counts: a dataset
 # calculated before neoipcr added the infectious-agent columns, or one

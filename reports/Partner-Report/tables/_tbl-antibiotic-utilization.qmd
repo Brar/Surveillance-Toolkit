@@ -789,7 +789,7 @@ if (abx_prints) {
             units = sR$contributors$unitsPatientsGivenAntibiotic,
             labels = ab_labels,
             counts = ab_slot$quartile_departments_share_ref)))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
 

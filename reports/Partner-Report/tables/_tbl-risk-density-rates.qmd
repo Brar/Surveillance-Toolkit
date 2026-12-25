@@ -611,7 +611,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
        list(measure = sR$contributors$measureAccessShare,
             rule = "days", units = sR$contributors$unitsDaysOfTherapy,
             counts = usd_slot$quartile_departments_ref[!us_days])))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

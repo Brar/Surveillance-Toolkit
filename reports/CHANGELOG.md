@@ -318,14 +318,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   and `attach_testthat = FALSE` keeps testthat off it too. Since the reports qualify every call `neoipcr::`, a bare
   call now finds no function and halts the render rather than silently running the package.
 - The surgical sections name the surgical procedure rate table only where that
-  table prints. Where the stored dataset carries no surgical slot or a shape
-  the report cannot read, the reports print a short sentence in its place, and
-  where the surgical procedure rate table is switched off and the surgical site
-  infection rate table keeps the section, the Reference Report's opening leaves
-  the table's name out as well; the Partner Report's introduction now opens
-  directly on the case-mix prose and the Reference Report's opening sentence
-  closes without the reference, so no page sends the reader to a table that was
-  not printed.
+  table prints, so no page sends the reader to a table that was not printed.
+  Where the stored dataset carries no surgical slot or a shape the report
+  cannot read, the reports print a short sentence in the table's place, and the
+  Partner Report's introduction to the table opens directly on the case-mix
+  prose. There, and where the surgical procedure rate table is switched off and
+  the surgical site infection rate table keeps the section, the Partner
+  Report's opening leaves out the sentence that announces the table and the
+  Reference Report's opening sentence closes without the reference.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
@@ -613,6 +613,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   stopped, and says of such a table that the report withholds it.
 - The Reference Report recommends the departments' median for a comparison only where a table prints
   one, and points to a table only where that table prints figures.
+- The introduction of the Reference Report gives the denominator of a rate only where the report prints
+  that rate's table, and speaks of infectious agents only where the report has a table on them. The report
+  of a birth-weight class or gestational-age range has none on infectious agents or surgery, yet gave the
+  denominators of three such rates, two of them as an earlier release defined them.
+- Where the Partner Report cannot compare a table with the reference, it no longer says beneath the table
+  how many departments and patients contributed to that reference.
+- The Partner Report prints the opening texts on diagnostics, on risk and protective factors, and on
+  surgical procedures only where a table of the section prints. They stood without their headings
+  otherwise. The Reference Report prints its text on risk and protective factors only with the table that
+  the text points to.
 - The methods of both reports say that the pooled rate divides the events of all departments by their
   combined denominator. They called it a mean over the patients, which it is not.
 - The quartiles' confidence intervals no longer run into one another in the Partner Report's table of

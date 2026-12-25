@@ -556,7 +556,7 @@ if (!is.null(tbl_data) &&
   ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "days",
                                   units = sR$contributors$unitsPatientDays,
                                   row_labels = as.character(tbl$`_data`$group))
-  if (length(ia_contrib))
+  if (has_reference && length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)
 

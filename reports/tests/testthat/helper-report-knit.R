@@ -5,9 +5,9 @@
 # is seen here alone.
 #
 # It needs no Quarto. The include shortcodes and the parameters of the front
-# matter are resolved here, and a table prints a line naming its number of
-# rows, since the package gt needs for a formula in HTML is not a requirement
-# of the reports' tests. The knit runs in a process of its own: the report's
+# matter are resolved here, and a table prints a line with its caption and one
+# naming its number of rows, since the package gt needs for a formula in HTML is
+# not a requirement of the reports' tests. The knit runs in a process of its own: the report's
 # setup attaches packages and assigns into the global environment, where gt
 # reads the variables of a table's column widths.
 
@@ -89,8 +89,9 @@ knit_report_here <- function(dir, file, changed, to = "html") {
   registerS3method(
     "knit_print", "gt_tbl",
     function(x, options, ...) {
-      knitr::asis_output(sprintf("\n[table %s: %d rows]\n", options$label,
-                                 nrow(x[["_data"]])))
+      knitr::asis_output(sprintf(
+        "\n[caption %s: %s]\n[table %s: %d rows]\n", options$label,
+        trimws(options[["tbl-cap"]]), options$label, nrow(x[["_data"]])))
     },
     envir = asNamespace("knitr"))
   tryCatch({
@@ -108,6 +109,31 @@ knitted_tables <- function(knitted) {
   regmatches(knitted$text, hits)[[1]]
 }
 
+# The captions of those tables, each under its table's label.
+knitted_captions <- function(knitted) {
+  lines <- grep("^\\[caption ", strsplit(knitted$text, "\n", fixed = TRUE)[[1]],
+                value = TRUE)
+  stats::setNames(sub("^\\[caption [^:]+: (.*)\\]$", "\\1", lines),
+                  sub("^\\[caption ([^:]+): .*$", "\\1", lines))
+}
+
+# The lines of a knitted report that its reader gets. The report hides a part
+# that its parameters turn off in a division of its own, and what stands there
+# is left out, as are comments.
+visible_lines <- function(knitted) {
+  text <- gsub("(?s)<!--.*?-->", "", knitted$text, perl = TRUE)
+  open <- character(0)
+  shown <- character(0)
+  for (line in trimws(strsplit(text, "\n", fixed = TRUE)[[1]])) {
+    opens <- grepl("^:::+ *\\{", line)
+    if (opens) open <- c(open, line)
+    if (!any(grepl("content-hidden", open, fixed = TRUE)))
+      shown <- c(shown, line)
+    if (!opens && grepl("^:::+$", line)) open <- utils::head(open, -1L)
+  }
+  shown
+}
+
 # What stands on each landscape page of a report knitted for the PDF.
 landscape_pages <- function(knitted) {
   parts <- strsplit(knitted$text, "\\begin{landscape}", fixed = TRUE)[[1]][-1]
@@ -117,20 +143,16 @@ landscape_pages <- function(knitted) {
 
 # The boxes that compare the department with the reference in a knitted Partner
 # Report, each under the label of the table it stands beneath: its lines from
-# the heading on, without the empty ones. The report hides a part that its
-# parameters turn off in a division of its own, and what stands there is left
-# out.
+# the heading on, without the empty ones and those that the reader does not get.
 knitted_comparisons <- function(knitted) {
   boxes <- list()
   table <- NA_character_
   open <- character(0)
-  for (line in trimws(strsplit(knitted$text, "\n", fixed = TRUE)[[1]])) {
+  for (line in visible_lines(knitted)) {
     if (grepl("^:::+ *\\{", line)) {
       open <- c(open, line)
       if (grepl(".callout-tip", line, fixed = TRUE))
-        boxes[[length(boxes) + 1L]] <- list(
-          table = table, lines = character(0),
-          hidden = any(grepl("content-hidden", open, fixed = TRUE)))
+        boxes[[length(boxes) + 1L]] <- list(table = table, lines = character(0))
     } else if (grepl("^:::+$", line)) {
       open <- utils::head(open, -1L)
     } else if (grepl("^\\[table .+: \\d+ rows\\]$", line)) {
@@ -139,9 +161,8 @@ knitted_comparisons <- function(knitted) {
       boxes[[length(boxes)]]$lines <- c(boxes[[length(boxes)]]$lines, line)
     }
   }
-  shown <- Filter(function(box) !box$hidden, boxes)
-  stats::setNames(lapply(shown, `[[`, "lines"),
-                  vapply(shown, `[[`, character(1), "table"))
+  stats::setNames(lapply(boxes, `[[`, "lines"),
+                  vapply(boxes, `[[`, character(1), "table"))
 }
 
 # The tables that the dataset of a birth-weight class or a gestational-age

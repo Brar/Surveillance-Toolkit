@@ -620,7 +620,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
             labels = pe_row_labels[pe_rows == "mean_days"],
             counts = pe_data$quartile_departments_ref[
               pe_rows == "mean_days"])))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

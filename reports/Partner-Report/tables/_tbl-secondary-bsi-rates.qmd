@@ -533,7 +533,7 @@ if (!is.null(sec_bsi) &&
                                  as.character(sec_slot$event_type_key),
                                  from = names(infection_factor_labels),
                                  to = unname(infection_factor_labels)))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 
