@@ -336,6 +336,19 @@ if (!surgery_table_printed) {
       flags, sR, include_quartile_ci = include_quartile_ci,
       suffix = "_share", column = "q1")
 
-  gt_tbl
+  row_keys <- list(pro_cat = as.character(flags$pro_cat))
+  gt_tbl |>
+    withheld_notes(
+      reference_data, "surgery_rate_table", row_keys,
+      c(withheld_rate_columns(
+          sR, count = "n_patients_operated", suffix = "_share",
+          columns = c("count_share", figures)),
+        withheld_rate_columns(
+          sR, count = "n_operations", suffix = "_operations",
+          columns = c("count_operations", "pooled_operations",
+                      quartiles_of_operations))[
+                        c(TRUE, TRUE, rep(operations_shown, 3L))]),
+      sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+    table_unless_withheld(reference_data, "surgery_rate_table", sR, row_keys)
 }
 ```

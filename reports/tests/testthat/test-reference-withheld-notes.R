@@ -11,10 +11,54 @@ table_note <- paste("This report withholds this table, so that no",
 
 rates <- c("N", "Pooled", "Q₁", "Q₂", "Q₃")
 
+# The dataset's figures behind the five columns of one measure in a table of
+# two, whose names end in the measure's.
+measure_parts <- function(count, suffix, columns) {
+  figures <- c("pooled", "q1", "q2", "q3")
+  limits <- c("ci_", "q1_ci_", "q2_ci_", "q3_ci_")
+  stats::setNames(
+    c(list(count), lapply(seq_along(figures), function(i) {
+      paste0(c(figures[[i]], paste0(limits[[i]], c("lower", "upper"))),
+             suffix)
+    })), columns)
+}
+
 # Each table with one of its rows, by the keys the engine names it with, and
 # the printed columns of that row's figures. The exposed patients and their
-# mean days are two rows of the dataset and one of the table.
+# mean days are two rows of the dataset and one of the table. A case whose
+# columns do not follow the common names gives the figures behind each as
+# `parts`.
 noted_tables <- list(
+  local({
+    parts <- c(
+      measure_parts("n", "", rates),
+      measure_parts("n_receiving", "_share",
+                    paste0("share_", c("count", "pooled", "q1", "q2", "q3"))))
+    list(label = "tbl-antibiotic-utilization",
+         slot = "antibiotic_utilization_table",
+         keys = c(row_id = "J01CF04", atc5_group = "J01CF"),
+         columns = names(parts), parts = parts)
+  }),
+  local({
+    parts <- c(
+      measure_parts("n_patients_operated", "_share",
+                    c("count_share", "pooled", "q1", "q2", "q3")),
+      measure_parts("n_operations", "_operations",
+                    paste0(c("count", "pooled", "q1", "q2", "q3"),
+                           "_operations")))
+    # The table has columns for the quartiles of the operations only where a
+    # row has them.
+    with_quartiles <- function(ref) {
+      operated <- !is.na(ref$surgery_rate_table$pooled_operations)
+      for (quartile in paste0("q", 1:3, "_operations")) {
+        ref$surgery_rate_table[[quartile]][operated] <- 1.5
+      }
+      ref
+    }
+    list(label = "tbl-surgical-procedure-rates", slot = "surgery_rate_table",
+         keys = c(pro_cat = "inguinal_umbilical_hernia_repair"),
+         columns = names(parts), parts = parts, prepare = with_quartiles)
+  }),
   list(label = "tbl-incidence-density-rates",
        slot = "incidence_density_rate_table",
        keys = c(inf = "hap"), columns = rates),
@@ -42,8 +86,10 @@ noted_tables <- list(
                    "q3_days")))
 
 reference_table <- function(case, marks, ci = "all") {
+  base <- withheld_base()
+  if (!is.null(case$prepare)) base$ref <- case$prepare(base$ref)
   render_case("Reference-Report", ci, "reference_data",
-              withheld_marked_reference(withheld_base(), marks), case$label)
+              withheld_marked_reference(base, marks), case$label)
 }
 
 # The number of the printed row that a case names.
@@ -81,6 +127,7 @@ test_that("a withheld row is noted on each of its figures and on no other", {
 # The parts of the dataset's table behind each printed column of a case: the
 # figure, and the limits of the interval that prints in its cell.
 printed_parts <- function(case) {
+  if (!is.null(case$parts)) return(case$parts)
   with_limits <- function(figure, limits) {
     c(figure, sprintf(limits, c("lower", "upper")))
   }
@@ -135,9 +182,10 @@ test_that("each part of a withheld figure is noted in the column that prints it"
 
 test_that("a withheld column is noted at its label", {
   for (case in noted_tables[!duplicated(vapply(noted_tables, `[[`, "", "slot"))]) {
-    tbl <- reference_table(case, list(list(table = case$slot, part = "n")))
+    part <- printed_parts(case)[[1]]
+    tbl <- reference_table(case, list(list(table = case$slot, part = part)))
     count <- if (case$slot == "patients_exposed_table")
-      c("count_exp", "count_days") else "N"
+      c("count_exp", "count_days") else case$columns[[1]]
     fn <- column_footnotes(tbl)
     expect_setequal(names(fn)[fn == column_note], count)
     expect_false(any(notes_of(tbl) %in% c(row_note, figure_note)),
@@ -164,7 +212,8 @@ test_that("a table of which every row is withheld gives way to a sentence", {
   marks <- lapply(as.character(usage$factor), function(factor) {
     list(table = "usage_density_rate_table", keys = c(factor = factor))
   })
-  exposures <- noted_tables[[3]]
+  exposures <- Filter(\(case) case$slot == "usage_density_rate_table",
+                      noted_tables)[[1]]
   expect_output(expect_null(reference_table(exposures, marks)), table_note,
                 fixed = TRUE)
   # With one row left, the table stands.
@@ -172,6 +221,19 @@ test_that("a table of which every row is withheld gives way to a sentence", {
   expect_s3_class(tbl, "gt_tbl")
   expect_identical(sum(notes_of(tbl) == row_note),
                    length(rates) * (nrow(usage) - 1L))
+})
+
+test_that("the table of antibiotic use stands without its withheld counts", {
+  # The table asks its counts whether any antibiotic was given at all.
+  case <- noted_tables[[1]]
+  tbl <- reference_table(case, list(list(table = case$slot, part = "n")))
+  expect_s3_class(tbl, "gt_tbl")
+  expect_output(
+    reference_table(modifyList(case, list(prepare = function(ref) {
+      ref$antibiotic_utilization_table$n <- 0L
+      ref
+    })), list()),
+    "No antibiotic utilization data", fixed = TRUE)
 })
 
 test_that("an empty table is withheld only where the dataset says so", {

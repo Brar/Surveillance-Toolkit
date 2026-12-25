@@ -352,8 +352,9 @@ surgery_table_printed <- local({
 # table the reader never gets. The opening sentence of `content/_surgery.Rmd`
 # prints its cross-reference from this alone; this table's chunk needs no
 # such read, as it stands inside the switch's `.show()` already.
-surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
-  surgery_table_printed
+surgery_prose_names_table <- surgery_table_printed &&
+  table_prints_figures(params$includeSurgicalProcedureRateTable,
+                       reference_data, "surgery_rate_table", "pro_cat")
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the table's shape: the days-of-therapy shape counts days of therapy per

@@ -446,15 +446,20 @@ withheld_notes <- function(gt_tbl, dataset, table, key_values, columns, sR,
 
 # The columns of `withheld_notes()` for a table of rates or shares: the count,
 # the pooled figure with its interval, and the quartiles with theirs, each
-# under its header.
-withheld_rate_columns <- function(sR) {
+# under its header. A table of two measures has them once for each: `count`
+# names the measure's count and `suffix` ends its other parts, and `columns`
+# gives the five columns of the built table.
+withheld_rate_columns <- function(
+    sR, count = "n", suffix = "",
+    columns = unlist(sR$table_headers[c("count", "pooled", "q1", "q2",
+                                        "q3")])) {
   with_bounds <- function(figure, prefix = paste0(figure, "_")) {
-    c(figure, paste0(prefix, c("ci_lower", "ci_upper")))
+    paste0(c(figure, paste0(prefix, c("ci_lower", "ci_upper"))), suffix)
   }
   stats::setNames(
-    list("n", with_bounds("pooled", ""), with_bounds("q1"),
+    list(count, with_bounds("pooled", ""), with_bounds("q1"),
          with_bounds("q2"), with_bounds("q3")),
-    unlist(sR$table_headers[c("count", "pooled", "q1", "q2", "q3")]))
+    columns)
 }
 
 # What a chunk of the Reference Report prints for a table: the built table, or
