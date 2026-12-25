@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 20:07+0100\n"
+"POT-Creation-Date: 2026-12-25 16:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -5734,6 +5734,18 @@ msgstr ""
 msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent; infection rates with resistant infectious agents are expressed per 1000 patient-days."
 msgstr ""
 
+#. type: Hash Value: surgical_procedures_recorded
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) were operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
+msgstr ""
+
+#. type: Hash Value: surgical_procedures_recorded_patients_one
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) was operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
+msgstr ""
+
 #. type: Hash Value: tbl-antibiotic-utilization n_footnote
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5853,7 +5865,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$opening_cross_reference else \"\"`.\n"
+msgid "`r surgical_procedures_recorded`\n"
 msgstr ""
 
 #. type: Hash Value: author-meta
