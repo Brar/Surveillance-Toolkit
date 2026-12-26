@@ -242,11 +242,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.
   Only a department without such days gets no table.
-- The Partner Report's comparison with the reference shows a rate that stands far from the pooled rate
-  where the reference gives no quartiles. Such a rate raises the callout by itself and stands in a list
-  of its own, of what is more than ten times the pooled rate or below a tenth of it; it was mentioned
-  only where another metric raised the callout, and in no list. The lists of the antibiotic groups and
-  the sentences on surgical procedures follow the same rule.
+- The Partner Report's comparison with the reference shows an excess where the reference gives no
+  quartiles, too. A rate is called high there as soon as it lies above the upper limit of the
+  confidence interval of the pooled rate, whatever the department's own interval; it had to be more than
+  ten times the pooled rate, with the two intervals apart. A low rate still has to lie below a tenth
+  of the pooled rate, with the intervals apart. Such a rate raises the callout by itself and stands in
+  a list of its own; it was mentioned only where another metric raised the callout, and in no list.
+  The list of what is high gives the department's figure and the limit beside each name, since the
+  table prints no interval of the pooled rate unless a setting asks for it. The lists of the
+  antibiotic groups and the sentences on surgical procedures follow the same rule.
 - The Partner Report's comparison texts name possible reasons for a result and judge no result as good
   or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". No
@@ -389,12 +393,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   could not draw an interval for stays bare with a note that its uncertainty cannot be
   estimated from the data. The footnotes on the interval columns follow the stored flags —
   sparse data, degrees of freedom, few patients, no interval — the department's own figures and
-  the benchmark reference's independently of one another. Where a department's quartile
-  position is not shown, the Partner Report calls a rate an extreme deviation only where the
-  two intervals do not overlap, the point estimates differ more than tenfold, and the pooled
-  figure carries none of the engine's flags; a set or unreadable flag suppresses that verdict.
-  The old relative-width test stands only for datasets stored before the engine, which keep
-  their rendering, their raw-count rule and that test.
+  the benchmark reference's independently of one another. Where the reference gives no
+  quartiles, the Partner Report compares a rate with the pooled figure only where that carries
+  none of the engine's flags; a set or unreadable flag suppresses the comparison. The old
+  relative-width test stands only for datasets stored before the engine, which keep their
+  rendering, their raw-count rule and that test.
 - A stored department dataset calculated at another sparse-data threshold than the chosen
   reference no longer stops the render. The report shows the department's own figures, without
   the comparison, under a note that names both thresholds.

@@ -12,9 +12,8 @@
 # NEOIPC-PERMANENT(dataset-format): never drop the width gate in
 # `classify_metrics`. A stored dataset outlives every release; one saved
 # before the interval engine carries no flag columns, and its wide pooled
-# interval must keep suppressing the extreme callout as it did before the
-# flags. Without the gate such a row gains a verdict its interval cannot
-# carry, and a report of an older dataset no longer reads as before.
+# interval must keep suppressing the callout of a row without quartiles.
+# Without the gate such a row gains a verdict its interval cannot carry.
 
 # ── Metric state levels (ordered) ──────────────────────────────────
 # `reference_withheld` and `reference_refused` name a comparison the dataset
@@ -23,16 +22,23 @@
 # them over `classify_metrics()`'s answer, where it reads the index and the
 # refusal record; `classify_metrics()` itself never emits them, and no text
 # may describe such a quartile as one the reference has not yet reached.
+# `above_pooled` and `extreme_below_pooled` name a figure that the pooled one
+# judges, for want of quartiles. They are no mirror images: an excess is a
+# reason to look as soon as the figure lies above the pooled interval, while a
+# low figure is spoken of only far below it.
 metric_state_levels <- c("na", "no_benchmark",
                           "reference_withheld", "reference_refused",
-                          "extreme_below_pooled", "extreme_above_pooled",
+                          "extreme_below_pooled", "above_pooled",
                           "zero", "below_q1",
                           "q1_to_q2", "q2_to_q3", "above_q3")
 
 # Classify each metric in a table into a state relative to reference quartiles.
-# Returns a named ordered factor (metric_id → state), whose attribute `at_zero`
-# names the metrics that the department's own figure puts at exactly 0. The
-# state `zero` says so only of one below a first quartile above 0.
+# Returns a named ordered factor (metric_id → state) with two attributes.
+# `at_zero` names the metrics that the department's own figure puts at exactly
+# 0; the state `zero` says so only of one below a first quartile above 0.
+# `figures` holds, metric for metric, the department's figure and the upper
+# limit of the pooled figure's interval as the tables print them (`own` and
+# `upper`), which beside_upper_limits() puts next to a metric's name.
 classify_metrics <- function(table_data, identifier_col = NULL,
                              combine_cols = NULL, identifiers = NULL) {
   if (is.null(table_data) || nrow(table_data) == 0) {
@@ -91,10 +97,7 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   q2 <- if ("q2_ref" %in% col_names) printed(table_data$q2_ref) else
     q1 + (q3 - q1) / 2
 
-  # CI columns for extreme-deviation classification when quartiles are
-  # suppressed. Uses CI overlap test: the department CI and pooled CI must
-  # not overlap, which is stronger than comparing the department point
-  # estimate alone (which ignores the department's own imprecision).
+  # The intervals that judge a figure whose reference gives no quartiles.
   pooled_ref <- if ("pooled_ref" %in% col_names) table_data$pooled_ref else NULL
   ci_lower_ref <- if ("ci_lower_ref" %in% col_names) table_data$ci_lower_ref else NULL
   ci_upper_ref <- if ("ci_upper_ref" %in% col_names) table_data$ci_upper_ref else NULL
@@ -102,11 +105,12 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   ci_upper_own <- if ("ci_upper_own" %in% col_names) table_data$ci_upper_own else NULL
   has_pooled_ci <- !is.null(pooled_ref) && !is.null(ci_lower_ref) && !is.null(ci_upper_ref)
   has_own_ci <- !is.null(ci_lower_own) && !is.null(ci_upper_own)
+  upper_printed <- printed(ci_upper_ref %||% rep(NA_real_, nrow(table_data)))
 
   # The engine's flags beside the reference's pooled figure, as the caller's
   # benchmark join hands them over with the `_ref` suffix. A caller without
   # any of these columns — a dataset stored before the engine — keeps the
-  # interval, magnitude, and width gates of that older shape.
+  # width gate of that older shape.
   has_engine_flags <- any(c("no_interval_ref", "df_low_ref",
                             "sparse_data_ref") %in% col_names)
   flag_column <- function(name) {
@@ -119,7 +123,7 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   pooled_flagged <- function(i) {
     # TRUE and an unreadable flag both suppress: a pooled figure that is
     # uncertain in its width, or whose uncertainty no caller can even show,
-    # cannot carry an extreme-deviation verdict.
+    # cannot judge another.
     !identical(no_interval_ref[i], FALSE) ||
       !identical(df_low_ref[i], FALSE) ||
       !identical(sparse_data_ref[i], FALSE)
@@ -132,46 +136,36 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     if (is.na(own)) {
       states[i] <- "na"
     } else if (is.na(q1[i]) || is.na(q3[i])) {
-      # Quartiles suppressed — check if the intervals indicate extreme
-      # deviation: the two intervals must not overlap and the deviation must
-      # exceed ten times. That the pooled interval can carry the verdict is
-      # said by the engine's flags on the row, not by the width of the
-      # interval: a design-effect interval is legitimately wide where few
-      # departments enter the row, while a pooled figure without an interval,
-      # one resting on fewer than 8 degrees of freedom, and one flagged as
-      # sparse cannot carry it. A table stored before the engine carries none
-      # of those flags, and there the width of the pooled interval still
-      # gates the callout on its own.
+      # Without quartiles the pooled figure judges. That its interval can carry
+      # the verdict is said by the engine's flags on the row, not by the width
+      # of the interval: a design-effect interval is legitimately wide where
+      # few departments enter the row, while a pooled figure without an
+      # interval, one resting on fewer than 8 degrees of freedom, and one
+      # flagged as sparse cannot carry it. A table stored before the engine
+      # carries none of those flags, and there the width of the pooled
+      # interval still gates the callout on its own (NEOIPC-PERMANENT
+      # (dataset-format): see the marker at the head of this file).
+      states[i] <- "no_benchmark"
       if (has_pooled_ci && !is.na(pooled_ref[i]) &&
           !is.na(ci_lower_ref[i]) && !is.na(ci_upper_ref[i]) &&
-          pooled_ref[i] > 0 && !pooled_flagged(i)) {
-        # Non-overlap test. When the department's interval is available,
-        # require that the two intervals do not overlap at all. Fall back to
-        # point-vs-interval when it is unavailable.
-        lower_ref <- printed(ci_lower_ref[i])
-        upper_ref <- printed(ci_upper_ref[i])
-        if (has_own_ci && !is.na(ci_lower_own[i]) && !is.na(ci_upper_own[i])) {
-          outside_ci <- printed(ci_upper_own[i]) < lower_ref ||
-                        printed(ci_lower_own[i]) > upper_ref
-        } else {
-          outside_ci <- own_printed[i] < lower_ref ||
-                        own_printed[i] > upper_ref
+          pooled_ref[i] > 0 && !pooled_flagged(i) &&
+          (has_engine_flags ||
+             (ci_upper_ref[i] - ci_lower_ref[i]) / pooled_ref[i] < 2.0)) {
+        # A figure above the upper limit is high, whatever the department's own
+        # interval: one department's counts rarely set the two intervals apart,
+        # and an excess is a reason to look before it is a certain one. A low
+        # figure gives no such reason. It is spoken of only below a tenth of the
+        # pooled figure and with the two intervals apart, or, where the
+        # department's own is missing, with the figure outside the pooled one.
+        below <- if (has_own_ci && !is.na(ci_lower_own[i]) &&
+                       !is.na(ci_upper_own[i]))
+          printed(ci_upper_own[i]) else own_printed[i]
+        if (own_printed[i] > upper_printed[i]) {
+          states[i] <- "above_pooled"
+        } else if (own / pooled_ref[i] < 0.1 &&
+                     below < printed(ci_lower_ref[i])) {
+          states[i] <- "extreme_below_pooled"
         }
-        magnitude <- own / pooled_ref[i]
-        extreme_magnitude <- magnitude > 10 || magnitude < 0.1
-        # The width gate the engine's flags replace for stored tables; a
-        # pre-engine table with none of them still needs it (NEOIPC-PERMANENT
-        # (dataset-format): see the marker at the head of this file).
-        narrow_enough <- has_engine_flags ||
-          (ci_upper_ref[i] - ci_lower_ref[i]) / pooled_ref[i] < 2.0
-        if (outside_ci && extreme_magnitude && narrow_enough) {
-          states[i] <- if (own > pooled_ref[i]) "extreme_above_pooled"
-                       else "extreme_below_pooled"
-        } else {
-          states[i] <- "no_benchmark"
-        }
-      } else {
-        states[i] <- "no_benchmark"
       }
     } else if (own == 0 && q1[i] > 0) {
       # A figure is below the reference range only where it falls below Q1:
@@ -196,6 +190,7 @@ classify_metrics <- function(table_data, identifier_col = NULL,
     ia_fold_identifier(identifiers)
   )
   attr(states, "at_zero") <- names(states)[own_values %in% 0]
+  attr(states, "figures") <- list(own = own_printed, upper = upper_printed)
   states
 }
 
@@ -214,12 +209,12 @@ is_at_zero <- function(state_map, metrics) {
 }
 
 # The directions in which a metric can stand outside the reference, with the
-# states of each: outside its quartiles or, where it gives none, away from its
-# pooled rate. A callout lists the metrics of each direction in this order, so
-# that every excess comes before what is low.
+# states of each: outside its quartiles or, where it gives none, above the
+# interval of its pooled rate or far below it. A callout lists the metrics of
+# each direction in this order, so that every excess comes before what is low.
 outlier_directions <- list(
   above_q3 = "above_q3",
-  above_pooled = "extreme_above_pooled",
+  above_pooled = "above_pooled",
   below_q1 = c("zero", "below_q1"),
   below_pooled = "extreme_below_pooled")
 
@@ -233,6 +228,29 @@ has_outliers <- function(state_map) {
 get_outliers <- function(state_map) {
   lapply(outlier_directions,
          function(states) get_metrics_in_state(state_map, states))
+}
+
+# The names of metrics above the pooled interval, each with the department's
+# figure and the upper limit that it lies above, since no table prints that
+# limit unless a setting asks for the pooled intervals: "Pneumonia: 4.2, upper
+# limit 2.9". `metrics` are the names' metrics in `state_map`, whose attribute
+# `figures` classify_metrics() sets. `form` is where the names stand: each as an
+# "entry" of a list, or in the sentence on the "share" of patients operated on
+# or on the "operations" per patient. A state map without figures has nothing to
+# put beside the names.
+beside_upper_limits <- function(names, metrics, state_map, sR, locale,
+                                form = "entry") {
+  figures <- attr(state_map, "figures")
+  if (length(names) == 0L || is.null(figures)) return(names)
+  at <- match(metrics, names(state_map))
+  as.character(interpolate_translation(
+    switch(form,
+      entry = sR$outlier$above_pooled_entry,
+      share = sR$outlier$surgery_share_above_pooled_group,
+      operations = sR$outlier$surgery_operations_above_pooled_group),
+    .open = "{", .close = "}", name = names,
+    figure = format_ci_number(figures$own[at], locale = locale),
+    limit = format_ci_number(figures$upper[at], locale = locale)))
 }
 
 # The display label of a resistance category key, as the resistance tables

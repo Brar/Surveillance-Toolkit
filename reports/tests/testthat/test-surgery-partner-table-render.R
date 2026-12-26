@@ -72,7 +72,7 @@ ref_benchmark_contributors_entry <- function(pool) {
 }
 
 test_that("the Partner surgery table renders both measures with the reference
-           beside them and finds no outlier in a department within range", {
+           beside them and names the one group outside it", {
   case <- render_partner_case("all",
                               surgery_engine_fixtures$benchmark$with_reference$surgery_rate_table)
   tbl <- case$tbl
@@ -238,11 +238,15 @@ test_that("the Partner surgery table renders both measures with the reference
   expect_match(notes, "Each procedure counts once, by all its codes",
                fixed = TRUE)
 
-  # The department sits inside the reference's share range on both measures, so
-  # the interpretation runs — the reference is there to read — and no note
-  # stands.
+  # The reference is there to read, so the interpretation runs. The department
+  # sits inside the reference's share range in hernia repair. In neurosurgery,
+  # whose operations the reference flags as sparse, its share has no quartiles
+  # and lies above the interval of the pooled one, (3.6–16.0).
   expect_identical(case$check, TRUE)
-  expect_length(case$outlier_texts, 0L)
+  expect_length(case$outlier_texts, 1L)
+  expect_match(case$outlier_texts, paste0(
+    "in Neurosurgery (33.3%, upper limit 16.0%), where the reference gives no ",
+    "quartiles."), fixed = TRUE)
   # The joined reference here carries no contributors entry: the statement
   # prints nowhere, while the reference's own quartiles print on these rows —
   # the entry's absence keeps it out, not a missing reference. The note on the
@@ -777,9 +781,10 @@ test_that("the share outlier notes join their groups with the string layer's
 
 test_that("a group without reference quartiles is set against the pooled figure
            of its measure", {
-  # Both measures stand far from the reference's pooled figure, above it in
-  # abdominal wall surgery and below it in hernia repair, with intervals apart
-  # and no quartile to compare with. No other group has a figure.
+  # Both measures stand above the interval of the reference's pooled figure in
+  # abdominal wall surgery, and in neurosurgery with an interval of their own
+  # that reaches below it, and far below the pooled figure in hernia repair.
+  # There is no quartile to compare with. No other group has a figure.
   table <- surgery_engine_fixtures$benchmark$with_share_outliers$surgery_rate_table
   row <- function(group) which(table$pro_cat == group)
   for (measure in c("share", "operations")) {
@@ -797,24 +802,30 @@ test_that("a group without reference quartiles is set against the pooled figure
     set(above, "pooled", "own", 60)
     set(above, "ci_lower", "own", 40)
     set(above, "ci_upper", "own", 80)
+    slightly <- row("neurosurgery")
+    set(slightly, "pooled", "own", 6.3)
+    set(slightly, "ci_lower", "own", 1)
+    set(slightly, "ci_upper", "own", 20)
     below <- row("inguinal_umbilical_hernia_repair")
     set(below, "pooled", "own", 0.4)
     set(below, "ci_lower", "own", 0.1)
     set(below, "ci_upper", "own", 1)
   }
   expect_identical(render_partner_case("all", table)$outlier_texts, c(
-    paste("The share of patients operated on is more than ten times the pooled",
-          "share of the reference population in Abdominal wall surgery, where the",
-          "reference gives no quartiles. This may reflect a higher-acuity case mix",
-          "or a surgical referral centre profile."),
+    paste("The share of patients operated on is above the confidence interval of",
+          "the pooled share of the reference population in Neurosurgery (6.3%,",
+          "upper limit 6.0%) and Abdominal wall surgery (60.0%, upper limit",
+          "6.0%), where the reference gives no quartiles. This may reflect a",
+          "higher-acuity case mix or a surgical referral centre profile."),
     paste("The share of patients operated on is below a tenth of the pooled share",
           "of the reference population in Inguinal and umbilical hernia repair,",
           "where the reference gives no quartiles. This may reflect patients",
           "transferred elsewhere for surgery."),
-    paste("Operations per patient operated on are more than ten times the pooled",
-          "number of the reference population in Abdominal wall surgery, where the",
-          "reference gives no quartiles. This may reflect complex cases or staged",
-          "and repeated procedures."),
+    paste("Operations per patient operated on are above the confidence interval",
+          "of the pooled number of the reference population in Neurosurgery (6.3,",
+          "upper limit 6.0) and Abdominal wall surgery (60.0, upper limit 6.0),",
+          "where the reference gives no quartiles. This may reflect complex cases",
+          "or staged and repeated procedures."),
     paste("Operations per patient operated on are below a tenth of the pooled",
           "number of the reference population in Inguinal and umbilical hernia",
           "repair, where the reference gives no quartiles. This may reflect fewer",

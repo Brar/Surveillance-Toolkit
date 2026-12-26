@@ -199,10 +199,14 @@ outlier:
     This may reflect a higher-acuity case mix or a surgical referral centre
     profile.
   surgery_share_above_pooled: >-
-    The share of patients operated on is more than ten times the pooled share
-    of the reference population in {groups}, where the reference gives no
-    quartiles. This may reflect a higher-acuity case mix or a surgical
+    The share of patients operated on is above the confidence interval of the
+    pooled share of the reference population in {groups}, where the reference
+    gives no quartiles. This may reflect a higher-acuity case mix or a surgical
     referral centre profile.
+  # Translators: how the sentence above names each of its groups, in the place
+  # of {groups}: the group, the department's share, and the upper limit of the
+  # confidence interval, as in "Neurosurgery (6.3%, upper limit 4.1%)".
+  surgery_share_above_pooled_group: "{name} ({figure}%, upper limit {limit}%)"
   surgery_share_below: >-
     The share of patients operated on is below the reference range in {groups}.
     This may reflect patients transferred elsewhere for surgery.
@@ -214,10 +218,15 @@ outlier:
     Operations per patient operated on are above the reference range in
     {groups}. This may reflect complex cases or staged and repeated procedures.
   surgery_operations_above_pooled: >-
-    Operations per patient operated on are more than ten times the pooled
-    number of the reference population in {groups}, where the reference gives
-    no quartiles. This may reflect complex cases or staged and repeated
-    procedures.
+    Operations per patient operated on are above the confidence interval of
+    the pooled number of the reference population in {groups}, where the
+    reference gives no quartiles. This may reflect complex cases or staged and
+    repeated procedures.
+  # Translators: how the sentence above names each of its groups, in the place
+  # of {groups}: the group, the department's operations per patient operated
+  # on, and the upper limit of the confidence interval, as in "Neurosurgery
+  # (2.4, upper limit 1.6)".
+  surgery_operations_above_pooled_group: "{name} ({figure}, upper limit {limit})"
   surgery_operations_below: >-
     Operations per patient operated on are below the reference range in
     {groups}. This may reflect fewer staged or repeated procedures.
@@ -377,8 +386,17 @@ outlier:
     The following metrics are above the 75th percentile of the
     reference population:
   framing_above_pooled: >-
-    The following metrics are more than ten times the pooled rate of the
-    reference population. The reference gives no quartiles for them:
+    The following metrics are above the confidence interval of the pooled rate
+    of the reference population. The reference gives no quartiles for them:
+  # Translators: one entry of the list beneath each of the two texts that speak
+  # of the confidence interval of the pooled rate or share: the metric, the
+  # department's figure, and the upper limit of that interval, as in
+  # "Pneumonia: 4.2, upper limit 2.9".
+  # The text breaks after its colon, since po4a takes a colon, a space, and a
+  # brace in one line for an inline dictionary and stops.
+  above_pooled_entry: >-
+    {name}:
+    {figure}, upper limit {limit}
   framing_below_q1: >-
     The following metrics are below the 25th percentile of the
     reference population:
@@ -397,9 +415,9 @@ outlier:
     of the reference population:
   share_framing_above_pooled: >-
     For each of the following groups, the share of the patients given any
-    antibiotic who were given one of the group is more than ten times the
-    pooled share of the reference population. The reference gives no
-    quartiles for them:
+    antibiotic who were given one of the group is above the confidence
+    interval of the pooled share of the reference population. The reference
+    gives no quartiles for them:
   share_framing_below_q1: >-
     For each of the following groups, the share of the patients given any
     antibiotic who were given one of the group is below the 25th percentile

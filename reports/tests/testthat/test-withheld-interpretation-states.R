@@ -85,11 +85,14 @@ test_that("a row whose reference quartiles the index withholds takes the withhel
 test_that("a mark of the q1 measure withholds the row's benchmark comparison", with_installed_globals(function() {
   marked <- withheld_marked_benchmark(
     "rates",
-    list(list(table = "usage_density_rate_table", part = "q1",
-              keys = c(factor = "vs"))))
+    lapply(c("pvc", "vs"), function(factor)
+      list(table = "usage_density_rate_table", part = "q1",
+           keys = c(factor = factor))))
   states <- setup_registry(marked)$usage_density_rate_table
   # One quartile withheld leaves no interquartile range to classify against.
-  expect_identical(as.character(states[["vs"]]), "reference_withheld")
+  expect_identical(as.character(states[["pvc"]]), "reference_withheld")
+  # The pooled figure is not withheld and still shows an excess.
+  expect_identical(as.character(states[["vs"]]), "above_pooled")
 }))
 
 test_that("every row of a refused table takes the refused state", with_installed_globals(function() {

@@ -85,8 +85,8 @@ test_that("each box stands beneath its table and speaks of that table's rows", {
     "tbl-incidence-density-rates" = c(
       above, "- NEC", "No severe infections", "The necrotizing enterocolitis rate"),
     "tbl-device-associated-incidence-density-rates" = c(
-      "The following metrics are more than ten times the pooled rate",
-      "- PVC-associated sepsis/BSI",
+      "The following metrics are above the confidence interval of the pooled rate",
+      "- PVC-associated sepsis/BSI: 60.0, upper limit 2.2",
       "The following metrics are below a tenth of the pooled rate",
       "- CVC-associated sepsis/BSI", "The CVC-associated sepsis/BSI rate"),
     "tbl-secondary-bsi-rates" = c(
