@@ -1,9 +1,12 @@
 # Pins the Validation Report's findings surfaces on the validation-rule
 # corpus: over one record per rule the report must find exactly that rule on
 # exactly that record, skip no rule, list every finding as a rule sentence
-# beside the patient it concerns, and carry each sentence's reference into
-# the detailed information. The four healthy stays must stay out of the
-# findings whole.
+# beside the patient it concerns, print each sentence with that record's own
+# values, and carry each sentence's reference into the detailed information.
+# The four healthy stays must stay out of the findings whole.
+# The expected table below holds each finding's printed sentence, so a change
+# to a rule's wording in the report's strings has to change this table as
+# well: it is the one place where the sentence is seen filled in.
 #
 # The corpus's scenarios are the ones the generator's rule cohort builds, one
 # stay per rule; the expected table below names each patient by the NeoIPC-ID
@@ -69,7 +72,10 @@ findings_render <- local({
 })
 
 # The expected findings: every patient the report may name, with the rules
-# that must fire on it — one row per finding, no more, no fewer. The four
+# that must fire on it and the sentence each finding must print — one row per
+# finding, no more, no fewer. The sentence is the rule's own string filled
+# with this record's values, as the report prints it: a wording change in the
+# strings, or a value filled from the wrong field, lands here too. The four
 # healthy stays hold no row, and the tests below name them separately so
 # their silence is the assertion.
 expected_patient_rules <- function() {
@@ -88,6 +94,26 @@ expected_patient_rules <- function() {
       # rules 73, 25, 26: the enrolment with no events at all
     rule_id = c(1L, 3L, 18L, 5L, 20L, 22L, 49L, 50L, 52L, 21L, 64L, 73L,
                 25L, 26L),
+    # The finding text as the report prints it, up to the reference to the
+    # detailed information (which the test above holds separately). The
+    # renderer escapes every punctuation character of a value it interpolates,
+    # so the hyphens of the invented ICHI code print backslashed: they stand
+    # escaped in the printed text, so they stand here.
+    sentence = c(
+      "* Rule 1: The patient record does not have an enrolment.",
+      "* Rule 3: The admission date in the admission form (1 February 2024) differs from the admission date in the enrolment (31 January 2024).",
+      "* Rule 18: The number of patient days (9) does not match the calculated value (10).",
+      "* Rule 5: The patient record's admission form is not completed (status is 'ACTIVE').",
+      "* Rule 20: The infectious agent manually entered as infectious agent 1 ('Aspergillus impossibilis') cannot be assigned.",
+      "* Rule 22: The surgical procedure ('Invented procedure') has an invalid ICHI code ('NOT\\-AN\\-ICHI\\-CODE') as the main procedure code.",
+      "* Rule 49: Between the infection dated 2 March 2024 and the patient's last infection of the same type that stands as a new infection, dated 24 February 2024, lie fewer than the 14 days the NeoIPC Surveillance Protocol requires between two such infections (days between them: 7).",
+      "* Rule 50: The infection is recorded as CVC-associated, but the CVC days on the enrolment's surveillance end form are 0.",
+      "* Rule 52: Antibiotic substance entry 1 is incomplete: the substance is ZZZ999 and its days are not available.",
+      "* Rule 21: The sum of all antibiotic substance days (0) is less than the total number of antibiotic days (3).",
+      "* Rule 64 (warning): The event is recorded under a department other than the one its stay stands under. The analyses count an infection and its days for the department of the stay wherever the record was recorded, so what the message reports is a record the team wants to look at, not one the analyses misread, and it asks which side of the pair carries the wrong department.",
+      "* Rule 73 (warning): The patient record holds no birth weight although a gestational age is recorded. Without a birth weight the patient falls outside the reports that group by birth weight.",
+      "* Rule 25: The patient record has a completed enrolment but no surveillance end form.",
+      "* Rule 26: The patient record has a completed enrolment but no admission form."),
     stringsAsFactors = FALSE)
 }
 
@@ -121,6 +147,24 @@ test_that("every finding cites its section of the detailed information", {
   }
 })
 
+test_that("every finding prints its rule's sentence with its own record's values", {
+  out <- findings_render()
+  texts <- as.character(out$findings$problem_text)
+  names(texts) <- paste(as.character(out$findings$patient_id),
+                        as.integer(out$findings$rule_id))
+  e <- expected_patient_rules()
+  for (i in seq_len(nrow(e))) {
+    text <- texts[[paste(e$patient_id[i], e$rule_id[i])]]
+    # The sentence and its reference are the whole text; the anchor number
+    # belongs to the render's section order, held by the test above, so the
+    # two parts are compared apart.
+    parts <- strsplit(text, " See @sec-problem-details-", fixed = TRUE)[[1]]
+    expect_length(parts, 2L)
+    expect_equal(parts[[1]], e$sentence[i])
+    expect_match(parts[[2]], "^[0-9]+\\.$")
+  }
+})
+
 test_that("the listing carries each patient's findings as its rule sentences", {
   out <- findings_render()
   blocks <- split_listing_blocks(out$problems_listing)
@@ -134,6 +178,11 @@ test_that("the listing carries each patient's findings as its rule sentences", {
     block <- blocks[grepl(needle, blocks, fixed = TRUE)]
     expect_length(block, 1L)
     expect_equal(sort(bulleted_rules(block[[1]])), sort(row$rule_id))
+    # The listing surface carries the sentence itself, not only its rule
+    # number: the department reads this page and the sentence is the claim.
+    for (sentence in row$sentence)
+      expect_true(grepl(sentence, block[[1]], fixed = TRUE),
+                  info = sentence)
   }
   # The corpus's two warning rules render as warnings and the error rules
   # carry no severity word: the warning kinds are part of the corpus's own

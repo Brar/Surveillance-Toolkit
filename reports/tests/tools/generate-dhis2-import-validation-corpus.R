@@ -261,6 +261,12 @@ de_codes <- c("NEOIPC_ADMISSION_DOL", "NEOIPC_ADMISSION_TYPE",
               "NEOIPC_BSI_DOL", "NEOIPC_BSI_PATHOGEN_1",
               "NEOIPC_BSI_PATHOGEN_1_NAME", "NEOIPC_BSI_DEV_ASS",
               "NEOIPC_SURGERY_MAIN_PROCEDURE_CODE",
+              "NEOIPC_SURGERY_PROCEDURE_DESCRIPTION",
+              "NEOIPC_SURGERY_ASA_SCORE", "NEOIPC_SURGERY_WOUND_CLASS",
+              "NEOIPC_SURGERY_DURATION",
+              "NEOIPC_SURGERY_ENDOSCOPIC_PROCEDURE",
+              "NEOIPC_SURGERY_IMPLANT", "NEOIPC_SURGERY_PRIMARY_CLOSURE",
+              "NEOIPC_SURGERY_REVISION_PROCEDURE",
               "NEOIPC_SURVEILLANCE_END_REASON",
               "NEOIPC_SURVEILLANCE_END_PATIENT_DAYS",
               "NEOIPC_SURVEILLANCE_END_CVC_DAYS",
@@ -462,40 +468,57 @@ evs[[adm_event_of(s5)]]$status <- "ACTIVE"
 # Rule 20 keeps the infectious-agent name no option set carries: the BSI form
 # whose agent slot stands at the not-listed option and whose free-text name
 # holds an agent the catalogue does not know. The BSI's stored day of life is
-# the admission's day 1 plus the four days between the enrolment and the form.
+# the admission's day 1 plus the four days between the enrolment and the
+# form; its device association, compulsory on the stage, is not
+# catheter-associated, so rule 50 keeps clear of the form.
 s20 <- add_stay(DEPT[5], as.Date("2024-02-10"), 9L)
 add_event(s20$enr, s20$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
           as.Date("2024-02-14"), vals(c(
             NEOIPC_BSI_DOL = "5",
+            NEOIPC_BSI_DEV_ASS = "0",
             NEOIPC_BSI_PATHOGEN_1 = "0",
             NEOIPC_BSI_PATHOGEN_1_NAME = "Aspergillus impossibilis")))
 
 # Rule 22 reads the ICHI code of the main procedure: a surgery form whose code
 # no ICHI release holds. The surgery stage id is the engine fixture's own,
-# the copy carries no code on it.
+# the copy carries no code on it. Every other answer the stage marks
+# compulsory in metadata/common/programStageDataElements.csv stands filled:
+# the form's only defect is its code.
 STG_PRO <- "BHWwaviIFvy"
 s22 <- add_stay(DEPT[5], as.Date("2024-02-15"), 9L)
 add_event(s22$enr, s22$te, STG_PRO, DEPT[5], as.Date("2024-02-17"), vals(c(
-  NEOIPC_SURGERY_MAIN_PROCEDURE_CODE = "NOT-AN-ICHI-CODE")))
+  NEOIPC_SURGERY_MAIN_PROCEDURE_CODE = "NOT-AN-ICHI-CODE",
+  NEOIPC_SURGERY_PROCEDURE_DESCRIPTION = "Invented procedure",
+  NEOIPC_SURGERY_ASA_SCORE = "2",
+  NEOIPC_SURGERY_WOUND_CLASS = "1",
+  NEOIPC_SURGERY_DURATION = "60",
+  NEOIPC_SURGERY_ENDOSCOPIC_PROCEDURE = "false",
+  NEOIPC_SURGERY_IMPLANT = "false",
+  NEOIPC_SURGERY_PRIMARY_CLOSURE = "true",
+  NEOIPC_SURGERY_REVISION_PROCEDURE = "false")))
 
 # Rule 49 counts the infection of the same type that follows its previous one
 # within fourteen days: two BSI forms a week apart, the second standing for
 # the finding. The two days of life are the admission's day 1 plus the offset
-# from the enrolment date, so neither form also raises rule 27.
+# from the enrolment date, so neither form also raises rule 27. Both forms'
+# compulsory device associations stay not catheter-associated, as on the
+# rule 20 form; only the rule 50 form claims one.
 s49 <- add_stay(DEPT[5], as.Date("2024-02-20"), 20L)
 add_event(s49$enr, s49$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
           as.Date("2024-02-24"), vals(c(
             NEOIPC_BSI_DOL = "5",
+            NEOIPC_BSI_DEV_ASS = "0",
             NEOIPC_BSI_PATHOGEN_1 = "1")))
 add_event(s49$enr, s49$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
           as.Date("2024-03-02"), vals(c(
             NEOIPC_BSI_DOL = "12",
+            NEOIPC_BSI_DEV_ASS = "0",
             NEOIPC_BSI_PATHOGEN_1 = "2")))
 
 # Rule 50 checks the device association the infection form entered against the
-# device days the surveillance-end form stored: a central-line-associated BSI
-# over an end form that stores no central-line day. The BSI's stored day of
-# life matches its date offset so rule 27 stays off.
+# device days the surveillance-end form stored: a CVC-associated BSI over an
+# end form that stores no CVC day. The BSI's stored day of life matches its
+# date offset so rule 27 stays off.
 s50 <- add_stay(DEPT[5], as.Date("2024-03-05"), 9L, cvc = 0L)
 add_event(s50$enr, s50$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
           as.Date("2024-03-09"), vals(c(
@@ -505,8 +528,9 @@ add_event(s50$enr, s50$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
 
 # Rule 52 reads the substance slots of the surveillance-end form against the
 # option set the metadata serves: a slot holds a substance without its days,
-# which is the half-filled form rule 52 flags. The stay's antibiotic days match
-# the slot's intended count so no other day rule fires.
+# which is the half-filled form rule 52 flags. The stored total of three
+# antibiotic days over that slot's empty day count also raises rule 21 on the
+# same stay; the test names this co-fire.
 invisible(add_stay(DEPT[5], as.Date("2024-03-15"), 9L, end_extra = c(
   NEOIPC_SURVEILLANCE_END_AB_DAYS = "3",
   NEOIPC_SURVEILLANCE_END_AB_SUBST_01 = "ZZZ999")))
