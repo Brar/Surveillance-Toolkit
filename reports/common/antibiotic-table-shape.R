@@ -196,9 +196,13 @@ risk_density_not_classified <- "nc"
 # state map from `classify_metrics()`, keyed by the folded row identity;
 # `group_rows` are the ATC5-group rows of the same table. `framings` holds the
 # text above the list of each of `outlier_directions`, by the direction's name.
+# `entries` words the entries of a list, as the Partner Report's list_entries()
+# does, from the groups' names, their keys, the direction, and the state map.
 # Returns one framing + bullets string per direction the groups fall outside the
 # reference, or `character(0)` when no group is an outlier.
-antibiotic_outlier_sections <- function(states, group_rows, framings) {
+antibiotic_outlier_sections <- function(
+    states, group_rows, framings,
+    entries = function(labels, metrics, direction, state_map) labels) {
   if (is.null(states) || !has_outliers(states)) return(character(0))
   # `classify_metrics()` keys its state map by `ia_fold_identifier(row_id)`,
   # which folds to lower case; match the group rows on the same fold. The group
@@ -219,10 +223,16 @@ antibiotic_outlier_sections <- function(states, group_rows, framings) {
   keep <- state_id %in% group_id
   sub_states <- states[keep]
   names(sub_states) <- state_id[keep]
+  # Taking a part of a factor drops the figures that stand beside it.
+  if (!is.null(attr(states, "figures")))
+    attr(sub_states, "figures") <- lapply(attr(states, "figures"), `[`, keep)
   listed <- get_outliers(sub_states)
   listed <- listed[lengths(listed) > 0L]
-  unlist(lapply(names(listed), function(direction)
+  unlist(lapply(names(listed), function(direction) {
+    groups <- listed[[direction]]
     paste(framings[[direction]],
-          paste("-", unname(name_lookup[listed[[direction]]]), collapse = "\n"),
-          sep = "\n\n"))) %||% character(0)
+          paste("-", entries(unname(name_lookup[groups]), groups, direction,
+                             sub_states), collapse = "\n"),
+          sep = "\n\n")
+  })) %||% character(0)
 }

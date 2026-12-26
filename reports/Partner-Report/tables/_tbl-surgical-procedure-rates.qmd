@@ -470,9 +470,16 @@ if (surgery_table_state$printed) {
   # put together from the loop's variables is one it cannot read.
   surgery_outlier_texts <- character(0)
   for (measure in c("share", "operations")) {
-    outliers <- get_outliers(classify_measure(measure))
+    states <- classify_measure(measure)
+    outliers <- get_outliers(states)
     for (direction in names(outliers)) {
       if (length(outliers[[direction]]) == 0L) next
+      groups <- localize_procedure_groups(outliers[[direction]], sR)
+      # The sentence names the pooled interval, which the table prints only
+      # where a setting asks for it.
+      if (direction == "above_pooled")
+        groups <- beside_upper_limits(groups, outliers[[direction]], states,
+                                      sR, locale_gt, form = measure)
       surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
         interpolate_translation(
           switch(paste0(measure, "_", direction),
@@ -487,8 +494,7 @@ if (surgery_table_state$printed) {
             operations_below_pooled =
               sR$outlier$surgery_operations_below_pooled),
           .open = "{", .close = "}",
-          groups = join_group_names(
-            localize_procedure_groups(outliers[[direction]], sR), sR))))
+          groups = join_group_names(groups, sR))))
     }
   }
 
