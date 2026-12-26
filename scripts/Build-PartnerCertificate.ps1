@@ -189,12 +189,16 @@ $auth = Resolve-NeoIPCAuth -Token $Token
 $currentDir = Get-Location
 $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Partner-Certificate/"
 
+$signatureImage = Resolve-Path -LiteralPath $SignatureImagePath -ErrorAction SilentlyContinue
+if (-not $signatureImage) {
+    throw "Signature image not found: $SignatureImagePath"
+}
+$SignatureImagePath = Resolve-Path -LiteralPath $signatureImage.Path -Relative -RelativeBasePath $reportDirPath
+
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 if ($OutputDir) {
     $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
     $outputDirExplicit = $true
 } else {
     $outputDirPath = Join-Path $reportDirPath '_output'
@@ -203,7 +207,6 @@ if ($OutputDir) {
 
 $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Certificate' -Locale $OutputLocale
-$SignatureImagePath = Resolve-Path -LiteralPath $SignatureImagePath -Relative -RelativeBasePath $reportDirPath
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the Quarto child two ways: the NEOIPC_LOG_LEVEL environment variable (read by

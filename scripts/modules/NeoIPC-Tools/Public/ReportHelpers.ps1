@@ -621,6 +621,51 @@ function Resolve-NeoIPCReportFolder {
 
 <#
 .SYNOPSIS
+Make a folder that a report build writes to, where it does not exist yet.
+
+.DESCRIPTION
+Ends in an error where the path is a file or lies below one, or where the folder cannot be made, so that a
+build stops there and does not find out when it writes its report.
+
+.PARAMETER Path
+The full path of the folder, as Resolve-NeoIPCReportFolder gives it.
+
+.PARAMETER Parameter
+The build's parameter that names the folder, for the error's text.
+
+.EXAMPLE
+Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
+
+Makes the output directory of a build, or says so in a preview, whose preference a module's function does
+not see.
+#>
+function Initialize-NeoIPCReportFolder {
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Parameter
+    )
+
+    # Inside a try, so that a refusal reaches the caller even where SilentlyContinue would let it pass here.
+    try {
+        if (Test-Path -LiteralPath $Path -PathType Container) { return }
+        # New-Item takes the path of an existing file without a word, and a path below one, too.
+        if (Test-Path -LiteralPath $Path) {
+            throw "The path of $Parameter, '$Path', is a file. Name a folder."
+        }
+        New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop | Out-Null
+        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $Path -PathType Container)) {
+            throw "The folder of $Parameter, '$Path', was not made."
+        }
+    }
+    catch { $PSCmdlet.ThrowTerminatingError($_) }
+}
+
+<#
+.SYNOPSIS
 Verify that Quarto is installed and knitr support is available.
 #>
 function Test-QuartoInstallation {

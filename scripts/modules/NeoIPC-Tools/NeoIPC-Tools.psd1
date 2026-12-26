@@ -63,6 +63,7 @@
         'Split-NeoIPCLocale'
         'Resolve-NeoIPCLocaleQmd'
         'Resolve-NeoIPCReportFolder'
+        'Initialize-NeoIPCReportFolder'
         # ReportEdition
         'Get-NeoIPCReportPreset'
         'Get-NeoIPCReferenceDatasetDepartmentCount'

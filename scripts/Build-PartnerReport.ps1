@@ -457,9 +457,7 @@ if ($DataFile) {
 $outputDirPath = $null
 if ($OutputDir) {
     $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
 }
 
 # Resolve ValidationExceptionFile BEFORE changing directory (relative to caller's CWD)

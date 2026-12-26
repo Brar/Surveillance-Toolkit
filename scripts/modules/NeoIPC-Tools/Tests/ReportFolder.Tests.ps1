@@ -6,11 +6,12 @@
     Pester tests for the folder a report build writes to, as a caller names it.
 
 .DESCRIPTION
-    Tests Resolve-NeoIPCReportFolder, and runs each of the five report builders in a child pwsh with a
-    home folder of the test's own, to see which folder a tilde in -OutputDir makes. Every builder makes
-    that folder before its first child, so a stub quarto and files that are no datasets do, and a build
-    that fails after it is no finding. No DHIS2 instance is reached: the host is a reserved name that
-    never resolves, the token is synthetic, and that of the environment is taken from the child.
+    Tests Resolve-NeoIPCReportFolder and Initialize-NeoIPCReportFolder, and runs each of the five report
+    builders in a child pwsh with a home folder of the test's own, to see which folder a tilde in
+    -OutputDir makes. Every builder makes that folder before its first child, so a stub quarto and files
+    that are no datasets do, and a build that fails after it is no finding. No DHIS2 instance is reached:
+    the host is a reserved name that never resolves, the token is synthetic, and that of the environment
+    is taken from the child.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportFolder.Tests.ps1
@@ -62,6 +63,36 @@ Describe 'Resolve-NeoIPCReportFolder' {
     It 'refuses a relative path from a location that is no folder' {
         Push-Location -LiteralPath Env:
         try { { Resolve-NeoIPCReportFolder -Path 'reports' } | Should -Throw '*not in the file system*' } finally { Pop-Location }
+    }
+}
+
+Describe 'Initialize-NeoIPCReportFolder' {
+    BeforeAll {
+        $script:Taken = Join-Path $TestDrive 'taken'
+        'a file' | Set-Content -LiteralPath $Taken -Encoding utf8NoBOM
+    }
+
+    It 'makes a folder with those above it, and takes one that is there' {
+        $folder = Join-Path $TestDrive 'made/below'
+        foreach ($time in 1, 2) {
+            Initialize-NeoIPCReportFolder -Path $folder -Parameter '-OutputDir' | Should -BeNullOrEmpty
+            Test-Path -LiteralPath $folder -PathType Container | Should -BeTrue
+        }
+    }
+
+    It 'makes nothing in a preview' {
+        $folder = Join-Path $TestDrive 'previewed'
+        Initialize-NeoIPCReportFolder -Path $folder -Parameter '-OutputDir' -WhatIf
+        Test-Path -LiteralPath $folder | Should -BeFalse
+    }
+
+    It 'refuses the path of a file, also for a caller who silences errors' {
+        { Initialize-NeoIPCReportFolder -Path $Taken -Parameter '-BackupDir' -ErrorAction SilentlyContinue } |
+            Should -Throw "The path of -BackupDir, '*taken', is a file. Name a folder."
+    }
+
+    It 'refuses a path below a file' {
+        { Initialize-NeoIPCReportFolder -Path (Join-Path $Taken 'below') -Parameter '-BackupDir' } | Should -Throw '*taken*'
     }
 }
 
@@ -135,6 +166,13 @@ exit 0
             }
         }
 
+        It 'is refused where its path is a file, which stops the calling script, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop' {
+            $build = & $BuildFrom $Builder $Arguments (Join-Path $TestDrive 'file.txt') $_
+            $build.Exit | Should -Not -Be 0
+            $build.Text | Should -Match "The path of -OutputDir, '.*file\.txt', is a file\."
+            $build.Text | Should -Not -Match 'The caller goes on|Build status'
+        }
+
         It 'is refused in a session that silences errors, whose script goes on without a report' {
             $build = & $BuildFrom $Builder $Arguments 'Env:/reports' 'SilentlyContinue'
             $build.Text | Should -Match 'The caller goes on'
@@ -149,5 +187,13 @@ exit 0
             $build.Exit | Should -Be 1
             @(Get-ChildItem -LiteralPath (Join-Path $build.Home 'reports') -Filter '*-Build.json') | Should -HaveCount 1
         }
+    }
+
+    It 'is not made for a certificate whose signature image is missing, which stops the calling script: <_>' -ForEach 'Continue', 'Stop' {
+        $build = & $BuildFrom 'Build-PartnerCertificate.ps1' "-Signatory S -SignatureImagePath missing.png -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H -Token 'd2p_$('a' * 44)ABC123'" '~/reports' $_
+        $build.Exit | Should -Not -Be 0
+        $build.Text | Should -Match 'Signature image not found: missing\.png'
+        $build.Text | Should -Not -Match 'The caller goes on|Build status'
+        @(Get-ChildItem -LiteralPath $build.Home, $build.Caller -Force) | Should -BeNullOrEmpty
     }
 }

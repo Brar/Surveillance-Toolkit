@@ -680,7 +680,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   what failed, the build's status, the files it wrote, and its warnings on files that it leaves behind. A
   session that stops at errors lost what came after the first line of the error, and one that silences them
   the error itself. In a session that stops at errors too, a build of several departments now goes on with the
-  next one after a failed one.
+  next one after a failed one, and a failed build no longer stops the script that called it: that script has to
+  look at `$LASTEXITCODE`, which is 1 then. A refusal, such as of a file that does not exist, still stops it.
+- The builds of the Partner, Validation, and Patient Data Reports and of the Partner Certificate refuse an
+  `-OutputDir` that is a file or cannot be made, and the last one a missing `-SignatureImagePath`. They showed
+  an error and went on.
 - The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
   path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
   caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.

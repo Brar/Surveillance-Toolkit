@@ -581,18 +581,11 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
 }
 
 # Here and not when their files are written, which is after the import, and the output directory's default
-# too, which no fresh checkout has. New-Item takes the path of an existing file without a word, and a path
-# below one, too.
+# too, which no fresh checkout has.
 $folders = [ordered]@{ '-OutputDir' = $outputDirPath } + $privateDirs
 foreach ($folder in $folders.GetEnumerator()) {
-    if ($folder.Value -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-        if (Test-Path -LiteralPath $folder.Value) {
-            throw "The path of $($folder.Key), '$($folder.Value)', is a file. Name a folder."
-        }
-        New-Item -ItemType Directory -Path $folder.Value -Force -ErrorAction Stop | Out-Null
-        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-            throw "The folder of $($folder.Key), '$($folder.Value)', was not made."
-        }
+    if ($folder.Value) {
+        Initialize-NeoIPCReportFolder -Path $folder.Value -Parameter $folder.Key -WhatIf:$WhatIfPreference
     }
 }
 # Once the folders exist, a file written into each proves that it takes one, and tells what the paths do not
