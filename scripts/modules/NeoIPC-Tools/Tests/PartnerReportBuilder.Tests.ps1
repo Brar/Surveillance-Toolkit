@@ -144,6 +144,45 @@ writeLines(jsonlite::serializeJSON(structure(
         }
     }
 
+    Context 'A build of two HTML locales' {
+        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The stubbed Quarto command records the requested profile; it does not render that locale.
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+
+            # The runner script carries the locale array, which the native -File argument
+            # list binds one token at a time and cannot express as an array.
+            function Format-RunnerText {
+                param([string]$Text)
+                "'" + ($Text -replace "'", "''") + "'"
+            }
+            $runnerText = "& $(Format-RunnerText $BuilderPath) -DataFile $(Format-RunnerText $Dataset) -OutputDir $(Format-RunnerText $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+            $runnerPath = Join-Path $StubsDir 'two-html-locales-runner.ps1'
+            [System.IO.File]::WriteAllText(
+                $runnerPath, $runnerText, (New-Object System.Text.UTF8Encoding $false))
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @() $runnerPath
+        }
+
+        It 'asks each locale''s HTML render to embed its figures once' {
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $renderStarts = @(0..($words.Count - 1) | Where-Object { $words[$_] -eq 'render' })
+            $renderStarts.Count | Should -Be 2 -Because 'both locales must reach Quarto'
+
+            $profiles = @()
+            for ($i = 0; $i -lt $renderStarts.Count; $i++) {
+                $end = if ($i + 1 -lt $renderStarts.Count) { $renderStarts[$i + 1] } else { $words.Count }
+                $command = @($words[$renderStarts[$i]..($end - 1)])
+                $command[$command.IndexOf('--to') + 1] | Should -BeExactly 'html'
+                @($command | Where-Object { $_ -eq '--embed-resources' }).Count |
+                    Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
+                $profiles += $command[$command.IndexOf('--profile') + 1]
+            }
+            $profiles | Sort-Object | Should -Be @('en', 'fr')
+        }
+    }
+
     Context 'The introduction-texts switch given hides them' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue

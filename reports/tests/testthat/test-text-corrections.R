@@ -181,6 +181,17 @@ test_that("a printed date gives the day, the month's name and the full year", {
     expect_identical(sR$months$december, "December")
     expect_length(names(sR$months), 12L)
     expect_identical(sR$date_format, "{day} {month} {year}")
+    # Every month number must reach its own name: a swapped pair in the
+    # formatter or a misspelled name in the string resources otherwise can
+    # leave all sampled months untouched.
+    for (month_number in seq_along(month.name)) {
+      expect_identical(
+        format_date_named(
+          as.Date(sprintf("2026-%02d-01", month_number)), sR),
+        paste("1", month.name[month_number], "2026"),
+        info = month.name[month_number]
+      )
+    }
     # A timestamp reads both of its halves in UTC: a morning instant tagged
     # to a zone east of UTC must not print the day before its UTC time, and
     # a missing instant prints NA rather than a joined "NA NA UTC".
