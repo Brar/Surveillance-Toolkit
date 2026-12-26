@@ -1,5 +1,20 @@
 ```{r}
 #| output: asis
+.show(params$includeMethodsTexts)
+```
+
+```{r}
+#| output: asis
+include_localised("_methods-patients-exposed.Rmd")
+```
+
+```{r}
+#| output: asis
+.end()
+```
+
+```{r}
+#| output: asis
 #| label: tbl-patients-exposed
 #| eval: !expr 'params$includeRiskDensityRateTable'
 #| tbl-cap: !expr 'sR$`tbl-patients-exposed`$`tbl-cap`'

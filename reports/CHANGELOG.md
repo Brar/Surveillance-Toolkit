@@ -205,15 +205,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
-- The methods of both reports state how the reports of the birth-weight classes and
-  gestational-age ranges keep a department's figures private and what the edition accepts of
-  a read-back of them, what comparing a department with patients like its own costs in
-  statistical power, which classes hold no reference of their own, and how many actively
-  participating departments a report needs before it is published; they describe how a
-  figure whose uncertainty cannot be estimated prints, without an interval and with a note
-  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
-  Protocol's stratified comparison and its standardized infection rate are not yet
-  implemented.
+- The methods of both reports state how a figure whose uncertainty cannot
+  be estimated prints, without an interval and with a note that says so, and
+  that the report's rates are crude.
 - The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
   carry the notes the use-rate figures already carried: a share resting on a sparse
   denominator is explained by a note naming the patients given any antibiotic it counts
@@ -224,6 +218,26 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- What a table's figures count, over what, and per how many now stands in the
+  optional methods text of that table: the texts of the incidence-density,
+  device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
+  their measures' denominators and scales, the device text following the
+  NeoIPC Core Protocol's one rule of association for every device (version
+  1.2, p. 20); the risk-factor text gives the catheter day and the day of
+  ventilatory support their one definition of at least 12 hours on the
+  calendar day; the incidence-density, device-associated, and SSI texts state
+  the counting rules a reader needs for their figures — the days on which no
+  new infection counts, clinical sepsis within the catheter- and
+  peripheral-line rates, and the stays whose infections the SSI rate counts;
+  the SSI-rate and exposed-patients tables gained methods texts of their own;
+  the risk-factor and secondary-BSI texts follow the shape of their own
+  table, as the infectious-agent texts do; the Reference Report's
+  introduction says a patient record stands for a patient of one department;
+  and the Validation Summary says in a single sentence that values in the
+  records used for the report were corrected automatically, without changing
+  the stored records. It prints only above a table that counts such a
+  correction. The text and the table's caption named the coordinating centre
+  as the one who made the corrections, which the import makes by itself.
 - The Partner Report prints the tables of nosocomial and of device-associated infections for a
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.
@@ -589,9 +603,6 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   them, rows on a further page stood without heads, or the heads alone at the foot of a page.
 - The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
   them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
-- The methods of both reports say that the overall Reference Report withholds a figure of exposure
-  that would tell how many patient-days the stays without its day count have, where these come from
-  fewer than 5 departments.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
