@@ -124,10 +124,7 @@ select_clause <- function(concordance, paired_coarse, pairing, sR,
 
 # Select the action string based on direction and concordance. A pairing may
 # carry an action of its own for a rate its partner contradicts
-# (`*_narrowed`) and for a low rate that its partner agrees with
-# (`action_low_concordant`): that a low rate rests on few device-days is said
-# only where the device was used little, not where its use is ordinary or
-# unknown.
+# (`*_narrowed`).
 select_action <- function(metric_coarse, concordance, pairing) {
   if (metric_coarse == "high") {
     if (concordance == "discordant")
@@ -135,20 +132,48 @@ select_action <- function(metric_coarse, concordance, pairing) {
     else
       pairing$action_elevated
   } else {
-    switch(concordance,
-      concordant = pairing$action_low_concordant,
-      discordant = pairing$action_low_narrowed) %||% pairing$action_low
+    if (concordance == "discordant")
+      pairing$action_low_narrowed %||% pairing$action_low
+    else
+      pairing$action_low
   }
 }
 
-# `pairing` with the advice for a rate of 0 in place of every advice on a low
-# rate where the department recorded no such infection. Those speak of how the
-# infections were prevented or detected, and refer to a table that prints
-# nothing for a department without one.
-with_zero_advice <- function(pairing, state_map, metric, sR) {
-  if (!is.null(pairing) && is_at_zero(state_map, metric))
-    pairing[c("action_low", "action_low_narrowed", "action_low_concordant")] <-
-      list(sR$outlier$composed$action_none_recorded)
+# `pairing` with its advice on a low rate of `metric`, `action_low` and, where
+# the pairing has reasons of its own for it, `action_low_narrowed`. The advice
+# names every reason a low rate can have: those of the pairing, case mix,
+# diagnostic practices, and chance. For the rates in the switch below, the
+# table on infectious-agent detection can show whether diagnostic practices
+# contribute; it is named for that where the report prints it, and otherwise
+# they stand among the reasons.
+#
+# Where the department recorded no such infection, the advice says that
+# instead: the reasons speak of how the infections were prevented or detected,
+# and the table prints nothing for a department without one.
+with_low_advice <- function(pairing, state_map, metric, sR) {
+  if (is.null(pairing)) return(NULL)
+  composed <- sR$outlier$composed
+  if (is_at_zero(state_map, metric)) {
+    pairing[c("action_low", "action_low_narrowed")] <-
+      list(composed$action_none_recorded)
+    return(pairing)
+  }
+  figures <- if (exists("ref_detection_table") && nzchar(ref_detection_table))
+    switch(metric,
+      si = , bsi = , cvc = composed$low_rate_detection,
+      hap = , vs = , inv = composed$low_rate_detection_pneumonia)
+  advice <- function(reasons) {
+    named <- as.character(interpolate_translation(
+      if (is.null(figures)) composed$low_rate_diagnostics else
+        composed$low_rate,
+      reasons = reasons, .open = "{", .close = "}"))
+    paste(c(named, pairing$low_detail, figures), collapse = " ")
+  }
+  # `$` would take `low_reasons_narrowed` for a pairing without `low_reasons`.
+  pairing$action_low <-
+    advice(pairing[["low_reasons"]] %||% composed$low_reasons_prevention)
+  if (!is.null(pairing$low_reasons_narrowed))
+    pairing$action_low_narrowed <- advice(pairing$low_reasons_narrowed)
   pairing
 }
 
@@ -472,7 +497,9 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   si_state <- first_state(state_map, "si")
   if (!is.null(si_state)) {
     si_text <- compose_interpretation(
-      si_state, sR$outlier$pairing_severe_infection, NULL, sR)
+      si_state,
+      with_low_advice(sR$outlier$pairing_severe_infection, state_map, "si", sR),
+      NULL, sR)
     if (!is.null(si_text)) parts <- c(parts, si_text)
   }
 
@@ -480,7 +507,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # device-associated table (tbl-device-associated-incidence-density-rates)
   bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
-    pairing <- with_zero_advice(sR$outlier$pairing_bsi, state_map, "bsi", sR)
+    pairing <- with_low_advice(sR$outlier$pairing_bsi, state_map, "bsi", sR)
     catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
     speaking <- speaking_catheters(bsi_state, catheters)
     # One catheter takes its own name, and both together that of the pair.
@@ -504,7 +531,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # support (primary) + use of ventilatory support (fallback)
   hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
-    pairing <- with_zero_advice(sR$outlier$pairing_hap, state_map, "hap", sR)
+    pairing <- with_low_advice(sR$outlier$pairing_hap, state_map, "hap", sR)
     pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")
@@ -619,7 +646,7 @@ interpret_nec <- function(state_map, sR, registry = NULL) {
   nec_coarse <- coarse_state(nec_state)
   if (is.na(nec_coarse) || nec_coarse == "mid") return(character(0))
 
-  pairing <- with_zero_advice(sR$outlier$pairing_nec, state_map, "nec", sR)
+  pairing <- with_low_advice(sR$outlier$pairing_nec, state_map, "nec", sR)
   if (is.null(pairing)) return(character(0))
   usage <- registry$usage_density_rate_table
 
@@ -698,13 +725,8 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
     coarse_states %in% c("high", "low") & !is.na(coarse_states)])
   if (length(outlier_devs) == 0) return(character(0))
 
-  # A device's pairing, with the advice that is the same for every device.
-  pairing_of <- function(d) {
-    pairing <- sR$outlier[[paste0(pairing_prefix, d)]]
-    if (!is.null(pairing))
-      pairing$action_low_concordant <- sR$outlier$composed$action_few_device_days
-    with_zero_advice(pairing, state_map, d, sR)
-  }
+  pairing_of <- function(d) with_low_advice(
+    sR$outlier[[paste0(pairing_prefix, d)]], state_map, d, sR)
   metric_labels <- function(devs) {
     join_group_names(vapply(devs, function(d)
       sR$outlier[[paste0(pairing_prefix, d)]]$metric_label %||% d,
@@ -723,6 +745,19 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
           is_pooled_state(first_state(usage, d)))
   }
   comparisons <- vapply(outlier_devs, comparison, character(1))
+  # `text` on the device `d`, which ends, where the department used the device
+  # little, with what that does to a low rate. A text on several devices that
+  # compare alike says so once. Of a use that is ordinary or unknown, and
+  # beside a rate of 0, there is nothing of the kind to say.
+  ended <- function(text, d) {
+    if (is.null(text)) return(NULL)
+    if (coarse_states[[d]] == "low" && !is_at_zero(state_map, d) &&
+          use_concordance(d) == "concordant")
+      text <- paste(text, sR$outlier$composed$low_rate_few_device_days)
+    text
+  }
+  text_on <- function(d, pairing = pairing_of(d)) compose_interpretation(
+    state_map[[d]], pairing, first_state(usage, d), sR)
 
   parts <- character(0)
 
@@ -745,20 +780,13 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
         extended_pairing <- pairing
       }
 
-      text <- compose_interpretation(
-        state_map[[total_device]], extended_pairing,
-        first_state(usage, total_device), sR)
-      if (!is.null(text)) parts <- c(parts, text)
+      parts <- c(parts, ended(text_on(total_device, extended_pairing),
+                              total_device))
     }
 
     # Add individual text only for components that diverge from the total
-    for (dev in setdiff(components, alike)) {
-      pairing <- pairing_of(dev)
-      if (is.null(pairing)) next
-      text <- compose_interpretation(
-        state_map[[dev]], pairing, first_state(usage, dev), sR)
-      if (!is.null(text)) parts <- c(parts, text)
-    }
+    for (dev in setdiff(components, alike))
+      parts <- c(parts, ended(text_on(dev), dev))
     return(parts)
   }
 
@@ -771,8 +799,7 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
       rest_devs <- outlier_devs[-1]
       pairing <- pairing_of(first_dev)
       if (!is.null(pairing)) {
-        text <- compose_interpretation(
-          state_map[[first_dev]], pairing, first_state(usage, first_dev), sR)
+        text <- text_on(first_dev, pairing)
         similar <- as.character(interpolate_translation(
           sR$outlier$composed$similar_pattern,
           metric_labels = metric_labels(rest_devs),
@@ -781,22 +808,16 @@ compose_grouped_dev_ass <- function(devices, total_device, state_map,
           coarse_states[[d]], use_concordance(d), pairing_of(d)))
         others <- setdiff(unlist(advice[-1]), advice[[1]])
         if (!is.null(text))
-          parts <- c(parts, paste(c(text, similar, vapply(
+          parts <- c(parts, ended(paste(c(text, similar, vapply(
             others, resolve_table_refs, character(1), USE.NAMES = FALSE)),
-            collapse = " "))
+            collapse = " "), first_dev))
       }
       return(parts)
     }
   }
 
   # ── Case 3: single outlier or divergent peers — individual text ─
-  for (dev in outlier_devs) {
-    pairing <- pairing_of(dev)
-    if (is.null(pairing)) next
-    text <- compose_interpretation(
-      state_map[[dev]], pairing, first_state(usage, dev), sR)
-    if (!is.null(text)) parts <- c(parts, text)
-  }
+  for (dev in outlier_devs) parts <- c(parts, ended(text_on(dev), dev))
   parts
 }
 

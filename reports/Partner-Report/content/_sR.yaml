@@ -280,12 +280,34 @@ outlier:
     pooled rates calls for caution.
   # ── Composable interpretation framework ───────────────────────
   composed:
-    # Stands under a low device-associated rate beside little use of its
-    # device, for every device. The rate is one per device-day, so little use
-    # is no reason for a low rate; it makes the rate uncertain where it leaves
-    # few device-days, which it need not in a large department.
-    # Translators: "this" is the low use that the sentence before names.
-    action_few_device_days: "Where this means few device-days, a low rate may also be due to chance."
+    # What stands under a low rate is composed of these sentences, so that every
+    # such text names all the reasons there can be.
+    # Translators: the list begins with {reasons}, the reasons of the rate at
+    # hand, which stand as `low_reasons` with its pairing below, as in "Possible
+    # reasons are central line care, case mix, and chance."
+    low_rate: "Possible reasons are {reasons}, case mix, and chance."
+    # Translators: the same for a rate whose diagnostics no table of the report
+    # tells of, so that the sentence on the figures does not follow.
+    low_rate_diagnostics: "Possible reasons are {reasons}, case mix, diagnostic practices, and chance."
+    # Translators: these two follow `low_rate`, for rates of sepsis/BSI or of all
+    # infections, and for rates of pneumonia. {ref_detection_table} is a table in
+    # brackets with a space before it, " (Table 9)".
+    low_rate_detection: >-
+      The figures on infectious-agent detection{ref_detection_table} may help
+      show whether differences in diagnostic practices contribute.
+    low_rate_detection_pneumonia: >-
+      The figures on infectious-agent detection for
+      pneumonia{ref_detection_table} may help show whether differences in
+      diagnostic practices contribute.
+    # The rate is one per device-day, so little use of the device is no reason
+    # for a low rate; it makes the rate uncertain where it leaves few
+    # device-days, which it need not in a large department.
+    # Translators: ends the text on a low device-associated rate beside little
+    # use of its device, which the text has named before.
+    low_rate_few_device_days: "Chance weighs more where the low use means few device-days."
+    # Translators: the reason that begins the list for the rates of primary
+    # sepsis/BSI and of all severe infections.
+    low_reasons_prevention: "prevention"
     # Translators: stands under a rate of 0, for every infection and every
     # device, in place of the possible reasons for a low rate. The sentence
     # before names the rate: "The CVC-associated sepsis/BSI rate is below the
@@ -475,22 +497,20 @@ outlier:
       The elevation may be concentrated in non-device-associated
       infections. Blood culture practices and clinical sepsis
       diagnostic criteria may warrant review.
-    action_low: >-
-      Possible reasons are prevention, case mix, and chance. The figures on
-      infectious-agent detection{ref_detection_table} may help show whether
-      differences in diagnostic practices contribute.
-    action_low_narrowed: >-
-      This pattern may reflect a low rate of non-device-associated
-      sepsis/BSI. The figures on infectious-agent
-      detection{ref_detection_table} may help show whether differences in
-      diagnostic practices contribute.
+    # Translators: `low_reasons` and `low_reasons_narrowed`, here and in the
+    # pairings below, fill {reasons} in the sentences `low_rate` and
+    # `low_rate_diagnostics` above, where they begin the list. The narrowed ones
+    # stand where a rate is low although its device-associated part is high.
+    low_reasons_narrowed: >-
+      a low rate of non-device-associated sepsis/BSI, little use of vascular
+      catheters
     metric_label: "primary sepsis/BSI rate"
     paired_label: "device-associated sepsis/BSI rates"
 
   # In every pairing, `above_is_concerning` speaks of the paired measure: true
   # where much of it goes with a high rate, as with the use of a device, false
-  # where it protects, as human milk does. An action `*_narrowed` is given
-  # where the paired measure contradicts the rate.
+  # where it protects, as human milk does. An action or reason `*_narrowed` is
+  # given where the paired measure contradicts the rate.
 
   # Definition 5: CVC-associated sepsis/BSI ↔ CVC utilization (simple)
   pairing_dev_ass_cvc:
@@ -501,10 +521,7 @@ outlier:
     action_elevated_narrowed: >-
       A focused review of central line insertion and maintenance
       practices may be warranted rather than utilization patterns.
-    action_low: >-
-      Possible reasons are central line care, case mix, and chance. The
-      figures on infectious-agent detection{ref_detection_table} may help
-      show whether differences in diagnostic practices contribute.
+    low_reasons: "central line care"
     metric_label: "CVC-associated sepsis/BSI rate"
     paired_label: "CVC utilization"
   pairing_dev_ass_inv:
@@ -515,11 +532,7 @@ outlier:
     action_elevated_narrowed: >-
       A focused review of invasive ventilation care practices may be
       warranted rather than utilization patterns.
-    action_low: >-
-      Possible reasons are invasive ventilation care, case mix, and chance.
-      The figures on infectious-agent detection for
-      pneumonia{ref_detection_table} may help show whether differences in
-      diagnostic practices contribute.
+    low_reasons: "invasive ventilation care"
     metric_label: "INV-associated pneumonia rate"
     paired_label: "INV utilization"
   pairing_dev_ass_niv:
@@ -530,9 +543,7 @@ outlier:
     action_elevated_narrowed: >-
       A focused review of non-invasive ventilation care practices may
       be warranted rather than utilization patterns.
-    action_low: >-
-      Possible reasons are non-invasive ventilation care, case mix,
-      diagnostic practices, and chance.
+    low_reasons: "non-invasive ventilation care"
     metric_label: "NIV-associated pneumonia rate"
     paired_label: "NIV utilization"
   # Definition 6: PVC-associated sepsis/BSI ↔ PVC utilization (simple)
@@ -544,9 +555,7 @@ outlier:
     action_elevated_narrowed: >-
       A focused review of peripheral line management practices may
       be warranted.
-    action_low: >-
-      Possible reasons are peripheral line care, case mix, diagnostic
-      practices, and chance.
+    low_reasons: "peripheral line care"
     metric_label: "PVC-associated sepsis/BSI rate"
     paired_label: "PVC utilization"
   # Definitions 7–9: VS/INV/NIV-associated pneumonia ↔ utilization (simple)
@@ -559,11 +568,7 @@ outlier:
       A focused review of respiratory care practices and pneumonia
       prevention measures may be warranted rather than utilization
       patterns.
-    action_low: >-
-      Possible reasons are ventilatory care, case mix, and chance. The
-      figures on infectious-agent detection for
-      pneumonia{ref_detection_table} may help show whether differences in
-      diagnostic practices contribute.
+    low_reasons: "ventilatory care"
     metric_label: "ventilatory support-associated pneumonia rate"
     paired_label: "ventilatory support utilization"
   # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
@@ -578,14 +583,10 @@ outlier:
       The elevation may be concentrated in pneumonia not associated with
       ventilatory support. Pneumonia diagnostic criteria and
       infectious-agent detection{ref_detection_table} may warrant review.
-    action_low: >-
-      Possible reasons are respiratory care, case mix, and chance. The
-      figures on infectious-agent detection for
-      pneumonia{ref_detection_table} may help show whether differences in
-      diagnostic practices contribute.
-    action_low_narrowed: >-
-      Pneumonia diagnostic criteria and case ascertainment practices
-      may warrant review.
+    low_reasons: "respiratory care"
+    low_reasons_narrowed: >-
+      a low rate of pneumonia not associated with ventilatory support, little
+      use of that support
     fallback_paired_label: "ventilatory support utilization"
     metric_label: "pneumonia rate"
 
@@ -601,9 +602,7 @@ outlier:
     action_elevated_secondary: >-
       Feeding protocols, probiotic administration practices, and
       antibiotic stewardship may be relevant considerations.
-    action_low: >-
-      Possible reasons are feeding, protective care, case mix, diagnostic
-      practices, and chance.
+    low_reasons: "feeding, protective care"
     metric_label: "necrotizing enterocolitis rate"
     primary_paired_label: "human milk exposure"
     secondary_paired_label: "probiotic exposure"
@@ -614,12 +613,10 @@ outlier:
       The component rates (primary sepsis/BSI and pneumonia) and the
       device-associated infection rates{ref_dev_ass_table} may help
       identify where the elevation is concentrated.
-    action_low: >-
-      Possible reasons are prevention, case mix, and chance. The component
-      rates (primary sepsis/BSI and pneumonia) may help identify where the
-      low rate comes from, and the figures on infectious-agent
-      detection{ref_detection_table} whether differences in diagnostic
-      practices contribute.
+    # Translators: follows the sentence that names the reasons for a low rate.
+    low_detail: >-
+      The component rates (primary sepsis/BSI and pneumonia) may help identify
+      where the low rate comes from.
     metric_label: "overall severe infection rate"
   resistance_test_interpretation_routine_high: >-
     High resistance testing rates suggest extensive testing, which may

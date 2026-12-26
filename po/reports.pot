@@ -3907,12 +3907,6 @@ msgstr ""
 msgid "The reference gives no quartiles for these rates, because too few departments have enough infections of these types or because secondary bloodstream infections after them are too rare. A comparison with the pooled rates calls for caution."
 msgstr ""
 
-#. type: Hash Value: outlier composed action_few_device_days
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Where this means few device-days, a low rate may also be due to chance."
-msgstr ""
-
 #. type: Hash Value: outlier composed action_none_recorded
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4013,6 +4007,42 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{metric_label} (including the {component_labels})"
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Possible reasons are {reasons}, case mix, and chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_detection
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_detection_pneumonia
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_diagnostics
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Possible reasons are {reasons}, case mix, diagnostic practices, and chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_few_device_days
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Chance weighs more where the low use means few device-days."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_reasons_prevention
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "prevention"
 msgstr ""
 
 #. type: Hash Value: outlier composed opening_above
@@ -4165,16 +4195,10 @@ msgstr ""
 msgid "The elevation may be concentrated in non-device-associated infections. Blood culture practices and clinical sepsis diagnostic criteria may warrant review."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_bsi action_low
+#. type: Hash Value: outlier pairing_bsi low_reasons_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are prevention, case mix, and chance. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
-msgstr ""
-
-#. type: Hash Value: outlier pairing_bsi action_low_narrowed
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgid "a low rate of non-device-associated sepsis/BSI, little use of vascular catheters"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi metric_label
@@ -4201,10 +4225,10 @@ msgstr ""
 msgid "A focused review of central line insertion and maintenance practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_cvc action_low
+#. type: Hash Value: outlier pairing_dev_ass_cvc low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are central line care, case mix, and chance. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgid "central line care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
@@ -4231,10 +4255,10 @@ msgstr ""
 msgid "A focused review of invasive ventilation care practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_inv action_low
+#. type: Hash Value: outlier pairing_dev_ass_inv low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are invasive ventilation care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgid "invasive ventilation care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
@@ -4261,10 +4285,10 @@ msgstr ""
 msgid "A focused review of non-invasive ventilation care practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_niv action_low
+#. type: Hash Value: outlier pairing_dev_ass_niv low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are non-invasive ventilation care, case mix, diagnostic practices, and chance."
+msgid "non-invasive ventilation care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
@@ -4291,10 +4315,10 @@ msgstr ""
 msgid "A focused review of peripheral line management practices may be warranted."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_pvc action_low
+#. type: Hash Value: outlier pairing_dev_ass_pvc low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are peripheral line care, case mix, diagnostic practices, and chance."
+msgid "peripheral line care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
@@ -4321,10 +4345,10 @@ msgstr ""
 msgid "A focused review of respiratory care practices and pneumonia prevention measures may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_vs action_low
+#. type: Hash Value: outlier pairing_dev_ass_vs low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are ventilatory care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgid "ventilatory care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label
@@ -4351,16 +4375,16 @@ msgstr ""
 msgid "The elevation may be concentrated in pneumonia not associated with ventilatory support. Pneumonia diagnostic criteria and infectious-agent detection{ref_detection_table} may warrant review."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_hap action_low
+#. type: Hash Value: outlier pairing_hap low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are respiratory care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgid "respiratory care"
 msgstr ""
 
-#. type: Hash Value: outlier pairing_hap action_low_narrowed
+#. type: Hash Value: outlier pairing_hap low_reasons_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Pneumonia diagnostic criteria and case ascertainment practices may warrant review."
+msgid "a low rate of pneumonia not associated with ventilatory support, little use of that support"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_hap metric_label
@@ -4387,10 +4411,10 @@ msgstr ""
 msgid "Feeding protocols, probiotic administration practices, and antibiotic stewardship may be relevant considerations."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_nec action_low
+#. type: Hash Value: outlier pairing_nec low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are feeding, protective care, case mix, diagnostic practices, and chance."
+msgid "feeding, protective care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec metric_label
@@ -4417,10 +4441,10 @@ msgstr ""
 msgid "The component rates (primary sepsis/BSI and pneumonia) and the device-associated infection rates{ref_dev_ass_table} may help identify where the elevation is concentrated."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_severe_infection action_low
+#. type: Hash Value: outlier pairing_severe_infection low_detail
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Possible reasons are prevention, case mix, and chance. The component rates (primary sepsis/BSI and pneumonia) may help identify where the low rate comes from, and the figures on infectious-agent detection{ref_detection_table} whether differences in diagnostic practices contribute."
+msgid "The component rates (primary sepsis/BSI and pneumonia) may help identify where the low rate comes from."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_severe_infection metric_label
