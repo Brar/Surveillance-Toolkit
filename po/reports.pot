@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 00:37+0100\n"
+"POT-Creation-Date: 2026-12-26 14:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1909,12 +1909,6 @@ msgstr ""
 msgid "{column}: The infections in which an infectious agent at or beneath the row was recorded resistant in this category. The Total counts the infections with at least one infectious agent of this category recorded resistant."
 msgstr ""
 
-#. type: Hash Value: tbl-abr-infection-rate no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data on resistant infectious agents available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-abr-infection-rate pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2257,12 +2251,6 @@ msgstr ""
 msgid "NIV-associated pneumonia"
 msgstr ""
 
-#. type: Hash Value: tbl-device-associated-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No device-associated infection data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-device-associated-incidence-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2357,12 +2345,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Surgical NEC"
-msgstr ""
-
-#. type: Hash Value: tbl-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-incidence-density-rates pooled_footnote
@@ -2911,12 +2893,6 @@ msgstr ""
 msgid "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
 msgstr ""
 
-#. type: Hash Value: tbl-risk-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No risk/protective factor data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-risk-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2957,12 +2933,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The aggregated number of infections where a secondary BSI was recorded."
-msgstr ""
-
-#. type: Hash Value: tbl-secondary-bsi-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No secondary BSI data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-secondary-bsi-rates pooled_footnote
@@ -5176,18 +5146,6 @@ msgstr ""
 msgid "Birth weight (g)"
 msgstr ""
 
-#. type: Hash Value: field created_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Created by"
-msgstr ""
-
-#. type: Hash Value: field date_of_birth
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Date of birth"
-msgstr ""
-
 #. type: Hash Value: field day_of_life
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5222,12 +5180,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Hospital"
-msgstr ""
-
-#. type: Hash Value: field infection_type
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Infection type"
 msgstr ""
 
 #. type: Hash Value: field pathogen_name
@@ -5278,12 +5230,6 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#. type: Hash Value: field substance
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Substance"
-msgstr ""
-
 #. type: Hash Value: field surveillance_end_date
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5300,12 +5246,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Last modified"
-msgstr ""
-
-#. type: Hash Value: field updated_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Modified by"
 msgstr ""
 
 #. type: Hash Value: generated_on
@@ -5402,12 +5342,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infections"
-msgstr ""
-
-#. type: Hash Value: section pathogens
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Pathogens"
 msgstr ""
 
 #. type: Hash Value: section secondary_bsi

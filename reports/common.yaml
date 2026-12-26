@@ -890,7 +890,6 @@ tbl-abr-infection-rate:
     agent of this resistance category was detected. Because a single infection
     may involve resistant infectious agents from more than one infectious-agent
     group, the infectious-agent-level subtotals may sum to more than the Total.
-  no_data: "No infection data on resistant infectious agents available for these report settings."
   pooled_footnote: "{column}: The infection rate with resistant infectious agents calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infection rate with resistant infectious agents calculated across all departments: the infections per 1000 patient-days with at least one infectious agent recorded resistant in this category."
   rate_denominator: "Number of infections with a detected infectious agent"
@@ -1102,7 +1101,6 @@ tbl-device-associated-incidence-density-rates:
   n_dev_ass_inf: "Number of device-associated infections"
   n_dev_days: "Device days"
   n_footnote: "{column}: The aggregated number of device-associated infections in all infants."
-  no_data: "No device-associated infection data available for these report settings."
   pooled_footnote: "{column}: The Device-Associated Incidence Density Rate calculated across all infants from all departments."
   tbl-cap: "Incidence Density Rates of Device-Associated Infections"
   cvc: "CVC-associated sepsis/BSI"
@@ -1143,7 +1141,6 @@ tbl-incidence-density-rates:
     the protocol does not use, is the rest. Together they make up NEC.
   nec_medical: "Medical NEC"
   nec_surgical: "Surgical NEC"
-  no_data: "No infection data available for these report settings."
   pooled_footnote: "{column}: The Incidence Density Rate calculated across all infants from all departments."
   si_footnote: "{endpoint} is a composite endpoint combining primary sepsis/BSI and pneumonia."
   tbl-cap: "Incidence Density Rates of Nosocomial Infections"
@@ -1369,7 +1366,6 @@ tbl-risk-density-rates:
   # sparse-data footnote.
   access_share_sparse_units: "days of therapy"
   kmc_day_footnote: "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
-  no_data: "No risk/protective factor data available for these report settings."
   exposure_density_rate: "Exposure Density Rate"
   pooled_footnote: "{column}: The Exposure Density Rate calculated across all infants from all departments in the reference data."
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
@@ -1387,7 +1383,6 @@ tbl-secondary-bsi-rates:
     Followed up: the share of the type's infections followed up for a secondary
     BSI; the infections not followed up are not in the rate.
   n_footnote: "{column}: The aggregated number of infections where a secondary BSI was recorded."
-  no_data: "No secondary BSI data available for these report settings."
   pooled_footnote: "{column}: The secondary BSI rate calculated across all infants from all departments."
   rate_denominator: "Number of infections with follow-up for secondary BSI"
   # The entity the rate's denominator counts, for the share form of the

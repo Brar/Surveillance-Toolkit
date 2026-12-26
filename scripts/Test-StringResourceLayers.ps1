@@ -17,6 +17,13 @@
     layers, move shared strings to common.yaml, or consolidate intra-file
     duplicates — with optional auto-replacement of R code references.
 
+    It also reports dead keys: a key no report code references by a literal path is DEAD and fails the check,
+    while a key below a mapping that code reads opaquely — indexed by a computed name, or handed on whole through
+    an alias or a function parameter — is reported UNVERIFIED, not failed, because the opaque read can name it at
+    run time. What the scan cannot see: a top-level key that code reads only by a computed name (sR[[name]], the
+    name held in a variable) is called DEAD, since no literal path names it; whoever meets that looks the key up
+    and gives it a dead: entry in po/string-layer-allowlist.txt to spare it.
+
 .PARAMETER Fix
     Enable interactive fix mode.
 
@@ -275,7 +282,10 @@ function Get-AllRCodeReferences {
     $refMap = @{}
     $files = Get-ChildItem -Path $SearchDir -Recurse -Include '*.qmd', '*.R', '*.Rmd' -File
 
-    # Regex to match sR followed by one or more accessor segments
+    # Regex to match sR followed by one or more literal accessor segments. When a [[ index ]] follows that literal
+    # prefix, the match still records the prefix, so the mapping the prefix names stands in the reference map as a
+    # whole reference and its unreferenced children are reported unverified rather than dead. (At the root, with no
+    # literal prefix, a computed read records nothing and its key is reported dead — see .DESCRIPTION.)
     $chainPattern = '(?<!\w)sR((?:\$`[^`]+`|\$[a-zA-Z_.][a-zA-Z0-9_.]*|\[\["[^"]+"\]\]|\[\[''[^'']+'']\])+)'
 
     # Regex to parse individual accessor segments from a chain
@@ -857,22 +867,12 @@ if ($allowlist.Count -gt 0) {
     }
 }
 
-# Build set of all prefixes from referenced paths.
-# For a referenced path like "tbl-resistance-test-rate.tbl-cap",
-# add both the full path and all parent prefixes (e.g.,
-# "tbl-resistance-test-rate") to the set. This ensures that
-# sibling keys under the same parent are not flagged as dead
-# when other siblings are actively used.
-$referencedPrefixes = @{}
-foreach ($refKey in $refMap.Keys) {
-    $referencedPrefixes[$refKey] = $true
-    $refSegments = $refKey -split '\.'
-    for ($p = 1; $p -lt $refSegments.Count; $p++) {
-        $prefix = ($refSegments[0..($p - 1)]) -join '.'
-        $referencedPrefixes[$prefix] = $true
-    }
-}
-
+# A key is dead when no report code references it. A key below a mapping that code reads opaquely cannot be
+# shown dead, because the opaque read can name it at run time, so it is reported unverified instead. A literal
+# reference to one child must not spare its unreferenced siblings: sparing every sibling under a referenced
+# mapping hides a dead key whenever that mapping is read only by literal child chains.
+$unverifiedKeys = @()
+$unverifiedByMapping = @{}
 foreach ($entry in $allEntries) {
     # Skip glossary entries — the glossary serves purposes beyond R code access
     if ($entry.Layer -eq 'glossary') { continue }
@@ -881,26 +881,53 @@ foreach ($entry in $allEntries) {
 
     $allowKey = if ($entry.ReportName) { "$($entry.Layer):$($entry.ReportName):$($entry.KeyPath)" } else { "$($entry.Layer):$($entry.KeyPath)" }
     if ($deadAllowlist.ContainsKey($allowKey)) { continue }
+    if ($refMap.ContainsKey($entry.KeyPath)) { continue }
 
-    if (-not $refMap.ContainsKey($entry.KeyPath)) {
-        # Check if any parent prefix is referenced (dynamic access)
-        $segments = $entry.KeyPath -split '\.'
-        $parentReferenced = $false
-        if ($segments.Count -gt 1) {
-            for ($p = $segments.Count - 1; $p -ge 1; $p--) {
-                $parentPath = ($segments[0..($p - 1)]) -join '.'
-                if ($referencedPrefixes.ContainsKey($parentPath)) {
-                    $parentReferenced = $true
-                    break
-                }
-            }
-        }
+    $segments = $entry.KeyPath -split '\.'
+    # A child cannot be shown dead when its mapping is reached by a means the scan cannot follow: the scan records
+    # the mapping itself but no child, either because a computed name indexes it (`sR$map[[key]]`, whose prefix
+    # `map` the scan keeps as a whole reference) or because the mapping is handed on whole, by an alias or a
+    # function parameter (`strings <- sR$`tbl-validation-summary`` or `rows <- f(sR$`tbl-validation-summary`)` then
+    # `strings$warned`). A mapping read only through literal child chains (`sR$field$sex`) records every child it
+    # touches, so its unreferenced children are genuinely dead. (This holds below the root: a top-level key read
+    # only as `sR[[key]]` records nothing and is reported dead — see .DESCRIPTION.)
+    $opaqueBy = $null
+    for ($p = $segments.Count - 1; $p -ge 1; $p--) {
+        $parent = ($segments[0..($p - 1)]) -join '.'
+        if ($refMap.ContainsKey($parent)) { $opaqueBy = $parent; break }
+    }
 
-        if (-not $parentReferenced) {
-            $deadKeys += $entry
+    if ($opaqueBy) {
+        $unverifiedKeys += $entry
+        if (-not $unverifiedByMapping.ContainsKey($opaqueBy)) { $unverifiedByMapping[$opaqueBy] = @() }
+        $unverifiedByMapping[$opaqueBy] += $entry.KeyPath
+    } else {
+        $deadKeys += $entry
+    }
+}
+
+# Report the unverified keys as information, not failure, and print a machine-readable summary. These lines
+# come before the early exit below, so a clean tree still prints empty markers for the gate's own tests.
+$deadKeyPaths    = @($deadKeys       | ForEach-Object { $_.KeyPath } | Sort-Object -Unique)
+$unverifiedPaths = @($unverifiedKeys | ForEach-Object { $_.KeyPath } | Sort-Object -Unique)
+if ($unverifiedPaths.Count -gt 0) {
+    # A reader must be able to decide, so name each opaque mapping and the line that makes it so — a computed
+    # index, or a whole mapping passed on by name. The full key-path list stays on the machine-readable line;
+    # here each mapping shows a few of its indexing lines, not every unreferenced child.
+    Write-Host ""
+    Write-Host "UNVERIFIED KEYS ($($unverifiedPaths.Count) key path(s) below a mapping the check cannot follow; the line that indexes it decides whether they are dead):" -ForegroundColor DarkYellow
+    foreach ($map in ($unverifiedByMapping.Keys | Sort-Object)) {
+        # One line can index several distinct child key paths of the same mapping, so it can arrive once per
+        # child; collapse identical file:line:content before showing a few.
+        $locs = @($refMap[$map] | Group-Object { "$($_.File):$($_.Line):$($_.Content)" } | ForEach-Object { $_.Group[0] })
+        Write-Host ("  {0} — {1} unreferenced child key(s)" -f $map, $unverifiedByMapping[$map].Count) -ForegroundColor DarkYellow
+        foreach ($l in ($locs | Sort-Object File, Line | Select-Object -First 4)) {
+            Write-Host ("      {0}:{1}: {2}" -f $l.File, $l.Line, $l.Content) -ForegroundColor DarkYellow
         }
     }
 }
+Write-Host ("#dead-keys: " + ($deadKeyPaths -join ','))
+Write-Host ("#unverified-keys: " + ($unverifiedPaths -join ','))
 
 # -------------------------------------------------
 # Missing key detection
