@@ -162,8 +162,8 @@
 
 .PARAMETER BackupDir
     The folder for the archive of -BackupDataset, created when it does not exist yet. It must lie outside the
-    output directory, from which the reports are published. The path resolves as that of -OutputDir does.
-    Online set.
+    output directory, from which the reports are published, and on Windows, its path must not contain two
+    percent signs. The path resolves as that of -OutputDir does. Online set.
 
 .PARAMETER HideIntroductionTexts
     Leave the sections' introduction texts out of the rendered report.
@@ -569,6 +569,10 @@ if ($BackupDataset) {
     $backupDirPath = if ($BackupDir) { Resolve-NeoIPCReportFolder -Path $BackupDir } else { $twinDirPath }
     if (-not $backupDirPath) {
         throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
+    }
+    # The data step refuses it too, but only after the password was typed.
+    if ($IsWindows -and $backupDirPath -match '%.+%') {
+        throw "On Windows, the path of the archive's folder, '$backupDirPath', cannot contain two percent signs (%), since cmd can put an environment variable's value there. Name another folder with -BackupDir."
     }
 }
 

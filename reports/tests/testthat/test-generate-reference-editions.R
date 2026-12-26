@@ -548,6 +548,16 @@ test_that("an archive in the home folder stands where its path was checked", {
   expect_setequal(list.files(run_dir), c("a.7z", "a.json"))
 })
 
+test_that("an archive whose name begins with a dash is no option of 7-Zip", {
+  local_seven_zip()
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password")
+  withr::defer(unlink("./-a.7z"))
+  run <- run_generator(c("--file", withr::local_tempfile(fileext = ".json"),
+                         "--backup-dataset=-a.7z"))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_true("./-a.7z" %in% readLines("./-a.7z"))
+})
+
 test_that("a path that 7-Zip would not take for a new archive ends the run
            before the import", {
   local_seven_zip()

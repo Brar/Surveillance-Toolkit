@@ -654,8 +654,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   leaves, also with `-DataFile`.
 - `Build-ReferenceReport.ps1` writes the archive of `-BackupDataset`, which holds the records of every
   patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
-  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
-  reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
+  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused, and so is one on Windows whose
+  path of this folder has two percent signs, between which `cmd` can put an environment variable's value. The
+  archive stood beside the reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
   an empty password, or one of blanks alone, before the import, where they wrote the archive without one and
   reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, a line
   break, or a backslash at its end, since the archive then took another one than the password typed. A missing

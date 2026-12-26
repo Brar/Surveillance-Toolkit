@@ -334,8 +334,12 @@ if (!is.null(args$backupDataset) &&
 }
 backupPassword <- Sys.getenv("NEOIPC_BACKUP_PASSWORD")
 if (!is.null(backupDataset)) {
-  # R reads a tilde at the start as the home folder, and 7-Zip as a name.
+  # R reads a tilde at the start as the home folder, and 7-Zip as a name; and
+  # 7-Zip reads a dash there as an option.
   backupDataset <- path.expand(backupDataset)
+  if (startsWith(backupDataset, "-")) {
+    backupDataset <- file.path(".", backupDataset)
+  }
   if (.Platform$OS.type == "windows" && grepl("%.+%", backupDataset)) {
     rlang::abort(paste(
       "On Windows, the path of --backup-dataset cannot contain two percent",
