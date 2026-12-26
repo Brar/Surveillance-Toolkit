@@ -57,7 +57,7 @@ bullets <- function(text)
   sub("^- ", "", grep("^- ", strsplit(text, "\n", fixed = TRUE)[[1]], value = TRUE))
 general <- function(...) paste0(
   "The values for ", paste0('"', c(...), '"', collapse = " and "),
-  " are notably different from the reference population")
+  " differ from the reference population and should be reviewed")
 
 # ── Lists and the general sentence ──────────────────────────────────
 
@@ -129,7 +129,7 @@ test_that("a stored share over all infection types is in no list, whatever its d
 test_that("the lists stand in the order of the directions, each under its own text", {
   with_callouts(function() {
     text <- callout("incidence_density_rate_table", nec = "extreme_below_pooled",
-                    si = "below_q1", hap = "extreme_above_pooled", bsi = "above_q3")
+                    si = "below_q1", hap = "above_pooled", bsi = "above_q3")
     heads <- unlist(sR$outlier[paste0("framing_", names(outlier_directions))])
     expect_length(heads, 4L)
     at <- vapply(heads, function(head) regexpr(head, text, fixed = TRUE)[1L], 1)
@@ -137,7 +137,24 @@ test_that("the lists stand in the order of the directions, each under its own te
     expect_identical(bullets(text), c("Primary sepsis/BSI", "Pneumonia",
                                       "Severe infection", "NEC"))
     # A rate judged by the pooled rate has a callout even where it is alone.
-    expect_true(has_outliers(states(hap = "extreme_above_pooled")))
+    expect_true(has_outliers(states(hap = "above_pooled")))
+  })
+})
+
+test_that("a metric above the pooled interval stands with its figure and the limit", {
+  with_callouts(function() {
+    # One metric of a group, one that no group claims, and one that the
+    # quartiles judge, whose list needs no limit.
+    map <- structure(
+      states(bsi = "above_pooled", nec = "above_q3", other = "above_pooled"),
+      figures = list(own = c(4.2, 9, 1234.5), upper = c(2.9, 3, 1000)))
+    text <- format_outlier_text(
+      group_outliers(map, "incidence_density_rate_table", sR, list()), sR)
+    expect_identical(bullets(text), c(
+      "NEC", "Primary sepsis/BSI: 4.2, upper limit 2.9",
+      "Other: 1,234.5, upper limit 1,000.0"))
+    # Only the list carries the numbers, not the sentences beneath it.
+    expect_identical(lengths(gregexpr("upper limit", text, fixed = TRUE)), 2L)
   })
 })
 
@@ -193,7 +210,7 @@ test_that("an excess stands before the sentence on a total of zero", {
     expect_true(startsWith(text, sR$outlier$framing_above_q3))
     expect_match(text, sR$outlier$severe_infection_si_zero, fixed = TRUE)
     text <- callout("dev_ass_incidence_density_rate_table", vs = "zero",
-                    inv = "zero", niv = "zero", cvc = "extreme_above_pooled",
+                    inv = "zero", niv = "zero", cvc = "above_pooled",
                     pvc = "below_q1")
     at <- vapply(c("framing_above_pooled", "dev_ass_ventilatory_support_vs_zero",
                    "framing_below_q1"), function(key)
@@ -218,7 +235,7 @@ test_that("the kinds of an infection are named only where one was recorded", {
                     nec = "zero", nec_medical = "zero")
     expect_identical(bullets(text), c("Primary sepsis/BSI", "Clinical sepsis",
                                       "NEC", "Medical NEC"))
-    expect_no_match(text, "notably different", fixed = TRUE)
+    expect_no_match(text, "The values for", fixed = TRUE)
   })
 })
 
@@ -237,10 +254,12 @@ test_that("a rate of zero is not credited to prevention or sent to an empty tabl
         alone(table, row, "zero"),
         alone(table, row, "extreme_below_pooled", at_zero = row))) {
         expect_match(case, sober, fixed = TRUE, info = row)
-        expect_no_match(case, "effective|DETECTION|chance", info = row)
+        expect_no_match(case, "Possible reasons|DETECTION|chance", info = row)
       }
       # A low rate above 0 keeps its reasons.
-      expect_no_match(alone(table, row, "below_q1"), sober, fixed = TRUE, info = row)
+      low <- alone(table, row, "below_q1")
+      expect_no_match(low, sober, fixed = TRUE, info = row)
+      expect_match(low, "Possible reasons are ", fixed = TRUE, info = row)
     }
     # Two catheters share a text only where neither or both are at 0.
     both <- function(...) callout("dev_ass_incidence_density_rate_table", ...)
@@ -402,7 +421,7 @@ test_that("a text begins with the result it speaks of", {
 test_that("no metric outside the reference passes unlisted or without a word", {
   with_callouts(function() {
     outside <- unlist(outlier_directions)
-    played <- c("above_q3", "below_q1", "q1_to_q2", "extreme_above_pooled",
+    played <- c("above_q3", "below_q1", "q1_to_q2", "above_pooled",
                 "extreme_below_pooled", "no_benchmark")
     wrong <- character(0)
     for (table in names(group_rows)) for (rows in group_rows[[table]]) {
@@ -436,6 +455,41 @@ test_that("no metric outside the reference passes unlisted or without a word", {
 })
 
 # ── What a text may claim ───────────────────────────────────────────
+
+test_that("no text calls care or prevention effective", {
+  with_callouts(function() {
+    texts <- unlist(sR$outlier)
+    # The one text left with the word speaks of antibiotics, and says where to
+    # read which of them work.
+    expect_identical(names(texts)[grepl("effective", texts, ignore.case = TRUE)],
+                     "abr_gram_negative_3gcr_high_only")
+  })
+})
+
+test_that("a low rate is laid to no reason alone", {
+  with_callouts(function() {
+    pairings <- grep("^pairing_", names(sR$outlier), value = TRUE)
+    low <- vapply(sR$outlier[pairings], function(pairing) pairing$action_low, "")
+    expect_length(low, 9L)
+    # The care comes first, and the other reasons that every rate can have
+    # stand beside it, the diagnostic ones with the table that tells of them
+    # where the text names it.
+    expect_match(low, "^Possible reasons are [^.]+, case mix, [^.]*and chance\\.")
+    expect_match(low, "diagnostic practices", fixed = TRUE)
+    expect_setequal(pairings[!grepl("{ref_detection_table}", low, fixed = TRUE)],
+                    paste0("pairing_", c("dev_ass_niv", "dev_ass_pvc", "nec")))
+    expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE)
+    # Three texts that no other test holds.
+    expect_match(low[["pairing_severe_infection"]],
+                 "component rates .* may help identify where the low rate comes from")
+    expect_match(sR$outlier$pairing_bsi$action_low_narrowed,
+                 "may help show whether differences in diagnostic practices contribute.",
+                 fixed = TRUE)
+    expect_match(sR$outlier$agent_staphylococci_cns_low,
+                 "strict blood culture criteria or practices that prevent contamination.",
+                 fixed = TRUE)
+  })
+})
 
 test_that("the text on 3GCR draws no conclusion on carbapenems", {
   with_callouts(function() {
@@ -533,7 +587,8 @@ test_that("a text on two uses says where each of them stands", {
         "low high" = "Human milk feeding is below the reference range while probiotic use is above it")))
     for (pair in pairs) for (first in metric_state_levels) for (second in metric_state_levels) {
       state <- stats::setNames(c(first, second), pair[[1]])
-      place <- ifelse(startsWith(state, "extreme_"), NA, coarse_state(state))
+      place <- ifelse(state %in% c("above_pooled", "extreme_below_pooled"), NA,
+                      coarse_state(state))
       expected <- pair[[3]][paste(place, collapse = " ")]
       says <- paste(pair[[2]](states(state), sR), collapse = " ")
       info <- paste(pair[[1]], state, collapse = ", ")
@@ -547,7 +602,7 @@ test_that("a text on two uses says where each of them stands", {
 test_that("the text on several primary infection types needs more than one", {
   with_callouts(function() {
     rows <- c("nec", "hap", "ssi")
-    cases <- expand.grid(rep(list(c("above_q3", "q1_to_q2", "extreme_above_pooled")), 3),
+    cases <- expand.grid(rep(list(c("above_q3", "q1_to_q2", "above_pooled")), 3),
                          stringsAsFactors = FALSE)
     for (i in seq_len(nrow(cases))) {
       state <- stats::setNames(unlist(cases[i, ]), rows)

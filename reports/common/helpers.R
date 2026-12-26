@@ -906,10 +906,6 @@ unused_validation_exceptions_markdown <- function(state, usage, sR) {
 get_dataset_options <- function(
     reportingPeriodFrom,
     reportingPeriodTo,
-    birthWeightFrom,
-    birthWeightTo,
-    gestationWeeksFrom,
-    gestationWeeksTo,
     reportingCountries,
     departmentFilter,
     testUnitFilter,
@@ -939,10 +935,6 @@ get_dataset_options <- function(
     include_event = "full",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
-    birth_weight_from = birthWeightFrom,
-    birth_weight_to = birthWeightTo,
-    gestational_age_from = gestationWeeksFrom,
-    gestational_age_to = gestationWeeksTo,
     country_filter = if (!is.null(reportingCountries))
       unlist(strsplit(reportingCountries, ",")),
     department_filter = if (!is.null(departmentFilter))
@@ -1488,6 +1480,20 @@ reconciliation_summary_rows <- function(summaries, sR) {
       label   = purrr::map_chr(.data$reconciliation_id, label_of),
       records = dplyr::coalesce(unname(kind_labels[.data$record_kind]), .data$record_kind)) |>
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
+}
+
+#' Whether a reconciliation corrected any record of the datasets compared
+#'
+#' The sentence that announces the table of the reconciliations says that
+#' records were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
 }
 
 #' Format the reconciliation summaries of one or more datasets as a table
@@ -2041,8 +2047,9 @@ contributors_measures_key <- function(sR, entry) {
 #' row: the table's shared count where its rows enter alike, each row's own
 #' count where they differ. A count of zero enters just as a positive one
 #' does, so the blank quartiles a table prints stand beside the reason.
-#' A table without the column, a dataset saved before the engine carried
-#' it, answers nothing.
+#' A table of which no row shows a quartile prints none of their columns and
+#' answers nothing, nor does one without the column, of a dataset saved before
+#' the engine carried it.
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table.
 #' @return NULL, or a list with the shared `count` or the rows' `counts`,
@@ -2056,12 +2063,9 @@ table_quartile_departments <- function(dataset, table) {
   # benchmark join suffixes the embedded reference's whole table `_ref`,
   # and quartiles are computed for the reference side only, so a benchmark
   # table carries this count under that suffix alone.
-  counts <- if ("quartile_departments" %in% names(tbl)) {
-    tbl[["quartile_departments"]]
-  } else {
-    tbl[["quartile_departments_ref"]]
-  }
-  if (is.null(counts)) {
+  suffix <- if ("quartile_departments" %in% names(tbl)) "" else "_ref"
+  counts <- tbl[[paste0("quartile_departments", suffix)]]
+  if (is.null(counts) || !shows_quartile(tbl, suffix)) {
     return(NULL)
   }
   entered <- unique(counts[!is.na(counts)])

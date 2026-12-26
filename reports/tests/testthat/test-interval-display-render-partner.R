@@ -132,14 +132,23 @@ test_that("the join's stored threshold names the Partner notes", {
 # at the engine default could not be benchmarked against a reference stored
 # at another, and the report would have no data to render. This test drives
 # the report's own data step over a stored reference: `referenceDataFile`
-# reaches it through `_setup.qmd`'s real read of the file, and the only
-# stand-in is `import_dhis2` at the import boundary, replaced inside
-# neoipcr's namespace so the setup's qualified call reaches it too and the
-# binding comes back when the test ends, returning the raw dataset the
-# engine's import would have returned — the calculations and the join are
-# the engine's own, and the fixture stands in the engine's shape
-# (helper-import-dataset-fixtures.R). The join carries the reference's
-# threshold, and the rendered footnotes name it.
+# reaches it through `_setup.qmd`'s real read of the file, and the import is
+# the real `neoipcr::import_dhis2()` run against the synthetic instance of
+# `helper-dhis2-mock.R`, served through httr2's response mock so no request
+# leaves the process. The test asserts the data step's request shapes on the
+# URLs that mock records: the step must reach exactly the six endpoints the
+# import performs, must read the program by its `NEOIPC_CORE` code and the
+# World Bank class set from `/api/metadata`, must ask `/api/organisationUnits`
+# for the department type, and must scope the three tracker reads to the
+# resolved program id over the accessible units — assertions a replaced
+# `import_dhis2` could never satisfy, since it records nothing. With the unit
+# parameter empty the step queries the accessible units, so only these URLs
+# can show that it reached an instance at all. The reference
+# beside it is calculated over the same wire through the same import path,
+# with the dataset options the data step itself passes, at the stored
+# threshold; the eligibility and validation filters run on their report
+# defaults. The join carries the reference's threshold, and the rendered
+# footnotes name it.
 test_that("the Partner Report calculates its department data at the reference's threshold", {
   before <- ls(globalenv())
   on.exit({
@@ -149,13 +158,39 @@ test_that("the Partner Report calculates its department data at the reference's 
   })
   install_render_setup("Partner-Report", "all")
   suppressPackageStartupMessages(library(neoipcr))
-  raw <- fixture_import_exposure_patients()
-  testthat::local_mocked_bindings(
-    import_dhis2 = function(...) raw, .package = "neoipcr")
+  # A render in production takes its credentials the same way: the build
+  # wrapper exports one of the `NEOIPC_DHIS2_*` variables and
+  # `dhis2_connection_options()` reads it. The mock answers regardless of
+  # what the request carries; what this pins is the path the connection
+  # options take without a real instance.
+  withr::local_envvar(NEOIPC_DHIS2_SESSION_ID = "test-session")
+  # The reference is produced over the same wire with the dataset options
+  # the Partner Report's data step passes (its `_setup.qmd` import call), so
+  # the two sides of the join hold the same dimensions; only the stored
+  # threshold differs.
+  report_dataset_options <- neoipcr::dhis2_dataset_options(
+    include_ineligible_patients = FALSE,
+    include_invalid_patients = FALSE,
+    include_world_bank_class = "full",
+    include_country = "full",
+    include_hospital = "full",
+    include_department = "full",
+    include_patient = "full",
+    patient_columns = c("birth_weight", "gestational_age", "siblings"),
+    include_enrollment = "full",
+    include_event = "full",
+    include_test_data = FALSE)
+  reference_mock <- new_report_import_mock()
+  httr2::local_mocked_responses(reference_mock$mock)
+  raw <- neoipcr::import_dhis2(
+    get_connection_options(hostname = "dhis2.example.org"),
+    report_dataset_options)
   stored <- neoipcr::calculate_reference_data(raw, sparse_threshold = 20L)
   reference_file <- tempfile(fileext = ".json")
   writeBin(charToRaw(jsonlite::serializeJSON(stored)), reference_file)
-  params <<- modifyList(params, list(referenceDataFile = reference_file))
+  params <<- modifyList(params, list(
+    dhis2Hostname = "dhis2.example.org",
+    referenceDataFile = reference_file))
   setup_definition("Partner-Report", "periodParams")
   setup_definition("Partner-Report", "typedParams")
   setup_definition("Partner-Report", "reference_overridden")
@@ -174,9 +209,39 @@ test_that("the Partner Report calculates its department data at the reference's 
     }
     eval(e[[1L]], envir = globalenv())
   }
+  # The reference is read from the file the import above wrote, over the same
+  # wire as a top-level definition the harness reads by name, not a data-step
+  # branch. The data step's own import is the partner read below, over a fresh
+  # mock bound now, so the URLs the test records belong to that step alone.
   setup_definition("Partner-Report", "read_reference_file")
   setup_definition("Partner-Report", "reference_data")
+  report_mock <- new_report_import_mock()
+  httr2::local_mocked_responses(report_mock$mock)
   run_branch("params$partnerDataFile")
+  us <- report_mock$urls()
+  expect_length(us, 7L)
+  paths <- vapply(us, function(u)
+    sub("^/api/", "", httr2::url_parse(u)$path), character(1))
+  expect_setequal(paths,
+                  c("me", "metadata", "organisationUnits",
+                    "systemSettings/KeyTrackedEntityInstanceMaxLimit",
+                    "tracker/trackedEntities", "tracker/enrollments",
+                    "tracker/events"))
+  expect_match(grep("/api/metadata", us, value = TRUE),
+               "NEOIPC_CORE", fixed = TRUE)
+  expect_match(grep("/api/metadata", us, value = TRUE),
+               "WORLD_BANK_CLASSES", fixed = TRUE)
+  expect_match(grep("/api/organisationUnits", us, value = TRUE),
+               "NEO_DEPARTMENT", fixed = TRUE)
+  tracker <- grep("/tracker/", us, value = TRUE)
+  expect_length(tracker, 3L)
+  expect_match(tracker, "ouMode=ACCESSIBLE", fixed = TRUE)
+  # The tracker reads must carry the id the metadata read resolved for the
+  # NEOIPC_CORE code — taken from the corpus itself, never a hand-copied UID.
+  program_id <- jsonlite::fromJSON(
+    report_path("tests", "fixtures", "dhis2-import", "metadata-program.json"),
+    simplifyVector = FALSE)$programs[[1]]$id
+  expect_match(tracker, paste0("program=", program_id), fixed = TRUE)
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
   expect_equal(bm$sparse_threshold, 20)
