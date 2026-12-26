@@ -2,5 +2,3 @@ Unless stated otherwise below, the NeoIPC validation rules were applied to the d
 A record a rule flags is removed from the dataset together with the whole patient record it belongs to — the patient's admissions and forms — unless an exception list names it or the rule is only a warning, which flags data that may be correct as entered, and the removed records are not part of any value in this report.
 @tbl-validation-summary shows, for each rule that flagged a record, how many records of which kind it removed, exempted, or flagged as a warning, and the totals across all rules.
 The rules are numbered as in the NeoIPC Validation Report, which explains each rule.
-
-Before the rules were applied, the coordinating centre corrected stored values that Tracker Capture derives itself, and infectious agents in hidden sections of a form; @tbl-reconciliation-summary shows how many.

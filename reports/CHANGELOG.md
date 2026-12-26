@@ -205,7 +205,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   write.
 - The methods of both reports state how a figure whose uncertainty cannot
   be estimated prints, without an interval and with a note that says so, and
-  that this edition's rates are crude.
+  that the report's rates are crude.
 - The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
   carry the notes the use-rate figures already carried: a share resting on a sparse
   denominator is explained by a note naming the patients given any antibiotic it counts
@@ -232,7 +232,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table, as the infectious-agent texts do; the Reference Report's
   introduction says a patient record stands for a patient of one department;
   and the Validation Summary states the coordinating centre's corrections of
-  stored values in a single sentence.
+  stored values in a single sentence, which prints only above a table that
+  counts some.
 - The Partner Report prints the tables of nosocomial and of device-associated infections for a
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.

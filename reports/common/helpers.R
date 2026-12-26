@@ -1490,6 +1490,21 @@ reconciliation_summary_rows <- function(summaries, sR) {
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
 }
 
+#' Whether the table of the reconciliations prints rows
+#'
+#' The sentence that announces the table asks this first. A dataset older than
+#' the record of its reconciliations, one imported with them switched off, and
+#' one in which no value needed any get a sentence of their own in the table's
+#' place, which the announcement would contradict.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @param sR String resources
+#' @return TRUE where the table prints rows
+reconciliation_table_prints <- function(summaries, sR) {
+  shown <- Filter(has_reconciliation_summary, summaries)
+  length(shown) > 0L && !is.null(reconciliation_summary_rows(shown, sR))
+}
+
 #' Format the reconciliation summaries of one or more datasets as a table
 #'
 #' The rows [reconciliation_summary_rows()] builds, as a gt table; when

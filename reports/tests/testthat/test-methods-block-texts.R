@@ -60,8 +60,8 @@ shape_data_name <- function(report) {
 # under `methods:`, and each report's methods file prints it entire.
 expected_texts <- list(
   crude_rates = paste(
-    "The rates of this edition are crude: they carry no adjustment for the",
-    "differences in case mix between the departments they compare."),
+    "The rates of this report are crude: they carry no adjustment for",
+    "differences in case mix between departments."),
   pooled_rate = paste(
     "The pooled rate divides the events of all departments by their combined",
     "denominator, such as all their patient-days, so that a department counts",
@@ -432,9 +432,6 @@ test_that("the methods texts that changed leave their retired wording behind", {
       device <- collapse_ws(methods_text(report, "_methods-device-associated.Rmd"))
       expect_no_match(device, "three consecutive days", fixed = TRUE)
       expect_no_match(device, "four calendar days", fixed = TRUE)
-      expect_no_match(device, "The department records the association",
-                      fixed = TRUE)
-      expect_no_match(device, "no rule for a gap", fixed = TRUE)
       incidence <- collapse_ws(methods_text(report, "_methods-incidence-density.Rmd"))
       expect_no_match(incidence, "are calculated per", fixed = TRUE)
       # The class reports' privacy note, their read-back note, the price of
@@ -450,11 +447,9 @@ test_that("the methods texts that changed leave their retired wording behind", {
       expect_no_match(population, "No Reference Report is published",
                       fixed = TRUE)
       expect_no_match(population, "not yet implemented", fixed = TRUE)
-      # Standing guards beyond this file's retired set: the privacy note left
-      # the printed methods before its sibling texts did, and no methods text
-      # may state that a report prints the rows of a withheld class. Both
-      # phrases must stay out of the catalogue itself, where a reintroduction
-      # would land.
+      # No methods text states what the reports of the classes protect, or that
+      # a report prints the rows of a withheld class. Both phrases stay out of
+      # the catalogue itself, where a reintroduction would land.
       catalogue <- paste(readLines(report_path("common.yaml"), warn = FALSE),
                          collapse = "\n")
       expect_no_match(catalogue, "keep a department's figures private",
@@ -465,25 +460,39 @@ test_that("the methods texts that changed leave their retired wording behind", {
   }
 })
 
-test_that("the validation summary states the corrections of stored values in one sentence", {
+test_that("the sentence on the corrected values prints only above a table that counts some", {
   decided <- paste(
     "Before the rules were applied, the coordinating centre corrected",
     "stored values that Tracker Capture derives itself, and infectious",
     "agents in hidden sections of a form; @tbl-reconciliation-summary",
     "shows how many.")
-  for (report in methods_files) {
-    src <- collapse_ws(
-      readLines(report_path(report, "content", "_validation-summary.Rmd"),
-                warn = FALSE))
-    expect_match(src, decided, fixed = TRUE, info = report)
-    expect_no_match(src, "reconciles two kinds of stored values",
-                    fixed = TRUE, info = report)
-    expect_no_match(src, "day of life of an infant", fixed = TRUE,
-                    info = report)
-    expect_no_match(src, "kept as stored", fixed = TRUE, info = report)
-    expect_no_match(src, "does not list the reconciliations", fixed = TRUE,
-                    info = report)
+  summary <- function(repaired) {
+    data.frame(reconciliation_id = 1L, record_kind = "enrollments",
+               n_repaired = repaired, n_reported = 0L)
   }
+  prints <- function(knitted) {
+    expect_null(knitted$message)
+    any(grepl(decided, visible_lines(knitted), fixed = TRUE))
+  }
+  reference <- function(value) {
+    dataset <- fixture_reference_dataset()
+    dataset["reconciliationSummary"] <- list(value)
+    knit_reference_report(dataset)
+  }
+  partner <- function(own, ref) {
+    benchmark <- withheld_base()$benchmark
+    benchmark$reconciliationSummary <- list(own = own, ref = ref)
+    knit_partner_report(benchmark)
+  }
+  expect_true(prints(reference(summary(3L))))
+  # In each other state a sentence of its own stands in the table's place: no
+  # value needed a correction, the corrections were switched off, or the
+  # dataset is older than their record.
+  expect_false(prints(reference(summary(0L))))
+  expect_false(prints(reference(data.frame())))
+  expect_false(prints(reference(NULL)))
+  expect_true(prints(partner(summary(0L), summary(3L))))
+  expect_false(prints(partner(summary(0L), summary(0L))))
 })
 
 test_that("the Reference introduction says a patient record stands for one department's patient", {

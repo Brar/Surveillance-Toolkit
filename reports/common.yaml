@@ -1680,8 +1680,8 @@ methods:
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
   crude_rates: >-
-    The rates of this edition are crude: they carry no adjustment for the
-    differences in case mix between the departments they compare.
+    The rates of this report are crude: they carry no adjustment for
+    differences in case mix between departments.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
