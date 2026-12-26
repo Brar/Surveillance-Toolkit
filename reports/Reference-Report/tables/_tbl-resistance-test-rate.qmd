@@ -16,6 +16,7 @@ include_localised("_methods-resistance-test.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-resistance-test-rate
 #| eval: !expr 'params$includeAntibioticResistanceTestRateTable'
 #| tbl-cap: !expr 'sR$`tbl-resistance-test-rate`$`tbl-cap`'
@@ -73,12 +74,13 @@ ci_pattern_text <- ci_pattern_text_default
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci),
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data)),
     q1_ci_text = interval_display(
       tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
       stored_flag(tbl_data, "q1_ci_lower_open"),
@@ -177,7 +179,7 @@ gt_tbl <- gt_tbl |>
       rows = cond %in% c("if_3gcr","if_3gcr&car")
     )
   ) |>
-  cols_hide(columns = c("i","cond")) |>
+  cols_hide(columns = tidyselect::any_of(c("i", "cond", "total"))) |>
   tab_spanner(
     label = sR$`tbl-resistance-test-rate`$`rate_name`,
     columns = tidyselect::any_of(
@@ -264,15 +266,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -292,16 +285,12 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -320,7 +309,8 @@ gt_tbl <- hide_engine_columns(gt_tbl) |>
 # them for this slot, naming the rows as the stub prints them where they
 # differ in the departments that enter their quartiles. The table arranges
 # its rows by the printed order, so the labels are taken back to the slot's
-# own order, which is the order of the entering counts.
+# own order, which is the order of the entering counts. A label can hold
+# Markdown ("3^rd^ gen."), so the note is read as the stub is.
 rtr_slot_rank <- match(paste0(tbl_data$abr, "_", tbl_data$cond), rtr_levels)
 contrib <- contributors_note(reference_data, "resistance_test_rate_table", sR,
                              rule = "count",
@@ -330,7 +320,14 @@ contrib <- contributors_note(reference_data, "resistance_test_rate_table", sR,
                                                         order(rtr_slot_rank))])
 if (length(contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = contrib)
+    gt::tab_source_note(source_note = gt::md(contrib))
 
-gt_tbl
+row_keys <- withheld_key_values(tbl_data, "resistance_test_rate_table")
+gt_tbl |>
+  withheld_notes(
+    reference_data, "resistance_test_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "resistance_test_rate_table", sR, row_keys)
 ```

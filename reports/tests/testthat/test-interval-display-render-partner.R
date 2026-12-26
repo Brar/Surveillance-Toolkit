@@ -174,7 +174,8 @@ test_that("the Partner Report calculates its department data at the reference's 
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
@@ -236,7 +237,8 @@ test_that("the Partner Report renders a stored department dataset whose
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
@@ -290,7 +292,8 @@ test_that("the Partner Report reads a stored department dataset without a
     }
     eval(e[[1L]], envir = globalenv())
   }
-  run_branch("params$referenceDataFile")
+  setup_definition("Partner-Report", "read_reference_file")
+  setup_definition("Partner-Report", "reference_data")
   run_branch("params$partnerDataFile")
   mismatch <- get("benchmark_threshold_mismatch", envir = globalenv())
   expect_equal(mismatch, list(own = 16, reference = 20))
@@ -595,6 +598,27 @@ test_that("the Partner antibiotic-utilization table notes the share short when n
   expect_no_match(text, "as its confidence interval", fixed = TRUE)
   expect_no_match(text, "degrees of freedom", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
+})
+
+# The department's intervals and the reference's print or not by themselves,
+# so a note speaks of an interval only where that of its own figure prints.
+test_that("the Partner antibiotic shares' notes follow the interval of their own figure", {
+  units <- "patients given any antibiotic"
+  short <- sub(", as its confidence interval shows", "", share_note(units),
+               fixed = TRUE)
+  for (printed in c("rate", "pooled")) {
+    tbl <- render_case("Partner-Report", printed, "benchmark_data",
+                       join("antibiotic_utilization_table",
+                            ab_partner_utilization_fixture()),
+                       "tbl-antibiotic-utilization")
+    own <- printed == "rate"
+    expect_equal(cell_footnotes(tbl, "share_count")[["2"]],
+                 if (own) share_note(units) else short, info = printed)
+    expect_identical("1" %in% names(cell_footnotes(tbl, "share_rate")), own,
+                     info = printed)
+    expect_equal(cell_footnotes(tbl, "share_pooled")[["3"]],
+                 if (own) short else share_note(units), info = printed)
+  }
 })
 
 # The resistance-test table: the department's share is a percentage over the
@@ -923,8 +947,9 @@ test_that("the Partner testing table's notes follow the stored flags", {
                      "tbl-infectious-agent-detection-rate")
   expect_equal(norm(body_cells(tbl, header_en$rate))[[1]],
                "66.7 (53.6\u201378.2)")
+  # The reference's sparse share has whole percents for limits.
   expect_equal(norm(body_cells(tbl, header_en$pooled))[[1]],
-               "60.0 (57.0\u201363.0)")
+               "60.0 (57\u201363)")
   expect_equal(norm(body_cells(tbl, header_en$q3))[[1]], "75.0 (70.0\u2013open)")
   text <- notes_text(tbl)
   expect_match(

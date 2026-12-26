@@ -107,6 +107,101 @@ test_that("a zero against a reference whose Q1 is itself 0 stands within the ran
   expect_identical(unlist(get_outliers(states), use.names = FALSE), "z3")
 })
 
+test_that("a figure is compared with the reference as the table prints both", {
+  # A reference stores its quartiles and its limits at 1 decimal, the
+  # precision the tables print, while the department's figure stands in full:
+  # one that prints as the quartile does lies at the quartile.
+  tbl <- tibble::tribble(
+    ~node_id, ~group, ~pooled_own, ~q1_ref, ~q2_ref, ~q3_ref,
+    # prints 5.0, as Q3 does
+    "at_q3", "A", 5.04, 1.0, 3.0, 5.0,
+    # prints 5.1
+    "above", "B", 5.06, 1.0, 3.0, 5.0,
+    # prints 1.0, as Q1 does
+    "at_q1", "C", 0.96, 1.0, 3.0, 5.0,
+    # prints 0.9
+    "below", "D", 0.94, 1.0, 3.0, 5.0,
+    # prints 0.0 but is an event recorded, which the text on a department
+    # that recorded none would deny
+    "rare", "E", 0.04, 0.1, 0.3, 0.5,
+    "none", "F", 0.0, 0.1, 0.3, 0.5,
+    # quartiles stored in full by an older reference compare as they print
+    # NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+    # reports/Partner-Report/metric-states.R.
+    "older", "G", 5.04, 1.02, 3.01, 5.01)
+  expect_identical(
+    as.character(classify_metrics(tbl)),
+    c("q2_to_q3", "above_q3", "q1_to_q2", "below_q1", "below_q1", "zero",
+      "q2_to_q3"))
+})
+
+test_that("a figure halfway between two decimals is compared as its cell prints", {
+  # 13 days per 2,000 patient-days print as 0.6, since their binary fraction
+  # lies a hair below 0.65, and stand at a quartile of 0.6. `round()` takes
+  # them to 0.7.
+  own <- c(13, 49, 39, 91) / 2000 * 100
+  cells <- as.numeric(gt::vec_fmt_number(own, decimals = 1, use_seps = FALSE,
+                                         locale = "en"))
+  expect_false(identical(cells, round(own, 1)))
+  tbl <- tibble::tibble(
+    node_id = letters[1:4], group = LETTERS[1:4], pooled_own = own,
+    q1_ref = cells, q2_ref = cells + 1, q3_ref = cells + 2)
+  expect_identical(as.character(classify_metrics(tbl)), rep("q1_to_q2", 4L))
+  tbl <- dplyr::mutate(
+    tbl,
+    q1_ref = cells - 0.3,
+    q2_ref = cells - 0.1,
+    q3_ref = cells)
+  expect_identical(as.character(classify_metrics(tbl)), rep("q2_to_q3", 4L))
+})
+
+test_that("the interval test compares the limits as the table prints them", {
+  # The reference's limits of a very small rate both stand at 0 at 1 decimal
+  # (API-DESIGN.md §13.1.4, item 2), so a department's lower limit of 0.03 lies
+  # above them no more than the printed 0.0 does.
+  row <- function(own, lower, upper) {
+    tibble::tibble(
+      node_id = "a", pooled_own = own, pooled_ref = 0.015,
+      ci_lower_ref = 0, ci_upper_ref = 0,
+      ci_lower_own = lower, ci_upper_own = upper,
+      no_interval_ref = FALSE, df_low_ref = FALSE, sparse_data_ref = FALSE,
+      q1_ref = NA_real_, q2_ref = NA_real_, q3_ref = NA_real_)
+  }
+  expect_identical(as.character(classify_metrics(row(0.2, 0.03, 0.9))),
+                   "no_benchmark")
+  expect_identical(as.character(classify_metrics(row(4, 0.6, 9))),
+                   "extreme_above_pooled")
+  # The same below: an upper limit of 0.96 prints as the 1.0 at which the
+  # reference's interval begins, and so does a figure without an interval.
+  below <- function(own, upper) {
+    tibble::tibble(
+      node_id = "a", pooled_own = own, pooled_ref = 12,
+      ci_lower_ref = 1, ci_upper_ref = 30,
+      ci_lower_own = if (is.na(upper)) NA_real_ else 0.1,
+      ci_upper_own = upper,
+      no_interval_ref = FALSE, df_low_ref = FALSE, sparse_data_ref = FALSE,
+      q1_ref = NA_real_, q2_ref = NA_real_, q3_ref = NA_real_)
+  }
+  expect_identical(as.character(classify_metrics(below(0.5, 0.96))),
+                   "no_benchmark")
+  expect_identical(as.character(classify_metrics(below(0.5, 0.94))),
+                   "extreme_below_pooled")
+  expect_identical(as.character(classify_metrics(below(0.96, NA))),
+                   "no_benchmark")
+  expect_identical(as.character(classify_metrics(below(0.94, NA))),
+                   "extreme_below_pooled")
+})
+
+test_that("the median is compared as it prints too", {
+  # A dataset of an earlier release stores it in full; 5.04 lies at a median
+  # that prints as 5.0, not above it.
+  tbl <- tibble::tibble(node_id = c("a", "b"), group = c("A", "B"),
+                        pooled_own = c(5.04, 5.06), q1_ref = 1,
+                        q2_ref = c(5.01, 4.96), q3_ref = 9)
+  expect_identical(as.character(classify_metrics(tbl)),
+                   c("q1_to_q2", "q2_to_q3"))
+})
+
 test_that("a wrong identifier length aborts under its own class", {
   conds <- expect_condition(
     classify_metrics(make_benchmark_fixture(), identifiers = c("a", "b")),

@@ -20,32 +20,19 @@ has_source_call <- function(expr, file) {
   any(vapply(as.list(expr)[-1], has_source_call, FALSE, file = file))
 }
 
-# True when every assignment whose right-hand side reads stored JSON through
-# jsonlite::unserializeJSON passes that read through the rename.
-stored_reads_renamed <- function(expr) {
+# How many reads of stored JSON through jsonlite::unserializeJSON an expression
+# holds, at any depth, and how many of them the rename takes directly.
+stored_reads <- function(expr, renamed = FALSE) {
   if (!is.call(expr)) {
-    return(TRUE)
+    return(c(all = 0L, renamed = 0L))
   }
-  is_assign <- identical(expr[[1]], quote(`<-`)) || identical(expr[[1]], quote(`=`))
-  if (is_assign && length(expr) == 3L) {
-    value <- expr[[3]]
-    touches_json <- function(e) {
-      is.call(e) && (
-        identical(e[[1]], quote(jsonlite::unserializeJSON)) ||
-          identical(e[[1]], quote(unserializeJSON)) ||
-          any(vapply(as.list(e)[-1], touches_json, FALSE))
-      )
-    }
-    if (touches_json(value)) {
-      renamed <- is.call(value) &&
-        identical(value[[1]], quote(rename_legacy_antibiotic_table)) &&
-        any(vapply(as.list(value)[-1], touches_json, FALSE))
-      if (!renamed) {
-        return(FALSE)
-      }
-    }
-  }
-  all(vapply(as.list(expr)[-1], stored_reads_renamed, TRUE))
+  here <- identical(expr[[1]], quote(jsonlite::unserializeJSON)) ||
+    identical(expr[[1]], quote(unserializeJSON))
+  within <- lapply(
+    as.list(expr)[-1], stored_reads,
+    renamed = identical(expr[[1]], quote(rename_legacy_antibiotic_table)))
+  Reduce(`+`, within, c(all = as.integer(here),
+                        renamed = as.integer(here && renamed)))
 }
 
 parsed_r_file <- function(path) {
@@ -56,7 +43,9 @@ test_that("the benchmark generator reads its stored reference through the rename
   script <- parsed_r_file(report_path("Partner-Report", "Generate-PartnerData.R"))
   expect_true(any(vapply(script, has_source_call, FALSE,
                          file = "../common/legacy-dataset.R")))
-  expect_true(all(vapply(script, stored_reads_renamed, TRUE)))
+  reads <- Reduce(`+`, lapply(script, stored_reads))
+  expect_gt(reads[["all"]], 0L)
+  expect_identical(reads[["renamed"]], reads[["all"]])
 })
 
 test_that("each report's setup sources the shared legacy-dataset file", {

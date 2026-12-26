@@ -354,6 +354,81 @@ exit 0
         }
     }
 
+    Context 'The overall reference beside that of a class' {
+        BeforeAll {
+            # An online build asks DHIS2 for its departments and starts the data generation. Both
+            # are stood in for: the first in a copy of the builder's tree, whose module defines the
+            # function a second time, the second by a program that records its arguments. The host
+            # named below resolves nowhere, so a stand-in that fails can reach no instance.
+            $tree = Join-Path $TestDrive 'tree'
+            $moduleCopy = Join-Path $tree 'scripts/modules/NeoIPC-Tools'
+            $script:ReportCopy = Join-Path $tree 'reports/Partner-Report'
+            $null = New-Item -ItemType Directory -Path $moduleCopy, $ReportCopy
+            $module = Join-Path $ScriptsDir 'modules/NeoIPC-Tools'
+            Get-ChildItem -LiteralPath $module | Where-Object Name -NE 'Tests' |
+                Copy-Item -Destination $moduleCopy -Recurse
+            Add-Content -LiteralPath (Join-Path $moduleCopy 'Public/OrgUnits.ps1') -Value "`nfunction Get-NeoIPCDepartments { 'NEO_TEST_A' }"
+            Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Partner-Report') -File |
+                Copy-Item -Destination $ReportCopy
+            $script:BuilderCopy = Join-Path $tree 'scripts/Build-PartnerReport.ps1'
+            Copy-Item -LiteralPath $BuilderPath -Destination $BuilderCopy
+            $script:OnlineStubs = Join-Path $TestDrive 'stubs-online'
+            Copy-Item -LiteralPath $StubsDir -Destination $OnlineStubs -Recurse
+            $script:RscriptLog = Join-Path $TestDrive 'rscript-args.txt'
+            @"
+#!/usr/bin/env pwsh
+#Requires -Version 7.6
+Add-Content -LiteralPath '$($RscriptLog.Replace("'", "''"))' -Value `$args
+exit 0
+"@ | Set-Content -LiteralPath (Join-Path $OnlineStubs 'Rscript.ps1') -Encoding utf8NoBOM
+            $script:ClassReference = Join-Path $TestDrive 'class-reference.json'
+            $script:OverallReference = Join-Path $TestDrive 'overall-reference.json'
+            $ClassReference, $OverallReference | ForEach-Object { Set-Content -LiteralPath $_ -Value '{}' }
+            # A synthetic token in the shape of a DHIS2 one.
+            $script:InvokeOnline = {
+                param($Name, $Arguments)
+                Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+                $wrapper = Join-Path $TestDrive "invoke-$Name.ps1"
+                $text = "& '$($BuilderCopy.Replace("'", "''"))' -Dhis2Hostname invalid.invalid " +
+                    "-Token 'd2p_$('a' * 44)ABC123' -OutputFormats json, pdf " +
+                    "-OutputDir '$((Join-Path $TestDrive "out-$Name").Replace("'", "''"))' $Arguments`n" + 'exit $LASTEXITCODE'
+                [System.IO.File]::WriteAllText($wrapper, $text)
+                & $InvokeBuilder $OnlineStubs $QuartoLog @() $wrapper
+            }
+        }
+
+        It 'reaches the data generation and the render, each beside the one compared with' {
+            $result = & $InvokeOnline 'overall' "-ReferenceDataFile '$ClassReference' -OverallReferenceDataFile '$OverallReference'"
+            $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
+            $rArgs = @(Get-Content -LiteralPath $RscriptLog)
+            foreach ($file in @{ '--referenceDataFile' = $ClassReference; '--overallReferenceDataFile' = $OverallReference }.GetEnumerator()) {
+                $rArgs | Should -Contain $file.Key
+                [System.IO.Path]::GetFullPath($rArgs[$rArgs.IndexOf($file.Key) + 1]) | Should -Be $file.Value
+            }
+            # The render reads the files from the report's directory.
+            $params = & $QuartoParams $QuartoLog
+            foreach ($file in @{ referenceDataFile = $ClassReference; overallReferenceDataFile = $OverallReference }.GetEnumerator()) {
+                $value = @($params | Where-Object { $_ -like "$($file.Key):*" })
+                $value | Should -HaveCount 1
+                $path = $value[0].Substring($file.Key.Length + 1).Trim("'")
+                [System.IO.Path]::GetFullPath($path, $ReportCopy) | Should -Be $file.Value
+            }
+        }
+
+        It 'is refused <What>' -ForEach @(
+            @{ What = 'without a reference to compare with'; Name = 'alone'; Class = $false; File = 'overall-reference.json'; Message = 'lends its design effects to a comparison' }
+            @{ What = 'where its file does not exist'; Name = 'missing'; Class = $true; File = 'no-such-file.json'; Message = 'Overall reference data file not found' }
+        ) {
+            $arguments = "-OverallReferenceDataFile '$(Join-Path $TestDrive $File)'"
+            if ($Class) { $arguments += " -ReferenceDataFile '$ClassReference'" }
+            $result = & $InvokeOnline $Name $arguments
+            $result.Exit | Should -Not -Be 0
+            ($result.Lines -join ' ') -replace '\s+', ' ' | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+        }
+    }
+
     Context 'An interval list mixing none with a component stops the build' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue

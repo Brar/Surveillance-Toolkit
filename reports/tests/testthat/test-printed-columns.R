@@ -94,6 +94,25 @@ test_that("every Partner table prints each of its columns under a header,
   }
 })
 
+test_that("every Reference table prints each of its columns under a header,
+           never under a column name of its dataset", {
+  # A name of one word, such as `total`, reads like a header, so the labels
+  # are held against the dataset's own names.
+  reference <- withheld_base()$ref
+  for (case in printed_column_cases) {
+    tbl <- render_case(
+      "Reference-Report", "all", "reference_data",
+      structure(reference[case$slot],
+                class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+      label = case$label)
+    labels <- shown_labels(tbl)
+    expect_equal(intersect(labels, names(reference[[case$slot]])),
+                 character(0), info = case$slot)
+    expect_equal(labels[grepl("^[a-z][a-z0-9.]*(_[a-z0-9.]+)+$", labels)],
+                 character(0), info = case$slot)
+  }
+})
+
 test_that("every column a withheld mark blanks prints under a note, in
            every Partner table", {
   # The mark is the keyless whole-table one: it reaches every measure of

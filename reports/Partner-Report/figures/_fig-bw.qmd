@@ -150,7 +150,7 @@ if (!marks$bars) {
     B_plot <- ggplot(
       benchmark_data$birth_weight_figure$location_parameters |>
         dplyr::filter(dataset %in% box_datasets) |>
-        mutate(
+        dplyr::mutate(
           dataset = dplyr::recode_values(
             as.character(.data$dataset),
             "own" ~ sR$own_unit,
