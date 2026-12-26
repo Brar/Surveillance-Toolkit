@@ -248,8 +248,8 @@ public sealed class PromptChoiceAnswerHost : PSHost {
     # Runs the builder in a runspace of that host — same stub PATH and fake-*
     # environment as $InvokeBuilder — answering no at every prompt whose message
     # carries one of $DeclineContains and yes at every other ask. Returns what the
-    # operator saw: the thrown error, the error and warning streams, and the
-    # prompt records.
+    # operator saw: the thrown error, the error and warning streams, the notices of
+    # Write-Host, and the prompt records.
     $script:InvokeBuilderAnsweredHost = {
         param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText, $DeclineContains)
         $savedPath = $env:PATH
@@ -278,6 +278,7 @@ public sealed class PromptChoiceAnswerHost : PSHost {
                 Thrown   = $thrown
                 Errors   = @($ps.Streams.Error | ForEach-Object { "$_" })
                 Warnings = @($ps.Streams.Warning | ForEach-Object { $_.Message })
+                Notices  = @($ps.Streams.Information | ForEach-Object { "$_" })
                 Prompts  = @($h.AnswerUserInterface.Prompts)
             }
         }
@@ -1768,6 +1769,10 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             @{ What = 'a folder for a build without a set'; Folder = 'twins'; Set = $false; Message = 'no other build writes any' }
             @{ What = 'a link into the output directory'; Folder = 'twins-link/audit'; Set = $true; Message = 'lies in the output directory' }
             @{ What = 'the path of a file'; Folder = 'twins-file'; Set = $true; Message = 'twins-file' }
+            @{ What = 'a folder within the output directory of a caller who silences errors'; Folder = 'out-twins-refused/audit'; Set = $true; Message = $null; More = @('-ErrorAction', 'SilentlyContinue') }
+            if ($IsWindows) {
+                @{ What = 'a folder within the output directory whose path has another root'; Folder = 'out-twins-refused/spelled'; Set = $true; Message = 'lies in the output directory'; Prefix = '\\?\' }
+            }
         ) {
             $link = Join-Path $TestDrive 'twins-link'
             if (-not (Test-Path -LiteralPath $link)) {
@@ -1777,11 +1782,13 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                 Set-Content -LiteralPath (Join-Path $TestDrive 'twins-file') -Value 'no folder'
             }
             Remove-Item -LiteralPath $RscriptLog, $QuartoLog -ErrorAction SilentlyContinue
-            $arguments = @('-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-twins-refused'), '-UnwithheldTwinDir', (Join-Path $TestDrive $Folder))
+            $twinDir = "$Prefix$([System.IO.Path]::GetFullPath((Join-Path $TestDrive $Folder)))"
+            $arguments = @('-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-twins-refused'), '-UnwithheldTwinDir', $twinDir)
             if ($Set) { $arguments += '-EditionSet' }
+            if ($More) { $arguments += $More }
             $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 $arguments $null
             $result.Exit | Should -Not -Be 0
-            & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            if ($Message) { & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message)) }
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
 
@@ -1871,6 +1878,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                     Output = $calls ? $calls[0][$calls[0].IndexOf('-o') + 1] : $null
                     Generation = @(& $CallGroups $RscriptLog '--vanilla' | Where-Object { $_ -like '*Generate-ReferenceData.R' })[0]
                     Report = & $ReadBuildReport $out
+                    Datasets = @(Get-ChildItem -LiteralPath $out -File -Filter '*.json' -ErrorAction SilentlyContinue | Where-Object Name -NotLike '*-Build.json').FullName
                 }
             }
         }
@@ -1921,6 +1929,8 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $render.Report.notForPublication | Should -Match 'Do not publish this report or its dataset'
             if ($Arguments) {
                 $render.Generation[$render.Generation.IndexOf('--file') + 1] | Should -Match '\.NOT-FOR-PUBLICATION\.json$'
+                & $ReadQuartoParamValue @($render.Words | Where-Object { $_ -like 'referenceDataFile:*' })[0] |
+                    Should -Match '\.NOT-FOR-PUBLICATION\.json$' -Because 'however many departments contribute, its dataset never loses the mark'
             }
         }
 
@@ -1936,7 +1946,9 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 $option = "--$($name.Substring(0, 1).ToLowerInvariant())$($name.Substring(1))"
                 $render.Generation[$render.Generation.IndexOf($option) + 1] | Should -BeExactly $Bounds[$name]
             }
-            $render.Generation[$render.Generation.IndexOf('--file') + 1] | Should -Match "_NeoIPC-Surveillance-Reference-Report\.$Slug\.json$"
+            $render.Generation[$render.Generation.IndexOf('--file') + 1] | Should -Match "_NeoIPC-Surveillance-Reference-Report\.$Slug\.NOT-FOR-PUBLICATION\.json$" -Because 'the dataset is marked until its departments are counted'
+            & $ReadQuartoParamValue @($render.Words | Where-Object { $_ -like 'referenceDataFile:*' })[0] |
+                Should -Match "_NeoIPC-Surveillance-Reference-Report\.$Slug\.json$"
             $render.Output | Should -Match "_NeoIPC-Surveillance-Reference-Report\.$Slug\.en\.pdf$"
             $render.Text | Should -Not -Match 'Do not publish'
             $render.Report.PSObject.Properties.Name | Should -Not -Contain 'notForPublication'
@@ -1952,13 +1964,34 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $render.Exit | Should -Not -Be 0
             $render.Calls | Should -Be 0
             $render.Text | Should -Match 'not the one asked for'
+            $render.Datasets | Should -HaveCount 1
+            $render.Datasets | Should -Match '\.NOT-FOR-PUBLICATION\.json$'
         }
 
-        It 'stops an online build of a class below the floor' {
-            $render = & $RenderSingle @('-Token', $SyntheticToken, '-BirthWeightFrom', '500', '-BirthWeightTo', '999') $Bounded.Few
+        It 'stops an online build of <What> below the floor, and leaves its dataset marked' -ForEach @(
+            @{ What = 'a class'; Arguments = @('-BirthWeightFrom', '500', '-BirthWeightTo', '999'); Format = 'pdf' }
+            @{ What = 'a class whose dataset alone is asked for'; Arguments = @('-BirthWeightFrom', '500', '-BirthWeightTo', '999'); Format = 'json' }
+            @{ What = 'the overall report'; Arguments = @(); Format = 'pdf' }
+        ) {
+            $render = & $RenderSingle (@('-Token', $SyntheticToken, '-OutputFormats', $Format) + $Arguments) $Bounded.Few
             $render.Exit | Should -Not -Be 0
             $render.Calls | Should -Be 0
             $render.Report.status | Should -BeExactly 'cancelled'
+            $render.Report.notForPublication | Should -Match 'do not publish the dataset'
+            @($render.Report.outputFilePaths) | Should -BeNullOrEmpty
+            $render.Datasets | Should -HaveCount 1
+            $render.Datasets | Should -Match '\.NOT-FOR-PUBLICATION\.json$'
+            $render.Report.generatedDataFile.filePath | Should -Be $render.Datasets
+            $render.Text | Should -Match "left datasets that are not for publication\. [^:]*: $([regex]::Escape($render.Datasets))"
+        }
+
+        It 'gives a dataset that is asked for the name of its report' {
+            $render = & $RenderSingle @('-Token', $SyntheticToken, '-OutputFormats', 'json', '-BirthWeightFrom', '500', '-BirthWeightTo', '999') $Bounded.Published
+            $render.Exit | Should -Be 0
+            $render.Datasets | Should -HaveCount 1
+            $render.Datasets | Should -Match '_NeoIPC-Surveillance-Reference-Report\.500-999-g\.json$'
+            @($render.Report.outputFilePaths) | Should -Contain $render.Datasets
+            $render.Report.generatedDataFile.filePath | Should -Be $render.Datasets
         }
 
         It 'renders nothing from an unwithheld twin, whatever tables are switched off' {
@@ -1968,10 +2001,14 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $render.Text | Should -Match 'is an unwithheld twin'
         }
 
-        It 'names the previewed report by the bounds of the call' {
-            $render = & $RenderSingle @('-Token', $SyntheticToken, '-BirthWeightFrom', '500', '-WhatIf') $null
+        It 'names the previewed report by the bounds of the call: <Bounds>' -ForEach @(
+            @{ Bounds = @('-BirthWeightFrom', '500'); Name = '.NOT-FOR-PUBLICATION' }
+            @{ Bounds = @('-BirthWeightFrom', '500', '-BirthWeightTo', '999', '-GestationWeeksFrom', '24'); Name = '.NOT-FOR-PUBLICATION' }
+            @{ Bounds = @('-BirthWeightFrom', '500', '-BirthWeightTo', '999'); Name = '.500-999-g' }
+        ) {
+            $render = & $RenderSingle (@('-Token', $SyntheticToken, '-WhatIf') + $Bounds) $null
             $render.Exit | Should -Be 0
-            $render.Text | Should -Match 'Reference-Report\.NOT-FOR-PUBLICATION\.en\.pdf'
+            $render.Text | Should -Match "Reference-Report$([regex]::Escape($Name))\.en\.pdf"
         }
     }
 
@@ -1983,6 +2020,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -OutputDir $(& $Quote $out) -Confirm -JsonReport"
             ) @('(24-27-weeks edition)')
             @($result.Prompts | Where-Object { $_ -like 'no msg:*' }) | Should -HaveCount 1
+            @($result.Prompts) -match 'NOT-FOR-PUBLICATION' | Should -BeNullOrEmpty -Because 'the datasets take their reports'' names without a further question'
             $report = & $ReadBuildReport $out
             $report.status | Should -BeExactly 'success'
             @($report.skippedLocales) | Should -HaveCount 1
@@ -2106,6 +2144,8 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $build.Report.backup.filePath | Should -Be $archive[0].FullName
             @($build.Report.outputFilePaths) -match '\.7z$' | Should -BeNullOrEmpty
             @(Get-ChildItem -LiteralPath $build.Out -Recurse -Filter '*.7z') | Should -BeNullOrEmpty
+            @($build.Result.Notices) -like "*'$($archive[0].FullName)'. Never publish it." |
+                Should -HaveCount 1 -Because 'the build ends by naming the file with every patient''s records'
         }
 
         It 'refuses <What> before any child runs' -ForEach @(
@@ -2120,6 +2160,43 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             ) + @($Arguments -replace 'TESTDRIVE', "$TestDrive")) $null
             $result.Exit | Should -Not -Be 0
             & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+        }
+    }
+
+    Context 'The folders of a build named as a caller types them' {
+        It 'writes into folders <What>' -ForEach @(
+            @{ What = 'relative to the caller''s location'; Typed = 'here/'; Folder = 'caller/here' }
+            @{ What = 'in the home folder'; Typed = '~/'; Folder = 'home' }
+            @{ What = 'on a drive of PowerShell''s own'; Typed = 'Own:/'; Folder = 'drive' }
+        ) {
+            # The runspace shares .NET's current directory with this process, so a path that is
+            # resolved against that one lands outside the test's folders.
+            foreach ($name in 'caller', 'home', 'drive') {
+                New-Item -ItemType Directory -Force -Path (Join-Path $TestDrive "typed/$name") | Out-Null
+            }
+            $root = (Resolve-Path -LiteralPath (Join-Path $TestDrive 'typed')).ProviderPath
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
+                "(Get-PSProvider -PSProvider FileSystem).Home = $(& $Quote (Join-Path $root 'home'))"
+                "New-PSDrive -Name Own -PSProvider FileSystem -Root $(& $Quote (Join-Path $root 'drive')) | Out-Null"
+                "Set-Location -LiteralPath $(& $Quote (Join-Path $root 'caller'))"
+                "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -BackupDataset -JsonReport -OutputDir '${Typed}out' -UnwithheldTwinDir '${Typed}twins' -BackupDir '${Typed}archive'"
+            ) -join "`n") @()
+            $result.Thrown | Should -BeNullOrEmpty
+            $result.Errors | Should -BeNullOrEmpty
+            $folder = Join-Path $root $Folder
+            (& $ReadBuildReport (Join-Path $folder 'out')).status | Should -BeExactly 'success'
+            @(Get-ChildItem -LiteralPath (Join-Path $folder 'twins') -File) | Should -HaveCount $script:PublishedEditionSlugs.Count
+            @(Get-ChildItem -LiteralPath (Join-Path $folder 'archive') -File) | Should -HaveCount 1
+        }
+
+        It 'refuses a path of another provider for the archive before any child runs' {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-provider'), '-BackupDataset', '-BackupDir', 'Env:/archive') $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match 'names no folder of the file system'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
     }
@@ -2149,11 +2226,52 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
         It 'records every edition''s count in the cancelled build report' {
             $report = & $ReadBuildReport $Out
             $report.status | Should -BeExactly 'cancelled'
+            $report.editions.overall.notForPublication | Should -Match 'do not publish the dataset'
             $report.editions.overall.contributingDepartments | Should -Be 4 -Because 'the overall count that cancelled the build stands in the report the operator reads'
             foreach ($slug in $script:ClassEditionSlugs) {
                 $report.editions.$slug.contributingDepartments |
                     Should -Be 5 -Because 'the counts read before the cancellation stay in the report, so the operator sees which class editions were sound'
             }
+        }
+
+        It 'leaves every dataset marked as not for publication' {
+            $datasets = @(Get-ChildItem -LiteralPath $Out -File -Filter '*.json' | Where-Object Name -NotLike '*-Build.json').FullName
+            $datasets | Should -HaveCount $script:PublishedEditionSlugs.Count
+            $datasets | Should -Match '\.NOT-FOR-PUBLICATION\.json$'
+            $report = & $ReadBuildReport $Out
+            @($report.editions.PSObject.Properties.Value.datasetFilePath | Sort-Object) | Should -BeExactly @($datasets | Sort-Object)
+        }
+    }
+
+    Context 'An edition set build that ends between the writing of its datasets and the renders' {
+        It 'leaves every dataset marked, and names it, where <What>' -ForEach @(
+            @{ What = 'the data step is stopped'; Ending = 'exit 1'; Broken = $null }
+            @{ What = 'the departments of one dataset cannot be read'; Ending = 'exit 0'; Broken = '1000-1499-g' }
+        ) {
+            $stubs = Join-Path $TestDrive "ended-stubs-$([guid]::NewGuid().ToString('N'))"
+            Copy-Item -Recurse -LiteralPath $StubsDir -Destination $stubs
+            $stub = Join-Path $stubs 'Rscript.ps1'
+            (Get-Content -LiteralPath $stub -Raw) -replace 'exit 0\s*$', "$Ending`n" | Set-Content -LiteralPath $stub -Encoding utf8NoBOM
+            $map = $null
+            if ($Broken) {
+                $noDataset = Join-Path $TestDrive 'no-dataset.json'
+                'not json at all' | Set-Content -LiteralPath $noDataset -Encoding utf8NoBOM
+                $map = Join-Path $TestDrive 'edition-map-broken.tsv'
+                "$Broken`t$noDataset" | Set-Content -LiteralPath $map -Encoding utf8NoBOM
+            }
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $out = Join-Path $TestDrive "out-ended-$([guid]::NewGuid().ToString('N'))"
+            $result = & $InvokeBuilder $stubs $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-EditionSet', '-OutputDir', $out, '-JsonReport') $map
+            $result.Exit | Should -Not -Be 0
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+            (& $ReadBuildReport $out).status | Should -BeExactly 'failed'
+            $datasets = @(Get-ChildItem -LiteralPath $out -File -Filter '*.json' | Where-Object Name -NotLike '*-Build.json').FullName
+            $datasets | Should -HaveCount $script:PublishedEditionSlugs.Count
+            $datasets | Should -Match '\.NOT-FOR-PUBLICATION\.json$'
+            $text = & $ChildText $result.Lines
+            $text | Should -Match 'left datasets that are not for publication'
+            foreach ($dataset in $datasets) { $text | Should -Match ([regex]::Escape($dataset)) }
         }
     }
 

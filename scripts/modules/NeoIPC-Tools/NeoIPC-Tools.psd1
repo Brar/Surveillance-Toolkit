@@ -69,6 +69,7 @@
         'Get-NeoIPCReferenceEditionPresetConflict'
         'Resolve-NeoIPCReferenceEditionDoi'
         'Test-NeoIPCPathWithin'
+        'Test-NeoIPCFolderWithin'
         # ConfidenceIntervals
         'Assert-NeoIPCConfidenceIntervalsValue'
         # PAT

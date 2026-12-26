@@ -336,6 +336,18 @@ write(args[[5]], gestational_age_from = 28L, gestational_age_to = 31L, stamp = "
     It 'stops with an error that names the file on what is no serialized dataset' -Skip:(-not $script:RscriptAvailable) {
         { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $NoDataset -EditionTableFilePath $EditionTable } |
             Should -Throw "*'edition-none.json'*"
+        # Also where a failing native command throws by itself, as the caller's session may have it.
+        $savedNative = $PSNativeCommandUseErrorActionPreference
+        $savedEap = $ErrorActionPreference
+        try {
+            $Global:PSNativeCommandUseErrorActionPreference = $true
+            $Global:ErrorActionPreference = 'Stop'
+            { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $NoDataset -EditionTableFilePath $EditionTable } |
+                Should -Throw "*'edition-none.json'*"
+        } finally {
+            $Global:PSNativeCommandUseErrorActionPreference = $savedNative
+            $Global:ErrorActionPreference = $savedEap
+        }
     }
 
     It 'names a file that does not exist' {
@@ -353,6 +365,10 @@ Describe 'Test-NeoIPCPathWithin' {
         New-Item -ItemType $linkType -Path $Link -Target (Join-Path $Outer 'inner') | Out-Null
         $script:LinkToLink = Join-Path $TestDrive 'link-to-link'
         New-Item -ItemType $linkType -Path $LinkToLink -Target $Link | Out-Null
+        # Its target is a folder of its own, on a path that leads through a link.
+        $null = New-Item -ItemType Directory -Path (Join-Path $Outer 'inner/deeper')
+        $script:LinkThroughLink = Join-Path $TestDrive 'link-through-link'
+        New-Item -ItemType $linkType -Path $LinkThroughLink -Target (Join-Path $Link 'deeper') | Out-Null
     }
 
     It 'finds the directory itself and whatever lies below it, there or not' {
@@ -362,7 +378,7 @@ Describe 'Test-NeoIPCPathWithin' {
     }
 
     It 'follows links on either path' {
-        foreach ($path in $Link, $LinkToLink, (Join-Path $LinkToLink 'not/there/yet')) {
+        foreach ($path in $Link, $LinkToLink, $LinkThroughLink, (Join-Path $LinkToLink 'not/there/yet')) {
             Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeTrue -Because $path
         }
         Test-NeoIPCPathWithin -Path (Join-Path $Outer 'inner/twins') -Directory $LinkToLink | Should -BeTrue
@@ -373,6 +389,35 @@ Describe 'Test-NeoIPCPathWithin' {
             Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeFalse -Because $path
         }
         Test-NeoIPCPathWithin -Path (Join-Path $Outer '..twins') -Directory $Outer | Should -BeTrue
+    }
+}
+
+Describe 'Test-NeoIPCFolderWithin' {
+    BeforeAll {
+        $script:Published = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'published/below/further')).Parent.Parent.FullName
+        $script:Beside = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'published-audit')).FullName
+    }
+
+    It 'finds the directory itself and a folder at any depth of it, and leaves no file behind' {
+        foreach ($path in $Published, (Join-Path $Published 'below'), (Join-Path $Published 'below/further')) {
+            Test-NeoIPCFolderWithin -Path $path -Directory $Published | Should -BeTrue -Because $path
+        }
+        foreach ($path in $Beside, (Split-Path -Parent $Published)) {
+            Test-NeoIPCFolderWithin -Path $path -Directory $Published | Should -BeFalse -Because $path
+        }
+        @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force -Filter '*probe*') | Should -BeNullOrEmpty
+    }
+
+    It 'finds it where the two paths have different roots, which the paths do not tell' -Skip:(-not $IsWindows) {
+        $path = "\\?\$(Join-Path $Published 'below')"
+        Test-NeoIPCPathWithin -Path $path -Directory $Published | Should -BeFalse
+        Test-NeoIPCFolderWithin -Path $path -Directory $Published | Should -BeTrue
+        Test-NeoIPCFolderWithin -Path "\\?\$Beside" -Directory $Published | Should -BeFalse
+    }
+
+    It 'names a folder that takes no file' {
+        { Test-NeoIPCFolderWithin -Path (Join-Path $TestDrive 'not-there') -Directory $Published } |
+            Should -Throw "*not-there' takes no file*"
     }
 }
 

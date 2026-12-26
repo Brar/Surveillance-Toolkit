@@ -348,7 +348,9 @@ Tell whether a path lies in a directory, whatever links lead there.
 .DESCRIPTION
 Compares two paths after following every symbolic link and junction on them, so that a folder that
 is reached through a link counts as what it is. Neither path need exist: what does not exist yet is
-taken as it is written. The directory itself counts as lying in it.
+taken as it is written. The directory itself counts as lying in it. Two spellings of one root, such
+as a mapped drive and its network path, count as two places; of folders that exist,
+Test-NeoIPCFolderWithin tells it in any spelling.
 
 .PARAMETER Path
 The full path asked about.
@@ -389,4 +391,56 @@ function Test-NeoIPCPathWithin {
     }
     $relative = [System.IO.Path]::GetRelativePath((& $followLinks $Directory), (& $followLinks $Path))
     return -not [System.IO.Path]::IsPathRooted($relative) -and ($relative -split '[\\/]')[0] -ne '..'
+}
+
+<#
+.SYNOPSIS
+Tell whether a folder lies in another one, however the two paths are spelled.
+
+.DESCRIPTION
+Writes an empty file with a name of its own into the folder, looks for it in the directory and every
+folder below it, and removes it. So a folder is found also where its path has another root than that
+of the directory, as with a mapped drive, a network path, or the \\?\ prefix, which no comparison of
+the paths tells. Both have to exist. The directory itself counts as lying in it. Links below the
+directory are not followed; Test-NeoIPCPathWithin follows those on a path.
+
+.PARAMETER Path
+The full path of the folder asked about, which has to take a file.
+
+.PARAMETER Directory
+The full path of the directory.
+
+.OUTPUTS
+[System.Boolean] Whether the folder is the directory or lies below it.
+
+.EXAMPLE
+Test-NeoIPCFolderWithin -Path '\\server\share\reports\twins' -Directory 'R:\reports'
+
+Tells whether the first folder lies in the second, where R: is that share.
+#>
+function Test-NeoIPCFolderWithin {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Directory
+    )
+
+    $probeName = ".neoipc-probe-$([guid]::NewGuid().ToString('N'))"
+    $probePath = [System.IO.Path]::Combine($Path, $probeName)
+    try {
+        [System.IO.File]::WriteAllBytes($probePath, [byte[]]::new(0))
+    } catch {
+        throw "The folder '$Path' takes no file: $($_.Exception.GetBaseException().Message)"
+    }
+    try {
+        $found = Get-ChildItem -LiteralPath $Directory -Filter $probeName -File -Recurse -Force -ErrorAction SilentlyContinue |
+            Select-Object -First 1
+        return [bool]$found
+    } finally {
+        [System.IO.File]::Delete($probePath)
+    }
 }

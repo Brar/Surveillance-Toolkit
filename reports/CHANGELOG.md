@@ -635,6 +635,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
   or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
   reports, in the directory from which they are published.
+- `Build-ReferenceReport.ps1` writes each dataset under a name that contains `NOT-FOR-PUBLICATION`, and gives
+  it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
+  a failed or cancelled build leaves behind had the name of a published one. The build names such files at its
+  end.
+- `Build-ReferenceReport.ps1` takes a tilde at the start of `-OutputDir` for the home folder, and a path on a
+  drive of PowerShell's own for the folder it stands for. It made a folder named `~` in the caller's location.
+  From a location that is no folder, such as the registry, a relative path is refused.
 
 ### Removed
 

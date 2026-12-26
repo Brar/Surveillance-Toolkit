@@ -22,6 +22,10 @@
          reports withhold nothing for its sake, so it can give back figures that they withhold. The build
          warns, and the names of both files contain NOT-FOR-PUBLICATION.
 
+    The build writes every dataset under a name that contains NOT-FOR-PUBLICATION and gives it the name of
+    its published report only once it has read that at least 5 departments contribute to it. So a dataset
+    that a stopped, failed, or cancelled build leaves behind is marked as well, and the build names it.
+
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
     environment variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, the build prompts for a
@@ -33,9 +37,10 @@
     reads, so this mode needs Rscript too. A dataset of a birth-weight class or gestational-age
     range, as -EditionSet writes them, renders as that report does, with the class-range-edition
     preset and without any further table that -EnableElements or -Preset switches on. The output's
-    file name carries the slug of a published report. Where the bounds are of none, or the dataset
-    was calculated without any withholding, as earlier releases of neoipcr did, the file name
-    contains NOT-FOR-PUBLICATION and the build warns. An unwithheld twin is refused.
+    file name carries the slug of a published report. Where the bounds of such a dataset are of no
+    published report, or it was calculated without any withholding, as earlier releases of neoipcr
+    did, the file name contains NOT-FOR-PUBLICATION and the build warns. An unwithheld twin is
+    refused.
 
 .PARAMETER OutputFormats
     One or more of pdf, html, docx, json. Defaults to pdf.
@@ -91,12 +96,12 @@
     which the reports are published; each file's name ends in UNWITHHELD-TWIN.json; and the build report that
     -JsonReport writes names the twins in a field of their own, not among its outputs. The build ends with the
     audit's command for these files, whose findings, which name withheld figures too, go into the same folder.
-    A relative path resolves as that of -OutputDir does. Omitted, no twin is calculated.
+    The path resolves as that of -OutputDir does. Omitted, no twin is calculated.
 
 .PARAMETER OutputDir
     Directory the reports, the generated data, and the build report are written to. A relative path resolves
-    against the caller's current location, and the directory is created when it does not exist yet. Defaults
-    to the report's _output directory.
+    against the caller's current location, a tilde at its start stands for the home folder, and the directory
+    is created when it does not exist yet. Defaults to the report's _output directory.
 
 .PARAMETER ReportingPeriodFrom
     Earliest date of the reporting period: surveillance data before it stays out. The report layer
@@ -154,8 +159,8 @@
 
 .PARAMETER BackupDir
     The folder for the archive of -BackupDataset, created when it does not exist yet. It must lie outside the
-    output directory, from which the reports are published. A relative path resolves as that of -OutputDir
-    does. Online set.
+    output directory, from which the reports are published. The path resolves as that of -OutputDir does.
+    Online set.
 
 .PARAMETER HideIntroductionTexts
     Leave the sections' introduction texts out of the rendered report.
@@ -205,7 +210,8 @@
     can tell why fewer files exist than the build was asked to write. Three further fields stand only where
     they apply: editions, with the dataset, the number of contributing departments, and the DOI of each report
     of a set, and with notForPublication, the reason, where one is not to be published; unwithheldTwins, with
-    the twins and the audit's command; and notForPublication, the reason for a single report.
+    the twins and the audit's command; and notForPublication, the reason for a single report or, where the
+    build renders none from it, for its dataset.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -524,61 +530,80 @@ if ($EditionSet) {
     $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
 }
 
-# Resolve OutputDir relative to the caller's location ($PWD); fall back to the report's _output.
-# A relative path resolves against the caller's location ($PWD), not .NET's
-# [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-# back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-# PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-$base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-$outputDirPath = if ($OutputDir) { [System.IO.Path]::GetFullPath($OutputDir, $base) } else { Join-Path $reportDirPath '_output' }
+# The full path of a folder as the caller names it: relative to their location, which .NET's current
+# directory does not follow, on a drive of PowerShell's own, or with a tilde for the home folder, which
+# PowerShell expands for its own commands and not for a script's parameter. It creates nothing.
+$folderPathOf = {
+    param([string]$Folder)
+    $provider = $null
+    $drive = $null
+    $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
+    if ($provider.Name -ne 'FileSystem') {
+        throw "'$Folder' names no folder of the file system."
+    }
+    [System.IO.Path]::GetFullPath($path)
+}
 
-# Two folders hold what is never published, the twins' and the archive's, and are refused inside
-# the output directory: whoever publishes or uploads its content would take them along.
 $twinDirPath = $null
-if ($UnwithheldTwinDir) {
-    if (-not $EditionSet) {
-        throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
-    }
-    $twinDirPath = [System.IO.Path]::GetFullPath($UnwithheldTwinDir, $base)
-    # The audit separates a dataset's path from its twin's at the first comma.
-    if ($outputDirPath.Contains(',')) {
-        throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
-    }
-}
-
-# The archive of the patients' records holds more than any twin, so it stands no nearer to what is
-# published: in the folder named for it, or else beside the twins.
 $backupDirPath = $null
-if ($BackupDir -and -not $BackupDataset) {
-    throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
-}
-if ($BackupDataset) {
-    $backupDirPath = if ($BackupDir) { [System.IO.Path]::GetFullPath($BackupDir, $base) } else { $twinDirPath }
-    if (-not $backupDirPath) {
-        throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
-    }
-}
+# Inside a try, so that a refusal stops the build even where the caller's SilentlyContinue would let a
+# throw pass, and the build would write the private files where it had just refused to.
+try {
+    $outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
 
-$privateDirs = [ordered]@{ '-UnwithheldTwinDir' = $twinDirPath; '-BackupDir' = $backupDirPath }
-foreach ($privateDir in $privateDirs.GetEnumerator()) {
-    if ($privateDir.Value -and (Test-NeoIPCPathWithin -Path $privateDir.Value -Directory $outputDirPath)) {
-        throw "The folder of $($privateDir.Key), '$($privateDir.Value)', lies in the output directory, from which the reports are published. Name one outside it."
-    }
-}
-
-if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-    New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-}
-# Here and not when their files are written, which is after the import. New-Item takes the path of an
-# existing file without a word.
-foreach ($privateDir in $privateDirs.GetEnumerator()) {
-    if ($privateDir.Value -and -not (Test-Path -LiteralPath $privateDir.Value -PathType Container)) {
-        if (Test-Path -LiteralPath $privateDir.Value) {
-            throw "The path of $($privateDir.Key), '$($privateDir.Value)', is a file. Name a folder."
+    # Two folders hold what is never published, the twins' and the archive's, and are refused inside
+    # the output directory: whoever publishes or uploads its content would take them along.
+    if ($UnwithheldTwinDir) {
+        if (-not $EditionSet) {
+            throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
         }
-        New-Item -ItemType Directory -Path $privateDir.Value -Force -ErrorAction Stop | Out-Null
+        $twinDirPath = & $folderPathOf $UnwithheldTwinDir
+        # The audit separates a dataset's path from its twin's at the first comma.
+        if ($outputDirPath.Contains(',')) {
+            throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
+        }
     }
-}
+
+    # The archive of the patients' records holds more than any twin, so it stands no nearer to what is
+    # published: in the folder named for it, or else beside the twins.
+    if ($BackupDir -and -not $BackupDataset) {
+        throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
+    }
+    if ($BackupDataset) {
+        $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
+        if (-not $backupDirPath) {
+            throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
+        }
+    }
+
+    $privateDirs = [ordered]@{ '-UnwithheldTwinDir' = $twinDirPath; '-BackupDir' = $backupDirPath }
+    $insideMessage = "The folder of {0}, '{1}', lies in the output directory, from which the reports are published. Name one outside it."
+    foreach ($privateDir in $privateDirs.GetEnumerator()) {
+        if ($privateDir.Value -and (Test-NeoIPCPathWithin -Path $privateDir.Value -Directory $outputDirPath)) {
+            throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
+        }
+    }
+
+    if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
+        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
+    }
+    # Here and not when their files are written, which is after the import. New-Item takes the path of an
+    # existing file without a word.
+    foreach ($privateDir in $privateDirs.GetEnumerator()) {
+        if (-not $privateDir.Value) { continue }
+        if (-not (Test-Path -LiteralPath $privateDir.Value -PathType Container)) {
+            if (Test-Path -LiteralPath $privateDir.Value) {
+                throw "The path of $($privateDir.Key), '$($privateDir.Value)', is a file. Name a folder."
+            }
+            New-Item -ItemType Directory -Path $privateDir.Value -Force -ErrorAction Stop | Out-Null
+        }
+        # Once the folders exist, a file tells what their paths do not where the two have different roots,
+        # as a mapped drive and its network path do. A preview has made no folder and writes no file.
+        if (-not $WhatIfPreference -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
+            throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
+        }
+    }
+} catch { $PSCmdlet.ThrowTerminatingError($_) }
 
 $buildReportFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report-Build.json"
 
@@ -616,6 +641,21 @@ $renderFormats = $OutputFormats | Where-Object { $_ -ne 'json' }
 $editionNameSuffixOf = {
     param([string]$Edition)
     switch ($Edition) { 'overall' { '' } 'other' { '.NOT-FOR-PUBLICATION' } default { ".$Edition" } }
+}
+# Every dataset is written under a name that says it is not for publication. It takes the name of its
+# published report only once the build has read in it that enough departments contribute, so that one
+# that a stopped, failed, or cancelled build leaves behind is marked, too.
+$markedDatasetEnding = "$(& $editionNameSuffixOf 'other').json"
+$markedDatasetPathOf = {
+    param([string]$Path)
+    $Path.EndsWith($markedDatasetEnding, [System.StringComparison]::Ordinal) ? $Path : ($Path -replace '\.json$', $markedDatasetEnding)
+}
+$publishDataset = {
+    param([string]$MarkedPath)
+    $publishedPath = $MarkedPath.Substring(0, $MarkedPath.Length - $markedDatasetEnding.Length) + '.json'
+    # A build under -Confirm has asked for the generation already.
+    Move-Item -LiteralPath $MarkedPath -Destination $publishedPath -Confirm:$false -ErrorAction Stop
+    $publishedPath
 }
 # Which report a single build is asked for: the overall one, a published class or range by its slug,
 # or 'other' for bounds of no published report.
@@ -871,11 +911,12 @@ $totalSteps += ($renderFormats.Count * $OutputLocales.Count * $renderEditions.Co
 $editionReport = $null
 $twinReport = $null
 $datasetsGenerated = $false
+# Why a single report, or its dataset alone, is not for publication.
+$notForPublicationReason = $null
 # The editions of a set that fewer departments contribute to than a published report needs, each with
 # what to say of it.
 $editionsBelowFloor = [ordered]@{}
 $singleEdition = $requestedEdition
-$notForPublicationNotice = "This dataset of a birth-weight class or gestational-age range belongs to no published report, so nothing is withheld in it for the published ones' sake. Do not publish this report or its dataset: together with them, it can give back figures that they withhold."
 
 try {
     if ($needsJson) {
@@ -890,7 +931,11 @@ try {
             $jsonFilePath
         }
         if ($PSCmdlet.ShouldProcess($generateTarget, 'Generate reference data JSON')) {
+            $jsonFilePath = & $markedDatasetPathOf $jsonFilePath
             if ($EditionSet) {
+                foreach ($editionSlug in @($editionDatasetPaths.Keys)) {
+                    $editionDatasetPaths[$editionSlug] = & $markedDatasetPathOf $editionDatasetPaths[$editionSlug]
+                }
                 Write-Verbose "Generating reference data JSON for $($editionDatasetPaths.Count) editions in $outputDirPath"
             } else {
                 Write-Verbose "Generating reference data JSON: $jsonFilePath"
@@ -926,12 +971,6 @@ try {
                 throw "Generate-ReferenceData.R failed (exit code $($rResult.ExitCode))."
             }
             $datasetsGenerated = $true
-            if (-not $EditionSet) {
-                if (-not $jsonIntermediate) {
-                    $outputFiles += $jsonFilePath
-                }
-                Write-Verbose "Generated output: $jsonFilePath"
-            }
         } elseif (-not $WhatIfPreference) {
             Write-Warning 'The generation of the reference data was declined at the prompt, so this build has nothing to render.'
             return
@@ -951,15 +990,20 @@ try {
     if (Test-Path -LiteralPath $floorDatasetPath) {
         $contributingDepartments = Get-NeoIPCReferenceDatasetDepartmentCount -DatasetFilePath $floorDatasetPath
     }
+    $belowFloor = $null -ne $contributingDepartments -and $contributingDepartments -lt $minimumContributingDepartments
+    if ($belowFloor) {
+        $notForPublicationReason = "Fewer than {0} departments contribute to this dataset (found {1}). No Reference Report is published from so few, so do not publish the dataset." -f $minimumContributingDepartments, $contributingDepartments
+    }
 
     # A class or range edition of a set falls below five contributing departments while the pooled
     # import still stands well above the floor. No Reference Report is published from so few, and
     # neoipcr counts such an edition among the parts of its division that print nothing: the others
     # withhold nothing for its sake, so that its figures can give theirs back. The set renders it all
-    # the same, for a rehearsal to look at, and marks it as not for publication as a single report
-    # with bounds of its own is marked. The counts are read and assembled before the overall hard
-    # stop decides, so the build report of a cancelled set names the counts the build had already
-    # read.
+    # the same, for a rehearsal to look at, and leaves its dataset the name that says it is not for
+    # publication. The counts are read and assembled before the overall hard stop decides, so the
+    # build report of a cancelled set names the counts the build had already read. Only then do the
+    # other datasets take the names of their reports, all of them, so that a count that cannot be
+    # read leaves no part of the set under those names.
     $editionReport = $null
     if ($EditionSet) {
         $editionReport = [ordered]@{}
@@ -969,6 +1013,7 @@ try {
         if ($null -ne $contributingDepartments) {
             $overallEdition['contributingDepartments'] = $contributingDepartments
         }
+        if ($belowFloor) { $overallEdition['notForPublication'] = $notForPublicationReason }
         $editionReport['overall'] = $overallEdition
         foreach ($editionSlug in $referenceEditionSlugs) {
             $editionDatasetPath = $editionDatasetPaths[$editionSlug]
@@ -981,11 +1026,6 @@ try {
                 if ($editionDepartments -lt $minimumContributingDepartments) {
                     $editionsBelowFloor[$editionSlug] = "Fewer than {0} departments contribute to the {1} edition (found {2}). No Reference Report is published from so few, and the other reports withhold nothing for its sake. Do not publish this report or its dataset: together with the others, it can give back figures that they withhold." -f $minimumContributingDepartments, $editionSlug, $editionDepartments
                     Write-Warning $editionsBelowFloor[$editionSlug]
-                    # The dataset's own name says so from here on, wherever the file is copied to.
-                    $markedPath = $editionDatasetPath -replace '\.json$', "$(& $editionNameSuffixOf 'other').json"
-                    Move-Item -LiteralPath $editionDatasetPath -Destination $markedPath -Confirm:$false -ErrorAction Stop
-                    $editionDatasetPaths[$editionSlug] = $markedPath
-                    $editionEntry['datasetFilePath'] = $markedPath
                     $editionEntry['notForPublication'] = $editionsBelowFloor[$editionSlug]
                 }
             }
@@ -996,9 +1036,14 @@ try {
                 $editionReport[$editionSlug]['citationDoi'] = $editionDois[$editionSlug]
             }
         }
-        if ($datasetsGenerated) {
-            $outputFiles += @($editionDatasetPaths.Values)
-            foreach ($editionName in $editionDatasetPaths.Keys) {
+        if ($datasetsGenerated -and -not $belowFloor) {
+            foreach ($editionName in @($editionDatasetPaths.Keys)) {
+                if ($editionReport[$editionName]['contributingDepartments'] -ge $minimumContributingDepartments) {
+                    $editionDatasetPaths[$editionName] = & $publishDataset $editionDatasetPaths[$editionName]
+                    $editionReport[$editionName]['datasetFilePath'] = $editionDatasetPaths[$editionName]
+                    if ($editionName -eq 'overall') { $jsonFilePath = $editionDatasetPaths[$editionName] }
+                }
+                $outputFiles += $editionDatasetPaths[$editionName]
                 Write-Verbose "Generated output: $($editionDatasetPaths[$editionName])"
             }
         }
@@ -1023,7 +1068,7 @@ try {
         }
     }
 
-    if ($null -ne $contributingDepartments -and $contributingDepartments -lt $minimumContributingDepartments) {
+    if ($belowFloor) {
         Write-Warning ("Fewer than {0} departments contribute to this build's dataset (found {1}); this build renders no Reference Report." -f $minimumContributingDepartments, $contributingDepartments)
         return
     }
@@ -1041,6 +1086,11 @@ try {
         if (-not $isDataFileMode -and $singleEdition -ne $requestedEdition) {
             throw "The dataset of this build is not the one asked for: by its birth-weight and gestational-age bounds, the call was for '$requestedEdition', and the dataset is '$singleEdition'."
         }
+        if ($datasetsGenerated) {
+            if ($singleEdition -ne 'other') { $jsonFilePath = & $publishDataset $jsonFilePath }
+            if (-not $jsonIntermediate) { $outputFiles += $jsonFilePath }
+            Write-Verbose "Generated output: $jsonFilePath"
+        }
     }
     if ($singleEdition -ne 'overall') {
         $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
@@ -1049,7 +1099,8 @@ try {
         }
     }
     if ($singleEdition -eq 'other') {
-        Write-Warning $notForPublicationNotice
+        $notForPublicationReason = "This dataset of a birth-weight class or gestational-age range belongs to no published report, so nothing is withheld in it for the published ones' sake. Do not publish this report or its dataset: together with them, it can give back figures that they withhold."
+        Write-Warning $notForPublicationReason
     }
 
     $quartoArgsCommon = @()
@@ -1273,7 +1324,7 @@ finally {
         $extraFields['editions'] = $editionReport
     }
     if ($null -ne $twinReport) { $extraFields['unwithheldTwins'] = $twinReport }
-    if ($singleEdition -eq 'other') { $extraFields['notForPublication'] = $notForPublicationNotice }
+    if ($notForPublicationReason -and -not $EditionSet) { $extraFields['notForPublication'] = $notForPublicationReason }
     $buildReportArgs = @{
         Name                 = 'Reference Report Build'
         StartedAt            = $startedAt
@@ -1303,8 +1354,15 @@ finally {
             Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
         }
     }
+    if ($needsJson -and -not $buildCompleted) {
+        $leftDatasets = @(@($jsonFilePath) + @($editionDatasetPaths.Values) | Select-Object -Unique |
+            Where-Object { $_ -and $_.EndsWith($markedDatasetEnding, [System.StringComparison]::Ordinal) -and $outputFiles -notcontains $_ -and (Test-Path -LiteralPath $_) })
+        if ($leftDatasets) {
+            Write-Warning "This build ended early and left datasets that are not for publication. Delete them once you have looked at them: $($leftDatasets -join ', ')"
+        }
+    }
     # Repeated below the list of outputs, which names these files among the others.
-    if ($singleEdition -eq 'other') { Write-Warning $notForPublicationNotice }
+    if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
     foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
     # Also of a build that failed after the archive was written.
     if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
