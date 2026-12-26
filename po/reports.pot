@@ -3727,6 +3727,12 @@ msgstr ""
 msgid "The reference dataset's severe-infection figures were calculated under other rate definitions than the department's data, so they cannot be compared here"
 msgstr ""
 
+#. type: Hash Value: outlier above_pooled_entry
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name}: {figure}, upper limit {limit}"
+msgstr ""
+
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4060,7 +4066,7 @@ msgstr ""
 #. type: Hash Value: outlier framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The following metrics are more than ten times the pooled rate of the reference population. The reference gives no quartiles for them:"
+msgid "The following metrics are above the confidence interval of the pooled rate of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier framing_above_q3
@@ -4084,7 +4090,7 @@ msgstr ""
 #. type: Hash Value: outlier generic_summary
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The values for {metric_names} are notably different from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
+msgid "The values for {metric_names} differ from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
 msgstr ""
 
 #. type: Hash Value: outlier heading
@@ -4456,7 +4462,7 @@ msgstr ""
 #. type: Hash Value: outlier share_framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is more than ten times the pooled share of the reference population. The reference gives no quartiles for them:"
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is above the confidence interval of the pooled share of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_above_q3
@@ -4486,7 +4492,13 @@ msgstr ""
 #. type: Hash Value: outlier surgery_operations_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Operations per patient operated on are more than ten times the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgid "Operations per patient operated on are above the confidence interval of the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_operations_above_pooled_group
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name} ({figure}, upper limit {limit})"
 msgstr ""
 
 #. type: Hash Value: outlier surgery_operations_below
@@ -4510,7 +4522,13 @@ msgstr ""
 #. type: Hash Value: outlier surgery_share_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The share of patients operated on is more than ten times the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgid "The share of patients operated on is above the confidence interval of the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_share_above_pooled_group
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name} ({figure}%, upper limit {limit}%)"
 msgstr ""
 
 #. type: Hash Value: outlier surgery_share_below

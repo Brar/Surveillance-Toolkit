@@ -59,7 +59,7 @@ coarse_state <- function(state) {
     state,
     c("zero", "below_q1", "extreme_below_pooled") ~ "low",
     c("q1_to_q2", "q2_to_q3") ~ "mid",
-    c("above_q3", "extreme_above_pooled") ~ "high",
+    c("above_q3", "above_pooled") ~ "high",
     default = NA_character_
   )
 }
@@ -155,7 +155,8 @@ with_zero_advice <- function(pairing, state_map, metric, sR) {
 # True for a state judged by the pooled rate, where the reference gives no
 # quartiles and no text may speak of a reference range.
 is_pooled_state <- function(state) {
-  !is.null(state) && grepl("^extreme_", as.character(state))
+  !is.null(state) &&
+    as.character(state) %in% c("above_pooled", "extreme_below_pooled")
 }
 
 # The opening of an interpretation: where the rate stands, against the
@@ -1020,10 +1021,18 @@ outlier_groupings <- list(
 # the state query helpers — is sourced from `metric-states.R` at the top of
 # this file, so that the tests in `../tests/` exercise the same code.
 
+# The entries of a callout's list of `metrics`, which stand outside the
+# reference in one direction of `outlier_directions` and are called `labels`: a
+# metric above the pooled interval is listed with its figure and the limit.
+list_entries <- function(labels, metrics, direction, state_map, sR) {
+  if (direction != "above_pooled") return(labels)
+  beside_upper_limits(labels, metrics, state_map, sR, locale_gt)
+}
+
 # Compose structured output for a single group.
 # Returns NULL where no metric of the group stands outside the reference, a
 # string (zero early-exit), or a list with:
-#   $listed         — the labels of its metrics per direction of
+#   $listed         — the list entries of its metrics per direction of
 #                     `outlier_directions`
 #   $interpretation — character vector (0-N interpretation sentences)
 #   $unexplained    — the labels of those metrics that no sentence speaks of
@@ -1066,7 +1075,9 @@ compose_group_text <- function(group_config, state_map, sR, registry = NULL,
   # The general sentence on the metrics without one of their own is composed
   # by format_outlier_text(), once for the whole table.
   list(
-    listed = lapply(outliers, name_all),
+    listed = sapply(names(outliers), function(direction)
+      list_entries(name_all(outliers[[direction]]), outliers[[direction]],
+                   direction, state_map, sR), simplify = FALSE),
     interpretation = as.character(interpretation),
     unexplained = name_all(setdiff(unlist(outliers, use.names = FALSE),
                                    explained))
@@ -1081,6 +1092,7 @@ group_outliers <- function(state_map, table_name = NULL, sR = NULL,
   grouped <- list(
     grouped_text = list(),
     ungrouped = get_outliers(state_map),
+    state_map = state_map,
     table_name = table_name,
     labels = labels
   )
@@ -1189,12 +1201,13 @@ format_outlier_text <- function(outlier_groups, sR) {
 
   # Collect from ungrouped items (always use generic fallback)
   for (direction in names(listed)) {
-    direction_labels <- vapply(
-      outlier_groups$ungrouped[[direction]] %||% character(0), function(m)
-        localize_metric_name(m, sR, outlier_groups$table_name,
-                             outlier_groups$labels),
+    metrics <- outlier_groups$ungrouped[[direction]] %||% character(0)
+    direction_labels <- vapply(metrics, function(m)
+      localize_metric_name(m, sR, outlier_groups$table_name,
+                           outlier_groups$labels),
       character(1), USE.NAMES = FALSE)
-    listed[[direction]] <- c(listed[[direction]], direction_labels)
+    listed[[direction]] <- c(listed[[direction]], list_entries(
+      direction_labels, metrics, direction, outlier_groups$state_map, sR))
     generic_labels <- c(generic_labels, direction_labels)
   }
 

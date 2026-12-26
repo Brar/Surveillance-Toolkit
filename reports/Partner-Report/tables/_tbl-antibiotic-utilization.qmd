@@ -844,13 +844,14 @@ if (exists("has_reference") && has_reference &&
   framings <- function(prefix) stats::setNames(
     sR$outlier[paste0(prefix, names(outlier_directions))],
     names(outlier_directions))
+  entries <- function(...) list_entries(..., sR = sR)
   sections <- c(
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_table, atc5_rows,
-      framings("framing_")),
+      framings("framing_"), entries),
     antibiotic_outlier_sections(
       metric_registry$antibiotic_utilization_share, atc5_rows,
-      framings("share_framing_")))
+      framings("share_framing_"), entries))
 
   if (length(sections) > 0) {
     cat("\n\n::: {.callout-tip}\n")
