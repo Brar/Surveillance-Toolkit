@@ -476,14 +476,14 @@ outlier:
       infections. Blood culture practices and clinical sepsis
       diagnostic criteria may warrant review.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help show
-      whether this reflects prevention or differences in diagnostic
-      practices.
+      Possible reasons are prevention, case mix, and chance. The figures on
+      infectious-agent detection{ref_detection_table} may help show whether
+      differences in diagnostic practices contribute.
     action_low_narrowed: >-
       This pattern may reflect a low rate of non-device-associated
-      sepsis/BSI.
-      Infectious-agent detection rates{ref_detection_table} may help show
-      whether differences in diagnostic practices contribute to this.
+      sepsis/BSI. The figures on infectious-agent
+      detection{ref_detection_table} may help show whether differences in
+      diagnostic practices contribute.
     metric_label: "primary sepsis/BSI rate"
     paired_label: "device-associated sepsis/BSI rates"
 
@@ -502,9 +502,9 @@ outlier:
       A focused review of central line insertion and maintenance
       practices may be warranted rather than utilization patterns.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help show
-      whether this reflects central line care or differences in
-      diagnostic practices.
+      Possible reasons are central line care, case mix, and chance. The
+      figures on infectious-agent detection{ref_detection_table} may help
+      show whether differences in diagnostic practices contribute.
     metric_label: "CVC-associated sepsis/BSI rate"
     paired_label: "CVC utilization"
   pairing_dev_ass_inv:
@@ -516,9 +516,10 @@ outlier:
       A focused review of invasive ventilation care practices may be
       warranted rather than utilization patterns.
     action_low: >-
-      Infectious-agent detection for pneumonia{ref_detection_table} may help
-      show whether this reflects invasive ventilation care or differences
-      in diagnostic practices.
+      Possible reasons are invasive ventilation care, case mix, and chance.
+      The figures on infectious-agent detection for
+      pneumonia{ref_detection_table} may help show whether differences in
+      diagnostic practices contribute.
     metric_label: "INV-associated pneumonia rate"
     paired_label: "INV utilization"
   pairing_dev_ass_niv:
@@ -530,7 +531,8 @@ outlier:
       A focused review of non-invasive ventilation care practices may
       be warranted rather than utilization patterns.
     action_low: >-
-      This may reflect non-invasive ventilation care practices.
+      Possible reasons are non-invasive ventilation care, case mix,
+      diagnostic practices, and chance.
     metric_label: "NIV-associated pneumonia rate"
     paired_label: "NIV utilization"
   # Definition 6: PVC-associated sepsis/BSI ↔ PVC utilization (simple)
@@ -543,7 +545,8 @@ outlier:
       A focused review of peripheral line management practices may
       be warranted.
     action_low: >-
-      This may reflect peripheral line management practices.
+      Possible reasons are peripheral line care, case mix, diagnostic
+      practices, and chance.
     metric_label: "PVC-associated sepsis/BSI rate"
     paired_label: "PVC utilization"
   # Definitions 7–9: VS/INV/NIV-associated pneumonia ↔ utilization (simple)
@@ -557,9 +560,10 @@ outlier:
       prevention measures may be warranted rather than utilization
       patterns.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help show
-      whether this reflects ventilatory care or differences in diagnostic
-      practices.
+      Possible reasons are ventilatory care, case mix, and chance. The
+      figures on infectious-agent detection for
+      pneumonia{ref_detection_table} may help show whether differences in
+      diagnostic practices contribute.
     metric_label: "ventilatory support-associated pneumonia rate"
     paired_label: "ventilatory support utilization"
   # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
@@ -575,9 +579,10 @@ outlier:
       ventilatory support. Pneumonia diagnostic criteria and
       infectious-agent detection{ref_detection_table} may warrant review.
     action_low: >-
-      Infectious-agent detection for pneumonia{ref_detection_table} may
-      help show whether this reflects respiratory care or differences in
-      diagnostic practices.
+      Possible reasons are respiratory care, case mix, and chance. The
+      figures on infectious-agent detection for
+      pneumonia{ref_detection_table} may help show whether differences in
+      diagnostic practices contribute.
     action_low_narrowed: >-
       Pneumonia diagnostic criteria and case ascertainment practices
       may warrant review.
@@ -597,8 +602,8 @@ outlier:
       Feeding protocols, probiotic administration practices, and
       antibiotic stewardship may be relevant considerations.
     action_low: >-
-      This may reflect feeding and protective care practices or case mix
-      differences.
+      Possible reasons are feeding, protective care, case mix, diagnostic
+      practices, and chance.
     metric_label: "necrotizing enterocolitis rate"
     primary_paired_label: "human milk exposure"
     secondary_paired_label: "probiotic exposure"
@@ -610,8 +615,11 @@ outlier:
       device-associated infection rates{ref_dev_ass_table} may help
       identify where the elevation is concentrated.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help show
-      whether differences in diagnostic practices contribute to this.
+      Possible reasons are prevention, case mix, and chance. The component
+      rates (primary sepsis/BSI and pneumonia) may help identify where the
+      low rate comes from, and the figures on infectious-agent
+      detection{ref_detection_table} whether differences in diagnostic
+      practices contribute.
     metric_label: "overall severe infection rate"
   resistance_test_interpretation_routine_high: >-
     High resistance testing rates suggest extensive testing, which may

@@ -250,9 +250,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner Report's comparison texts name possible reasons for a result and judge no result as good
   or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A
-  low rate is no longer laid to "effective" care or prevention: the texts name both only as possible
-  reasons. No text says any more which antibiotics work: where third-generation cephalosporin
-  resistance alone is high, it points to the susceptibility results of each infection.
+  low rate is no longer laid to "effective" care or prevention alone: beside them, the texts name case
+  mix, diagnostic practices, and chance as possible reasons. No text says any more which antibiotics
+  work: where third-generation cephalosporin resistance alone is high, it points to the susceptibility
+  results of each infection.
 - Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
   Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
   data, or credited prevention and referred to a table that is empty for such a department. The

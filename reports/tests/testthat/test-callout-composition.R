@@ -237,12 +237,12 @@ test_that("a rate of zero is not credited to prevention or sent to an empty tabl
         alone(table, row, "zero"),
         alone(table, row, "extreme_below_pooled", at_zero = row))) {
         expect_match(case, sober, fixed = TRUE, info = row)
-        expect_no_match(case, "reflect|DETECTION|chance", info = row)
+        expect_no_match(case, "Possible reasons|DETECTION|chance", info = row)
       }
-      # A low rate above 0 keeps its reasons, which all say what it may reflect.
+      # A low rate above 0 keeps its reasons.
       low <- alone(table, row, "below_q1")
       expect_no_match(low, sober, fixed = TRUE, info = row)
-      expect_match(low, "reflect", fixed = TRUE, info = row)
+      expect_match(low, "Possible reasons are ", fixed = TRUE, info = row)
     }
     # Two catheters share a text only where neither or both are at 0.
     both <- function(...) callout("dev_ass_incidence_density_rate_table", ...)
@@ -449,9 +449,29 @@ test_that("no text calls care or prevention effective", {
   })
 })
 
-test_that("no text seeks to confirm a result", {
-  with_callouts(function()
-    expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE))
+test_that("a low rate is laid to no reason alone", {
+  with_callouts(function() {
+    pairings <- grep("^pairing_", names(sR$outlier), value = TRUE)
+    low <- vapply(sR$outlier[pairings], function(pairing) pairing$action_low, "")
+    expect_length(low, 9L)
+    # The care comes first, and the other reasons that every rate can have
+    # stand beside it, the diagnostic ones with the table that tells of them
+    # where the text names it.
+    expect_match(low, "^Possible reasons are [^.]+, case mix, [^.]*and chance\\.")
+    expect_match(low, "diagnostic practices", fixed = TRUE)
+    expect_setequal(pairings[!grepl("{ref_detection_table}", low, fixed = TRUE)],
+                    paste0("pairing_", c("dev_ass_niv", "dev_ass_pvc", "nec")))
+    expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE)
+    # Three texts that no other test holds.
+    expect_match(low[["pairing_severe_infection"]],
+                 "component rates .* may help identify where the low rate comes from")
+    expect_match(sR$outlier$pairing_bsi$action_low_narrowed,
+                 "may help show whether differences in diagnostic practices contribute.",
+                 fixed = TRUE)
+    expect_match(sR$outlier$agent_staphylococci_cns_low,
+                 "strict blood culture criteria or practices that prevent contamination.",
+                 fixed = TRUE)
+  })
 })
 
 test_that("the text on 3GCR draws no conclusion on carbapenems", {

@@ -77,38 +77,38 @@ advice_words <- list(
   pairing_bsi = c(
     action_elevated = "catheter indication criteria and care bundle adherence",
     action_elevated_narrowed = "concentrated in non-device-associated infections",
-    action_low = "whether this reflects prevention or",
+    action_low = "Possible reasons are prevention,",
     action_low_narrowed = "a low rate of non-device-associated sepsis/BSI"),
   pairing_dev_ass_cvc = c(
     action_elevated = "Central line indication criteria",
     action_elevated_narrowed = "insertion and maintenance practices may be warranted rather than utilization",
-    action_low = "whether this reflects central line care or"),
+    action_low = "Possible reasons are central line care,"),
   pairing_dev_ass_pvc = c(
     action_elevated = "dwell time policies",
     action_elevated_narrowed = "focused review of peripheral line management",
-    action_low = "may reflect peripheral line management"),
+    action_low = "Possible reasons are peripheral line care,"),
   pairing_dev_ass_vs = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "whether this reflects ventilatory care or"),
+    action_low = "Possible reasons are ventilatory care,"),
   pairing_dev_ass_inv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "whether this reflects invasive ventilation care or"),
+    action_low = "Possible reasons are invasive ventilation care,"),
   pairing_dev_ass_niv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "may reflect non-invasive ventilation care"),
+    action_low = "Possible reasons are non-invasive ventilation care,"),
   pairing_hap = c(
     action_elevated = "ventilator care bundles and weaning protocols",
     action_elevated_narrowed = "pneumonia not associated with ventilatory support",
-    action_low = "whether this reflects respiratory care or",
+    action_low = "Possible reasons are respiratory care,",
     action_low_narrowed = "case ascertainment practices"),
   pairing_nec = c(
     action_elevated = "Strengthening lactation support",
     action_elevated_narrowed = "Case mix, feeding advancement protocols",
     action_elevated_secondary = "probiotic administration practices",
-    action_low = "may reflect feeding and protective care"))
+    action_low = "Possible reasons are feeding, protective care,"))
 
 # What stands in place of every advice on a low rate where the rate is 0.
 none_recorded <- "No such infection was recorded."
@@ -170,7 +170,7 @@ for (device in names(devices)) {
       expect_reads(says("high", "low"), paste("despite the low", use),
                    advice(pairing, "action_elevated_narrowed"))
       # The rate is one per device-day, so little use makes a low rate
-      # uncertain; beside much use, the care itself is what it may reflect.
+      # uncertain; beside much use, the text names every possible reason.
       expect_reads(says("low", "low"), paste("consistent with the low", use),
                    paste("Where this means few device-days, a low rate may",
                          "also be due to chance."))
@@ -352,7 +352,7 @@ test_that("the enterocolitis text is true of both partners in every state", {
           "lactation support" = side[[rate]] == "low" ||
             has("lactation support") == lactation,
           "the low rate's advice" =
-            has("feeding and protective care") == (side[[rate]] == "low" && rate != "zero"),
+            has("feeding, protective care") == (side[[rate]] == "low" && rate != "zero"),
           "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", milk, "and", probiotic))
       }
@@ -451,7 +451,7 @@ test_that("a kind of support above its range speaks before the rate of any suppo
               if (high) "consistent with the elevated" else "despite the elevated",
               text, fixed = TRUE),
             "no all-clear over an excess" = !(length(raised) > 0L && grepl(
-              "reflects respiratory care|not associated with", text))),
+              "reasons are respiratory care|not associated with", text))),
             rate, "with", vs, inv, niv))
         }
     expect_identical(wrong, character(0))
@@ -613,11 +613,11 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
             !grepl("Reference quartiles|reference quartiles for the", text) else
               has(reasons[[reason[[1]]]]),
           "no all-clear over an excess" =
-            !("high" %in% stands && has("reflects prevention")),
+            !("high" %in% stands && has("reasons are prevention")),
           "the devices ruled out" = has("concentrated in non-device-associated") ==
             (side[[rate]] == "high" && all(stands %in% "low")),
           "a low rate's advice" = side[[rate]] == "high" || rate == "zero" ||
-            has("reflects prevention") != ("high" %in% stands),
+            has("reasons are prevention") != ("high" %in% stands),
           "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", cvc, "and", pvc))
       }
