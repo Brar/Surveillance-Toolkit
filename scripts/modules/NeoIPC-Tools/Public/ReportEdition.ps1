@@ -346,11 +346,13 @@ function Get-NeoIPCReferenceDatasetEdition {
 Tell whether a path lies in a directory, whatever links lead there.
 
 .DESCRIPTION
-Compares two paths after following every symbolic link and junction on them, so that a folder that
-is reached through a link counts as what it is. Neither path need exist: what does not exist yet is
-taken as it is written. The directory itself counts as lying in it. Two spellings of one root, such
-as a mapped drive and its network path, count as two places; of folders that exist,
-Test-NeoIPCFolderWithin tells it in any spelling.
+Compares two paths, following every symbolic link and junction on them, so that a folder that is
+reached through a link counts as what it is. A path that leads into the directory and out of it again
+through a link there counts as lying in it, too, since whoever copies the directory's content takes
+along what the link leads to. Neither path need exist: what does not exist yet is taken as it is
+written, and so is a folder that may not be asked. The directory itself counts as lying in it. Two
+spellings of one root, such as a mapped drive and its network path, count as two places; of folders
+that exist, Test-NeoIPCFolderWithin tells it in any spelling.
 
 .PARAMETER Path
 The full path asked about.
@@ -377,20 +379,34 @@ function Test-NeoIPCPathWithin {
         [string]$Directory
     )
 
-    $followLinks = {
+    # Every place that a path passes through, each link's own place and then those of its target, and the
+    # place it ends at last.
+    $placesOf = {
         param([string]$FullPath)
-        $root = [System.IO.Path]::GetPathRoot($FullPath)
-        $followed = $root
-        foreach ($segment in $FullPath.Substring($root.Length) -split '[\\/]' | Where-Object { $_ }) {
-            $followed = [System.IO.Path]::Combine($followed, $segment)
-            $target = if ([System.IO.Directory]::Exists($followed)) { [System.IO.Directory]::ResolveLinkTarget($followed, $true) }
-            # The target's own path can lead through a further link.
-            if ($target) { $followed = & $followLinks $target.FullName }
+        $place = [System.IO.Path]::GetPathRoot($FullPath)
+        $place
+        foreach ($segment in $FullPath.Substring($place.Length) -split '[\\/]' | Where-Object { $_ }) {
+            $place = [System.IO.Path]::Combine($place, $segment)
+            $place
+            # One link at a time, for the places in between, and since Windows refuses to follow links to
+            # the last target below a folder that may be entered but not listed, as on many a shared drive.
+            # A folder that lets nobody ask whether it is a link counts as it is written.
+            $target = try {
+                if ([System.IO.Directory]::Exists($place)) { [System.IO.Directory]::ResolveLinkTarget($place, $false) }
+            } catch { $null }
+            if ($target) {
+                $passed = @(& $placesOf $target.FullName)
+                $passed
+                $place = $passed[-1]
+            }
         }
-        $followed
     }
-    $relative = [System.IO.Path]::GetRelativePath((& $followLinks $Directory), (& $followLinks $Path))
-    return -not [System.IO.Path]::IsPathRooted($relative) -and ($relative -split '[\\/]')[0] -ne '..'
+    $directoryPlace = @(& $placesOf $Directory)[-1]
+    foreach ($place in & $placesOf $Path) {
+        $relative = [System.IO.Path]::GetRelativePath($directoryPlace, $place)
+        if (-not [System.IO.Path]::IsPathRooted($relative) -and ($relative -split '[\\/]')[0] -ne '..') { return $true }
+    }
+    return $false
 }
 
 <#
@@ -399,7 +415,8 @@ Tell whether a folder lies in another one, however the two paths are spelled.
 
 .DESCRIPTION
 Writes an empty file with a name of its own into the folder, looks for it in the directory and every
-folder below it, and removes it. So a folder is found also where its path has another root than that
+folder below it, and removes it, or warns that it stays where the folder lets nothing be deleted. A
+folder below the directory that may not be listed is passed over. So a folder is found also where its path has another root than that
 of the directory, as with a mapped drive, a network path, or the \\?\ prefix, which no comparison of
 the paths tells. Both have to exist. The directory itself counts as lying in it. Links below the
 directory are not followed; Test-NeoIPCPathWithin follows those on a path.
@@ -441,6 +458,9 @@ function Test-NeoIPCFolderWithin {
             Select-Object -First 1
         return [bool]$found
     } finally {
-        [System.IO.File]::Delete($probePath)
+        # A store that keeps what is written to it is a good place for an archive.
+        try { [System.IO.File]::Delete($probePath) } catch {
+            Write-Warning "The empty file '$probePath' stays, since its folder lets nothing be deleted."
+        }
     }
 }

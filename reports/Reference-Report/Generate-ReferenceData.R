@@ -321,11 +321,14 @@ if (length(editionSet) > 0L || !is.null(singleEdition)) {
   require_withholding_neoipcr()
 }
 validate_edition_twins(editionTwins, editionSet)
-# Every file is written after the import and all calculations, so a path that
-# cannot take its file ends the run here.
+if (!is.null(backupDataset) && !is.character(backupDataset)) {
+  rlang::abort("--backup-dataset requires a file path.")
+}
+# Every file is written after the import, so a path that cannot take its file
+# ends the run here.
 for (path in c(vapply(editionTwins, `[[`, character(1), "path"),
                vapply(editionSet, `[[`, character(1), "path"),
-               referenceDataFile)) {
+               referenceDataFile, backupDataset)) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
   if (!dir.exists(dirname(path))) {
     rlang::abort(paste0(
@@ -334,6 +337,20 @@ for (path in c(vapply(editionTwins, `[[`, character(1), "path"),
   }
   if (dir.exists(path)) {
     rlang::abort(paste0("The output file '", path, "' is a folder."))
+  }
+  # A file that exists is opened as it is, and its folder otherwise takes an
+  # empty one of another name: a store that keeps what is written to it would
+  # not take the output file a second time.
+  probe <- if (file.exists(path)) path else
+    tempfile(".neoipc-probe-", dirname(path))
+  opened <- suppressWarnings(tryCatch(
+    close(file(probe, open = "ab")),
+    error = function(e) e))
+  if (inherits(opened, "error")) {
+    rlang::abort(paste0("The output file '", path, "' cannot be written."))
+  }
+  if (probe != path && unlink(probe, expand = FALSE) != 0L) {
+    logWarn("The empty file '{probe}' stays: its folder lets nothing be deleted.")
   }
 }
 
@@ -384,12 +401,8 @@ rawData <- neoipcr::import_dhis2(
   dataset_options = datasetOptions
 )
 if (!is.null(backupDataset)) {
-  backupPath <- backupDataset
-  if (is.na(backupPath) || backupPath == "") {
-    rlang::abort("--backup-dataset requires a file path.")
-  }
-  logVerbose("Creating encrypted backup: {backupPath}")
-  backupReferenceDataset(rawData, backupPath)
+  logVerbose("Creating encrypted backup: {backupDataset}")
+  backupReferenceDataset(rawData, backupDataset)
 }
 if (length(editionSet) > 0L) {
   # One import stands behind all editions: the loop names the edition

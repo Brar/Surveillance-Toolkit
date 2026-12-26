@@ -24,7 +24,8 @@
 
     The build writes every dataset under a name that contains NOT-FOR-PUBLICATION and gives it the name of
     its published report only once it has read that at least 5 departments contribute to it. So a dataset
-    that a stopped, failed, or cancelled build leaves behind is marked as well, and the build names it.
+    that a build leaves behind before that is marked as well. Whatever ends a build early, it names at its
+    end the datasets and twins that it leaves.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -207,11 +208,12 @@
     Without it, the build reports itself on the console only. The report carries skippedLocales, listing every
     render the build skipped together with its format and reason, an entry whose format is empty standing for
     every format of its locale, and standing empty when the build skipped nothing, so a reader of the report
-    can tell why fewer files exist than the build was asked to write. Three further fields stand only where
+    can tell why fewer files exist than the build was asked to write. Four further fields stand only where
     they apply: editions, with the dataset, the number of contributing departments, and the DOI of each report
-    of a set, and with notForPublication, the reason, where one is not to be published; unwithheldTwins, with
-    the twins and the audit's command; and notForPublication, the reason for a single report or, where the
-    build renders none from it, for its dataset.
+    of a set, as far as the build got to them, and with notForPublication, the reason, where one is not to be
+    published; unwithheldTwins, with the twins and the audit's command; notForPublication, the reason for a
+    single report or, where the build renders none from it, for its dataset; and leftBehind, the datasets and
+    twins that a build which ended early leaves and that are none of its outputs.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -430,6 +432,12 @@ param(
     [string[]]$DisableElements = @()
 )
 
+# Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
+# ErrorAction or session silences errors, nor does an error of a called function in any session but one
+# that stops at errors: the build would go on with other settings than those asked for, or write the
+# private files where it had just refused to, and end as a success.
+trap { $PSCmdlet.ThrowTerminatingError($_) }
+
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
@@ -544,66 +552,69 @@ $folderPathOf = {
     [System.IO.Path]::GetFullPath($path)
 }
 
+$outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
+
+# Two folders hold what is never published, the twins' and the archive's, and are refused inside
+# the output directory: whoever publishes or uploads its content would take them along.
 $twinDirPath = $null
+if ($UnwithheldTwinDir) {
+    if (-not $EditionSet) {
+        throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
+    }
+    $twinDirPath = & $folderPathOf $UnwithheldTwinDir
+    # The audit separates a dataset's path from its twin's at the first comma.
+    if ($outputDirPath.Contains(',')) {
+        throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
+    }
+}
+
+# The archive of the patients' records holds more than any twin, so it stands no nearer to what is
+# published: in the folder named for it, or else beside the twins.
 $backupDirPath = $null
-# Inside a try, so that a refusal stops the build even where the caller's SilentlyContinue would let a
-# throw pass, and the build would write the private files where it had just refused to.
-try {
-    $outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
-
-    # Two folders hold what is never published, the twins' and the archive's, and are refused inside
-    # the output directory: whoever publishes or uploads its content would take them along.
-    if ($UnwithheldTwinDir) {
-        if (-not $EditionSet) {
-            throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
-        }
-        $twinDirPath = & $folderPathOf $UnwithheldTwinDir
-        # The audit separates a dataset's path from its twin's at the first comma.
-        if ($outputDirPath.Contains(',')) {
-            throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
-        }
+if ($BackupDir -and -not $BackupDataset) {
+    throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
+}
+if ($BackupDataset) {
+    $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
+    if (-not $backupDirPath) {
+        throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
     }
+}
 
-    # The archive of the patients' records holds more than any twin, so it stands no nearer to what is
-    # published: in the folder named for it, or else beside the twins.
-    if ($BackupDir -and -not $BackupDataset) {
-        throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
+$privateDirs = [ordered]@{ '-UnwithheldTwinDir' = $twinDirPath; '-BackupDir' = $backupDirPath }
+$insideMessage = "The folder of {0}, '{1}', lies in the output directory, from which the reports are published. Name one outside it."
+foreach ($privateDir in $privateDirs.GetEnumerator()) {
+    if ($privateDir.Value -and (Test-NeoIPCPathWithin -Path $privateDir.Value -Directory $outputDirPath)) {
+        throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
     }
-    if ($BackupDataset) {
-        $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
-        if (-not $backupDirPath) {
-            throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
+}
+
+if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
+    New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
+}
+# Here and not when their files are written, which is after the import. New-Item takes the path of an
+# existing file without a word.
+foreach ($privateDir in $privateDirs.GetEnumerator()) {
+    if ($privateDir.Value -and -not (Test-Path -LiteralPath $privateDir.Value -PathType Container)) {
+        if (Test-Path -LiteralPath $privateDir.Value) {
+            throw "The path of $($privateDir.Key), '$($privateDir.Value)', is a file. Name a folder."
         }
+        New-Item -ItemType Directory -Path $privateDir.Value -Force -ErrorAction Stop | Out-Null
     }
-
-    $privateDirs = [ordered]@{ '-UnwithheldTwinDir' = $twinDirPath; '-BackupDir' = $backupDirPath }
-    $insideMessage = "The folder of {0}, '{1}', lies in the output directory, from which the reports are published. Name one outside it."
+}
+# Once the folders exist, a file written into each proves that it takes one, and tells what the paths do not
+# where two have different roots, as a mapped drive and its network path do. A preview has made no folder and
+# writes no file.
+if (-not $WhatIfPreference) {
+    if (Test-Path -LiteralPath $outputDirPath) {
+        $null = Test-NeoIPCFolderWithin -Path $outputDirPath -Directory $outputDirPath
+    }
     foreach ($privateDir in $privateDirs.GetEnumerator()) {
-        if ($privateDir.Value -and (Test-NeoIPCPathWithin -Path $privateDir.Value -Directory $outputDirPath)) {
+        if ($privateDir.Value -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
             throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
         }
     }
-
-    if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
-    # Here and not when their files are written, which is after the import. New-Item takes the path of an
-    # existing file without a word.
-    foreach ($privateDir in $privateDirs.GetEnumerator()) {
-        if (-not $privateDir.Value) { continue }
-        if (-not (Test-Path -LiteralPath $privateDir.Value -PathType Container)) {
-            if (Test-Path -LiteralPath $privateDir.Value) {
-                throw "The path of $($privateDir.Key), '$($privateDir.Value)', is a file. Name a folder."
-            }
-            New-Item -ItemType Directory -Path $privateDir.Value -Force -ErrorAction Stop | Out-Null
-        }
-        # Once the folders exist, a file tells what their paths do not where the two have different roots,
-        # as a mapped drive and its network path do. A preview has made no folder and writes no file.
-        if (-not $WhatIfPreference -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
-            throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
-        }
-    }
-} catch { $PSCmdlet.ThrowTerminatingError($_) }
+}
 
 $buildReportFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report-Build.json"
 
@@ -644,7 +655,7 @@ $editionNameSuffixOf = {
 }
 # Every dataset is written under a name that says it is not for publication. It takes the name of its
 # published report only once the build has read in it that enough departments contribute, so that one
-# that a stopped, failed, or cancelled build leaves behind is marked, too.
+# that a build leaves behind before that is marked, too.
 $markedDatasetEnding = "$(& $editionNameSuffixOf 'other').json"
 $markedDatasetPathOf = {
     param([string]$Path)
@@ -1047,11 +1058,12 @@ try {
                 Write-Verbose "Generated output: $($editionDatasetPaths[$editionName])"
             }
         }
-        if ($datasetsGenerated -and $editionTwinPaths.Count -gt 0) {
+        if ($datasetsGenerated -and -not $belowFloor -and $editionTwinPaths.Count -gt 0) {
             # The twins stand in a field of their own, never among the outputs. The audit's
             # findings name withheld figures as the twins do, so its command writes them beside
             # the twins. It reads the reports that are published together, so one below the floor
             # is left out: with it, the audit would take figures for printed that nobody prints.
+            # Where the overall floor cancels the set, there is nothing to audit.
             $quoteForCommand = { param($Text) "'" + ($Text -replace "'", "''") + "'" }
             $auditCommand = @('Rscript', '--vanilla', (& $quoteForCommand (Join-Path $PSScriptRoot 'Audit-WithheldRecoveries.R')))
             foreach ($editionName in $editionDatasetPaths.Keys) {
@@ -1325,6 +1337,14 @@ finally {
     }
     if ($null -ne $twinReport) { $extraFields['unwithheldTwins'] = $twinReport }
     if ($notForPublicationReason -and -not $EditionSet) { $extraFields['notForPublication'] = $notForPublicationReason }
+    # What the build wrote and lists neither among its outputs nor as the twins of a finished set. The data
+    # step removes its files when it fails, but not when it is stopped from outside.
+    $leftTwins = if ($null -eq $twinReport) { @($editionTwinPaths.Values | Where-Object { Test-Path -LiteralPath $_ }) }
+    $leftDatasets = if ($needsJson) {
+        @(@($jsonFilePath) + @($editionDatasetPaths.Values) | Select-Object -Unique |
+            Where-Object { $_ -and $outputFiles -notcontains $_ -and (Test-Path -LiteralPath $_) })
+    }
+    if ($leftTwins -or $leftDatasets) { $extraFields['leftBehind'] = @(@($leftDatasets) + @($leftTwins) | Where-Object { $_ }) }
     $buildReportArgs = @{
         Name                 = 'Reference Report Build'
         StartedAt            = $startedAt
@@ -1342,31 +1362,29 @@ finally {
         Parameters           = $paramSnapshot.source
         ExtraFields          = $extraFields
     }
-    $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
-    if ($null -ne $twinReport) {
-        Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
-        Write-Host 'The audit of the withheld figures:'
-        Write-Host "  $($twinReport.auditCommand)"
-    } else {
-        # The data step removes what it wrote when it fails, but not when it is stopped from outside.
-        $leftTwins = @($editionTwinPaths.Values | Where-Object { Test-Path -LiteralPath $_ })
+    # In a finally of its own, since the report of a failed build ends in an error, which leaves this block in
+    # a session that stops at errors.
+    try {
+        $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
+    } finally {
+        if ($null -ne $twinReport) {
+            Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
+            Write-Host 'The audit of the withheld figures:'
+            Write-Host "  $($twinReport.auditCommand)"
+        }
         if ($leftTwins) {
             Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
         }
-    }
-    if ($needsJson -and -not $buildCompleted) {
-        $leftDatasets = @(@($jsonFilePath) + @($editionDatasetPaths.Values) | Select-Object -Unique |
-            Where-Object { $_ -and $_.EndsWith($markedDatasetEnding, [System.StringComparison]::Ordinal) -and $outputFiles -notcontains $_ -and (Test-Path -LiteralPath $_) })
         if ($leftDatasets) {
-            Write-Warning "This build ended early and left datasets that are not for publication. Delete them once you have looked at them: $($leftDatasets -join ', ')"
+            Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
         }
-    }
-    # Repeated below the list of outputs, which names these files among the others.
-    if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
-    foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
-    # Also of a build that failed after the archive was written.
-    if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
-        Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
+        # Repeated below the list of outputs, which names these files among the others.
+        if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
+        foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
+        # Also of a build that failed after the archive was written.
+        if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
+            Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
+        }
     }
 
     if ($status -ne 'success') {

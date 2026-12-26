@@ -235,13 +235,15 @@ run_generator <- function(spec_args, import_marker = NULL,
   }
   # A non-zero exit makes system2 warn with the command and its status, and
   # that status is exactly what run_generator returns for the caller to
-  # assert on; the warning would only repeat it in every refusal test.
+  # assert on; the warning would only repeat it in every refusal test. A run
+  # that waits for 7-Zip, which an archive's bad path makes it do, ends as a
+  # failure of its test and not of the whole suite.
   out <- suppressWarnings(system2(
     file.path(R.home("bin"), "Rscript"),
     args = c("--no-restore", "--no-save", "--no-init-file",
              "--no-environ", "--no-site-file",
              shQuote(generator_script), shQuote(spec_args)),
-    stdout = TRUE, stderr = TRUE
+    stdout = TRUE, stderr = TRUE, timeout = 60
   ))
   # A non-zero exit always arrives as the status attribute; a success carries
   # no attribute at all, on every platform, so read that as zero.
@@ -460,20 +462,52 @@ test_that("a path that cannot take its file ends the run before the import", {
   free <- file.path(run_dir, "free")
   taken <- file.path(run_dir, "taken")
   dir.create(file.path(taken, "overall.json"), recursive = TRUE)
+  locked <- file.path(run_dir, "locked.json")
+  writeLines("an earlier file", locked)
+  Sys.chmod(locked, "444")
+  single <- c("--file", file.path(free, "a.json"))
   calls <- list(
     "the folder of a dataset" = edition_spec_args("--edition", "overall", blocked),
     "the folder of a twin" = c(
       edition_spec_args("--edition", "overall", free),
       edition_spec_args("--unwithheld-twin", "overall", blocked)),
     "the folder of a single dataset" = c("--file", file.path(blocked, "a.json")),
-    "the path of a dataset" = edition_spec_args("--edition", "overall", taken))
+    "the path of a dataset" = edition_spec_args("--edition", "overall", taken),
+    "the folder of the archive" = c(
+      single, "--backup-dataset", file.path(blocked, "a.7z")),
+    "the path of the archive" = c(
+      single, "--backup-dataset", file.path(taken, "overall.json")),
+    "an archive without a path" = c(single, "--backup-dataset"))
+  # The administrator of a Unix system writes to both.
+  if (file.access(locked, 2L) != 0L) {
+    calls[["a file that is not to be written"]] <- c("--file", locked)
+  }
+  if (.Platform$OS.type == "unix" && file.access(locked, 2L) != 0L) {
+    closed <- file.path(run_dir, "closed")
+    dir.create(closed)
+    Sys.chmod(closed, "555")
+    withr::defer(Sys.chmod(closed, "755"))
+    calls[["a folder that takes no file"]] <-
+      c("--file", file.path(closed, "a.json"))
+  }
   for (call in names(calls)) {
     run <- run_generator(calls[[call]], import_marker = marker)
     expect_false(identical(run$status, 0L), info = call)
-    expect_match(paste(run$output, collapse = "\n"),
-                 "cannot be created|is a folder", info = call)
+    expect_match(
+      paste(run$output, collapse = "\n"),
+      "cannot be created|is a folder|cannot be written|requires a file path",
+      info = call)
     expect_false(file.exists(marker), info = call)
   }
+  expect_length(
+    list.files(run_dir, "probe", recursive = TRUE, all.files = TRUE), 0L)
+})
+
+test_that("a file that stands at an output path already is written anew", {
+  path <- withr::local_tempfile(lines = "an earlier file")
+  run <- run_generator(c("--file", path))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_true(is.list(read_serialized_dataset(path)))
 })
 
 test_that("every dataset ends its lines alike on every platform", {

@@ -384,6 +384,32 @@ Describe 'Test-NeoIPCPathWithin' {
         Test-NeoIPCPathWithin -Path (Join-Path $Outer 'inner/twins') -Directory $LinkToLink | Should -BeTrue
     }
 
+    It 'finds a folder that a link in the directory leads to, by that link and by a link to it, and not by its own path' {
+        $linkType = $IsWindows ? 'Junction' : 'SymbolicLink'
+        $elsewhere = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'elsewhere')).FullName
+        $leadsOut = Join-Path $Outer 'leads-out'
+        New-Item -ItemType $linkType -Path $leadsOut -Target $elsewhere | Out-Null
+        $leadsThere = Join-Path $TestDrive 'leads-there'
+        New-Item -ItemType $linkType -Path $leadsThere -Target $leadsOut | Out-Null
+        foreach ($path in $leadsOut, (Join-Path $leadsOut 'twins'), $leadsThere, (Join-Path $leadsThere 'twins')) {
+            Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeTrue -Because $path
+        }
+        Test-NeoIPCPathWithin -Path $elsewhere -Directory $Outer | Should -BeFalse
+    }
+
+    It 'takes a folder as it is written where its rights keep it from being asked' -Skip:(-not $IsWindows) {
+        $closed = Join-Path $TestDrive 'closed-link'
+        New-Item -ItemType Junction -Path $closed -Target (Join-Path $Outer 'inner') | Out-Null
+        $user = "*$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+        try {
+            icacls $closed /deny "${user}:(R)" /L | Out-Null
+            Test-NeoIPCPathWithin -Path (Join-Path $closed 'twins') -Directory $Outer | Should -BeFalse
+            Test-NeoIPCPathWithin -Path (Join-Path $closed 'twins') -Directory $closed | Should -BeTrue
+        } finally {
+            icacls $closed /remove:d $user /L | Out-Null
+        }
+    }
+
     It 'takes neither the parent, a folder whose name begins alike, nor one named with dots for a part of it' {
         foreach ($path in (Split-Path -Parent $Outer), "$Outer-audit", (Join-Path $TestDrive '..outer')) {
             Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeFalse -Because $path

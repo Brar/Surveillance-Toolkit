@@ -637,8 +637,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   reports, in the directory from which they are published.
 - `Build-ReferenceReport.ps1` writes each dataset under a name that contains `NOT-FOR-PUBLICATION`, and gives
   it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
-  a failed or cancelled build leaves behind had the name of a published one. The build names such files at its
-  end.
+  a failed or cancelled build leaves behind had the name of a published one. The build names the files that it
+  leaves behind at its end, and in the field `leftBehind` of the report that `-JsonReport` writes.
+- `Build-ReferenceReport.ps1` stops at each of its refusals, also for a caller who runs it with
+  `-ErrorAction SilentlyContinue` or in a session that silences errors. It went on there, and built the reports
+  with other settings than those asked for, such as without the preset whose name was mistyped.
 - `Build-ReferenceReport.ps1` takes a tilde at the start of `-OutputDir` for the home folder, and a path on a
   drive of PowerShell's own for the folder it stands for. It made a folder named `~` in the caller's location.
   From a location that is no folder, such as the registry, a relative path is refused.
