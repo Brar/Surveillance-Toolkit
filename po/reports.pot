@@ -3844,7 +3844,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_staphylococci_cns_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low coagulase-negative staphylococci detection rates may reflect strict blood culture criteria or effective contamination prevention practices. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
+msgid "Low coagulase-negative staphylococci detection rates may reflect strict blood culture criteria or practices that prevent contamination. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cops_high
@@ -4174,13 +4174,13 @@ msgstr ""
 #. type: Hash Value: outlier pairing_bsi action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective prevention rather than differences in diagnostic practices."
+msgid "Possible reasons are prevention, case mix, and chance. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi action_low_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. Infectious-agent detection rates{ref_detection_table} may help confirm adequate diagnostic workup."
+msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi metric_label
@@ -4210,7 +4210,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_cvc action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective central line care rather than differences in diagnostic practices."
+msgid "Possible reasons are central line care, case mix, and chance. The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
@@ -4240,7 +4240,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_inv action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective invasive ventilation care rather than differences in diagnostic practices."
+msgid "Possible reasons are invasive ventilation care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
@@ -4270,7 +4270,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_niv action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective non-invasive ventilation care practices."
+msgid "Possible reasons are non-invasive ventilation care, case mix, diagnostic practices, and chance."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
@@ -4300,7 +4300,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_pvc action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective peripheral line management practices."
+msgid "Possible reasons are peripheral line care, case mix, diagnostic practices, and chance."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
@@ -4330,7 +4330,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_vs action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective ventilatory care rather than differences in diagnostic practices."
+msgid "Possible reasons are ventilatory care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label
@@ -4360,7 +4360,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_hap action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective respiratory care rather than differences in diagnostic practices."
+msgid "Possible reasons are respiratory care, case mix, and chance. The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_hap action_low_narrowed
@@ -4396,7 +4396,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_nec action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective feeding and protective care practices or case mix differences."
+msgid "Possible reasons are feeding, protective care, case mix, diagnostic practices, and chance."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec metric_label
@@ -4426,7 +4426,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_severe_infection action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Diagnostic completeness{ref_detection_table} may help confirm this is supported by thorough microbiological workup."
+msgid "Possible reasons are prevention, case mix, and chance. The component rates (primary sepsis/BSI and pneumonia) may help identify where the low rate comes from, and the figures on infectious-agent detection{ref_detection_table} whether differences in diagnostic practices contribute."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_severe_infection metric_label
