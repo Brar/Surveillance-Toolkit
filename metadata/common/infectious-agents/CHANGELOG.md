@@ -11,11 +11,30 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- `LICENSE.md`: the factual extracts, which fall outside the directory's CC BY-NC-ND 4.0 terms, take in the
+  definitions of the reporting groups: each group's name, `Definition`, place in the tree, and ECDC category, the
+  groups' members, the assignments of the attributes, and the `Evidence` of each, but no `Reason`. The Core Protocol
+  prints them after its list of infectious agents.
+
 ### Fixed
 
+- `NeoIPC-Pathogen-Synonyms.es.csv` no longer gives 48 synonyms, most of them of viruses, their German names as the
+  Spanish ones: they await a Spanish translation, and the Core Protocol's Spanish list prints them in English until
+  then.
 - `README.md` names MycoBank's web services at the address the list's reconciliation reads, written as code since it
   needs a login and has no page of its own, in place of an address that answers 503, and links ICTV's taxonomy page at
   the address its former link redirected to.
+- `Output-Footer.adoc` credits LPSN and ICTV under the licences each states on its own page — LPSN CC BY-SA 4.0, ICTV
+  CC BY 4.0 — and the footer's three licence lines spell the noun "licence".
+
+### Deprecated
+
+- `NeoIPC-Pathogen-Concepts.csv` and `NeoIPC-Pathogen-Synonyms.csv` are frozen: kept byte for byte for the one
+  reader outside this repository that still downloads them, a legacy reporting service (neoipcr reads the pinned
+  infectious-agents release instead), and to be removed once it stops and the Core Protocol's list of infectious
+  agents is built from the ontology.
 
 ## [0.2.0-alpha] - 2026-11-09
 

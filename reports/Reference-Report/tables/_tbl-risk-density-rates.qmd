@@ -16,7 +16,9 @@ include_localised("_methods-risk-density.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-risk-density-rates
+#| eval: !expr 'params$includeRiskDensityRateTable'
 #| tbl-cap: !expr 'sR$`tbl-risk-density-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -33,11 +35,11 @@ tbl <- tbl_data |>
   dplyr::mutate(
     factor = dplyr::recode_values(
       as.character(.data$factor),
-      "cvc" ~ sR$cvc,
-      "pvc" ~ sR$pvc,
+      "cvc" ~ sR$cvc_sc,
+      "pvc" ~ sR$pvc_sc,
       "vs" ~ sR$`tbl-risk-density-rates`$any,
-      "inv" ~ sR$inv,
-      "niv" ~ sR$niv,
+      "inv" ~ sR$inv_sc,
+      "niv" ~ sR$niv_sc,
       "human_milk" ~ sR$human_milk_sc,
       "probiotic" ~ sR$probiotics_sc,
       "kangaroo_care" ~ sR$kangaroo_care_sc,
@@ -78,12 +80,14 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci),
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(
+        tbl_data, share = tbl_data$factor %in% risk_density_access_share)),
     q1_ci_text = interval_display(
       tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
       stored_flag(tbl_data, "q1_ci_lower_open"),
@@ -104,6 +108,7 @@ gt_tbl <- tbl |>
   gt(rowname_col = "factor") |>
   sub_missing() |>
   gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
@@ -175,15 +180,15 @@ gt_tbl <- gt_tbl |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$vascular_catheter,
     rows = tidyselect::any_of(c(
-      sR$cvc,
-      sR$pvc)),
+      sR$cvc_sc,
+      sR$pvc_sc)),
     id = "grp_vc") |>
   tab_row_group(
     label = sR$`tbl-risk-density-rates`$ventilatory_support,
     rows = tidyselect::any_of(c(
       sR$`tbl-risk-density-rates`$any,
-      sR$inv,
-      sR$niv)),
+      sR$inv_sc,
+      sR$niv_sc)),
     id = "grp_vs") |>
   tab_row_group(
     label = sR$other,
@@ -248,18 +253,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-   footnote = md(
-     paste0(
-       "$$\\text{",
-       sR$`tbl-risk-density-rates`$exposure_density_rate,
-       "} = \\frac{\\text{",
-       sR$`tbl-risk-density-rates`$days_with_risk_factor,
-       "}}{\\text{",
-       sR$patient_days,
-       "}} \\times ",
-       format(100L),
-       "$$"
-       )),
+   footnote = rate_formula(
+     name = sR$`tbl-risk-density-rates`$exposure_density_rate,
+     numerator = sR$`tbl-risk-density-rates`$days_with_risk_factor,
+     denominator = sR$patient_days,
+     factor = format_integer(100)),
    locations = cells_column_spanners(spanners = "exposure_density_rate"),
    placement = "right"
   ) |>
@@ -331,17 +329,18 @@ gt_tbl <- gt_tbl |>
 # stand where the raw counts fall below the threshold, as they always did
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
 # reports/common/interval-flags.R).
-# The rule never reaches the Access share row, on the flag path or the stored
-# one: that row's own count is the share's numerator, and its denominator —
-# all days of therapy — stands on no row of this table, so testing the
+# The stored flag of the Access share row stands for the share's denominator,
+# all days of therapy, so its note takes the share form. The raw count of a
+# table without flags never decides on that row: it is the share's numerator,
+# and the denominator stands on no row of this table, so testing the
 # numerator would flag the wrong figure.
 use_flags <- "sparse_data" %in% names(tbl_data)
 with_figure <- !is.na(tbl_data$pooled)
-not_share <- !(tbl_data$factor %in% risk_density_access_share)
+access_share_row <- tbl_data$factor %in% risk_density_access_share
 sparse_rows <- if (use_flags) {
-  stored_flag(tbl_data, "sparse_data") & with_figure & not_share
+  stored_flag(tbl_data, "sparse_data") & with_figure
 } else {
-  with_figure & tbl_data$n < sparse_threshold & not_share
+  with_figure & tbl_data$n < sparse_threshold & !access_share_row
 }
 no_interval_rows <- if (use_flags && "no_interval" %in% names(tbl_data)) {
   stored_flag(tbl_data, "no_interval") & with_figure
@@ -353,56 +352,46 @@ df_low_rows <- if (use_flags && "df_low" %in% names(tbl_data)) {
 } else {
   rep(FALSE, nrow(tbl_data))
 }
-if (include_pooled_ci) {
-  if (any(sparse_rows & !no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$sparse_data_footnote, threshold = sparse_threshold),
-        locations = cells_body(
-          columns = sR$table_headers$count,
-          rows = sparse_rows & !no_interval_rows),
-        placement = "right")
-  }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
-  if (any(df_low_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = df_low_rows),
-        placement = "right")
-  }
-} else {
-  if (any(sparse_rows & !no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(
-          sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
-        locations = cells_body(
-          columns = sR$table_headers$count,
-          rows = sparse_rows & !no_interval_rows),
-        placement = "right")
-  }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
+sparse_rows <- sparse_rows & !no_interval_rows
+if (any(sparse_rows & !access_share_row)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = interpolate_translation(
+        if (include_pooled_ci) sR$sparse_data_footnote
+        else sR$sparse_data_footnote_no_ci,
+        threshold = sparse_threshold),
+      locations = cells_body(
+        columns = sR$table_headers$count,
+        rows = sparse_rows & !access_share_row),
+      placement = "right")
 }
+if (any(sparse_rows & access_share_row)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = interpolate_translation(
+        if (include_pooled_ci) sR$sparse_data_share_footnote
+        else sR$sparse_data_share_footnote_no_ci,
+        units = sR$`tbl-risk-density-rates`$access_share_sparse_units,
+        threshold = sparse_threshold),
+      locations = cells_body(
+        columns = sR$table_headers$count,
+        rows = sparse_rows & access_share_row),
+      placement = "right")
+}
+if (include_pooled_ci && any(df_low_rows)) {
+  gt_tbl <- gt_tbl |>
+    gt::tab_footnote(
+      footnote = sR$df_low_footnote,
+      locations = cells_body(
+        columns = sR$table_headers$pooled,
+        rows = df_low_rows),
+      placement = "right")
+}
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -414,20 +403,24 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot: the exposure rows divide by patient-days and the
 # Access share by days of therapy, so its statement gives one clause per
 # rule, naming the rows as the stub prints them where they differ in the
-# departments that enter their quartiles.
+# departments that enter their quartiles. The row of any ventilatory support
+# is "Any" beneath its heading, which the statement does not have.
 us_rows <- as.character(tbl_data$factor)
 us_days <- us_rows != "access_share"
+us_labels <- as.character(tbl$factor)
+us_labels[us_rows == "vs"] <- sR$`tbl-risk-density-rates`$vs
 contrib <- contributors_note(
   reference_data, "usage_density_rate_table", sR,
   measures = list(
     list(rule = "days", units = sR$contributors$unitsPatientDays,
-         labels = tbl$factor[us_days],
+         labels = us_labels[us_days],
          counts = tbl_data$quartile_departments[us_days]),
     list(measure = sR$contributors$measureAccessShare,
          rule = "days", units = sR$contributors$unitsDaysOfTherapy,
@@ -436,5 +429,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(factor = as.character(tbl_data$factor))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "usage_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "usage_density_rate_table", sR, row_keys)
 ```

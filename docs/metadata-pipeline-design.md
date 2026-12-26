@@ -29,7 +29,7 @@ Format follows data shape (most-suitable format per object, not CSV-for-everythi
   ontology).
 - **Named `sharing` profiles** (`metadata/common/sharing.yaml`): only a handful of distinct
   sharing shapes recur, so each is named once and a CSV's `sharing` cell carries just the
-  profile key (`PUBLIC_RW`, …), not a JSON blob repeated on hundreds of rows. Grants are
+  profile key (`PUBLIC_READ`, …), not a JSON blob repeated on hundreds of rows. Grants are
   keyed by user-group **code** (else unique name) for human-editability; the converter
   resolves the handle to a UID and fails loud on an unknown code or shape.
 - **Per-expression text files** (one DHIS2 expression per file) for the expression-heavy
@@ -49,9 +49,8 @@ the workspace `docs/dhis2-code-on-first-class-types.md`), the placeholder valida
 and most DHIS2 built-ins have none. Under `idScheme=CODE` a code-less object is skipped and
 re-created with a fresh UID, so `idScheme=CODE` is unsafe regardless of how many objects carry
 codes — UID stays the portable identity at import time, and the code is the portable identity for
-*matching* (translations, reconcile). Program rules and variables now **do** carry codes (they
-moved onto the shared identifiable base), which is what makes the code their stable msgctxt key,
-but that does not change the import scheme.
+*matching* (translations, reconcile). Program rules and variables **do** carry codes, on the
+shared identifiable base, but that does not change the import scheme.
 
 A fresh UID is minted (deterministically, `f(natural key)`) **only** for an object that has no
 production UID yet: a generated one other than an infectious-agent option, and a genuinely new
@@ -74,7 +73,9 @@ the rest, or draw a random UID for a country added later; users mint `f(username
 
 ## 3. Two Variants From One Directory — `production` (Default) and `play`
 
-`New-NeoIPCMetadataPackage` emits two variants from the directory **alone**:
+`New-NeoIPCMetadataPackage` emits two variants from the directory **without an export**, each with the
+translations of the languages that `metadata/package-languages.yml` lists, from their catalogues under
+`po/`:
 
 - **`production`** (the no-flag default) — config + groups/roles + the generated families,
   with **no org-unit instances and no users** (the install base). An optional `-OverlayPath`
@@ -159,8 +160,8 @@ key model, priorities, and the "source = the assembled package, not the director
 the README's *Metadata translations* section; the one durable principle worth restating here:
 a translation unit is matched by its **context (`msgctxt`)**, so that context must be a
 **stable semantic identity** — code-based where a code exists, a DE-code-scheme key for the
-generated code-less families, UID only as the last-resort fallback. A volatile context
-(e.g. keying a generated rule on its minted UID) orphans the translation in Weblate the moment
+code-less actions of generated rules, UID only as the last-resort fallback. A volatile context
+(e.g. keying such an action on its minted UID) orphans the translation in Weblate the moment
 the generator is tweaked.
 
 ## 8. Diffability Is a Design Goal, Not a Nicety

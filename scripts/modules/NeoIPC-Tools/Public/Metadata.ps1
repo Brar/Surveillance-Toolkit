@@ -146,8 +146,12 @@ function Read-NeoIPCMetadataDirectoryPackage {
     # retired-name row reaches the instance: an active one keeps the retirement from happening at all, a wrongly-
     # cased or action-carrying one ships metadata DHIS2 cannot use. Refuse before any consumer — the package
     # build, the round-trip gate, the refresh — reads the directory.
+    # Ignore-case: this guard matches rule NAMES, and inside one program the instance rejects a second rule
+    # whose name equals another's ignoring case, under a UID that also differs ignoring case (E4057,
+    # ProgramRuleObjectBundleHook.java:59-63), so the retired rule reaches it under any spelling — one the
+    # instance would take as that rule on import.
     $retiredRuleNames = [System.Collections.Generic.HashSet[string]]::new(
-        [string[]]@($script:NeoIPCMetadataRetiredRuleNames | ForEach-Object { ConvertTo-NeoIPCSubstanceUnpaddedName $_ }), [System.StringComparer]::Ordinal)
+        [string[]]@($script:NeoIPCMetadataRetiredRuleNames | ForEach-Object { ConvertTo-NeoIPCSubstanceUnpaddedName $_ }), [System.StringComparer]::OrdinalIgnoreCase)
     $retiredRows = @(@($package['programRules']) | Where-Object {
         $_ -is [System.Collections.IDictionary] -and [string]$_['name'] -and
         $retiredRuleNames.Contains((ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$_['name'])))
@@ -308,7 +312,9 @@ function Test-NeoIPCMetadataExpression {
           - MixedBooleanPrecedence (Warning): a parenthesized group mixes && and || directly; && binds
             tighter than ||, so the grouping may not be what was intended.
           - NegativeSentinelComparison (Warning): an == / != comparison against -1 — for a yes/no or
-            categorical data item this is almost always a typo.
+            categorical data item this is almost always a typo. A comparison of an item whose option set
+            holds the code -1 (a "not tested" option, say), referred to by its program-rule variable or its
+            data element, is none.
           - LegacyD2FunctionArgForm (Info): a name-argument d2-function (d2:hasValue/count/countIfValue/
             countIfZeroPos/lastEventDate) uses the #/A/C/V{...} reference form instead of the canonical
             quoted name; Update-NeoIPCMetadata -Canonicalize rewrites it.
@@ -338,6 +344,33 @@ function Test-NeoIPCMetadataExpression {
         throw 'Package must be a dictionary/hashtable (parse the export with ConvertFrom-Json -AsHashtable).'
     }
 
+    # The items whose option set holds the code -1, by data-element or attribute UID and by the name of each
+    # program-rule variable that reads one: comparing them against -1 tests a real option.
+    $ordinal = [System.StringComparer]::Ordinal
+    $codeById = [System.Collections.Hashtable]::new($ordinal)
+    foreach ($opt in @($pkg['options'])) { if ($opt -is [System.Collections.IDictionary]) { $codeById[[string]$opt['id']] = [string]$opt['code'] } }
+    $setsWithNegativeOne = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($set in @($pkg['optionSets'])) {
+        if ($set -is [System.Collections.IDictionary] -and @($set['options'] | ForEach-Object { if ($_ -is [System.Collections.IDictionary]) { $codeById[[string]$_['id']] } }) -ccontains '-1') {
+            [void]$setsWithNegativeOne.Add([string]$set['id'])
+        }
+    }
+    $negativeOneItem = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($itemType in 'dataElements', 'trackedEntityAttributes') {
+        foreach ($item in @($pkg[$itemType])) {
+            if ($item -is [System.Collections.IDictionary] -and $item['optionSet'] -is [System.Collections.IDictionary] -and $setsWithNegativeOne.Contains([string]$item['optionSet']['id'])) {
+                [void]$negativeOneItem.Add([string]$item['id'])
+            }
+        }
+    }
+    $negativeOneVariable = [System.Collections.Generic.HashSet[string]]::new($ordinal)
+    foreach ($v in @($pkg['programRuleVariables'])) {
+        if ($v -isnot [System.Collections.IDictionary]) { continue }
+        foreach ($ref in 'dataElement', 'trackedEntityAttribute') {
+            if ($v[$ref] -is [System.Collections.IDictionary] -and $negativeOneItem.Contains([string]$v[$ref]['id'])) { [void]$negativeOneVariable.Add([string]$v['name']) }
+        }
+    }
+
     $rank = @{ Info = 0; Warning = 1; Error = 2 }
     $min = $rank[$MinimumSeverity]
     $findings = [System.Collections.Generic.List[object]]::new()
@@ -347,7 +380,7 @@ function Test-NeoIPCMetadataExpression {
             $oid = [string]$o['id']
             $oname = [string]$o['name']
             foreach ($slot in (Get-NeoIPCMetadataExpressionSlot -Object $o -Type $type)) {
-                foreach ($f in (Get-NeoIPCMetadataExpressionFinding -Expression $slot.Value -ObjectType $type -ObjectId $oid -ObjectName $oname -Field $slot.Path)) {
+                foreach ($f in (Get-NeoIPCMetadataExpressionFinding -Expression $slot.Value -ObjectType $type -ObjectId $oid -ObjectName $oname -Field $slot.Path -NegativeOneVariable $negativeOneVariable -NegativeOneItem $negativeOneItem)) {
                     if ($rank[$f.Severity] -ge $min) { $findings.Add($f) }
                 }
             }
@@ -515,8 +548,8 @@ function New-NeoIPCMetadataPackage {
     .SYNOPSIS
         Assemble an importable DHIS2 metadata package from the canonical metadata directory — export-free.
     .DESCRIPTION
-        The production / play package build, sourced from the `metadata/` directory ALONE (no seed export; push
-        with idScheme=UID):
+        The production / play package build, sourced from the `metadata/` directory and, for its translations, the
+        gettext catalogues of `po/` (no seed export; push with idScheme=UID):
           1. Reads the config + the materialized matrix families (per-slot DEs / PRVs / rules / actions) from
              `common/` (Read-NeoIPCMetadataDirectoryPackage), and drops the excluded authored types (the org-unit
              scaffold, users) — those are read separately from the overlay.
@@ -528,10 +561,22 @@ function New-NeoIPCMetadataPackage {
              the variant (play, or a production OverlayPath) — preserving the committed UIDs, and stitches them
              in group-side, collision-checking every authored UID (Join-NeoIPCMetadataPackage). production with
              no overlay carries none (the WHO install-base convention: config + groups/roles, no org units/users).
-        By default the assembled package is emitted as JSON (returned, or written to OutputPath). Its translations are
-        those of the generated option domains, read from their gettext catalogues; the directory's own objects carry
-        none (Import-NeoIPCMetadataTranslation adds them). No DHIS2 API calls, and no dependency on the seed
-        metadata.json.
+          4. Adds the translations of the package's languages, those that package-languages.yml in MetadataDirectory
+             lists or -Language names, from their gettext catalogues in PoDirectory: metadata.<language>.po for the
+             directory's own objects, antibiotics.<language>.po and infectious_agents.<language>.po for the option
+             domains. They are written under the DHIS2 locale the list gives the language. A language that is not
+             listed stays out, whatever its catalogues hold. Two kinds of name have no catalogue and stay English:
+             those of the two generated option sets, which only administrators see, and those of the overlay's org
+             units.
+          5. Checks these translations, and warns of what it finds; with -RequireCompleteTranslation it stops instead:
+             a. a text without a finished translation, one that is absent, empty, in need of editing, or made for
+                another English text, which stays English; the finding counts these texts and names the first of each
+                catalogue;
+             b. two options of one option set that show the same name in a language, of which Tracker Capture would
+                store one for the other.
+             A listed language of which a catalogue is missing always stops the build.
+        By default the assembled package is emitted as JSON (returned, or written to OutputPath). No DHIS2 API calls,
+        and no dependency on the seed metadata.json.
     .PARAMETER MetadataDirectory
         The canonical metadata directory root (contains common/ and play/). Config + matrix families are read from
         common/; the org-unit / user overlay from common/ + (play/ under -Play, or the production -OverlayPath).
@@ -547,6 +592,15 @@ function New-NeoIPCMetadataPackage {
     .PARAMETER SkipGeneration
         Skip the option-domain generation step, emitting config + the materialized matrix families exactly as the
         directory carries them — for tests / partial directories. The canonical build leaves this off.
+    .PARAMETER Language
+        The languages whose translations the package carries, in place of those that package-languages.yml lists: a
+        table of each language, spelled as its catalogues spell it, and the DHIS2 locale to write its translations
+        under, such as @{ de = 'de'; uk = 'uk_UA' }. An empty table gives an English package.
+    .PARAMETER PoDirectory
+        The directory of the languages' gettext catalogues. Defaults to the repository's po/ directory.
+    .PARAMETER RequireCompleteTranslation
+        Stop, instead of warning, when a language of the package is not finished or gives two options of one option set
+        the same name. A release is built with it.
     .PARAMETER OutputPath
         Optional file to write the package JSON to (UTF-8, no BOM); if omitted the JSON string is returned
         (unless -PassThru).
@@ -573,6 +627,9 @@ function New-NeoIPCMetadataPackage {
         [Parameter(Mandatory, ParameterSetName = 'Play')][switch]$Play,
         [string]$Password = 'NeoIPC-Play1',
         [switch]$SkipGeneration,
+        [ValidateNotNull()][System.Collections.IDictionary]$Language,
+        [string]$PoDirectory = (Join-Path $PSScriptRoot '..' '..' '..' '..' 'po'),
+        [switch]$RequireCompleteTranslation,
         [System.Collections.IDictionary]$Manifest,
         [string]$OutputPath,
         [switch]$Compress,
@@ -581,6 +638,9 @@ function New-NeoIPCMetadataPackage {
     if (-not (Test-Path -LiteralPath $MetadataDirectory)) { throw "Metadata directory not found: '$MetadataDirectory'." }
     $commonDir = Join-Path $MetadataDirectory 'common'
     if (-not (Test-Path -LiteralPath $commonDir)) { throw "Common metadata directory not found: '$commonDir'." }
+    $languages = if ($PSBoundParameters.ContainsKey('Language')) { ConvertTo-NeoIPCMetadataPackageLanguage -Language $Language -Source '-Language' }
+    else { Read-NeoIPCMetadataPackageLanguage -MetadataDirectory $MetadataDirectory }
+    if ($languages.Count -gt 0) { Assert-NeoIPCMetadataPackageCatalogue -Language @($languages.Keys) -PoDirectory $PoDirectory }
     # The org-unit / user overlay: -Play -> the committed synthetic test hierarchy under play/; production with
     # -OverlayPath -> an out-of-band real-data overlay; production with no overlay -> none (the install base is
     # config + groups/roles + generated families, no org-unit instances and no users — the WHO package convention).
@@ -596,22 +656,49 @@ function New-NeoIPCMetadataPackage {
     $config = Read-NeoIPCMetadataDirectoryPackage -Path $commonDir
     foreach ($t in $script:NeoIPCMetadataExcludedTypes) { if ($config.Contains($t)) { $config.Remove($t) } }
 
-    # userRole NAME -> real UID, from the directory config (for the authored user role assignments).
-    $roleUid = @{}
+    # userRole CODE -> real UID, from the directory config (for the authored user role assignments), plus DHIS2's own
+    # first-start Superuser role, which the package does not define and which an authored user names by its code.
+    # Codes and UIDs are case-exact in DHIS2, so the map and the comparisons distinguish case. Two directory roles
+    # under one code are refused when their ids differ or either is blank, since an assignment naming the code could
+    # mean either; two under one name are refused the same way, since the instance's unique constraint on the role
+    # name, case-sensitive on PostgreSQL (UserRole.hbm.xml:18), would refuse the second only on import, mid-deployment.
+    $roleUid = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+    $roleUid['Superuser'] = $script:NeoIPCDhis2SuperuserRoleUid
+    $roleIdByName = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($r in @($config['userRoles'])) {
-        if ($r -is [System.Collections.IDictionary] -and $r['name']) { $roleUid[[string]$r['name']] = [string]$r['id'] }
+        if ($r -isnot [System.Collections.IDictionary]) { continue }
+        if ([string]$r['id'] -ceq $script:NeoIPCDhis2SuperuserRoleUid -or [string]$r['code'] -ceq 'Superuser') {
+            throw "The directory defines DHIS2's first-start Superuser role ('$($r['id'])'); the package leaves that role to DHIS2."
+        }
+        $rId = [string]$r['id']
+        if ($r['name']) {
+            $rName = [string]$r['name']
+            if ($roleIdByName.ContainsKey($rName) -and (([string]$roleIdByName[$rName] -cne $rId) -or -not $rId)) {
+                throw "Two user roles in the metadata directory are named '$rName' and '$rName' (roles '$($roleIdByName[$rName])' and '$rId'); DHIS2 refuses a second role of one name."
+            }
+            $roleIdByName[$rName] = $rId
+        }
+        if ($r['code']) {
+            $rCode = [string]$r['code']
+            if ($roleUid.ContainsKey($rCode) -and (([string]$roleUid[$rCode] -cne $rId) -or -not $rId)) {
+                throw "Two user roles in the metadata directory carry the code '$rCode' (roles '$($roleUid[$rCode])' and '$rId'); the role assignment cannot tell them apart."
+            }
+            $roleUid[$rCode] = $rId
+        }
     }
 
     # Splice in the still-generated OPTION-DOMAIN (pathogen options from the YAML + UID sidecar; antibiotic option
     # set / options / groups / group-sets from the curation CSVs) — export-free. The matrix families are already
     # materialized in the directory config. -SkipGeneration emits config + matrix only (tests / partial directories).
-    if (-not $SkipGeneration) { $config = Add-NeoIPCGeneratedOptionMetadata -Config $config }
+    if (-not $SkipGeneration) { $config = Add-NeoIPCGeneratedOptionMetadata -Config $config -PoDirectory $PoDirectory -Language $languages }
 
     # Authored org units / users + memberships from the selected overlay (common scaffold + variant). With no
     # overlay (the production install base) there are none.
     if ($variantDir) {
         $orgUnits = Read-NeoIPCAuthoredOrgUnit -Path @((Join-Path $commonDir 'organisationUnits.csv'), (Join-Path $variantDir 'organisationUnits.csv'))
-        $ouUid = @{}
+        # Ordinal: keyed by org-unit CODE, case-exact in object identity (typedEquals,
+        # BaseIdentifiableObject.java:547-548).
+        $ouUid = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
         foreach ($o in $orgUnits) { $ouUid[[string]$o['code']] = [string]$o['id'] }
         $userArgs = @{
             UserPath              = (Join-Path $variantDir 'users.csv')
@@ -625,13 +712,47 @@ function New-NeoIPCMetadataPackage {
         $ougPaths = @(@((Join-Path $commonDir 'organisationUnitGroupMemberships.csv'), (Join-Path $variantDir 'organisationUnitGroupMemberships.csv')) | Where-Object { Test-Path -LiteralPath $_ })
         $ougMembership = ConvertFrom-NeoIPCAuthoredOrgUnitGroupMembership -OrgUnit $orgUnits -MembershipPath $ougPaths
         $ugPath = Join-Path $variantDir 'userGroupMemberships.csv'
-        $ugMembership = if (Test-Path -LiteralPath $ugPath) { ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ugPath -User $users } else { [ordered]@{} }
+        # Ordinal empty fallbacks matching the compilers' maps: every membership map entering the assembly
+        # is keyed case-exactly, whether populated or empty.
+        $ugMembership = if (Test-Path -LiteralPath $ugPath) { ConvertFrom-NeoIPCAuthoredUserGroupMembership -MembershipPath $ugPath -User $users } else { [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal) }
     }
     else {
-        $orgUnits = @(); $users = @(); $ougMembership = [ordered]@{}; $ugMembership = [ordered]@{}
+        $orgUnits = @(); $users = @(); $ougMembership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal); $ugMembership = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     }
 
     $package = Join-NeoIPCMetadataPackage -Config $config -OrgUnit $orgUnits -User $users -OrgUnitGroupMembership $ougMembership -UserGroupMembership $ugMembership
+
+    if ($languages.Count -gt 0) {
+        # The option domains took their translations when they were generated; the directory's own objects take theirs
+        # here. What is unfinished is judged on the texts the package shows, not on the catalogues' templates, so that a
+        # text the templates have not taken in yet counts too.
+        [object[]]$units = @(Get-NeoIPCMetadataTranslationUnit -Package $package | ForEach-Object { $_ })
+        [string[]]$antibioticTexts = @(if (-not $SkipGeneration) { Get-NeoIPCAntibioticTranslationString -ExcludeListElement | ForEach-Object { $_ } })
+        [string[]]$agentTexts = @(if (-not $SkipGeneration) { Get-NeoIPCInfectiousAgentTranslationString })
+        $unfinished = @(Get-NeoIPCUnfinishedPackageTranslation -Language @($languages.Keys) -PoDirectory $PoDirectory -Unit $units -AntibioticText $antibioticTexts -AgentText $agentTexts)
+
+        # Each catalogue is read by the language's own name, not chosen by Import-NeoIPCMetadataTranslation, whose -Locale
+        # ignores case and would take a metadata.DE.po along where a file system holds one beside metadata.de.po.
+        $catalogues = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
+        foreach ($code in $languages.Keys) { $catalogues[$languages[$code]] = Read-NeoIPCMetadataPoText -Text (Get-Content -LiteralPath (Join-Path $PoDirectory "metadata.$code.po") -Raw) }
+        $package = Add-NeoIPCMetadataTranslationToPackage -Package $package -PoByLocale $catalogues
+
+        # Judged on the finished package, since a missing translation shows the English name, which can be another's too.
+        $shared = @(Get-NeoIPCSharedOptionName -Package $package -Language $languages)
+        $problems = @(
+            if ($unfinished.Count -gt 0) {
+                $total = $units.Count + $antibioticTexts.Count + $agentTexts.Count
+                "The metadata package lists a language that is not finished. $(if ($RequireCompleteTranslation) { 'Finish these translations, those of the catalogues metadata and infectious_agents on Weblate and those of antibiotics in this repository, or take the language off metadata/package-languages.yml.' } else { 'These texts stay English.' })`n$(Format-NeoIPCUnfinishedPackageTranslation -Finding $unfinished -Total $total)"
+            }
+            if ($shared.Count -gt 0) {
+                $listed = $shared | ForEach-Object { "$($_.Language): $($_.OptionSet) shows '$($_.Name)' for $($_.Code -join ' and ')" }
+                "In the metadata package, two options of one option set show the same name in a language. Tracker Capture finds an option by the name it shows and would store one for the other. Give each a name of its own.`n$($listed -join "`n")"
+            }
+        )
+        if ($RequireCompleteTranslation -and $problems.Count -gt 0) { throw ($problems -join "`n") }
+        $problems | ForEach-Object { Write-Warning $_ }
+    }
+
     if ($Manifest) {
         # Emit the manifest as the top-level `package` key, placed first for readability (the WHO exporter key-sorts,
         # so first-position is a local choice; the field NAMES follow WHO). Import-safe: DHIS2's JSON metadata import
@@ -726,8 +847,25 @@ function Import-NeoIPCMetadata {
     try { $Hostname = Resolve-NeoIPCDhis2Hostname -Hostname $Hostname }
     catch { $PSCmdlet.ThrowTerminatingError($_) }
     if ($PSCmdlet.ParameterSetName -eq 'Path') {
-        if (-not (Test-Path -LiteralPath $Path)) { throw "Metadata package not found: '$Path'." }
-        $payload = [System.IO.File]::ReadAllText($Path)
+        # A terminating error, not a throw: a caller that runs this under -ErrorAction SilentlyContinue with no try above
+        # drops a plain throw and reads on. Resolve-Path over Test-Path because the read needs an absolute path, since .NET
+        # resolves a relative path against the process working directory, not PowerShell's location; a path naming no item
+        # resolves to nothing and fails at the guard below, before the read.
+        $packagePath = (Resolve-Path -LiteralPath $Path -ErrorAction SilentlyContinue).ProviderPath
+        if (-not $packagePath) {
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.IO.FileNotFoundException]::new("Metadata package not found: '$Path'."),
+                'NeoIPCMetadataPackageNotFound', 'ObjectNotFound', $Path))
+        }
+        try { $payload = [System.IO.File]::ReadAllText($packagePath) }
+        catch {
+            # ReadAllText on a directory or an unreadable file raises a statement-terminating error that, uncaught under
+            # SilentlyContinue, ends only this assignment and lets an empty body reach the POST. The catch makes it one
+            # terminating error here, so the call ends before it sends anything.
+            $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+                [System.IO.FileLoadException]::new("Metadata package could not be read: '$Path'."),
+                'NeoIPCMetadataPackageUnreadable', 'ReadError', $Path))
+        }
     }
     else { $payload = $Json }
 
@@ -754,7 +892,21 @@ function Import-NeoIPCMetadata {
     # (ConfirmImpact=High). A -DryRun only validates (importMode=VALIDATE) and changes nothing server-side, so it
     # shouldn't nag — drop its confirmation unless the caller asked for one explicitly. -WhatIf still applies.
     if ($DryRun -and -not $PSBoundParameters.ContainsKey('Confirm')) { $ConfirmPreference = 'None' }
-    if (-not $PSCmdlet.ShouldProcess($target, $action)) { return }
+    # Ask for confirmation. A host that cannot present the question — one run with -NonInteractive or with its input
+    # closed, as CI or a scheduled task often is — raises a statement-terminating MethodInvocationException; uncaught it
+    # ends only this ShouldProcess statement and the call falls through to the POST below, but the catch carries it to one
+    # clean terminating error here, whether or not the caller set -ErrorAction Stop. -WhatIf and a No answer return $false
+    # and write nothing; -Confirm:$false answers Yes and writes.
+    $confirmed = $true
+    try {
+        $confirmed = $PSCmdlet.ShouldProcess($target, $action)
+    }
+    catch {
+        $PSCmdlet.ThrowTerminatingError([System.Management.Automation.ErrorRecord]::new(
+            [System.InvalidOperationException]::new("PowerShell could not ask to confirm `"$action`" on $target, so nothing was written: give -Confirm:`$false to write without asking.", $_.Exception),
+            'NeoIPCConfirmationUnavailable', 'InvalidOperation', $target))
+    }
+    if (-not $confirmed) { return }
 
     # Own confirmation done above; suppress the inner helper's ShouldProcess.
     $response = Invoke-NeoIPCDhis2Post @postArgs -Confirm:$false
@@ -822,7 +974,10 @@ function Export-NeoIPCMetadataTranslation {
         catalogue at once, because both sides rewrite adjacent header lines in one hunk git cannot auto-merge.
         Import-NeoIPCMetadataTranslation reads them back onto a package. The two domain-authored option sets
         (NEOIPC_PATHOGENS, NEOIPC_ANTIMICROBIAL_SUBSTANCES) are excluded here as everywhere — their translations
-        belong with the option generation from the canonical YAML / antibiotics CSV. No DHIS2 API calls.
+        belong with the option generation from the canonical YAML / antibiotics CSV. Program rules and program rule
+        variables are left out as well, with the actions that assign a value to a variable: only administrators see
+        these names and descriptions, and with a translated variable name Capture and Tracker Capture evaluate the
+        rules that use the variable wrongly. No DHIS2 API calls.
     .PARAMETER Path
         Path to a DHIS2 metadata export JSON to extract from.
     .PARAMETER Package
@@ -895,7 +1050,8 @@ function Import-NeoIPCMetadataTranslation {
         the matching object/property as a translations[] entry ({ property = <TOKEN>, locale, value }). Objects
         are matched by the same stable msgctxt the export uses; an object's translations[] is rebuilt entirely
         from the PO (deterministically ordered by locale then token), so the PO is the single source of truth.
-        Fuzzy and empty entries are skipped. By default the package is emitted as JSON (returned, or written to
+        Fuzzy and empty entries are skipped, and so is one whose msgid is not the object's present English value,
+        since it translates an earlier text. By default the package is emitted as JSON (returned, or written to
         OutputPath); with -PassThru the package hashtable is returned. No DHIS2 API calls.
     .PARAMETER Path
         Path to the DHIS2 metadata export JSON to inject translations into.
@@ -965,8 +1121,9 @@ function Import-NeoIPCMetadataTranslation {
         throw ("None of the requested locale(s) has a catalogue in '$PoDirectory' (present: " +
                ($present -join ', ') + "). Importing anyway would strip the package's existing translations.")
     }
-
-    $poByLocale = @{}
+    # Ordinal: keys are the caller's locale tokens, matched exactly like the metadata.<locale>.po file names
+    # built from them, and passed to Add-NeoIPCMetadataTranslationToPackage which keys its own map the same way.
+    $poByLocale = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($loc in $wanted) {
         $poPath = Join-Path $PoDirectory "metadata.$loc.po"
         $poByLocale[$loc] = Read-NeoIPCMetadataPoText -Text (Get-Content -LiteralPath $poPath -Raw)

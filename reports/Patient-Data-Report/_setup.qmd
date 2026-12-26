@@ -1,7 +1,7 @@
 ```{r}
 #| label: Setup
 source("../common/load-neoipcr.R")
-suppressMessages(load_neoipcr(dev_pkg_path = "../../../neoipcr"))
+suppressMessages(load_neoipcr())
 source("../common/helpers.R")
 source("../common/logging.R")
 suppressMessages(library(tidyverse, warn.conflicts = FALSE, quietly = TRUE))

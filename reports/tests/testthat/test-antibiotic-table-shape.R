@@ -120,6 +120,27 @@ test_that("the share classifier reads only share columns, never the rate", {
   expect_true(all(as.character(states) == "na"))
 })
 
+# The text above the list of each direction, here the direction's own name.
+outlier_framings <- stats::setNames(names(outlier_directions),
+                                    names(outlier_directions))
+
+test_that("a group judged by the pooled rate stands in a list of its own", {
+  # Four groups, one in each direction: two without quartiles, whose figures
+  # stand far from the pooled ones with intervals apart.
+  tbl <- tibble::tribble(
+    ~row_id, ~row_type, ~display_name, ~pooled_own, ~ci_lower_own, ~ci_upper_own,
+    ~pooled_ref, ~ci_lower_ref, ~ci_upper_ref, ~q1_ref, ~q2_ref, ~q3_ref,
+    "J01AA", "atc5", "below a tenth", 1, 0.5, 2, 20, 15, 25, NA, NA, NA,
+    "J01BB", "atc5", "below Q1", 5, 3, 7, 20, 15, 25, 10, 20, 30,
+    "J01CC", "atc5", "above pooled", 90, 60, 120, 5, 4, 6, NA, NA, NA,
+    "J01DD", "atc5", "above Q3", 40, 30, 50, 20, 15, 25, 10, 20, 30)
+  expect_identical(
+    antibiotic_outlier_sections(classify_metrics(tbl, identifier_col = "row_id"),
+                                tbl, outlier_framings),
+    c("above_q3\n\n- above Q3", "above_pooled\n\n- above pooled",
+      "below_q1\n\n- below Q1", "below_pooled\n\n- below a tenth"))
+})
+
 test_that("the callout names an outlier ATC5 group and the no-ATC-group row on the real bare-code row_id", {
   # The real neoipcr antibiotic table names its group rows by a bare uppercase
   # ATC5 code (`J01CF`), with the substances-without-a-group rolled into one
@@ -142,9 +163,9 @@ test_that("the callout names an outlier ATC5 group and the no-ATC-group row on t
   group_rows <- tbl[tbl$row_type == "atc5", ]
   rate <- antibiotic_outlier_sections(
     classify_metrics(tbl, identifier_col = "row_id"), group_rows,
-    "ABOVE", "BELOW")
+    outlier_framings)
   share <- antibiotic_outlier_sections(
-    classify_antibiotic_share(tbl), group_rows, "ABOVE", "BELOW")
+    classify_antibiotic_share(tbl), group_rows, outlier_framings)
   rate_text <- paste(rate, collapse = "\n")
   share_text <- paste(share, collapse = "\n")
   # The bare-code group is named on both metrics, never dropped for a case
@@ -159,13 +180,11 @@ test_that("the callout names an outlier ATC5 group and the no-ATC-group row on t
 
 test_that("a metric standing at zero is named below the first quartile only where that quartile stands above 0", {
   # A group used by fewer than three quarters of the departments stands at a
-  # first quartile of 0. classify_metrics() names a zero own value `zero` before
-  # comparing it with the quartiles, and such a row equals a first quartile of 0
-  # rather than falling below it: a `zero` row joins the below section only where
-  # the quartile stands above 0, on the rate and the share alike. The zero row
-  # with a first quartile of 10 is named below and the one with a first quartile
-  # of 0 is not; a below-quartile non-zero row keeps its place through
-  # `below_q1`.
+  # first quartile of 0, and a figure of 0 equals that quartile rather than
+  # falling below it: it joins the below section only where the quartile stands
+  # above 0, on the rate and the share alike. The zero row with a first quartile
+  # of 10 is named below and the one with a first quartile of 0 is not; a
+  # below-quartile non-zero row keeps its place through `below_q1`.
   tbl <- tibble::tribble(
     ~row_id, ~atc5_group, ~row_type, ~display_name,
     ~pooled_own, ~q1_ref, ~q2_ref, ~q3_ref,
@@ -180,10 +199,9 @@ test_that("a metric standing at zero is named below the first quartile only wher
   group_rows <- tbl[tbl$row_type == "atc5", ]
   rate <- antibiotic_outlier_sections(
     classify_metrics(tbl, identifier_col = "row_id"), group_rows,
-    "ABOVE", "BELOW")
+    outlier_framings)
   share <- antibiotic_outlier_sections(
-    classify_antibiotic_share(tbl), group_rows, "ABOVE", "BELOW",
-    q1_column = "q1_share_ref")
+    classify_antibiotic_share(tbl), group_rows, outlier_framings)
   rate_text <- paste(rate, collapse = "\n")
   share_text <- paste(share, collapse = "\n")
   expect_no_match(rate_text, "Carbapenems", fixed = TRUE)

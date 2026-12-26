@@ -5,7 +5,8 @@
 
 ### Adding an Event Form {#sec-solution-14}
 
-To open an event form, you must first open the corresponding enrolment in the Tracked Entity Dashboard (see @sec-solution-10).
+To add an event form, you must first open the corresponding enrolment in the Tracked Entity Dashboard (see @sec-solution-10).
+If the enrolment has already been completed, you must reopen it before you can add a form (see @sec-solution-5), and complete it again afterwards (see @sec-solution-4).
 Then click the '+' button on the right side of the event timeline (see @fig-add-event).
 
 ![The button with the '+' symbol on the right-hand side of the event timeline of the Tracked Entity Instance Dashboard](img/fig-add-event.png){#fig-add-event fig-alt="A screenshot of the Tracked Entity Instance Dashboard, in which the button with the '+' symbol on the right-hand side of the event timeline is highlighted"}

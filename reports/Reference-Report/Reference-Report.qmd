@@ -7,6 +7,21 @@ params:
   # @type character
   referenceDataFile: NULL
 
+  # The report's title for its citation, which the build forwards from this
+  # locale's Quarto profile; NULL leaves the citation out.
+  # @type character
+  citationTitle: NULL
+
+  # The DOI this edition reserved for its release render; NULL omits the DOI
+  # clause from the citation.
+  # @type character
+  citationDoi: NULL
+
+  # This edition's label, printed after the title in the citation of the overall
+  # edition; NULL leaves it out.
+  # @type character
+  citationEdition: NULL
+
   # Start of the reporting period (inclusive).
   # @type Date
   reportingPeriodFrom: NULL
@@ -84,7 +99,8 @@ params:
   # @values [groups, ontology]
   infectiousAgentRows: "groups"
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "pooled"
+  # and "quartiles" are accepted too, with "rate" as an alias for "pooled".
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "all"
@@ -149,10 +165,27 @@ params:
   # @type logical
   includeSurgicalProcedureRateTable: true
 
+  # Include the surgical-site-infection rate table.
+  # @type logical
+  includeSsiRateTable: true
+
+  # Add the procedure groups, their infection-risk strata, and their
+  # remainders to the surgical-site-infection rate table, which otherwise
+  # shows the overall row and its three infection-type depths.
+  # @type logical
+  includeSsiRateGroupsAndStrata: false
+
   # Include the secondary-BSI rate table.
   # @type logical
   includeSecondaryBsiRateTable: false
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Make sure the locale is initialised correctly

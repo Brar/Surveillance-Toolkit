@@ -316,8 +316,9 @@ code-less by decision — see the workspace `docs/dhis2-code-on-first-class-type
 it, so the generator and the translation-key index cannot drift: `Get-NeoIPCGeneratedCode` maps a
 data-element-scheme semantic key (`NEOIPC_BSI_PATHOGEN_1_SET_3GCR`) to the code by applying the NeoIPC
 rule/variable vocabulary, and `Get-NeoIPCGeneratedObjectCode` derives that key from a plan descriptor +
-family. Because `code` outranks the UID in the msgctxt (`Get-NeoIPCMetadataTranslationKey`), **an object's
-code and its gettext msgctxt are the same string** by construction.
+family. The index calls the same function, so **a generated rule's code is the first segment of the gettext
+msgctxt of its actions**, whose messages are translated, by construction. The rules and variables themselves
+are not translated and have no msgctxt.
 
 The vocabulary — data elements keep their deployed tokens, while rule/variable/config codes lead with the
 target vocabulary (the two converge when the planned name/data-element migration lands):
@@ -361,12 +362,13 @@ Dead / dormant / failed-experiment leftovers (identified and dropped, never rege
   unreachable/orphaned, and debug/experiment rules is part of reconcile for the non-generated classes;
   the generated classes drop them simply by not emitting them — each drop classified in the diff.
 
-Cross-cutting issues the expression linter flags (these parse clean, so only a NeoIPC-specific linter
-catches them):
-
-- Gestation-warn rule precedence bug (`b3CR62JDGHW`, `MixedBooleanPrecedence`); the gestational-age
-  plausibility warning's `>=310` arm fires unconditionally of the `!=0` guard.
-- SSI `== -1` sentinel comparison, likely a `!= 1` typo (`sc6VLWeyY4U`, `NegativeSentinelComparison`).
+Cross-cutting issues the expression linter flags parse clean, so only a NeoIPC-specific linter catches them:
+a group that mixes `&&` and `||` without parentheses (`MixedBooleanPrecedence`), and an `==` or `!=` comparison
+against `-1` whose left operand is no single reference to an item whose option set holds the code `-1`
+(`NegativeSentinelComparison`). The package raises
+neither, which a content test checks. The SSI rule `sc6VLWeyY4U` compares against `-1` on purpose: its data
+element's option set, `NEOIPC_YES_NO_NOT_TESTED`, codes "Not tested" as `-1`, which the protocol's criterion of
+a deliberately opened incision whose tissue was not tested needs.
 
 Definition-class hazards (surfaced for the audit, decided by the principal investigator of the NeoIPC
 Surveillance — not generator-fixed): the BSI `Antibiotic treatment` cross-rule hidden-mandatory hazard

@@ -185,19 +185,29 @@ if (show_section_nosocomial)
 #| output: asis
 include_localised("_nosocomial_infections.Rmd")
 # Each pointer to a table is its own sentence, written only when the report
-# includes that table.
+# includes that table and prints figures in it.
 table_pointers <- c(
-  if (params$includeIncidenceDensityTable)
+  if (incidence_table_prints)
     interpolate_translation(
       sR$incidence_densities_reference,
       reference = "@tbl-incidence-density-rates"),
-  if (params$includeDeviceAssociatedIncidenceDensityTable)
+  if (device_table_prints)
     interpolate_translation(
       sR$device_associated_infections_reference,
       reference = "@tbl-device-associated-incidence-density-rates"))
 if (length(table_pointers) > 0L)
   cat(paste(table_pointers, collapse = " "), "", sep = "\n")
-cat(sR$benchmarking_guidance, "", sep = "\n")
+# The guidance names the median as the figure to compare with, so it stands
+# only where a table of the section prints one.
+rate_tables <- c(
+  if (params$includeIncidenceDensityTable) "incidence_density_rate_table",
+  if (params$includeDeviceAssociatedIncidenceDensityTable)
+    "dev_ass_incidence_density_rate_table",
+  if (params$includeSecondaryBsiRateTable) "secondary_bsi_rate_table")
+prints_median <- vapply(rate_tables, function(table) {
+  any(!is.na(reference_data[[table]]$q2))
+}, logical(1))
+if (any(prints_median)) cat(sR$benchmarking_guidance, "", sep = "\n")
 ```
 
 ```{r}
@@ -351,7 +361,9 @@ if (show_section_risk)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts && show_section_risk)
+# The text is about the table that it points to, and the section also stands
+# for the tables of antibiotic use and of surgery.
+.show(params$includeIntroductionTexts && risk_table_prints)
 ```
 
 ```{r}
@@ -426,4 +438,23 @@ include_localised("_surgery.Rmd")
 ```{r}
 #| output: asis
 .end()
+```
+
+```{r}
+#| output: asis
+.show(params$includeSsiRateTable)
+```
+
+{{< include tables/_tbl-ssi-rate-per-100-procedures.qmd >}}
+
+```{r}
+#| output: asis
+.end()
+```
+
+## `{r} sR$headings$sources_and_attributions`
+
+```{r}
+#| output: asis
+include_shared("_sources_attributions.Rmd")
 ```

@@ -16,51 +16,27 @@ include_localised("_methods-surgical-procedures.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-surgical-procedure-rates
+#| eval: !expr 'params$includeSurgicalProcedureRateTable'
 #| tbl-cap: !expr 'sR$`tbl-surgical-procedure-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
-# The table stands in a slot of its own of the calculated datasets, in the
-# two-measure shape of the shared engine; the report release that reads it pins
-# the neoipcr release that computes it. A dataset without the slot, or holding
-# the single-rate table an older engine stored under it, offers nothing this
-# reading can print, and the table prints its no-data note then. The slot is
-# read directly: the engine's getter hands a stored reference dataset's own
-# table back unchanged, and the only shape this reading prints is the one the
-# slot itself holds.
-# NEOIPC-PERMANENT(dataset-format): never let this read fail on such a dataset.
-# A stored reference dataset outlives every release, and this report renders
-# one saved before the two-measure table existed no matter how far
-# compatibility moves on.
-# The check names every column whose absence would abort this reading — the
-# renames, the pulled department count, and the one drop the reading cannot
-# skip — so a slot holding any other shape, a two-measure table of the
-# department edition without the quartiles or one of an older engine release
-# without the sparse-data flags, prints the note instead of aborting.
-.surgery_two_measure <- function(x) {
-  !is.null(x) && all(c(
-    "pro_cat", "n_patients_operated", "n_operations",
-    "pooled_share", "q1_share", "q2_share", "q3_share",
-    "q1_ci_lower_share", "q1_ci_upper_share",
-    "q2_ci_lower_share", "q2_ci_upper_share",
-    "q3_ci_lower_share", "q3_ci_upper_share",
-    "pooled_operations", "q1_operations", "q2_operations", "q3_operations",
-    "sparse_data_share", "sparse_data_operations",
-    "quartile_departments_share") %in% names(x))
-}
+# Whether the stored slot holds a table this chunk can print is read once in
+# the report's `_setup.qmd` (`surgery_table_printed`); the section's opening
+# sentence reads the derived `surgery_prose_names_table`, that state and the
+# table's own switch together, and names this table by a cross-reference only
+# where it stands.
 sr_data <- reference_data$surgery_rate_table
-if (!.surgery_two_measure(sr_data)) sr_data <- NULL
 
-if (is.null(sr_data)) {
+if (!surgery_table_printed) {
   no_data_table(sR$`tbl-surgical-procedure-rates`$no_data)
 } else {
-  # Each measure keeps its own short columns: the share's pooled and quartiles,
-  # whose intervals splice onto their cells, then the operations'. The total
-  # patients and the operations' interval bounds print nowhere — the formula
-  # footnote names the total patients; the zero notes and the open interval
-  # sides go unprinted; the department count behind the quartiles is read off
-  # below for the contributors' source note; and the sparse-data flags return
-  # below as footnotes.
+  # Each measure keeps its own short columns, the share's pooled figure and
+  # quartiles and then the operations', whose intervals splice onto their
+  # cells. The total patients print nowhere, since the formula footnote names
+  # them; the department count behind the quartiles is read off below for the
+  # contributors' source note; and the stored flags return below as footnotes.
   # The departments behind the share's quartiles. The engine stores this
   # count the same in every row: a department enters the share's quartiles on
   # its patients in the period, whichever groups it operated on. Cell
@@ -71,6 +47,59 @@ if (is.null(sr_data)) {
     dplyr::arrange(.data$pro_cat) |>
     dplyr::pull("quartile_departments_share")
   n_quartile_departments <- n_quartile_departments[!is.na(n_quartile_departments)][1]
+  # The departments behind the operations quartiles, one count per row. Unlike
+  # the share's, this count differs by group: a department enters the operations
+  # quartiles on the patients it operated on within a group, so each row names
+  # its own count. The engine co-writes this count with the operations measure,
+  # never one without the other (neoipcr pull request 74, squash dce4e0b), and
+  # the `surgery_table_printed` gate in `_setup.qmd` already requires the operations
+  # quartiles: where the table carries the measure it carries the count, so the
+  # count's column needs no separate check. Cell withholding can blank a row's
+  # count with that row, and that row then names no count and stands out of the
+  # clause's list. Read in the `pro_cat` order the table prints, so the counts
+  # stay aligned with the rows' displayed labels.
+  n_quartile_departments_operations <- sr_data |>
+    dplyr::arrange(.data$pro_cat) |>
+    dplyr::pull("quartile_departments_operations")
+  # The stored rows in the printed order, whose flags lead to the notes below
+  # after the table's own columns have dropped them.
+  flags <- dplyr::arrange(sr_data, .data$pro_cat)
+
+  # The interval texts that the cells print, by the column each joins, read as
+  # the engine stores them: an open lower limit as the minimum of its measure
+  # and an open upper limit as open. A share reaches 0, while every patient
+  # operated on had at least 1 operation. A limit a row lacks without an open
+  # flag leaves no text, and that cell stands with the bare figure.
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  ci_text <- function(figure, measure, minimum, whole = FALSE) {
+    column <- function(limit, mark = "") {
+      paste0(if (figure != "pooled") paste0(figure, "_"), "ci_", limit, mark,
+             "_", measure)
+    }
+    if (!column("lower") %in% names(flags)) {
+      return(rep(NA_character_, nrow(flags)))
+    }
+    interval_display(
+      flags[[column("lower")]], flags[[column("upper")]],
+      stored_flag(flags, column("lower", "_open")),
+      stored_flag(flags, column("upper", "_open")),
+      minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole)
+  }
+  figures <- c("pooled", paste0("q", 1:3))
+  ci_texts <- c(
+    stats::setNames(
+      lapply(figures, function(figure) {
+        ci_text(figure, "share", minimum = 0,
+                whole = if (figure == "pooled")
+                  whole_percent_rows(flags, suffix = "_share") else FALSE)
+      }),
+      figures),
+    stats::setNames(
+      lapply(figures, ci_text, measure = "operations", minimum = 1),
+      paste0(figures, "_operations")))
+  ci_columns <- stats::setNames(paste0(names(ci_texts), "_ci_text"),
+                                names(ci_texts))
 
   tbl_data <- sr_data |>
     dplyr::arrange(.data$pro_cat) |>
@@ -78,18 +107,22 @@ if (is.null(sr_data)) {
       count_share = "n_patients_operated",
       count_operations = "n_operations",
       pooled = "pooled_share",
-      q1 = "q1_share", q2 = "q2_share", q3 = "q3_share",
-      q1_ci_lower = "q1_ci_lower_share", q1_ci_upper = "q1_ci_upper_share",
-      q2_ci_lower = "q2_ci_lower_share", q2_ci_upper = "q2_ci_upper_share",
-      q3_ci_lower = "q3_ci_lower_share", q3_ci_upper = "q3_ci_upper_share") |>
+      q1 = "q1_share", q2 = "q2_share", q3 = "q3_share") |>
     dplyr::select(-tidyselect::any_of(c(
       "n_patients",
+      "sparse_data_share", "sparse_data_operations",
       "no_interval_share", "no_interval_operations",
       "effective_value_share", "effective_value_operations",
       "ci_df_share", "ci_df_operations",
+      "design_effect_share", "design_effect_operations",
+      "few_departments_share", "few_departments_operations",
       "df_low_share", "df_low_operations",
       "few_patients_share", "few_patients_operations",
       "n_contributing_patients_share", "n_contributing_patients_operations",
+      "ci_lower_share", "ci_upper_share",
+      "q1_ci_lower_share", "q1_ci_upper_share",
+      "q2_ci_lower_share", "q2_ci_upper_share",
+      "q3_ci_lower_share", "q3_ci_upper_share",
       "ci_lower_operations", "ci_upper_operations",
       "q1_ci_lower_operations", "q1_ci_upper_operations",
       "q2_ci_lower_operations", "q2_ci_upper_operations",
@@ -117,32 +150,26 @@ if (is.null(sr_data)) {
         "head_neck_upper_airway_surgery" ~ sR$procedure_groups$head_neck_upper_airway_surgery,
         "skin_soft_tissue_urogenital_surgery" ~ sR$procedure_groups$skin_soft_tissue_urogenital_surgery))
 
-  # The engine's sparse-data flag stands behind each measure's figure where the
-  # effective count it tests falls under the threshold, design effect included;
-  # the table renders the flag rather than rederive it, and leaves a row without
-  # a figure of its own unmarked.
-  sparse_share_rows <- !is.na(tbl_data$pooled) &
-    replace(as.logical(tbl_data$sparse_data_share),
-            is.na(tbl_data$sparse_data_share), FALSE)
-  sparse_operations_rows <- !is.na(tbl_data$pooled_operations) &
-    replace(as.logical(tbl_data$sparse_data_operations),
-            is.na(tbl_data$sparse_data_operations), FALSE)
-  tbl_data <- tbl_data |>
-    dplyr::select(-c("sparse_data_share", "sparse_data_operations"))
-
-  ci_pattern <- ci_pattern_inline
+  tbl_data[ci_columns] <- ci_texts
+  # The quartiles of the operations print only where a row has one: they need
+  # 15 departments with patients operated on, which few groups reach, and three
+  # columns of dashes would take their room from the intervals.
+  quartiles_of_operations <- paste0("q", 1:3, "_operations")
+  operations_shown <- any(!is.na(tbl_data[quartiles_of_operations]))
 
   gt_tbl <- tbl_data |>
     gt(rowname_col = "pro_cat") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = if (ci_config == "none") 10 else 9,
       footnotes.marks = "extended"
     ) |>
     fmt_number(
-      columns = !tidyselect::any_of(c("count_share", "count_operations")),
+      columns = !tidyselect::any_of(c("count_share", "count_operations")) &
+        tidyselect::where(is.numeric),
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
@@ -181,58 +208,42 @@ if (is.null(sr_data)) {
       )
     )
 
-  # The share's pooled and quartile intervals splice onto their cells; the
-  # operations carry no interval columns, so their figures print bare. An
-  # interval splices only where both of its bounds stand: the engine leaves
-  # a bound it cannot take `NA` with its open flag set, and a pattern merged
-  # over such a bound would print the substitution text inside the
-  # parentheses ("0.0 (—–—)"). A row whose figures are entirely absent prints
-  # the em dash of `sub_missing` alone.
-  if (include_pooled_ci && "ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
+  # The pooled and quartile intervals splice onto their cells, each on its own
+  # rows. A row without an interval text keeps its bare figure, and one whose
+  # figures are entirely absent prints the em dash of `sub_missing` alone.
+  for (figure in c(
+    if (include_pooled_ci) c("pooled", "pooled_operations"),
+    if (include_quartile_ci)
+      c(paste0("q", 1:3), if (operations_shown) quartiles_of_operations))) {
     gt_tbl <- gt_tbl |>
       gt::cols_merge(
-        columns = c(pooled, ci_lower_share, ci_upper_share),
-        pattern = ci_pattern,
-        rows = !is.na(tbl_data$pooled) & !is.na(tbl_data$ci_lower_share) &
-          !is.na(tbl_data$ci_upper_share))
-  } else if ("ci_lower_share" %in% colnames(gt_tbl$`_data`)) {
-    gt_tbl <- gt_tbl |> gt::cols_hide(
-      columns = tidyselect::any_of(c("ci_lower_share", "ci_upper_share")))
+        columns = tidyselect::all_of(c(figure, ci_columns[[figure]])),
+        pattern = ci_pattern_text_inline,
+        rows = !is.na(tbl_data[[figure]]) &
+          !is.na(tbl_data[[ci_columns[[figure]]]]))
   }
-
-  if ("q1_ci_lower" %in% colnames(gt_tbl$`_data`)) {
-    if (include_quartile_ci) {
-      # Each quartile splices its own interval, under the same both-bounds
-      # rule as the pooled figure: the engine can leave one side of a single
-      # quartile's interval open while the others stand.
-      has_ci <- function(lower, upper) {
-        !is.na(gt_tbl$`_data`[[lower]]) & !is.na(gt_tbl$`_data`[[upper]])
-      }
-      gt_tbl <- gt_tbl |>
-        gt::cols_merge(columns = c(q1, q1_ci_lower, q1_ci_upper),
-                       pattern = ci_pattern,
-                       rows = has_ci("q1_ci_lower", "q1_ci_upper")) |>
-        gt::cols_merge(columns = c(q2, q2_ci_lower, q2_ci_upper),
-                       pattern = ci_pattern,
-                       rows = has_ci("q2_ci_lower", "q2_ci_upper")) |>
-        gt::cols_merge(columns = c(q3, q3_ci_lower, q3_ci_upper),
-                       pattern = ci_pattern,
-                       rows = has_ci("q3_ci_lower", "q3_ci_upper"))
-    } else {
-      gt_tbl <- gt_tbl |> gt::cols_hide(columns = tidyselect::any_of(c(
-        "q1_ci_lower", "q1_ci_upper",
-        "q2_ci_lower", "q2_ci_upper",
-        "q3_ci_lower", "q3_ci_upper")))
-    }
-  }
-
   gt_tbl <- gt_tbl |>
-    cols_width(
-      stub() ~ pct(16),
-      count_share ~ pct(7), pooled ~ pct(11),
-      q1 ~ pct(8), q2 ~ pct(8), q3 ~ pct(8),
-      count_operations ~ pct(7), pooled_operations ~ pct(11),
-      q1_operations ~ pct(8), q2_operations ~ pct(8), q3_operations ~ pct(8)) |>
+    gt::cols_hide(columns = tidyselect::all_of(c(
+      unname(ci_columns), if (!operations_shown) quartiles_of_operations)))
+
+  # The third quartile's interval ends in the word for an open limit, which is
+  # longer in some languages than the figure in its place.
+  gt_tbl <- if (operations_shown) {
+    gt_tbl |> cols_width(
+      stub() ~ pct(15),
+      count_share ~ pct(6), pooled ~ pct(10),
+      q1 ~ pct(8), q2 ~ pct(8), q3 ~ pct(11),
+      count_operations ~ pct(6), pooled_operations ~ pct(11),
+      q1_operations ~ pct(7.5), q2_operations ~ pct(7.5),
+      q3_operations ~ pct(10))
+  } else {
+    gt_tbl |> cols_width(
+      stub() ~ pct(22),
+      count_share ~ pct(7), pooled ~ pct(13),
+      q1 ~ pct(12), q2 ~ pct(13), q3 ~ pct(13),
+      count_operations ~ pct(7), pooled_operations ~ pct(13))
+  }
+  gt_tbl <- gt_tbl |>
     # Each measure's formula under its spanner: the share a
     # percentage over the patients, the operations a per-patient ratio
     # without a factor.
@@ -271,40 +282,74 @@ if (is.null(sr_data)) {
       footnote = sR$`tbl-surgical-procedure-rates`$procedure_counting_footnote,
       locations = NULL, placement = "right")
 
-  # The engine leaves a row that meets no display test with em-dashed
-  # quartiles; the source note explains shown quartiles over the departments
-  # behind them, so it stands only where some row shows its quartiles of
-  # either measure and cell withholding has not blanked the department count
-  # everywhere.
-  if (!is.na(n_quartile_departments) &&
-      (any(!is.na(tbl_data$q1)) || any(!is.na(tbl_data$q1_operations)))) {
-    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = interpolate_translation(
-      sR$`tbl-surgical-procedure-rates`$contributors_footnote,
-      departments = n_quartile_departments))
-  }
+  # The contributors' statement for the two measures, read from the whole
+  # reference dataset. The note always states the pooled figures the entry
+  # carries for the table, so it stands over any table with rows and its entry;
+  # an empty table prints no figures, and a contributors statement describes
+  # the figures the table it stands under shows, so none stands there. The two
+  # gates that decide a measure's Quartiles clause below still key on the
+  # displayed first-quartile cells, not the stored department counts, because a
+  # stored count above 0 does not mean a quartile shows: the engine stores a
+  # measure's entering-department count on every row even where that measure
+  # prints no first quartile, so the count can stand above 0 on rows that print
+  # no quartile of it. Only a shown first-quartile cell earns a clause. Two
+  # cases leave a clause out, while the note stands on its pooled sentence:
+  # condition 1, a measure whose quartiles show nowhere contributes no clause;
+  # condition 2, cell withholding can blank the department count in every row
+  # while quartiles still show on some, and a clause that could name no
+  # department behind a quartile is none.
+  share_shown <- any(!is.na(tbl_data$q1))
+  quartile_departments_share <-
+    if (share_shown) n_quartile_departments else NA_real_
+  contrib <- contributors_note(
+    reference_data, "surgery_rate_table", sR,
+    measures = list(
+      list(rule = "inclusionSurgeryShare",
+           counts = quartile_departments_share),
+      list(measure = sR$contributors$measureSurgeryOperations, rule = "count",
+           units = sR$contributors$unitsPatientsOperatedInGroup,
+           labels = tbl_data$pro_cat,
+           counts = if (operations_shown)
+             n_quartile_departments_operations else rep(NA_real_, nrow(tbl_data)))))
+  gt_tbl <- open_limit_note(gt_tbl, sR)
+  if (length(contrib) && nrow(tbl_data) > 0)
+    gt_tbl <- gt_tbl |> gt::tab_source_note(source_note = contrib)
 
-  # The sparse-data note under a flagged measure's pooled figure. The
-  # operations flag tests events and takes the shared event note, bare
-  # because the operations print without an interval; the share flag tests its
-  # denominator and takes the share's own note, which names the unit the
-  # denominator counts and, in the interval variant, points at the interval.
-  if (any(sparse_share_rows))
-    gt_tbl <- gt_tbl |> gt::tab_footnote(
-      footnote = interpolate_translation(
+  # The notes of each measure's stored flags under its pooled figure. The
+  # share's flag on sparse data tests its denominator and takes the share's own
+  # note, which names the unit the denominator counts; the operations' flag
+  # tests events and takes the note of a rate.
+  gt_tbl <- gt_tbl |>
+    partner_ref_notes(
+      flags, sR, sparse_threshold,
+      include_pooled_ci = include_pooled_ci, has_reference = TRUE,
+      sparse_text = interpolate_translation(
         if (include_pooled_ci) sR$sparse_data_share_footnote
         else sR$sparse_data_share_footnote_no_ci,
         threshold = sparse_threshold,
         units = sR$`tbl-surgical-procedure-rates`$patients),
-      locations = cells_body(columns = "pooled", rows = sparse_share_rows),
-      placement = "right")
-  if (any(sparse_operations_rows))
-    gt_tbl <- gt_tbl |> gt::tab_footnote(
-      footnote = interpolate_translation(
-        sR$sparse_data_footnote_no_ci, threshold = sparse_threshold),
-      locations = cells_body(columns = "pooled_operations",
-                             rows = sparse_operations_rows),
-      placement = "right")
+      suffix = "_share", column = "pooled") |>
+    partner_ref_notes(
+      flags, sR, sparse_threshold,
+      include_pooled_ci = include_pooled_ci, has_reference = TRUE,
+      suffix = "_operations", column = "pooled_operations") |>
+    q1_zero_notes(
+      flags, sR, include_quartile_ci = include_quartile_ci,
+      suffix = "_share", column = "q1")
 
-  gt_tbl
+  row_keys <- list(pro_cat = as.character(flags$pro_cat))
+  gt_tbl |>
+    withheld_notes(
+      reference_data, "surgery_rate_table", row_keys,
+      c(withheld_rate_columns(
+          sR, count = "n_patients_operated", suffix = "_share",
+          columns = c("count_share", figures)),
+        withheld_rate_columns(
+          sR, count = "n_operations", suffix = "_operations",
+          columns = c("count_operations", "pooled_operations",
+                      quartiles_of_operations))[
+                        c(TRUE, TRUE, rep(operations_shown, 3L))]),
+      sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+    table_unless_withheld(reference_data, "surgery_rate_table", sR, row_keys)
 }
 ```

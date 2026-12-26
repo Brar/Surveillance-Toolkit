@@ -1,7 +1,11 @@
 ---
 lang: et
+language: ../common/_language.yml
 params:
   referenceDataFile: NULL
+  citationTitle: NULL
+  citationDoi: NULL
+  citationEdition: NULL
   reportingPeriodFrom: NULL
   reportingPeriodTo: NULL
   birthWeightFrom: NULL
@@ -34,8 +38,17 @@ params:
   includeRiskDensityRateTable: true
   includeAntibioticUtilisationTable: false
   includeSurgicalProcedureRateTable: true
+  includeSsiRateTable: true
+  includeSsiRateGroupsAndStrata: false
   includeSecondaryBsiRateTable: false
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Make sure the locale is initialised correctly
