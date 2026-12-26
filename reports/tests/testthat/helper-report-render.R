@@ -109,6 +109,13 @@ install_render_setup <- function(report, ci) {
   # where it has none.
   setup_def("copyright_holder", optional = TRUE)
   setup_def("citation_text", optional = TRUE)
+  # The Reference Report's three infectious-agent table chunks read the slots
+  # they try from the slot lists its `_setup.qmd` assigns; the Partner setup
+  # names none of these, so these reads install where the report's file
+  # assigns them and pass over where it does not.
+  setup_def("abr_rate_slots", optional = TRUE)
+  setup_def("infectious_agent_resistance_slots", optional = TRUE)
+  setup_def("agent_per_infection_slots", optional = TRUE)
   setup_def("ci_pattern_text_wrap")
   setup_def("ci_pattern_text_default")
   setup_def("ci_pattern_text")
@@ -121,6 +128,23 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
+  # The methods text on the patient population names the case-mix figures
+  # that print; an installed render context asks for both figures, as every
+  # report's own defaults ask, and computes the text through the report's own
+  # setup so the default cannot drift from that computation. Where the report
+  # asks its dataset whether it withholds a figure, the context gives one
+  # that withholds nothing, as the withheld defaults above already do. A case
+  # that flips one of the two figure parameters recomputes the text through
+  # `setup_definition()` for the patient-population name, as the withheld
+  # defaults' cases recompute theirs.
+  params <<- modifyList(params, list(includeBirthWeightFigure = TRUE,
+                                      includeGestationalAgeFigure = TRUE))
+  if (identical(report, "Reference-Report") &&
+      !exists("reference_data", envir = globalenv()))
+    reference_data <<- list()
+  setup_def("birth_weight_figure_prints", optional = TRUE)
+  setup_def("gestational_age_figure_prints", optional = TRUE)
+  setup_def("patient_population_text")
   invisible(TRUE)
 }
 

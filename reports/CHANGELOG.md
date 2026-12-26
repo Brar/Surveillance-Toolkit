@@ -303,7 +303,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table wherever the marks carry no count — including in a figure that joins an older
   dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
   now says what each report draws: the distribution as a density curve, with the Partner
-  Report's department counts per bin as bars beneath it.
+  Report's department counts per bin as bars beneath it. The sentence names only the
+  figures that print: where one of the two is withheld or switched off, it names the
+  other alone, and where neither prints, the sentence leaves with them.
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that

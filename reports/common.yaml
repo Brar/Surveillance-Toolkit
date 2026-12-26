@@ -1674,11 +1674,23 @@ methods:
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are
-    associated with increased vulnerability to healthcare-associated infections.
+    associated with increased vulnerability to healthcare-associated
+    infections.
+  patient_population_figures: >-
     The figures show the distribution as a density curve and the summary
     statistics (boxplot with quartiles and pooled arithmetic mean); the
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
+  patient_population_figures_birth_weight: >-
+    The birth-weight figure shows the distribution as a density curve and the
+    summary statistics (boxplot with quartiles and pooled arithmetic mean);
+    the Partner Report draws the department's counts per bin as bars beneath
+    its curve.
+  patient_population_figures_gestational_age: >-
+    The gestational-age figure shows the distribution as a density curve and
+    the summary statistics (boxplot with quartiles and pooled arithmetic
+    mean); the Partner Report draws the department's counts per bin as bars
+    beneath its curve.
   crude_rates: >-
     The rates of this edition are crude: they carry no adjustment for the
     differences in case mix between the departments they compare. The NeoIPC

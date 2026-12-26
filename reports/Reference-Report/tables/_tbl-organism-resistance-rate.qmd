@@ -31,18 +31,14 @@ include_localised("_methods-organism-resistance.Rmd")
 # dataset outlives every release, and without them a dataset holding the
 # resistance table under the older name would render no resistance table;
 # see the marker of the same scope in `_setup.qmd`.
-ia_slot <- if (identical(infectious_agent_rows, "ontology"))
-  "infectious_agent_resistance_rate_ontology_table" else
-  "infectious_agent_resistance_rate_table"
+ia_slot <- ia_stored_slot(reference_data, infectious_agent_resistance_slots)
+if (is.null(ia_slot)) {
+  # Nothing stored: the name of the last slot tried stays, as in the chain of
+  # fallbacks the list encodes, so the sentence below can ask the dataset what
+  # it withholds of the table that did not stand.
+  ia_slot <- infectious_agent_resistance_slots[length(infectious_agent_resistance_slots)]
+}
 tbl_data <- reference_data[[ia_slot]]
-if (is.null(tbl_data)) {
-  ia_slot <- "infectious_agent_resistance_rate_table"
-  tbl_data <- reference_data[[ia_slot]]
-}
-if (is.null(tbl_data)) {
-  ia_slot <- "organism_resistance_rate_table"
-  tbl_data <- reference_data[[ia_slot]]
-}
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
 # their printed label come from the taxonomy that preceded it.

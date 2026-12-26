@@ -30,14 +30,12 @@ include_localised("_methods-abr-infection.Rmd")
 # dataset outlives every release, and this report renders a dataset saved
 # before the engine arrived no matter how far compatibility moves on; see the
 # marker of the same scope in `_setup.qmd`.
-ia_slot <- if (identical(infectious_agent_rows, "ontology"))
-  "abr_infection_rate_ontology_table" else "abr_infection_rate_table"
-tbl_data <- reference_data[[ia_slot]]
-if (is.null(tbl_data)) {
-  ia_slot <- "abr_infection_rate_table"
-  tbl_data <- reference_data[[ia_slot]]
+ia_slot <- ia_stored_slot(reference_data, abr_rate_slots)
+if (is.null(ia_slot)) {
+  abort_table_not_stored(reference_data,
+                         abr_rate_slots[length(abr_rate_slots)])
 }
-if (is.null(tbl_data)) abort_table_not_stored(reference_data, ia_slot)
+tbl_data <- reference_data[[ia_slot]]
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
 # their printed label come from the taxonomy that preceded it.

@@ -452,7 +452,12 @@ include_localised("_surgery.Rmd")
 .end()
 ```
 
-## `{r} sR$headings$sources_and_attributions`
+```{r}
+#| output: asis
+if (show_infectious_agent_sources || show_antibiotic_sources)
+  cat('::: {.content-visible when-meta="alwaysTrue"}\n\n##',
+      sR$headings$sources_and_attributions, '\n\n:::\n')
+```
 
 ```{r}
 #| output: asis

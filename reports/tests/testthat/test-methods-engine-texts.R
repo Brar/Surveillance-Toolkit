@@ -36,8 +36,16 @@ legacy_tables <- function() {
 
 # The three shape flags of one report, read through the harness and
 # evaluated in the global environment over `data_name` bound to `tables`.
+# The Reference Report's checks ask the slot lists its `_setup.qmd` names
+# above them — the same lists its tables' reads and its sources-section
+# flags answer to — so the lists are evaluated before the checks; the
+# Partner Report inlines its slots, where no name stands to be read.
 read_shape_flags <- function(report, data_name, tables) {
   assign(data_name, tables, envir = globalenv())
+  for (slots in c("abr_rate_slots", "infectious_agent_resistance_slots",
+                  "agent_per_infection_slots")) {
+    setup_definition(report, slots, optional = TRUE)
+  }
   for (flag in c("abr_rate_engine", "organism_rate_engine",
                  "detection_rate_engine", "agent_per_infection_engine")) {
     setup_definition(report, flag)
@@ -70,6 +78,8 @@ test_that("the Reference Report's shape checks tell the engine's tables", {
   local((function() {
     leaked <- c("abr_rate_engine", "organism_rate_engine",
                 "detection_rate_engine", "agent_per_infection_engine",
+                "abr_rate_slots", "infectious_agent_resistance_slots",
+                "agent_per_infection_slots",
                 "reference_data", "infectious_agent_rows")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")

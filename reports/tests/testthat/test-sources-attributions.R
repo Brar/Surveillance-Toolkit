@@ -20,15 +20,21 @@
 # it to English; a non-English run keeps the English string resources because
 # the harness builds sR while the locale is still English and the chunk reads
 # sR, not the flag — the gate the run drives is the chunk's, not the
-# translation's. Names the chunk leaves behind are removed again, as
-# `render_case` does.
-run_section_chunk <- function(report, language = "en") {
+# translation's. The `flags` are the four visibility flags the report's setup
+# computes for the chunk before its chunk runs; the default stands for every
+# table printing, the state the tests of the whole section describe. Names
+# the chunk and the flags leave behind are removed again, as `render_case`
+# does.
+run_section_chunk <- function(report, language = "en", flags = list(
+    show_infectious_agent_sources = TRUE, show_antibiotic_sources = TRUE,
+    show_atc_source = TRUE, show_access_share_sources = TRUE)) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup(report, "none")
+  list2env(flags, envir = globalenv())
   localeObj <<- list(language = language)
   old <- setwd(report_path(report))
   on.exit(setwd(old), add = TRUE)
@@ -192,6 +198,13 @@ test_that("a source the section names that the directory does not carry fails th
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Reference-Report", "none")
+  # The section reads the four visibility flags the report's setup computes;
+  # this fixture drives the chunk directly, so it hands in the state of a
+  # report that prints every table.
+  assign("show_infectious_agent_sources", TRUE, envir = globalenv())
+  assign("show_antibiotic_sources", TRUE, envir = globalenv())
+  assign("show_atc_source", TRUE, envir = globalenv())
+  assign("show_access_share_sources", TRUE, envir = globalenv())
   dir <- tempfile("sources-attribution-fixture-")
   if (!dir.create(dir, recursive = TRUE) ||
       !dir.create(file.path(dir, "report")) ||
@@ -209,6 +222,300 @@ test_that("a source the section names that the directory does not carry fails th
                       class = "neoipcr_source_not_in_directory")
   expect_true(grepl("nhsn", conditionMessage(err), fixed = TRUE),
               label = "the refusal names the source the directory lacks")
+})
+
+# ── The two halves and their flags ───────────────────────────────
+#
+# The section closes both reports, but its two halves serve different tables:
+# the infectious-agent sources are the names under the three tables that carry
+# the shared source note, and the antibiotic sources those under the risk and
+# antibiotic-utilization tables. A class's report without one of those still
+# needs the other half, and the section's heading leaves only where neither
+# prints. These runs drive the chunk with the flags the report's setup is to
+# compute, and pin which entries follow the half and which follow one table
+# alone.
+
+sources_config <- yaml::read_yaml(common_yaml_path)
+agent_half_heading <- sources_config$sourcesAttributions$infectiousAgentSources
+antibiotic_half_heading <-
+  sources_config$sourcesAttributions$antibioticSources
+sources_directory <- yaml::read_yaml(sources_yaml_path)
+source_names <- stats::setNames(
+  vapply(sources_directory$sources, function(s) s$name, character(1)),
+  vapply(sources_directory$sources, function(s) s$id, character(1)))
+agent_half_ids <- c("nhsn", "lpsn", "lorn", "mycobank", "ictv", "ecdc",
+                    "bacdive")
+antibiotic_half_ids <- c("aware", "atc", "gpw13", "unga79_2")
+
+test_that("the infectious-agent half stands and falls with its flag", {
+  off <- run_section_chunk(
+    "Reference-Report",
+    flags = list(show_infectious_agent_sources = FALSE,
+                 show_antibiotic_sources = TRUE,
+                 show_atc_source = TRUE,
+                 show_access_share_sources = TRUE))
+  expect_no_match(off, paste0("### ", agent_half_heading), fixed = TRUE,
+                  label = "the half's heading leaves with the half")
+  for (id in agent_half_ids) {
+    expect_no_match(off, source_names[[id]], fixed = TRUE,
+                    label = paste0("source `", id, "` leaves with the half"))
+  }
+  # The other half is untouched: the section keeps its purpose.
+  expect_match(off, paste0("### ", antibiotic_half_heading), fixed = TRUE,
+               label = "the antibiotic half stands on its own flag")
+  on <- run_section_chunk(
+    "Reference-Report",
+    flags = list(show_infectious_agent_sources = TRUE,
+                 show_antibiotic_sources = FALSE,
+                 show_atc_source = FALSE,
+                 show_access_share_sources = FALSE))
+  for (id in agent_half_ids) {
+    expect_match(on, source_names[[id]], fixed = TRUE,
+                 label = paste0("source `", id, "` prints with the half on"))
+  }
+})
+
+test_that("the antibiotic half stands and falls with its flag", {
+  off <- run_section_chunk(
+    "Reference-Report",
+    flags = list(show_infectious_agent_sources = TRUE,
+                 show_antibiotic_sources = FALSE,
+                 show_atc_source = FALSE,
+                 show_access_share_sources = FALSE))
+  expect_no_match(off, paste0("### ", antibiotic_half_heading), fixed = TRUE,
+                  label = "the half's heading leaves with the half")
+  for (id in antibiotic_half_ids) {
+    expect_no_match(off, source_names[[id]], fixed = TRUE,
+                    label = paste0("source `", id, "` leaves with the half"))
+  }
+  expect_match(off, paste0("### ", agent_half_heading), fixed = TRUE,
+               label = "the infectious-agent half stands on its own flag")
+})
+
+test_that("the ATC entry follows the antibiotic table alone", {
+  # The ATC/DDD index classifies the antibiotics the utilization table groups;
+  # of the two antibiotic tables it follows only that one.
+  out <- run_section_chunk(
+    "Reference-Report",
+    flags = list(show_infectious_agent_sources = TRUE,
+                 show_antibiotic_sources = TRUE,
+                 show_access_share_sources = TRUE,
+                 show_atc_source = FALSE))
+  expect_no_match(out, source_names[["atc"]], fixed = TRUE,
+                  label = "the ATC entry leaves when no antibiotic table prints")
+  expect_match(out, source_names[["aware"]], fixed = TRUE,
+               label = "the AWaRe entry stands on the half's own flag")
+})
+
+test_that("the Access share targets follow the risk table alone", {
+  # The Access-share footnote of the risk table names the programme of work
+  # and the resolution; the AWaRe classification prints in the antibiotic
+  # table too, so only these two entries follow the risk table alone.
+  out <- run_section_chunk(
+    "Reference-Report",
+    flags = list(show_infectious_agent_sources = TRUE,
+                 show_antibiotic_sources = TRUE,
+                 show_atc_source = TRUE,
+                 show_access_share_sources = FALSE))
+  expect_no_match(out, source_names[["gpw13"]], fixed = TRUE,
+                  label = "the programme-of-work entry follows the risk table")
+  expect_no_match(out, source_names[["unga79_2"]], fixed = TRUE,
+                  label = "the resolution entry follows the risk table")
+  expect_match(out, source_names[["aware"]], fixed = TRUE,
+               label = "the AWaRe entry stays")
+  expect_match(out, source_names[["atc"]], fixed = TRUE,
+               label = "the ATC entry stays")
+})
+
+test_that("the translated-names note stands with the infectious-agent half", {
+  note_resource <- sources_config$sourcesAttributions$translationCatalogue
+  licence_link <- "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
+  note <- gsub("{licence}", licence_link, note_resource, fixed = TRUE)
+  off <- run_section_chunk(
+    "Reference-Report", language = "de",
+    flags = list(show_infectious_agent_sources = FALSE,
+                 show_antibiotic_sources = TRUE,
+                 show_atc_source = TRUE,
+                 show_access_share_sources = TRUE))
+  expect_false(grepl(note, off, fixed = TRUE),
+               label = "the note leaves with the half of the names it covers")
+  on <- run_section_chunk(
+    "Reference-Report", language = "de",
+    flags = list(show_infectious_agent_sources = TRUE,
+                 show_antibiotic_sources = TRUE,
+                 show_atc_source = TRUE,
+                 show_access_share_sources = TRUE))
+  expect_true(grepl(note, on, fixed = TRUE),
+              label = "a translated edition with the half prints the note")
+})
+
+test_that("the chunk refuses a report that computes no visibility flags", {
+  # A render whose setup forgot the flags would print the whole section under
+  # a half that no table of the report needs; a loud failure is the only
+  # answer that cannot ship quietly.
+  expect_error(run_section_chunk("Reference-Report", flags = list()),
+               class = "neoipcr_sources_flags_unset")
+})
+
+test_that("a half flag set to anything but one logical value refuses the render", {
+  # A half flag the setup computed wrong — a string, a count — says nothing
+  # about the tables; taking the string TRUE for unset would print the other
+  # half alone, and taking it for set the half alone: the render refuses and
+  # names the flag either way.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = "TRUE",
+                   show_antibiotic_sources = TRUE)),
+    class = "neoipcr_sources_flag_malformed")
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = c(TRUE, FALSE))),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+test_that("a half flag of NA names its own refusal", {
+  # A half flag that is NA is neither the unset case (a setup that computed
+  # nothing) nor a value the chunk can read.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = NA,
+                   show_antibiotic_sources = TRUE)),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+test_that("a malformed half refuses even when the other half is unset", {
+  # An unset flag must not hide a malformed one: `show_infectious_agent_sources`
+  # is absent here and `show_antibiotic_sources` is a string, and the refusal
+  # has to name the malformed one, which a guard that stopped at the first
+  # unset flag would never see.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_antibiotic_sources = "yes")),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+test_that("an entry flag set to anything but one logical value refuses the render", {
+  # An entry flag set to a stray value says nothing about its entry: read as
+  # unset it hides the entry under a table that prints, read as set it prints
+  # the entry under a table that left.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = TRUE,
+                   show_atc_source = "yes")),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+test_that("an unset entry flag refuses the render like a half flag", {
+  # The ATC switch decides one entry of the antibiotic half; a setup that
+  # stopped computing it would print the entry under a utilization table that
+  # left, so the chunk refuses rather than default it to printing.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = TRUE)),
+    class = "neoipcr_sources_flags_unset")
+})
+
+test_that("an unset entry flag refuses the other half's entry too", {
+  # The Access share entries are gated by the same rule as the ATC entry, and
+  # both are read before any of the half's text is written.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = TRUE,
+                   show_atc_source = TRUE)),
+    class = "neoipcr_sources_flags_unset")
+})
+
+test_that("a malformed entry flag refuses even when its half is off", {
+  # A switch no half of this render prints is still a switch the setup got
+  # wrong, and the refusal that names it must not depend on the half.
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = FALSE,
+                   show_atc_source = "yes")),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+# The four flags the shared chunk reads, each assigned exactly once at the
+# top level of a report's own _setup.qmd. The section's own tests set them by
+# hand, since `run_section_chunk()` does not run a report's setup; a setup
+# that lost one would only be caught by a render of the whole report. This
+# reads them where they are written, so the wiring that gives the shared
+# chunk its flags stands on its own.
+section_setup_flags <- c("show_infectious_agent_sources",
+                         "show_antibiotic_sources",
+                         "show_atc_source",
+                         "show_access_share_sources")
+
+test_that("each report's setup assigns every flag the shared chunk reads", {
+  for (report in c("Reference-Report", "Partner-Report")) {
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    assigns <- as.list(parse(src))
+    for (flag in section_setup_flags) {
+      e <- Filter(function(x) {
+        is.call(x) && identical(as.character(x[[1]]), "<-") &&
+          identical(as.character(x[[2]]), flag)
+      }, assigns)
+      expect_identical(length(e), 1L,
+                       label = paste0(report, ": `", flag,
+                                      "` is assigned exactly once"))
+    }
+  }
+})
+
+# The chunk that prints the section refuses a flag it cannot read, so a
+# report's setup must compute each of the four as one logical value. The four
+# assignments combine the values the setups call the prints — booleans over the
+# switches and the dataset — so those prints stand in here as inputs, and what
+# the run proves is that each setup's own assignments turn them into one
+# logical value.
+test_that("each report's setup computes the flags it hands the section", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    }, add = TRUE)
+    for (report in c("Reference-Report", "Partner-Report")) {
+      install_render_setup(report, "none")
+      src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                         output = tempfile(fileext = ".R"))
+      body <- Filter(function(x) {
+        is.call(x) && identical(as.character(x[[1]]), "<-") &&
+          is.symbol(x[[2]]) && as.character(x[[2]]) %in% section_setup_flags
+      }, as.list(parse(src)))
+      expect_identical(length(body), length(section_setup_flags),
+                       label = paste0(report, ": the flags are four assignments"))
+      params <<- as.list(c(
+        includeRiskDensityRateTable = TRUE,
+        includeAntibioticUtilisationTable = TRUE))
+      risk_table_prints <- TRUE
+      antibiotic_utilization_prints <- TRUE
+      agent_per_infection_prints <- TRUE
+      resistant_prints <- TRUE
+      infectious_agent_resistance_prints <- TRUE
+      show_section_infectious <- TRUE
+      for (assignment in body) eval(assignment, envir = environment())
+      for (flag in section_setup_flags) {
+        value <- get(flag, envir = environment())
+        expect_true(is.logical(value) && length(value) == 1L && !is.na(value),
+                    label = paste0(report, "/`", flag, "`: one logical value"))
+      }
+    }
+  })())
 })
 
 # The quartile interval columns the engine stores beside each quartile: the

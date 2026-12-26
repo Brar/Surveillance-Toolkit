@@ -284,26 +284,28 @@ sparse_threshold <- sparse_threshold_from(reference_data)
 # NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
 # these checks, whatever the compatibility list says: a stored dataset
 # outlives every release, as stated at `_tbl-abr-infection-rate.qmd`.
-abr_rate_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "abr_infection_rate_ontology_table",
-    "abr_infection_rate_table"))
-organism_rate_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_resistance_rate_ontology_table",
-    "infectious_agent_resistance_rate_table",
-    "organism_resistance_rate_table"))
+# The slot lists name the slots each table tries, in the order it tries them,
+# from one place: the shape checks below, the sources-section flags, and the
+# tables' own chunk reads all answer to these names.
+abr_rate_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "abr_infection_rate_ontology_table",
+  "abr_infection_rate_table")
+infectious_agent_resistance_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "infectious_agent_resistance_rate_ontology_table",
+  "infectious_agent_resistance_rate_table",
+  "organism_resistance_rate_table")
+agent_per_infection_slots <- c(
+  if (identical(infectious_agent_rows, "ontology"))
+    "infectious_agent_detection_rate_per_agent_ontology_table",
+  "infectious_agent_detection_rate_per_agent_table")
+abr_rate_engine <- ia_engine_table(reference_data, abr_rate_slots)
+organism_rate_engine <- ia_engine_table(reference_data, infectious_agent_resistance_slots)
 detection_rate_engine <- local({
   iad <- reference_data$infectious_agent_detection_rate_per_inf_type_table
   !is.null(iad) && "tested_pooled" %in% names(iad)
 })
 agent_per_infection_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_detection_rate_per_agent_ontology_table",
-    "infectious_agent_detection_rate_per_agent_table"))
+  reference_data, agent_per_infection_slots)
 
 # Whether the stored slot holds a table this chunk can print stands here,
 # before the table's chunk reads it: the chunk must not abort on a stored
@@ -605,6 +607,56 @@ device_table_prints <- table_prints_figures(
 risk_table_prints <- table_prints_figures(
   params$includeRiskDensityRateTable, reference_data,
   "usage_density_rate_table")
+
+# The closing sources section prints the half whose tables print: the
+# infectious-agent sources name the rows of the three tables that carry the
+# shared source note, and the antibiotic sources those of the risk and the
+# antibiotic-utilization tables. The tables of infectious agents render from
+# the first of their slots the dataset carries, so each of these asks that
+# slot, read through `ia_stored_slot` from the lists above. Two entries cite
+# one table alone — the ATC index the utilization table and the Access share
+# targets the risk table — and stand on flags of their own.
+antibiotic_utilization_prints <- table_prints_figures(
+  params$includeAntibioticUtilisationTable, reference_data,
+  "antibiotic_utilization_table")
+agent_per_infection_prints <- local({
+  slot <- ia_stored_slot(reference_data, agent_per_infection_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeAgentPerInfectionRateTable, reference_data, slot)
+})
+resistant_prints <- local({
+  slot <- ia_stored_slot(reference_data, abr_rate_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeResistantPathogenInfectionRateTable, reference_data, slot)
+})
+infectious_agent_resistance_prints <- local({
+  slot <- ia_stored_slot(reference_data, infectious_agent_resistance_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeOrganismResistanceRateTable, reference_data, slot)
+})
+show_infectious_agent_sources <- agent_per_infection_prints ||
+  resistant_prints || infectious_agent_resistance_prints
+show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
+show_atc_source <- antibiotic_utilization_prints
+show_access_share_sources <- risk_table_prints
+
+# The methods text on the patient population closes with the sentence that
+# speaks of the two case-mix figures. A figure the dataset withholds prints no
+# distribution — the report prints its withheld-note in the figure's place —
+# so the sentence names only the figures that print, and leaves with neither.
+birth_weight_figure_prints <- params$includeBirthWeightFigure &&
+  !withheld_figure(reference_data, "birth_weight_figure")
+gestational_age_figure_prints <- params$includeGestationalAgeFigure &&
+  !withheld_figure(reference_data, "gestational_age_figure")
+patient_population_text <- paste(c(
+  sR$methods$patient_population,
+  if (birth_weight_figure_prints && gestational_age_figure_prints) {
+    sR$methods$patient_population_figures
+  } else if (birth_weight_figure_prints) {
+    sR$methods$patient_population_figures_birth_weight
+  } else if (gestational_age_figure_prints) {
+    sR$methods$patient_population_figures_gestational_age
+  }), collapse = " ")
 
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The

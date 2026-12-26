@@ -1462,6 +1462,30 @@ show_section_patient_population <- params$includeIntroductionTexts ||
   params$includeBirthWeightFigure ||
   params$includeGestationalAgeFigure
 
+# The closing sources section prints the half whose tables the department
+# asks for. The department's own figures print whatever the reference
+# withholds — an empty table still says so — so the switches alone decide
+# here, where the Reference Report asks whether its dataset lets a table
+# print figures. The entries that one table alone cites follow its switch.
+show_infectious_agent_sources <- show_section_infectious
+show_antibiotic_sources <- params$includeRiskDensityRateTable ||
+  params$includeAntibioticUtilisationTable
+show_atc_source <- params$includeAntibioticUtilisationTable
+show_access_share_sources <- params$includeRiskDensityRateTable
+
+# The methods text on the patient population names only the case-mix figures
+# that print. This report prints each figure it asks for — it keeps its own
+# counts whole where the reference withholds — so the switches decide.
+patient_population_text <- paste(c(
+  sR$methods$patient_population,
+  if (params$includeBirthWeightFigure && params$includeGestationalAgeFigure) {
+    sR$methods$patient_population_figures
+  } else if (params$includeBirthWeightFigure) {
+    sR$methods$patient_population_figures_birth_weight
+  } else if (params$includeGestationalAgeFigure) {
+    sR$methods$patient_population_figures_gestational_age
+  }), collapse = " ")
+
 # ── Conditional block helpers ────────────────────────────────────
 # Emit fenced div markers for R-controlled conditional content.
 # content-visible when flag is TRUE, content-hidden when FALSE.

@@ -1,4 +1,4 @@
-`r sR$methods$patient_population`
+`r patient_population_text`
 
 `r sR$methods$crude_rates`
 
