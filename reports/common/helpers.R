@@ -1570,7 +1570,9 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
 }
 
 #' Format dataset metadata and counts into display-ready values (dR fields)
-#' @param metadata List with data_up_to, effective_analysis_period, countries, dataset_options
+#' @param metadata List with data_up_to, effective_analysis_period, countries,
+#'   dataset_options, and the effective_analysis_period_is_whole_range_import
+#'   record neoipcr stamps on an edition's dataset
 #' @param counts Named list of raw numeric values (n_departments, n_patients, etc.)
 #' @param sR String resources
 #' @return Named list of formatted display values
@@ -1610,7 +1612,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
       metadata$dataset_options$surveillance_end_to,
       sR
     ),
-    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
+    effectiveAnalysisPeriodFootnote = if (isTRUE(
+      metadata$effective_analysis_period_is_whole_range_import)) {
+      # neoipcr calculated this dataset from a whole-range import and
+      # records that its period is that import's span; the report presents
+      # one class or range of those patients, and the plain footnote would
+      # name the wrong ones. The stored bounds are no sign: an import
+      # narrowed at the source carries the very options an edition stores.
+      sR$headerList$effectiveAnalysisPeriodFootnoteEdition
+    } else {
+      sR$headerList$effectiveAnalysisPeriodFootnote
+    },
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {

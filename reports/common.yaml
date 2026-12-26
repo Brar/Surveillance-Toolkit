@@ -296,6 +296,13 @@ headerList:
   dataUpTo: "Data up to"
   reportingPeriod: "Reporting period"
   effectiveAnalysisPeriod: "Effective analysis period"
+  # The effective period a class or range edition carries: neoipcr states it
+  # as the whole dataset's span, so the footnote says whose span it is.
+  effectiveAnalysisPeriodFootnoteEdition: >-
+    The effective analysis period is the time span between the surveillance
+    end date of the earliest patient and the surveillance end date of the
+    latest patient in the whole dataset. This report presents one class or
+    range of the patients in that dataset.
   gestationalAgeFilter: "Gestational age filter"
   ignoresInclusionCriteria: "ignores the NeoIPC Surveillance inclusion criteria."
   includesTestDepartments: "includes test departments"

@@ -245,6 +245,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The effective analysis period of a birth-weight-class or gestational-age-range
+  report is now footnoted with the span it is: neoipcr's record on an edition's
+  dataset says the period is the whole-range import's, of which the report
+  presents one class or range, and the footnote beside it said the surveillance
+  end dates of the report's own patients. The record alone decides — an
+  edition's stored bounds look exactly like an import narrowed at the source —
+  so every other dataset keeps the plain footnote. Where the Partner Report's
+  comparative table shows the two columns different texts, each column's figure
+  now carries its own footnote, and the mark stands beside the figure it
+  explains.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
