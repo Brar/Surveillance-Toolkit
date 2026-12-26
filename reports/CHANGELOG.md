@@ -260,9 +260,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the risk-factor and secondary-BSI texts follow the shape of their own
   table, as the infectious-agent texts do; the Reference Report's
   introduction says a patient record stands for a patient of one department;
-  and the Validation Summary states the coordinating centre's corrections of
-  stored values in a single sentence, which prints only above a table that
-  counts some.
+  and the Validation Summary says in a single sentence that values in the
+  records used for the report were corrected automatically, without changing
+  the stored records. It prints only above a table that counts such a
+  correction. The text and the table's caption named the coordinating centre
+  as the one who made the corrections, which the import makes by itself.
 - The Partner Report prints the tables of nosocomial and of device-associated infections for a
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.
