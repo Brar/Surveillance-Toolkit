@@ -250,7 +250,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   a list of its own; it was mentioned only where another metric raised the callout, and in no list.
   The list of what is high gives the department's figure and the limit beside each name, since the
   table prints no interval of the pooled rate unless a setting asks for it. The lists of the
-  antibiotic groups and the sentences on surgical procedures follow the same rule.
+  antibiotic groups and the sentences on surgical procedures follow the same rule. The general
+  sentence on the listed values says that they differ from the reference population, no longer
+  "notably", since a rate can lie just above the limit. Where a reference dataset withholds a single
+  quartile of a row, one that stands still tells what lies above or below it.
 - The Partner Report's comparison texts name possible reasons for a result and judge no result as good
   or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A

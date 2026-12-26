@@ -428,9 +428,9 @@ outlier:
     share of the reference population. The reference gives no quartiles for
     them:
   generic_summary: >-
-    The values for {metric_names} are notably different from the
-    reference population and should be reviewed in the context of
-    your department's clinical setting and case mix.
+    The values for {metric_names} differ from the reference population
+    and should be reviewed in the context of your department's clinical
+    setting and case mix.
 
   heading: "Comparison with reference data"
 

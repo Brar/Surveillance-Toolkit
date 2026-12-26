@@ -4090,7 +4090,7 @@ msgstr ""
 #. type: Hash Value: outlier generic_summary
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The values for {metric_names} are notably different from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
+msgid "The values for {metric_names} differ from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
 msgstr ""
 
 #. type: Hash Value: outlier heading

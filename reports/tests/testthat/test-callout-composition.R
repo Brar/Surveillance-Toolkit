@@ -57,7 +57,7 @@ bullets <- function(text)
   sub("^- ", "", grep("^- ", strsplit(text, "\n", fixed = TRUE)[[1]], value = TRUE))
 general <- function(...) paste0(
   "The values for ", paste0('"', c(...), '"', collapse = " and "),
-  " are notably different from the reference population")
+  " differ from the reference population and should be reviewed")
 
 # ── Lists and the general sentence ──────────────────────────────────
 
@@ -235,7 +235,7 @@ test_that("the kinds of an infection are named only where one was recorded", {
                     nec = "zero", nec_medical = "zero")
     expect_identical(bullets(text), c("Primary sepsis/BSI", "Clinical sepsis",
                                       "NEC", "Medical NEC"))
-    expect_no_match(text, "notably different", fixed = TRUE)
+    expect_no_match(text, "The values for", fixed = TRUE)
   })
 })
 
