@@ -3,7 +3,6 @@ project:
 profile:
   group:
     - [en, de, it]
-date-meta: now
 echo: false
 engine: knitr
 filters: ["../filters/pandoc-quotes.lua"]

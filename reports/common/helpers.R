@@ -1133,7 +1133,7 @@ format_selected_surveillance_ends <- function(from, to, sR) {
     as.character(interpolate_translation(sR$headerList$surveillanceEndFrom,
                                          date = format_date_named(from, sR)))
   } else {
-    paste(format_date_named(from, sR), format_date_named(to, sR), sep = " - ")
+    paste(format_date_named(from, sR), format_date_named(to, sR), sep = "\u2013")
   }
 }
 
@@ -1488,6 +1488,20 @@ reconciliation_summary_rows <- function(summaries, sR) {
       label   = purrr::map_chr(.data$reconciliation_id, label_of),
       records = dplyr::coalesce(unname(kind_labels[.data$record_kind]), .data$record_kind)) |>
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
+}
+
+#' Whether a reconciliation corrected any record of the datasets compared
+#'
+#' The sentence that announces the table of the reconciliations says that
+#' records were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
 }
 
 #' Format the reconciliation summaries of one or more datasets as a table
@@ -2769,6 +2783,54 @@ infectious_agents_opening <- function(agents, infections, agents_text,
       sR$infectious_agents_recorded,
       agent_count = agents_text, infection_count = infections_text)
   }
+}
+
+#' Pick the surgery section's opening sentence so it agrees
+#'
+#' The sentence gives the departments that operate and the patients operated
+#' on among them, and its verb follows the patient count: one patient
+#' operated on stands singular. No form follows the departments count: the
+#' catalogue holds one entry for one English text, and this sentence is one
+#' text whatever the departments count. The setup reaches this only where the
+#' section shows its tables and the introduction texts print. Where any
+#' figure is missing or NA — an absent slot, a share whose denominator
+#' carried none, a ratio standing at NA — the helper answers the empty
+#' string: the report is public and a sentence with holes in it is
+#' unreadable, so the section opens with its table or the table's note
+#' instead.
+#' @param patients The raw count of operated patients, as the dataset stored it.
+#' @param parts A named list of the formatted figures by placeholder name,
+#'   as the dataset resources give them.
+#' @param sR String resources; `surgical_procedures_recorded` and its
+#'   singular form give them.
+#' @param table_reference The closing reference to the surgical procedure
+#'   rates table, as its `opening_cross_reference` string gives it where the
+#'   table prints; the empty string where it does not.
+#' @return The filled sentence as a glue object, closed with its own full
+#'   stop, or the empty string where a figure is missing or NA.
+surgical_section_opening <- function(patients, parts, sR,
+                                     table_reference = "") {
+  figures_present <- vapply(parts, function(part) {
+    length(part) == 1L && !is.na(part) && nzchar(part)
+  }, logical(1))
+  if (!all(figures_present)) {
+    return("")
+  }
+  form <- if (is_count_one(patients)) {
+    sR$surgical_procedures_recorded_patients_one
+  } else {
+    sR$surgical_procedures_recorded
+  }
+  interpolate_translation(
+    form,
+    department_count = parts$department_count,
+    department_total = parts$department_total,
+    department_share = parts$department_share,
+    patient_count = parts$patient_count,
+    patient_total = parts$patient_total,
+    patient_share = parts$patient_share,
+    operations_per_patient = parts$operations_per_patient,
+    table_reference = table_reference)
 }
 
 #' Escape text for insertion into LaTeX as literal text

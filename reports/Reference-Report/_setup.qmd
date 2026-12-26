@@ -376,6 +376,25 @@ antibiotic_methods <- if (antibiotic_rate_engine)
   if (isTRUE(params$includeRiskDensityRateTable))
     sR$methods$antibiotic_utilization_stored else
     sR$methods$antibiotic_utilization_stored_no_risk_factors_table
+
+# The methods texts of the risk-factor and secondary-BSI tables state the
+# measures of the table they stand under, so they follow its shape: a table
+# stored before the days-of-therapy shape carries neither the Not classified
+# category nor the Access share, and the earlier secondary-BSI table no
+# follow-up column. The checks mirror `rd_new_shape` at
+# `_tbl-risk-density-rates.qmd` and the follow-up marker at
+# `_tbl-secondary-bsi-rates.qmd`.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
+# these checks, whatever the compatibility list says: a stored dataset
+# outlives every release.
+risk_density_rate_engine <- local({
+  rd <- reference_data$usage_density_rate_table
+  !is.null(rd) && risk_density_access_share %in% as.character(rd$factor)
+})
+secondary_bsi_rate_engine <- local({
+  sb <- reference_data$secondary_bsi_rate_table
+  !is.null(sb) && "followup_pooled" %in% names(sb)
+})
 ```
 
 ```{r Department minimum check}
@@ -771,6 +790,30 @@ nosocomial_overall_sentence <- if (!show_nosocomial_opening ||
   interpolate_translation(sR$nosocomial_opening_overall,
                           clauses = paste0(nosocomial_severe_infections_clause,
                                            nosocomial_patients_clause))
+
+# The surgery section's opening sentence, in the form that agrees with the
+# patient count it reports; the helper holds the selection, and the dataset's
+# formatted figures fill it. The assignment stands empty where the
+# section closes with both surgical tables' switches off or the
+# introduction texts are off, because the content file still
+# evaluates the expression in it under `.show(FALSE)`'s inclusion, and
+# the helper answers empty wherever a figure is missing or NA, so the section
+# opens with its table rather than a sentence with holes.
+surgical_procedures_recorded <- if (!show_section_surgical ||
+    !params$includeIntroductionTexts) "" else
+  surgical_section_opening(
+    ref_counts$n_surgical_patients,
+    list(department_count = dR$numberOfSurgicalDepartments,
+         department_total = dR$numberOfDepartments,
+         department_share = dR$proportionOfSurgicalDepartments,
+         patient_count = dR$numberOfSurgicalPatients,
+         patient_total = dR$numberOfPatients,
+         patient_share = dR$proportionOfOperatedPatients,
+         operations_per_patient = dR$numberOfSurgicalProceduresPerPatient),
+    sR,
+    if (surgery_prose_names_table)
+      sR[["tbl-surgical-procedure-rates"]]$opening_cross_reference
+    else "")
 
 # The per-infection-type figures and their clauses print where the section's
 # opening prints, and fall back with it: a render that keeps the opening out

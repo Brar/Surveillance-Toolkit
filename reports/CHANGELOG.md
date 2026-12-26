@@ -16,8 +16,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Added
 
 - The birth-weight and gestational-age case-mix figures of the Partner and
-  Reference Reports describe their values to a screen reader, not just their
-  construction. Where a figure prints, its description states the patient
+  Reference Reports describe their values to a screen reader in the HTML reports,
+  not just their construction. The PDFs carry no structure tags, so the
+  descriptions do not reach a screen reader there. Where a figure prints, its
+  description states the patient
   count of the dataset it draws, that dataset's quartiles and mean as its own
   axis labels show them, and, wherever its density curve draws, the span that
   curve covers. A joined reference is described by its own sentences beside
@@ -203,15 +205,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
-- The methods of both reports state how the reports of the birth-weight classes and
-  gestational-age ranges keep a department's figures private and what the edition accepts of
-  a read-back of them, what comparing a department with patients like its own costs in
-  statistical power, which classes hold no reference of their own, and how many actively
-  participating departments a report needs before it is published; they describe how a
-  figure whose uncertainty cannot be estimated prints, without an interval and with a note
-  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
-  Protocol's stratified comparison and its standardized infection rate are not yet
-  implemented.
+- The methods of both reports state how a figure whose uncertainty cannot
+  be estimated prints, without an interval and with a note that says so, and
+  that the report's rates are crude.
 - The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
   carry the notes the use-rate figures already carried: a share resting on a sparse
   denominator is explained by a note naming the patients given any antibiotic it counts
@@ -222,6 +218,26 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- What a table's figures count, over what, and per how many now stands in the
+  optional methods text of that table: the texts of the incidence-density,
+  device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
+  their measures' denominators and scales, the device text following the
+  NeoIPC Core Protocol's one rule of association for every device (version
+  1.2, p. 20); the risk-factor text gives the catheter day and the day of
+  ventilatory support their one definition of at least 12 hours on the
+  calendar day; the incidence-density, device-associated, and SSI texts state
+  the counting rules a reader needs for their figures — the days on which no
+  new infection counts, clinical sepsis within the catheter- and
+  peripheral-line rates, and the stays whose infections the SSI rate counts;
+  the SSI-rate and exposed-patients tables gained methods texts of their own;
+  the risk-factor and secondary-BSI texts follow the shape of their own
+  table, as the infectious-agent texts do; the Reference Report's
+  introduction says a patient record stands for a patient of one department;
+  and the Validation Summary says in a single sentence that values in the
+  records used for the report were corrected automatically, without changing
+  the stored records. It prints only above a table that counts such a
+  correction. The text and the table's caption named the coordinating centre
+  as the one who made the corrections, which the import makes by itself.
 - The Partner Report prints the tables of nosocomial and of device-associated infections for a
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.
@@ -587,9 +603,6 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   them, rows on a further page stood without heads, or the heads alone at the foot of a page.
 - The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
   them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
-- The methods of both reports say that the overall Reference Report withholds a figure of exposure
-  that would tell how many patient-days the stays without its day count have, where these come from
-  fewer than 5 departments.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
@@ -603,6 +616,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The reports' title tables now join a selected surveillance-end date range with an en dash,
+  the form the effective analysis period's row beside it already takes; the range printed with a
+  hyphen set off by spaces.
+- The Reference Report's surgery section opening now agrees with the patient count it reports: it
+  read "were operated on" for one patient too. The sentence moved from the content file into the
+  string layer, where a singular form stands for one patient operated on and every other count
+  reads in the plural. Where a figure is missing or NA the opening falls silent and the section
+  opens with its table or the table's note; the report never prints a sentence with holes in it.
 - Both reports say under every pooled figure of the reference when its data are sparse or its
   confidence interval rests on few degrees of freedom. The notes were missing under the shares of
   the infectious agents by type of infection in the Reference Report, under the share of infections
@@ -651,11 +672,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   in both reports' tables of infectious agents, and the reference's pooled rate and quartiles in
   the Partner Report's tables of secondary bloodstream infections and of microbiological testing.
 - Every HTML report that `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` write holds its own
-  figures of birth weight and gestational age, and is a single file. The figures stood in files beside
+  figures of birth weight and gestational age in one file. The figures stood in files beside
   the report, named alike for every report in a folder, so that after a build of several departments, or
   a further build into the same folder, all HTML reports there showed the figures of the last one.
   Reports in languages without a source file of their own shared them with the English report too. PDF
-  and DOCX files always held their own figures.
+  and DOCX files always held their own figures. The single HTML file is not wholly self-contained: its
+  display-math formulas load MathJax from the web when the report is opened.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
