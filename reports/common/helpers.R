@@ -1493,7 +1493,7 @@ reconciliation_summary_rows <- function(summaries, sR) {
 #' Whether a reconciliation corrected any record of the datasets compared
 #'
 #' The sentence that announces the table of the reconciliations says that
-#' stored values were corrected, so it asks this first. Rows in the table are
+#' records were corrected, so it asks this first. Rows in the table are
 #' not enough: they can count only records that were reported and kept as
 #' stored, or show a dash for a count the dataset does not give.
 #' @param summaries List of the `reconciliationSummary` slots that the report

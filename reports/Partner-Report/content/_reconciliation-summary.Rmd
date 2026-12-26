@@ -1,1 +1,1 @@
-Before the rules were applied, the coordinating centre corrected stored values; @tbl-reconciliation-summary shows which, and in how many records.
+The coordinating centre corrected some of the records used for this report; @tbl-reconciliation-summary shows what was corrected, and in how many records.
