@@ -4180,7 +4180,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_bsi action_low_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. Infectious-agent detection rates{ref_detection_table} may help confirm adequate diagnostic workup."
+msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. Infectious-agent detection rates{ref_detection_table} may help show whether differences in diagnostic practices contribute to this."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi metric_label
@@ -4426,7 +4426,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_severe_infection action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Diagnostic completeness{ref_detection_table} may help confirm this is supported by thorough microbiological workup."
+msgid "Infectious-agent detection rates{ref_detection_table} may help show whether differences in diagnostic practices contribute to this."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_severe_infection metric_label

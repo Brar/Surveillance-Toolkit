@@ -449,6 +449,11 @@ test_that("no text calls care or prevention effective", {
   })
 })
 
+test_that("no text seeks to confirm a result", {
+  with_callouts(function()
+    expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE))
+})
+
 test_that("the text on 3GCR draws no conclusion on carbapenems", {
   with_callouts(function() {
     says <- function(car) paste(interpret_abr_gram_negative(

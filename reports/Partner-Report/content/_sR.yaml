@@ -482,8 +482,8 @@ outlier:
     action_low_narrowed: >-
       This pattern may reflect a low rate of non-device-associated
       sepsis/BSI.
-      Infectious-agent detection rates{ref_detection_table} may help
-      confirm adequate diagnostic workup.
+      Infectious-agent detection rates{ref_detection_table} may help show
+      whether differences in diagnostic practices contribute to this.
     metric_label: "primary sepsis/BSI rate"
     paired_label: "device-associated sepsis/BSI rates"
 
@@ -610,8 +610,8 @@ outlier:
       device-associated infection rates{ref_dev_ass_table} may help
       identify where the elevation is concentrated.
     action_low: >-
-      Diagnostic completeness{ref_detection_table} may help confirm
-      this is supported by thorough microbiological workup.
+      Infectious-agent detection rates{ref_detection_table} may help show
+      whether differences in diagnostic practices contribute to this.
     metric_label: "overall severe infection rate"
   resistance_test_interpretation_routine_high: >-
     High resistance testing rates suggest extensive testing, which may
