@@ -31,6 +31,14 @@ ia_engine_table <- function(data, slots) {
   FALSE
 }
 
+# The headings of the resistance categories in the tables that repeat their
+# rows under each, by the engine's codes. The labels are Markdown.
+ia_category_labels <- function(abr, sR) {
+  labels <- c("3gcr" = sR$`3gcr_label`, car = sR$carbr_label,
+              cor = sR$colr_label, mrsa = sR$mrsa_label, vre = sR$vre_label)
+  unname(labels[as.character(abr)])
+}
+
 # The lower-cased form of an identity. The locale-aware `tolower()` must not
 # fold identifiers: its case tables are the platform's, and a Turkish casing
 # would map the capital I to a dotless letter, leaving an identity like
@@ -72,8 +80,11 @@ ia_total_rows <- function(table_data) {
 # The names the tables print for their rows. A dataset names its Total in
 # English whatever the report's language is, so the Total takes `total`, the
 # report's own word for it; every other row keeps the name the dataset gives.
+# A table that the calculation took every row out of has no names.
 ia_printed_names <- function(table_data, total) {
-  ifelse(ia_total_rows(table_data), total, as.character(table_data$group))
+  labels <- as.character(table_data$group)
+  labels[ia_total_rows(table_data)] <- total
+  labels
 }
 
 # The printed label of every row, under its lowercased identity: the state

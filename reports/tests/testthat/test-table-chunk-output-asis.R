@@ -13,9 +13,13 @@
 # `no_data_table()`: purl carries each chunk's options as `#|` comment
 # lines at the head of its region, so a chunk is its region's leading `#|`
 # run plus the code that follows.
-no_data_chunks <- function(report) {
-  files <- list.files(report_path(report, "tables"), pattern = "\\.qmd$",
-                      full.names = TRUE)
+no_data_chunks <- function(files) {
+  # knitr reads a `!expr` option in the global environment, and leaves out a
+  # chunk whose `eval` it cannot read there.
+  if (!exists("params", envir = globalenv(), inherits = FALSE)) {
+    assign("params", list(), envir = globalenv())
+    on.exit(rm("params", envir = globalenv()))
+  }
   chunks <- list()
   for (file in files) {
     purled <- knitr::purl(file, quiet = TRUE, output = tempfile(fileext = ".R"))
@@ -43,10 +47,19 @@ no_data_chunks <- function(report) {
 }
 
 test_that("every labelled chunk printing a no-data sentence carries output: asis", {
-  checked <- 0L
   for (report in c("Reference-Report", "Partner-Report")) {
-    for (chunk in no_data_chunks(report)) {
-      checked <- checked + 1L
+    files <- list.files(report_path(report, "tables"), pattern = "\\.qmd$",
+                        full.names = TRUE)
+    chunks <- no_data_chunks(files)
+    # Every file that calls for such a sentence is among them, so that an
+    # extraction that loses a chunk cannot read as a clean pass.
+    calling <- Filter(function(file) {
+      any(grepl("no_data_table(", readLines(file, warn = FALSE), fixed = TRUE))
+    }, files)
+    expect_gt(length(calling), 5L)
+    expect_setequal(vapply(chunks, `[[`, character(1), "file"),
+                    basename(calling))
+    for (chunk in chunks) {
       expect_true(
         any(grepl("^#\\|[[:space:]]*output:[[:space:]]*asis[[:space:]]*$",
                   chunk$block)),
@@ -55,7 +68,4 @@ test_that("every labelled chunk printing a no-data sentence carries output: asis
       )
     }
   }
-  # A floor, so an enumeration that finds almost nothing cannot read as a
-  # clean pass over the whole tree.
-  expect_gt(checked, 10L)
 })

@@ -1543,8 +1543,7 @@ compute_col_widths <- function(tbl_data, stub_min, has_reference = TRUE,
   if (has_reference) {
     pooled_has_ci <- include_pooled_ci &&
       "ci_lower_ref" %in% names(tbl_data) && any(!is.na(tbl_data$ci_lower_ref))
-    q_has_ci <- include_quartile_ci &&
-      "q1_ci_lower_ref" %in% names(tbl_data) && any(!is.na(tbl_data$q1_ci_lower_ref))
+    q_has_ci <- include_quartile_ci && any_quartile_interval(tbl_data, "_ref")
     n_data_cols <- 5L
   } else {
     pooled_has_ci <- FALSE
@@ -1578,6 +1577,45 @@ compute_col_widths <- function(tbl_data, stub_min, has_reference = TRUE,
   )
 }
 
+# The widths of a table that prints a second share beside its rate, such as the
+# share of the infections that were tested: one column in the department's block
+# (`own`) and one in the reference's (`reference`). `cw` holds the widths that
+# compute_col_widths() gives the table without them. The two columns are as wide
+# as the rate's and the pooled figure's, whose settings decide whether they print
+# an interval, but beside a reference no wider than they need: for the share with
+# its interval on one line or, in the smaller type beside the quartiles'
+# intervals, on two, and for the head of a share that never prints one
+# (`interval`). The stub gives up that room as far as 22, and the other columns
+# share the rest in proportion: `scale` is the factor to their widths, so that
+# all add up to 100.
+share_col_widths <- function(cw, own, reference, interval = TRUE) {
+  most <- if (!reference) {
+    cw$rate
+  } else if (!interval) {
+    10
+  } else if (include_quartile_ci) {
+    11
+  } else {
+    17
+  }
+  own_w <- if (own) min(cw$rate, most) else 0
+  reference_w <- if (!reference) {
+    0
+  } else if (interval) {
+    min(cw$pooled, most)
+  } else {
+    most
+  }
+  shares <- own_w + reference_w
+  stub <- if (shares > 0) max(cw$stub - shares, 22) else cw$stub
+  list(
+    stub      = stub,
+    own       = own_w,
+    reference = reference_w,
+    scale     = (100 - stub - shares) / (100 - cw$stub)
+  )
+}
+
 # The data-validation section's summary tables show counts without a
 # confidence interval, so they take the font size compute_col_widths() gives
 # a table without one.
@@ -1603,16 +1641,14 @@ stored_sparse_threshold <- function(ds) {
   if (is.null(threshold)) 16 else threshold
 }
 
-if (!is.null(params$referenceDataFile)) {
-  if (!file.exists(params$referenceDataFile))
-    rlang::abort(sprintf("The file '%s' does not exist.", params$referenceDataFile))
-  reference_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
-    readChar(
-        params$referenceDataFile,
-        file.info(params$referenceDataFile)$size)))
-} else {
-  reference_data <- NULL
+read_reference_file <- function(path) {
+  if (is.null(path)) return(NULL)
+  if (!file.exists(path))
+    rlang::abort(sprintf("The file '%s' does not exist.", path))
+  rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
+    readChar(path, file.info(path)$size)))
 }
+reference_data <- read_reference_file(params$referenceDataFile)
 
 # The bounds stand as their own top-level assignment so the render
 # tests can read it by name, as the harness reads setup definitions.
@@ -1642,6 +1678,9 @@ benchmark_threshold_mismatch <- NULL
 if (!is.null(params$partnerDataFile)) {
   if (!file.exists(params$partnerDataFile))
     rlang::abort(sprintf("The file '%s' does not exist.", params$partnerDataFile))
+  # The figures of a stored file are calculated already.
+  if (!is.null(params$overallReferenceDataFile))
+    logWarn("partnerDataFile holds calculated figures; ignoring overallReferenceDataFile.")
   partner_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
     readChar(params$partnerDataFile,
              file.info(params$partnerDataFile)$size)))
@@ -1712,7 +1751,8 @@ if (!is.null(params$partnerDataFile)) {
     typedParams$unitCodes <- data_unit_codes
   }
 } else {
-  get_unit_data <- function(reference_data) with_error_trace(neoipcr::import_dhis2(
+  overall_reference_data <- read_reference_file(params$overallReferenceDataFile)
+  unit_data <- with_error_trace(neoipcr::import_dhis2(
       connection_options = get_connection_options(
         scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
         port = params$dhis2Port, path = params$dhis2Path),
@@ -1736,17 +1776,19 @@ if (!is.null(params$partnerDataFile)) {
         include_event = "full",
         include_test_data = isTRUE(params$includeTestData)
         )) |>
-    calculate_partner_department_data(reference_data = reference_data))
+    calculate_partner_department_data(
+      reference_data = reference_data,
+      overall_reference_data = overall_reference_data))
 
   benchmark_data <- if (is.null(reference_data)) {
-    neoipcr::get_benchmark_data(
-      own = get_unit_data(NULL))
+    neoipcr::get_benchmark_data(own = unit_data)
   } else {
-    neoipcr::get_benchmark_data(
-      own = get_unit_data(reference_data),
-      ref = reference_data)
+    neoipcr::get_benchmark_data(own = unit_data, ref = reference_data)
   }
 }
+
+effects_caution <- network_effects_caution(benchmark_data)
+if (!is.null(effects_caution)) logWarn(effects_caution)
 
 # The threshold the sparse footnotes name is the one the calculation stored:
 # in the dataset's metadata, or on the benchmark join built over two datasets
@@ -1959,7 +2001,7 @@ not_comparable_tables <- local({
 # withheld index naming its quartiles makes it `reference_withheld`, and the
 # refusal record naming its table makes every such row `reference_refused` —
 # the refusal keeps the reference columns of a joined slot blank
-# (`.benchmark_empty_columns()`, R/calc-api.R:2482-2488, at the pinned commit),
+# (`.benchmark_empty_columns()` in neoipcr's R/calc-api.R),
 # so the figures alone cannot tell the reasons. Both readings are
 # the ones the table's own notes take, and an interpretation that calls such
 # a quartile one the reference has not yet reached misnames the dataset's
@@ -2284,11 +2326,11 @@ reference_comparison_printable <-
 # count whose coordinate stands in the reference dataset's index says "the
 # reference dataset withholds this", where one whose coordinate is absent
 # stays the incomplete-counts case. `reports/common/withheld.R` names the
-# rule's lines in the engine. The refusal is read before the withheld verdict,
-# as the case-mix figures read it: the engine refuses the join before it
+# engine's functions that hold the rule. The refusal is read before the
+# withheld verdict, as the case-mix figures read it: the engine refuses the join before it
 # joins, so a refused table takes no reference rows whatever the index still
 # marks for it, and the record of the refusal is what a reader of the join
-# sees (R/calc-api.R:527-528 at the pinned commit).
+# sees (`get_benchmark_data()` in neoipcr's R/calc-api.R).
 # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R; a
 # stored reference dataset predating the patients slot gets the comparison
 # sentence without the patients clause.
@@ -2379,12 +2421,12 @@ wb_class_mismatch <- if (!is.null(dR$ref)) {
 # reference marks, and the reference mentions in its caption, and a sentence
 # under the figure says that the reference dataset withholds it. The engine
 # accepts and records a mark on a single piece of a figure, naming the piece
-# (R/calc-api.R:1842-1847, at the pinned commit), so each verdict is one
+# (`withhold_cells()` in neoipcr's R/calc-api.R), so each verdict is one
 # query per piece the figure draws of the reference — the density curve, the
 # location-parameter box, and the shared scale ends that bound both axes —
 # and stands TRUE when any drawn piece is withheld. A whole-figure mark
 # answers every one of these queries the way the coverage rule has an empty
-# part answer every part (R/calc-api.R:3032-3040 at the same commit). The
+# part answer every part (`withheld_is_withheld()` in the same file). The
 # reference's frequency piece is drawn nowhere: the histogram bars, the
 # caption's sample-size sentence, and the presence gate all read the
 # department's own frequency alone, so a mark on that piece withholds no
@@ -2420,17 +2462,17 @@ gestational_age_figure_ref_withheld <- "ref" %in% benchmark_data$dataset_names &
 # "withheld" where a mark withholds a drawn piece, "refused" where the engine
 # recorded the figure's slot among the tables it did not join for the
 # reference and took the reference none of the figure's rows
-# (R/calc-api.R:527-528, 781-795 at the pinned commit), "absent" where the
+# (`get_benchmark_data()` in neoipcr's R/calc-api.R), "absent" where the
 # figure holds the department's rows but no reference rows in any part,
 # because the reference dataset holds no such figure or stores one wholly
 # empty, and "none" where no reference dataset stands or the figure holds no
 # rows of its own, whatever its reference parts hold. Refusal is checked
 # before the withheld verdict: the engine blanks a withheld figure's pieces
-# as it joins (R/calc-api.R:755-759), and a refused figure takes no rows at
+# as it joins, and a refused figure takes no rows at
 # all, so the record of the refusal is what a reader of the join sees. The
 # readings ask every part of the figure, not one part for the whole: the
 # join binds every part a joined dataset stores, so a part stored empty
-# adds no rows while the figure's other parts join (R/calc-api.R:786-795),
+# adds no rows while the figure's other parts join,
 # and no part's rows can stand in for another's. Each statement reads the
 # data on its own but for the withheld verdict, which the harness must
 # therefore read before each state.

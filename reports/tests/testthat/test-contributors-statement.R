@@ -23,6 +23,49 @@ if (!requireNamespace("neoipcr", quietly = TRUE)) {
   stop("neoipcr is required to render the pooled tables these tests read; the CI step installs the commit named in reports/tests/fixtures/neoipcr-commit")
 }
 
+# A row's name as the statement takes it from the stub: without the dash of a
+# row that belongs to the one above it.
+name_in_text <- function(labels) sub("\\- ", "", labels, fixed = TRUE)
+
+# The notes beneath a table that hold Markdown and are not read as such, so
+# that its marks would print.
+raw_markdown_notes <- function(gt_tbl) {
+  plain <- Filter(function(note) !inherits(note, "from_markdown"),
+                  gt_tbl$`_source_notes`)
+  grep("[\\^*\\\\]", unlist(plain), value = TRUE)
+}
+
+# The statement beneath the table of resistant infections, which a sentence on
+# the departments that a row leaves out follows.
+untested_sentence <- paste(
+  "A row leaves out the departments that found infectious agents of the row to",
+  "which its resistance category applies, but tested none of them for this",
+  "resistance.")
+abr_statement <- function(gt_tbl) {
+  notes <- unlist(gt_tbl$`_source_notes`)
+  expect_identical(notes[length(notes)], untested_sentence)
+  expect_identical(raw_markdown_notes(gt_tbl), character(0))
+  notes[length(notes) - 1L]
+}
+
+# The rows' counts in a table that repeats its rows' names under the
+# resistance categories: each category's name opens its rows.
+counts_by_category <- function(labels, counts, abr) {
+  headings <- c("3gcr" = "3^rd^ gen. cephalosporin resistance (3GCR)",
+                car = "Carbapenem resistance (CARBR)",
+                cor = "Colistin resistance (COLR)",
+                mrsa = "Methicillin-resistant Staphylococcus aureus (MRSA)",
+                vre = "Vancomycin-resistant Enterococcus (VRE)")
+  abr <- as.character(abr)
+  expect_gt(length(unique(abr)), 1L)
+  expect_gt(anyDuplicated(labels), 0L)
+  paste(vapply(unique(abr), function(category) {
+    rows <- abr == category
+    paste0(headings[[category]], ": ",
+           paste0(labels[rows], " ", counts[rows], collapse = ", "))
+  }, character(1L)), collapse = "; ")
+}
+
 test_that("the contributors' statement words the table's entry and leaves out what it lacks", {
   contrib <- data.frame(
     table = c("usage_density_rate_table", "abr_infection_rate_table",
@@ -421,14 +464,16 @@ test_that("the statement names each row where the rows enter differently", {
 })
 
 # The density tables of a stored dataset, driven as the render drives them:
-# `reference-dataset.json` is a stored reference dataset — a classed
-# five-department pool from the engine's own exposure builder — so the
+# `reference-dataset.json` is a stored reference dataset — a classed pool of
+# 15 departments from the engine's own exposure builder — so the
 # getter hands the chunk the table as stored. Its incidence rows and its
 # rows of infection rates with resistant infectious agents all enter on the
-# same five departments, which gives the shared clause; its device-
+# same 15 departments, which gives the shared clause; its device-
 # associated, resistance-test, detection, and secondary-BSI rows enter
 # nowhere and name their nought, so the blank quartiles print their reason.
-# Its exposure rows enter on five departments and its Access share on none,
+# The pooled half counts who contributes to the table: 45 of the 90 patients
+# have device-days, and none has an infection that the other three divide by.
+# Its exposure rows enter on 15 departments and its Access share on none,
 # so the table of risk density gives one clause per rule. A table the stored
 # dataset does not carry fails in the getter, which is what the render of a
 # dataset saved without that table shows.
@@ -442,8 +487,8 @@ test_that("a stored dataset hands its density tables' contributors to the report
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-incidence-density-rates")
     expect_identical(notes_of(gt_tbl), as.character(interpolate_translation(
-      cS$pooledPatientsQuartiles, departments = "5", patients = "30",
-      quartile_departments = "5",
+      cS$pooledPatientsQuartiles, departments = "15", patients = "90",
+      quartile_departments = "15",
       inclusion_rule = interpolate_translation(cS$inclusionDays,
                                                units = cS$unitsPatientDays))))
     # The shared-count sentence opens with the anchor the template gives
@@ -454,17 +499,17 @@ test_that("a stored dataset hands its density tables' contributors to the report
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-device-associated-incidence-density-rates")
     expect_identical(notes_of(gt_tbl), paste(
-      "Pooled: 5 departments, 30 patients. Quartiles: for each row,",
+      "Pooled: 15 departments, 45 patients. Quartiles: for each row,",
       "0 departments, those with at least 50 days of its device."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-resistance-test-rate")
     expect_identical(notes_of(gt_tbl), paste(
-      "Pooled: 5 departments, 30 patients. Quartiles: for each row,",
+      "Pooled: 0 departments, 0 patients. Quartiles: for each row,",
       "0 departments, those with at least 5 applicable detections."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-secondary-bsi-rates")
     expect_identical(notes_of(gt_tbl), paste(
-      "Pooled: 5 departments, 30 patients. Quartiles: for each row,",
+      "Pooled: 0 departments, 0 patients. Quartiles: for each row,",
       "0 departments, those with at least 5 followed-up infections of the",
       "type."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
@@ -472,16 +517,15 @@ test_that("a stored dataset hands its density tables' contributors to the report
     # The contributors note is the last source note the chunk adds.
     det_notes <- unlist(gt_tbl$`_source_notes`)
     expect_identical(det_notes[length(det_notes)], paste(
-      "Pooled: 5 departments, 30 patients. Quartiles: for each share,",
+      "Pooled: 0 departments, 0 patients. Quartiles: for each share,",
       "0 departments, those with at least 5 infections in its",
       "denominator."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data", rd,
                           label = "tbl-abr-infection-rate")
-    abr_notes <- unlist(gt_tbl$`_source_notes`)
-    expect_identical(abr_notes[length(abr_notes)],
+    expect_identical(abr_statement(gt_tbl),
                      as.character(interpolate_translation(
-                       cS$pooledPatientsQuartiles, departments = "5",
-                       patients = "30", quartile_departments = "5",
+                       cS$pooledPatientsQuartiles, departments = "15",
+                       patients = "90", quartile_departments = "15",
                        inclusion_rule = interpolate_translation(
                          cS$inclusionDays,
                          units = cS$unitsPatientDays))))
@@ -492,10 +536,10 @@ test_that("a stored dataset hands its density tables' contributors to the report
     risk_notes <- unlist(gt_tbl$`_source_notes`)
     expect_identical(risk_notes[length(risk_notes)],
                      as.character(interpolate_translation(
-      cS$pooledPatientsQuartilesMeasures, departments = "5", patients = "30",
+      cS$pooledPatientsQuartilesMeasures, departments = "15", patients = "90",
       clauses = paste(c(
         interpolate_translation(
-          cS$clauseShared, quartile_departments = "5",
+          cS$clauseShared, quartile_departments = "15",
           inclusion_rule = interpolate_translation(
             cS$inclusionDays, units = cS$unitsPatientDays)),
         interpolate_translation(
@@ -688,6 +732,58 @@ test_that("the Partner measure tables read their clauses from the joined counts"
   })())
 })
 
+# In the table, the row of any ventilatory support is "Any" beneath its
+# heading; a statement beneath the table has no headings.
+test_that("the exposure rates' statement names any ventilatory support in full", {
+  statement <- function(report, object, dataset) {
+    install_render_setup(report, "all")
+    notes <- unlist(render_case(report, "all", object, dataset,
+                                label = "tbl-risk-density-rates")$
+                      `_source_notes`)
+    notes[length(notes)]
+  }
+  local((function() {
+    rd <- fixture_calc_reference_dataset()
+    rows <- seq_len(nrow(rd$usage_density_rate_table))
+    rd$usage_density_rate_table$quartile_departments <- rows + 2L
+    any_support <- which(rd$usage_density_rate_table$factor == "vs")
+    expect_match(statement("Reference-Report", "reference_data", rd),
+                 paste0(", Any ventilatory support ", any_support + 2L, ", "),
+                 fixed = TRUE)
+  })())
+  local((function() {
+    bench <- fixture_calc_benchmark_dataset()
+    bench$table_contributors <- list(
+      ref = fixture_calc_reference_dataset()$table_contributors)
+    rows <- seq_len(nrow(bench$usage_density_rate_table))
+    bench$usage_density_rate_table$quartile_departments_ref <- rows + 2L
+    any_support <- which(bench$usage_density_rate_table$factor == "vs")
+    expect_match(statement("Partner-Report", "benchmark_data", bench),
+                 paste0(", Any ventilatory support ", any_support + 2L, ", "),
+                 fixed = TRUE)
+  })())
+})
+
+# The table of surgical site infections prints no quartiles, so its statement
+# gives the pooled figure's contributors alone.
+test_that("the table of surgical site infections states its contributors", {
+  statement <- "Pooled: 15 departments, 60 patients."
+  local((function() {
+    install_render_setup("Reference-Report", "all")
+    gt_tbl <- render_case("Reference-Report", "all", "reference_data",
+                          withheld_base()$ref,
+                          label = "tbl-ssi-rate-per-100-procedures")
+    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+  })())
+  local((function() {
+    install_render_setup("Partner-Report", "all")
+    gt_tbl <- render_case("Partner-Report", "all", "benchmark_data",
+                          withheld_base()$benchmark,
+                          label = "tbl-ssi-rate-per-100-procedures")
+    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+  })())
+})
+
 # The calc pool's antibiotic rows enter on the same number of departments
 # under both measures — nought everywhere — so its note's two clauses
 # carry equal counts there and cannot show which column worded which. The
@@ -784,12 +880,15 @@ test_that("the resistance table names the per-row counts under the printed label
     counts_printed <- as.integer(as.character(
       gt_tbl$`_data`$quartile_departments))
     expected <- as.character(interpolate_translation(
-      cS$pooledPatientsQuartilesPerRow, departments = "5", patients = "30",
+      cS$pooledPatientsQuartilesPerRow, departments = "0", patients = "0",
       inclusion_rule = interpolate_translation(
         cS$inclusionCount, units = "applicable detections"),
-      counts = paste0(labels_printed[match(counts, counts_printed)], " ",
-                      counts, collapse = ", ")))
+      counts = paste0(
+        name_in_text(labels_printed[match(counts, counts_printed)]), " ",
+        counts, collapse = ", ")))
     expect_identical(notes_of(gt_tbl), expected)
+    expect_match(expected, "3^rd^ gen. cephalosporin", fixed = TRUE)
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
   })())
   # The same misnaming test for the Partner Report's four remaining
   # wirings. The wiring reads the counts from the benchmark's stored frame
@@ -809,13 +908,23 @@ test_that("the resistance table names the per-row counts under the printed label
     bench$table_contributors <- list(
       ref = fixture_calc_reference_dataset()$table_contributors)
     ref <- fixture_calc_reference_dataset()
-    per_row_partner <- function(labels, counts, rule, units) {
+    # Of the calc import's 3 patients in 2 departments, 2 have an infection
+    # with an infectious agent and 1 has one that a resistance category
+    # applies to, so the tables' pooled halves differ.
+    per_row_partner <- function(labels, counts, rule, units,
+                                departments = "2", patients = "3",
+                                form = cS$pooledPatientsQuartilesPerRow,
+                                abr = NULL) {
       as.character(interpolate_translation(
-        cS$pooledPatientsQuartilesPerRow, departments = "2", patients = "3",
+        form, departments = departments, patients = patients,
         inclusion_rule = interpolate_translation(
           if (identical(rule, "days")) cS$inclusionDays else cS$inclusionCount,
           units = units),
-        counts = paste(paste0(labels, " ", counts), collapse = ", ")))
+        counts = if (is.null(abr)) {
+          paste(paste0(labels, " ", counts), collapse = ", ")
+        } else {
+          counts_by_category(labels, counts, abr)
+        }))
     }
     joined <- function(slot, key_cols) {
       slot <- slot[rev(seq_len(nrow(slot))), ]
@@ -855,7 +964,7 @@ test_that("the resistance table names the per-row counts under the printed label
     expect_identical(
       last_note(gt_tbl),
       per_row_partner(as.character(gt_tbl$`_data`$group), counts_of(slot),
-                      "count", cS$unitsConfirmedInfections))
+                      "count", cS$unitsConfirmedInfections, patients = "2"))
     bench$resistance_test_rate_table <- joined(
       ref$resistance_test_rate_table, c("abr", "cond"))
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
@@ -871,8 +980,13 @@ test_that("the resistance table names the per-row counts under the printed label
     expect_identical(
       notes_of(gt_tbl),
       per_row_partner(
-        printed_labels[match(paste0(stored$abr, "_", stored$cond), rtr_keys)],
-        counts_of(stored), "count", cS$unitsApplicableDetections))
+        name_in_text(printed_labels[
+          match(paste0(stored$abr, "_", stored$cond), rtr_keys)]),
+        counts_of(stored), "count", cS$unitsApplicableDetections,
+        departments = "1", patients = "1",
+        form =
+          cS$pooledPatientsQuartilesPerRow_departments_one_patients_one))
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
     bench$infectious_agent_resistance_rate_table <- joined(
       ref$infectious_agent_resistance_rate_table,
       c("node_id", "parent_id", "rank", "group", "abr", "level"))
@@ -888,7 +1002,9 @@ test_that("the resistance table names the per-row counts under the printed label
       last_note(gt_tbl),
       per_row_partner(as.character(gt_tbl$`_data`$group),
                       counts_of(bench$infectious_agent_resistance_rate_table),
-                      "count", cS$unitsTestedInfectionsWithAgent))
+                      "count", cS$unitsTestedInfectionsWithAgent,
+                      patients = "2",
+                      abr = bench$infectious_agent_resistance_rate_table$abr))
   })())
 })
 
@@ -939,7 +1055,7 @@ test_that("the Partner device and secondary-BSI tables state their benchmark's c
                           label = "tbl-secondary-bsi-rates")
     expect_identical(
       last_note(gt_tbl),
-      paste("Pooled: 2 departments, 3 patients. Quartiles: for each row,",
+      paste("Pooled: 0 departments, 0 patients. Quartiles: for each row,",
             "the departments with at least 5 followed-up infections of the",
             "type: Necrotizing enterocolitis 3, Pneumonia 5,",
             "Surgical site infection 7."))
@@ -956,27 +1072,66 @@ test_that("the Partner device and secondary-BSI tables state their benchmark's c
 # A row whose count the wiring could not name enters no clause, and where
 # the printed rows agree the statement gives the rule and the one count
 # they share.
+test_that("the statement leaves out what sets a name back in the stub", {
+  local((function() {
+    install_render_setup("Reference-Report", "none")
+    expect_identical(
+      contributors_row_counts(
+        sR, c("Bacteria", ia_indent_labels("Escherichia coli", 7L),
+              "\\- in case of 3GCR", "Non-fermenting"), 3:6),
+      "Bacteria 3, Escherichia coli 4, in case of 3GCR 5, Non-fermenting 6")
+  })())
+})
+
+# A row that the department alone has takes no count from the reference.
+test_that("a row without a count leaves the others under their own category", {
+  local((function() {
+    install_render_setup("Partner-Report", "none")
+    expect_identical(
+      contributors_row_counts(
+        sR, labels = c("Total", "Gram-negative", "Total", "Gram-positive"),
+        counts = c(NA, 20L, 18L, 15L),
+        groups = c("CARBR", "CARBR", "MRSA", "MRSA")),
+      "CARBR: Gram-negative 20; MRSA: Total 18, Gram-positive 15")
+    # Nor does a category stand without any row.
+    expect_identical(
+      contributors_row_counts(
+        sR, labels = c("Total", "Total"), counts = c(NA, 18L),
+        groups = c("CARBR", "MRSA")),
+      "MRSA: Total 18")
+  })())
+})
+
 test_that("the infectious-agent tables name each row's count when the stored counts differ", {
   last_note <- function(gt_tbl) {
+    expect_identical(raw_markdown_notes(gt_tbl), character(0))
     notes <- unlist(gt_tbl$`_source_notes`)
     notes[length(notes)]
   }
-  per_row <- function(labels, counts, rule, units, share = FALSE) {
+  # Of the calc import's 3 patients in 2 departments, 2 have an infection
+  # with an infectious agent, whom the tables over infections count, while
+  # the one over patient-days counts all 3.
+  per_row <- function(labels, counts, rule, units, share = FALSE,
+                      patients = "2", abr = NULL) {
     cS <- sR$contributors
     inclusion <- interpolate_translation(
       if (identical(rule, "days")) cS$inclusionDays else cS$inclusionCount,
       units = units)
-    body <- paste0(labels, " ", counts, collapse = ", ")
+    body <- if (is.null(abr)) {
+      paste0(labels, " ", counts, collapse = ", ")
+    } else {
+      counts_by_category(labels, counts, abr)
+    }
     if (share) {
       # The share table's sentence opens "for each share", as the template
       # has it; the expectation pins the English for that family.
       return(as.character(interpolate_translation(
-        paste0("Pooled: 2 departments, 3 patients. Quartiles: for each ",
-               "share, the departments with {inclusion_rule}: {counts}."),
-        inclusion_rule = inclusion, counts = body)))
+        paste0("Pooled: 2 departments, {patients} patients. Quartiles: for ",
+               "each share, the departments with {inclusion_rule}: {counts}."),
+        patients = patients, inclusion_rule = inclusion, counts = body)))
     }
     as.character(interpolate_translation(
-      cS$pooledPatientsQuartilesPerRow, departments = "2", patients = "3",
+      cS$pooledPatientsQuartilesPerRow, departments = "2", patients = patients,
       inclusion_rule = inclusion,
       counts = body))
   }
@@ -998,16 +1153,18 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "abr_infection_rate_table"),
                           label = "tbl-abr-infection-rate")
-    expect_identical(last_note(gt_tbl), per_row(
+    expect_identical(abr_statement(gt_tbl), per_row(
       printed("tbl-abr-infection-rate", rd, "group"),
-      counts_of("abr_infection_rate_table"), "days", cS$unitsPatientDays))
+      counts_of("abr_infection_rate_table"), "days", cS$unitsPatientDays,
+      patients = "3", abr = rd$abr_infection_rate_table$abr))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_resistance_rate_table"),
                           label = "tbl-organism-resistance-rate")
     expect_identical(last_note(gt_tbl), per_row(
       printed("tbl-organism-resistance-rate", rd, "group"),
       counts_of("infectious_agent_resistance_rate_table"), "count",
-      "tested infections with the infectious agent"))
+      "tested infections with the infectious agent",
+      abr = rd$infectious_agent_resistance_rate_table$abr))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_detection_rate_per_agent_table"),
                           label = "tbl-agent-per-infection-rate")
@@ -1036,7 +1193,8 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     expect_identical(last_note(gt_tbl), per_row(
       printed("tbl-organism-resistance-rate", reversed, "group"),
       seq_len(rows) + 2L, "count",
-      "tested infections with the infectious agent"))
+      "tested infections with the infectious agent",
+      abr = reversed$infectious_agent_resistance_rate_table$abr))
   })())
   # The Partner Report's statement reads its own benchmark table — the
   # entry under `ref`, rows and counts alike — so a stored order of the
@@ -1050,14 +1208,15 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     bench$table_contributors <- list(
       ref = fixture_calc_reference_dataset()$table_contributors)
     # The partner pool of the calc import carries no resistance table of
-    # its own; the reference's rows stand in as the partner's, suffixed as
-    # a joined benchmark table keeps its own side and with the counts the
-    # table's own guard asks for. The statement reads its joined counts
-    # under the `_ref` name the join gives them.
+    # its own; the reference's rows stand in on both sides, suffixed as a
+    # joined benchmark table keeps them and with the counts the table's own
+    # guard asks for. The statement reads its joined counts under the `_ref`
+    # name the join gives them.
     bench_slot <- fixture_calc_reference_dataset()$abr_infection_rate_table
     bench_slot$quartile_departments <- NULL
     own_keys <- c("node_id", "parent_id", "rank", "group", "abr", "level")
     suffixed <- setdiff(names(bench_slot), own_keys)
+    bench_slot[paste0(suffixed, "_ref")] <- bench_slot[suffixed]
     names(bench_slot)[names(bench_slot) %in% suffixed] <-
       paste0(suffixed, "_own")
     bench_slot$n_own <- seq_len(nrow(bench_slot)) %% 5L + 1L
@@ -1071,19 +1230,59 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
                           label = "tbl-abr-infection-rate")
     labels <- as.character(gt_tbl$`_data`$group)
-    expect_identical(last_note(gt_tbl), per_row(
-      labels, seq_len(rows) + 2L, "days", cS$unitsPatientDays))
+    expect_identical(abr_statement(gt_tbl), per_row(
+      labels, seq_len(rows) + 2L, "days", cS$unitsPatientDays,
+      patients = "3", abr = bench_slot$abr))
     # Where every printed row enters alike, the statement gives the rule
     # and the one count, the totals' counts included.
     bench$abr_infection_rate_table$quartile_departments_ref <- 5L
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
                           label = "tbl-abr-infection-rate")
-    expect_identical(last_note(gt_tbl), as.character(interpolate_translation(
-      cS$pooledPatientsQuartiles, departments = "2", patients = "3",
-      quartile_departments = "5",
-      inclusion_rule = interpolate_translation(cS$inclusionDays,
-                                               units = cS$unitsPatientDays))))
+    expect_identical(abr_statement(gt_tbl), as.character(
+      interpolate_translation(
+        cS$pooledPatientsQuartiles, departments = "2", patients = "3",
+        quartile_departments = "5",
+        inclusion_rule = interpolate_translation(
+          cS$inclusionDays, units = cS$unitsPatientDays))))
   })())
+})
+
+# The sentence explains the statement's numbers, so it stands with them alone.
+test_that("the table of resistant infections says which departments a row leaves out, with its statement alone", {
+  notes <- function(report, object, dataset) {
+    install_render_setup(report, "all")
+    unlist(render_case(report, "all", object, dataset,
+                       label = "tbl-abr-infection-rate")$`_source_notes`)
+  }
+  base <- withheld_base()
+  without_contributors <- function(dataset) {
+    dataset$table_contributors <- NULL
+    dataset
+  }
+  local({
+    printed <- notes("Reference-Report", "reference_data", base$ref)
+    at <- match(untested_sentence, printed)
+    expect_match(printed[at - 1L], "^Pooled: 15 departments, 75 patients\\.")
+    expect_false(untested_sentence %in% notes(
+      "Reference-Report", "reference_data", without_contributors(base$ref)))
+  })
+  local({
+    printed <- notes("Partner-Report", "benchmark_data", base$benchmark)
+    at <- match(untested_sentence, printed)
+    expect_match(printed[at - 1L], "^Pooled: 15 departments, 75 patients\\.")
+    # A reference that withholds the table whole has nothing to state of it,
+    # nor has a report that compares with none.
+    withheld <- neoipcr::get_benchmark_data(
+      own = base$own, ref = withheld_marked_reference(
+        base, list(list(table = "ssi_rate_table",
+                        keys = c(row_kind = "overall", level = NA,
+                                 parent_group = NA)))))
+    for (dataset in list(without_contributors(base$benchmark), withheld,
+                         neoipcr::get_benchmark_data(own = base$own))) {
+      expect_false(untested_sentence %in% notes(
+        "Partner-Report", "benchmark_data", dataset))
+    }
+  })
 })
 
 # The clause answers the rows the table prints: a count the wiring could not

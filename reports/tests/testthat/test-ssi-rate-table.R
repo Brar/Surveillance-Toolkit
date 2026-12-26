@@ -498,10 +498,9 @@ test_that("the Reference SSI table prints its no-data note for a stored
 test_that("the Partner SSI table names that the reference dataset lacks the
            table when the reference took part in the benchmark", {
   # The join of a benchmark whose reference dataset was stored before the
-  # table existed: get_benchmark_data() joins the slot only from a dataset
-  # that holds it (R/calc-api.R:1269-1280 at the neoipcr commit the SSI
-  # fixtures' header names), so the table stands own-only and says why, the
-  # way the other benchmarked Partner tables do.
+  # table existed: `get_benchmark_data()` in neoipcr's R/calc-api.R joins the
+  # slot only from a dataset that holds it, so the table stands own-only and
+  # says why, the way the other benchmarked Partner tables do.
   own_only <- fixture_ssi_rate_benchmark_without_reference()
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
     ssi_rate_table = own_only,
@@ -542,8 +541,8 @@ test_that("the Partner SSI table names that the reference dataset lacks the
 })
 
 # The withheld readings' keys of this slot are the row's public triple, as
-# `.withheld_key_columns` registers them (R/calc-api.R:3016 at the commit
-# the fixture header names). The whole-row cases below stand on the index
+# `.withheld_key_columns` in neoipcr's R/calc-api.R registers them. The
+# whole-row cases below stand on the index
 # the engine recorded for the pooled import, beside the table it blanked.
 
 test_that("the Reference SSI table notes the rows its dataset withholds,
@@ -556,8 +555,8 @@ test_that("the Reference SSI table notes the rows its dataset withholds,
 
   # The four marked rows stand blanked and noted: the two thin procedure
   # groups of §13.10.2 item 3 and their remainders. The engine blanks the
-  # row's counts together with its rate (R/calc-api.R:3129-3135 at the
-  # commit the fixture header names), so the note stands on each figure
+  # row's counts together with its rate (`.withheld_blank_cell()` in neoipcr's
+  # R/calc-api.R), so the note stands on each figure
   # the row blanks — in all four columns the table prints.
   note <- "This report withholds this row."
   columns <- c("SSIs", "Procedures", "Rate", "SSIs present at surgery")
@@ -593,10 +592,10 @@ test_that("the Reference SSI table notes the rows its dataset withholds,
 })
 
 test_that("the Reference SSI table notes a wholly withheld rate column at
-           its label, keeps the interval marks to the display, and answers a
-           whole-table mark over every printed row", {
+           its label, keeps the interval marks to the display, and gives way
+           to a sentence under a whole-table mark", {
   # The engine's reference builder withholds whole rows of this slot alone
-  # (R/calc-api.R:389-394 at the commit the fixture header names); the
+  # (`calculate_reference_data()` in neoipcr's R/calc-api.R); the
   # keyless part marks here are matcher cases vouched by
   # `test-withheld-matcher.R`, coordinates the format allows rather than
   # cells withheld from a captured dataset.
@@ -627,24 +626,18 @@ test_that("the Reference SSI table notes a wholly withheld rate column at
   expect_equal(length(grep("withholds this column",
                            column_footnotes(tbl), fixed = TRUE)), 0L)
 
-  # A whole-table mark reads as every cell withheld: the note stands at the
-  # column and on every printed row, each row once — no cell adds a second
-  # note where the row note already speaks.
+  # A whole-table mark withholds every figure: the sentence that says so
+  # stands in place of the table.
   table_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
                                      "ssi_rate_table")
-  tbl <- render_case("Reference-Report", "all", "reference_data", list(
-    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
-    withheld = table_index),
-    "tbl-ssi-rate-per-100-procedures",
-    extras = list(includeSsiRateGroupsAndStrata = TRUE))
-  row_note <- "This report withholds this row."
-  fn <- cell_footnotes(tbl, "Rate")
-  expect_equal(names(fn[fn == row_note]),
-               as.character(seq_len(nrow(tbl$`_data`))))
-  tfn <- column_footnotes(tbl)
-  expect_true(note %in% tfn[names(tfn) == "Rate"])
-  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
-                     "This report withholds this figure."), 0L)
+  expect_output(
+    expect_null(render_case("Reference-Report", "all", "reference_data", list(
+      ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+      withheld = table_index),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = TRUE))),
+    "This report withholds this table, so that no department's figures",
+    fixed = TRUE)
 })
 
 test_that("the Reference SSI table notes a single withheld figure, not the
@@ -722,10 +715,9 @@ test_that("the Reference SSI table keeps the column note alone where the
 
 test_that("the Reference SSI table notes a withheld count on its own column",
            {
-  # `withhold_cells()` takes the three counts as parts of this slot — a
-  # withholdable part is any numeric column that is not the row's key
-  # (R/calc-api.R:1767-1778 at the neoipcr commit the SSI fixtures' header
-  # names) — and a keyed part mark is a matcher case the format allows, as
+  # `withhold_cells()` in neoipcr's R/calc-api.R takes the three counts as
+  # parts of this slot — a withholdable part is any numeric column that is not
+  # the row's key — and a keyed part mark is a matcher case the format allows, as
   # in the tests above: the engine's builder writes whole-row marks only.
   part_cases <- list(
     list(part = "n_ssi", column = "SSIs",
@@ -1163,6 +1155,35 @@ test_that("the Partner SSI table keeps a sparse reference row's own note
   ref3 <- as.character(ref_notes[names(ref_notes) == "3"])
   expect_match(ref3, "the rate is uncertain.", fixed = TRUE)
   expect_equal(length(grep("cannot be estimated", ref3, fixed = TRUE)), 0L)
+})
+
+test_that("a department's infection rate takes the notes of its own flags", {
+  table <- fixture_ssi_rate_benchmark()
+  rows <- which(!is.na(table$pooled_own))[1:3]
+  flags <- c("sparse_data_own", "no_interval_own", "few_patients_own",
+             "df_low_own")
+  table[flags] <- FALSE
+  table$no_interval_own[rows[1]] <- TRUE
+  table$few_patients_own[rows[2]] <- TRUE
+  table$df_low_own[rows[3]] <- TRUE
+  notes <- function(ci) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data",
+                       list(ssi_rate_table = table),
+                       "tbl-ssi-rate-per-100-procedures")
+    found <- cell_footnotes(tbl, header_en$rate)
+    vapply(as.character(rows), function(row) {
+      paste(found[names(found) == row], collapse = " ")
+    }, character(1), USE.NAMES = FALSE)
+  }
+  with_interval <- notes("all")
+  expect_match(with_interval[1], "so it has no confidence interval",
+               fixed = TRUE)
+  # For a department, whose clusters are its infants, both flags say that few
+  # of them carry the figure.
+  expect_match(with_interval[2:3], "Fewer than 9 infants", fixed = TRUE)
+  without <- notes("none")
+  expect_match(without[1], "cannot be estimated from the data.", fixed = TRUE)
+  expect_identical(without[2:3], c("", ""))
 })
 
 test_that("the surgical section shows when either of its tables prints", {
