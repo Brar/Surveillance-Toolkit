@@ -702,6 +702,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   calculated. It left the line out unless the call named the period again.
 - A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
   which only an import reads.
+- `Build-PartnerReport.ps1` names the class or range that the report compares with in the names of its files,
+  such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
+  references differed there in their time alone.
+- The files of one build of the Partner Report, the Partner Certificate, or the Validation Report all begin with
+  the time at which the build started, in UTC and with its `Z`, as the build's JSON report does. The reports of
+  single departments had the local time of each render, without a zone.
+- `Build-ReferenceReport.ps1` names each dataset as it begins to calculate it. Up to ten calculations, each of
+  minutes, followed the import without a word.
+- The builds show the rules that a PDF breaks beneath Quarto's warning "PDF validation failed", where veraPDF
+  gives any. They showed the first line alone.
+- `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
+  and not only in that of the Partner Report.
 
 ### Removed
 

@@ -456,9 +456,12 @@ if (length(editionSet) > 0L) {
   # calculated before any dataset is written, as in the single-dataset
   # branch below: a failed calculation then leaves no dataset of the set
   # on disk that the failed run's build report does not name.
+  # The build shows the lines on the calculations, each of which takes minutes.
   calculated <- list()
+  datasets <- length(editionSet) + length(editionTwins)
   for (edition in editionSet) {
-    logVerbose("Calculating the {edition$slug} edition...")
+    logInfo("Calculating dataset {length(calculated) + 1L} of {datasets}: ",
+            "{edition$slug}")
     referenceData <- neoipcr::calculate_reference_data(
       rawData,
       edition = edition$edition
@@ -472,7 +475,9 @@ if (length(editionSet) > 0L) {
   }
   twins <- list()
   for (twin in editionTwins) {
-    logVerbose("Calculating the unwithheld twin of the {twin$slug} edition...")
+    logInfo("Calculating dataset ",
+            "{length(calculated) + length(twins) + 1L} of {datasets}: ",
+            "{twin$slug}, unwithheld")
     unwithheld <- neoipcr::calculate_unwithheld_reference_data(
       rawData,
       edition = twin$edition
@@ -508,6 +513,7 @@ if (length(editionSet) > 0L) {
                  parent = e)
   })
 } else {
+  logInfo("Calculating dataset")
   if (is.null(singleEdition)) {
     referenceData <- neoipcr::calculate_reference_data(rawData)
   } else {

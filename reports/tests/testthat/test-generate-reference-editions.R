@@ -363,6 +363,12 @@ test_that("an unwithheld twin is written beside its edition, on the same
   expect_length(readLines(marker, warn = FALSE), 1L)
   expect_match(paste(run$output, collapse = "\n"),
                "Never publish or upload it", fixed = TRUE)
+  # The build shows these lines, and knows them by how they begin.
+  expect_identical(
+    grep("Calculating", run$output, value = TRUE),
+    paste("INFO [reference-report] Calculating dataset",
+          c("1 of 4: overall", "2 of 4: 500-999-g",
+            "3 of 4: overall, unwithheld", "4 of 4: 500-999-g, unwithheld")))
   for (slug in slugs) {
     twin <- read_serialized_dataset(
       file.path(audit, paste0(slug, ".UNWITHHELD.json")))

@@ -500,10 +500,8 @@ $logLevel =
 # -Quiet silences everything below a warning. SilentlyContinue does not: it leaves
 # Write-Host lines on screen, this script's own as well as the module functions'. Ignore
 # silences the script's own, the build scriptblock below included; a module function's
-# lines need -InformationAction Ignore at the call, which the data step and the report call
-# take from $moduleInformationAction. The render this script runs itself, outside the
-# helpers, already writes a failed child's error lines to the error stream, which quiet
-# runs keep.
+# lines need -InformationAction Ignore at the call, which the data step, the render, and the
+# report call take from $moduleInformationAction.
 $moduleInformationAction = 'SilentlyContinue'
 if ($Quiet) {
     $VerbosePreference       = 'SilentlyContinue'
@@ -802,69 +800,17 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     Write-Progress -Activity 'Partner Report Build' -Status "Rendering $format for $siteCode ($lang)" -PercentComplete $pct
 
                     $target = "$outFileName for site $siteCode (lang: $lang, format: $format)"
-                    $currentMessages = New-Object System.Collections.Generic.List[string]
                     if ($PSCmdlet.ShouldProcess($target, "Render Partner Report")) {
-                        # Execute the render and collect messages
-                        $errorLine = ''
-                        $isError = $false
-
-                        # Debug: show full Quarto command as it will be executed (args with spaces quoted)
-                        $quartoArgsQuoted = $quartoArgs | ForEach-Object {
-                            if ($_ -match '\s') { '"' + ($_.ToString().Replace('"', '\"')) + '"' } else { $_.ToString() }
-                        }
-                        Write-Debug "Quarto command: quarto $($quartoArgsQuoted -join ' ')"
-
-                        & quarto @quartoArgs 2>&1 | ForEach-Object -Process {
-                            $s = "$_"
-                            if ($s -eq 'System.Management.Automation.RemoteException') { $s = '' }
-
-                            $currentMessages.Add($s) | Out-Null
-
-                            if ($isError) {
-                                if ($errorLine.Length -gt 0) { Write-Error -Message $errorLine; $errorLine = '' }
-                                Write-Error -Message $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Error') {
-                                # This wrapper classifies its own Quarto output
-                                # rather than going through Invoke-QuartoRender,
-                                # so it shares that function's classifier instead
-                                # of keeping a second copy of the patterns.
-                                $isError = $true
-                                $errorLine = $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
-                                $s | Write-Warning
-                            }
-                            elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
-                                # The loader's line naming the neoipcr it
-                                # loaded, shown as in Invoke-QuartoRender.
-                                $s | Write-Host
-                            }
-                            else {
-                                $s | Write-Verbose
-                            }
-                        }
-
-                        # The last line can be the error: flush the pending line the way
-                        # the helpers do, or a failure's reason reaches neither stream.
-                        if ($isError -and $errorLine.Length -gt 0) { Write-Error -Message $errorLine }
-
-                        # Record exit status
-                        $currentEntry.exitCode = $LASTEXITCODE
-                        $currentEntry.messages += $currentMessages
-
-                        if (-not $isError -and $LASTEXITCODE -eq 0) {
-                            Write-Host "done." -ForegroundColor Green
-                            $currentEntry.status = 'success'
+                        $result = Invoke-QuartoRender -Arguments $quartoArgs -Description $target -InformationAction $moduleInformationAction
+                        $currentEntry = $currentEntry | Complete-NeoIPCBuildStep -Result $result
+                        if ($result.Status -eq 'Success') {
                             $outFilePath = if ($outputDirPath) { Join-Path $outputDirPath $outFileName } else { Join-Path $reportDirPath '_output' $outFileName }
                             $outputFiles += $outFilePath
                         }
-                        elseif ($LASTEXITCODE -ne 0 -or $isError) {
-                            $errMsg = "Quarto returned exit code $LASTEXITCODE for site $siteCode (lang: $lang, format: $format)."
+                        else {
+                            $errMsg = "Quarto returned exit code $($result.ExitCode) for site $siteCode (lang: $lang, format: $format)."
                             Write-Error $errMsg
                             $errors += $errMsg
-                            $currentEntry.status = 'error'
-                            if ($LASTEXITCODE -ne 0) { $currentEntry.messages += "Quarto exit code $LASTEXITCODE" }
                         }
                     }
                     else {
