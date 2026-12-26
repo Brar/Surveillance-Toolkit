@@ -245,6 +245,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The EU emblem in the footer of the Reference Report, the Partner Report, and
+  the Partner Certificate is now a vector drawing just over one centimetre
+  high, made from the European Union's own description of the emblem, and no
+  longer a bitmap graphic, which rendered at about 96 dpi. The funding
+  statement beside it stands in a box of the emblem's height, so its first and
+  last line align with the emblem's edges, and it is indented a little further
+  so the clear space between emblem and statement stays nearly as wide as it
+  was. Each logo's PDF now carries in its own header the notice of whose mark
+  it is and what it may be used for.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
