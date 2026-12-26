@@ -435,8 +435,9 @@ param(
 # Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
 # ErrorAction or session silences errors, nor does an error of a called function in any session but one
 # that stops at errors: the build would go on with other settings than those asked for, or write the
-# private files where it had just refused to, and end as a success.
-trap { $PSCmdlet.ThrowTerminatingError($_) }
+# private files where it had just refused to, and end as a success. Thrown again, a refusal also stops a
+# script that calls this one, unless its session silences errors; ThrowTerminatingError stops none.
+trap { throw $_ }
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
@@ -545,7 +546,11 @@ $folderPathOf = {
     param([string]$Folder)
     $provider = $null
     $drive = $null
-    $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
+    try {
+        $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
+    } catch {
+        throw "The folder '$Folder' cannot be resolved: $($_.Exception.GetBaseException().Message)"
+    }
     if ($provider.Name -ne 'FileSystem') {
         throw "'$Folder' names no folder of the file system."
     }

@@ -1497,7 +1497,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             Set-Content -LiteralPath $path -Encoding utf8NoBOM -Value @(
                 "`$global:ErrorActionPreference = '$Preference'"
                 "& $(& $Quote $BuilderPath) $TypedArguments"
-                'if (-not $?) { exit 1 }'
+                'if (-not $?) { ''The caller goes on.''; exit 1 }'
             )
             $path
         }
@@ -2419,21 +2419,22 @@ exit 0
         }
     }
 
-    Context 'A refusal where the caller silences errors' {
-        It 'stops <What> before any child runs, silenced by the <By>' -ForEach @(
-            foreach ($by in 'call', 'session') {
+    Context 'A refusal, whatever the caller does with errors' {
+        It 'stops <What> before any child runs, where errors are <By>' -ForEach @(
+            foreach ($by in 'shown', 'silenced by the call', 'silenced by the session') {
                 @{ By = $by; What = 'one DOI for the whole set'; Typed = '-CitationDoi 10.5281/zenodo.1' }
                 @{ By = $by; What = 'a list of DOIs that leaves editions out'; Typed = "-EditionCitationDoi 'overall=10.5281/zenodo.1'" }
                 @{ By = $by; What = 'an unknown preset'; Typed = '-Preset nonsense' }
                 @{ By = $by; What = 'a value that the data step would read as an option'; Typed = '@{ CitationEdition = ''--includeNonCorePatients'' }' }
                 @{ By = $by; What = 'a folder for the twins in the output directory'; Typed = '-UnwithheldTwinDir OUT/twins' }
+                @{ By = $by; What = 'a folder on a drive that does not exist'; Typed = '-UnwithheldTwinDir NoSuchDrive:/twins' }
             }
         ) {
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
             $out = Join-Path $TestDrive 'out-silenced'
             $typedArguments = "-Token $SyntheticToken -EditionSet -OutputDir $(& $Quote $out) $($Typed -creplace 'OUT', (& $Quote $out).Trim("'"))"
-            if ($By -eq 'call') { $typedArguments += ' -ErrorAction SilentlyContinue' }
-            $session = & $SessionWith ($By -eq 'call' ? 'Continue' : 'SilentlyContinue') $typedArguments
+            if ($By -like '*call') { $typedArguments += ' -ErrorAction SilentlyContinue' }
+            $session = & $SessionWith ($By -like '*session' ? 'SilentlyContinue' : 'Continue') $typedArguments
             if ($Typed.StartsWith('@{')) {
                 # A command line hands no parameter a value that starts with a dash, but a splat does.
                 $text = (Get-Content -LiteralPath $session -Raw).Replace($Typed, '@more')
@@ -2441,6 +2442,8 @@ exit 0
             }
             $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @() $null $session
             $result.Exit | Should -Not -Be 0
+            # A session that silences errors goes on after any that a script of it throws.
+            if ($By -notlike '*session') { & $ChildText $result.Lines | Should -Not -Match 'The caller goes on' }
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
             Test-Path -LiteralPath $QuartoLog | Should -BeFalse
         }
