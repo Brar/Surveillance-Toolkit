@@ -1490,6 +1490,20 @@ reconciliation_summary_rows <- function(summaries, sR) {
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
 }
 
+#' Whether a reconciliation corrected any record of the datasets compared
+#'
+#' The sentence that announces the table of the reconciliations says that
+#' records were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
+}
+
 #' Format the reconciliation summaries of one or more datasets as a table
 #'
 #' The rows [reconciliation_summary_rows()] builds, as a gt table; when

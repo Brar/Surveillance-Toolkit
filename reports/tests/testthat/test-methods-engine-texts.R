@@ -303,13 +303,49 @@ test_that("the infectious-agent openings keep their words out of inline R", {
   }
 })
 
+# The three tables come from calculations of their own, so a dataset can hold
+# one of them in the engine's shape and another in the earlier one. Each
+# methods file therefore follows the flag of its own table alone, which shows
+# only where the flags differ.
+test_that("each methods file follows the shape of its own table", {
+  local((function() {
+    flags <- c(abr = "abr_rate_engine", organism = "organism_rate_engine",
+               detection = "detection_rate_engine")
+    engine <- c(abr = "infections per 1000 patient-days with at least one",
+                organism = "counts the infections with a result for the infectious agent",
+                detection = "positive share measures the proportion of the tested infections")
+    earlier <- c(abr = "rate at which detected pathogens fall",
+                 organism = "organism-level detections",
+                 detection = "proportion of infections in which at least one")
+    on.exit(rm(list = intersect(c(flags, "params"), ls(globalenv())),
+               envir = globalenv()))
+    for (report in c("Partner-Report", "Reference-Report")) {
+      install_render_setup(report, "none")
+      params <<- list(includeAntibioticResistanceTestRateTable = FALSE)
+      for (own in names(flags)) {
+        for (own_is_engine in c(TRUE, FALSE)) {
+          for (flag in flags) {
+            assign(flag, if (flag == flags[[own]]) own_is_engine else !own_is_engine,
+                   envir = globalenv())
+          }
+          text <- collapse_ws(methods_text(report, methods_files[[own]]))
+          printed <- if (own_is_engine) engine else earlier
+          other <- if (own_is_engine) earlier else engine
+          expect_match(text, printed[[own]], fixed = TRUE,
+                       info = paste(report, own, own_is_engine))
+          expect_no_match(text, other[[own]], fixed = TRUE,
+                          info = paste(report, own, own_is_engine))
+        }
+      }
+    }
+  })())
+})
+
 # The Reference Report's overview paragraph states the measures' denominators
-# for the whole report, and the Partner Report introduces its testing table
-# with the measures that table computes. On engine data both say otherwise:
-# the detection figures are positive shares over the tested infections, the
-# resistant-agent rate runs per 1000 patient-days, and the testing table
-# gives no agent-specific frequency at all. Each text therefore has an
-# `_engine` variant selected on the shape flags.
+# for the whole report. On engine data it says otherwise than on earlier data:
+# the detection figures are positive shares over the tested infections, and the
+# resistant-agent rate runs per 1000 patient-days. Each sentence therefore has
+# an `_engine` variant selected on the shape flags.
 test_that("the Reference introduction states the denominators the data's tables compute", {
   local((function() {
     shown <- c("incidence_table_prints", "device_table_prints",
@@ -382,6 +418,10 @@ test_that("the Reference introduction states the denominators the data's tables 
   })())
 })
 
+# The Partner Report introduces its testing table with the measures that
+# table computes. On engine data it says otherwise: the testing table gives
+# no agent-specific frequency at all. The text therefore has an `_engine`
+# variant selected on the shape flag.
 test_that("the Partner testing-table introduction names the measures its table holds", {
   local((function() {
     leaked <- c("detection_rate_engine")
