@@ -49,6 +49,23 @@ include_localised("_validation-summary.Rmd")
 
 ```{r}
 #| output: asis
+.show(params$includeValidationSummaryTable && params$includeIntroductionTexts &&
+        reconciliation_table_prints(
+          list(reference_data$reconciliationSummary), sR))
+```
+
+```{r}
+#| output: asis
+include_localised("_reconciliation-summary.Rmd")
+```
+
+```{r}
+#| output: asis
+.end()
+```
+
+```{r}
+#| output: asis
 .show(params$includeValidationSummaryTable)
 ```
 
