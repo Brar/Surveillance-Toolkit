@@ -586,7 +586,8 @@ $Command -Json '$($Payload.Replace("'", "''"))' -Auth @{ AuthType = 'Token'; Tok
                 # runspace of its own with that preference and nothing around it, where an alias, which outranks the
                 # module's function, stops it at Resolve-NeoIPCAuth, its next step that reaches DHIS2; the valid host shows
                 # that the step is reached. Should a build go on all the same, the host it falls back to does not resolve.
-                # The error is the resolver's own, and not what a script makes of it on its way out.
+                # The error is the resolver's own, and not what a script makes of it on its way out. Functions stand in for
+                # Quarto and Rscript, without which a script may stop before that step.
                 [Environment]::SetEnvironmentVariable('NEOIPC_DHIS2_HOST', 'fallback.invalid', 'Process')
                 $path = Join-Path $script:NeoIPCRepoRoot 'scripts' $Script
                 foreach ($case in @(@{ Hostname = ' '; Reached = $false }, @{ Hostname = 'dhis2.example.org'; Reached = $true })) {
@@ -597,6 +598,8 @@ param([string]$Path, [hashtable]$Arguments, [string]$Hostname)
 $global:ErrorActionPreference = 'SilentlyContinue'
 function global:Invoke-WebRequest { throw 'A test made an HTTP call.' }
 function global:Invoke-RestMethod { throw 'A test made an HTTP call.' }
+function global:quarto { throw 'A test ran Quarto.' }
+function global:Rscript { throw 'A test ran Rscript.' }
 $global:NeoIPCReachedAuth = $false
 function global:Stop-AtAuth { $global:NeoIPCReachedAuth = $true; exit }
 Set-Alias -Name Resolve-NeoIPCAuth -Value Stop-AtAuth -Scope Global
