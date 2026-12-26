@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 10:30+0100\n"
+"POT-Creation-Date: 2026-12-26 13:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -4966,7 +4966,7 @@ msgstr ""
 #: reports/Partner-Report/content/_reconciliation-summary.Rmd:1
 #: reports/Reference-Report/content/_reconciliation-summary.Rmd:1
 #, markdown-text, no-wrap
-msgid "Before the rules were applied, the coordinating centre corrected stored values that Tracker Capture derives itself, and infectious agents in hidden sections of a form; @tbl-reconciliation-summary shows how many.\n"
+msgid "Before the rules were applied, the coordinating centre corrected stored values; @tbl-reconciliation-summary shows which, and in how many records.\n"
 msgstr ""
 
 #. type: Plain text

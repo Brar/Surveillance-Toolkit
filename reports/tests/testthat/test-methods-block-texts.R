@@ -460,12 +460,15 @@ test_that("the methods texts that changed leave their retired wording behind", {
   }
 })
 
-# A dataset's record of its reconciliations: the first counts records it
-# corrected, the sixth records it kept as stored and only reported.
-reconciliation_record <- function(repaired = 0L, reported = 0L) {
+# A dataset's record of two reconciliations: `repaired` counts the records the
+# first corrected, `repaired_last` those the sixth corrected, and `reported`
+# those the sixth kept as stored and only reported.
+reconciliation_record <- function(repaired = 0L, repaired_last = 0L,
+                                  reported = 0L) {
   data.frame(reconciliation_id = c(1L, 6L),
              record_kind = c("enrollments", "events"),
-             n_repaired = c(repaired, 0L), n_reported = c(0L, reported))
+             n_repaired = c(repaired, repaired_last),
+             n_reported = c(0L, reported))
 }
 
 test_that("a reconciliation corrected a record only where a dataset counts a repaired one", {
@@ -473,6 +476,8 @@ test_that("a reconciliation corrected a record only where a dataset counts a rep
   unread <- reconciliation_record(repaired = NA_integer_)
   expect_true(reconciliation_corrected_records(
     list(reconciliation_record(repaired = 1L))))
+  expect_true(reconciliation_corrected_records(
+    list(reconciliation_record(repaired_last = 1L))))
   expect_true(reconciliation_corrected_records(
     list(reconciliation_record(repaired = 1L, reported = 2L))))
   expect_true(reconciliation_corrected_records(
@@ -497,9 +502,8 @@ test_that("a reconciliation corrected a record only where a dataset counts a rep
 test_that("the sentence on the corrected values prints only above a table that counts some", {
   decided <- paste(
     "Before the rules were applied, the coordinating centre corrected",
-    "stored values that Tracker Capture derives itself, and infectious",
-    "agents in hidden sections of a form; @tbl-reconciliation-summary",
-    "shows how many.")
+    "stored values; @tbl-reconciliation-summary shows which, and in how",
+    "many records.")
   prints <- function(knitted, text = decided) {
     expect_null(knitted$message)
     any(grepl(text, visible_lines(knitted), fixed = TRUE))
