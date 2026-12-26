@@ -1,5 +1,5 @@
-# Pins that both reports and the standalone generator ask the import for the
-# cancelled enrolments it would otherwise drop. neoipcr's
+# Pins that the Patient Data Report and its standalone generator ask the import
+# for the cancelled enrolments it would otherwise drop. neoipcr's
 # `include_incomplete = "enrollments"` no longer brings an enrolment a
 # cancellation ended; only `include_cancelled_enrollments = TRUE` does. The
 # Patient Data Report answers access requests under GDPR Article 15, so it must
@@ -30,14 +30,6 @@ report_dataset_options <- function(report, bindings) {
 test_that("the Patient Data Report asks the import for cancelled enrolments", {
   opts <- report_dataset_options("Patient-Data-Report", list(
     department_code = "TEST_DEP",
-    locale = "C"))
-  expect_true(isTRUE(opts$include_cancelled_enrollments))
-})
-
-test_that("the Validation Report asks the import for cancelled enrolments", {
-  opts <- report_dataset_options("Validation-Report", list(
-    departmentFilter = NULL,
-    params = list(includeTestData = FALSE),
     locale = "C"))
   expect_true(isTRUE(opts$include_cancelled_enrollments))
 })

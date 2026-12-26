@@ -194,11 +194,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
-- The Patient Data Report, its standalone generator, and the Validation Report
-  ask the import to return an enrolment a cancellation ended, so a cancelled
-  stay no longer drops out of the record as it silently did before: the
-  Article 15 copy a person requests carries their cancelled stays, and the
-  Validation Report's findings cover them too.
+- The Patient Data Report and its standalone generator ask the import to
+  return an enrolment a cancellation ended, so a cancelled stay no longer
+  drops out of the record as it silently did before. The Article 15 copy a
+  person requests now holds every stay of theirs: each stay stands under a
+  heading of its own in one order the whole report keeps, two stays of one
+  admission date numbered so the copy cannot let them change places, and a
+  cancelled stay named in words beside the stays that ended — at its
+  admission and under its surveillance-end form. A substance stored without
+  a day count is still named, under the stay of the form that records it.
 - Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
   that locale from the English profile's title: it writes the title into a metadata file for the
   render, asks before the write under `-Confirm`, and skips the locale with its reason recorded

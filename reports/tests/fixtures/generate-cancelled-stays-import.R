@@ -1,34 +1,34 @@
-# Captures the two cancelled-stay datasets the Patient Data Report's and the
-# Validation Report's cancelled-stay render tests stand in for their imports,
-# into this directory:
+# Captures the Patient Data Report's cancelled-stay dataset into this
+# directory:
 #
 #   pdr-cancelled-stays.json   the record below imported with the Patient Data
 #                              Report's own dataset options, read from its
-#                              `_setup.qmd` assignment;
-#   vr-cancelled-stays.json    the same record with the Validation Report's
-#                              own options, likewise read. The two differ in
-#                              what the import carries: the Validation
-#                              Report's options add the multiple-birth column
-#                              (whose absence makes its render skip rule 56,
-#                              which aborts that render) and the DHIS2 id and
-#                              World Bank tiers, so each report has a fixture
-#                              of its own.
+#                              `_setup.qmd` assignment.
 #
-# The record: one patient with two completed stays (the first its birth stay,
-# with admission, BSI and surveillance-end forms; the second a later
-# readmission with its own admission and surveillance-end forms) beside a
-# cancelled stay whose admission form stays open and a cancelled stay without
-# any form, and a second patient held by a cancelled stay alone whose open
+# The record: one patient with five stays — a completed birth stay with
+# admission, an infection and a surveillance-end form; a completed later
+# stay; a cancelled stay of the same later date, so the copy must keep the
+# two apart and never let them change places, with an open admission form, an
+# open infection form and a surveillance-end form all standing on it; a
+# cancelled stay whose admission form stays open; and a cancelled stay without
+# any form — and a second patient held by a cancelled stay alone whose open
 # admission form was never completed. Each cancelled enrolment carries the
-# cancellation comment a real DHIS2 records as an internal note. The enrolment
-# and event builders replicate neoipcr's own cancelled-stay import tests, and
-# the served organisation-unit response carries the full department, hospital
-# and country chain the reports' options ask for — the raw country id on the
-# hospital block is what the import's hierarchy relay joins on. Because both
-# reports ask for cancelled enrolments and incomplete events, the open
-# admission forms on the cancelled stays come back with their status `ACTIVE`;
-# rule 5 then flags those two forms, the only findings that land on a
-# cancelled stay.
+# cancellation comment a real DHIS2 records as an internal note. The two
+# completed stays' surveillance-end forms record antibiotic substances:
+# the first form's two slots hold one substance with a day count different
+# from the form's total and one stored without days; the second form's total
+# of antibiotic days is blank and one substance stands on its first slot.
+# The copy must therefore name a substance with its own stored days beside
+# it, name a stored substance whose day count is absent, and name the
+# substances of a form whose total is blank — every substance under the stay
+# of the form that holds it. The
+# enrolment and event builders replicate neoipcr's own cancelled-stay import
+# tests, and the served organisation-unit response carries the full
+# department, hospital and country chain the reports' options ask for — the
+# raw country id on the hospital block is what the import's hierarchy relay
+# joins on. Because the report asks for cancelled enrolments and incomplete
+# events, the open forms on the cancelled stays come back with their status
+# `ACTIVE`.
 #
 # The import is the real `neoipcr::import_dhis2()`, driven over httr2's
 # mocked responses with neoipcr's own test fixtures standing for DHIS2; no
@@ -72,11 +72,25 @@ end_form_day_counts <- c(
   cvc_days = "Z3GQcwMosHH", pvc_days = "ZrBvuqbXY0I", inv_days = "mRAdPplmm5a",
   niv_days = "nHIk8qJetwF", ab_days = "huoQuMzJwgw", human_milk_days = "vlFLj6rwVgf",
   probiotic_days = "U4ys5n9dSRR", kangaroo_care_days = "gCZe3wijCy4")
-end_form_values <- function(days, blank = character()) {
+# `ab` holds the substance slots: each entry names the substance data element
+# and the option code stored on it, and — where the form stores a day count —
+# the days data element and its value. A slot without a days element is a
+# substance stored without days, which the copy still names.
+end_form_values <- function(days = 10L, ab_days = 0L, blank = character(),
+                            ab = list()) {
   counts <- end_form_day_counts[setdiff(names(end_form_day_counts), blank)]
   c(if (!is.null(days))
       list(list(dataElement = end_form_patient_days, value = as.character(days))),
-    lapply(unname(counts), \(id) list(dataElement = id, value = "0")))
+    lapply(names(counts), \(nm) list(
+      dataElement = unname(counts[[nm]]),
+      value = if (identical(nm, "ab_days")) as.character(ab_days) else "0")),
+    unlist(lapply(ab, function(slot) {
+      vals <- list(list(dataElement = slot$de, value = slot$code))
+      if (!is.null(slot$days_de))
+        vals <- c(vals, list(list(dataElement = slot$days_de,
+                                  value = as.character(slot$days))))
+      vals
+    }), recursive = FALSE))
 }
 pass_stages <- list(
   adm = "YGowWPumDia", pro = "BHWwaviIFvy", bsi = "wDQxhhyAkEU",
@@ -120,7 +134,8 @@ pass_admission <- function(id, enrolment, te, at, dol, type = NULL,
                           value = as.character(type))))
   pass_event(id, pass_stages$adm, enrolment, te, at, dv, status = status)
 }
-pass_bsi <- function(id, enrolment, te, at, agent = TRUE, status = "COMPLETED") {
+pass_bsi <- function(id, enrolment, te, at, agent = TRUE,
+                     status = "COMPLETED") {
   dv <- if (agent)
     list(list(dataElement = pass_des$bsi_org1, value = "42"))
   else
@@ -131,8 +146,57 @@ pass_bsi <- function(id, enrolment, te, at, agent = TRUE, status = "COMPLETED") 
       list(dataElement = pass_des$bsi_finding_wbc, value = "true"))
   pass_event(id, pass_stages$bsi, enrolment, te, at, dv, status)
 }
-pass_end <- function(id, enrolment, te, at, days = 10L, blank = character())
-  pass_event(id, pass_stages$end, enrolment, te, at, end_form_values(days, blank))
+pass_end <- function(id, enrolment, te, at, days = 10L, ab_days = 0L,
+                     blank = character(), ab = list())
+  pass_event(id, pass_stages$end, enrolment, te, at,
+             end_form_values(days, ab_days, blank, ab))
+
+# The metadata the mock serves, built once: the substance slot ids below are
+# read off this very body, so the served events name exactly the data
+# elements the served metadata declares.
+metadata_body <- build_metadata_response(
+  "2.40.12.0", surveillance_end = TRUE, patient_eligibility = TRUE,
+  reconciliation = TRUE, nec_hap = TRUE)
+md <- jsonlite::fromJSON(as.character(metadata_body), simplifyVector = FALSE)
+
+# The surveillance-end form's substance slots, by their code: the engine's
+# substance reader pairs `NEOIPC_SURVEILLANCE_END_AB_SUBST_NN` with its
+# `_DAYS` companion, and these slots stand for what the form's two first
+# substance lines hold.
+end_stage <- Filter(function(stage) any(vapply(
+  stage$programStageDataElements, function(pde)
+    identical(pde$dataElement$code, "NEOIPC_SURVEILLANCE_END_AB_SUBST_01"),
+  logical(1))), md$programs[[1]]$programStages)[[1]]
+slot_ids <- lapply(end_stage$programStageDataElements, function(pde)
+  list(code = pde$dataElement$code, de = pde$dataElement$id))
+slot_by_code <- stats::setNames(
+  lapply(slot_ids, function(x) x$de), vapply(slot_ids, function(x) x$code,
+                                             character(1)))
+stopifnot(all(c("NEOIPC_SURVEILLANCE_END_AB_SUBST_01",
+                "NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS",
+                "NEOIPC_SURVEILLANCE_END_AB_SUBST_02") %in%
+                names(slot_by_code)))
+# Three of the served antimicrobial substances, by option code, sorted so the
+# same three stand on the same slots on every regeneration; their names reach
+# the copy through the import's own option table.
+substance_codes <- sort(vapply(
+  Filter(function(o) identical(o$optionSet$code,
+                               "NEOIPC_ANTIMICROBIAL_SUBSTANCES"),
+         md$options),
+  function(o) o$code, character(1)))
+stopifnot(length(substance_codes) >= 3L)
+# Each entry pairs a form slot ("01", "02") with the option code to store on
+# it and the day count to store beside it; a NULL day count stores the
+# substance on the slot alone.
+ab_on_slots <- function(slots, codes, days)
+  Map(function(slot, code, day)
+        list(de = slot_by_code[[paste0(
+               "NEOIPC_SURVEILLANCE_END_AB_SUBST_", slot)]],
+             code = code,
+             days_de = if (is.null(day)) NULL else slot_by_code[[paste0(
+               "NEOIPC_SURVEILLANCE_END_AB_SUBST_", slot, "_DAYS")]],
+             days = day),
+      as.list(slots), as.list(codes), days)
 
 pass_fixtures <- function(enrolments, events) {
   completed <- vapply(
@@ -179,12 +243,10 @@ pass_fixtures <- function(enrolments, events) {
   }
   list(
     me                = read_fixture_text("me-nested.json"),
-    metadata          = build_metadata_response(
-      "2.40.12.0", surveillance_end = TRUE, patient_eligibility = TRUE,
-      reconciliation = TRUE, nec_hap = TRUE),
+    metadata          = metadata_body,
     # The engine's own org-unit fixture carries id and path only, because
     # the engine tests that use it never read the hospital or country tier.
-    # Both reports read those tiers, so this serves the shape the import's
+    # The report reads those tiers, so this serves the shape the import's
     # own request asks a real instance for: the department's `parent` is the
     # hospital, and the hospital block carries its own `parent.id`, the
     # country id of the COUNTRY group in the metadata fixtures.
@@ -241,9 +303,11 @@ report_dataset_options <- function(qmd, bindings) {
   get("dataset_options", envir = globalenv())
 }
 
-# The record, laid out as the report tests read it: a completed stay beside
-# a cancelled stay with an open form, a cancelled stay without any form and
-# a second completed stay, all of one patient, and a patient held by a
+# The record, laid out as the report tests read it: a patient with their
+# birth stay completed with an infection and an end form, a cancelled stay
+# with an open form and a cancelled stay without any form, a later completed
+# stay and a cancelled stay of the very same date — its own open admission
+# form, an open infection form and an end form — and a patient held by a
 # cancelled stay alone.
 enrolments <- list(
   pass_enrolment("ENR_1", "TE_1", "2024-01-01"),
@@ -252,16 +316,27 @@ enrolments <- list(
   pass_enrolment("ENR_3", "TE_1", "2023-12-20", status = "CANCELLED",
                  note = "Cancelled: enrolment opened in error."),
   pass_enrolment("ENR_4", "TE_1", "2024-03-01"),
+  pass_enrolment("ENR_5", "TE_1", "2024-03-01", status = "CANCELLED",
+                 note = "Cancelled: department entered the stay twice."),
   pass_enrolment("ENR_2", "TE_2", "2024-02-01", status = "CANCELLED",
                  note = "Cancelled: admission recorded in error."))
 events <- list(
   pass_admission("EVT_A1", "ENR_1", "TE_1", "2024-01-01", 1, type = 2),
   pass_bsi("EVT_B1", "ENR_1", "TE_1", "2024-01-05"),
-  pass_end("EVT_E1", "ENR_1", "TE_1", "2024-01-10", 10),
+  pass_end("EVT_E1", "ENR_1", "TE_1", "2024-01-10", days = 10, ab_days = 3,
+            ab = ab_on_slots(c("01", "02"), substance_codes[c(1, 2)],
+                             list(2L, NULL))),
   pass_admission("EVT_A0", "ENR_0", "TE_1", "2023-12-15", 1,
                  status = "ACTIVE"),
   pass_admission("EVT_A4", "ENR_4", "TE_1", "2024-03-01", 61, type = 3),
-  pass_end("EVT_E4", "ENR_4", "TE_1", "2024-03-06", 6),
+  pass_end("EVT_E4", "ENR_4", "TE_1", "2024-03-06", days = 6,
+           blank = "ab_days",
+           ab = ab_on_slots("01", substance_codes[3], list(3L))),
+  pass_admission("EVT_A5", "ENR_5", "TE_1", "2024-03-01", 59, type = 1,
+                 status = "ACTIVE"),
+  pass_bsi("EVT_B5", "ENR_5", "TE_1", "2024-03-04",
+           status = "ACTIVE"),
+  pass_end("EVT_E5", "ENR_5", "TE_1", "2024-03-05", days = 2),
   pass_admission("EVT_A2", "ENR_2", "TE_2", "2024-02-01", 1,
                  status = "ACTIVE"))
 
@@ -277,16 +352,9 @@ reports_dir <- normalizePath(file.path(out_dir, "..", ".."), winslash = "/")
 pdr_opts <- report_dataset_options(
   file.path(reports_dir, "Patient-Data-Report", "_setup.qmd"),
   list(department_code = "DEP_1", locale = "C"))
-vr_opts <- report_dataset_options(
-  file.path(reports_dir, "Validation-Report", "_setup.qmd"),
-  list(departmentFilter = "DEP_1", params = list(), locale = "C"))
 
-capture_import <- function(dataset_options) {
-  neoipcr::import_dhis2(connection_options = conn,
-                        dataset_options = dataset_options)
-}
-ds_pdr <- capture_import(pdr_opts)
-ds_vr <- capture_import(vr_opts)
+ds_pdr <- neoipcr::import_dhis2(connection_options = conn,
+                                dataset_options = pdr_opts)
 
 write_dataset <- function(dataset, name) {
   # The synthetic data carries no non-ASCII string, so serializeJSON's text
@@ -298,9 +366,6 @@ write_dataset <- function(dataset, name) {
   cat(name, "written:", nchar(json), "characters\n")
 }
 write_dataset(ds_pdr, "pdr-cancelled-stays.json")
-write_dataset(ds_vr, "vr-cancelled-stays.json")
 
 cat("PDR enrolments:", nrow(ds_pdr$enrollments), "statuses:",
     paste(as.character(ds_pdr$enrollments$status), collapse = ", "), "\n")
-cat("VR enrolments:", nrow(ds_vr$enrollments), "statuses:",
-    paste(as.character(ds_vr$enrollments$status), collapse = ", "), "\n")

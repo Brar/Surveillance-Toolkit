@@ -73,17 +73,19 @@ cat("\n\n## ", sR$admission_sc, "\n\n")
 if (nrow(enrollment) > 0) {
   # The copy answers the whole person: every stay of theirs renders under a
   # heading of its own, each with its own admission form reached through the
-  # form's event, so a value can never stand at the wrong stay. A cancelled
-  # stay is named as such in words, beside the stays that ended.
-  enrollment <- enrollment |> dplyr::arrange(.data$enrolledAt)
+  # form's event, so a value can never stand at the wrong stay. The stays
+  # stand in the one order the setup built, and a cancelled stay is named as
+  # such in words, beside the stays that ended.
   forms_by_stay <- admission |>
     dplyr::inner_join(
       events |> dplyr::select("event_key", "enrollment_key"),
       dplyr::join_by("event_key"))
 
-  for (stay_index in seq_len(nrow(enrollment))) {
-    enr <- enrollment[stay_index, ]
-    cat("\n### ", format_date_named(enr$enrolledAt, sR), "\n\n", sep = "")
+  for (stay_index in seq_len(nrow(stay_headings))) {
+    enr <- enrollment |>
+      dplyr::filter(.data$enrollment_key ==
+        stay_headings$enrollment_key[[stay_index]])
+    cat("\n### ", stay_headings$heading[[stay_index]], "\n\n", sep = "")
     if (identical(as.character(enr$status), "CANCELLED")) {
       cat(sR$stay_cancelled_notice, "\n\n", sep = "")
     }
@@ -335,22 +337,29 @@ cat("\n\n## ", sR$surveillance_end_sc, "\n\n")
 
 # Every stay of theirs that ended under surveillance has its own end form,
 # and the copy of the whole record renders all of them: each form stands
-# under a heading of the stay it ends, and its device and substance values
-# are read from that form alone.
-se_forms <- surveillance_end |>
+# under the heading of the stay it ends, in the one order the setup built,
+# and its device and substance values are read from that form alone. A stay
+# cancelled after its end form stands under that heading with the stay
+# named as cancelled.
+se_forms <- stay_headings |>
   dplyr::inner_join(
-    events |> dplyr::select("event_key", "enrollment_key", "occurredAt"),
-    dplyr::join_by("event_key")) |>
-  dplyr::inner_join(
-    enrollment |> dplyr::select("enrollment_key", "enrolledAt"),
-    dplyr::join_by("enrollment_key")) |>
-  dplyr::arrange(.data$enrolledAt)
+    surveillance_end |>
+      dplyr::inner_join(
+        events |> dplyr::select("event_key", "enrollment_key", "occurredAt"),
+        dplyr::join_by("event_key")) |>
+      dplyr::inner_join(
+        enrollment |> dplyr::select("enrollment_key", "status"),
+        dplyr::join_by("enrollment_key")),
+    dplyr::join_by("enrollment_key"))
 
 format_days_value <- function(n) paste0(n, sR$unit_separator, sR$days)
 
 for (se_index in seq_len(nrow(se_forms))) {
   se <- se_forms[se_index, ]
-  cat("\n### ", format_date_named(se$enrolledAt, sR), "\n\n", sep = "")
+  cat("\n### ", se$heading, "\n\n", sep = "")
+  if (identical(as.character(se$status), "CANCELLED")) {
+    cat(sR$stay_cancelled_notice, "\n\n", sep = "")
+  }
 
   # Summary table: date, reason, patient days
   se_fields <- c(sR$field$surveillance_end_date)
@@ -404,15 +413,20 @@ for (se_index in seq_len(nrow(se_forms))) {
   print(knitr::kable(tibble::tibble(Field = se_fields, Value = se_values),
     col.names = NULL))
 
-  # Antibiotics subsection with substance sub-list
-  if ("ab_days" %in% names(se) && !is.na(se$ab_days)) {
-    cat("\n\n#### ", sR$antibiotics_sc, "\n\n")
-    cat("- **", sR$field$antibiotic_days, ":** ",
-      format_days_value(se$ab_days), "\n", sep = "")
+  # Antibiotics subsection: the total of antibiotic days and the form's
+  # substances are each stored on their own, so each prints only where it
+  # is stored. A form whose total is blank but that names substances prints
+  # them without the total line.
+  subst <- substance_days |>
+    dplyr::filter(.data$event_key == se$event_key,
+      !is.na(.data$substance_code))
 
-    subst <- substance_days |>
-      dplyr::filter(.data$event_key == se$event_key,
-        !is.na(.data$substance_code), !is.na(.data$days))
+  if (("ab_days" %in% names(se) && !is.na(se$ab_days)) || nrow(subst) > 0) {
+    cat("\n\n#### ", sR$antibiotics_sc, "\n\n")
+    if ("ab_days" %in% names(se) && !is.na(se$ab_days)) {
+      cat("- **", sR$field$antibiotic_days, ":** ",
+        format_days_value(se$ab_days), "\n", sep = "")
+    }
 
     if (nrow(subst) > 0) {
       substance_names <- ds$metadata$options |>
@@ -422,9 +436,14 @@ for (se_index in seq_len(nrow(se_forms))) {
       subst_named <- subst |>
         dplyr::left_join(substance_names, by = c("substance_code" = "code")) |>
         dplyr::mutate(name = dplyr::coalesce(displayName, substance_code))
+      # A substance whose day count is not stored is stored nonetheless:
+      # the copy names it and leaves the absent day count out.
       for (j in seq_len(nrow(subst_named))) {
-        cat("  - ", subst_named$name[j], ": ",
-          format_days_value(subst_named$days[j]), "\n", sep = "")
+        if (is.na(subst_named$days[[j]]))
+          cat("  - ", subst_named$name[[j]], "\n", sep = "")
+        else
+          cat("  - ", subst_named$name[[j]], ": ",
+            format_days_value(subst_named$days[[j]]), "\n", sep = "")
       }
     }
   }
