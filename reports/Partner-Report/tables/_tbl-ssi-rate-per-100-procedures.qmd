@@ -77,8 +77,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone, over the rows this view prints; the key columns are the
   # row's public triple the engine registers for the slot at
-  # `.withheld_key_columns` (R/calc-api.R:3016 at the neoipcr commit the SSI
-  # fixtures' header names).
+  # `.withheld_key_columns` in neoipcr's R/calc-api.R.
   ssi_key_values <- list(
     row_kind = as.character(rows_data$row_kind),
     level = as.character(rows_data$level),
@@ -130,6 +129,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
     gt(rowname_col = "ssi_row") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
@@ -205,8 +205,8 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
 
   # The reference dataset took part in the benchmark but was stored before
   # this table existed: the join only ever carries a side's slot when that
-  # dataset holds it (R/calc-api.R:1269-1280 and :2303-2306 at the neoipcr
-  # commit the SSI fixtures' header names), and the note beneath the table
+  # dataset holds it (`get_benchmark_data()` and `.benchmark_comparability()`
+  # in neoipcr's R/calc-api.R), and the note beneath the table
   # names the absence — the edition's reason where the dataset records a
   # birth-weight or gestational-age range in its stored options and the
   # bare absence otherwise, as the other benchmarked Partner tables do.
@@ -273,27 +273,22 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # reference row stands in the reference's rate column, the only place
   # the join's reference figures print here. Each side's flag picks its
   # own note, and the note stands where that side's figures print.
-  sparse_own <- stored_flag(rows_data, "sparse_data_own") & own_rows
-  if (any(sparse_own)) {
-    own_fn_text <- interpolate_translation(
-      if (include_rate_ci) sR$sparse_data_footnote
-      else sR$sparse_data_footnote_no_ci,
-      threshold = sparse_threshold)
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = own_fn_text,
-        locations = cells_body(
-          columns = ssi_s$ssis, rows = sparse_own),
-        placement = "right")
-  }
+  gt_tbl <- gt_tbl |>
+    partner_own_notes(
+      rows_data, sR, sparse_threshold,
+      include_rate_ci = include_rate_ci,
+      figure = own_rows,
+      count_column = ssi_s$ssis,
+      value_column = sR$table_headers$rate)
   if (ssi_ref) {
     # A reference row that prints its rate without an interval stores none:
-    # its uncertainty stands unestimable, which is the note it carries —
-    # not the sparse note, whose wording explains an interval the reader
-    # would look for. A stored table that carries no interval bounds at all
-    # stands by the marker at the head of interval-flags.R and gets no
-    # such note, since nothing here tells an unestimable interval from a
-    # format that stored none. A bound the withheld index names is absent
+    # too few departments contribute to it, or its uncertainty stands
+    # unestimable, and that is the note it carries — not the sparse note,
+    # whose wording explains an interval the reader would look for. A stored
+    # table that carries no interval bounds at all stands by the marker at
+    # the head of interval-flags.R and gets no such note, since nothing here
+    # tells a missing interval from a format that stored none. A bound the
+    # withheld index names is absent
     # because the reference withholds it, not because the interval cannot be
     # estimated; where the interval prints, the withheld readings below note
     # that cell, and where it does not the row keeps its sparse note.
@@ -340,13 +335,20 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
             columns = "pooled_ref", rows = sparse_ref),
           placement = "right")
     }
-    if (any(ref_no_interval)) {
+    gt_tbl <- gt_tbl |>
+      no_interval_notes(
+        sR, "pooled_ref", ref_no_interval,
+        few_departments = stored_flag(rows_data, "few_departments_ref"),
+        include_ci = include_pooled_ci)
+    # The note speaks of the width of the interval, so it stands only where
+    # the table prints one.
+    df_low_ref <- stored_flag(rows_data, "df_low_ref") & ref_figure &
+      !ref_no_interval & !ref_bound_withheld
+    if (include_pooled_ci && any(df_low_ref)) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
-          footnote = if (include_pooled_ci) sR$no_interval_note
-                     else sR$no_interval_note_short,
-          locations = cells_body(
-            columns = "pooled_ref", rows = ref_no_interval),
+          footnote = sR$df_low_footnote,
+          locations = cells_body(columns = "pooled_ref", rows = df_low_ref),
           placement = "right")
     }
   }
@@ -424,6 +426,13 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # The build above leaves no engine workings in the table; this call
   # keeps the hiding uniform with the other table chunks.
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref"))
+
+  # The contributors of the reference the benchmark joined from, whose rate
+  # the table prints without quartiles.
+  contrib <- contributors_note(benchmark_data, "ssi_rate_table", sR)
+  if (ssi_ref && length(contrib))
+    gt_tbl <- gt_tbl |>
+      gt::tab_source_note(source_note = contrib)
 
   gt_tbl
 } else {

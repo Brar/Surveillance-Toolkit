@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 20:07+0100\n"
+"POT-Creation-Date: 2026-12-26 00:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -313,54 +313,6 @@ msgstr ""
 msgid "for each row, the departments with {inclusion_rule}: {counts}"
 msgstr ""
 
-#. type: Hash Value: contributors clauseRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} departments, those with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles_quartile_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} department with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patient"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patient"
-msgstr ""
-
 #. type: Hash Value: contributors clauseShared
 #: reports/common.yaml:1
 #, no-wrap
@@ -431,24 +383,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "the operations per patient operated on"
-msgstr ""
-
-#. type: Hash Value: contributors perRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowMeasures
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles: {clauses}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles, per row: {quartile_rows}."
 msgstr ""
 
 #. type: Hash Value: contributors pooledOnly
@@ -727,7 +661,7 @@ msgstr ""
 msgid "confirmed infections"
 msgstr ""
 
-#. type: Hash Value: contributors unitsDaysOfTherapy
+#. type: Hash Value: tbl-risk-density-rates access_share_sparse_units
 #: reports/common.yaml:1
 #, no-wrap
 msgid "days of therapy"
@@ -851,6 +785,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid " "
+msgstr ""
+
+#. type: Hash Value: few_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure, so it is given without a confidence interval."
+msgstr ""
+
+#. type: Hash Value: few_departments_note_short
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure."
 msgstr ""
 
 #. type: Hash Value: few_patients_footnote
@@ -1243,24 +1189,6 @@ msgstr ""
 msgid "Number of patient records"
 msgstr ""
 
-#. type: Hash Value: headerList patientDaysPerDepartmentQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Patient-days per department"
-msgstr ""
-
-#. type: Hash Value: headerList patientRecordsPerDepartmentQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Patient records per department"
-msgstr ""
-
-#. type: Hash Value: headerList quartilesValue
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Q₁ {q1}, Q₂ {q2}, Q₃ {q3}"
-msgstr ""
-
 #. type: Hash Value: headerList reportingPeriod
 #: reports/common.yaml:1
 #, no-wrap
@@ -1522,7 +1450,7 @@ msgstr ""
 #. type: Hash Value: methods class_reports_protection
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The reports of the birth-weight classes and gestational-age ranges, the overall report among them, protect this: no reader, a participating department included with its own figures subtracted, can work out from the edition's reports together a single department's events, days, or patients in a class or range, or attribute a row's events there to one department. Two limits belong to the edition: where only two departments contribute to a span of birth weights or gestational ages, either can work out from the case-mix figures how many of the other's infants fall in each bin of it, and where one alone contributes, anyone can work out how many of its infants do. In neither case can a reader tell, from the reports alone, which department it is. The overall report protects only how its own rows divide among the classes and ranges: the SSI rate's minimum cell aside, it prints its rows in every case, a row that every report of a division withholds included, flagged where the figure is small."
+msgid "The reports of the birth-weight classes and gestational-age ranges, the overall report among them, protect this: no reader, a participating department included with its own figures subtracted, can work out from the edition's reports together a single department's events, days, or patients in a class or range, or attribute a row's events there to one department. Two limits belong to the edition: where only two departments contribute to a span of birth weights or gestational ages, either can work out from the case-mix figures how many of the other's infants fall in each bin of it, and where one alone contributes, anyone can work out how many of its infants do. In neither case can a reader tell, from the reports alone, which department it is. The overall report protects only how its own rows divide among the classes and ranges. It prints its rows in every case, a row that every report of a division withholds included, flagged where the figure is small, with two exceptions: the minimum cell of the SSI rate, and a figure of exposure to a device or factor that would tell how many patient-days the stays without its day count have, where these come from fewer than five departments."
 msgstr ""
 
 #. type: Hash Value: methods class_reports_read_back
@@ -1600,10 +1528,16 @@ msgstr ""
 #. type: Hash Value: methods pooled_rate
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The pooled rate is the arithmetic mean across all individual records in the reference population. Because it is calculated at the patient level rather than as an average of department-level rates, the pooled rate can fall outside the interquartile range, which is derived from department-level rates."
+msgid "The pooled rate divides the events of all departments by their combined denominator, such as all their patient-days, so that a department counts in proportion to its size."
 msgstr ""
 
 #. type: Hash Value: methods quartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and 75th percentile (Q₃) of department-level rates. A department enters the quartiles of a row if the denominator of its rate holds at least 50 days, or at least 5 patients, infections, procedures, or infectious agents. Quartiles are displayed only where at least 15 departments enter and where, at the pooled rate, a typical one of them would be expected to record at least one event. Otherwise they are left out, since few departments or few events say little about how the departments differ."
+msgstr ""
+
+#. type: Hash Value: methods quartiles_stored
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and 75th percentile (Q₃) of department-level rates. Quartiles are displayed only when at least five departments contribute to the denominator and the metric is frequent enough that a typical department would be expected to observe at least one event based on the pooled rate. When these conditions are not met, quartiles are suppressed to avoid presenting unreliable distributional estimates."
@@ -1633,10 +1567,16 @@ msgstr ""
 msgid "Resistance testing completeness is reported separately in the antimicrobial susceptibility testing section."
 msgstr ""
 
+#. type: Hash Value: methods resistant_pathogens_empty_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "An empty table indicates that no infection with a resistant infectious agent was recorded — it does not indicate that testing was not performed."
+msgstr ""
+
 #. type: Hash Value: methods resistant_pathogens_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "This section reports the infections per 1000 patient-days with at least one infectious agent recorded resistant in the resistance category of the row. An empty table indicates that no infection with a resistant infectious agent was recorded — it does not indicate that testing was not performed."
+msgid "This section reports the infections per 1000 patient-days with at least one infectious agent recorded resistant in the resistance category of the row."
 msgstr ""
 
 #. type: Hash Value: methods risk_density
@@ -2039,6 +1979,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The Total row counts infections in which at least one resistant infectious agent of this resistance category was detected. Because a single infection may involve resistant infectious agents from more than one infectious-agent group, the infectious-agent-level subtotals may sum to more than the Total."
+msgstr ""
+
+#. type: Hash Value: tbl-abr-infection-rate untested_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A row leaves out the departments that found infectious agents of the row to which its resistance category applies, but tested none of them for this resistance."
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote
@@ -5003,7 +4949,7 @@ msgstr ""
 #: reports/Partner-Report/content/_introduction.Rmd:3
 #: reports/Partner-Report/content/_introduction_no_reference.Rmd:3
 #, markdown-text, no-wrap
-msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; each table's formula footnote specifies the exact denominator used.\n"
+msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5662,6 +5608,30 @@ msgstr ""
 msgid "The incidence densities of primary sepsis/BSI, pneumonia and necrotizing enterocolitis, as well as the composite endpoint 'severe infection', are displayed in {reference}."
 msgstr ""
 
+#. type: Hash Value: infectious_agent_counts_withheld
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the counts of infectious agents, so that no department's figures can be worked out from them."
+msgstr ""
+
+#. type: Hash Value: infectious_opening_overall
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In total, {counts}"
+msgstr ""
+
+#. type: Hash Value: introduction_contents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
+#. type: Hash Value: introduction_contents_no_agents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
 #. type: Hash Value: nosocomial_opening_overall
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5722,16 +5692,58 @@ msgstr ""
 msgid "the sum of patient days"
 msgstr ""
 
-#. type: Hash Value: rates_denominators
+#. type: Hash Value: rates_denominators_detection
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious agent detection rates are expressed per infections, and infection rates with resistant infectious agents per infections in which an infectious agent was detected."
+msgid "Infectious agent detection rates are expressed per infections."
 msgstr ""
 
-#. type: Hash Value: rates_denominators_engine
+#. type: Hash Value: rates_denominators_detection_engine
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent; infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Device-associated incidence density rates are expressed per device-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence_and_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days, device-associated ones per device-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per infections in which an infectious agent was detected."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance_engine
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_risk
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Risk and protective factor rates are expressed per patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_surgery
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Surgical procedure rates are expressed per patient."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization n_footnote
@@ -5758,6 +5770,12 @@ msgstr ""
 msgid " (@tbl-surgical-procedure-rates)"
 msgstr ""
 
+#. type: Hash Value: withheld_birth_weight_figure_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the distribution of birth weights, so that no department's figures can be worked out from it."
+msgstr ""
+
 #. type: Hash Value: withheld_cell_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5770,16 +5788,28 @@ msgstr ""
 msgid "This report withholds this column."
 msgstr ""
 
+#. type: Hash Value: withheld_gestational_age_figure_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the distribution of gestational ages, so that no department's figures can be worked out from it."
+msgstr ""
+
 #. type: Hash Value: withheld_row_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "This report withholds this row."
 msgstr ""
 
+#. type: Hash Value: withheld_table_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds this table, so that no department's figures can be worked out from it."
+msgstr ""
+
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:2
 #, markdown-text, no-wrap
-msgid "This document is a reference report on the NeoIPC Surveillance. It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance. If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
+msgid "This document is a reference report on the NeoIPC Surveillance. `r introduction_contents` If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
 msgstr ""
 
 #. type: Plain text
@@ -5791,7 +5821,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:5
 #, markdown-text, no-wrap
-msgid "Rates in this report use different denominators depending on the metric. Incidence density rates and risk and protective factor rates are expressed per patient-days. `r if (detection_rate_engine && abr_rate_engine) sR$rates_denominators_engine else sR$rates_denominators` Surgical procedure rates are expressed per patient. Each table's formula footnote specifies the exact denominator used.\n"
+msgid "Rates in this report use different denominators depending on the metric. `r rates_denominators` Where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5841,7 +5871,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:5
 #, markdown-text, no-wrap
-msgid "In total, `r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
+msgid "`r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""
 
 #. type: Plain text

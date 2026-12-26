@@ -46,9 +46,12 @@ expected_texts <- list(
     "alone contributes, anyone can work out how many of its infants do. In",
     "neither case can a reader tell, from the reports alone, which",
     "department it is. The overall report protects only how its own rows",
-    "divide among the classes and ranges: the SSI rate's minimum cell",
-    "aside, it prints its rows in every case, a row that every report of a",
-    "division withholds included, flagged where the figure is small."),
+    "divide among the classes and ranges. It prints its rows in every case,",
+    "a row that every report of a division withholds included, flagged where",
+    "the figure is small, with two exceptions: the minimum cell of the SSI",
+    "rate, and a figure of exposure to a device or factor that would tell",
+    "how many patient-days the stays without its day count have, where these",
+    "come from fewer than five departments."),
   class_reports_read_back = paste(
     "Where only one or two departments contribute to a case-mix figure,",
     "the overall report's figures give that figure's counts per bin back,",
@@ -70,6 +73,10 @@ expected_texts <- list(
     "participating departments contribute patient records with a stay",
     "ending in the period to what it covers; where a report is not",
     "published, its reference dataset is not uploaded either."),
+  pooled_rate = paste(
+    "The pooled rate divides the events of all departments by their combined",
+    "denominator, such as all their patient-days, so that a department counts",
+    "in proportion to its size."),
   no_interval_rule = paste(
     "Where the uncertainty of a figure cannot be estimated from the data,",
     "the figure prints without a confidence interval and its row carries a",
@@ -123,6 +130,57 @@ test_that("both reports print every methods text entire", {
       surgery <- collapse_ws(
         methods_text(report, "_methods-surgical-procedures.Rmd"))
       expect_no_match(surgery, "calculated per 100 patients", fixed = TRUE)
+    })())
+  }
+})
+
+test_that("the text on the quartiles names the minimum of the dataset it stands beside", {
+  # NEOIPC-PERMANENT(dataset-format): a dataset stored by an earlier release
+  # prints quartiles of 5 departments or more; see `quartiles_text()` in
+  # reports/common/interval-flags.R.
+  present <- "displayed only where at least 15 departments enter"
+  earlier <- "displayed only when at least five departments contribute"
+  rows <- function(q1, departments = NULL) {
+    table <- data.frame(pooled = c(3, 4), q1 = q1)
+    table$quartile_departments <- departments
+    table
+  }
+  cases <- list(
+    list(table = rows(c(1, 2), c(15L, 20L)), text = present),
+    # A row that prints no quartile says nothing.
+    list(table = rows(c(NA, 2), c(5L, 20L)), text = present),
+    list(table = rows(c(NA, NA), c(5L, 7L)), text = present),
+    list(table = rows(c(1, 2), c(14L, 20L)), text = earlier),
+    # The earliest datasets do not say how many departments enter.
+    list(table = rows(c(NA, 2)), text = earlier))
+  # The overview's counts of an earlier release hold quartiles that no report
+  # prints.
+  counts <- data.frame(total = 60L, q1 = 4)
+  for (report in methods_files) {
+    local((function() {
+      partner <- report == "Partner-Report"
+      leaked <- c("sR", "reference_data", "benchmark_data", "has_reference")
+      on.exit(rm(list = intersect(leaked, ls(globalenv())),
+                 envir = globalenv()))
+      install_render_setup(report, "none")
+      for (case in cases) {
+        table <- case$table
+        if (partner) {
+          names(table) <- paste0(names(table), "_ref")
+          table$pooled_own <- 1
+          has_reference <<- TRUE
+          benchmark_data <<- list(dataset_names = c("own", "ref"),
+                                  surgery_rate_table = table)
+        } else {
+          reference_data <<- list(n_patients = counts,
+                                  surgery_rate_table = table)
+        }
+        out <- collapse_ws(methods_text(report, "_methods.Rmd"))
+        for (text in c(present, earlier)) {
+          expect_identical(grepl(text, out, fixed = TRUE), text == case$text,
+                           info = paste(report, text))
+        }
+      }
     })())
   }
 })

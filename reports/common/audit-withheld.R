@@ -11,6 +11,30 @@
 # calculation would hand the audit another calculation's figures as true
 # values, silently, so a mismatch aborts the edition, naming it.
 #
+# The twin leaves out what an edition of a birth-weight class or a
+# gestational-age range withholds. It keeps the minimum cell of the surgical
+# site infection rate and all that the engine withholds beside it
+# (API-DESIGN.md §13.10.4 and §13.11.2), so for these figures the audit has
+# no true value to compare with. It reports each as `not-checked`, never as
+# one that the printed figures do not give back, and names the arithmetic
+# that yields a value for it where an identity reaches it, since a reader
+# can compute that value whether or not the audit can weigh it.
+#
+# The engine's index does not name every figure an edition withholds: beside
+# a withheld row, it blanks the row's numbers of departments and patients in
+# `table_contributors` and marks the row alone. The audit therefore takes in
+# every figure of a table that the published dataset leaves blank while the
+# twin holds it, and every such number that the twin leaves blank as well,
+# under the cell identifier 0 where no mark names it.
+#
+# A published dataset that still holds a figure its own index withholds is
+# refused, since no arithmetic is needed to read it.
+#
+# The audit checks the arithmetic it is given and proves nothing beyond it. Of
+# the thousands of figures that an edition withholds, the example identities
+# reach a few dozen; the others come out with the status `no-identity`, and the
+# entry script's output gives their number.
+#
 # A withheld figure is given back exactly when arithmetic a reader can perform
 # on printed figures yields its true value. The reader's arithmetic is
 # declared, never guessed: each identity names a total coordinate, the
@@ -30,29 +54,43 @@
 # of another piece never answers for the withheld one.
 #
 # The index, the coverage rule and the blankable columns follow neoipcr's
-# withholding at the commit `reports/tests/fixtures/neoipcr-commit` names
-# (8194d94) — this file says "the pin" for that commit throughout: the index
+# withholding at the commit `reports/tests/fixtures/neoipcr-commit` names:
+# the index
 # columns `cell`, `table`, `part`, `key_column` and
 # `key_value`, one row per key column of a keyed cell; an index that lost a
 # coordinate is refused wherever the engine's own reader refuses it, at the
 # sites that enumerate the cells or run the audit, while coverage keeps the
 # engine's rule of answering nothing from a row whose part is missing; a mark
 # answering a query when it names no part the query does not (an empty part
-# answers every part of its row) and its key pairs, taken over the cell's
+# answers every part of its row, and so does the part of a row taken out of
+# its table) and its key pairs, taken over the cell's
 # whole index, are a subset of the query's — a set test, order-free, signed in
 # the engine's length-prefixed form, with an unrecorded key value matching only
-# an unrecorded one; and a withheld row keeping its key, layout and axis
-# columns while every other column goes blank whatever its type, a part naming
-# only a numeric measure. A case-mix figure is compared bin by bin: a mark
-# names its piece (or every piece when it names none) and its bins, the piece's
-# first column is the kept axis of an axis piece while its other columns go
-# blank, and a bin the twin does not hold is reported under its own status
-# rather than skipped. The findings name each withheld figure by the index's
+# an unrecorded one; and a withheld row keeping its key and layout columns
+# while every other column goes blank whatever its type, a part naming only a
+# numeric measure or a flag. A case-mix figure is compared bin by bin: a mark
+# names its piece (or every piece when it names none) and its bins. The engine
+# takes the rows of a withheld curve and of withheld bars out, since their x
+# values would tell between which values the records lie; the audit reads them
+# in the twin and names each by its x value, the piece's first column. A bin
+# the twin does not hold is reported under its own status rather than skipped.
+# The findings name each withheld figure by the index's
 # own cell identifier and, for a figure piece, its piece. The key, layout and
 # axis-piece declarations are passed in, never copied: the entry resolves them
 # from the installed neoipcr's own lists, and `test-audit-engine-pins.R` pins
 # those names and the behaviour read here against the engine, so engine drift
 # turns the audit's own suite red instead of letting it audit a stale map.
+
+# The part a mark names where the engine took the row out of its table
+# rather than blanking it (`.withheld_removed_row_part` in neoipcr's
+# R/calc-api.R): no column
+# of any table, and without a key, of a table whose rows all went or of one
+# that some rows left.
+audit_removed_row_part <- "row_removed"
+
+# The stamp `calculate_unwithheld_reference_data()` leaves in
+# `metadata$edition_withholding` of the dataset it returns.
+audit_unwithheld_stamp <- "unwithheld"
 
 # A stored withheld index in the shape `withheld_mark()` writes: `cell`,
 # `table`, `part`, `key_column` and `key_value`, one row per key column of a
@@ -64,7 +102,7 @@
 # engine's rule of skipping the rows with a missing part. An index that
 # marks nothing passes in whatever shape it arrives: `withheld_index()`
 # answers before the shape question
-# (`.withheld_index_cells()` at the pin, `R/calc-api.R:3332-3340`), so the
+# (`.withheld_index_cells()` in neoipcr's R/calc-api.R), so the
 # refusal belongs to non-empty indexes only, and an empty non-data-frame
 # `list()` — the shape a benchmark build leaves — is read as the empty typed
 # index `withheld_mark()` would start from. Returns the index as read, the
@@ -104,8 +142,8 @@ audit_validate_index <- function(index) {
 }
 
 # The typed 0-row withheld index as the audit reads it: a plain data frame
-# with the columns and types `withheld_index()` writes
-# (`R/calc-api.R:2990-2998` at the pin). The engine's own is a tibble and
+# with the columns and types that `withheld_index()` in neoipcr's
+# R/calc-api.R writes. The engine's own is a tibble and
 # the classes differ; every reader of an index reaches columns and types
 # only, which both shapes carry, so either answers the same. It stands in
 # place of an empty non-data-frame index (see `audit_validate_index()`).
@@ -162,17 +200,19 @@ audit_key_signature <- function(key_column, key_value) {
 }
 
 # The columns the coordinate withholds, as the engine's blanking leaves them
-# blank: `part` names one numeric measure of `slot`, as the engine's part
-# selection takes only a numeric column; an empty part names every column that
-# is neither a key column nor a kept layout column nor the axis of an axis
-# piece, whatever its type. `piece` names the figure piece a row of `slot`
-# stands in, empty for a table or count.
+# blank: `part` names one numeric or logical measure of `slot`, the columns
+# the engine's part selection takes; an empty part names every column that
+# is neither a key column nor a kept layout column, whatever its type. `piece`
+# names the figure piece a row of `slot` stands in, empty for a table or
+# count. The x values of a piece in `figure_axis_pieces` go with its rows and
+# are no measure here: they name the bin or the grid point of the others.
 audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
                                     layout_columns = character(),
                                     piece = "",
                                     figure_axis_pieces = character()) {
   if (!is.null(part) && part != "") {
-    return(if (part %in% names(slot) && is.numeric(slot[[part]]))
+    return(if (part %in% names(slot) &&
+               (is.numeric(slot[[part]]) || is.logical(slot[[part]])))
       part else character())
   }
   drop <- (names(slot) %in% layout_columns) | (names(slot) %in% slot_keys)
@@ -184,9 +224,10 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 
 # Whether the withheld index `index` covers the coordinate (`table`, `part`,
 # `keys`), the engine's rule: some cell names the same slot, no part the query
-# does not, and its key pairs — taken over all the cell's index rows — are a
+# does not — a removed row answers every part, as its figures went with it —,
+# and its key pairs — taken over all the cell's index rows — are a
 # subset of the query's. The answers follow the engine's order
-# (`withheld_is_withheld()`, `R/calc-api.R:3049-3080` at the pin): an index
+# (`withheld_is_withheld()` in neoipcr's R/calc-api.R): an index
 # that marks nothing answers no query whatever the query names, a query whose
 # `table` or `part` is not one non-missing string matches nothing, and only
 # then are the keys read. A key that names no character value locates no row
@@ -201,14 +242,18 @@ audit_blankable_columns <- function(slot, part = "", slot_keys = character(),
 # `table` and rows that lost their `part` name no coordinate: the audit
 # drops both, and a cell still holding intact rows answers from those. The
 # engine's matcher instead selects candidate rows by `table` ahead of the
-# missing ones (3057 at the pin), keys a cell on its first held row and
+# missing ones, keys a cell on its first held row and
 # skips it whole when that row lost the `part`, and lets a held row with a
 # missing `table` still contribute its key pairs. Through the pipeline such
 # rows never reach coverage: the sites that read a stored index refuse them
 # (see `audit_validate_index()`), and `withheld_mark()` replicates one part
 # over a cell's rows. A non-empty index that is no data frame is a shape only a
 # direct call can hand coverage, and is refused with the reading sites' class.
-audit_index_covers <- function(index, table, part, keys) {
+# `ignore_keyless_removals` leaves out the removals recorded without a key,
+# for a question on a row that stands in its table: they say that other rows
+# left it, and nothing of this one.
+audit_index_covers <- function(index, table, part, keys,
+                               ignore_keyless_removals = FALSE) {
   index <- audit_normalize_index(index)
   if (!is.null(index) && !is.data.frame(index)) {
     rlang::abort(
@@ -242,10 +287,14 @@ audit_index_covers <- function(index, table, part, keys) {
     if (first$table[[1]] != table) {
       next
     }
-    if (first$part[[1]] != "" && first$part[[1]] != part) {
+    if (!first$part[[1]] %in% c("", audit_removed_row_part, part)) {
       next
     }
     mark <- audit_key_signature(index$key_column[rows], index$key_value[rows])
+    if (ignore_keyless_removals && length(mark) == 0L &&
+        first$part[[1]] == audit_removed_row_part) {
+      next
+    }
     if (all(mark %in% wanted)) {
       return(TRUE)
     }
@@ -299,7 +348,7 @@ audit_column_measures <- function(column) {
 }
 
 # The engine bins a case-mix axis on a fixed ladder — `bw50()` and `ga7()`
-# (R/scales.R at the pin) — restated below as the width its bars stand apart
+# in neoipcr's R/scales.R — restated below as the width its bars stand apart
 # and the offset they stand at: `bw50()` prints every bar at a multiple of
 # 50 grams, and `ga7()` prints every bar at the middle of its completed
 # week, three and a half days past a multiple of 7 days. Both widths and
@@ -424,14 +473,14 @@ audit_empty_cell_values <- function() {
 # The values a case-mix figure slot `slot` holds at (`part`, `keys`), bin by
 # bin: a data frame with columns `piece`, `measure`, `row`, `key_row`,
 # `value`, `is_number` and `numeric_value`, one row per held bin row and
-# blankable column; the `row` is the kept axis column's value of an axis
+# blankable column; the `row` is the axis column's value of an axis
 # piece and empty otherwise, and the `key_row` states that bin as a key
 # coordinate text (`birth_weight_cat=1000`) or, where the row is placed by no
 # key, is empty. The attribute `figure_unmatched` is `TRUE` when no part the
 # coordinate names is held with a matching bin row — the mark's coordinate is
 # not in this dataset. One exception is the frequency piece: the engine's own
-# piece counts the infants per bin (`group_by(birth_weight_cat) |>
-# summarise(n = n())`, R/calc-tables.R:93-98 and :218-223 at the pin), so a bin
+# piece counts the infants per bin (`get_birthweight_figure_data()` and
+# `get_gestational_age_figure_data()` in neoipcr's R/calc-tables.R), so a bin
 # without infants leaves no row at all, and a reader of the figure takes the
 # absent bar as 0 — a coordinate keyed to a bin no frequency row holds reads
 # as a count of 0 rather than as nothing, where that bin lies on the ladder
@@ -459,11 +508,9 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
         "n" %in% names(piece) && identical(names(keys), names(piece)[[1]]) &&
         audit_bin_on_ladder(unname(keys)[[1]], piece[[1]],
                             names(piece)[[1]])) {
-      # The engine's frequency piece counts the infants per bin
-      # (`group_by(birth_weight_cat) |> summarise(n = n())`,
-      # R/calc-tables.R:93-98 and :218-223 at the pin), so a bin without
-      # infants leaves no row; the reader of the figure takes the absent bar
-      # as 0, and the audit reads this coordinate as exactly that.
+      # The engine's frequency piece counts the infants per bin, so a bin
+      # without infants leaves no row; the reader of the figure takes the
+      # absent bar as 0, and the audit reads this coordinate as exactly that.
       parts[[length(parts) + 1L]] <- data.frame(
         piece = piece_name, measure = "n",
         row = unname(keys)[[1]], key_row = audit_keys_text(keys),
@@ -527,7 +574,9 @@ audit_figure_cell_values <- function(slot, part, keys, layout_columns,
 # coordinate on a table slot stored without its declared key column comes
 # back as the frame of no rows carrying the attribute
 # `table_key_column_missing`, so the mark covering it can report itself
-# rather than drop out of the findings without a word.
+# rather than drop out of the findings without a word. The attribute
+# `row_keys` of a table slot's values holds each value's row by all the slot's
+# key columns, as the named vector a coverage question takes.
 audit_cell_values <- function(ds, table, part, keys,
                               slot_keys, layout_columns,
                               figure_axis_pieces) {
@@ -581,6 +630,11 @@ audit_cell_values <- function(ds, table, part, keys,
         stringsAsFactors = FALSE)
     }))
     rownames(out) <- NULL
+    attr(out, "row_keys") <- rep(
+      lapply(seq_len(nrow(selected)), function(i) {
+        audit_row_keys(selected, declared_key, i)
+      }),
+      times = length(columns))
     out
   } else if (is.list(slot)) {
     parts <- if (part == "") names(slot) else part
@@ -620,6 +674,13 @@ audit_slot_key <- function(table, slot_keys) {
   if (is.null(keys)) character() else keys
 }
 
+# Row `i` of `slot` by its `key_columns`, as the named character vector that a
+# coverage question takes.
+audit_row_keys <- function(slot, key_columns, i) {
+  vapply(key_columns, function(column) as.character(slot[[column]][[i]]),
+         character(1))
+}
+
 # A coordinate's readable text, `table$part[keys]`, for the findings table.
 audit_coordinate_text <- function(table, part, keys) {
   keys_text <- audit_keys_text(keys)
@@ -646,11 +707,11 @@ audit_keys_text <- function(keys) {
 
 # --- The twin pairing guard ---------------------------------------------------
 
-# Whether a claimed twin withholds something of its own: whether its
+# Whether a twin withholds something: whether its
 # withheld index holds at least one mark, read as the reading sites read it.
 # An index that marks nothing passes in whatever shape it arrives, as at the
 # reading sites: a build that never marked may still leave the empty index
-# serialized, and the refusal belongs to marks, not to columns.
+# serialized, and the questions belong to marks, not to columns.
 audit_twin_marks <- function(twin) {
   index <- twin$withheld
   if (is.null(index)) {
@@ -663,22 +724,44 @@ audit_twin_marks <- function(twin) {
 }
 
 # The places where a published dataset disagrees with the unwithheld twin
-# claimed for the same calculation. Five questions: 1. whether the twin
-# itself carries withheld marks — asked before any figure is read, because
-# a file that marks cells is not the unwithheld calculation and, taken as a
-# twin, would answer every true value as missing while every question below
-# still passed; 2. a `metadata$dataset_options` difference (different
+# claimed for the same calculation. Five questions: 1. whether the twin is
+# the unwithheld calculation and the published dataset is not, asked before
+# any figure is read, because a published dataset taken as a twin would
+# answer every true value as missing while every question below still passed:
+# the engine's stamp tells the two apart, a twin without a mark needs none,
+# and one with marks withholds nothing that the published dataset does not
+# withhold as well; 2. a `metadata$dataset_options` difference (different
 # options, different calculation); 3. a slot one side lacks; 4. a slot of a
-# different shape; 5. a figure printed in the published dataset the twin
+# different shape, but for the bins and grid points that a mark took out of a
+# case-mix figure; 5. a figure printed in the published dataset the twin
 # does not hold at the same value. A published blank proves nothing about
 # the twin — it may be the withholding's own — so only printed figures carry
 # the comparison. Returns a character vector of readable mismatch
 # descriptions, empty when the pair agrees.
 audit_twin_mismatches <- function(published, twin) {
+  if (identical(published$metadata$edition_withholding,
+                audit_unwithheld_stamp)) {
+    return(paste0("the published dataset is stamped as the unwithheld ",
+                  "calculation: the published file and its twin may stand ",
+                  "exchanged"))
+  }
   if (audit_twin_marks(twin)) {
-    return(paste0("the twin carries a withheld index of its own: the twin ",
-                  "must be the unwithheld calculation, a file whose marks ",
-                  "would answer every true value as missing"))
+    if (!identical(twin$metadata$edition_withholding,
+                   audit_unwithheld_stamp)) {
+      return(paste0("the twin carries withheld marks and is not stamped as ",
+                    "the unwithheld calculation: a file whose marks are an ",
+                    "edition's own would answer every true value as missing"))
+    }
+    own <- Filter(function(cell) {
+      !audit_index_covers(published$withheld, cell$table, cell$part,
+                          cell$keys)
+    }, audit_index_cells(twin$withheld))
+    if (length(own) > 0L) {
+      return(vapply(unname(own), function(cell) {
+        sprintf("the twin withholds %s, the published dataset does not",
+                audit_coordinate_text(cell$table, cell$part, cell$keys))
+      }, character(1)))
+    }
   }
   if (!identical(published$metadata$dataset_options,
                  twin$metadata$dataset_options)) {
@@ -691,11 +774,87 @@ audit_twin_mismatches <- function(published, twin) {
     sprintf("%s is missing from the published dataset",
             setdiff(names_twin, names_published)))
   for (name in intersect(names_published, names_twin)) {
+    truth <- twin[[name]]
+    if (audit_is_figure_slot(published[[name]]) && audit_is_figure_slot(truth)) {
+      truth <- audit_figure_without_taken_rows(published[[name]], truth,
+                                               published$withheld, name)
+    } else if (name == audit_usage_table) {
+      rounded <- audit_rounded_usage_rows(published, twin)
+      columns <- intersect(audit_usage_figure, names(published[[name]]))
+      truth[rounded, columns] <- published[[name]][rounded, columns]
+    }
     mismatches <- c(mismatches,
-                    audit_value_mismatches(published[[name]], twin[[name]],
-                                           name))
+                    audit_value_mismatches(published[[name]], truth, name))
   }
   mismatches
+}
+
+# The exposure table, and the columns of its figure that the engine stores
+# anew where it rounds the figure (`.withhold_usage_row_stays()` in neoipcr's
+# R/reference-withholding.R).
+audit_usage_table <- "usage_density_rate_table"
+audit_usage_figure <- c("pooled", "ci_lower", "ci_upper", "no_interval",
+                        "few_departments", "sparse_data", "df_low")
+
+# Which rows of the exposure table the published dataset gives at 1 decimal
+# where the twin gives them in full. The engine does so where stays with a
+# blank day count come from few departments, since the figure in full would
+# tell their patient-days (API-DESIGN.md §13.1.6), and withholds the row's
+# contributors with it, which the twin does not. Both signs are asked for: a
+# figure that differs without them belongs to another calculation. The figure
+# at 1 decimal divides the row's days by the patient-days of the whole table,
+# the twin's by those of the stays with a day count, so that it can lie below
+# the twin's by more than the rounding. A row without a day is none of these:
+# its 0 is the same in full.
+audit_rounded_usage_rows <- function(published, twin) {
+  printed <- published[[audit_usage_table]]
+  truth <- twin[[audit_usage_table]]
+  patient_days <- twin$n_patient_days$total
+  if (!is.data.frame(printed) || !is.data.frame(truth) ||
+      !all(c("factor", "pooled") %in% names(printed)) ||
+      !identical(as.character(printed$factor), as.character(truth$factor)) ||
+      length(patient_days) != 1L) {
+    return(rep(FALSE, NROW(printed)))
+  }
+  contributors_withheld <- function(dataset, factor) {
+    audit_index_covers(
+      dataset$withheld, "table_contributors", "",
+      c(table = audit_usage_table, abr = NA_character_, row = factor))
+  }
+  vapply(seq_len(nrow(printed)), function(i) {
+    factor <- as.character(printed$factor[[i]])
+    isTRUE(truth$n[[i]] > 0) &&
+      isTRUE(printed$pooled[[i]] ==
+               round(truth$n[[i]] / patient_days * 100, 1)) &&
+      contributors_withheld(published, factor) &&
+      !contributors_withheld(twin, factor)
+  }, logical(1))
+}
+
+# The twin's case-mix figure `truth` without the rows that a mark took out of
+# the published one: the engine leaves no row of a withheld curve or of
+# withheld bars. A piece with fewer rows than its twin's agrees with it only
+# where the published index covers every row it lacks; a piece that lost any
+# other row keeps the twin's rows, so that the comparison reports it.
+audit_figure_without_taken_rows <- function(figure, truth, index, name) {
+  index <- audit_normalize_index(index)
+  if (is.data.frame(index)) {
+    index <- index[index$table %in% name, , drop = FALSE]
+  }
+  for (piece_name in intersect(names(figure), names(truth))) {
+    piece <- truth[[piece_name]]
+    if (nrow(figure[[piece_name]]) >= nrow(piece) || ncol(piece) == 0L) {
+      next
+    }
+    taken <- vapply(seq_len(nrow(piece)), function(i) {
+      audit_index_covers(index, name, piece_name,
+                         audit_row_keys(piece, names(piece)[[1]], i))
+    }, logical(1))
+    if (sum(!taken) == nrow(figure[[piece_name]])) {
+      truth[[piece_name]] <- piece[!taken, , drop = FALSE]
+    }
+  }
+  truth
 }
 
 audit_value_mismatches <- function(published, twin, path) {
@@ -756,6 +915,63 @@ audit_value_mismatches <- function(published, twin, path) {
   character()
 }
 
+# The figures that the published dataset still holds although its own index
+# withholds them, each as a readable text. The engine blanks what it marks and
+# refuses to serialize a dataset that breaks this
+# (`.assert_withheld_cells_blank()` in neoipcr's R/calc-api.R), so such a file
+# was changed afterwards, or the engine erred; either way it gives a withheld
+# figure away without any arithmetic. A row taken out stands blank by its
+# absence, and a removal without a key names none of the rows that stand. A
+# mark on single bins of a case-mix figure is left to the comparison with the
+# twin, since an absent bin reads as 0.
+audit_standing_figures <- function(published, index, slot_keys,
+                                   layout_columns, figure_axis_pieces) {
+  unlist(lapply(unname(audit_index_cells(index)), function(cell) {
+    removal <- cell$part == audit_removed_row_part
+    if ((removal && length(cell$keys) == 0L) ||
+        (audit_is_figure_slot(published[[cell$table]]) &&
+         length(cell$keys) > 0L)) {
+      return(NULL)
+    }
+    values <- audit_cell_values(published, cell$table,
+                                if (removal) "" else cell$part, cell$keys,
+                                slot_keys, layout_columns, figure_axis_pieces)
+    # A text names a row or a layout, never a figure.
+    standing <- values$is_number & !is.na(values$value)
+    if (!any(standing)) {
+      return(NULL)
+    }
+    standing <- values[standing, , drop = FALSE]
+    sprintf("%s holds %s = %s",
+            audit_coordinate_text(cell$table, cell$part, cell$keys),
+            standing$measure[[1]], standing$value[[1]])
+  }))
+}
+
+# Refuse an edition that cannot be audited: one whose published dataset still
+# holds figures that it withholds, or whose twin belongs to another
+# calculation. `edition` is an element as `audit_recoveries()` takes it.
+audit_check_edition <- function(edition, slot_keys, layout_columns,
+                                figure_axis_pieces) {
+  standing <- audit_standing_figures(edition$published, edition$index,
+                                     slot_keys, layout_columns,
+                                     figure_axis_pieces)
+  if (length(standing) > 0L) {
+    rlang::abort(
+      c(sprintf("edition '%s' still holds figures that its index withholds",
+                edition$name),
+        standing[seq_len(min(5L, length(standing)))]),
+      class = "audit_withheld_figure_standing")
+  }
+  if (!is.null(edition$twin)) {
+    mismatches <- audit_twin_mismatches(edition$published, edition$twin)
+    if (length(mismatches) > 0L) {
+      audit_abort_twin_mismatch(edition, mismatches)
+    }
+  }
+  invisible(NULL)
+}
+
 # The abort raised for an edition whose twin does not match its published
 # dataset: naming the edition and the first mismatches, since a twin from
 # another calculation would otherwise hand its figures to the audit as the
@@ -789,8 +1005,8 @@ audit_check_identity_editions <- function(editions, identities) {
   invisible(NULL)
 }
 
-# A coordinate's keys in the shapes the engine's `.withheld_keys()` takes
-# (`R/calc-api.R:3122-3140` at the pin): a factor by its label, which is
+# A coordinate's keys in the shapes that `.withheld_keys()` in neoipcr's
+# R/calc-api.R takes: a factor by its label, which is
 # what the row shows, and an all-missing logical — the shape a bare `NA`
 # key value arrives in — as the `NA` of the character index column. This
 # shapes keys and answers nothing about them; refusing any type stays the
@@ -814,8 +1030,8 @@ audit_key_shape <- function(keys) {
 # The shape of `audit_key_shape()` with the engine's duplicate refusal on
 # top, for the coordinate-level reads that carry no identity to name: a key
 # column named
-# twice is refused as the engine's `.withheld_key_names()` refuses it
-# (`R/calc-api.R:3109-3112` at the pin), since a name given twice locates no
+# twice is refused as `.withheld_key_names()` in neoipcr's R/calc-api.R
+# refuses it, since a name given twice locates no
 # single value. An identity carrying one answers through
 # `audit_coordinate_spec_problem()`, where the refusal names the identity.
 audit_normalize_keys <- function(keys) {
@@ -858,8 +1074,8 @@ audit_normalize_identities <- function(identities) {
 # and keys a named character vector — an unnamed key or a key column named
 # twice locates no single row and would sign into a coincidence with another
 # column's text, and a non-character value reads none either. The problems
-# answer in the engine's order (`.withheld_keys()`, `R/calc-api.R:3122-3140`
-# at the pin): the name checks first — the unnamed one before the repeated
+# answer in the engine's order (`.withheld_keys()` in neoipcr's
+# R/calc-api.R): the name checks first — the unnamed one before the repeated
 # one — and the non-character type last.
 audit_coordinate_spec_problem <- function(spec) {
   if (is.null(spec$part) || !is.character(spec$part) ||
@@ -983,6 +1199,14 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
     coordinate <- audit_coordinate_text(identity$target$table,
                                         identity$target$part,
                                         identity$target$keys)
+    # A row that the engine took out of the twin as well names a figure all
+    # the same, and which rows it takes changes with the data, so the
+    # identity stays: it finds no row to stand for and is reported as unused.
+    if ((is.null(values) || isTRUE(attr(values, "figure_unmatched"))) &&
+        audit_index_covers(edition$twin$withheld, identity$target$table,
+                           identity$target$part, identity$target$keys)) {
+      next
+    }
     if (is.null(values) || nrow(values) == 0L ||
         isTRUE(attr(values, "figure_unmatched"))) {
       rlang::abort(
@@ -1054,6 +1278,13 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
         slot_keys, layout_columns, figure_axis_pieces)
       term_coordinate <- audit_coordinate_text(coord$table, coord$part,
                                                coord$keys)
+      # A term whose row its dataset took out stands blank to the reader.
+      if ((is.null(term_values) ||
+           isTRUE(attr(term_values, "figure_unmatched"))) &&
+          audit_index_covers(dataset$withheld, coord$table, coord$part,
+                             coord$keys)) {
+        return(invisible(NULL))
+      }
       if (is.null(term_values) || nrow(term_values) == 0L ||
           isTRUE(attr(term_values, "figure_unmatched"))) {
         rlang::abort(
@@ -1096,12 +1327,14 @@ audit_check_identity_targets <- function(editions, identities, slot_keys,
 # The printed values of a coordinate of an edition: the values standing in
 # its published dataset, or `NULL` when a mark of that dataset covers the
 # coordinate — a reader cannot subtract a blank — or when the coordinate is
-# absent. `edition` is an element built by the entry or a fixture: fields
+# absent, as one on a row taken out of its table is. `edition` is an element
+# built by the entry or a fixture: fields
 # `name`, `published`, `index`, and the audit's declarations passed alongside.
 audit_printed_values <- function(edition, table, part, keys,
                                  slot_keys, layout_columns,
                                  figure_axis_pieces) {
-  if (audit_index_covers(edition$index, table, part, keys)) {
+  if (audit_index_covers(edition$index, table, part, keys,
+                         ignore_keyless_removals = TRUE)) {
     return(NULL)
   }
   audit_cell_values(edition$published, table, part, keys,
@@ -1182,6 +1415,97 @@ audit_row_credited <- function(row_text, target_rows, target_keys) {
      isTRUE(attr(target_rows, "target_single_row")))
 }
 
+# Whether the twin withholds the figure in row `row_number` of `truths`, the
+# values `audit_cell_values()` reads from the twin at the mark `cell`: the
+# figure is missing there and a mark of the twin's own index covers it, by its
+# measure or piece and by all the keys of its row. A figure missing without
+# such a mark is one the calculation does not have.
+audit_twin_withholds <- function(twin, cell, truths, row_number) {
+  if (!is.na(truths$value[[row_number]])) {
+    return(FALSE)
+  }
+  piece <- truths$piece[[row_number]]
+  measure <- truths$measure[[row_number]]
+  row_keys <- attr(truths, "row_keys")
+  audit_index_covers(
+    twin$withheld, cell$table,
+    # A scalar count's one figure bears the slot's name as its measure and
+    # the engine's part `n`.
+    part = if (!is.na(piece)) piece else if (measure == cell$table) "n" else
+      measure,
+    keys = if (is.null(row_keys)) cell$keys else row_keys[[row_number]],
+    ignore_keyless_removals = TRUE)
+}
+
+# The figures of the edition's tables that stand blank in the published
+# dataset, that the twin holds, and that no mark of the index covers, as cells
+# in the shape of `audit_index_cells()` with the identifier 0.
+audit_unmarked_blanks <- function(edition, slot_keys, layout_columns) {
+  cells <- list()
+  for (table in setdiff(intersect(names(edition$published),
+                                  names(edition$twin)),
+                        c("metadata", "withheld"))) {
+    printed <- edition$published[[table]]
+    truth <- edition$twin[[table]]
+    if (!is.data.frame(printed) || !is.data.frame(truth)) {
+      next
+    }
+    key_columns <- intersect(audit_slot_key(table, slot_keys), names(truth))
+    index <- audit_normalize_index(edition$index)
+    index <- index[index$table %in% table, , drop = FALSE]
+    for (column in setdiff(names(truth), c(key_columns, layout_columns))) {
+      if (!is.numeric(truth[[column]]) && !is.logical(truth[[column]])) {
+        next
+      }
+      for (i in which(is.na(printed[[column]]) & !is.na(truth[[column]]))) {
+        keys <- audit_row_keys(truth, key_columns, i)
+        if (!audit_index_covers(index, table, column, keys,
+                                ignore_keyless_removals = TRUE)) {
+          cells[[length(cells) + 1L]] <- list(id = 0L, table = table,
+                                              part = column, keys = keys)
+        }
+      }
+    }
+  }
+  cells
+}
+
+# The numbers of departments and patients that `table_contributors` leaves
+# blank without a mark, beside a figure of the same table that the published
+# dataset withholds, and that no twin gives: either there is none, or it
+# leaves them blank as well, as it does beside the minimum cell of the
+# surgical site infection rate. The cells have the shape of
+# `audit_unmarked_blanks()`; `in_both` says that a twin leaves the number
+# blank too, which no mark of its own index says.
+audit_blank_contributors <- function(edition, slot_keys) {
+  table <- "table_contributors"
+  printed <- edition$published[[table]]
+  if (!is.data.frame(printed)) {
+    return(list())
+  }
+  truth <- edition$twin[[table]]
+  index <- audit_normalize_index(edition$index)
+  marked <- setdiff(unique(index$table), table)
+  key_columns <- intersect(audit_slot_key(table, slot_keys), names(printed))
+  cells <- list()
+  for (column in intersect(c("n_departments", "n_patients"),
+                           names(printed))) {
+    blank <- is.na(printed[[column]]) & printed$table %in% marked
+    if (!is.null(truth)) {
+      blank <- blank & is.na(truth[[column]])
+    }
+    for (i in which(blank)) {
+      keys <- audit_row_keys(printed, key_columns, i)
+      if (!audit_index_covers(index, table, column, keys)) {
+        cells[[length(cells) + 1L]] <- list(
+          id = 0L, table = table, part = column, keys = keys,
+          in_both = !is.null(truth))
+      }
+    }
+  }
+  cells
+}
+
 #' The findings of one rehearsal run.
 #'
 #' @param editions A named list, one element per edition, each with fields
@@ -1195,18 +1519,33 @@ audit_row_credited <- function(row_text, target_rows, target_keys) {
 #' @param slot_keys The key columns per slot; `audit_engine_declarations()`
 #'   resolves them from the installed neoipcr.
 #' @param layout_columns The columns a withheld row keeps.
-#' @param figure_axis_pieces The figure pieces whose first column is the kept
-#'   axis, as the engine declares them.
+#' @param figure_axis_pieces The figure pieces with a row per bin or grid
+#'   point, which their first column names, as the engine declares them.
 #' @param printed_equal Whether the printed-equal scan runs.
 #' @return A data frame with one row per withheld measure: `edition`, `cell`
-#'   (the withheld index's own identifier), `table`, `part`, `coordinate`,
+#'   (the withheld index's own identifier, or 0 for a figure that the
+#'   published dataset leaves blank without a mark naming it), `table`,
+#'   `part`, `coordinate`,
 #'   `measure`, `piece`, `row`, `true_value`, `status` (`recovered`,
-#'   `printed-equal`, `not-given-back`, `no-unwithheld-twin`,
-#'   `figure-not-in-twin` or `key-column-not-in-twin`), `identity`,
-#'   `candidate` and `given_by`. An edition
-#'   whose index lost a coordinate, or whose twin does not match its published
-#'   dataset, aborts (with the class `audit_malformed_index` or
-#'   `audit_twin_mismatch`) before any edition's figures are read. An identity
+#'   `printed-equal`, `not-given-back`, `no-identity`, `not-checked`,
+#'   `rounded`, `no-unwithheld-twin`, `figure-not-in-twin` or
+#'   `key-column-not-in-twin`), `identity`,
+#'   `candidate` and `given_by`. A figure `not-given-back` is one that an
+#'   identity stands for and does not recover; one with `no-identity` was
+#'   weighed against no arithmetic, so its status says nothing about its
+#'   safety. A figure `rounded` stands in the published dataset at 1 decimal,
+#'   its `candidate`, taken over the patient-days of the whole table, where the
+#'   twin gives it in full over those of the row. A figure
+#'   `not-checked` is one that the twin
+#'   withholds as well, so that its true value is not known here; where an
+#'   identity's printed terms yield a value for it, `identity`, `candidate`
+#'   and `given_by` name that arithmetic. A table or row taken out of both
+#'   datasets stands as one such row without a measure. An edition
+#'   whose index lost a coordinate, whose published dataset still holds a
+#'   figure that it withholds, or whose twin does not match its published
+#'   dataset aborts (with the class `audit_malformed_index`,
+#'   `audit_withheld_figure_standing`, or `audit_twin_mismatch`)
+#'   before any edition's figures are read. An identity
 #'   that matched no withheld coordinate of the run is warned with the class
 #'   `audit_identity_unused`.
 audit_recoveries <- function(editions, identities, slot_keys,
@@ -1227,12 +1566,8 @@ audit_recoveries <- function(editions, identities, slot_keys,
             conditionMessage(cnd)),
           class = "audit_malformed_index")
       })
-    if (!is.null(edition$twin)) {
-      mismatches <- audit_twin_mismatches(edition$published, edition$twin)
-      if (length(mismatches) > 0L) {
-        audit_abort_twin_mismatch(edition, mismatches)
-      }
-    }
+    audit_check_edition(edition, slot_keys, layout_columns,
+                        figure_axis_pieces)
   }
   findings <- list()
   matched <- character()
@@ -1278,7 +1613,9 @@ audit_recoveries <- function(editions, identities, slot_keys,
     identity$name
   }, character(1))
   for (edition in editions) {
-    cells <- audit_index_cells(edition$index)
+    cells <- c(audit_index_cells(edition$index),
+               audit_unmarked_blanks(edition, slot_keys, layout_columns),
+               audit_blank_contributors(edition, slot_keys))
     for (cell in cells) {
       if (is.null(edition$twin)) {
         findings[[length(findings) + 1L]] <- audit_finding_row(
@@ -1292,6 +1629,16 @@ audit_recoveries <- function(editions, identities, slot_keys,
                                   cell$keys, slot_keys, layout_columns,
                                   figure_axis_pieces)
       if (is.null(truths)) {
+        # The twin holds no such row either: where its own index says that it
+        # withholds it, the table or row was taken out of both datasets.
+        if (audit_index_covers(edition$twin$withheld, cell$table, cell$part,
+                               cell$keys)) {
+          findings[[length(findings) + 1L]] <- audit_finding_row(
+            edition, cell, piece = NA_character_, measure = NA_character_,
+            row = NA_character_, true_value = NA_real_,
+            status = "not-checked", identity = NA_character_,
+            candidate = NA_real_, given_by = NA_character_)
+        }
         next
       }
       if (isTRUE(attr(truths, "table_key_column_missing"))) {
@@ -1317,11 +1664,13 @@ audit_recoveries <- function(editions, identities, slot_keys,
         # A status string this loop reassigned would come out of those
         # merges holding every alternative it ever held, over and over, and
         # the merge would grow without bound; so no status this loop can
-        # report stands in any variable the loop reassigns: the three
+        # report stands in any variable the loop reassigns: the
         # strings reach `status` through its single assignment below.
         identity_name <- NA_character_
         candidate <- NA_real_
         given_by <- NA_character_
+        not_checked <- isTRUE(cell$in_both) ||
+          audit_twin_withholds(edition$twin, cell, truths, row_number)
         # An identity reaches this measure when it stands for this edition —
         # the edition its target names, so another edition's withheld cell is
         # never credited to it — when this very row is a row its target names
@@ -1333,9 +1682,9 @@ audit_recoveries <- function(editions, identities, slot_keys,
         # (so every measure under the target), or it names exactly the
         # measure this row holds, or — for a figure bin — the piece this
         # row's bin stands in. A scalar
-        # slot's two part spellings, `""` and `"n"`, name the one figure the
-        # engine's `withhold_cells()` accepts for it (R/calc-api.R:1862-1872
-        # at the pin), so the coverage question asks both where the slot is a
+        # slot's two part spellings, `""` and `"n"`, name the one figure that
+        # `withhold_cells()` in neoipcr's R/calc-api.R accepts for it, so the
+        # coverage question asks both where the slot is a
         # scalar; the engine's own matcher, mirrored by `audit_index_covers`,
         # keeps telling them apart. An identity may name either spelling for
         # a scalar's cell — and no other part: a third name stands for no
@@ -1376,6 +1725,14 @@ audit_recoveries <- function(editions, identities, slot_keys,
           if (is.null(value)) {
             next
           }
+          if (not_checked) {
+            # No true value weighs this one, so the first arithmetic that
+            # yields a value names it.
+            identity_name <- identity$name
+            candidate <- value
+            given_by <- audit_identity_text(identity)
+            break
+          }
           if (is.na(candidate)) {
             candidate <- value
           }
@@ -1388,17 +1745,21 @@ audit_recoveries <- function(editions, identities, slot_keys,
             break
           }
         }
-        if (is.null(recovered_by) && printed_equal) {
+        if (is.null(recovered_by) && !not_checked && printed_equal) {
           given_by <- audit_printed_equal_against(
             editions, edition, cell, truths$piece[[row_number]],
             truths$measure[[row_number]],
             truths$numeric_value[[row_number]], truths$row[[row_number]],
             slot_keys, layout_columns, figure_axis_pieces)
         }
-        status <- if (!is.null(recovered_by)) {
+        status <- if (not_checked) {
+          "not-checked"
+        } else if (!is.null(recovered_by)) {
           "recovered"
         } else if (!is.na(given_by)) {
           "printed-equal"
+        } else if (length(matched_here) == 0L) {
+          "no-identity"
         } else {
           "not-given-back"
         }
@@ -1411,15 +1772,32 @@ audit_recoveries <- function(editions, identities, slot_keys,
           candidate = candidate, given_by = given_by)
       }
     }
+    for (i in which(!is.null(edition$twin) &
+                    audit_rounded_usage_rows(edition$published,
+                                             edition$twin))) {
+      truth <- edition$twin[[audit_usage_table]]
+      cell <- list(id = 0L, table = audit_usage_table, part = "pooled",
+                   keys = audit_row_keys(truth, "factor", i))
+      findings[[length(findings) + 1L]] <- audit_finding_row(
+        edition, cell, piece = NA_character_, measure = "pooled",
+        row = audit_keys_text(cell$keys), true_value = truth$pooled[[i]],
+        status = "rounded", identity = NA_character_,
+        candidate = edition$published[[audit_usage_table]]$pooled[[i]],
+        given_by = NA_character_)
+    }
   }
   unused <- setdiff(vapply(identities, function(identity) {
     identity$name
   }, character(1)), unique(matched))
   if (length(unused) > 0L) {
+    named <- unused[seq_len(min(10L, length(unused)))]
     rlang::warn(
       sprintf(paste0("identities matched no withheld coordinate of the run ",
-                     "and checked nothing: %s"),
-              paste(unused, collapse = ", ")),
+                     "and checked nothing: %s%s"),
+              paste(named, collapse = ", "),
+              if (length(unused) > length(named))
+                sprintf(", and %d more", length(unused) - length(named))
+              else ""),
       class = "audit_identity_unused")
   }
   if (length(findings) == 0L) {
@@ -1576,7 +1954,8 @@ audit_write_lines_lf <- function(lines, path) {
 
 # The engine's own declarations, read from the installed neoipcr: the key
 # columns each slot is withheld by, the columns a withheld row keeps, and the
-# figure pieces whose first column the withholding keeps as the bin axis. The
+# figure pieces with a row per bin or grid point, which the withholding takes
+# out and which their first column names. The
 # names are the engine's private lists; the audit's suite pins them and the
 # behaviour read here against the engine, so a drift in neoipcr turns the
 # audit's own suite red with this resolver instead of leaving the audit
@@ -1593,7 +1972,7 @@ audit_engine_declarations <- function() {
   list(
     slot_keys = get(".withheld_key_columns", envir = namespace),
     layout_columns = get(".withheld_row_layout_columns", envir = namespace),
-    figure_axis_pieces = get(".withheld_figure_axis_pieces",
+    figure_axis_pieces = get(".withheld_figure_point_pieces",
                              envir = namespace))
 }
 

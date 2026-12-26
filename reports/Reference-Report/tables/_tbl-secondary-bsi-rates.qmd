@@ -76,6 +76,7 @@ data_scale <- if (followup_w > 0)
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-secondary-bsi-rates
 #| eval: !expr 'params$includeSecondaryBsiRateTable'
 #| tbl-cap: !expr 'sR$headings$secondary_bsi'
@@ -88,32 +89,31 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+# NEOIPC-PERMANENT(dataset-format): never drop the check on the quartiles'
+# limits. A dataset of neoipcr 0.0.0.9008 holds this table's quartiles without
+# them, and outlives every release.
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci),
-    q1_ci_text = interval_display(
-      tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
-      stored_flag(tbl_data, "q1_ci_lower_open"),
-      stored_flag(tbl_data, "q1_ci_upper_open"),
-      0, sR$interval_open, fmt_ci),
-    q2_ci_text = interval_display(
-      tbl_data$q2_ci_lower, tbl_data$q2_ci_upper,
-      stored_flag(tbl_data, "q2_ci_lower_open"),
-      stored_flag(tbl_data, "q2_ci_upper_open"),
-      0, sR$interval_open, fmt_ci),
-    q3_ci_text = interval_display(
-      tbl_data$q3_ci_lower, tbl_data$q3_ci_upper,
-      stored_flag(tbl_data, "q3_ci_lower_open"),
-      stored_flag(tbl_data, "q3_ci_upper_open"),
-      0, sR$interval_open, fmt_ci))
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data)))
+if ("q1_ci_lower" %in% names(tbl_data)) {
+  for (q in paste0("q", 1:3)) {
+    tbl[[paste0(q, "_ci_text")]] <- interval_display(
+      tbl_data[[paste0(q, "_ci_lower")]], tbl_data[[paste0(q, "_ci_upper")]],
+      stored_flag(tbl_data, paste0(q, "_ci_lower_open")),
+      stored_flag(tbl_data, paste0(q, "_ci_upper_open")),
+      0, sR$interval_open, fmt_ci)
+  }
+}
 
 gt_tbl <- tbl |>
   gt(rowname_col = "Infection") |>
   sub_missing() |>
   gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
@@ -269,15 +269,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -297,16 +288,12 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 if (sec_followup) {
   gt_tbl <- gt_tbl |>
@@ -362,5 +349,13 @@ gt_tbl <- gt_tbl |>
 gt_tbl <- hide_engine_columns(gt_tbl) |>
   open_limit_note(sR)
 
-gt_tbl
+row_keys <- list(event_type_key = as.character(tbl_data$event_type_key))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "secondary_bsi_rate_table", row_keys,
+    c(withheld_rate_columns(sR),
+      stats::setNames(list("followup_pooled"), sR$table_headers$followed_up)),
+    sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "secondary_bsi_rate_table", sR, row_keys)
 ```
