@@ -24,8 +24,8 @@ place_rows <- function(benchmark, table, rows, side, measure = "") {
   for (column in intersect(names(values), names(data)))
     data[[column]][rows] <- values[[column]]
   # The engine's flags for a pooled figure too uncertain to judge by.
-  for (flag in intersect(c("no_interval_ref", "df_low_ref", "sparse_data_ref"),
-                         names(data)))
+  for (flag in intersect(paste0(c("no_interval", "df_low", "sparse_data"),
+                                measure, "_ref"), names(data)))
     data[[flag]][rows] <- FALSE
   for (count in intersect(c("n_own", "days_own"), names(data)))
     data[[count]][rows] <- if (own == 0) 0L else 5L
@@ -61,8 +61,8 @@ outlying_department <- function() {
                           resistance$level == 0L & resistance$abr == "cor", "high")
   groups <- benchmark$antibiotic_utilization_table$row_type == "atc5"
   benchmark <- benchmark |>
-    place_rows("antibiotic_utilization_table", groups, "high") |>
-    place_rows("antibiotic_utilization_table", groups, "low", measure = "_share")
+    place_rows("antibiotic_utilization_table", groups, "far_high") |>
+    place_rows("antibiotic_utilization_table", groups, "far_high", measure = "_share")
   benchmark$surgery_rate_table <- readRDS(file.path(
     testthat::test_path(), "..", "fixtures", "surgery-tables.rds"
   ))$benchmark$with_share_outliers$surgery_rate_table
@@ -103,10 +103,12 @@ test_that("each box stands beneath its table and speaks of that table's rows", {
     "tbl-risk-density-rates" = c(
       below, "- Kangaroo care", "Low kangaroo mother care"),
     "tbl-antibiotic-utilization" = c(
-      above, "- No ATC group", paste(
+      "The following metrics are above the confidence interval of the pooled rate",
+      "- No ATC group: 60.0, upper limit 2.2", paste(
         "For each of the following groups, the share of the patients given any",
-        "antibiotic who were given one of the group is below the 25th percentile"),
-      "- No ATC group"),
+        "antibiotic who were given one of the group is above the confidence",
+        "interval of the pooled share"),
+      "- No ATC group: 60.0, upper limit 2.2"),
     "tbl-surgical-procedure-rates" = c(
       "The share of patients operated on is above the reference range",
       "The share of patients operated on is below the reference range"))
