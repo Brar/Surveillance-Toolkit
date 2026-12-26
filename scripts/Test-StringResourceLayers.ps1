@@ -22,7 +22,10 @@
     an alias or a function parameter — is reported UNVERIFIED, not failed, because the opaque read can name it at
     run time. What the scan cannot see: a top-level key that code reads only by a computed name (sR[[name]], the
     name held in a variable) is called DEAD, since no literal path names it; whoever meets that looks the key up
-    and gives it a dead: entry in po/string-layer-allowlist.txt to spare it.
+    and gives it a dead: entry in po/string-layer-allowlist.txt to spare it. Indexing a mapping by position
+    (sR$content[[5]], or sR$content[5] as the Partner Certificate reads a row of sR$content) is opaque the same
+    way — it records the mapping's own name but not the child it selects — so unreferenced siblings under it are
+    reported UNVERIFIED, not dead, like the computed-name index above.
 
     It also reports missing keys: a key path that report code reads and no layer defines prints as empty text,
     so it fails the check. A reference in shared code (reports/common/, reports/filters/) fails only where no
