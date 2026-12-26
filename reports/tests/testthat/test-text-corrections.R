@@ -344,27 +344,36 @@ setup_assignment <- function(report, opening) {
 
 # The reference setup reads the caller's reporting period, which arrives as
 # text and may state none in any of its shapes: absent, empty, a zero-length
-# value, or missing. Each shape gives no period, and none may abort the build.
+# value, or missing. Each shape gives the period of the dataset, where that has
+# one, and none may abort the build.
 test_that("the reference setup reads the period parameter in every shape a caller can pass", {
   local((function() {
     install_render_setup("Reference-Report", "none")
-    run_reference <- function(from, to) {
+    run_reference <- function(from, to, stored = list()) {
       stmt <- setup_assignment("Reference-Report", "dR$reportingPeriod <-")
       env <- new.env(parent = environment())
       env$params <- list(reportingPeriodFrom = from, reportingPeriodTo = to)
+      env$reference_data <- list(metadata = list(dataset_options = stored))
       env$dR <- list()
       eval(parse(text = stmt), envir = env)
       env$dR$reportingPeriod
     }
-    expect_null(run_reference(NULL, NULL))
-    expect_null(run_reference("", ""))
-    expect_null(run_reference(character(0), character(0)))
-    expect_null(run_reference(NA_character_, NA_character_))
-    expect_identical(
-      run_reference("2026-01-05", "2026-06-30"),
-      paste(format_date_named(as.Date("2026-01-05"), sR),
-            format_date_named(as.Date("2026-06-30"), sR),
-            sep = "\u2013"))
+    printed <- function(from, to) {
+      paste(format_date_named(as.Date(from), sR),
+            format_date_named(as.Date(to), sR), sep = "\u2013")
+    }
+    stored <- list(surveillance_end_from = as.Date("2024-01-01"),
+                   surveillance_end_to = as.Date("2026-10-31"))
+    for (none in list(NULL, "", character(0), NA_character_)) {
+      expect_null(run_reference(none, none))
+      expect_identical(run_reference(none, none, stored),
+                       printed("2024-01-01", "2026-10-31"))
+      expect_identical(run_reference("2025-02-03", none, stored),
+                       printed("2025-02-03", "2026-10-31"))
+    }
+    expect_null(run_reference(NULL, NULL, stored["surveillance_end_from"]))
+    expect_identical(run_reference("2026-01-05", "2026-06-30", stored),
+                     printed("2026-01-05", "2026-06-30"))
   })())
 })
 

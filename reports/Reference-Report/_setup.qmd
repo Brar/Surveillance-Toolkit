@@ -508,20 +508,22 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
-# The reporting period the build passed, stated beside the instant the import
-# finished; a build that passed none has no period to state. The dates arrive
-# as the caller's text and state none by standing absent, empty, zero-length
-# or missing; only a single value that says something is a date.
-dR$reportingPeriod <- format_reporting_period(
-  if (length(params$reportingPeriodFrom) == 1L &&
-      !is.na(params$reportingPeriodFrom) &&
-      nzchar(params$reportingPeriodFrom))
-    lubridate::as_date(params$reportingPeriodFrom) else NULL,
-  if (length(params$reportingPeriodTo) == 1L &&
-      !is.na(params$reportingPeriodTo) &&
-      nzchar(params$reportingPeriodTo))
-    lubridate::as_date(params$reportingPeriodTo) else NULL,
-  sR)
+# The reporting period, stated beside the instant the import finished: that of
+# the build's call, or else that of the dataset, so that a report rendered from
+# a stored dataset states the same one as the report it was stored with. The
+# call's dates arrive as text and state none by standing absent, empty,
+# zero-length or missing; only a single value that says something is a date.
+dR$reportingPeriod <- local({
+  bound <- function(called, stored) {
+    if (length(called) == 1L && !is.na(called) && nzchar(called))
+      lubridate::as_date(called) else stored
+  }
+  stored <- reference_data$metadata$dataset_options
+  format_reporting_period(
+    bound(params$reportingPeriodFrom, stored$surveillance_end_from),
+    bound(params$reportingPeriodTo, stored$surveillance_end_to),
+    sR)
+})
 
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:
@@ -951,6 +953,18 @@ if (!is.null(citation_title)) {
   citation_text <- paste0(
     citation_author, ". *", cite_title, "*. ",
     citation_publisher, "; ", year, ".", doi_clause)
+}
+```
+
+```{r Title of a class or range}
+#| include: false
+
+# The reports of the classes and ranges lie beside the overall one, so the cover and
+# the file's own title name the class or range as the citation does. Quarto prefers a
+# title in the knitted front matter to that of the profile, but knitr evaluates the
+# front matter before the dataset is read: the title is put there at the end.
+if (!is.null(citation_text) && length(range_terms) > 0L) {
+  knitr::knit_hooks$set(document = function(text) with_document_title(text, cite_title))
 }
 ```
 

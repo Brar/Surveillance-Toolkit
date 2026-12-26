@@ -696,6 +696,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
+  title of the PDF or HTML file, as its citation does. The title was that of the overall report.
+- A Reference Report rendered from a stored dataset states the reporting period for which the dataset was
+  calculated. It left the line out unless the call named the period again.
+- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
+  which only an import reads.
 
 ### Removed
 
