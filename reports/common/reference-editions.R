@@ -193,6 +193,37 @@ reference_edition_slug_of <- function(dataset) {
   slug
 }
 
+#' The class or range that a Partner Report compares with
+#'
+#' Its name in the report's file name, by which the reports of one department
+#' against several references are told apart. The bounds of a published report
+#' give that report's slug, and any others a name made in the same way.
+#'
+#' @param dataset A reference dataset, or a department's dataset, whose
+#'   reference, where it holds one, is read
+#' @return The name, such as `"500-999-g"`, `"from-1500-g"` or
+#'   `"24-27-weeks"`; `"overall"` for a reference without bounds; `"none"` for
+#'   a department's dataset without a reference
+compared_reference_name <- function(dataset) {
+  metadata <- if (inherits(dataset, "neoipcr_bnch_ds")) {
+    dataset$metadata$ref
+  } else if (inherits(dataset, "neoipcr_ref_ds")) {
+    dataset$metadata
+  }
+  if (is.null(metadata)) return("none")
+  options <- metadata$dataset_options
+  range_name <- function(from, to, unit) {
+    if (is.null(from) && is.null(to)) return(NULL)
+    paste(c(if (is.null(to)) "from", if (is.null(from)) "to",
+            from, to, unit), collapse = "-")
+  }
+  name <- c(
+    range_name(options$birth_weight_from, options$birth_weight_to, "g"),
+    range_name(options$gestational_age_from, options$gestational_age_to,
+               "weeks"))
+  if (is.null(name)) "overall" else paste(name, collapse = ".")
+}
+
 #' Refuse a neoipcr that does not withhold in a class or range
 #'
 #' Asked before the import, which such a run would otherwise pay for. Taking the

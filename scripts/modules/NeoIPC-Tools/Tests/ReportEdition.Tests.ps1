@@ -333,6 +333,12 @@ write(args[[5]], gestational_age_from = 28L, gestational_age_to = 31L, stamp = "
         Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $TwinDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'unwithheld'
     }
 
+    It 'names a reference''s bounds for the file name of a Partner Report, published or not' -Skip:(-not $script:RscriptAvailable) {
+        Get-NeoIPCComparedReferenceName -DatasetFilePath $OverallDataset -EditionTableFilePath $EditionTable | Should -BeExactly 'overall'
+        Get-NeoIPCComparedReferenceName -DatasetFilePath $RangeDataset -EditionTableFilePath $EditionTable | Should -BeExactly '28-31-weeks'
+        Get-NeoIPCComparedReferenceName -DatasetFilePath $OtherDataset -EditionTableFilePath $EditionTable | Should -BeExactly '500-1499-g'
+    }
+
     It 'stops with an error that names the file on what is no serialized dataset' -Skip:(-not $script:RscriptAvailable) {
         { Get-NeoIPCReferenceDatasetEdition -DatasetFilePath $NoDataset -EditionTableFilePath $EditionTable } |
             Should -Throw "*'edition-none.json'*"

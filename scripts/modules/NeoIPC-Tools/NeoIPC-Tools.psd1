@@ -66,6 +66,7 @@
         'Initialize-NeoIPCReportFolder'
         # ReportEdition
         'Get-NeoIPCReportPreset'
+        'Get-NeoIPCComparedReferenceName'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
         'Get-NeoIPCReferenceDatasetEdition'
         'Get-NeoIPCReferenceEditionPresetConflict'

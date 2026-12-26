@@ -595,6 +595,15 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
     }
 
+    # The class or range compared with, which tells apart the files of one department's reports against
+    # several references. A stored comparison holds its own reference, and the report prints that one.
+    $editionTableFilePath = Join-Path $reportDirPath '..' 'common' 'reference-editions.R'
+    $referenceName = if ($isDataFileMode) { Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteDataFilePath -EditionTableFilePath $editionTableFilePath } else { 'none' }
+    if ($referenceName -eq 'none' -and $ReferenceDataFile) {
+        $referenceName = Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteRefFilePath -EditionTableFilePath $editionTableFilePath
+    }
+    $referenceSuffix = if ($referenceName -in 'none', 'overall') { '' } else { ".$referenceName" }
+
     # $outputDirPath already resolved before Set-Location
 
     # Step counts depend on $siteCodes which is resolved inside the try block
@@ -609,8 +618,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
 
         foreach ($siteCode in $siteCodes) {
-            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-            $jsonFileName = "${jsonTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}.json"
+            $jsonFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}${referenceSuffix}.json"
             $jsonOutFilePath = if ($outputDirPath) {
                 Join-Path $outputDirPath $jsonFileName
             } else {
@@ -698,9 +706,6 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
             foreach ($siteCode in $siteCodes) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."
 
-                # Build file name and paths
-                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-
                 # Build -P parameter list (only supported QMD params)
                 $qmdParams = @{}
 
@@ -770,7 +775,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # For each requested output format, render a report
                 foreach ($format in $renderFormats) {
                     # QUARTO requires the -o value to be filename-only (no path component). Use GetFileName just to be safe.
-                    $outFileName = [System.IO.Path]::GetFileName("${timestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}.${locale}.${format}")
+                    $outFileName = [System.IO.Path]::GetFileName("${scriptTimestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}${referenceSuffix}.${locale}.${format}")
 
                     # Prepare log entry for this run/format
                     $currentEntry = New-NeoIPCBuildStep -SiteCode $siteCode -OutputLocale $lang -OutputFormat $format -OutputFileName $outFileName -QmdFilePath $qmdFilePath -QmdParams $qmdParams

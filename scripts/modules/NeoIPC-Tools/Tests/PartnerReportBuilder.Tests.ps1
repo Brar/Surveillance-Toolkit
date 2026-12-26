@@ -97,6 +97,29 @@ writeLines(jsonlite::serializeJSON(structure(
         if ($LASTEXITCODE -ne 0) {
             throw "The R fixture writer failed with exit code $LASTEXITCODE."
         }
+        # The references of a class and of the overall report, and, where a third path is given,
+        # a department's stored comparison with that class.
+        $script:MakeReferences = Join-Path $TestDrive 'make-references.R'
+        @'
+args <- commandArgs(trailingOnly = TRUE)
+write <- function(x, path) writeLines(jsonlite::serializeJSON(x), path)
+reference <- function(...) structure(
+    list(metadata = list(dataset_options = list(...))),
+    class = c('neoipcr_ref_ds', 'neoipcr_rep_ds'))
+class <- reference(birth_weight_from = 500L, birth_weight_to = 999L)
+write(class, args[[1]])
+write(reference(), args[[2]])
+if (length(args) > 2L) write(structure(
+    list(metadata = list(own = list(dataset_options = list(department_filter = 'NEO_TEST_A')),
+                         ref = class$metadata)), class = 'neoipcr_bnch_ds'), args[[3]])
+'@ | Set-Content -LiteralPath $MakeReferences -Encoding utf8NoBOM
+        # The files that a build names to Quarto, and the one of the build itself.
+        $script:NamesOf = {
+            param([string]$Out)
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            @(for ($i = 0; $i -lt $words.Count; $i++) { if ($words[$i] -ceq '-o') { $words[$i + 1] } })
+            (Get-ChildItem -LiteralPath $Out -Filter '*-Build.json').Name
+        }
     }
 
     Context 'A build that names neither switch forwards neither key' {
@@ -415,15 +438,23 @@ exit 0
             $script:OnlineStubs = Join-Path $TestDrive 'stubs-online'
             Copy-Item -LiteralPath $StubsDir -Destination $OnlineStubs -Recurse
             $script:RscriptLog = Join-Path $TestDrive 'rscript-args.txt'
+            # The build reads the reference's class in R itself, by an expression.
+            $null = New-Item -ItemType Directory -Path (Join-Path $tree 'reports/common')
+            Copy-Item -LiteralPath (Join-Path $ScriptsDir '../reports/common/reference-editions.R') -Destination (Join-Path $tree 'reports/common')
             @"
 #!/usr/bin/env pwsh
 #Requires -Version 7.6
+if (`$args -ccontains '-e') {
+    & '$((Get-Command -Name Rscript).Source.Replace("'", "''"))' @args
+    exit `$LASTEXITCODE
+}
 Add-Content -LiteralPath '$($RscriptLog.Replace("'", "''"))' -Value `$args
 exit 0
 "@ | Set-Content -LiteralPath (Join-Path $OnlineStubs 'Rscript.ps1') -Encoding utf8NoBOM
             $script:ClassReference = Join-Path $TestDrive 'class-reference.json'
             $script:OverallReference = Join-Path $TestDrive 'overall-reference.json'
-            $ClassReference, $OverallReference | ForEach-Object { Set-Content -LiteralPath $_ -Value '{}' }
+            & Rscript --vanilla $script:MakeReferences $ClassReference $OverallReference
+            if ($LASTEXITCODE -ne 0) { throw "The R fixture writer failed with exit code $LASTEXITCODE." }
             # The root of a drive that the caller made, beside the report's folder and not above it.
             $script:OwnDrive = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'own-drive')).FullName
             # A synthetic token in the shape of a DHIS2 one.
@@ -462,6 +493,34 @@ exit 0
                 $path = $value[0].Substring($file.Key.Length + 1).Trim("'")
                 [System.IO.Path]::GetFullPath($path, $ReportCopy) | Should -Be $file.Value
             }
+        }
+
+        It 'names <Reference> in the files as <Name>, and the time as the build report does' -ForEach @(
+            @{ Reference = 'the class compared with'; Name = '.500-999-g'; File = 'class-reference.json' }
+            @{ Reference = 'the overall reference'; Name = ''; File = 'overall-reference.json' }
+            @{ Reference = 'no reference'; Name = ''; File = $null }
+        ) {
+            $arguments = '-JsonReport'
+            if ($File) { $arguments += " -ReferenceDataFile '$(Join-Path $TestDrive $File)'" }
+            $result = & $InvokeOnline "names$Name-$([bool]$File)" $arguments
+            $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
+            $rArgs = @(Get-Content -LiteralPath $RscriptLog)
+            $stored = Split-Path -Leaf $rArgs[$rArgs.IndexOf('--file') + 1]
+            $report, $build = & $NamesOf (Join-Path $TestDrive "out-names$Name-$([bool]$File)")
+            $time = $build -replace '_NeoIPC.*$', ''
+            $time | Should -Match '^\d{4}-\d\d-\d\d_\d{6}Z$'
+            $report | Should -BeExactly "${time}_NeoIPC-Surveillance-Partner-Report_NEO_TEST_A$Name.en.pdf"
+            $stored | Should -BeExactly "${time}_NeoIPC-Surveillance-Partner-Data_NEO_TEST_A$Name.json"
+        }
+
+        It 'names the class of a stored comparison, whatever other reference the call gives' {
+            $stored = Join-Path $TestDrive 'stored-comparison.json'
+            & Rscript --vanilla $MakeReferences (Join-Path $TestDrive 'again-1.json') (Join-Path $TestDrive 'again-2.json') $stored
+            $out = Join-Path $TestDrive 'out-stored-comparison'
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog @('-DataFile', $stored, '-ReferenceDataFile', $OverallReference, '-OutputFormats', 'pdf', '-OutputDir', $out, '-JsonReport')
+            $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
+            (& $NamesOf $out)[0] | Should -Match '_NEO_TEST_A\.500-999-g\.en\.pdf$'
         }
 
         It 'is refused <What>' -ForEach @(

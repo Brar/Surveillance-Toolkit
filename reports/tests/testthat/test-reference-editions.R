@@ -414,6 +414,39 @@ test_that("neoipcr calculates the same dataset from a report's bounds as from it
   }
 })
 
+test_that("a Partner Report's file is named by the bounds of its reference", {
+  edition_helper_load()
+  reference <- function(...) {
+    structure(list(metadata = list(dataset_options = list(...))),
+              class = c("neoipcr_ref_ds", "neoipcr_rep_ds"))
+  }
+  # A published report's bounds give its slug.
+  for (slug in reference_edition_slugs()) {
+    expect_identical(
+      compared_reference_name(
+        do.call(reference, as.list(reference_edition_bounds(slug)))), slug)
+  }
+  expect_identical(compared_reference_name(reference(birth_weight_from = 1500)),
+                   "from-1500-g")
+  expect_identical(compared_reference_name(reference(birth_weight_to = 499L)),
+                   "to-499-g")
+  expect_identical(
+    compared_reference_name(reference(
+      birth_weight_from = 500, birth_weight_to = 999,
+      gestational_age_from = 24, gestational_age_to = 27)),
+    "500-999-g.24-27-weeks")
+  # A department's own bounds are none of its reference.
+  own <- reference(birth_weight_from = 500, birth_weight_to = 999)
+  compared <- structure(
+    list(metadata = list(own = own$metadata, ref = reference()$metadata)),
+    class = "neoipcr_bnch_ds")
+  expect_identical(compared_reference_name(compared), "overall")
+  compared$metadata$ref <- own$metadata
+  expect_identical(compared_reference_name(compared), "500-999-g")
+  class(own) <- "neoipcr_rep_ds"
+  expect_identical(compared_reference_name(own), "none")
+})
+
 test_that("reference_edition_slugs lists the five slugs, overall first", {
   edition_helper_load()
   expect_equal(reference_edition_slugs(),
