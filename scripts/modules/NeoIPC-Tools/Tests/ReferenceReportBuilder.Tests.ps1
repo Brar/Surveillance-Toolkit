@@ -2314,7 +2314,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
                 '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-provider'), '-BackupDataset', '-BackupDir', 'Env:/archive') $null
             $result.Exit | Should -Not -Be 0
-            & $ChildText $result.Lines | Should -Match 'names no folder of the file system'
+            & $ChildText $result.Lines | Should -Match 'not in the file system'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
     }

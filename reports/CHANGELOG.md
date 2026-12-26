@@ -673,11 +673,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   file be renamed. They lost the import's result there. When the writing of a set breaks off,
   `Generate-ReferenceData.R` removes its own files also in a folder with brackets in its name. It took the name
   for a pattern, and could remove files of the same name in another folder.
-- `Build-ReferenceReport.ps1` stops at each of its refusals, also for a caller who runs it with
-  `-ErrorAction SilentlyContinue` or in a session that silences errors. It went on there, and built the reports
-  with other settings than those asked for, such as without the preset whose name was mistyped.
-- `Build-ReferenceReport.ps1` takes a tilde at the start of `-OutputDir` for the home folder, and a path on a
-  drive of PowerShell's own for the folder it stands for. It made a folder named `~` in the caller's location.
+- The build scripts of all five reports stop at each of their refusals, also for a caller who runs them with
+  `-ErrorAction SilentlyContinue` or in a session that silences errors. They went on there, and built the
+  reports with other settings than those asked for, such as without the preset whose name was mistyped.
+- The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
+  path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
+  caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.

@@ -1,0 +1,139 @@
+#Requires -Version 7.6
+#requires -Module Pester
+
+<#
+.SYNOPSIS
+    Pester tests for the folder a report build writes to, as a caller names it.
+
+.DESCRIPTION
+    Tests Resolve-NeoIPCReportFolder, and runs each of the five report builders in a child pwsh with a
+    home folder of the test's own, to see which folder a tilde in -OutputDir makes. Every builder makes
+    that folder before its first child, so a stub quarto and files that are no datasets do, and a build
+    that fails after it is no finding. No DHIS2 instance is reached: the host is a reserved name that
+    never resolves, the token is synthetic, and that of the environment is taken from the child.
+
+.EXAMPLE
+    Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportFolder.Tests.ps1
+#>
+
+BeforeAll {
+    $script:ScriptsDir = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..')).Path
+    Import-Module (Join-Path $PSScriptRoot '..' 'NeoIPC-Tools.psd1') -Force
+}
+
+Describe 'Resolve-NeoIPCReportFolder' {
+    BeforeAll {
+        $script:Caller = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'caller')).FullName
+        $script:FileSystem = Get-PSProvider -PSProvider FileSystem
+        $script:SavedHome = $FileSystem.Home
+        $FileSystem.Home = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'home')).FullName
+        Push-Location -LiteralPath $Caller
+    }
+
+    AfterAll {
+        Pop-Location
+        $FileSystem.Home = $SavedHome
+    }
+
+    It 'takes <Typed> for the folder <Folder>, which need not exist' -ForEach @(
+        @{ Typed = 'reports'; Folder = 'caller/reports' }
+        @{ Typed = '../beside/./reports'; Folder = 'beside/reports' }
+        @{ Typed = '~'; Folder = 'home' }
+        @{ Typed = '~/reports'; Folder = 'home/reports' }
+        @{ Typed = './~/reports'; Folder = 'caller/~/reports' }
+    ) {
+        Resolve-NeoIPCReportFolder -Path $Typed | Should -Be ([System.IO.Path]::GetFullPath((Join-Path $TestDrive $Folder)))
+        Test-Path -LiteralPath (Join-Path $TestDrive 'caller/reports') | Should -BeFalse -Because 'a preview asks, too'
+    }
+
+    It 'takes a path on a drive that the caller made for themselves' {
+        # In the caller's own scope, which a module's functions do not see.
+        New-PSDrive -Name OwnReports -PSProvider FileSystem -Root $Caller | Out-Null
+        Resolve-NeoIPCReportFolder -Path 'OwnReports:/out' | Should -Be (Join-Path $Caller 'out')
+    }
+
+    It 'refuses <Typed>, which is no folder' -ForEach @(
+        @{ Typed = 'Env:/reports'; Message = "*folder 'Env:/reports'*not in the file system*" }
+        @{ Typed = 'NoSuchDrive:/reports'; Message = "*folder 'NoSuchDrive:/reports' cannot be resolved*" }
+    ) {
+        { Resolve-NeoIPCReportFolder -Path $Typed } | Should -Throw $Message
+    }
+
+    It 'refuses a relative path from a location that is no folder' {
+        Push-Location -LiteralPath Env:
+        try { { Resolve-NeoIPCReportFolder -Path 'reports' } | Should -Throw '*not in the file system*' } finally { Pop-Location }
+    }
+}
+
+Describe 'The folder that a report build writes to' {
+    BeforeAll {
+        $script:StubsDir = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'stubs')).FullName
+        @'
+#!/usr/bin/env pwsh
+#Requires -Version 7.6
+if ($args.Length -gt 0 -and $args[0] -eq 'check') { Write-Output 'Quarto installation check ok.' }
+exit 0
+'@ | Set-Content -LiteralPath (Join-Path $StubsDir 'quarto.ps1') -Encoding utf8NoBOM
+        'no dataset' | Set-Content -LiteralPath (Join-Path $TestDrive 'file.txt') -Encoding utf8NoBOM
+
+        # A build in a child, called from a folder that the test looks into afterwards.
+        $script:Quote = { param($Text) "'" + ($Text -replace "'", "''") + "'" }
+        $script:BuildFrom = {
+            param([string]$Builder, [string]$Arguments, [string]$OutputDir, [string]$Session)
+            $root = (New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))).FullName
+            $build = [pscustomobject]@{ Home = Join-Path $root 'home'; Caller = Join-Path $root 'caller'; Exit = $null; Text = $null }
+            New-Item -ItemType Directory -Path $build.Home, $build.Caller | Out-Null
+            $runner = Join-Path $root 'runner.ps1'
+            $lines = @(
+                '$PSStyle.OutputRendering = ''PlainText'''
+                # The other view breaks a message at the child's width and puts a mark into it.
+                '$ErrorView = ''NormalView'''
+                "(Get-PSProvider -PSProvider FileSystem).Home = $(& $Quote $build.Home)"
+                "`$env:PATH = $(& $Quote $StubsDir) + [System.IO.Path]::PathSeparator + `$env:PATH"
+                "`$env:NEOIPC_DHIS2_HOST = 'invalid.invalid'"
+                '[Environment]::SetEnvironmentVariable(''NEOIPC_DHIS2_TOKEN'', [NullString]::Value, ''Process'')'
+                "Set-Location -LiteralPath $(& $Quote $build.Caller)"
+                "& $(& $Quote (Join-Path $ScriptsDir $Builder)) $($Arguments -creplace 'FILE', (& $Quote (Join-Path $TestDrive 'file.txt'))) -OutputDir $(& $Quote $OutputDir)"
+                '''The caller goes on.'''
+                'exit $LASTEXITCODE'
+            )
+            if ($Session) { $lines = @("`$global:ErrorActionPreference = '$Session'") + $lines }
+            [System.IO.File]::WriteAllText($runner, ($lines -join "`n"), [System.Text.UTF8Encoding]::new($false))
+            $output = @(& (Get-Command pwsh).Source -NoProfile -NonInteractive -File $runner 2>&1)
+            $build.Exit = $LASTEXITCODE
+            $build.Text = ($output -join ' ') -replace '\s+', ' '
+            $build
+        }
+    }
+
+    Context '<Builder>' -ForEach @(
+        @{ Builder = 'Build-PartnerReport.ps1'; Arguments = '-DataFile FILE' }
+        @{ Builder = 'Build-ReferenceReport.ps1'; Arguments = '-DataFile FILE' }
+        @{ Builder = 'Build-ValidationReport.ps1'; Arguments = "-Combined -Token 'd2p_$('a' * 44)ABC123'" }
+        @{ Builder = 'Build-PatientDataReport.ps1'; Arguments = "-PatientId P1 -DepartmentCode AT_TEST_TEST -Token 'd2p_$('a' * 44)ABC123'" }
+        @{ Builder = 'Build-PartnerCertificate.ps1'; Arguments = "-Signatory S -SignatureImagePath FILE -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H -Token 'd2p_$('a' * 44)ABC123'" }
+    ) {
+        It 'lies in the home folder for a tilde, and nothing in the caller''s location' {
+            $build = & $BuildFrom $Builder $Arguments '~/reports'
+            Test-Path -LiteralPath (Join-Path $build.Home 'reports') -PathType Container | Should -BeTrue -Because $build.Text
+            @(Get-ChildItem -LiteralPath $build.Caller -Force) | Should -BeNullOrEmpty
+        }
+
+        It 'is refused where the path leads to no folder, which stops the calling script, too' {
+            foreach ($silence in '', ' -ErrorAction SilentlyContinue') {
+                $build = & $BuildFrom $Builder "$Arguments$silence" 'Env:/reports'
+                $build.Exit | Should -Not -Be 0
+                $build.Text | Should -Match 'not in the file system'
+                $build.Text | Should -Not -Match 'The caller goes on|Build status'
+                @(Get-ChildItem -LiteralPath $build.Home, $build.Caller -Force) | Should -BeNullOrEmpty
+            }
+        }
+
+        It 'is refused in a session that silences errors, whose script goes on without a report' {
+            $build = & $BuildFrom $Builder $Arguments 'Env:/reports' 'SilentlyContinue'
+            $build.Text | Should -Match 'The caller goes on'
+            $build.Text | Should -Not -Match 'Build status'
+            @(Get-ChildItem -LiteralPath $build.Home, $build.Caller -Force) | Should -BeNullOrEmpty
+        }
+    }
+}

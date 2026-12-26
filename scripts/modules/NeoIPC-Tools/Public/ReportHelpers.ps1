@@ -578,6 +578,42 @@ function Resolve-NeoIPCLocaleQmd {
 
 <#
 .SYNOPSIS
+Resolve the folder a report build writes to, as its caller names it.
+
+.DESCRIPTION
+Takes a path relative to the caller's current location, which .NET's current directory does not follow;
+one with a tilde at its start for the home folder, which PowerShell expands for its own commands and not
+for a script's parameter; and one on a drive that the caller made with New-PSDrive. The folder need not
+exist, and none is created. A path that leads to no folder of the file system is refused.
+
+.PARAMETER Path
+The path as the caller gave it.
+
+.OUTPUTS
+[string] The full path of the folder.
+
+.EXAMPLE
+$outputDirPath = Resolve-NeoIPCReportFolder -Path '~/reports'
+
+Gives the folder reports in the caller's home folder.
+#>
+function Resolve-NeoIPCReportFolder {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    # Inside a try, so that a refusal reaches the caller even where SilentlyContinue would let it pass here.
+    try {
+        [System.IO.Path]::GetFullPath((Resolve-NeoIPCFileSystemPath -Path $Path -Noun 'folder' -SessionState $PSCmdlet.SessionState))
+    }
+    catch { $PSCmdlet.ThrowTerminatingError($_) }
+}
+
+<#
+.SYNOPSIS
 Verify that Quarto is installed and knitr support is available.
 #>
 function Test-QuartoInstallation {

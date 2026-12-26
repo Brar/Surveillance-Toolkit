@@ -540,25 +540,7 @@ if ($EditionSet) {
     $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
 }
 
-# The full path of a folder as the caller names it: relative to their location, which .NET's current
-# directory does not follow, on a drive of PowerShell's own, or with a tilde for the home folder, which
-# PowerShell expands for its own commands and not for a script's parameter. It creates nothing.
-$folderPathOf = {
-    param([string]$Folder)
-    $provider = $null
-    $drive = $null
-    try {
-        $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
-    } catch {
-        throw "The folder '$Folder' cannot be resolved: $($_.Exception.GetBaseException().Message)"
-    }
-    if ($provider.Name -ne 'FileSystem') {
-        throw "'$Folder' names no folder of the file system."
-    }
-    [System.IO.Path]::GetFullPath($path)
-}
-
-$outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
+$outputDirPath = if ($OutputDir) { Resolve-NeoIPCReportFolder -Path $OutputDir } else { Join-Path $reportDirPath '_output' }
 
 # Two folders hold what is never published, the twins' and the archive's, and are refused inside
 # the output directory: whoever publishes or uploads its content would take them along.
@@ -567,7 +549,7 @@ if ($UnwithheldTwinDir) {
     if (-not $EditionSet) {
         throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
     }
-    $twinDirPath = & $folderPathOf $UnwithheldTwinDir
+    $twinDirPath = Resolve-NeoIPCReportFolder -Path $UnwithheldTwinDir
     # The audit separates a dataset's path from its twin's at the first comma.
     if ($outputDirPath.Contains(',')) {
         throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
@@ -581,7 +563,7 @@ if ($BackupDir -and -not $BackupDataset) {
     throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
 }
 if ($BackupDataset) {
-    $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
+    $backupDirPath = if ($BackupDir) { Resolve-NeoIPCReportFolder -Path $BackupDir } else { $twinDirPath }
     if (-not $backupDirPath) {
         throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
     }

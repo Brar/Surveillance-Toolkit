@@ -48,8 +48,8 @@
 
 .PARAMETER OutputDir
     Directory the report and the build report are written to. A relative path resolves against the caller's
-    current location, and the directory is created when it does not exist yet. Defaults to the report's
-    _output directory.
+    current location, a tilde at its start stands for the home folder, and the directory is created when it
+    does not exist yet. Defaults to the report's _output directory.
 
 .PARAMETER Dhis2Scheme
     http or https for the DHIS2 requests of the build, by default https. The choice reaches the report's R
@@ -152,10 +152,14 @@ param(
     [string]$Dhis2Path = $null
 )
 
+# Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
+# ErrorAction or session silences errors, and the build would go on with other settings than those asked
+# for. Thrown again, a refusal also stops a script that calls this one, unless its session silences errors.
+trap { throw $_ }
+
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
-# One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
-# that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
-try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+# One host for every part of the build, the department list and the report data alike.
+$Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
 $auth = Resolve-NeoIPCAuth -Token $Token
 
 $currentDir = Get-Location
@@ -163,12 +167,7 @@ $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Patient-Dat
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 if ($OutputDir) {
-    # Resolve a relative -OutputDir against the caller's location ($PWD), not .NET's
-    # [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-    # back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-    # PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-    $base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-    $outputDirPath = [System.IO.Path]::GetFullPath($OutputDir, $base)
+    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
     if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
         New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
     }
