@@ -174,7 +174,8 @@ with_low_advice <- function(pairing, state_map, metric, sR,
       reasons = reasons, .open = "{", .close = "}"))
     paste(c(named, pairing$low_detail, figures), collapse = " ")
   }
-  # `$` would take `low_reasons_narrowed` for a pairing without `low_reasons`.
+  # `$` completes a name from its beginning, and these keys begin alike, so
+  # they are read by their whole names.
   pairing$action_low <-
     advice(pairing[["low_reasons"]] %||% composed$low_reasons_prevention)
   narrowed <- pairing[[if (much_used) "low_reasons_narrowed_much_use" else
