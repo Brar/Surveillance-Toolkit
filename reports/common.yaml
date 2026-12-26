@@ -794,6 +794,20 @@ residual_above_genus_footnote: >-
 infectious_agents_source_note: >-
   The infectious agents' names and groups come from the NeoIPC list of infectious
   agents, whose sources and their terms are listed under {section}.
+# The same note where every dataset the tables read names one and the same
+# release of the list: which infectious agents a reporting group holds cannot be
+# looked up without knowing which release's groups the report followed. {release}
+# fills with the word for release from the key below, the version number stored in
+# the dataset's metadata, and the address of that release's page; the code beside
+# these keys builds all three, and the number and the address never translate.
+# Translators: keep {release} and {section} as written; {release} fills with text
+# like "release 0.2.0-alpha", hyperlinked as a whole.
+infectious_agents_source_note_release: >-
+  The infectious agents' names and groups come from {release} of the NeoIPC list
+  of infectious agents, which defines the groups; its sources and their terms are
+  listed under {section}.
+# The word before the version number in {release} above.
+infectious_agents_release_word: release
 # The footnotes of the intervals and flags the analysis package stores beside
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator — the

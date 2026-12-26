@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 00:37+0100\n"
+"POT-Creation-Date: 2026-12-26 15:30+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1369,10 +1369,22 @@ msgstr ""
 msgid "{agent_count} infectious agent was recorded in {infection_count} microbiologically confirmed infection, in the primary infection or a secondary bloodstream infection following it."
 msgstr ""
 
+#. type: Hash Value: infectious_agents_release_word
+#: reports/common.yaml:1
+#, no-wrap
+msgid "release"
+msgstr ""
+
 #. type: Hash Value: infectious_agents_source_note
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The infectious agents' names and groups come from the NeoIPC list of infectious agents, whose sources and their terms are listed under {section}."
+msgstr ""
+
+#. type: Hash Value: infectious_agents_source_note_release
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The infectious agents' names and groups come from {release} of the NeoIPC list of infectious agents, which defines the groups; its sources and their terms are listed under {section}."
 msgstr ""
 
 #. type: Hash Value: interval_open
@@ -1522,7 +1534,25 @@ msgstr ""
 #. type: Hash Value: methods patient_population
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Birth weight and gestational age are the primary case-mix descriptors in neonatal surveillance. Lower birth weight and earlier gestational age are associated with increased vulnerability to healthcare-associated infections. The figures show the distribution as a density curve and the summary statistics (boxplot with quartiles and pooled arithmetic mean); the Partner Report draws the department's counts per bin as bars beneath its curve."
+msgid "Birth weight and gestational age are the primary case-mix descriptors in neonatal surveillance. Lower birth weight and earlier gestational age are associated with increased vulnerability to healthcare-associated infections."
+msgstr ""
+
+#. type: Hash Value: methods patient_population_figures
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figures show the distribution as a density curve and the summary statistics (boxplot with quartiles and pooled arithmetic mean); the Partner Report draws the department's counts per bin as bars beneath its curve."
+msgstr ""
+
+#. type: Hash Value: methods patient_population_figures_birth_weight
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The birth-weight figure shows the distribution as a density curve and the summary statistics (boxplot with quartiles and pooled arithmetic mean); the Partner Report draws the department's counts per bin as bars beneath its curve."
+msgstr ""
+
+#. type: Hash Value: methods patient_population_figures_gestational_age
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The gestational-age figure shows the distribution as a density curve and the summary statistics (boxplot with quartiles and pooled arithmetic mean); the Partner Report draws the department's counts per bin as bars beneath its curve."
 msgstr ""
 
 #. type: Hash Value: methods pooled_rate

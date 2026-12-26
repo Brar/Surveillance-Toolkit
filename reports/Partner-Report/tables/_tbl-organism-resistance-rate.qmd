@@ -508,7 +508,9 @@ if (!is.null(tbl_data) &&
           threshold = sparse_threshold))
   }
 
-  tbl <- add_infectious_agents_source_note(tbl)
+  tbl <- add_infectious_agents_source_note(
+    tbl,
+    list(benchmark_data$metadata$own, benchmark_data$metadata$ref))
 
   # Resistance category overlap source note
   tbl <- tbl |>

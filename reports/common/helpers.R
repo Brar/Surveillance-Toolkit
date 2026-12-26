@@ -364,20 +364,64 @@ include_shared <- function(file_name) {
   )
 }
 
+# The base of the address of a release page of the infectious-agent list: the
+# repository's releases carry the tag `infectious-agents-v` before the version.
+# The address is no translation string; this constant and the stored version
+# build it alone.
+infectious_agents_release_url_base <-
+  "https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v"
+
+# NEOIPC-PERMANENT(infectious-agents-release-from-metadata): a stored dataset
+# predates the metadata's release member and stores no release forever, so its
+# tables keep the sentence that names the list alone; no deployment can change
+# what a persisted dataset holds.
+
 #' The shared source note under each infectious-agent table
 #'
 #' Names the closing section in words so a reader finds the sources' terms wherever
 #' the list's content is reproduced. The section name is filled from the report's own
 #' heading string, so the note and the heading stay in step through translation.
 #'
+#' Where every dataset the tables read stores the same release of the list, the note
+#' names it too — which release a reporting group's names follow cannot otherwise be
+#' looked up. The name is the version stored in each dataset's metadata, hyperlinked
+#' to that release's page. A dataset that stores no release, and a report whose two
+#' datasets name different ones, leave no single answer for the note to give, and the
+#' sentence that names the list alone stands.
+#'
 #' @param gt_tbl The table the note goes under.
+#' @param dataset_metadata The metadata of the datasets the table is built from: the
+#'   Reference Report's three tables pass `list(reference_data$metadata)`, and the
+#'   Partner Report's three pass its own and the reference dataset's metadata,
+#'   `list(benchmark_data$metadata$own, benchmark_data$metadata$ref)`; the reference's
+#'   entry is NULL where no comparison was merged, and no dataset stands behind it.
 #' @return The table with the note added.
-add_infectious_agents_source_note <- function(gt_tbl) {
-  gt::tab_source_note(
-    gt_tbl,
-    source_note = interpolate_translation(
-      sR$infectious_agents_source_note,
-      section = sR$headings$sources_and_attributions))
+add_infectious_agents_source_note <- function(gt_tbl, dataset_metadata) {
+  dataset_metadata <- dataset_metadata[
+    !vapply(dataset_metadata, is.null, logical(1))]
+  versions <- vapply(dataset_metadata, function(metadata) {
+    version <- metadata$infectious_agent_tables$version
+    if (is.character(version) && length(version) == 1L &&
+        !is.na(version) && nzchar(version)) version else ""
+  }, character(1L))
+  if (length(versions) > 0L && !any(versions == "") &&
+      length(unique(versions)) == 1L) {
+    release <- paste0(
+      "[", sR$infectious_agents_release_word, " ", versions[[1L]], "](",
+      infectious_agents_release_url_base, versions[[1L]], ")")
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = gt::md(interpolate_translation(
+        sR$infectious_agents_source_note_release,
+        release = release,
+        section = sR$headings$sources_and_attributions)))
+  } else {
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = interpolate_translation(
+        sR$infectious_agents_source_note,
+        section = sR$headings$sources_and_attributions))
+  }
 }
 
 #' The formula of a rate, as a table's footnote prints it

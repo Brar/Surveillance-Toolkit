@@ -7,10 +7,13 @@
 # source. The tests cover both reports the section stands in, every source's
 # name and terms, the Creative Commons entries' link requirement, the
 # translation-catalogue note's gate, the shared source note under every
-# infectious-agent table, the PDF rights statement against the page-1
-# sentence, and a source the section names that the directory does not
+# infectious-agent table and its naming of the infectious-agent list's
+# release the dataset stores, the PDF rights statement against the page-1
+# sentence, a source the section names that the directory does not
 # carry: that must fail the render, because the section
-# otherwise prints a nameless bullet a build ships silently.
+# otherwise prints a nameless bullet a build ships silently, and the halves'
+# visibility flags, their single-entry gates, and the refusal of a report that
+# computes no flags at all.
 
 # The shared chunk as one report's render runs it: the harness's setup for
 # that report, the chunk purl'd and evaluated in the global environment from
@@ -530,12 +533,26 @@ abr_with_quartile_cis <- function(tbl) {
     q3_ci_lower = .data$q3, q3_ci_upper = .data$q3)
 }
 
-# The expected note is the string resource as it stands in common.yaml, with
-# the closing section's own heading filled in for the placeholder — the same
-# fill the tables' chunk performs, so the expectation and the installed note
-# are the words a reader must see under every table that prints
-# infectious-agent names. One test per table, so a missing note fails its own
-# table's test alone.
+# The expected notes are the string resources as they stand in common.yaml,
+# with the closing section's own heading filled in for the placeholder — the
+# same fill the tables' chunk performs, so the expectation and the installed
+# note are the words a reader must see under every table that prints
+# infectious-agent names. `release_note_expected` composes the naming variant
+# the same way, from the release word, the driven version, and the address of
+# the release that number names.
+note_yaml <- yaml::read_yaml(common_yaml_path)
+note_expected <- gsub("{section}", note_yaml$headings$sources_and_attributions,
+                      note_yaml$infectious_agents_source_note, fixed = TRUE)
+release_note_expected <- function(version) {
+  gsub("{release}",
+       paste0("[", note_yaml$infectious_agents_release_word, " ", version,
+              "](https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v",
+              version, ")"),
+       gsub("{section}", note_yaml$headings$sources_and_attributions,
+            note_yaml$infectious_agents_source_note_release, fixed = TRUE),
+       fixed = TRUE)
+}
+# One test per table, so a missing note fails its own table's test alone.
 note_cases <- list(
   list(report = "Reference-Report", ci = "all", data = "reference_data",
        slot = "infectious_agent_detection_rate_per_agent_table",
@@ -560,19 +577,83 @@ note_cases <- list(
   list(report = "Partner-Report", ci = "all", data = "benchmark_data",
        slot = "abr_infection_rate_table",
        label = "tbl-abr-infection-rate",
-       fixture = fixture_abr_own()))
-note_yaml <- yaml::read_yaml(common_yaml_path)
-note_expected <- gsub("{section}", note_yaml$headings$sources_and_attributions,
-                      note_yaml$infectious_agents_source_note, fixed = TRUE)
+       fixture = fixture_abr_own()),
+  list(report = "Reference-Report", ci = "all", data = "reference_data",
+       slot = "infectious_agent_detection_rate_per_agent_table",
+       label = "tbl-agent-per-infection-rate",
+       fixture = fixture_agent_per_infection_typed(),
+       metadata = list(infectious_agent_tables =
+                         list(version = "9.9.9-release-test")),
+       expected = release_note_expected("9.9.9-release-test")))
 for (case in note_cases) {
   test_that(paste0("the shared source note stands under the ", case$report,
                    " ", case$label), {
-    tbl <- render_case(case$report, case$ci, case$data,
-                       stats::setNames(list(case$fixture), case$slot),
+    data <- stats::setNames(list(case$fixture), case$slot)
+    # The Reference-Report case names the slot a stored dataset's metadata
+    # fills: the note it builds must name the release, so a chunk that stopped
+    # passing its dataset's metadata to the shared helper fails here alone.
+    if (!is.null(case$metadata)) data$metadata <- case$metadata
+    expected <- if (is.null(case$expected)) note_expected else case$expected
+    tbl <- render_case(case$report, case$ci, case$data, data,
                        label = case$label)
-    expect_true(note_expected %in% source_note_texts(tbl),
+    expect_true(expected %in% source_note_texts(tbl),
                 label = paste0(case$report, "/`", case$slot,
                                "`: the source note stands under the table"))
+  })
+}
+
+# The note naming the release of the list: the version comes from the stored
+# dataset's metadata (the engine's `metadata$infectious_agent_tables$version`)
+# and never from a literal, so a case drives a synthetic version through the
+# shared helper and the expected text is composed from the same string keys the
+# helper fills — the word for release, the number, and the address of the
+# release that number names, nothing else. The cases: one dataset stores a
+# release; a dataset stores none; two datasets store the same one; two datasets
+# name different ones; one of a pair stores no release, where the reader cannot
+# tell which release the tables follow and the plain sentence stands; and a
+# report without a comparison at all, whose own dataset names the one release
+# its tables follow.
+release_cases <- list(
+  list(name = "names the release a dataset stores",
+       metadata = list(list(infectious_agent_tables =
+                              list(version = "9.9.9-release-test"))),
+       expected = release_note_expected("9.9.9-release-test")),
+  list(name = "stays the plain sentence where the dataset stores no release",
+       metadata = list(list()),
+       expected = note_expected),
+  list(name = "names the release both its datasets store alike",
+       metadata = list(
+         list(infectious_agent_tables = list(version = "9.9.9-release-test")),
+         list(infectious_agent_tables = list(version = "9.9.9-release-test"))),
+       expected = release_note_expected("9.9.9-release-test")),
+  list(name = "stays the plain sentence where its datasets name two different releases",
+       metadata = list(
+         list(infectious_agent_tables = list(version = "9.9.9-release-test")),
+         list(infectious_agent_tables = list(version = "8.8.8-release-test"))),
+       expected = note_expected),
+  list(name = "stays the plain sentence where one of its datasets stores no release",
+       metadata = list(
+         list(infectious_agent_tables = list(version = "9.9.9-release-test")),
+         list()),
+       expected = note_expected),
+  list(name = "names the release its own dataset stores where no reference was merged",
+       metadata = list(
+         list(infectious_agent_tables = list(version = "9.9.9-release-test")),
+         NULL),
+       expected = release_note_expected("9.9.9-release-test")))
+for (case in release_cases) {
+  test_that(paste0("the shared source note ", case$name), {
+    before <- ls(globalenv())
+    on.exit({
+      added <- setdiff(ls(globalenv()), before)
+      if (length(added) > 0L) rm(list = added, envir = globalenv())
+    })
+    install_render_setup("Reference-Report", "none")
+    tbl <- add_infectious_agents_source_note(gt::gt(data.frame(x = 1)),
+                                             case$metadata)
+    texts <- source_note_texts(tbl)
+    expect_length(texts, 1L)
+    expect_identical(texts[[1]], case$expected)
   })
 }
 

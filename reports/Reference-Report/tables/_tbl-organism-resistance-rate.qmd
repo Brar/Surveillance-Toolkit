@@ -480,7 +480,7 @@ if (ia_engine && "tested_pooled" %in% names(tbl_data)) {
   }
 }
 
-gt_tbl <- add_infectious_agents_source_note(gt_tbl)
+gt_tbl <- add_infectious_agents_source_note(gt_tbl, list(reference_data$metadata))
 
 # Resistance category overlap source note
 gt_tbl <- gt_tbl |>
