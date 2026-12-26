@@ -286,7 +286,8 @@ interval_pattern <- function(data, suffix = "") {
 
 # How many departments enter the quartiles of each row, for the note beneath a
 # table, which says so only of a measure whose quartiles show in some row: `NA`
-# in every row otherwise. `rows` picks the measure's rows.
+# in every row otherwise. `rows` picks the rows of a measure that has columns of
+# its own in the built table.
 shown_quartile_departments <- function(data, suffix = "",
                                        rows = rep(TRUE, nrow(data))) {
   data <- data[rows, ]
@@ -347,12 +348,14 @@ tables_with_quartiles <- list(
   includeOrganismResistanceRateTable = list(
     infectious_agent_resistance_rate_table = ""))
 
-# Whether a report shows a quartile in any table, which every methods text that
-# speaks of quartiles asks first. The dataset decides and not
-# whether it has a reference: beside a reference of an earlier release, the join
-# can leave each of the reference's figures empty. `suffix` is the one a join
-# gave the reference's columns, and `rows` says which rows the tables of
-# infectious agents print, the reporting groups or the whole ontology.
+# Whether the dataset holds a quartile for any table that the report's
+# parameters show, which every methods text that speaks of quartiles asks first.
+# The figures decide and not whether the dataset has a reference: beside a
+# reference of an earlier release, the join can leave each of the reference's
+# figures empty. A table that the report replaces with a line, as the Partner
+# Report does without data of the department's own, counts as well. `suffix` is
+# the one a join gave the reference's columns, and `rows` says which rows the
+# tables of infectious agents print, the reporting groups or the whole ontology.
 report_shows_quartiles <- function(dataset, params, suffix = "",
                                    rows = "groups") {
   shown <- vapply(names(tables_with_quartiles),

@@ -1975,8 +1975,8 @@ secondary_bsi_rate_engine <- local({
   !is.null(sb) && "followup_pooled_own" %in% names(sb)
 })
 
-# Whether any table of the report shows a quartile of its reference; the methods
-# texts that speak of quartiles print only then.
+# Whether the reference gives a quartile for any table that the report's
+# parameters show; the methods texts that speak of quartiles print only then.
 quartiles_shown <- report_shows_quartiles(benchmark_data, params,
                                           suffix = "_ref",
                                           rows = infectious_agent_rows)

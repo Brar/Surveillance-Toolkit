@@ -94,6 +94,76 @@ test_that("the note beneath a table names the departments that enter quartiles
   }
 })
 
+test_that("the Access share keeps its departments beside columns of quartiles, and
+           its footnote names its own quartiles alone", {
+  base <- withheld_base()
+  strings <- yaml::read_yaml(report_path("common.yaml"))
+  with_quartiles <- strings$`tbl-risk-density-rates`$access_share_footnote
+  without <- strings$`tbl-risk-density-rates`$access_share_footnote_no_quartiles
+  cases <- list(c(days = 50, share = 50), c(days = 50, share = NA),
+                c(days = NA, share = 50), c(days = NA, share = NA))
+  for (report in both_reports) {
+    partner <- report == "Partner-Report"
+    for (case in cases) {
+      dataset <- if (partner) base$benchmark else base$ref
+      table <- dataset$usage_density_rate_table
+      for (quartile in c("q1", "q2", "q3")) {
+        table[[paste0(quartile, if (partner) "_ref")]] <- unname(ifelse(
+          table$factor %in% "access_share", case[["share"]], case[["days"]]))
+      }
+      dataset$usage_density_rate_table <- table
+      tbl <- render_case(
+        report, "none", if (partner) "benchmark_data" else "reference_data",
+        dataset, "tbl-risk-density-rates")
+      info <- paste(report, case[["days"]], case[["share"]])
+      # All rows share the columns, so the note names each row's departments
+      # where any row shows a quartile.
+      note <- grep("^Pooled: ", source_note_texts(tbl), value = TRUE)
+      for (clause in c("unitsPatientDays", "measureAccessShare")) {
+        expect_identical(
+          grepl(strings$contributors[[clause]], note, fixed = TRUE),
+          !all(is.na(case)), info = paste(info, clause))
+      }
+      expect_identical(
+        intersect(c(with_quartiles, without),
+                  unlist(tbl$`_footnotes`$footnotes)),
+        if (is.na(case[["share"]])) without else with_quartiles, info = info)
+    }
+  }
+})
+
+test_that("the methods texts know each figure that prints quartiles, by the
+           parameter that shows its table", {
+  parameters <- unique(report_tables)
+  for (figure in printed_pooled_figures()) {
+    side <- if (figure$report == "Partner-Report") "_ref" else ""
+    held <- stats::setNames(
+      data.frame(50),
+      paste0(figure$spec$prefix, "q2", figure$spec$suffix, side))
+    dataset <- stats::setNames(list(held), figure$case$slot)
+    own <- parameters == report_tables[[figure$case$label]]
+    shown <- function(on) {
+      report_shows_quartiles(dataset, as.list(stats::setNames(on, parameters)),
+                             suffix = side)
+    }
+    expect_identical(shown(own), !is.null(printed_quartiles(figure)),
+                     info = figure$name)
+    expect_false(shown(!own), info = figure$name)
+  }
+  # The tables of infectious agents print the reporting groups or the whole
+  # ontology, each from a table of its own.
+  for (stem in c("infectious_agent_detection_rate_per_agent",
+                 "abr_infection_rate", "infectious_agent_resistance_rate")) {
+    dataset <- stats::setNames(
+      list(data.frame(q2 = NA_real_), data.frame(q2 = 50)),
+      paste0(stem, c("_table", "_ontology_table")))
+    on <- as.list(stats::setNames(rep(TRUE, length(parameters)), parameters))
+    expect_false(report_shows_quartiles(dataset, on), info = stem)
+    expect_true(report_shows_quartiles(dataset, on, rows = "ontology"),
+                info = stem)
+  }
+})
+
 test_that("a table without widths in percent is refused, since it could not fill
            its page", {
   tbl <- gt::gt(data.frame(name = "a", q1 = NA_real_, q2 = NA_real_,

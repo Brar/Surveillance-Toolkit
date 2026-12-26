@@ -643,9 +643,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   release that holds quartiles of fewer, they keep the earlier text.
 - A table of either report in which no row shows a quartile prints none of the three columns, and the others
   take their room. In a table of two measures, this holds for each of them. The note beneath the table then
-  names no departments that enter quartiles, and the methods of a report without any quartile no longer
-  explain them or say that few infections often leave them out. The columns stood there with a dash in every
-  row.
+  names no departments that enter quartiles. Where the reference gives no quartile for any table that a report
+  is to show, the methods no longer explain them or say that few infections often leave them out. The columns
+  stood there with a dash in every row.
 - `Build-ReferenceReport.ps1` with `-BirthWeightFrom`, `-BirthWeightTo`, `-GestationWeeksFrom`, or
   `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
   calculation to the bounds. The import of a class's report therefore takes as long as the overall

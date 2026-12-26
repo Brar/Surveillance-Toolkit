@@ -415,20 +415,23 @@ gt_tbl <- hide_engine_columns(gt_tbl) |>
 # Access share by days of therapy, so its statement gives one clause per
 # rule, naming the rows as the stub prints them where they differ in the
 # departments that enter their quartiles. The row of any ventilatory support
-# is "Any" beneath its heading, which the statement does not have.
+# is "Any" beneath its heading, which the statement does not have. All rows
+# share the columns of the quartiles, so each rule's clause stands where any row
+# of the table shows a quartile.
 us_rows <- as.character(tbl_data$factor)
 us_days <- us_rows != "access_share"
 us_labels <- as.character(tbl$factor)
 us_labels[us_rows == "vs"] <- sR$`tbl-risk-density-rates`$vs
+us_departments <- shown_quartile_departments(tbl_data)
 contrib <- contributors_note(
   reference_data, "usage_density_rate_table", sR,
   measures = list(
     list(rule = "days", units = sR$contributors$unitsPatientDays,
          labels = us_labels[us_days],
-         counts = shown_quartile_departments(tbl_data, rows = us_days)),
+         counts = us_departments[us_days]),
     list(measure = sR$contributors$measureAccessShare,
          rule = "days", units = sR$contributors$unitsDaysOfTherapy,
-         counts = shown_quartile_departments(tbl_data, rows = !us_days))))
+         counts = us_departments[!us_days])))
 if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
