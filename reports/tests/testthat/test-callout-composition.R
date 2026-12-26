@@ -499,7 +499,8 @@ test_that("a low rate is laid to no reason alone, whatever stands beside it", {
     for (agent in c("staphylococci_cns", "enterobacterales"))
       expect_match(
         sR$outlier[[paste0("agent_", agent, "_low")]], paste0(
-          "may reflect [^.]*more infections with other infectious agents, ",
+          "may reflect [^.]*fewer [^.,]+ infections, ",
+          "more infections with other infectious agents, ",
           "case mix[^.]*, or chance\\."), info = agent)
   })
 })

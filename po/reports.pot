@@ -3832,7 +3832,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_enterobacterales_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low Enterobacterales detection rates relative to the reference may reflect more infections with other infectious agents, case mix, antibiotic exposure, microbiological sampling practices, or chance."
+msgid "Low Enterobacterales detection rates relative to the reference may reflect fewer Enterobacterales infections, more infections with other infectious agents, case mix, antibiotic exposure, microbiological sampling practices, or chance."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cns_high

@@ -489,9 +489,10 @@ used_no_more <- function(usage, devices) {
 }
 
 # Whether the department is known to have used the `devices` little: each less
-# than the reference does, and none of their `kinds` more. A use that cannot be
-# compared is not known to be little, since the table on the use prints the
-# department's figure beside the pooled one all the same.
+# than the reference does, and none of their `kinds` more. The states alone
+# decide. A use without a comparison thus never counts as little, since the
+# table on the use prints the department's figure beside the pooled one all the
+# same; nor does a use of 0 that its state does not place below the reference.
 used_little <- function(usage, devices, kinds = character(0)) {
   all(positions(usage, devices) %in% "low") && used_no_more(usage, kinds)
 }
