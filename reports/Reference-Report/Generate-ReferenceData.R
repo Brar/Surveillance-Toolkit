@@ -41,8 +41,9 @@ printUsage <- function() {
     "  --includeTestUnits, -t               Include test departments\n",
     "  --includeNonCorePatients, -n         Include non-core patients\n",
     "  --validationExceptionFile, -v <path> Input CSV file path\n",
-    "  --backup-dataset, -B <path>          Encrypted JSON backup (.7z), under the\n",
-    "                                       password in NEOIPC_BACKUP_PASSWORD\n",
+    "  --backup-dataset, -B <path>          Encrypted JSON backup, a new .7z file\n",
+    "                                       under the password in\n",
+    "                                       NEOIPC_BACKUP_PASSWORD\n",
     "  --edition <slug>=<path>              Calculate one edition of a set from the\n",
     "                                       whole-range import and write its dataset\n",
     "                                       to <path>; repeat once per edition\n",
@@ -325,11 +326,28 @@ validate_edition_twins(editionTwins, editionSet)
 if (!is.null(referenceDataFile) && !is.character(referenceDataFile)) {
   rlang::abort("--file requires a file path.")
 }
-if (!is.null(backupDataset) && !is.character(backupDataset)) {
-  rlang::abort("--backup-dataset requires a file path.")
+# An empty value reads as none, which would leave the archive out without a
+# word, and 7-Zip gives a file without an extension its own.
+if (!is.null(args$backupDataset) &&
+    !isTRUE(grepl("[.]7z$", backupDataset, ignore.case = TRUE))) {
+  rlang::abort("--backup-dataset requires a file path that ends in .7z.")
 }
 backupPassword <- Sys.getenv("NEOIPC_BACKUP_PASSWORD")
 if (!is.null(backupDataset)) {
+  # R reads a tilde at the start as the home folder, and 7-Zip as a name.
+  backupDataset <- path.expand(backupDataset)
+  if (.Platform$OS.type == "windows" && grepl("%.+%", backupDataset)) {
+    rlang::abort(paste(
+      "On Windows, the path of --backup-dataset cannot contain two percent",
+      "signs (%), since cmd can put an environment variable's value there."
+    ))
+  }
+  if (file.exists(backupDataset) && !dir.exists(backupDataset)) {
+    rlang::abort(paste0(
+      "The file '", backupDataset, "' exists already. 7-Zip would add to it ",
+      "rather than replace it, so --backup-dataset needs a new one."
+    ))
+  }
   # 7-Zip writes an archive without a password as readily, and calls it a
   # success.
   if (!grepl("[^\\h\\v]", backupPassword, perl = TRUE)) {
@@ -341,10 +359,10 @@ if (!is.null(backupDataset)) {
   # The command line of cmd, which starts 7-Zip on Windows, changes a password
   # with one of these, and the archive would not open with the one given.
   if (.Platform$OS.type == "windows" &&
-      grepl("[\"%]|\\\\$", backupPassword)) {
+      grepl("[\"%\r\n]|\\\\$", backupPassword)) {
     rlang::abort(paste(
-      "On Windows, the password of the archive cannot contain a quotation",
-      "mark (\") or a percent sign (%), or end in a backslash (\\)."
+      "On Windows, the password of the archive cannot contain a quotation mark",
+      "(\"), a percent sign (%), or a line break, or end in a backslash (\\)."
     ))
   }
 }

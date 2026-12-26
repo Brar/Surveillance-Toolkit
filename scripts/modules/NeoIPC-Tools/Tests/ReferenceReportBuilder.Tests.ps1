@@ -2251,7 +2251,8 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             @{ What = 'an answer of blanks'; Answer = " `t "; Message = 'needs a password.' }
             if ($IsWindows) {
                 @{ What = 'an answer with a quotation mark'; Answer = 'typed"here'; Message = 'cannot contain a quotation mark (")' }
-                @{ What = 'an answer with a percent sign'; Answer = 'typed%here'; Message = 'or a percent sign (%)' }
+                @{ What = 'an answer with a percent sign'; Answer = 'typed%here'; Message = 'a percent sign (%)' }
+                @{ What = 'an answer with a line break'; Answer = "typed`r`nhere"; Message = 'or a line break' }
                 @{ What = 'an answer that ends in a backslash'; Answer = 'typedhere\'; Message = 'or end in a backslash (\)' }
             }
         ) {
@@ -2521,6 +2522,31 @@ exit 0
                 icacls $out /remove:d $user /T | Out-Null
             }
             $result.Exit | Should -Be 0 -Because (& $ChildText $result.Lines)
+        }
+    }
+
+    Context 'A fresh checkout, which has no folder of the default output directory' {
+        It 'builds <What>' -ForEach @(
+            @{ What = 'a set with a folder for its twins'; Private = 'twins'; Typed = '-EditionSet -UnwithheldTwinDir' }
+            @{ What = 'a single report with a folder for the archive'; Private = 'archive'; Typed = '-BackupDataset -BackupDir' }
+            @{ What = 'a set with neither'; Private = ''; Typed = '-EditionSet' }
+        ) {
+            $checkout = Join-Path $TestDrive "checkout-$([guid]::NewGuid().ToString('N'))"
+            $report = New-Item -ItemType Directory -Path (Join-Path $checkout 'reports/Reference-Report')
+            $scripts = New-Item -ItemType Directory -Path (Join-Path $checkout 'scripts/modules')
+            Copy-Item -Recurse -LiteralPath (Join-Path $ScriptsDir 'modules/NeoIPC-Tools') -Destination $scripts
+            Copy-Item -LiteralPath $BuilderPath -Destination $scripts.Parent
+            Copy-Item -Recurse -LiteralPath (Join-Path $ScriptsDir '../reports/common') -Destination $report.Parent
+            Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Reference-Report') -File | Copy-Item -Destination $report
+            $folder = $Private ? (Join-Path $checkout $Private) : $null
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (
+                "& $(& $Quote (Join-Path $scripts.Parent 'Build-ReferenceReport.ps1')) -Token $SyntheticToken -JsonReport $Typed $($folder ? (& $Quote $folder) : '')"
+            ) @()
+            $result.Thrown | Should -BeNullOrEmpty
+            $result.Errors | Should -BeNullOrEmpty
+            (& $ReadBuildReport (Join-Path $report '_output')).status | Should -BeExactly 'success'
+            if ($folder) { @(Get-ChildItem -LiteralPath $folder -File) | Should -Not -BeNullOrEmpty }
         }
     }
 

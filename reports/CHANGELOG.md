@@ -649,9 +649,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
   reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
   an empty password, or one of blanks alone, before the import, where they wrote the archive without one and
-  reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, or a
-  backslash at its end, since the archive then took another one than the password typed. A missing 7-Zip ends
-  the run before the import too.
+  reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, a line
+  break, or a backslash at its end, since the archive then took another one than the password typed. A missing
+  7-Zip ends the run before the import too.
+- `Generate-ReferenceData.R` takes for `--backup-dataset` only the path of a new file that ends in `.7z`, and
+  otherwise ends before the import. It wrote no archive, and did not say so, where the path was empty; lost the
+  import's result where 7-Zip could not add to the file that stood there, or gave the archive another name; and
+  kept in the archive what such a file already held.
 - `Build-ReferenceReport.ps1` writes each dataset under a name that contains `NOT-FOR-PUBLICATION`, and gives
   it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
   a failed or cancelled build leaves behind had the name of a published one. The build names the files that it

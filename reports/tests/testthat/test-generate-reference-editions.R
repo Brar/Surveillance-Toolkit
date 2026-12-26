@@ -492,6 +492,8 @@ local_seven_zip <- function(env = parent.frame()) {
     "args <- commandArgs(trailingOnly = TRUE)",
     "input <- readLines(file('stdin'), warn = FALSE)",
     "path <- grep('[.]7z$', args, value = TRUE)",
+    "# 7-Zip knows no home folder, but R's own functions would take one.",
+    "if (startsWith(path, '~')) path <- file.path('.', path)",
     "writeLines(c(args, sum(nchar(input))), path)"
   ), script)
   rscript <- file.path(R.home("bin"), "Rscript")
@@ -528,6 +530,47 @@ test_that("the archive takes the whole import under the password as given", {
   }
 })
 
+test_that("an archive in the home folder stands where its path was checked", {
+  local_seven_zip()
+  run_dir <- withr::local_tempdir()
+  # R takes the home folder from the second on Windows.
+  withr::local_envvar(HOME = run_dir, R_USER = run_dir,
+                      NEOIPC_BACKUP_PASSWORD = "a password")
+  run <- run_generator(c("--file", file.path(run_dir, "a.json"),
+                         "--backup-dataset=~/a.7z"))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_setequal(list.files(run_dir), c("a.7z", "a.json"))
+})
+
+test_that("a path that 7-Zip would not take for a new archive ends the run
+           before the import", {
+  local_seven_zip()
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password")
+  run_dir <- withr::local_tempdir()
+  marker <- file.path(run_dir, "imports.log")
+  earlier <- file.path(run_dir, "earlier.7z")
+  writeLines("an earlier archive", earlier)
+  paths <- list(
+    "ends in .7z" = c("", "none", "null", "NA", file.path(run_dir, "a")),
+    "exists already" = earlier)
+  if (.Platform$OS.type == "windows") {
+    paths[["two percent signs"]] <- file.path(run_dir, "%OS%", "a.7z")
+  }
+  for (message in names(paths)) {
+    for (path in paths[[message]]) {
+      run <- run_generator(
+        c("--file", file.path(run_dir, "a.json"),
+          paste0("--backup-dataset=", path)),
+        import_marker = marker)
+      expect_false(identical(run$status, 0L), info = path)
+      expect_match(paste(run$output, collapse = "\n"), message, fixed = TRUE,
+                   info = path)
+      expect_identical(list.files(run_dir, recursive = TRUE), "earlier.7z")
+    }
+  }
+  expect_identical(readLines(earlier), "an earlier archive")
+})
+
 test_that("a password that the archive would not have ends the run before the
            import", {
   local_seven_zip()
@@ -535,7 +578,9 @@ test_that("a password that the archive would not have ends the run before the
   marker <- file.path(run_dir, "imports.log")
   passwords <- list("needs a password" = c(NA, "", " \t "))
   if (.Platform$OS.type == "windows") {
-    passwords[["quotation mark"]] <- c("typed\"here", "typed%here", "typed\\")
+    passwords[["quotation mark"]] <- c(
+      "typed\"here", "typed%here", "typed\\", "typed\rhere", "typed\nhere",
+      "typed\r\n")
   }
   for (message in names(passwords)) {
     for (password in passwords[[message]]) {
@@ -591,6 +636,7 @@ test_that("a path that cannot take its file ends the run before the import", {
   free <- file.path(run_dir, "free")
   taken <- file.path(run_dir, "taken")
   dir.create(file.path(taken, "overall.json"), recursive = TRUE)
+  dir.create(file.path(taken, "a.7z"))
   locked <- file.path(run_dir, "locked.json")
   writeLines("an earlier file", locked)
   Sys.chmod(locked, "444")
@@ -605,7 +651,7 @@ test_that("a path that cannot take its file ends the run before the import", {
     "the folder of the archive" = c(
       single, "--backup-dataset", file.path(blocked, "a.7z")),
     "the path of the archive" = c(
-      single, "--backup-dataset", file.path(taken, "overall.json")),
+      single, "--backup-dataset", file.path(taken, "a.7z")),
     "an archive without a path" = c(single, "--backup-dataset"),
     "a dataset without a path" = "--file")
   # The administrator of a Unix system writes to both.

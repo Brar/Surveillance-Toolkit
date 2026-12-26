@@ -157,8 +157,8 @@
     for the backup password at a hidden prompt, clears any value the environment already carried before
     asking, and hands what it read to the data child in the NEOIPC_BACKUP_PASSWORD environment variable; an
     ambient value of that variable is not used. An empty password, or one of blanks alone, ends the build
-    before the import, and so does, on Windows, one with a quotation mark, a percent sign, or a backslash
-    at its end, none of which reaches 7-Zip as typed. Online set.
+    before the import, and so does, on Windows, one with a quotation mark, a percent sign, a line break, or
+    a backslash at its end, none of which reaches 7-Zip as typed. Online set.
 
 .PARAMETER BackupDir
     The folder for the archive of -BackupDataset, created when it does not exist yet. It must lie outside the
@@ -595,9 +595,10 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
     }
 }
 
-# Here and not when their files are written, which is after the import. New-Item takes the path of an
-# existing file without a word, and a path below one, too.
-$folders = [ordered]@{ '-OutputDir' = $OutputDir ? $outputDirPath : $null } + $privateDirs
+# Here and not when their files are written, which is after the import, and the output directory's default
+# too, which no fresh checkout has. New-Item takes the path of an existing file without a word, and a path
+# below one, too.
+$folders = [ordered]@{ '-OutputDir' = $outputDirPath } + $privateDirs
 foreach ($folder in $folders.GetEnumerator()) {
     if ($folder.Value -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
         if (Test-Path -LiteralPath $folder.Value) {
@@ -614,9 +615,7 @@ foreach ($folder in $folders.GetEnumerator()) {
 # online build gives each dataset its report's name after the import. A preview has made no folder and writes
 # no file.
 if (-not $WhatIfPreference) {
-    if (Test-Path -LiteralPath $outputDirPath) {
-        Assert-NeoIPCFolderWritable -Path $outputDirPath -Renaming:(-not $isDataFileMode)
-    }
+    Assert-NeoIPCFolderWritable -Path $outputDirPath -Renaming:(-not $isDataFileMode)
     foreach ($privateDir in $privateDirs.GetEnumerator()) {
         if ($privateDir.Value -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
             throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
@@ -805,8 +804,8 @@ if (-not $isDataFileMode -and $BackupDataset -and [string]::IsNullOrWhiteSpace($
     }
     # The command line of cmd, by which the data step starts 7-Zip on Windows, changes a password
     # with one of these, and the archive would not open with the one that was typed.
-    if ($IsWindows -and $env:NEOIPC_BACKUP_PASSWORD -match '["%]|\\$') {
-        throw 'On Windows, the password of the archive cannot contain a quotation mark (") or a percent sign (%), or end in a backslash (\).'
+    if ($IsWindows -and $env:NEOIPC_BACKUP_PASSWORD -match '["%\r\n]|\\$') {
+        throw 'On Windows, the password of the archive cannot contain a quotation mark ("), a percent sign (%), or a line break, or end in a backslash (\).'
     }
 }
 
