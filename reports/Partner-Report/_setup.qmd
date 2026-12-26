@@ -147,15 +147,15 @@ select_action <- function(metric_coarse, concordance, pairing) {
 # contribute; it is named for that where the report prints it, and otherwise
 # they stand among the reasons.
 #
-# The pairing's own reasons for `action_low_narrowed` hold little use of the
-# devices, which is no reason where the department is known to have used them
-# more than the reference: `much_used` takes the reasons without it.
+# Little use of the devices is among the reasons for `action_low_narrowed` only
+# where `little_used` says that the department is known to have used them
+# little.
 #
 # Where the department recorded no such infection, the advice says that
 # instead: the reasons speak of how the infections were prevented or detected,
 # and the table prints nothing for a department without one.
 with_low_advice <- function(pairing, state_map, metric, sR,
-                            much_used = FALSE) {
+                            little_used = FALSE) {
   if (is.null(pairing)) return(NULL)
   composed <- sR$outlier$composed
   if (is_at_zero(state_map, metric)) {
@@ -178,7 +178,7 @@ with_low_advice <- function(pairing, state_map, metric, sR,
   # they are read by their whole names.
   pairing$action_low <-
     advice(pairing[["low_reasons"]] %||% composed$low_reasons_prevention)
-  narrowed <- pairing[[if (much_used) "low_reasons_narrowed_much_use" else
+  narrowed <- pairing[[if (little_used) "low_reasons_narrowed_little_use" else
     "low_reasons_narrowed"]]
   if (!is.null(narrowed)) pairing$action_low_narrowed <- advice(narrowed)
   pairing
@@ -488,11 +488,12 @@ used_no_more <- function(usage, devices) {
   }, logical(1)))
 }
 
-# Whether the department is known to have used one of the `devices` more than
-# the reference does. A use that cannot be compared is not known to be more, so
-# this is not the opposite of `used_no_more()`.
-used_more <- function(usage, devices) {
-  any(positions(usage, devices) %in% "high")
+# Whether the department is known to have used the `devices` little: each less
+# than the reference does, and none of their `kinds` more. A use that cannot be
+# compared is not known to be little, since the table on the use prints the
+# department's figure beside the pooled one all the same.
+used_little <- function(usage, devices, kinds = character(0)) {
+  all(positions(usage, devices) %in% "low") && used_no_more(usage, kinds)
 }
 
 # An infection's row and, where the department recorded none, the rows of its
@@ -524,7 +525,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
     pairing <- with_low_advice(
       sR$outlier$pairing_bsi, state_map, "bsi", sR,
-      much_used = used_more(usage, c("cvc", "pvc")))
+      little_used = used_little(usage, c("cvc", "pvc")))
     catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
     speaking <- speaking_catheters(bsi_state, catheters)
     # One catheter takes its own name, and both together that of the pair.
@@ -550,7 +551,7 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
     pairing <- with_low_advice(
       sR$outlier$pairing_hap, state_map, "hap", sR,
-      much_used = used_more(usage, c("vs", "inv", "niv")))
+      little_used = used_little(usage, "vs", kinds = c("inv", "niv")))
     pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")

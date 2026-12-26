@@ -286,8 +286,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A
   low rate is no longer laid to "effective" care or prevention alone: beside them, every text on one
   names case mix, diagnostic practices, and chance as possible reasons, and beside a high
-  device-associated rate also few infections without a device and, unless the department used the
-  devices more than the reference, little use of them. No text says any more which antibiotics work:
+  device-associated rate also few infections without a device and, where the department used the
+  devices less than the reference, little use of them. No text says any more which antibiotics work:
   where third-generation cephalosporin resistance alone is high, it points to the susceptibility
   results of each infection. The texts name the table on infectious-agent detection only where the
   report prints it with rows.

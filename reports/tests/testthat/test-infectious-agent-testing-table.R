@@ -303,8 +303,8 @@ test_that("the comparison texts name the testing table where it prints, and only
         label = "tbl-infectious-agent-detection-rate"))
       inherits(built, "gt_tbl")
     }
-    without <- function(table, column) {
-      table[[column]] <- 0L
+    without <- function(table, column, rows = TRUE, count = 0L) {
+      table[[column]][rows] <- count
       table
     }
     reference <- " (@tbl-infectious-agent-detection-rate)"
@@ -313,6 +313,11 @@ test_that("the comparison texts name the testing table where it prints, and only
       "with positives" = list(fixture_detection_own(), TRUE),
       "all tests negative" = list(fixture_detection_own_no_positives(), TRUE),
       "no infection" = list(without(fixture_detection_own(), "total_own"), FALSE),
+      # A type without a count takes nothing from the others.
+      "one count missing" = list(without(
+        fixture_detection_own(), "total_own", 3L, NA_integer_), TRUE),
+      "every count missing" = list(without(
+        fixture_detection_own(), "total_own", count = NA_integer_), FALSE),
       "before the engine" = list(fixture_detection_old(), TRUE),
       "before the engine, no agent" = list(without(fixture_detection_old(), "n_own"), FALSE),
       "no table" = list(NULL, FALSE))
