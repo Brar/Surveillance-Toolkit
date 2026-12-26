@@ -186,7 +186,9 @@ exit 0
         It 'gets the whole word on a build that fails, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop', 'SilentlyContinue' {
             $build = & $BuildFrom $Builder "$Arguments -JsonReport" '~/reports' $_ 'fails'
             $build.Text | Should -Match $Fails
-            $build.Text | Should -Match 'Build status: failed.*Outputs:.*Build report: .*The caller goes on'
+            # A failed build writes its status as an error, and the child's two streams arrive in no fixed order.
+            $build.Text | Should -Match 'Build status: failed'
+            $build.Text | Should -Match 'Outputs:.*Build report: .*The caller goes on'
             $build.Exit | Should -Be 1
             @(Get-ChildItem -LiteralPath (Join-Path $build.Home 'reports') -Filter '*-Build.json') | Should -HaveCount 1
         }
