@@ -19,10 +19,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
   descriptions do not reach a screen reader there. Where a figure prints, its
-  description states the patient
-  count of the dataset it draws, that dataset's quartiles and mean as its own
-  axis labels show them, and, wherever its density curve draws, the span that
-  curve covers. A joined reference is described by its own sentences beside
+  description names the quartiles and mean of each dataset it draws as the
+  figure's own axis labels show them: a gestational age as whole weeks and
+  days, a birth weight as whole grams. Where a reference is joined, the
+  description names its patient count besides, since no caption gives that
+  one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
   no word, so the withheld figure and the one without a reference read alike.
   A figure too small to draw stands a note in its place, and that note states

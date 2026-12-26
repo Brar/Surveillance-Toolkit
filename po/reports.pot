@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 00:37+0100\n"
+"POT-Creation-Date: 2026-12-26 12:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -805,40 +805,16 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patients of this department."
-msgstr ""
-
-#. type: Hash Value: fig-alt data count-department_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patient of this department."
-msgstr ""
-
 #. type: Hash Value: fig-alt data count-reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patients of the reference data."
+msgid "The figure shows {count} patients in the reference data."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-reference_one
+#. type: Hash Value: fig-alt data grams
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patient of the reference data."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of this department spans {from} to {to}."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-reference
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of the reference data spans {from} to {to}."
+msgid "{grams} grams"
 msgstr ""
 
 #. type: Hash Value: fig-alt data values-department
@@ -851,6 +827,24 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} days"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days_day_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} day"
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
@@ -1037,6 +1031,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "(N = {count} patients)"
+msgstr ""
+
+#. type: Hash Value: fig_sample_size_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "(N = {count} patient)"
 msgstr ""
 
 #. type: Hash Value: fig_ten_records_needed

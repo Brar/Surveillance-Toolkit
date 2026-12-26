@@ -130,21 +130,29 @@ run_figure_case <- function(report, file, label, data_name, data_value,
 install_case_mix_figure_definitions <- function() {
   for (name in c("figure_record_count", "case_mix_figure_marks",
                  "case_mix_figure_panels", "case_mix_figure_description",
-                 "label_bw", "week_labels")) {
+                 "label_bw", "week_labels", "gestational_age_words",
+                 "birth_weight_words")) {
     setup_definition("Partner-Report", name)
   }
 }
 
-# One value of a case-mix figure as its own axis label states it: the
-# screen-reader description's value sentences stand under these labels, so a
-# test that pins the description formats its literals the same way. sR is
-# read when the test calls these, after install_render_setup has put it.
-gram_label <- function(grams) {
-  sprintf("%i%s%s", grams, sR$unit_separator, sR$gramm_abbreviation)
+# One value of a case-mix figure as its screen-reader description states it:
+# a gestational age as whole weeks and days, a birth weight as spelled-out
+# grams. These build the description's value strings from the catalogue's
+# value keys; the description rounds a gestational age to whole days before
+# the weeks' split, as its formatter does, so a fractional value goes in
+# already rounded.
+alt_gestational_age_words <- function(days) {
+  days <- round(days)
+  rest <- days %% 7L
+  interp_alt(
+    if (rest == 1L) "weeks-days_day_one" else if (rest == 0L) "weeks"
+    else "weeks-days",
+    weeks = format_integer(days %/% 7L), days = format_integer(rest))
 }
 
-week_label <- function(weeks) {
-  sprintf("%i%s%s", weeks, sR$unit_separator, sR$week_abbreviation)
+alt_birth_weight_words <- function(grams) {
+  interp_alt("grams", grams = format_integer(round(grams)))
 }
 
 # One value sentence of a case-mix description, by its catalogue key.

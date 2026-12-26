@@ -46,6 +46,34 @@ labels_wk <- function(x) {
     sR$week_abbreviation,
     sep = sR$unit_separator)
 }
+
+# One value of a case-mix figure as the screen-reader description states it,
+# in this report's own copy of the Partner Report's pair: a gestational age
+# read to whole days first, then divided into whole weeks and the days left,
+# since stored marks and means are seldom whole days; a birth weight spelled
+# out where the axis abbreviates. The Partner Report's comment gives the
+# reasoning.
+gestational_age_words <- function(x) {
+  days <- round(x)
+  rest <- days %% 7
+  weeks <- format_integer(days %/% 7)
+  # Each branch passes its own template's placeholders alone, as the Partner
+  # Report's copy gives.
+  if (rest == 0) {
+    interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
+  } else if (rest == 1) {
+    interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
+                            weeks = weeks, days = format_integer(rest))
+  } else {
+    interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
+                            weeks = weeks, days = format_integer(rest))
+  }
+}
+
+birth_weight_words <- function(x) {
+  interpolate_translation(sR$`fig-alt`$data$grams,
+                          grams = format_integer(x))
+}
 breaks_wk <- function(x) {
   # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5 days),
   # so the breaks are shifted by the 3.5 days off the week's first day:
@@ -937,16 +965,15 @@ figure_record_count <- function(figure) {
 }
 
 # The screen-reader description of a case-mix figure: the construction
-# sentence naming what draws, then the drawn dataset's patient count,
-# quartiles, mean, and curve span. What this report draws is the reference
-# data, which is what those sentences name. Below the ten records its figure
-# needs, a note stands in its place, and a note states no values. The numbers
-# are the figure's own stored numbers read under its axis labels: gestational
-# ages in completed weeks, birth weights rounded to whole grams first, since
-# the ends of a trimmed density and a mean are seldom whole while the axis
-# only ever shows its whole breaks. The count of a drawn figure is never one,
-# so this report never reads the count sentences' `_one` siblings.
-case_mix_figure_description <- function(figure, label, x_column, figure_key,
+# sentence naming what draws, then the drawn dataset's quartiles and mean.
+# What this report draws is the reference data, which is what that sentence
+# names; the patient count belongs to the caption and stands in no sentence,
+# and a drawn curve spans none either: the stored ends of a trimmed density
+# read narrower than the figure's own claim. Below the ten records its
+# figure needs, a note stands in its place, and a note states no values. The
+# numbers are the figure's own stored numbers read under its value
+# formatters, each rounded whole first.
+case_mix_figure_description <- function(figure, label, figure_key,
                                         round_values) {
   n_records <- figure_record_count(figure)
   draw_marks <- n_records >= 10L
@@ -965,21 +992,11 @@ case_mix_figure_description <- function(figure, label, x_column, figure_key,
     sentences,
     list(
       interpolate_translation(
-        data[["count-reference"]], count = format_integer(n_records)),
-      interpolate_translation(
         data[["values-reference"]],
         q1 = value(row$q1),
         q2 = value(row$q2),
         q3 = value(row$q3),
         mean = value(row$mean))))
-  if (draw_curve) {
-    sentences <- c(
-      sentences,
-      list(interpolate_translation(
-        data[["curve-reference"]],
-        from = value(min(figure$density[[x_column]])),
-        to = value(max(figure$density[[x_column]])))))
-  }
   chunk_option_text(paste(sentences, collapse = " "))
 }
 
