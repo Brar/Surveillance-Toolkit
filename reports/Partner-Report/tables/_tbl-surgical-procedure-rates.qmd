@@ -231,6 +231,7 @@ if (surgery_table_state$printed) {
     gt(rowname_col = "pro_cat") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = if (has_reference) 8 else 10,

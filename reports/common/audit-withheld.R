@@ -804,7 +804,8 @@ audit_usage_figure <- c("pooled", "ci_lower", "ci_upper", "no_interval",
 # figure that differs without them belongs to another calculation. The figure
 # at 1 decimal divides the row's days by the patient-days of the whole table,
 # the twin's by those of the stays with a day count, so that it can lie below
-# the twin's by more than the rounding.
+# the twin's by more than the rounding. A row without a day is none of these:
+# its 0 is the same in full.
 audit_rounded_usage_rows <- function(published, twin) {
   printed <- published[[audit_usage_table]]
   truth <- twin[[audit_usage_table]]
@@ -822,8 +823,9 @@ audit_rounded_usage_rows <- function(published, twin) {
   }
   vapply(seq_len(nrow(printed)), function(i) {
     factor <- as.character(printed$factor[[i]])
-    isTRUE(printed$pooled[[i]] ==
-             round(truth$n[[i]] / patient_days * 100, 1)) &&
+    isTRUE(truth$n[[i]] > 0) &&
+      isTRUE(printed$pooled[[i]] ==
+               round(truth$n[[i]] / patient_days * 100, 1)) &&
       contributors_withheld(published, factor) &&
       !contributors_withheld(twin, factor)
   }, logical(1))

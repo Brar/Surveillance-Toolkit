@@ -370,8 +370,10 @@ if (!is.null(tbl_data) &&
   }
 
   # The infection-type columns take fixed widths, the stub gives up the
-  # space; a share with its interval needs the wider inline pattern.
-  ia_type_w <- if (length(ia_types) > 0) 8 else 0
+  # space. On the landscape page, each holds an interval of the Total as wide
+  # as one or two infants give, such as "(100.0–5,375.8)", with the marks of
+  # two notes behind it.
+  ia_type_w <- if (length(ia_types) == 0) 0 else if (ia_landscape) 11 else 8
   ia_stub_w <- max(cw$stub - length(ia_types) * ia_type_w, 22)
 
   # The widths of the other columns together with the type columns stand
@@ -518,15 +520,15 @@ if (!is.null(tbl_data) &&
     # stored without one carries the no-interval note alone.
     ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
       !ia_no_interval
+    # A group or agent row prints a share over microbiologically confirmed
+    # infections, so its footnote takes the share form.
+    sparse_note <- interpolate_translation(
+      if (include_rate_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
+      threshold = sparse_threshold)
     if (any(ia_sparse_share, na.rm = TRUE) ||
         any(ia_sparse_total, na.rm = TRUE)) {
-      # A group or agent row prints a share over microbiologically confirmed
-      # infections, so its footnote takes the share form.
-      sparse_note <- interpolate_translation(
-        if (include_rate_ci) sR$sparse_data_share_footnote
-        else sR$sparse_data_share_footnote_no_ci,
-        units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
-        threshold = sparse_threshold)
       if (any(ia_sparse_share & !ia_no_interval, na.rm = TRUE))
         tbl <- tbl |>
           gt::tab_footnote(
@@ -565,6 +567,24 @@ if (!is.null(tbl_data) &&
             columns = sR$table_headers$rate,
             rows = ia_few_infants),
           placement = "right")
+
+    # Each infection type's figure has flags of its own, since it rests on the
+    # infections of its type alone, and takes its notes by the same rule. The
+    # count behind it does not print, so all of them stand at the figure.
+    for (ia_type in names(ia_types)) {
+      type_figure <- !is.na(tbl_data[[paste0("pooled_", ia_type, "_own")]])
+      for (total in c(FALSE, TRUE)) {
+        tbl <- tbl |>
+          partner_own_notes(
+            tbl_data, sR, sparse_threshold,
+            include_rate_ci = include_rate_ci,
+            figure = type_figure & (tbl_data$level == 0) == total,
+            count_column = ia_types[[ia_type]],
+            value_column = ia_types[[ia_type]],
+            suffix = paste0("_", ia_type, "_own"),
+            sparse_text_flag = if (!total) sparse_note)
+      }
+    }
 
     # The Total's infectious agents that no row counts, from the engine's
     # `n_total_only_own` on the Total row.

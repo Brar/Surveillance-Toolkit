@@ -12,21 +12,26 @@ if (!requireNamespace("gt", quietly = TRUE)) {
                class = "neoipc_test_package_missing")
 }
 
-# The value the flagged figures take, which finds their rows again wherever
-# the table prints them.
-flagged_value <- 77.7
+# The values the flagged figures take, which find their rows again wherever the
+# table prints them, and tell the shares from the other figures there.
+flagged_share <- 77.7
+flagged_other <- 88.8
 
 # Every second standing figure flagged with `flag`, with limits of its own.
 # The rows alternate within the shares and within the other figures, so that a
 # table of both flags some of each.
 with_flag <- function(flag, spec) {
   function(table, standing, name) {
-    is_share <- pooled_share_rows(table, spec)[standing]
-    flagged <- c(standing[is_share][c(TRUE, FALSE)],
-                 standing[!is_share][c(TRUE, FALSE)])
+    is_share <- pooled_share_rows(table, spec)
+    flagged <- c(standing[is_share[standing]][c(TRUE, FALSE)],
+                 standing[!is_share[standing]][c(TRUE, FALSE)])
     flagged <- flagged[!is.na(flagged)]
+    # The table is the engine's own, so a flag that it renames is missed here
+    # and not only in a report, which reads a missing flag as one not set.
+    expect_true(name(flag) %in% names(table), info = name(flag))
     table[[name(flag)]] <- seq_len(nrow(table)) %in% flagged
-    table[[name("pooled")]][flagged] <- flagged_value
+    table[[name("pooled")]][flagged] <-
+      ifelse(is_share[flagged], flagged_share, flagged_other)
     if (length(spec$interval) == 0L) {
       # A mean, which the engine stores without an interval and says so.
       table[[name("no_interval")]][standing] <- TRUE
@@ -45,12 +50,14 @@ uncertainty_notes <- function(tbl, pattern) {
   notes <- notes[notes$colname != header_en$followed_up, ]
   notes <- notes[grepl(pattern, as.character(notes$footnotes)), ]
   data.frame(row = as.integer(notes$rownum),
+             column = as.character(notes$colname),
              text = as.character(notes$footnotes))
 }
 
-flagged_rows <- function(tbl, figure) {
+flagged_rows <- function(tbl, figure,
+                         values = c(flagged_share, flagged_other)) {
   cells <- gt::extract_cells(tbl, columns = figure$column, output = "html")
-  which(startsWith(cells, format(flagged_value)))
+  which(Reduce(`|`, lapply(format(values), \(value) startsWith(cells, value))))
 }
 
 # The two settings that print one kind of interval alone, so that a table which
@@ -64,11 +71,20 @@ for (figure in printed_pooled_figures()) {
       expect_gt(length(rows), 0L)
       notes <- uncertainty_notes(tbl, "fewer than 16 independent")
       expect_identical(sort(notes$row), rows)
-      shares <- !isFALSE(figure$spec$share)
-      others <- !isTRUE(figure$spec$share)
+      # Which note a row has follows what that row's figure is.
       in_denominator <- grepl("in the denominator", notes$text, fixed = TRUE)
-      expect_identical(any(in_denominator), shares)
-      expect_identical(any(!in_denominator), others)
+      expect_identical(sort(notes$row[in_denominator]),
+                       flagged_rows(tbl, figure, flagged_share))
+      expect_identical(sort(notes$row[!in_denominator]),
+                       flagged_rows(tbl, figure, flagged_other))
+      # A note beside another figure of the table would speak of that one.
+      for (kind in split(notes$column, in_denominator)) {
+        expect_length(unique(kind), 1L)
+      }
+      if (figure$column %in% unlist(lapply(type_share_figures(),
+                                           \(spec) spec$columns))) {
+        expect_identical(unique(notes$column), figure$column)
+      }
       # The note points at an interval only where one prints.
       long <- figure$interval && ci == "pooled"
       expect_identical(

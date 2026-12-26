@@ -13,6 +13,14 @@ params:
   # @type character
   referenceDataFile: NULL
 
+  # Path to the overall JSON reference dataset, where referenceDataFile is
+  # that of a birth-weight class or gestational-age range: figures that few of
+  # the unit's infants carry take the network's design effects from it, which
+  # such a dataset does not hold. The report compares with referenceDataFile
+  # alone. Not used with partnerDataFile, whose figures are calculated.
+  # @type character
+  overallReferenceDataFile: NULL
+
   # Department codes (NeoIPC site codes) to include in this report.
   # Multiple codes are aggregated into one combined render; the
   # subtitle lists them, comma-separated.

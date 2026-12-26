@@ -110,11 +110,12 @@ abx_rate_scale <- function(table_data) {
 # `own` and `reference` say whose columns the table prints, `intervals` which of
 # its figures (`own`, `pooled`, `quartile`) print a confidence interval. In
 # per cent of a portrait page's text, a column holds its head with a mark, or
-# its interval on a line of its own, with days of therapy below 1,000. The names
-# of the substances take the rest up to 26. Where fewer than 18 are left for
-# them, the table takes a landscape page, whose text is half as wide again,
-# through the chunk option that `ia_landscape_wrap()` in infectious-agent-rows.R
-# reads.
+# its interval on a line of its own, with days of therapy below 1,000 and the
+# marks that can stand behind it: two behind a pooled figure's, one behind the
+# others. The names of the substances take the rest up to 26. Where fewer than
+# 18 are left for them, the table takes a landscape page, whose text is half as
+# wide again, through the chunk option that `ia_landscape_wrap()` in
+# infectious-agent-rows.R reads.
 abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
   if (!knitr::is_latex_output() || !prints || !abx_new_shape(table_data)) {
     return(NULL)
@@ -124,8 +125,8 @@ abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
     c(count = count, ifelse(intervals[figures], with_interval, bare))
   }
   aware <- 7
-  rate <- set(5, c(6.3, 7.2, 4.7), c(11.8, 11.6, 11.6))
-  share <- set(4.5, c(6, 6.6, 4.5), c(9.5, 9.2, 9.2))
+  rate <- set(5, c(6.3, 7.2, 4.7), c(12.4, 13.6, 11.6))
+  share <- set(4.5, c(6, 6.6, 4.5), c(11.5, 11.5, 10.4))
   columns <- aware + sum((rate + share) * c(1, own, reference, 3 * reference))
   landscape <- 100 - columns < 18
   page <- if (landscape) 150 else 100

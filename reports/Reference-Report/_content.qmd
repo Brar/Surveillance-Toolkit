@@ -187,17 +187,11 @@ include_localised("_nosocomial_infections.Rmd")
 # Each pointer to a table is its own sentence, written only when the report
 # includes that table and prints figures in it.
 table_pointers <- c(
-  if (params$includeIncidenceDensityTable &&
-      !withheld_table_whole(
-        reference_data, "incidence_density_rate_table",
-        list(inf = reference_data$incidence_density_rate_table$inf)))
+  if (incidence_table_prints)
     interpolate_translation(
       sR$incidence_densities_reference,
       reference = "@tbl-incidence-density-rates"),
-  if (params$includeDeviceAssociatedIncidenceDensityTable &&
-      !withheld_table_whole(
-        reference_data, "dev_ass_incidence_density_rate_table",
-        list(dev = reference_data$dev_ass_incidence_density_rate_table$dev)))
+  if (device_table_prints)
     interpolate_translation(
       sR$device_associated_infections_reference,
       reference = "@tbl-device-associated-incidence-density-rates"))
@@ -369,7 +363,7 @@ if (show_section_risk)
 #| output: asis
 # The text is about the table that it points to, and the section also stands
 # for the tables of antibiotic use and of surgery.
-.show(params$includeIntroductionTexts && params$includeRiskDensityRateTable)
+.show(params$includeIntroductionTexts && risk_table_prints)
 ```
 
 ```{r}

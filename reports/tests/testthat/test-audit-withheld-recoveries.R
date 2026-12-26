@@ -807,6 +807,30 @@ test_that("a published dataset that still holds a withheld figure is refused", {
                class = "audit_withheld_figure_standing")
 })
 
+test_that("a published dataset in which a row stands that its index records as taken out is refused", {
+  edition <- audit_fx_control_pair()
+  removed <- function(keys) {
+    edition$published$withheld <- withheld_mark_cells(
+      edition$published$withheld, "incidence_density_rate_table",
+      part = "row_removed", keys = keys)
+    edition$index <- edition$published$withheld
+    list(overall = edition)
+  }
+  # The row is the twin's own, so the comparison with it finds nothing.
+  error <- expect_error(audit_fx_run_engine(removed(c(inf = "hap"))),
+                        class = "audit_withheld_figure_standing")
+  expect_match(conditionMessage(error), "overall", fixed = TRUE)
+  expect_match(conditionMessage(error),
+               "incidence_density_rate_table$row_removed[inf=hap] holds n = ",
+               fixed = TRUE)
+  # Neither the record of a row that is gone nor one that names no row says
+  # that a figure stands.
+  expect_no_error(audit_fx_run_engine(removed(c(inf = "gone"))),
+                  class = "audit_withheld_figure_standing")
+  expect_no_error(audit_fx_run_engine(removed(NULL)),
+                  class = "audit_withheld_figure_standing")
+})
+
 test_that("a usage figure published at 1 decimal is reported, and its edition audited", {
   # The engine rounds the figure of a row that few departments left blank, and
   # withholds the row's contributors with it. It then divides the row's days by
@@ -842,6 +866,24 @@ test_that("a usage figure published at 1 decimal is reported, and its edition au
     expect_match(audit_twin_mismatches(published, edition$twin),
                  "usage_density_rate_table$pooled", fixed = TRUE, all = FALSE)
   }
+})
+
+test_that("a usage figure of 0 is none that was published at 1 decimal", {
+  # The engine withholds the contributors of a row without a single day as of
+  # any other, and leaves its 0 as it is.
+  edition <- audit_fx_control_pair()
+  row <- which(edition$twin$usage_density_rate_table$factor == "cvc")
+  for (side in c("twin", "published")) {
+    for (column in c("n", "pooled", "ci_lower")) {
+      edition[[side]]$usage_density_rate_table[[column]][row] <- 0
+    }
+  }
+  edition$published <- neoipcr::withhold_cells(
+    edition$published, "table_contributors",
+    keys = c(table = "usage_density_rate_table", row = "cvc"))
+  edition$index <- edition$published$withheld
+  findings <- audit_fx_run_engine(list(overall = edition))
+  expect_false("rounded" %in% findings$status)
 })
 
 test_that("a twin that withholds what its published dataset prints is refused", {
@@ -3026,6 +3068,34 @@ test_that("the entry counts the figures it could not check and those no identity
                              "an identity, and %d not."),
                        nrow(findings), nrow(findings)),
                fixed = TRUE)
+  # An identity weighs the figure that it gives a value for. One whose own
+  # figures are withheld gives none, and so weighs nothing, although the
+  # figure is reported as not given back.
+  cell <- function(table, keys) {
+    sprintf(paste0("list(edition = 'overall', table = '%s', part = '%s', ",
+                   "keys = c(%s))"), table,
+            if (table == "ssi_rate_table") "n_ssi" else "n", keys)
+  }
+  printed <- cell("incidence_density_rate_table", "inf = 'hap'")
+  withheld <- cell("ssi_rate_table", paste("row_kind = 'overall', level = NA,",
+                                           "parent_group = NA"))
+  for (total in list(list(text = printed, weighed = 1L),
+                     list(text = withheld, weighed = 0L))) {
+    identities <- withr::local_tempfile(fileext = ".R")
+    audit_fx_write_lines_lf(c(
+      "audit_identities <- list(list(name = 'invented',",
+      paste0("target = ",
+             cell("incidence_density_rate_table", "inf = 'nec'"), ","),
+      paste0("total = ", total$text, ", components = list(", printed, ")))")),
+      identities)
+    run <- audit_run_entry(c(
+      "--edition", shQuote(paste0("overall=", paths[1], ",", paths[2])),
+      "--identities", shQuote(identities)))
+    text <- paste(run$output, collapse = "\n")
+    expect_match(text, "not-given-back 1[^0-9]", info = total$text)
+    expect_match(text, sprintf("It weighed %d of the ", total$weighed),
+                 fixed = TRUE, info = total$text)
+  }
 })
 
 test_that("one unusable edition reports itself by name and file while the others are audited", {

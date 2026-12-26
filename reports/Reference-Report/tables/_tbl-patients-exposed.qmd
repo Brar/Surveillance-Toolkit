@@ -118,6 +118,7 @@ if (is.null(pe_data)) {
     gt(rowname_col = "factor") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = if (ci_config == "none") 10 else 9,
@@ -384,7 +385,7 @@ if (is.null(pe_data)) {
               sR$q1_zero_note,
               zeros = format(tbl_data[[zero_col]][i]),
               departments = format(tbl_data[[entering_col]][i])),
-            locations = cells_body(columns = spec[["cell"]], rows = i),
+            locations = cells_body(columns = spec[["cell"]], rows = !!i),
             placement = "right")
       }
     }

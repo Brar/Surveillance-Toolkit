@@ -630,10 +630,11 @@ if (!is.null(tbl_data) &&
   ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
                                   units = sR$contributors$unitsTestedInfectionsWithAgent,
                                   scope = "row",
-                                  row_labels = as.character(tbl$`_data`$group))
+                                  row_labels = as.character(tbl$`_data`$group),
+                                  row_groups = ia_category_labels(tbl_data$abr, sR))
   if (has_reference && length(ia_contrib))
     tbl <- tbl |>
-      gt::tab_source_note(source_note = ia_contrib)
+      gt::tab_source_note(source_note = gt::md(ia_contrib))
 
   # The engine's workings stand beside the figures and are never printed, the
   # tested share's under their own prefix.

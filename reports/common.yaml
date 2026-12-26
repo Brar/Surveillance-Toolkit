@@ -396,98 +396,6 @@ contributors:
     share, {quartile_departments} departments, those with
     {inclusion_rule}.
   # Translators:
-  # The one statement beneath a pooled table, its counts half, where the table
-  # has no quartiles: one clause per row giving that row its own counts, in the
-  # order the table prints its rows. `{rows}` is that list, its clauses joined
-  # by a semicolon (see `separatorClauses`), each clause from `clauseRow` or
-  # `clauseRowDepartments`. Where the table has quartiles, this list carries the
-  # Quartiles half too, in `perRowQuartiles`. A dataset that carries the
-  # whole-table entry but no per-row entries prints no such statement.
-  perRow: >-
-    Pooled, per row:
-    {rows}.
-  # Translators:
-  # The one statement beneath a pooled table whose rows have quartiles: the
-  # per-row counts and, in the same statement, the per-row quartiles. `{rows}`
-  # is the counts list as in `perRow`; `{quartile_rows}` is each row's
-  # Quartiles clause from `clauseRowQuartiles`, joined by the same semicolon.
-  # English reads "Pooled, per row: Sepsis/BSI, 9 departments, 247 patients;
-  # …. Quartiles, per row: Sepsis/BSI, 3 departments, those with at least 100
-  # device-days; ….". Keep both halves in this one string. The fold before
-  # `{quartile_rows}` is only for po4a: keep the text one statement.
-  perRowQuartiles: >-
-    Pooled, per row:
-    {rows}. Quartiles, per row:
-    {quartile_rows}.
-  # Translators:
-  # The one statement beneath a pooled table whose rows are counted per row but
-  # whose quartiles pool two measures: the per-row counts and, in the same
-  # statement, the two measures' Quartiles clauses. `{rows}` is the counts list
-  # as in `perRow`; `{clauses}` is the measures' Quartiles clauses, the same the
-  # whole-table statement of such a table gives (from `clauseShared`/
-  # `clausePerRow` and `measureShared`/`measurePerRow`), joined by the same
-  # semicolon. The counts half is measure-agnostic: the stored entry gives each
-  # row its departments and patients once, while the two measures each carry
-  # their own entering departments in the Quartiles half. English reads "Pooled,
-  # per row: Amoxicillin, 9 departments, 247 patients; …. Quartiles: 3
-  # departments, those with at least 50 patient-days; for the patients receiving
-  # a substance, 2 departments, those with at least 5 patients given an
-  # antibiotic.". Keep both halves in this one string. The fold before
-  # `{clauses}` is only for po4a: keep the text one statement.
-  perRowMeasures: >-
-    Pooled, per row:
-    {rows}. Quartiles:
-    {clauses}.
-  # Translators:
-  # One row's clause in `perRow`: `{row}` is the row's label as the table
-  # prints it, `{departments}` and `{patients}` whole numbers. The label
-  # carries no number; do not change it. The clause holds commas of its
-  # own, which is why the list separates its clauses with semicolons. The
-  # fold before `{row}` is only for po4a: keep the text one clause.
-  clauseRow: >-
-    {row},
-    {departments} departments, {patients} patients
-  # Translators:
-  # One row's clause in `perRow` where a report withholds that row's patients:
-  # the departments only, no patient count.
-  clauseRowDepartments: >-
-    {row},
-    {departments} departments
-  # Translators:
-  # The singular forms of the two clauses above: English takes the singular
-  # of a noun standing right after a number when that number is one. R reads
-  # each row's counts and picks the key whose names mark the counts that are
-  # one, in the order the counts stand in the clause.
-  clauseRow_departments_one: >-
-    {row},
-    {departments} department, {patients} patients
-  clauseRow_patients_one: >-
-    {row},
-    {departments} departments, {patients} patient
-  clauseRow_departments_one_patients_one: >-
-    {row},
-    {departments} department, {patients} patient
-  clauseRowDepartments_departments_one: >-
-    {row},
-    {departments} department
-  # Translators:
-  # One row's Quartiles clause in `perRowQuartiles`: `{row}` is the row's label
-  # as the table prints it, `{quartile_departments}` the departments entering at
-  # least the row's inclusion rule, and `{inclusion_rule}` that rule in words
-  # (`inclusionDays` or `inclusionCount`). The clause holds commas of its own,
-  # which is why the list separates its clauses with semicolons. The fold before
-  # `{row}` is only for po4a: keep the text one clause.
-  clauseRowQuartiles: >-
-    {row},
-    {quartile_departments} departments, those with {inclusion_rule}
-  # Translators:
-  # The singular of the clause above: English drops the demonstrative "those"
-  # when the departments count is one, as in "1 department with at least 50
-  # patient-days."
-  clauseRowQuartiles_quartile_departments_one: >-
-    {row},
-    {quartile_departments} department with {inclusion_rule}
-  # Translators:
   # The singular forms of the statements: English takes the singular of a
   # noun standing right after a number when that number is one, and the
   # Quartiles half of one entering department reads "1 department with at
@@ -780,9 +688,10 @@ contributors:
   # "CVC 12, PVC 15".
   separatorList: ", "
   # Translators:
-  # The separator between the clauses of a table pooling two measures. In
-  # Greek the semicolon reads as a question mark; Greek takes the middle
-  # dot (·) here.
+  # The separator between the clauses of a table pooling two measures, and
+  # between the resistance categories where the per-row list names its rows
+  # under each. In Greek the semicolon reads as a question mark; Greek takes
+  # the middle dot (·) here.
   separatorClauses: "; "
 mrsa_label: "Methicillin-resistant Staphylococcus aureus (MRSA)"
 no_data: No data.
@@ -990,6 +899,15 @@ tbl-abr-infection-rate:
   # of its sparse-data footnote; the engine denominates on patient-days and
   # keeps the rate form.
   sparse_units: "infections in which an infectious agent was detected"
+  # Translators: this sentence follows, on a line of its own, the one that says
+  # how many departments and patients contribute to the table. A department that
+  # found none of these infectious agents counts in the row, at 0, so the
+  # sentence has to say both: that the department found some, and that it
+  # tested none.
+  untested_departments_note: >-
+    A row leaves out the departments that found infectious agents of the row to
+    which its resistance category applies, but tested none of them for this
+    resistance.
   rate_footnote_engine: >-
     {column}: The infections per 1000 patient-days with at least one
     infectious agent recorded resistant in this category.

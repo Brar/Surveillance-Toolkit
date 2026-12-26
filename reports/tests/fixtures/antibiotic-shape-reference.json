@@ -37,7 +37,7 @@
               "value": ["UTC"]
             }
           },
-          "value": [1798179964.50148606]
+          "value": [1798245504.23971391]
         },
         {
           "type": "character",
@@ -4601,7 +4601,7 @@
         "names": {
           "type": "character",
           "attributes": {},
-          "value": ["event_type_key", "n", "pooled", "ci_lower", "ci_upper", "no_interval", "few_departments", "sparse_data", "df_low", "few_patients", "n_contributing_patients", "q1", "q2", "q3", "q1_ci_lower", "q1_ci_upper", "q2_ci_lower", "q2_ci_upper", "q3_ci_lower", "q3_ci_upper", "q1_ci_lower_open", "q1_ci_upper_open", "q2_ci_lower_open", "q2_ci_upper_open", "q3_ci_lower_open", "q3_ci_upper_open", "q1_zero_note", "zero_departments", "entering_departments", "quartile_departments", "design_effect", "followup_n", "total_n", "followup_pooled", "followup_q1", "followup_q2", "followup_q3"]
+          "value": ["event_type_key", "n", "pooled", "ci_lower", "ci_upper", "no_interval", "few_departments", "sparse_data", "df_low", "few_patients", "n_contributing_patients", "q1", "q2", "q3", "q1_ci_lower", "q1_ci_upper", "q2_ci_lower", "q2_ci_upper", "q3_ci_lower", "q3_ci_upper", "q1_ci_lower_open", "q1_ci_upper_open", "q2_ci_lower_open", "q2_ci_upper_open", "q3_ci_lower_open", "q3_ci_upper_open", "q1_zero_note", "zero_departments", "entering_departments", "quartile_departments", "followup_n", "total_n", "followup_pooled", "followup_q1", "followup_q2", "followup_q3", "design_effect"]
         },
         "row.names": {
           "type": "integer",
@@ -4777,19 +4777,19 @@
           "value": [0, 0, 0]
         },
         {
+          "type": "integer",
+          "attributes": {},
+          "value": [0, 0, 0]
+        },
+        {
+          "type": "integer",
+          "attributes": {},
+          "value": [0, 0, 0]
+        },
+        {
           "type": "double",
           "attributes": {},
           "value": ["NA", "NA", "NA"]
-        },
-        {
-          "type": "integer",
-          "attributes": {},
-          "value": [0, 0, 0]
-        },
-        {
-          "type": "integer",
-          "attributes": {},
-          "value": [0, 0, 0]
         },
         {
           "type": "double",

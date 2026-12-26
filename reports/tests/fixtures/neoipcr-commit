@@ -4,7 +4,10 @@
 # So all fixtures that follow the present engine stand at this one commit, and
 # moving it moves CI's install and every regeneration together. The families
 # that stand for a dataset stored by an earlier release stay at that release's
-# tag, which their generators name.
+# tag, which their generators name. The tables written out in
+# testthat/helper-patients-exposed-fixtures.R and helper-ssi-rate-fixtures.R
+# have no generator: they stand at the earlier commits that these files name,
+# and do not follow the engine.
 #
 # To move it, name the new commit below, regenerate the fixtures by their
 # generators, and in the same commit look at what restates the engine:
@@ -15,4 +18,4 @@
 #      cites and that this commit no longer has.
 #   3. test-audit-engine-pins.R and test-withheld-engine-oracle.R compare the
 #      installed package's version with a literal.
-04203e0e902f4d8fa218c3e5bcd2e206abfff387
+d0459c7d98bf4c466f5b9b51defceccc5d84ea76

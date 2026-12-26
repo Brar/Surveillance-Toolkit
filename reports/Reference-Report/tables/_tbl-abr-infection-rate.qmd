@@ -409,13 +409,18 @@ if (any(ia_residual, na.rm = TRUE)) {
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot. The table's quartiles stand on its patient-days, its
 # rates' denominator; the rendered rows stand in the stored order, so the
-# built table's labels name the rows when their counts differ.
+# built table's labels name the rows when their counts differ. The statement's
+# numbers are the table's, and a row can rest on fewer departments, as the
+# sentence after it says.
 ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "days",
                                 units = sR$contributors$unitsPatientDays,
-                                row_labels = as.character(gt_tbl$`_data`$group))
+                                row_labels = as.character(gt_tbl$`_data`$group),
+                                row_groups = ia_category_labels(tbl_data$abr, sR))
 if (length(ia_contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = ia_contrib)
+    gt::tab_source_note(source_note = gt::md(ia_contrib)) |>
+    gt::tab_source_note(
+      source_note = sR$`tbl-abr-infection-rate`$untested_departments_note)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -430,5 +435,10 @@ gt_tbl <- gt_tbl |>
 gt_tbl <- hide_engine_columns(gt_tbl) |>
   open_limit_note(sR)
 
-table_unless_withheld(gt_tbl, reference_data, ia_slot, sR)
+row_keys <- withheld_key_values(tbl_data, ia_slot)
+gt_tbl |>
+  withheld_notes(
+    reference_data, ia_slot, row_keys, withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(reference_data, ia_slot, sR, row_keys)
 ```

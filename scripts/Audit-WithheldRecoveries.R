@@ -244,7 +244,10 @@ if (nrow(findings) == 0L) {
     }
   }
   withheld <- !findings$status %in% c("rounded", "unusable-edition")
-  weighed <- withheld & findings$status %in% c("recovered", "not-given-back")
+  # An identity weighs a figure only where the figures it calculates with are
+  # printed, and then leaves the value it gives.
+  weighed <- withheld & findings$status != "not-checked" &
+    !is.na(findings$candidate)
   cat(sprintf(
     paste0("\nThis audit checks the arithmetic it was given and is no proof ",
            "that nothing can be\nworked out. It weighed %d of the %d withheld ",

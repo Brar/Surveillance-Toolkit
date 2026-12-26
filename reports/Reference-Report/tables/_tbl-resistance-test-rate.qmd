@@ -322,5 +322,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = gt::md(contrib))
 
-table_unless_withheld(gt_tbl, reference_data, "resistance_test_rate_table", sR)
+row_keys <- withheld_key_values(tbl_data, "resistance_test_rate_table")
+gt_tbl |>
+  withheld_notes(
+    reference_data, "resistance_test_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "resistance_test_rate_table", sR, row_keys)
 ```

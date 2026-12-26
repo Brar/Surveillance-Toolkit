@@ -19,11 +19,9 @@
 # A column the dataset does not carry is no flag at all — the older shape
 # keeps the flag off, and its rows come to no note here
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
-# A rename of an
-# engine column would read as this older shape and silently drop a footnote;
-# the patients-exposed test fixtures are captured from the engine's own
-# builders, so a rename turns red at their capture before any render trusts
-# it; the other test fixtures name the engine columns as literals.
+# A rename of an engine column would read as this older shape and silently
+# drop a footnote, so test-pooled-figure-flags.R asks the tables that the
+# engine itself calculated for each flag by its name.
 stored_flag <- function(data, column) {
   if (!column %in% names(data)) {
     return(rep(FALSE, nrow(data)))
@@ -87,35 +85,107 @@ sparse_threshold_from <- function(dataset) {
 # benchmarked against a reference stored at another; where no reference
 # stands, the calculation's own default stands.
 #
-# The reference itself goes to the calculation as well: a figure of a
-# department that too few of its infants carry to show how much their events
-# cluster takes the design effect that the reference stores over all its
-# patients, while a figure on 8 degrees of freedom or more keeps its own
-# (API-DESIGN.md §13.1.4, item 4). Two references hold no such effects, and
-# the engine refuses each under its own class, so that the department's
-# figures then keep the effect of its own data:
-#   1. The reference of a birth-weight class or a gestational-age range
-#      (`neoipcr_ref_not_whole_range`).
+# A reference goes to the calculation as well: a figure of a department that
+# too few of its infants carry to show how much their events cluster takes the
+# design effect that the reference stores over all its patients, while a
+# figure on 8 degrees of freedom or more keeps its own (API-DESIGN.md §13.1.4,
+# item 4). The reference of a birth-weight class or a gestational-age range
+# stores none, since beside those over all patients they would tell of the
+# patients outside it. So `overall_reference_data` takes the overall reference
+# of the same edition beside it, which lends its design effects alone: the
+# department is compared with `reference_data`. A reference that holds effects
+# itself gives its own, whatever stands beside it.
+#
+# Without the overall one, a reference that holds no such effects leaves the
+# department's figures the effect of its own data. The engine refuses each of
+# the two under its own class:
+#   1. The reference of a class or range (`neoipcr_ref_not_whole_range`).
 #   2. A dataset calculated before the reference stored the table of the
 #      surgical site infection rate (`neoipcr_table_not_in_dataset`).
 #      NEOIPC-PERMANENT(dataset-format): never drop this fallback. A stored
 #      dataset outlives every release, and without it a Partner Report
 #      against such a reference no longer renders.
+# A dataset that was given as the overall reference and is one of the two is
+# refused, since the caller asked for its effects.
 calculate_partner_department_data <- function(imported_data,
-                                              reference_data = NULL) {
+                                              reference_data = NULL,
+                                              overall_reference_data = NULL) {
   if (is.null(reference_data)) {
+    if (!is.null(overall_reference_data)) {
+      rlang::abort(
+        paste0("The overall reference lends its design effects to a comparison ",
+               "with the reference of a class or range, and no such reference ",
+               "was given."),
+        class = "neoipc_overall_reference_alone")
+    }
     return(neoipcr::calculate_department_data(imported_data))
   }
+  threshold <- sparse_threshold_from(reference_data)
   calculate <- function(ref) {
     neoipcr::calculate_department_data(
-      imported_data, ref = ref,
-      sparse_threshold = sparse_threshold_from(reference_data))
+      imported_data, ref = ref, sparse_threshold = threshold)
   }
-  without_effects <- function(cnd) calculate(NULL)
+  if (!is.null(overall_reference_data)) {
+    overall_threshold <- sparse_threshold_from(overall_reference_data)
+    if (overall_threshold != threshold) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references were calculated at different sparse-data ",
+          "thresholds, %d for the one compared with and %d for the overall ",
+          "one, so they are not of one edition."),
+          threshold, overall_threshold),
+        class = "neoipc_overall_reference_threshold")
+    }
+    period <- reference_period(reference_data)
+    overall_period <- reference_period(overall_reference_data)
+    if (!identical(overall_period, period)) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references are of different periods, %s for the one ",
+          "compared with and %s for the overall one, so they are not of one ",
+          "edition."),
+          period, overall_period),
+        class = "neoipc_overall_reference_period")
+    }
+  }
+  # Without an overall reference, this calculates without any.
+  with_overall <- function(cnd) calculate(overall_reference_data)
   tryCatch(
     calculate(reference_data),
-    neoipcr_ref_not_whole_range = without_effects,
-    neoipcr_table_not_in_dataset = without_effects)
+    neoipcr_ref_not_whole_range = with_overall,
+    neoipcr_table_not_in_dataset = with_overall)
+}
+
+# The period a reference was asked for, by the end of the infants' surveillance,
+# as "2024-01-01 to 2024-12-31"; a side without a limit reads as "open".
+reference_period <- function(dataset) {
+  options <- dataset$metadata$dataset_options
+  limits <- lapply(c("surveillance_end_from", "surveillance_end_to"),
+                   function(name) options[[name]] %||% "open")
+  paste(vapply(limits, format, character(1)), collapse = " to ")
+}
+
+# What whoever builds a Partner Report should know where the figures of its
+# department took no design effects of the network, or NULL where they did or
+# where the report compares with no reference. `benchmark` is what
+# `get_benchmark_data()` gave, whose metadata name the reference that lent the
+# effects.
+# NEOIPC-PERMANENT(dataset-format): a dataset stored before the metadata named
+# it took none, and reads so here.
+network_effects_caution <- function(benchmark) {
+  effects <- benchmark$metadata$own$network_effects
+  if (!"ref" %in% benchmark$dataset_names ||
+      !(is.null(effects) || is.na(effects))) {
+    return(NULL)
+  }
+  paste0(
+    "The department's figures were calculated without the network's design ",
+    "effects, so the confidence intervals of those that few infants carry may ",
+    "be too narrow.",
+    if (reference_records_range_bound(benchmark, "ref")) paste0(
+      " The reference of a birth-weight class or gestational-age range holds ",
+      "none; the calculation takes them from the overall reference, where it ",
+      "is given that beside it."))
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
@@ -544,8 +614,10 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
           zeros = format(tbl_data[[paste0("zero_departments", suffix)]][i]),
           departments = format(
             tbl_data[[paste0("entering_departments", suffix)]][i])),
+        # gt reads a name in `rows` as a column of the table before it looks
+        # for a variable, and the table of resistance testing has a column `i`.
         locations = cells_body(
-          columns = column, rows = i),
+          columns = column, rows = !!i),
         placement = "right")
   }
   tbl

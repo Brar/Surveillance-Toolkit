@@ -39,14 +39,16 @@ withheld_dataset_index <- function(dataset, dataset_name = NULL) {
 # blanking them, since a row that stands blanked still says that something was
 # counted on it (`.withheld_removed_row_part` in neoipcr's R/calc-api.R at the
 # pinned commit; API-DESIGN.md §13.10.4). It is no column of any table. A
-# removal stands recorded in one of two forms:
-#   1. Without a key: of a table taken whole, no row is left, while of a table
-#      that keeps rows the record says only that others left it.
-#   2. Under the keys of one row, which names the row that left.
-# NEOIPC-PERMANENT(dataset-format): never drop the reading of either form,
-# since stored datasets hold both. Without it, a row that was taken out prints
-# a dash that no note explains, and a table of which every row was taken out
-# reads as if nothing had been recorded.
+# removal is recorded without a key, or under the keys of the one row that
+# left, and the reports read both alike:
+#   1. Of a table that keeps rows, they say nothing of it. A note on the row of
+#      a department whose counterpart the reference took out would tell the very
+#      thing the removal hides: that the infections whose figures are withheld
+#      grew this infectious agent, and no other infection did.
+#   2. Of a table that no row is left of, they say that it is withheld.
+# NEOIPC-PERMANENT(dataset-format): never drop reading 2, since a stored
+# dataset outlives every release: without it, a table taken out whole reads as
+# if nothing had been recorded.
 withheld_removed_row_part <- "row_removed"
 
 # Whether the index of `dataset` (resolved as in `withheld_dataset_index()`, or
@@ -59,13 +61,12 @@ withheld_removed_row_part <- "row_removed"
 # in neoipcr's R/calc-api.R at the pinned commit). A FALSE answers "not
 # withheld", never "the dataset has the figure": a caller distinguishes
 # withheld from lacking by the coordinate's standing here against the figures'
-# own presence. `ignore_keyless_removals` leaves out the removals recorded
-# without a key, for a query on a row that stands in its table: they say
-# nothing of such a row.
+# own presence. `ignore_removals` leaves out the removals, for a query on a
+# row that a report prints (`withheld_removed_row_part`).
 withheld_is_withheld <- function(dataset, table, part = "",
                                  keys = character(),
                                  dataset_name = NULL,
-                                 ignore_keyless_removals = FALSE) {
+                                 ignore_removals = FALSE) {
   index <- if (is.data.frame(dataset)) dataset else
     withheld_dataset_index(dataset, dataset_name)
   if (is.null(index) || !is.data.frame(index) || nrow(index) == 0L) {
@@ -97,7 +98,7 @@ withheld_is_withheld <- function(dataset, table, part = "",
     mark_keys <- withheld_key_signature(index$key_column[held],
                                         index$key_value[held])
     removal <- identical(mark_part, withheld_removed_row_part)
-    if (removal && ignore_keyless_removals && length(mark_keys) == 0L) next
+    if (removal && ignore_removals) next
     if ((identical(mark_part, "") || removal || mark_part == part) &&
         all(mark_keys %in% wanted)) {
       return(TRUE)
@@ -106,34 +107,22 @@ withheld_is_withheld <- function(dataset, table, part = "",
   FALSE
 }
 
-# Which rows of a joined table the dataset took out of its own table, by a
-# removal recorded without a key: those on which the dataset has no figure at
-# all. The join leaves every column of the dataset missing on a row that its
-# table lacks where the index holds such a removal, and says nothing on which
-# of them the table once held; a row that stands in the dataset's table keeps
-# at least one figure, however many of its others are withheld. `joined` is the
-# joined table as the benchmark holds it, before a chunk drops or renames a
-# column, and `suffix` the one the join gave the dataset's columns.
-withheld_removed_rows <- function(dataset, table, joined, dataset_name = NULL,
-                                  suffix = "_ref") {
-  figures <- endsWith(names(joined), suffix)
-  if (!any(figures) ||
-      !withheld_is_withheld(
-        withheld_removals(dataset, dataset_name), table)) {
-    return(rep(FALSE, nrow(joined)))
-  }
-  unname(rowSums(!is.na(joined[figures])) == 0L)
-}
-
-# The index's removals recorded without a key, in the shape of the index.
-withheld_removals <- function(dataset, dataset_name = NULL) {
+# Whether the dataset took a joined table out of its own as a whole: the index
+# holds a removal of it without a key, and no joined row has a figure of the
+# dataset, since the join leaves every column of the dataset missing where its
+# table has no row. A removal under the keys of a row takes no table. `joined`
+# is the joined table as the benchmark holds it, before a chunk drops or
+# renames a column, and `suffix` the one the join gave the dataset's columns.
+withheld_joined_table_removed <- function(dataset, table, joined,
+                                          dataset_name = NULL,
+                                          suffix = "_ref") {
   index <- if (is.data.frame(dataset)) dataset else
     withheld_dataset_index(dataset, dataset_name)
-  if (is.null(index) || !is.data.frame(index)) {
-    return(NULL)
-  }
-  index[index$part %in% withheld_removed_row_part &
-          is.na(index$key_column), , drop = FALSE]
+  figures <- endsWith(names(joined), suffix)
+  is.data.frame(index) && any(figures) &&
+    any(index$table %in% table & is.na(index$key_column) &
+          index$part %in% withheld_removed_row_part) &&
+    all(is.na(joined[figures]))
 }
 
 # Which printed rows of one table the dataset withholds as whole rows.
@@ -152,9 +141,10 @@ withheld_removals <- function(dataset, dataset_name = NULL) {
 # `.withheld_key_columns` and blanks every non-key column of a whole-row
 # mark's row (`.withheld_blank_cell()`, at the pinned commit).
 # `joined` is the joined table whose rows `key_values` describes, for a table
-# the engine takes rows out of: it tells the rows that the dataset lacks from
-# those that stand in it (`withheld_removed_rows()`). Without it, a removal
-# recorded without a key covers every row, as the engine's own reading has it.
+# the engine takes rows out of: every row of it is withheld where the engine
+# took it whole, and none for a removal otherwise
+# (`withheld_joined_table_removed()`). Without it, a removal covers the rows
+# that the engine's own reading has it cover.
 withheld_reference_rows <- function(dataset, table, key_values,
                                     dataset_name = NULL, joined = NULL) {
   if (length(key_values) == 0L) {
@@ -183,12 +173,12 @@ withheld_reference_rows <- function(dataset, table, key_values,
                    character(1))
     withheld_is_withheld(dataset, table, dataset_name = dataset_name,
                          keys = keys,
-                         ignore_keyless_removals = !is.null(joined))
+                         ignore_removals = !is.null(joined))
   }, logical(1))
   if (is.null(joined)) {
     return(covered)
   }
-  covered | withheld_removed_rows(dataset, table, joined, dataset_name)
+  covered | withheld_joined_table_removed(dataset, table, joined, dataset_name)
 }
 
 # Which printed rows of one table the dataset withholds one printed measure
@@ -202,8 +192,8 @@ withheld_reference_rows <- function(dataset, table, key_values,
 # mark, a keyless part mark over every row, and a whole-table mark all
 # answer their part here (the coverage rule of `withheld_is_withheld()` and
 # the slot key columns of `.withheld_key_columns`, in neoipcr's R/calc-api.R
-# at the pinned commit). A removal recorded without a key answers no part: the
-# rows it took have no cell of their own to note. The chunks note a cell by
+# at the pinned commit). A removal answers no part, whatever row it names
+# (`withheld_removed_row_part`). The chunks note a cell by
 # this reading only where the standing row or column note does not already
 # cover it.
 withheld_reference_measure <- function(dataset, table, part, key_values,
@@ -228,8 +218,7 @@ withheld_reference_measure <- function(dataset, table, part, key_values,
     keys <- vapply(key_values, function(column) as.character(column[[i]]),
                    character(1))
     withheld_is_withheld(dataset, table, part = part, keys = keys,
-                         dataset_name = dataset_name,
-                         ignore_keyless_removals = TRUE)
+                         dataset_name = dataset_name, ignore_removals = TRUE)
   }, logical(1))
 }
 
@@ -259,12 +248,22 @@ withheld_slot_key_columns <- list(
   table_contributors = c("table", "abr", "row")
 )
 
+# The values that name the rows of a dataset's table to the readings below, by
+# the engine's key columns, as far as the table carries them: a table from
+# before the classification engine has no node id, and no mark either.
+withheld_key_values <- function(table_data, table) {
+  lapply(
+    table_data[intersect(withheld_slot_key_columns[[table]],
+                         names(table_data))],
+    as.character)
+}
+
 # Which printed rows of one table the index withholds the reference quartiles
 # of: the answer is TRUE where it covers the row's `q1` or its `q3` — either
 # one blanked leaves no interquartile range to classify against — read through
 # `withheld_reference_measure()` at exactly those parts, so a keyed part mark,
 # a whole-row mark, a keyless part mark, and a whole-table mark each answer
-# the rows they cover, and so does a removal the rows it took out.
+# the rows they cover, and so does the removal of the whole table every row.
 # `table_data` is the joined slot table; the query names
 # the engine's key columns for the slot as far as the printed table carries
 # them, because a mark naming a column the table lacks cannot single out a
@@ -292,7 +291,7 @@ withheld_reference_quartile_rows <- function(dataset, table, table_data,
                              dataset_name = dataset_name) |
     withheld_reference_measure(dataset, table, "q3", key_values,
                                dataset_name = dataset_name) |
-    withheld_removed_rows(dataset, table, table_data, dataset_name)
+    withheld_joined_table_removed(dataset, table, table_data, dataset_name)
 }
 
 # Which printed reference measures a dataset withholds in whole columns.
@@ -378,24 +377,33 @@ withheld_figure <- function(dataset, figure) {
 }
 
 # Whether the dataset withholds a table as a whole, which it does in two ways:
-#   1. It took every row out, which an empty table with a removal recorded in
-#      either form says; an empty table without one had no rows.
+#   1. It took every row out: a table without rows that the index names at all
+#      had figures to withhold, while one that it does not name had no rows.
+#      Of a table whose columns are withheld, a mark or removal alike answers,
+#      so that the sentence does not tell whether a row had stood there.
 #   2. It left the rows standing blanked, which the marks over them say.
 #      `key_values` names the rows that the report prints of the table, as in
-#      `withheld_reference_measure()`; without it, no row is asked about.
-withheld_table_whole <- function(dataset, table, key_values = list()) {
+#      `withheld_reference_measure()`; without it, every row is asked about.
+withheld_table_whole <- function(
+    dataset, table, key_values = withheld_key_values(dataset[[table]], table)) {
   held <- dataset[[table]]
   if (!is.data.frame(held)) {
     return(FALSE)
   }
   if (nrow(held) == 0L) {
     index <- withheld_dataset_index(dataset)
-    return(is.data.frame(index) &&
-             any(index$table %in% table &
-                   index$part %in% withheld_removed_row_part))
+    return(is.data.frame(index) && any(index$table %in% table))
   }
   rows <- withheld_reference_measure(dataset, table, "", key_values)
   length(rows) > 0L && all(rows)
+}
+
+# Whether a report prints figures in a table, which a text that speaks of the
+# table asks first: the report shows the table, and the dataset has rows for it
+# and does not withhold all of them.
+table_prints_figures <- function(shown, dataset, table) {
+  isTRUE(shown) && NROW(dataset[[table]]) > 0L &&
+    !withheld_table_whole(dataset, table)
 }
 
 # The notes of a table of the Reference Report on what its dataset withholds,
@@ -447,23 +455,29 @@ withheld_notes <- function(gt_tbl, dataset, table, key_values, columns, sR,
 
 # The columns of `withheld_notes()` for a table of rates or shares: the count,
 # the pooled figure with its interval, and the quartiles with theirs, each
-# under its header.
-withheld_rate_columns <- function(sR) {
+# under its header. A table of two measures has them once for each: `count`
+# names the measure's count and `suffix` ends its other parts, and `columns`
+# gives the five columns of the built table.
+withheld_rate_columns <- function(
+    sR, count = "n", suffix = "",
+    columns = unlist(sR$table_headers[c("count", "pooled", "q1", "q2",
+                                        "q3")])) {
   with_bounds <- function(figure, prefix = paste0(figure, "_")) {
-    c(figure, paste0(prefix, c("ci_lower", "ci_upper")))
+    paste0(c(figure, paste0(prefix, c("ci_lower", "ci_upper"))), suffix)
   }
   stats::setNames(
-    list("n", with_bounds("pooled", ""), with_bounds("q1"),
+    list(count, with_bounds("pooled", ""), with_bounds("q1"),
          with_bounds("q2"), with_bounds("q3")),
-    unlist(sR$table_headers[c("count", "pooled", "q1", "q2", "q3")]))
+    columns)
 }
 
 # What a chunk of the Reference Report prints for a table: the built table, or
 # in its place the sentence that the report withholds it, since dashes alone,
 # or no rows at all, read as if nothing had been recorded. The caption stays,
 # so that a text may refer to the table all the same.
-table_unless_withheld <- function(gt_tbl, dataset, table, sR,
-                                  key_values = list()) {
+table_unless_withheld <- function(
+    gt_tbl, dataset, table, sR,
+    key_values = withheld_key_values(dataset[[table]], table)) {
   if (!withheld_table_whole(dataset, table, key_values)) {
     return(gt_tbl)
   }

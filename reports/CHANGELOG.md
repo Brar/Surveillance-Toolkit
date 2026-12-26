@@ -595,8 +595,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - Where a department has too few infants to show how much their events cluster, the confidence interval
   of its own figure in the Partner Report follows the clustering of the same events over all patients
   of the reference dataset. Those intervals were often too narrow. A figure that enough infants carry
-  keeps the interval of its own data, and so does every figure against the reference of a birth-weight
-  class or a gestational-age range, which holds no such information.
+  keeps the interval of its own data. The reference of a birth-weight class or a gestational-age range
+  holds no such information, so `Build-PartnerReport.ps1` takes the overall one of the same period
+  beside it, with `-OverallReferenceDataFile`, for these intervals alone; without it, every figure keeps
+  the interval of its own data, and the build warns.
 - Both reports print the confidence limits of a reference's share from sparse data as whole percents,
   "33.3 (14–57)", since its dataset stores them so: in so small a row, a decimal would still tell
   which counts the other departments can have. A dataset that holds such limits with decimals prints
@@ -605,9 +607,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   those of the share of patients operated on. The three columns for the quartiles of the operations
   are left out where no procedure group has them.
 - In the PDF, the table of antibiotic use of both reports stands on a landscape page of its own where
-  it prints the confidence intervals of its quartiles, and has new column widths on the portrait page
+  it prints the confidence intervals of its quartiles, or in the Partner Report those of both the
+  department's and the reference's pooled figures, and has new column widths on the portrait page
   otherwise. Its intervals and the heads "AWaRe" and "Pooled" printed over the columns beside them.
-  Its column heads stand on every page it runs over.
+- In the PDF, every table of both reports repeats its column heads on each page it runs over. In most of
+  them, rows on a further page stood without heads, or the heads alone at the foot of a page.
 - The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
   them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
 - The methods of both reports say that the overall Reference Report withholds a figure of exposure
@@ -646,8 +650,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the infectious agents by type of infection in the Reference Report, under the share of infections
   tested in the Partner Report, and under the rate of surgical site infections in both, and the
   Access share had none or one that spoke of events. The Partner Report also says of a
-  department's own rate of surgical site infections when it has no interval or few infants carry it.
+  department's own rate of surgical site infections, and of its own shares of the infectious agents by
+  type of infection, when it has no interval, its data are sparse, or few infants carry it.
+- Both reports say beneath the table of infections with resistant infectious agents which departments a
+  row leaves out: those that found infectious agents of the row to which its resistance category applies,
+  but tested none of them for this resistance. The note there gives the departments of the whole table.
+- Both reports state beneath the table of surgical site infections how many departments and patients
+  contributed to the reference's rates, as they do beneath every other table.
+- Where the note beneath a table gives each row's number of departments, both reports name the rows so
+  that they can be told apart: the tables of resistant infections and of resistance rates repeat their
+  rows under several resistance categories, which the note now names, and any ventilatory support stood
+  there as "Any".
 - The Reference Report's table on resistance testing no longer prints an unexplained column "total".
+- Both reports print that table with the confidence intervals of its quartiles also where a first
+  quartile of 0 has its note. They stopped there.
 - The Partner Report compares a rate halfway between two decimals with the reference as its table
   prints it.
 - The Reference Report renders with the table of secondary bloodstream infections from a dataset
@@ -658,7 +674,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The introduction of the Reference Report gives the denominator of a rate only where the report prints
   that rate's table, and speaks of infectious agents only where the report has a table on them. The report
   of a birth-weight class or gestational-age range has none on infectious agents or surgery, yet gave the
-  denominators of three such rates, two of them as an earlier release defined them.
+  denominators of three such rates, two of them as an earlier release defined them. The introduction now
+  names device-days for the device-associated incidence densities, for which it named patient-days.
+- The introductions of both reports no longer say that every table has a formula that gives its
+  denominator. The table of the patients exposed has none.
 - Where the Partner Report cannot compare a table with the reference, it no longer says beneath the table
   how many departments and patients contributed to that reference.
 - The Partner Report prints the opening texts on diagnostics, on risk and protective factors, and on
@@ -671,7 +690,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   surgical procedures.
 - In the PDF, the columns of three more tables no longer run into one another: the quartiles' intervals
   of the patients exposed to risk and protective factors in both reports, the intervals by infection type
-  in the Reference Report's table of infectious agents, and the reference's pooled rate and quartiles in
+  in both reports' tables of infectious agents, and the reference's pooled rate and quartiles in
   the Partner Report's tables of secondary bloodstream infections and of microbiological testing.
 - Every HTML report that `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` write holds its own
   figures of birth weight and gestational age, and is a single file. The figures stood in files beside
@@ -690,10 +709,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The formula under a rate table stays on its page. A formula does not wrap by itself, so the one
   under the table of infectious agents ran over the edge of the page in English, and further in a
   language with longer words; a long numerator or denominator now stands in several lines.
-- The Partner Report says that the reference dataset withholds a row that the calculation took out of
-  the reference's table, as it does with the resistance tables where the reference's surgical site
-  infection rate rests on too few procedures. The row stood with dashes and no note, which reads as
-  a reference in which nothing was found.
+- The Partner Report says that the reference dataset withholds every row of a table that the calculation
+  took out of the reference as a whole, as it does with the resistance tables where the reference's
+  surgical site infection rate rests on too few procedures. The rows stood with dashes and no note,
+  which reads as a reference in which nothing was found.
 - The Partner and Reference Reports say what "open" means where a quartile's confidence interval
   prints it for its upper limit, as in "3.2 (2.5–open)": too few departments enter the quartile to
   give a limit.

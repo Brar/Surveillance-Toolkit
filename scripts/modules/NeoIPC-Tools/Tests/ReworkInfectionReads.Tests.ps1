@@ -640,7 +640,10 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 $text | Should -Match 'length\(\w+\$n_infectious_agents\) >= 1L' -Because "$setup reads an absent agent count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'length\(\w+\$n_infections_with_agent\) >= 1L' -Because "$setup reads an absent infections-with-an-agent count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'if \(!show_nosocomial_opening\) "" else\s*\r?\n\s+if \(nosocomial_opening_printable\)\s*\r?\n\s+severe_infections_clause\(' -Because "$setup runs the severe-infections selector only in the shown branch under its printability flag"
-                $text | Should -Match 'if \(!show_infectious_opening\) "" else\s*\r?\n\s+if \(infectious_opening_printable\)\s*\r?\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector only in the shown branch under its printability flag"
+                # The Reference Report's setup also writes the opening's lead-in
+                # and the sentence on withheld counts between the two; no
+                # further assignment may stand there.
+                $text | Should -Match 'if \(!show_infectious_opening\) "" else\s[^<]*\bif \(infectious_opening_printable\)\s*\r?\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector only in the shown branch under its printability flag"
                 if ($setup -like 'Reference*') {
                     # The withheld edition is told apart from the unprintable
                     # one by the index: where the edition withholds the severe
@@ -658,7 +661,7 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 } else {
                     $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "clause"\)') -Because "$setup puts the clause-form note in the severe opening's place where its standing counts cannot be printed"
                 }
-                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the content file's lead-in stands before the slot, so a capital sentence would read wrong after the comma"
+                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the opening's lead-in stands before it, so a capital sentence would read wrong after the comma"
                 $text | Should -Match 'infectious_opening_clauses <- if \(!show_infectious_opening \|\|\s+!infectious_opening_printable\) "" else' -Because "$setup prints the per-type clause block only where the opening itself prints: a note already standing in the opening's place says the figures are missing, and the block would only repeat it"
                 $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "types"\)') -Because "$setup puts the per-type figures' own sentence in the clause block's place where an opening that prints loses its type counts"
                 $flagIndex = $text.IndexOf('show_section_infectious  <-')

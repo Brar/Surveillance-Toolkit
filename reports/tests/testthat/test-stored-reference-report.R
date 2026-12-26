@@ -32,6 +32,6 @@ test_that("the Reference Report prints every table of a reference stored by neoi
   expect_match(text, paste(
     "Infectious agent detection rates are expressed per infections. Infection",
     "rates with resistant infectious agents are expressed per infections in",
-    "which an infectious agent was detected. Each table's formula footnote"),
+    "which an infectious agent was detected. Where a formula stands"),
     fixed = TRUE)
 })

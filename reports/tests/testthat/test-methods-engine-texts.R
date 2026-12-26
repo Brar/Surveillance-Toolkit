@@ -312,23 +312,29 @@ test_that("the infectious-agent openings keep their words out of inline R", {
 # `_engine` variant selected on the shape flags.
 test_that("the Reference introduction states the denominators the data's tables compute", {
   local((function() {
+    shown <- c("incidence_table_prints", "device_table_prints",
+               "risk_table_prints", "rates_denominators")
     leaked <- c("detection_rate_engine", "abr_rate_engine", "params",
                 "reference_data", "surgery_prose_names_table",
-                "rates_denominators", "introduction_contents")
+                "introduction_contents", shown)
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
     params <<- list(includeInfectiousAgentDetectionRateTable = TRUE,
-                    includeResistantPathogenInfectionRateTable = TRUE)
+                    includeResistantPathogenInfectionRateTable = TRUE,
+                    includeIncidenceDensityTable = TRUE,
+                    includeDeviceAssociatedIncidenceDensityTable = FALSE,
+                    includeRiskDensityRateTable = TRUE)
     reference_data <<- list(
       infectious_agent_detection_rate_per_inf_type_table =
         data.frame(inf = "bsi"),
+      incidence_density_rate_table = data.frame(inf = "bsi"),
       abr_infection_rate_table = data.frame(group = "Total"))
     surgery_prose_names_table <<- TRUE
     introduction_contents <<- sR$introduction_contents
     introduction <- function(detection, resistance) {
       detection_rate_engine <<- detection
       abr_rate_engine <<- resistance
-      setup_definition("Reference-Report", "rates_denominators")
+      for (name in shown) setup_definition("Reference-Report", name)
       methods_text("Reference-Report", "_introduction.Rmd")
     }
     out <- introduction(FALSE, FALSE)
@@ -342,7 +348,7 @@ test_that("the Reference introduction states the denominators the data's tables 
                     "infections in which an infectious agent was detected")
     # The paragraph's other denominators stand on both shapes.
     expect_match(collapse_ws(engine_out), "per patient-days")
-    expect_match(collapse_ws(engine_out), "per patient. Each")
+    expect_match(collapse_ws(engine_out), "per patient. Where a formula")
     # The engine's sentence names the testing measure by its engine name.
     expect_match(collapse_ws(engine_out),
                  "the positive share: the share of the tested infections")
@@ -354,13 +360,25 @@ test_that("the Reference introduction states the denominators the data's tables 
                  "per infections in which an infectious agent was detected")
     expect_match(collapse_ws(mixed_out),
                  "the positive share: the share of the tested infections")
+    # A table that the dataset withholds whole prints no rate.
+    slots <- names(reference_data)
+    for (slot in slots) {
+      reference_data[[slot]] <<- data.frame(
+        inf = "bsi", abr = "mrsa", group = "Total")
+      reference_data$withheld <<- withheld_mark_cells(
+        reference_data$withheld, slot)
+    }
+    surgery_prose_names_table <<- FALSE
+    expect_match(collapse_ws(introduction(TRUE, TRUE)),
+                 "depending on the metric. +Where a formula")
     # A table that the dataset leaves out has neither definition.
     reference_data <<- list()
-    surgery_prose_names_table <<- FALSE
     absent_out <- introduction(FALSE, FALSE)
     expect_no_match(collapse_ws(absent_out),
                     "detection rates|resistant infectious agents|[Ss]urgical")
-    expect_match(collapse_ws(absent_out), "per patient-days. +Each table")
+    # Nor does a sentence stand for a table that prints no figures.
+    expect_match(collapse_ws(absent_out),
+                 "depending on the metric. +Where a formula")
   })())
 })
 
@@ -521,7 +539,8 @@ test_that("the Reference opening renders its counts and clauses on both shapes",
       out, "confirmed infections, in the primary infection or a secondary ",
       fixed = TRUE)
     expect_match(
-      out, "bloodstream infection following it.", fixed = TRUE)
+      out, "bloodstream infection following it. Of the 100 bloodstream ",
+      fixed = TRUE)
     # The opening passes the clauses through unchanged, closing table
     # reference included; the setup's own wiring of that tail is pinned
     # textually by the ReworkInfectionReads gate.
@@ -1128,8 +1147,8 @@ test_that("the infectious-agent files render the fallback in each slot", {
     # render; the passthrough itself is pinned by the ReworkInfectionReads
     # gate, and the harness reads no assignment into a field.
     dR <<- modifyList(dR, list(agentTypeClauses = infectious_opening_clauses))
-    # The lead-in stands before the lower-case note and the code's full stop
-    # closes it; the clause block adds nothing beside it.
+    # The setup's lead-in stands before the lower-case note and the code's full
+    # stop closes it; the clause block adds nothing beside it.
     out <- collapse_ws(methods_text("Reference-Report",
                                     "_infectious_agents.Rmd"))
     expect_match(

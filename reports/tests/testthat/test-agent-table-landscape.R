@@ -61,6 +61,41 @@ test_that("the table's widths fill the landscape text width in the PDF", {
   expect_equal(sum(declared_widths(gt_tbl)), 100)
 })
 
+# In the PDF, a cell's text runs over the next column where it is too wide for
+# its own. The widths of the texts were measured there in points, at a type of
+# 8 points: the Total's interval, as wide as few infections give it, and the
+# marks of two notes, two signs each. LaTeX takes the type to whole points.
+test_that("each infection type's column holds the Total's interval with two marks", {
+  old_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old_to))
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+  two_marks <- 10.8
+  # The text of a landscape page is 240 mm wide.
+  page <- 240 / 25.4 * 72.27
+  cases <- list(
+    list(report = "Reference-Report", name = "reference_data",
+         data = withheld_base()$ref, interval = 43.7,
+         settings = c("pooled", "all")),
+    list(report = "Partner-Report", name = "benchmark_data",
+         data = withheld_base()$benchmark, interval = 49.4,
+         settings = c("rate", "all")))
+  types <- c("Primary sepsis/BSI", "Pneumonia", "Necrotizing enterocolitis",
+             "SSI")
+  for (case in cases) {
+    for (ci in case$settings) {
+      tbl <- render_case(case$report, ci, case$name, case$data,
+                         label = "tbl-agent-per-infection-rate")
+      options <- tbl$`_options`
+      size <- options$value[options$parameter == "table_font_size"][[1]]
+      points <- round(as.numeric(sub("px$", "", size)) * 0.75)
+      widths <- declared_widths(tbl)[types]
+      expect_false(anyNA(widths))
+      expect_gte(min(widths) / 100 * page,
+                 (case$interval + two_marks) * points / 8)
+    }
+  }
+})
+
 test_that("the same table keeps the portrait widths where there is no landscape page", {
   gt_tbl <- render_case(
     "Reference-Report", "all", "reference_data",
