@@ -8,9 +8,7 @@
 #
 # All load through the same call a report render's `_setup.qmd` uses on a
 # stored dataset, so the datasets reach the getter still classed and hand
-# back their stored tables there. `table_contributors` is hand-shaped in
-# that script: the engine writes no such slot yet, and the script shapes
-# the slot's entries from the tables' own counts.
+# back their stored tables there.
 
 fixture_json_path <- function(name) {
   rel <- file.path("..", "fixtures", name)

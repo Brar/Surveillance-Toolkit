@@ -713,17 +713,13 @@ test_that("the Reference per-type clause block falls back with the opening that 
     # Where the opening itself leaves its figures out, the block prints
     # nothing: the note already says the section's figures are missing, and
     # a second one in the same lead-in sentence would repeat it. The opening
-    # takes the lower-case note the code closes, since the content file's
-    # lead-in stands before its slot.
+    # takes the lower-case note the code closes behind its lead-in.
     ref_counts <<- modifyList(ref_counts, list(n_infectious_agents = c(1L, 2L)))
     setup_definition("Reference-Report", "infectious_opening_printable")
     expect_false(infectious_opening_printable)
-    expect_identical(setup_definition("Reference-Report",
-                                      "infectious_agents_recorded"),
-                     opening_omitted(sR, opening_flags_records, "opening"))
-    expect_identical(setup_definition("Reference-Report",
-                                      "infectious_agents_recorded"),
-                     paste0(sR$opening_counts_omitted, "."))
+    expect_identical(as.character(setup_definition(
+      "Reference-Report", "infectious_agents_recorded")),
+      paste0("In total, ", sR$opening_counts_omitted, "."))
     expect_identical(setup_definition("Reference-Report",
                                       "infectious_opening_clauses"), "")
     ref_counts <<- modifyList(ref_counts, list(n_infectious_agents = 120L))
@@ -764,9 +760,11 @@ test_that("the Reference per-type clause block falls back with the opening that 
                  "42.1%", fixed = TRUE)
     # The opening prints its figures again once its counts stand: the
     # fallback leaves nothing behind that would keep the note standing.
-    expect_identical(setup_definition("Reference-Report",
-                                      "infectious_agents_recorded"),
-                     infectious_agents_opening(120L, 100L, "120", "100", sR))
+    expect_identical(
+      as.character(setup_definition("Reference-Report",
+                                    "infectious_agents_recorded")),
+      paste("In total,",
+            infectious_agents_opening(120L, 100L, "120", "100", sR)))
     # A render that keeps the opening out never reads the table's counts.
     params <<- modifyList(params, list(includeIntroductionTexts = FALSE))
     setup_definition("Reference-Report", "show_infectious_opening")

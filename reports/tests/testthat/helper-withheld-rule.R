@@ -1,8 +1,7 @@
 # The coverage rule both the toolkit's matcher and neoipcr's own answer one
 # shared table of cases: a mark answers the query when it names no part the
 # query does not and constrains no key the query leaves open
-# (R/calc-api.R:3032-3040 of the commit named in
-# reports/tests/fixtures/neoipcr-commit). The
+# (`withheld_is_withheld()` in neoipcr's R/calc-api.R). The
 # oracle test `test-withheld-engine-oracle.R` asserts these cases against the
 # engine's internal `withheld_is_withheld()` itself, run through a pinned
 # install of that commit; this file asserts them against the reports' own
@@ -103,6 +102,25 @@ withheld_rule_cases <- function() {
                            part = "rate", keys = c(inf = "bsi"))),
          table = "incidence_density_rate_table", part = "rate",
          keys = c(inf = "bsi"), expect = TRUE),
+    list(label = "a removal without a key answers any part of any row",
+         marks = list(list(table = "resistance_test_rate_table",
+                           part = "row_removed")),
+         table = "resistance_test_rate_table", part = "q1",
+         keys = c(cond = "routine", abr = "mrsa"), expect = TRUE),
+    list(label = "a removed row answers every part of its row",
+         marks = list(list(
+           table = "infectious_agent_detection_rate_per_agent_table",
+           part = "row_removed", keys = c(node_id = "2", group = "E. coli"))),
+         table = "infectious_agent_detection_rate_per_agent_table",
+         part = "pooled", keys = c(node_id = "2", group = "E. coli"),
+         expect = TRUE),
+    list(label = "a removed row answers no other row",
+         marks = list(list(
+           table = "infectious_agent_detection_rate_per_agent_table",
+           part = "row_removed", keys = c(node_id = "2", group = "E. coli"))),
+         table = "infectious_agent_detection_rate_per_agent_table",
+         part = "", keys = c(node_id = "3", group = "S. aureus"),
+         expect = FALSE),
     list(label = "a restored row with a missing part answers nothing",
          index = data.frame(
            cell = 1L, table = "n_patients", part = NA_character_,

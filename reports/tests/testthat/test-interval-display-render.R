@@ -899,6 +899,27 @@ test_that("the antibiotic-utilization table notes the share's stored flags", {
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 
+test_that("a share that the dataset withholds takes no note, and one without an interval that note alone", {
+  local_requireNamespace_neoipcr()
+  # Every flag stands on both rows: only the second row's share is not there.
+  t <- ab_utilization_fixture()
+  t$pooled_share[2] <- NA_real_
+  flags <- c("sparse_data_share", "no_interval_share", "df_low_share")
+  t[2:3, flags] <- TRUE
+  for (printed in c("all", "none")) {
+    tbl <- render_case("Reference-Report", printed, "reference_data", structure(
+      list(antibiotic_utilization_table = t),
+      class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list")),
+      "tbl-antibiotic-utilization")
+    notes <- cell_footnotes(tbl, "share_pooled")
+    expect_false("2" %in% names(notes), info = printed)
+    expect_match(notes[names(notes) == "3"], "cannot be estimated",
+                 fixed = TRUE, info = printed)
+    expect_length(notes[names(notes) == "3"], 1L)
+    expect_length(cell_footnotes(tbl, "share_count"), 0L)
+  }
+})
+
 # A dataset stored before the share flags chose the note from the raw count
 # of patients given any antibiotic — the denominator the note names, as the
 # engine flags on it too (neoipcr's `.figure_flags()` on the share's

@@ -61,6 +61,41 @@ test_that("the table's widths fill the landscape text width in the PDF", {
   expect_equal(sum(declared_widths(gt_tbl)), 100)
 })
 
+# In the PDF, a cell's text runs over the next column where it is too wide for
+# its own. The widths of the texts were measured there in points, at a type of
+# 8 points: the Total's interval, as wide as few infections give it, and the
+# marks of two notes, two signs each. LaTeX takes the type to whole points.
+test_that("each infection type's column holds the Total's interval with two marks", {
+  old_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old_to))
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+  two_marks <- 10.8
+  # The text of a landscape page is 240 mm wide.
+  page <- 240 / 25.4 * 72.27
+  cases <- list(
+    list(report = "Reference-Report", name = "reference_data",
+         data = withheld_base()$ref, interval = 43.7,
+         settings = c("pooled", "all")),
+    list(report = "Partner-Report", name = "benchmark_data",
+         data = withheld_base()$benchmark, interval = 49.4,
+         settings = c("rate", "all")))
+  types <- c("Primary sepsis/BSI", "Pneumonia", "Necrotizing enterocolitis",
+             "SSI")
+  for (case in cases) {
+    for (ci in case$settings) {
+      tbl <- render_case(case$report, ci, case$name, case$data,
+                         label = "tbl-agent-per-infection-rate")
+      options <- tbl$`_options`
+      size <- options$value[options$parameter == "table_font_size"][[1]]
+      points <- round(as.numeric(sub("px$", "", size)) * 0.75)
+      widths <- declared_widths(tbl)[types]
+      expect_false(anyNA(widths))
+      expect_gte(min(widths) / 100 * page,
+                 (case$interval + two_marks) * points / 8)
+    }
+  }
+})
+
 test_that("the same table keeps the portrait widths where there is no landscape page", {
   gt_tbl <- render_case(
     "Reference-Report", "all", "reference_data",
@@ -69,6 +104,33 @@ test_that("the same table keeps the portrait widths where there is no landscape 
     label = "tbl-agent-per-infection-rate")
   # The sum past 100 is the condition the landscape page takes up.
   expect_gt(sum(declared_widths(gt_tbl)), 100)
+})
+
+test_that("the sentence in place of a withheld table takes no landscape page", {
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  sentence <- "This report withholds this table"
+  knitted <- function(dataset) {
+    report <- knit_reference_report(dataset, preset = "full", to = "latex")
+    expect_null(report$message)
+    report
+  }
+  dataset <- withheld_marked_reference(withheld_base(), list())
+  expect_match(landscape_pages(knitted(dataset)),
+               "[table tbl-agent-per-infection-rate:", fixed = TRUE,
+               all = FALSE)
+  # A dataset withholds the whole table by leaving its rows blank or by
+  # taking them out.
+  emptied <- dataset
+  emptied[[slot]] <- emptied[[slot]][0L, ]
+  emptied$withheld <- withheld_mark_cells(
+    withheld_mark_cells_empty_index(), slot, part = "row_removed")
+  blanked <- withheld_marked_reference(withheld_base(),
+                                       list(list(table = slot)))
+  for (withheld in lapply(list(emptied, blanked), knitted)) {
+    expect_false("tbl-agent-per-infection-rate" %in% knitted_tables(withheld))
+    expect_match(withheld$text, sentence, fixed = TRUE)
+    expect_false(any(grepl(sentence, landscape_pages(withheld), fixed = TRUE)))
+  }
 })
 
 test_that("the Partner table without a reference keeps the portrait budget", {

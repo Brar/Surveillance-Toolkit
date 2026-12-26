@@ -58,7 +58,7 @@ if (any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own))) {
   tbl_data <- benchmark_data$incidence_density_rate_table
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone; the key column is the one the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R).
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
       benchmark_data$withheld, "incidence_density_rate_table",
@@ -161,6 +161,7 @@ if (any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own))) {
     gt(rowname_col = "inf") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
@@ -466,7 +467,7 @@ if (any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own))) {
                                sR, rule = "days",
                                units = sR$contributors$unitsPatientDays,
                                row_labels = as.character(tbl$`_data`$inf))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

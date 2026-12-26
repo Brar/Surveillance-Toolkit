@@ -83,6 +83,15 @@ common:contributors.unitsPatients
 common:tbl-patients-exposed.sparse_units
 common:tbl-surgical-procedure-rates.patients
 
+# "days of therapy" as the counted unit under two keys of the exposure table's
+# Access share row: its contributors' clause, where the unit follows a number,
+# and its sparse-data footnote, where it follows an adjective ("independent
+# days of therapy"). An inflected language can need another form in each, so
+# each keeps its own key. po4a keys gettext by the message, so while both read
+# the same text, it gives the two keys the one catalogue entry.
+common:contributors.unitsDaysOfTherapy
+common:tbl-risk-density-rates.access_share_sparse_units
+
 # "patients operated on in the group" under two keys of the surgery table: its
 # contributors-clause unit for the operations measure, and the counted-operations
 # term of the operations-formula footnote — one table's note and one of its
