@@ -2484,17 +2484,19 @@ Describe 'the wrappers ship every -P string value quoted' {
     }
 
     Context 'Build-ReferenceReport.ps1 online' {
-        It 'quotes the exception file over ": " and " #", the scheme that reads as a number, and the period dates' {
+        It 'quotes the exception file over " #", the path over ": ", the scheme that reads as a number, and the period dates' {
             $referenceReport = Join-Path $script:ScriptsDir 'Build-ReferenceReport.ps1'
+            # The build refuses a file that is not there, and Windows allows no colon in a file's name.
+            $exceptions = (New-Item -ItemType File -Path (Join-Path $TestDrive 'exceptions 1 #2.csv')).FullName
             Mock Invoke-Rscript { [pscustomobject]@{ Status = 'Success'; ExitCode = 0; Messages = @(); ErrorLines = @() } }
             $global:LASTEXITCODE = 0
             & $referenceReport -Dhis2Hostname 'dhis2.example.org' -Dhis2Scheme '2024' -Dhis2Path '/api: x' `
-                -ValidationExceptionFile 'exceptions: 1 #2' -ReportingPeriodFrom '2024-01-01' `
+                -ValidationExceptionFile $exceptions -ReportingPeriodFrom '2024-01-01' `
                 -ReportingPeriodTo '2026-10-31' -Quiet -OutputDir (Join-Path $TestDrive 'out') `
                 -WarningAction SilentlyContinue 6>$null
             @(& $script:AssertPairsQuoted $global:QuartoArgsLog) | Should -BeNullOrEmpty
             @($global:QuartoArgsLog | Where-Object { $_ -clike 'validationExceptionFile:*' }) |
-                Should -BeExactly "validationExceptionFile:'exceptions: 1 #2'"
+                Should -BeExactly "validationExceptionFile:'$exceptions'"
             @($global:QuartoArgsLog | Where-Object { $_ -clike 'dhis2Scheme:*' }) |
                 Should -BeExactly "dhis2Scheme:'2024'"
             @($global:QuartoArgsLog | Where-Object { $_ -clike 'reportingPeriodFrom:*' }) |
