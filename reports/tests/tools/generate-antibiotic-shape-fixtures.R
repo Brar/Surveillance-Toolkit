@@ -57,11 +57,12 @@ setwd(neoipcr_src)
 suppressMessages(pkgload::load_all(neoipcr_src, quiet = TRUE))
 source(file.path(neoipcr_src, "tests", "testthat", "helper-fixtures.R"))
 
-# A reference of seven departments of five patients each: enough infants per
-# department for the per-cent share's quartiles, and enough substance-days per
-# department for the Access share's. The departments are made to differ so both
-# quartile sets are non-degenerate. Days per entry stay short so every stay's
-# denominator is comparable.
+# A reference of seven departments of five patients each, every department
+# three times: enough departments for quartiles, enough infants per department
+# for the per-cent share's, and enough substance-days per department for the
+# Access share's. The seven are made to differ so both quartile sets are
+# non-degenerate. Days per entry stay short so every stay's denominator is
+# comparable.
 ref_entries <- do.call(rbind, lapply(1:7, function(k) {
   pk <- 5 * (k - 1) + seq_len(5)
   n_access <- c(1, 2, 3, 4, 5, 2, 2)[k]
@@ -73,8 +74,9 @@ ref_entries <- do.call(rbind, lapply(1:7, function(k) {
   )
 }))
 ref_ds <- calculate_reference_data(
-  make_patient_entry_test_ds(n_dep = 7L, patients_per_department = 5L, stay_days = 10L,
-                             entries = ref_entries),
+  repeat_departments(make_patient_entry_test_ds(
+    n_dep = 7L, patients_per_department = 5L, stay_days = 10L,
+    entries = ref_entries), 3L),
   use_cache = FALSE)
 
 # A single-department report unit: one substance whose share runs over the

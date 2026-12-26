@@ -3,6 +3,7 @@ lang: de
 params:
   partnerDataFile: NULL
   referenceDataFile: NULL
+  overallReferenceDataFile: NULL
   unitCodes: NULL
   reportingPeriodFrom: NULL
   reportingPeriodTo: NULL
@@ -31,6 +32,8 @@ params:
   includeRiskDensityRateTable: true
   includeAntibioticUtilisationTable: true
   includeSurgicalProcedureRateTable: true
+  includeSsiRateTable: true
+  includeSsiRateGroupsAndStrata: false
   includeResistantPathogenInfectionRateTable: false
   includeOrganismResistanceRateTable: false
   includeAntibioticResistanceTestRateTable: false
@@ -38,6 +41,13 @@ params:
   infectiousAgentRows: "groups"
 subtitle: '`r paste0(params$unitCodes, collapse = ", ")`'
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Make sure the locale is initialised correctly

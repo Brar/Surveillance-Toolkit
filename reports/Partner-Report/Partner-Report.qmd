@@ -13,6 +13,14 @@ params:
   # @type character
   referenceDataFile: NULL
 
+  # Path to the overall JSON reference dataset, where referenceDataFile is
+  # that of a birth-weight class or gestational-age range: figures that few of
+  # the unit's infants carry take the network's design effects from it, which
+  # such a dataset does not hold. The report compares with referenceDataFile
+  # alone. Not used with partnerDataFile, whose figures are calculated.
+  # @type character
+  overallReferenceDataFile: NULL
+
   # Department codes (NeoIPC site codes) to include in this report.
   # Multiple codes are aggregated into one combined render; the
   # subtitle lists them, comma-separated.
@@ -83,7 +91,8 @@ params:
   # @type character
   dhis2Path: NULL
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "rate",
+  # "pooled", and "quartiles" are accepted too.
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "rate"
@@ -140,6 +149,16 @@ params:
   # @type logical
   includeSurgicalProcedureRateTable: true
 
+  # Include the surgical-site-infection rate table.
+  # @type logical
+  includeSsiRateTable: true
+
+  # Add the procedure groups, their infection-risk strata, and their
+  # remainders to the surgical-site-infection rate table, which otherwise
+  # shows the overall row and its three infection-type depths.
+  # @type logical
+  includeSsiRateGroupsAndStrata: false
+
   # Include the resistant-pathogen-infection rate table.
   # @type logical
   includeResistantPathogenInfectionRateTable: false
@@ -163,6 +182,13 @@ params:
   infectiousAgentRows: "groups"
 subtitle: '`r paste0(params$unitCodes, collapse = ", ")`'
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Make sure the locale is initialised correctly

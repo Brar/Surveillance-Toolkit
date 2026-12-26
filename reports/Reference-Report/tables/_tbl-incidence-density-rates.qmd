@@ -16,7 +16,9 @@ include_localised("_methods-incidence-density.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-incidence-density-rates
+#| eval: !expr 'params$includeIncidenceDensityTable'
 #| tbl-cap: !expr 'sR$`tbl-incidence-density-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -91,6 +93,7 @@ gt_tbl <- tbl |>
   gt(rowname_col = "inf") |>
   sub_missing() |>
   gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
@@ -204,18 +207,11 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-incidence-density-rates`$incidence_density_rate,
-        "} = \\frac{\\text{",
-        sR$`tbl-incidence-density-rates`$n_inf,
-        "}}{\\text{",
-        sR$patient_days,
-        "}} \\times ",
-        format_integer(1000),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-incidence-density-rates`$incidence_density_rate,
+      numerator = sR$`tbl-incidence-density-rates`$n_inf,
+      denominator = sR$patient_days,
+      factor = format_integer(1000)),
     locations = cells_column_spanners(spanners = "incidence_density_rate"),
     placement = "right"
   ) |>
@@ -308,15 +304,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -337,16 +324,12 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -358,7 +341,8 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot, naming the rows as the stub prints them where they
@@ -371,5 +355,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(inf = as.character(tbl_data$inf))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "incidence_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "incidence_density_rate_table", sR, row_keys)
 ```

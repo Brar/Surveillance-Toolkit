@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Views of the typed records NeoIPC-Tools returns, each fitting 120 columns. -->
+<Configuration>
+  <ViewDefinitions>
+    <View>
+      <Name>NeoIPC.UserRoleMigrationStep</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.UserRoleMigrationStep</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Action</Label><Width>25</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Target</Label><Width>26</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Detail</Label><Width>56</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Done</Label><Width>5</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Action</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Target</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Detail</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Done</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>NeoIPC.RecordedOptionValue</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.RecordedOptionValue</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Source</Label><Width>9</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Element</Label><Width>28</Width></TableColumnHeader>
+          <TableColumnHeader><Label>OptionSet</Label><Width>22</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Value</Label><Width>16</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Count</Label><Width>6</Width><Alignment>Right</Alignment></TableColumnHeader>
+          <TableColumnHeader><Label>Resolves</Label><Width>8</Width></TableColumnHeader>
+          <TableColumnHeader><Label>IgnoringCase</Label><Width>14</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Counted</Label><Width>7</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Source</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Element</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>OptionSet</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Value</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Count</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Resolves</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>IgnoringCase</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Counted</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>NeoIPC.RecordedOptionCodeChange</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.RecordedOptionCodeChange</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Event</Label><Width>11</Width></TableColumnHeader>
+          <TableColumnHeader><Label>OrgUnit</Label><Width>11</Width></TableColumnHeader>
+          <TableColumnHeader><Label>DataElement</Label><Width>36</Width></TableColumnHeader>
+          <TableColumnHeader><Label>OldCode</Label><Width>22</Width></TableColumnHeader>
+          <TableColumnHeader><Label>NewCode</Label><Width>22</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Done</Label><Width>5</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Event</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>OrgUnit</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>DataElement</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>OldCode</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>NewCode</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Done</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <View>
+      <Name>NeoIPC.UnlistedOptionRemoval</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.UnlistedOptionRemoval</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader><Label>Code</Label><Width>24</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Option</Label><Width>11</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Name</Label><Width>48</Width></TableColumnHeader>
+          <TableColumnHeader><Label>Outcome</Label><Width>11</Width></TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem><PropertyName>Code</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Option</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Name</PropertyName></TableColumnItem>
+              <TableColumnItem><PropertyName>Outcome</PropertyName></TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+    <!--
+        Default view for a NeoIPC.ReportCallSurfaceFinding, the object Get-ReportNeoipcrCallSurface
+        returns. Findings are listed many at a time, so a table is their view: one row per finding,
+        carried in one wrapped column of a configured width. Two properties of PowerShell 7's
+        default output path make that width necessary (observed on pwsh 7.7.1). A table of four
+        configured columns loses its last column on any host narrower than their sum: rendered at
+        width 60, File, Line, and Called print, Called wrapping mid-word, and the Reason that says
+        what is wrong is gone — and a CI log or a pipe is such a host. An auto-sized column, by
+        contrast, holds the whole table back until the end of the stream, which the script's exit
+        discards, leaving the findings in no log at all; a configured width streams the table line
+        by line, before the exit. Wrapping keeps the row's end in sight wherever the host is
+        narrower than the column.
+      -->
+    <View>
+      <Name>NeoIPC.ReportCallSurfaceFinding</Name>
+      <ViewSelectedBy>
+        <TypeName>NeoIPC.ReportCallSurfaceFinding</TypeName>
+      </ViewSelectedBy>
+      <TableControl>
+        <TableHeaders>
+          <TableColumnHeader>
+            <Label>Finding</Label>
+            <Width>76</Width>
+          </TableColumnHeader>
+        </TableHeaders>
+        <TableRowEntries>
+          <TableRowEntry>
+            <Wrap />
+            <TableColumnItems>
+              <TableColumnItem>
+                <ScriptBlock>$_.File + ' ' + $_.Line + ' ' + $_.Called + ' ' + $_.Reason</ScriptBlock>
+              </TableColumnItem>
+            </TableColumnItems>
+          </TableRowEntry>
+        </TableRowEntries>
+      </TableControl>
+    </View>
+  </ViewDefinitions>
+</Configuration>

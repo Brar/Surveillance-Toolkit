@@ -79,7 +79,7 @@ runs.
 
 A deployment therefore sends the references that rules 2 and 3 would drop in a second request, R2, once every
 target exists. For the play package as a whole, which creates everything on a new instance, that is exactly
-`optionGroupSets.optionGroups`: its managing user group comes after the groups it manages.
+`optionGroupSets.optionGroups`: no user group of the package manages another.
 
 ### 2.2 Rule Actions That Send a Notification
 
@@ -381,7 +381,7 @@ The gate runs before the first write and stops the deployment unless each hazard
 | `UnverifiedVersion` | An instance on a DHIS2 release the deployment was not verified on: a line other than 2.40 to 2.43, a patch below 2.40.12, 2.41.10, 2.42.6 or 2.43.1 in its line, or a build with a suffix such as `-SNAPSHOT`. It is checked first, before the deployment asks for confirmation (section 3, step 1) | The behaviour this note records was read in the source of those four releases and observed on them; another release may keep, delete or refuse differently what a write touches |
 | `OrphanDelete` | A child a written parent no longer lists, and that neither `-Delete` nor another parent of the package lists | DHIS2 deletes it with the parent's write (section 1, item 2) |
 | `OptionSetMembership` | An option set that loses members, to no set or to another one, or gains one anywhere but at the end, or a set in `-Delete` | The values stored under the set's data elements keep the codes of the options it loses, and its write detaches those the package lists in no set; an insertion moves every later option in the list users pick from; deleting a set deletes its options |
-| `OptionCodeChange` | An option whose code changes | Stored values hold the option's code, not its id |
+| `OptionCodeChange` | An option whose code changes | Stored values hold the option's code, not its id. Tracker Capture shows a value whose code the set no longer has as empty. A rule that hides a field after an empty one then blanks that field and saves it as soon as the form opens for entry, and reopening the event erases the value itself, both observed on 2.40.12: keep the forms closed until the stored values carry the new code |
 | `OptionNameChange` | An option that keeps its code and changes its name | Stored values hold the code, so every value under it shows the new name; only a review tells a new spelling of the same thing from a new meaning |
 | `SharingGrantRemoval` | A permission the sharing on the instance grants, through the public access string or a user's or user group's grant, that the sharing the package gives the object does not: a grant the package leaves out, or an access string it narrows. DHIS2 reads an access string by position (metadata read and write, data read and write), checks the data positions only for a type whose schema shares data (`DefaultAclService`), and reads a missing access string as granting every permission (`AccessStringHelper.isEnabled`) | Users lose access |
 | `ActiveRuleDelete` | A rule in `-Delete` that is not inert on the instance | Clients keep running it (section 2.9) |
@@ -496,10 +496,11 @@ deployments:
     retire the rule, and a second row of the name is no retirement either — so reading a directory refuses all of
     them, and the generated paths refuse the wrongly-cased and action-carrying shapes with the same diagnosis. The
     round-trip comparator holds the retired rule out only at the retirement's own asymmetry — one side carries it
-    active, the other inert or absent — and compares it by name in every other pairing, case-sensitively like any
-    metadata value: opposite the retirement's legitimate shapes, a shipped row that is lost, un-inerted, or written
-    under a UID other than the deployed one is a difference, and drift among the shipped row's own fields surfaces
-    as a change.
+    active, the other inert or absent — and compares it in every other pairing as one retirement even where the
+    two sides spell the name in different case (E4057 takes either spelling as the same rule), its fields then
+    compared case-sensitively like any metadata value: opposite the retirement's legitimate shapes, a shipped row
+    that is lost, un-inerted, or written under a UID other than the deployed one is a difference, and drift among
+    the shipped row's own fields surfaces as a change.
 2. A later deployment, once clients have synchronized, lists the rule in `-Delete`. A rule in `-Delete` that is not
    inert on the instance is an `ActiveRuleDelete` hazard, deleted only when that is acknowledged. That deletion needs
    the package of a **later** release, one that no longer carries the rule at all: the deployment refuses a

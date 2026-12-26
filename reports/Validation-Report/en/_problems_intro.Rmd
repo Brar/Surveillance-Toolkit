@@ -23,5 +23,5 @@ If this is not the case, please close the browser window and let us know via our
 
 ## Detected Problems {#sec-problems}
 
-The following is a list of patient records where we have found some kind of problem. The records are grouped by enrolment date and event date.
+The following is a list of patient records where we have found some kind of problem. The records are grouped by admission date and event date.
 If a patient record has more than one problem, all of them are listed.

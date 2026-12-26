@@ -34,6 +34,7 @@ format:
 filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-unnumbered-bookmarks.lua"
+  - "../filters/date-meta-now.lua"
 profile:
   group:
     - [en, de]

@@ -9,11 +9,13 @@ script_dir <- dirname(
   sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))
 suppressPackageStartupMessages({
   source(file.path(script_dir, "../common/load-neoipcr.R"))
-  load_neoipcr(dev_pkg_path = file.path(script_dir, "../../../neoipcr"))
+  load_neoipcr()
   source(file.path(script_dir, "../common/parse-args.R"))
   source(file.path(script_dir, "../common/logging.R"))
   source(file.path(script_dir, "../common/helpers.R"))
   source(file.path(script_dir, "../common/interval-flags.R"))
+  source(file.path(script_dir, "../common/withheld.R"))
+  source(file.path(script_dir, "../common/legacy-dataset.R"))
   library(jsonlite)
 })
 
@@ -31,14 +33,19 @@ printUsage <- function() {
     "  --file, -f <path>                 Output JSON file path\n",
     "                                    (stdout if omitted)\n",
     "  --referenceDataFile, -r <path>    Pre-computed reference data JSON\n",
+    "  --overallReferenceDataFile, -R <path>  The overall reference, for its\n",
+    "                                    design effects alone, beside the\n",
+    "                                    reference of a class or range\n",
     "  --reportingPeriodFrom, -s <date>  YYYY-MM-DD\n",
     "  --reportingPeriodTo, -e <date>    YYYY-MM-DD\n",
     "  --birthWeightFrom, -w <number>    Minimal included birth weight\n",
     "  --birthWeightTo, -W <number>      Maximal included birth weight\n",
     "  --gestationWeeksFrom, -g <number> Minimal included gestational age\n",
     "  --gestationWeeksTo, -G <number>   Maximal included gestational age\n",
-    "  --includeNonCorePatients, -n      Include non-core patients\n",
-    "  --includeTestData, -t             Include test departments\n",
+    "  --includeNonCorePatients, -n <true|false>  Include non-core patients\n",
+    "                                    (true when the flag is given alone)\n",
+    "  --includeTestData, -t <true|false>  Include test departments\n",
+    "                                    (true when the flag is given alone)\n",
     "  --validationExceptionFile, -v <path> Input CSV file path\n",
     "  --quiet, -q                       Suppress non-critical output\n",
     "  --verbose, -V                     Verbose output\n",
@@ -61,6 +68,7 @@ short_map <- list(
   f = "file",
   u = "unitCodes",
   r = "referenceDataFile",
+  R = "overallReferenceDataFile",
   s = "reportingPeriodFrom",
   e = "reportingPeriodTo",
   w = "birthWeightFrom",
@@ -104,6 +112,8 @@ configure_logging(report = "partner-report", verbosity = verbosity)
 outputFile <- as_null(args$file, "file")
 unitCodes <- as_vector_or_null(args$unitCodes, "unitCodes")
 referenceDataFile <- as_null(args$referenceDataFile, "referenceDataFile")
+overallReferenceDataFile <- as_null(args$overallReferenceDataFile,
+                                    "overallReferenceDataFile")
 reportingPeriodFrom <- as_date_or_null(args$reportingPeriodFrom, "reportingPeriodFrom")
 reportingPeriodTo <- as_date_or_null(args$reportingPeriodTo, "reportingPeriodTo")
 refuse_reversed_dates(reportingPeriodFrom, reportingPeriodTo,
@@ -159,18 +169,24 @@ imported_data <- neoipcr::import_dhis2(
   dataset_options = datasetOptions
 )
 
-# Load reference data if provided
-reference_data <- NULL
-if (!is.null(referenceDataFile)) {
-  if (!file.exists(referenceDataFile)) {
-    rlang::abort(sprintf("Reference data file not found: '%s'", referenceDataFile))
+# Load the reference data that is provided
+read_reference_file <- function(path) {
+  if (is.null(path)) {
+    return(NULL)
   }
-  logVerbose("Loading reference data: {referenceDataFile}")
-  reference_data <- jsonlite::unserializeJSON(
-    readChar(referenceDataFile, file.info(referenceDataFile)$size))
+  if (!file.exists(path)) {
+    rlang::abort(sprintf("Reference data file not found: '%s'", path))
+  }
+  logVerbose("Loading reference data: {path}")
+  rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
+    readChar(path, file.info(path)$size)))
 }
+reference_data <- read_reference_file(referenceDataFile)
+overall_reference_data <- read_reference_file(overallReferenceDataFile)
 
-unit_data <- calculate_partner_department_data(imported_data, reference_data)
+unit_data <- calculate_partner_department_data(
+  imported_data, reference_data = reference_data,
+  overall_reference_data = overall_reference_data)
 
 # If reference data is provided, produce a neoipcr_bnch_ds (benchmark).
 # Otherwise, output the neoipcr_rep_ds (department data) directly.
@@ -180,6 +196,8 @@ output_data <- if (!is.null(reference_data)) {
 } else {
   unit_data
 }
+effects_caution <- network_effects_caution(output_data)
+if (!is.null(effects_caution)) logWarn(effects_caution)
 
 logDebug("Data generation completed.")
 

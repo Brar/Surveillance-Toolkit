@@ -97,14 +97,15 @@ test_that("every table caption is a title, in title case and without a period", 
     "Incidence Density Rates of Nosocomial Infections",
     "Infections in Which an Infectious Agent Has Been Identified, Including Secondary BSI Following the Infection",
     "Patients Exposed to Risk and Protective Factors and Their Days of Exposure",
-    "Records the NeoIPC Coordinating Centre Reconciled",
+    "Automatic Reconciliation of the Records for This Report",
     "Antibiotic Resistance Diagnostics",
     "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents",
     "Records Flagged by the Validation Rules",
     "Microbiological Testing of Nosocomial Infections and Its Yield by Infection Type",
     "Resistance Rates by Infectious Agent",
     "Secondary Bloodstream Infections",
-    "Surgical Procedures by Procedure Group")))
+    "Surgical Procedures by Procedure Group",
+    "Surgical Site Infections per 100 Surgical Procedures")))
 })
 
 test_that("the header labels hyphenate the unit and name the agents", {
@@ -180,6 +181,17 @@ test_that("a printed date gives the day, the month's name and the full year", {
     expect_identical(sR$months$december, "December")
     expect_length(names(sR$months), 12L)
     expect_identical(sR$date_format, "{day} {month} {year}")
+    # Every month number must reach its own name: a swapped pair in the
+    # formatter or a misspelled name in the string resources otherwise can
+    # leave all sampled months untouched.
+    for (month_number in seq_along(month.name)) {
+      expect_identical(
+        format_date_named(
+          as.Date(sprintf("2026-%02d-01", month_number)), sR),
+        paste("1", month.name[month_number], "2026"),
+        info = month.name[month_number]
+      )
+    }
     # A timestamp reads both of its halves in UTC: a morning instant tagged
     # to a zone east of UTC must not print the day before its UTC time, and
     # a missing instant prints NA rather than a joined "NA NA UTC".

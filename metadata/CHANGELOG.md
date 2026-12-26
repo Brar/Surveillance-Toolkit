@@ -13,6 +13,114 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- The packages carry the translations of the languages that `package-languages.yml` lists, and of no other. A listed
+  language brings the texts of the forms too, which no earlier package translated, beside the names of the antimicrobial
+  substances and the infectious agents, and in a release all of these are translated. The names of a part of the options,
+  which `0.4.0-alpha` carried in German and in Spanish, go in once their language is listed.
+- The list gives each language the DHIS2 locale under which its translations are written, since DHIS2 up to 2.41 can
+  offer a language that it does not bring along only with a country. Ukrainian is `uk_UA`; an administrator adds that
+  locale once on an instance, in the Maintenance app.
+- The descriptions of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` and `NEOIPC_SURGERY_INFECTION_SIGNS`, which the forms show
+  as help text, say what to leave out of these free-text fields, as the Core Protocol's definitions do: anything that
+  could identify the patient or another person, such as a name, a date, a bed or a room, or a hospital record number.
+  The procedure description takes the name or description of the procedure only, and the signs of infection are entered
+  on their own, not as the passage of the operation note they come from.
+- The forms state which rule attributes a secondary BSI to a pneumonia, NEC, or SSI: an infectious agent was identified
+  from a blood specimen collected from 3 days before to 13 days after the infection date of the primary infection, and
+  matches one identified at the primary site where one was. Where none was, as always for NEC, whose form records none,
+  the finding from the blood meets one of the definitions of a laboratory-confirmed bloodstream infection instead. The
+  help texts gave the window alone, counted it from the first symptoms, and admitted any secondary sepsis. The sections
+  of the pneumonia and NEC forms are named "Secondary bloodstream infection (BSI)", as the SSI form's is, without
+  "/Sepsis", and the help texts of the infectious agents name the blood specimen of the secondary BSI.
+- The help texts on device association and secondary BSI count from the infection date, the label the forms give that
+  day. Each form explains it once, as the protocol defines it for that infection, where the explanations differed: the
+  day of the first symptoms or, without symptoms, the day the specimen of the first positive test was collected, and for
+  NEC and SSI the day of the imaging, operation, or pathological examination that showed the infection.
+- The help text on the device association of a pneumonia counts invasive and non-invasive ventilation separately and
+  records the pneumonia as INV-associated where it meets the criteria for both, where it asked for that whenever the two
+  were used intermittently.
+- The field `NEOIPC_BSI_AB_TREATMENT` asks for systemic antibiotic therapy, in its label and its help text, as was
+  always meant, where it said intravenous: a course by any systemic route counts, a topical one does not.
+- The help text on beginning or increase in respiratory support says what counts as one, as the protocol's note does.
+- The messages on an unmet definition of clinical sepsis and of LCBSI caused by common commensals can be translated in
+  full: the sentence stood in the rule's expression, which DHIS2 does not translate, and the expression now adds only
+  the number of findings. The messages on clinical sepsis and on a common commensal recovered once now also name the
+  antibiotic treatment, which the rules check, and those that count the features say that all laboratory findings
+  together count as 1. No rule's condition changes.
+
+### Removed
+
+- `NEOIPC_BSI_IRRITABILITY`, `NEOIPC_BSI_INTERLEUKIN`, `NEOIPC_HAP_PURULENT_TRACHEAL_ASPIRATE`, and
+  `NEOIPC_NEC_ABDOMINAL_DISTENSION` have no description any more, and so no help text in the forms: it only repeated the
+  field's label.
+
+### Fixed
+
+- The message on an admission date that differs from the enrolment's shows the admission date recorded with the
+  enrolment, with which the rule compares it, where it showed the enrolment date.
+- The help text on respiratory support asks for at least 2 days of stability or improvement, as the protocol does, where
+  it asked for stability alone.
+- The help text on an infection present at the time of surgery loses a doubled "seen" and a capital in mid-sentence.
+- The description of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` reads "as it is typically called", where it doubled "it".
+- "e.g." takes a comma, where it had a semicolon, in the descriptions of `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION`,
+  `NEOIPC_SURGERY_IMPLANT`, and the section `NEOIPC_NEC_STG_SECT_SEC_BSI`, which also reads "its complications", where
+  it had "it's".
+- The descriptions of `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE`, `NEOIPC_SURGERY_SIDE_PROCEDURE_CODE_1`, and
+  `NEOIPC_SURGERY_SIDE_PROCEDURE_CODE_2` read "the one causing the highest risk", where they had "the on"; that of
+  `NEOIPC_SURGERY_REVISION_PROCEDURE` reads "follow-up", where it had "follwo-up"; and that of
+  `NEOIPC_SURGERY_EMERGENCY_PROCEDURE` ends its "No" answer with a full stop before "Unknown".
+- Two messages that the forms show are spelled correctly: the one on the day of life of an admission after the day of
+  birth ("happened"), and the one on an unmet pneumonia definition, which doubled "the".
+- Misspellings are corrected in the descriptions of the nine `NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS` to `_09_DAYS`
+  ("antibiotic"), `NEOIPC_SURVEILLANCE_END_AB_DAYS` ("means"), `NEOIPC_HAP_INCREASED_RESPIRATORY_SECRETION`
+  ("endotracheal"), `NEOIPC_HAP_DEVICE_ASSOCIATION` ("Ventilation", and a doubled "is"), the program stage
+  `NEOIPC_STG_BSI` ("primary bloodstream infection"), and the program rule `NEOIPC_ADM_DOL_VAL_150_PLUS` ("or more").
+
+## [0.4.0-alpha] - 2026-12-20
+
+### Changed
+
+- The user roles are redesigned around the apps NeoIPC's users work in (Tracker Capture, Capture, the Dashboard, and
+  NeoIPC-App), as [common/README.md](common/README.md) describes. Every role has a `NEOIPC_` code, and there are
+  seven: `NEOIPC_DATA_ENTRY` (the former Data entry), `NEOIPC_REPORTS` (the former ReportViewer), `NEOIPC_REOPEN`
+  (new), `NEOIPC_DELETE` (the former Update Delete User), `NEOIPC_REPORTING_ADMIN` (the former NeoIPC Admin),
+  `NEOIPC_INFECTIOUS_AGENT_CURATOR` (new, which opens the Messaging app to the curators of the infectious-agent list),
+  and `NEOIPC_USER_MANAGER` (the former User Manager); each successor keeps its predecessor's UID. Regular users no
+  longer hold authorities that only the legacy NeoIPC apps used, nor `F_USER_VIEW`; the reopen and delete rights are
+  roles of their own, so that a site can keep them with a few of its users; and the user manager holds every authority
+  of the roles it grants. Base, Metadata export, NeoDecoExport, Nothing, Organisation Unit Manager, Self-registered,
+  StandardUserRole, and UserReader leave the package. The play package adds a reporting administrator, a user manager,
+  and a curator, each scoped to the NeoIPC root.
+- No role carries an authority DHIS2 2.41 no longer keeps. Tracker Capture still reads `F_PROGRAM_DASHBOARD_CONFIG_ADMIN`
+  from a user's authorities, so no regular user saves or locks the program's dashboard layout, nor removes a widget
+  under a locked one; superusers keep these through `ALL`. When a deployment changes a role's authorities, DHIS2 marks
+  its members' sessions as expired, which takes effect at a member's next page request; an app already open goes on
+  with the old authorities until then, and restarting DHIS2 ends every session.
+- The package no longer defines DHIS2's own Superuser role, which DHIS2 creates on a database's first start; the play
+  administrator refers to it by its identifier.
+- The user groups follow the WHO package exporter's convention: `NEOIPC_ACCESS` (the former `NEOIPC`, data read),
+  `NEOIPC_DATA_CAPTURE` (the former `NEOIPC_DATA_EDITORS`, data write), and a new `NEOIPC_ADMIN` (metadata write), with
+  `NEOIPC_INFECTIOUS_AGENT_CURATORS` the former `NEOIPC_PATHOGEN_LIST_ADMINS`; each keeps its UID. `NEOIPC_SPAIN`,
+  `NEOIPC_TESTERS`, and `NEOIPC_USER_MANAGERS` leave the package.
+- Every object gives the public metadata read and no more, but for the groups `NEOIPC_ADMIN` and
+  `NEOIPC_INFECTIOUS_AGENT_CURATORS` and the placeholder validation rule, which only superusers read: the sharing
+  profiles are `PUBLIC_READ`, `PROGRAM_DATA`, and `SUPERUSERS_ONLY`, the generated option sets and groups included.
+  The org-unit group `TEST_UNITS` becomes readable by every user, so that a report rendered by any account leaves the
+  test departments out.
+- The registration form's warning about an implausible gestational age groups its range explicitly, as
+  `days != 0 && (days < 161 || days >= 310)`; it warns exactly as before, and its description says "at least 310".
+
+### Removed
+
+- The org-unit attributes `OPERATIONAL_CONTACT` and `REPRESENTATIVE`: DHIS2 returns an org unit's attribute values to
+  every user whatever the attribute's sharing, and NeoIPC's tools keep contact details outside DHIS2.
+- The org-unit attributes of the NeoDeco trial's dates, `NEODECO_BASELINE_START`, `NEODECO_INTERVENTION_START`,
+  `NEODECO_INTERVENTION_END`, and `NEODECO_RR_SURVEILLANCE_END`: the trial has concluded. The trial-site group
+  `NEOIPC_NEODECO_TRIAL_SITES` stays, since the registration form's rules for birth weight and gestational age
+  read it.
+
 ## [0.3.0-alpha] - 2026-12-03
 
 ### Changed

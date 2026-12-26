@@ -32,16 +32,21 @@
 function Get-NeoIPCMetadataTranslatableField {
     # The ordered (property, token) pairs translatable on a type: the INTERSECTION of the type map's mapped
     # Properties with $NeoIPCMetadataTranslatableProperties, so the set auto-tracks the type maps (a property
-    # that isn't structurally carried is not translated either — base value and translation stay in lockstep).
+    # that isn't structurally carried is not translated either — base value and translation stay in lockstep), less
+    # the type's $NeoIPCMetadataTranslationIgnoredTokens. None for the types in $NeoIPCMetadataUntranslatedTypes. So
+    # extraction and injection leave both out alike.
     [CmdletBinding()]
     [OutputType([System.Collections.Generic.List[object]])]
     param([Parameter(Mandatory)][string]$Type)
     $fields = [System.Collections.Generic.List[object]]::new()
+    if ($script:NeoIPCMetadataUntranslatedTypes -ccontains $Type) { return , $fields }
     $map = $script:NeoIPCMetadataTypeMaps[$Type]
     if (-not $map) { return , $fields }
     foreach ($prop in $map.Properties.Keys) {
         if ($script:NeoIPCMetadataTranslatableProperties.Contains($prop)) {
-            $fields.Add([ordered]@{ Property = $prop; Token = $script:NeoIPCMetadataTranslatableProperties[$prop] })
+            $token = $script:NeoIPCMetadataTranslatableProperties[$prop]
+            if ($script:NeoIPCMetadataTranslationIgnoredTokens[$Type] -ccontains $token) { continue }
+            $fields.Add([ordered]@{ Property = $prop; Token = $token })
         }
     }
     return , $fields
@@ -53,7 +58,9 @@ function Get-NeoIPCMetadataOptionSetCodeIndex {
     [CmdletBinding()]
     [OutputType([hashtable])]
     param([Parameter(Mandatory)]$Package)
-    $index = @{}
+    # Ordinal: keyed by optionSet UID, case-exact in object identity (typedEquals,
+    # BaseIdentifiableObject.java:547-548).
+    $index = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($os in @($Package['optionSets'])) {
         if ($os -is [System.Collections.IDictionary] -and $os['id'] -and $os['code']) {
             $index[[string]$os['id']] = [string]$os['code']
@@ -63,17 +70,16 @@ function Get-NeoIPCMetadataOptionSetCodeIndex {
 }
 
 function Get-NeoIPCMetadataGeneratedTranslationKeyIndex {
-    # Build the lookup that gives every ontology/matrix-GENERATED code-less object (resistance / field-gating /
-    # substance program-rule VARIABLES, RULES and their ACTIONS) a stable, name-independent translation key, so the
-    # gettext msgctxt of those entries is a semantic key mirroring the DE code scheme (NEOIPC_BSI_PATHOGEN_1_SET_3GCR)
-    # instead of the volatile minted UID. The key is derived from the generator PLANS — the same plans
-    # Get-NeoIPCMetadataGeneratedKeys identifies the families from — so it stays in step with what the generators
-    # produce and is independent of the display NAME: a reworded rule keeps its msgctxt (only the msgid changes, which
-    # fuzzes the translation for re-review) and an added slot inserts a LOCAL block instead of reshuffling the whole
-    # catalogue. Generated DATA ELEMENTS are NOT in this index — they already carry a stable code, so they key by code.
-    # The lookup is by the object's slot-normalised name (variables / rules) or, for actions (which carry no name),
-    # by the owning-rule id resolved within the package. Slot counts default to the module-wide counts, matching the
-    # deployed export the package is built from.
+    # Build the lookup that gives every ontology/matrix-GENERATED program-rule ACTION (of the resistance /
+    # field-gating / substance rules) a stable, name-independent translation key, so the gettext msgctxt of those
+    # entries is a semantic key mirroring the DE code scheme instead of the volatile minted UID
+    # (NEOIPC_SURV_END_AB_SUBST_DAYS_VR/SHOWERROR/NEOIPC_SURVEILLANCE_END_AB_DAYS). An action carries neither code nor name, so its key starts with that of its RULE, which is
+    # derived from the generator PLANS — the same plans Get-NeoIPCMetadataGeneratedKeys identifies the families from —
+    # so it stays in step with what the generators produce, and an added slot inserts a LOCAL block instead of
+    # reshuffling the whole catalogue. Generated DATA ELEMENTS are NOT in this index — they already carry a stable
+    # code, so they key by code. A rule is looked up by its slot-normalised name, an action by the owning-rule id
+    # resolved within the package. Slot counts default to the module-wide counts, matching the deployed export the
+    # package is built from.
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
@@ -82,22 +88,11 @@ function Get-NeoIPCMetadataGeneratedTranslationKeyIndex {
         [ValidateRange(1, 99)][int]$SubstanceCount = $script:NeoIPCSubstanceSlotCount
     )
     $ordinal = [System.StringComparer]::Ordinal
-    $varKeyByName = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
     $ruleKeyByName = [System.Collections.Generic.Dictionary[string, string]]::new($ordinal)
 
-    # Each generated variable/rule keys by its authored CODE (== its msgctxt once minted): Get-NeoIPCGeneratedObjectCode
-    # is the single derivation the generators also mint from, so an object's code and its key are one value. The
-    # virus family is deliberately absent (its rule/vars key by code once minted; its actions stay UID-keyed — step 2).
-    foreach ($p in @(Get-NeoIPCPathogenVariablePlan -PathogenCount $PathogenCount)) {
-        $varKeyByName[(ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$p['Name']))] = Get-NeoIPCGeneratedObjectCode -PlanItem $p -Family 'pathogenVar'
-    }
-    foreach ($p in @(Get-NeoIPCPathogenFieldGatingVariablePlan -PathogenCount $PathogenCount)) {
-        $varKeyByName[(ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$p['Name']))] = Get-NeoIPCGeneratedObjectCode -PlanItem $p -Family 'fieldGatingVar'
-    }
-    foreach ($p in @(Get-NeoIPCSubstanceVariablePlan -SubstanceCount $SubstanceCount)) {
-        $varKeyByName[(ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$p['Name']))] = Get-NeoIPCGeneratedObjectCode -PlanItem $p -Family 'substanceVar'
-    }
-
+    # Each generated rule keys by its authored CODE: Get-NeoIPCGeneratedObjectCode is the single derivation the
+    # generators also mint from, so a rule's code and its key are one value. The virus family is deliberately absent:
+    # its actions key by their UID.
     foreach ($p in @(Get-NeoIPCPathogenRulePlan -PathogenCount $PathogenCount)) {
         $ruleKeyByName[(ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$p['Name']))] = Get-NeoIPCGeneratedObjectCode -PlanItem $p -Family 'pathogenRule'
     }
@@ -123,18 +118,16 @@ function Get-NeoIPCMetadataGeneratedTranslationKeyIndex {
     }
 
     [pscustomobject]@{
-        VariableKeyByName   = $varKeyByName
-        RuleKeyByName       = $ruleKeyByName
+        RuleKeyByName      = $ruleKeyByName
         RuleStructKeyById   = $ruleStructKeyById
         DataElementCodeById = $deCodeById
     }
 }
 
 function Get-NeoIPCMetadataGeneratedTranslationKey {
-    # The stable semantic translation key for a GENERATED code-less object, or $null when the object is not a
-    # generated variable / rule / action (it then falls back to the UID). Variables and rules look up by slot-
-    # normalised name; an action keys by its owning rule's struct key + action type (+ target DE code where it has
-    # one, so the multi-action hide / when-empty rules stay unique). Symmetric across extraction and injection — both
+    # The stable semantic translation key for an action of a GENERATED program rule, or $null for any other object
+    # (it then falls back to the UID): the owning rule's struct key + action type (+ target DE code where it has one,
+    # so the multi-action hide / when-empty rules stay unique). Symmetric across extraction and injection — both
     # reach it through Get-NeoIPCMetadataTranslationKey with the same index, so the keys always match.
     [CmdletBinding()]
     [OutputType([string])]
@@ -143,40 +136,26 @@ function Get-NeoIPCMetadataGeneratedTranslationKey {
         [Parameter(Mandatory)]$Object,
         [Parameter(Mandatory)]$Index
     )
-    switch ($Type) {
-        'programRuleVariables' {
-            $nn = ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$Object['name'])
-            if ($Index.VariableKeyByName.ContainsKey($nn)) { return $Index.VariableKeyByName[$nn] }
-            return $null
-        }
-        'programRules' {
-            $nn = ConvertTo-NeoIPCSubstanceUnpaddedName ([string]$Object['name'])
-            if ($Index.RuleKeyByName.ContainsKey($nn)) { return $Index.RuleKeyByName[$nn] }
-            return $null
-        }
-        'programRuleActions' {
-            $pr = $Object['programRule']
-            $rid = if ($pr -is [System.Collections.IDictionary]) { [string]$pr['id'] } else { [string]$pr }
-            if ([string]::IsNullOrEmpty($rid) -or -not $Index.RuleStructKeyById.ContainsKey($rid)) { return $null }
-            $ruleKey = $Index.RuleStructKeyById[$rid]
-            $atype = [string]$Object['programRuleActionType']
-            $de = $Object['dataElement']
-            $deId = if ($de -is [System.Collections.IDictionary]) { [string]$de['id'] } else { [string]$de }
-            $deCode = if (-not [string]::IsNullOrEmpty($deId) -and $Index.DataElementCodeById.ContainsKey($deId)) { $Index.DataElementCodeById[$deId] } else { $null }
-            if (-not [string]::IsNullOrEmpty($deCode)) { return "$ruleKey/$atype/$deCode" }
-            return "$ruleKey/$atype"
-        }
-    }
-    return $null
+    if ($Type -cne 'programRuleActions') { return $null }
+    $pr = $Object['programRule']
+    $rid = if ($pr -is [System.Collections.IDictionary]) { [string]$pr['id'] } else { [string]$pr }
+    if ([string]::IsNullOrEmpty($rid) -or -not $Index.RuleStructKeyById.ContainsKey($rid)) { return $null }
+    $ruleKey = $Index.RuleStructKeyById[$rid]
+    $atype = [string]$Object['programRuleActionType']
+    $de = $Object['dataElement']
+    $deId = if ($de -is [System.Collections.IDictionary]) { [string]$de['id'] } else { [string]$de }
+    $deCode = if (-not [string]::IsNullOrEmpty($deId) -and $Index.DataElementCodeById.ContainsKey($deId)) { $Index.DataElementCodeById[$deId] } else { $null }
+    if (-not [string]::IsNullOrEmpty($deCode)) { return "$ruleKey/$atype/$deCode" }
+    return "$ruleKey/$atype"
 }
 
 function Get-NeoIPCMetadataTranslationKey {
     # The key segment of an object's translation msgctxt, guaranteeing a UNIQUE msgctxt per (object, token). Code-keyed
     # where a code exists (survives UID regeneration, matches the legacy .<locale>.csv sidecars; options have no unique
-    # code on their own — Option.code repeats across sets — so they key by <optionSetCode>/<optionCode>). A code-less
-    # GENERATED rule / variable / action keys by a stable SEMANTIC key from Get-NeoIPCMetadataGeneratedTranslationKey
-    # (the DE-code-scheme key, name-independent — passed via $GeneratedKeyIndex). Any other code-less type (program
-    # stages / sections, validation rules, hand-authored rules, ...) keys by the object UID, NOT the name: DHIS2 does
+    # code on their own — Option.code repeats across sets — so they key by <optionSetCode>/<optionCode>). A
+    # GENERATED rule's action keys by a stable SEMANTIC key from Get-NeoIPCMetadataGeneratedTranslationKey
+    # (the DE-code-scheme key, name-independent — passed via $GeneratedKeyIndex). Any other code-less object (the
+    # action of a hand-authored rule, a validation rule, ...) keys by the object UID, NOT the name: DHIS2 does
     # not constrain those names to be unique (e.g. two programStageSections can share a name), so a name key would
     # collide into a gettext-invalid duplicate msgctxt — the readable meaning is the English msgid. Returns $null when
     # no usable key exists (the object is then skipped).
@@ -185,7 +164,8 @@ function Get-NeoIPCMetadataTranslationKey {
     param(
         [Parameter(Mandatory)][string]$Type,
         [Parameter(Mandatory)]$Object,
-        [hashtable]$OptionSetCodeById = @{},
+        # Ordinal, matching the map its producer Get-NeoIPCMetadataOptionSetCodeIndex builds: keyed by option-set UID.
+        [hashtable]$OptionSetCodeById = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal),
         $GeneratedKeyIndex = $null
     )
     if ($Type -eq 'options') {
@@ -243,10 +223,11 @@ function Get-NeoIPCMetadataTranslationUnit {
             # translated here — excluded from BOTH extraction and injection so the two stay symmetric (a raw export
             # carrying their translations[] must not be wiped on Import).
             if (Test-NeoIPCMetadataDomainExcluded -Type $type -Object $obj -DomainSetIds $domainSetIds) { continue }
+            if (Test-NeoIPCMetadataVariableAssignment -Type $type -Object $obj) { continue }
             # NOTE — the ontology/matrix-GENERATED families (Test-NeoIPCMetadataGeneratedExcluded: per-slot pathogen /
-            # substance DEs, resistance / field-gating / substance PRVs+rules+actions) are deliberately NOT excluded
-            # here, unlike the directory emit + comparator. The generators do not copy translations[] and
-            # New-NeoIPCMetadataPackage drops translations, so this PO is their SOLE translation source on the
+            # substance DEs, resistance / field-gating / substance rule actions) are deliberately NOT excluded
+            # here, unlike the directory emit + comparator. Neither the generators nor the directory carry
+            # translations[] for them, so this PO is their SOLE translation source on the
             # importable package — mirroring the directory exclusion here would permanently drop every generated-family
             # translation. Do NOT add the generated predicate to the PO path.
             # Which TOKENS this object already carries a translation for. Only the token set is needed — the
@@ -308,7 +289,13 @@ function Get-NeoIPCMetadataTranslationUnit {
     }
     $collisions = @($byCtx.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 })
     if ($collisions.Count -gt 0) {
-        $detail = ($collisions | ForEach-Object { "'{0}' on {1}" -f $_.Key, ((@($_.Value) | Sort-Object -Unique) -join ' + ') }) -join '; '
+        # De-duplicate and order the colliding UIDs ORDINALLY (case-exactly, culture-free — a culture sort orders
+        # case twins differently per machine, da-DK the other way round), so the report reads the same everywhere.
+        $detail = ($collisions | ForEach-Object {
+            $uids = [System.Collections.Generic.SortedSet[string]]::new([System.StringComparer]::Ordinal)
+            foreach ($v in $_.Value) { [void]$uids.Add($v) }
+            "'{0}' on {1}" -f $_.Key, ($uids -join ' + ')
+        }) -join '; '
         throw "Duplicate translation msgctxt (would produce a gettext-invalid PO): $detail. Two metadata objects map to the same key."
     }
     return , $units
@@ -471,7 +458,8 @@ function Read-NeoIPCMetadataPoText {
 function Add-NeoIPCMetadataTranslationToPackage {
     # Inject per-locale PO translations onto a package's objects as translations[] = [{ property, locale, value }].
     # PoByLocale is { locale -> parsed entry list (Read-NeoIPCMetadataPoText output) }. Fuzzy and empty entries
-    # are skipped (unreviewed / untranslated). For each translatable object/field the msgctxt is recomputed
+    # are skipped (unreviewed / untranslated), and so is one whose msgid is not the object's present English: it
+    # translates an earlier text. For each translatable object/field the msgctxt is recomputed
     # (identical scheme to extraction) and matched against each locale's PO; a kept msgstr becomes a translations[]
     # entry. The rebuilt array is sorted (locale, then token) for deterministic output, and replaces whatever
     # translations[] the object carried. Mutates and returns $Package.
@@ -481,12 +469,14 @@ function Add-NeoIPCMetadataTranslationToPackage {
         [Parameter(Mandatory)]$Package,
         [Parameter(Mandatory)][hashtable]$PoByLocale
     )
-    # locale -> { msgctxt -> msgstr } over the kept (non-fuzzy, non-empty) translations only.
-    $byLocale = @{}
+    # locale -> { msgctxt -> entry } over the kept (non-fuzzy, non-empty) translations only. The outer map
+    # keys are locale codes and the inner ones msgctxt tokens, both case-sensitive: ordinal (the inner $map
+    # below is already built Ordinal explicitly, which is why this map is not left to the literal default).
+    $byLocale = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($locale in $PoByLocale.Keys) {
-        $map = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+        $map = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
         foreach ($e in $PoByLocale[$locale]) {
-            if ($e.Msgctxt -and -not $e.Fuzzy -and -not [string]::IsNullOrEmpty([string]$e.Msgstr)) { $map[[string]$e.Msgctxt] = [string]$e.Msgstr }
+            if ($e.Msgctxt -and -not $e.Fuzzy -and -not [string]::IsNullOrWhiteSpace([string]$e.Msgstr)) { $map[[string]$e.Msgctxt] = $e }
         }
         $byLocale[$locale] = $map
     }
@@ -498,6 +488,12 @@ function Add-NeoIPCMetadataTranslationToPackage {
     $domainSetIds = Get-NeoIPCMetadataDomainOptionSetIds -Package $Package
     $generatedKeyIndex = Get-NeoIPCMetadataGeneratedTranslationKeyIndex -Package $Package
     $locales = @($PoByLocale.Keys | Sort-Object)
+    # No catalogue translates these types, and a translated name that a raw export brings along breaks the rules.
+    foreach ($type in $script:NeoIPCMetadataUntranslatedTypes) {
+        foreach ($obj in @($Package[$type])) {
+            if ($obj -is [System.Collections.IDictionary] -and $obj.Contains('translations')) { $obj.Remove('translations') }
+        }
+    }
     foreach ($type in $script:NeoIPCMetadataTypeMaps.Keys) {
         $fields = Get-NeoIPCMetadataTranslatableField -Type $type
         if ($fields.Count -eq 0) { continue }
@@ -511,6 +507,10 @@ function Add-NeoIPCMetadataTranslationToPackage {
             # the antibiotic domain (groups + group-sets) and the domain pathogen/substance option sets. Leave them intact.
             if (Test-NeoIPCAntibioticTranslationExcluded -Type $type -Code ([string]$obj['code'])) { continue }
             if (Test-NeoIPCMetadataDomainExcluded -Type $type -Object $obj -DomainSetIds $domainSetIds) { continue }
+            if (Test-NeoIPCMetadataVariableAssignment -Type $type -Object $obj) {
+                if ($obj.Contains('translations')) { $obj.Remove('translations') }
+                continue
+            }
             # As in extraction, the ontology/matrix-GENERATED families are deliberately NOT excluded here — the PO is
             # their sole translation source on the import, so excluding them would drop those translations
             # (see Get-NeoIPCMetadataGeneratedKeys / Test-NeoIPCMetadataGeneratedExcluded).
@@ -519,8 +519,9 @@ function Add-NeoIPCMetadataTranslationToPackage {
                 $localeMap = $byLocale[$locale]
                 foreach ($field in $orderedFields) {
                     $ctx = "$type/$key/$($field.Token)"
-                    $val = if ($localeMap.ContainsKey($ctx)) { $localeMap[$ctx] } else { $null }
-                    if ([string]::IsNullOrEmpty($val)) { continue }
+                    if (-not $localeMap.ContainsKey($ctx)) { continue }
+                    if ([string]$localeMap[$ctx].Msgid -cne [string]$obj[$field.Property]) { continue }
+                    $val = [string]$localeMap[$ctx].Msgstr
                     # Skip a translation identical to the base value: DHIS2 falls back to the base field when a
                     # locale has no translation, so storing the same string again changes nothing a client sees
                     # and only inflates the package. This is not the catalogue's business — a translator marking a
@@ -596,6 +597,19 @@ function Test-NeoIPCAtcGroupCode {
     [OutputType([bool])]
     param([AllowEmptyString()][AllowNull()][string]$Code)
     return $Code -cmatch '^[A-Z][0-9]{2}[A-Z]{2}$'
+}
+
+function Test-NeoIPCMetadataVariableAssignment {
+    # True for a program rule action that assigns a value. Its `content` is no message but the name of the program
+    # rule variable to write to (#{...}), which Tracker Capture takes from the TRANSLATED content, so a translation
+    # would have the value assigned to a variable that does not exist (d2-tracker/dhis2.angular.services.js).
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Type,
+        [Parameter(Mandatory)]$Object
+    )
+    return ($Type -ceq 'programRuleActions') -and ([string]$Object['programRuleActionType'] -ceq 'ASSIGN')
 }
 
 function Test-NeoIPCAntibioticTranslationExcluded {

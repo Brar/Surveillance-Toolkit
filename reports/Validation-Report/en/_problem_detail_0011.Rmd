@@ -18,7 +18,7 @@ There may be different reasons for this:
     If you still believe that this is a surgical site infection, please contact us (e.g. via our [support email address](mailto:`r support_email_address`)).
     If you have verified that it is not a surgical site infection, please delete the event form (see @sec-solution-12).
 
-2. No form has been created for the surgical procedure
+2. No form has been created for the surgical procedure.
 
     Please create an event form for the surgical procedure in the NeoIPC Surveillance platform (see @sec-solution-14), fill it out and complete it (see @sec-solution-8).
 

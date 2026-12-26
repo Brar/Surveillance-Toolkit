@@ -1,0 +1,1 @@
+Some values in the records used for this report were corrected automatically, without changing the stored records; @tbl-reconciliation-summary shows what was corrected, and in how many records.

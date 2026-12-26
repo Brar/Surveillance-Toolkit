@@ -12,6 +12,13 @@ if (!requireNamespace("gt", quietly = TRUE)) {
   stop("gt is required to build the testing tables these tests read")
 }
 
+if (!requireNamespace("neoipcr", quietly = TRUE)) {
+  # The withheld case below marks its base dataset through the engine, as
+  # every withheld case does; the CI reports-test step installs the commit
+  # named in reports/tests/fixtures/neoipcr-commit.
+  stop("neoipcr is required to mark the withheld fixture this file's blood-culture case uses")
+}
+
 # The render harness — the setup, the chunk extraction, `render_case`, and
 # the table readers — is `helper-report-render.R`, shared with the
 # resistance and secondary-BSI table tests.
@@ -274,23 +281,46 @@ test_that("the Partner testing table stands on infections alone: a
   expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
 })
 
-test_that("the blood-culture note marks the reference's Tested cell on a
-           row where only the reference lost its share tested", {
+test_that("the blood-culture note marks the reference's Tested cell on the
+           BSI row alone, and a mark blanking another row's Tested cell
+           stands under the withheld-cell note", {
+  slot <- "infectious_agent_detection_rate_per_inf_type_table"
+  # The blood-culture note needs a reference BSI row with a standing share,
+  # so the case reads the family whose reference holds primary sepsis.
+  base <- withheld_base("bsi")
+  # The engine's mark on the SSI row is what blanks the Tested cell for the
+  # withheld-cell note; the marked benchmark hands the joined table in the
+  # grid order the engine builds it.
+  ref_slot <- withheld_reference_slot(base, slot)
+  ds <- withheld_dataset_with_marks(
+    stats::setNames(list(ref_slot), slot),
+    list(list(table = slot, part = "tested_pooled", keys = c(inf = "ssi"))))
+  merged <- withheld_reference_join(ds, slot)
+
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
-    infectious_agent_detection_rate_per_inf_type_table =
-      fixture_detection_own_missing_ref_share()),
+    infectious_agent_detection_rate_per_inf_type_table = merged,
+    dataset_names = c("own", "ref"),
+    withheld = list(ref = ds$withheld)),
     label = "tbl-infectious-agent-detection-rate")
 
   # Each Tested column's note reads its own share's pair: the reference
   # lost its share tested on the SSI row, where the department never had a
-  # share to lose, and the note must not depend on the department's figures
-  # there.
+  # share to lose, and the blood-culture explanation belongs to the BSI
+  # row alone — the engine computes a Tested share only for the types
+  # beside it (`get_infectious_agent_detection_rate_per_inf_type_table()` in
+  # neoipcr's R/calc-tables.R), so on any other row a blank Tested cell has another cause to
+  # speak for it.
   ref_notes <- tbl$`_footnotes`
   ref_notes <- ref_notes[ref_notes$locname == "data" &
                            ref_notes$colname == "tested_pooled_ref", ]
   ref_blood <- ref_notes[grepl("blood culture", ref_notes$footnotes), ]
-  expect_true("3" %in% as.character(ref_blood$rownum))
-  expect_true("1" %in% as.character(ref_blood$rownum))
+  expect_setequal(as.character(ref_blood$rownum), "1")
+
+  # The SSI row's blanked Tested cell stands under the withheld-cell note:
+  # the mark caused the blank, and only the mark may explain it.
+  ref_cell <- ref_notes[ref_notes$rownum == "3", ]
+  expect_true(
+    "The reference dataset withholds this figure." %in% ref_cell$footnotes)
 
   # The department's Tested column still marks only its own BSI row.
   own_notes <- cell_footnotes(tbl, header_en$tested)
@@ -373,4 +403,25 @@ test_that("a Reference testing table from before the engine prints no
                fixed = TRUE)
 
   expect_equal(sum(declared_widths(gt_tbl)), 100, tolerance = 1e-6)
+})
+
+test_that("a Partner table with a second share leaves the reference's columns their room", {
+  tables <- list(
+    `tbl-infectious-agent-detection-rate` = list(
+      infectious_agent_detection_rate_per_inf_type_table = fixture_detection_own()),
+    `tbl-secondary-bsi-rates` = list(
+      secondary_bsi_rate_table = fixture_secbsi_own()))
+  # In per cent of the text's width, a column holds the head "Pooled" in bold
+  # with its mark from 6.5 on, and "(100.0-100.0)" on a line of its own from 10
+  # on in the smaller type of the table with every interval.
+  needs <- c(none = 6.5, rate = 6.5, all = 10)
+  for (label in names(tables)) for (ci in names(needs)) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data", tables[[label]],
+                       label = label)
+    info <- paste(label, ci)
+    widths <- declared_widths(tbl)
+    expect_equal(sum(widths), 100, tolerance = 1e-6, info = info)
+    reference <- c(header_en$pooled, header_en$q1, header_en$q2, header_en$q3)
+    expect_true(all(widths[reference] >= needs[[ci]]), info = info)
+  }
 })

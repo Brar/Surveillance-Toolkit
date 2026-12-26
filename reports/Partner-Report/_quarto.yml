@@ -10,10 +10,14 @@ profile:
     - [en, de]
 alwaysTrue: true
 execute:
-  error: true
+  # `error: false` halts a failing chunk; the render halt guard (reports/common/error-halt-guard.R)
+  # stops the render whenever knitr formats a chunk's error, even a numeric `error` hidden with
+  # `include: false`.
+  error: false
 filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-gt-footnote-display-math.lua"
+  - "../filters/date-meta-now.lua"
 format:
   html:
     link-external-icon: true
@@ -79,7 +83,7 @@ format:
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
         \ModifyLayer[addvoffset=-.6ex]{plain.scrheadings.foot.above.line}
-        \ihead{\includegraphics[width=4cm]{../logos/LOGO_NEOIPC_2.png}}
+        \ihead{\includegraphics[width=4cm]{../logos/NeoIPC-Logo-Horizontal.pdf}}
         \ifoot*{\includegraphics[width=1.37cm]{../logos/eu-flag-hr.jpg}}
         \ofoot*{\pagemark}
         \newcommand{\FooterText}{}

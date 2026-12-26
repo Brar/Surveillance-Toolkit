@@ -13,13 +13,16 @@
         groups, user groups and roles), with NO org-unit hierarchy and NO users; and
       * the play package  — the install base plus the committed synthetic play overlay (test hospitals / departments
         and synthetic test users), for local / test instances.
-    Each is assembled by New-NeoIPCMetadataPackage from the directory ALONE (no seed export) and emitted compressed
+    Each is assembled by New-NeoIPCMetadataPackage from the repository alone (no seed export) and emitted compressed
     (single-line) with a top-level `package` manifest, whose `deployment` entry says how to deploy the package and
-    why a plain metadata import is no substitute.
+    why a plain metadata import is no substitute. Both carry the translations of the languages that
+    metadata/package-languages.yml lists, and of no other, from their catalogues under po/, each under the DHIS2 locale
+    the list gives it.
 
-    ALPHA: this is a pre-standards artefact. The manifest is minimal and the package does NOT yet follow the WHO
-    dhis2-package-exporter sharing / manifest conventions (which depend on a user-group / role / permission model
-    that is still being designed), so the packages are not catalogue-grade. DHIS2's importer ignores the `package`
+    ALPHA: this is a pre-standards artefact. The manifest is minimal and does NOT yet follow the WHO
+    dhis2-package-exporter's conventions, and the sharing, whose user groups follow the exporter's three-group
+    convention, departs from it where only superusers read an object (metadata/common/README.md), so the packages are
+    not catalogue-grade. DHIS2's importer ignores the `package`
     key, and Deploy-NeoIPCMetadata leaves it out: deploy the packages with Deploy-NeoIPCMetadata, since a plain
     metadata import is no substitute (the manifest's `deployment` entry says why). The artefacts are GENERATED: do
     not hand-edit them; edit the metadata directory (or this script's manifest values) and re-run this script. No
@@ -34,9 +37,16 @@
 .PARAMETER Password
     Login password set on every synthetic play user (forwarded to New-NeoIPCMetadataPackage for the play variant).
     Defaults to the module's clearly-test value; never a real secret.
+.PARAMETER RequireCompleteTranslation
+    Stop, instead of warning, when a language that metadata/package-languages.yml lists has a text without a finished
+    translation or gives two options of one option set the same name; either way, what was found is named. CI passes it
+    for a release's tag, and for every build while the version of metadata/VERSION has no tag yet.
 .EXAMPLE
     ./scripts/Build-NeoIPCMetadataDistribution.ps1 -Version (Get-Content ./metadata/VERSION -Raw).Trim()
     Render both package artefacts into metadata/dist/ at the metadata product's current version.
+.EXAMPLE
+    ./scripts/Build-NeoIPCMetadataDistribution.ps1 -Version 0.5.0-alpha -RequireCompleteTranslation
+    Render them as a release does: a listed language that is not finished stops the build.
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingPlainTextForPassword', 'Password',
     Justification = 'Forwards the synthetic play accounts'' known, clearly-test password — not a real secret.')]
@@ -44,7 +54,8 @@
 param(
     [string]$OutputDirectory,
     [Parameter(Mandatory)][string]$Version,
-    [string]$Password = 'NeoIPC-Play1'
+    [string]$Password = 'NeoIPC-Play1',
+    [switch]$RequireCompleteTranslation
 )
 $ErrorActionPreference = 'Stop'
 
@@ -129,11 +140,12 @@ Update-NeoIPCGeneratedMetadataDirectory -MetadataDirectory $metadataDir -Confirm
 
 Write-Host 'Rendering the install-base package (no org units / users)...'
 $installManifest = New-AlphaManifest -NameSuffix '' -Description $installDescription -Deployment $deployment
-New-NeoIPCMetadataPackage -MetadataDirectory $metadataDir -Manifest $installManifest -Compress -OutputPath $installPath
+New-NeoIPCMetadataPackage -MetadataDirectory $metadataDir -Manifest $installManifest -Compress -OutputPath $installPath `
+    -RequireCompleteTranslation:$RequireCompleteTranslation
 Write-Host ("  -> {0} ({1:N0} bytes)" -f $installPath, (Get-Item -LiteralPath $installPath).Length)
 
 Write-Host 'Rendering the play package (synthetic test hospitals / departments / users)...'
 $playManifest = New-AlphaManifest -NameSuffix '_play' -Description $playDescription -Deployment $playDeployment
 New-NeoIPCMetadataPackage -MetadataDirectory $metadataDir -Play -Password $Password -Manifest $playManifest -Compress `
-    -OutputPath $playPath
+    -OutputPath $playPath -RequireCompleteTranslation:$RequireCompleteTranslation
 Write-Host ("  -> {0} ({1:N0} bytes)" -f $playPath, (Get-Item -LiteralPath $playPath).Length)

@@ -44,14 +44,17 @@
 
 # English language names as Weblate writes them into Language-Team, and the plural rule it writes per language.
 # Sourced from the catalogues Weblate itself produced, not from a specification, so they match byte for byte.
+# Ukrainian's rule is the exception: Weblate writes it with outer parentheses in some catalogues and without
+# them in others. The two mean the same.
 $script:NeoIPCPoLanguageName = @{
     af = 'Afrikaans'; de = 'German'; el = 'Greek'; es = 'Spanish'; et = 'Estonian'
-    fr = 'French'; it = 'Italian'; ne = 'Nepali'; tr = 'Turkish'
+    fr = 'French'; it = 'Italian'; ne = 'Nepali'; tr = 'Turkish'; uk = 'Ukrainian'
 }
 $script:NeoIPCPoPluralForms = @{
     af = 'nplurals=2; plural=n != 1;'; de = 'nplurals=2; plural=n != 1;'; el = 'nplurals=2; plural=n != 1;'
     es = 'nplurals=2; plural=n != 1;'; et = 'nplurals=2; plural=n != 1;'; fr = 'nplurals=2; plural=n > 1;'
     it = 'nplurals=2; plural=n != 1;'; ne = 'nplurals=2; plural=n != 1;'; tr = 'nplurals=2; plural=n != 1;'
+    uk = 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);'
 }
 
 # The catalogues registered as Weblate components, named by the stem their files share. Weblate is their only
@@ -143,7 +146,7 @@ function Write-NeoIPCPoHeader {
     [void]$sb.AppendLine('msgstr ""')
     [void]$sb.AppendLine('"Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"')
     if (-not $Locale) {
-        $stamp = if ($PotCreationDate) { $PotCreationDate } else { (Get-Date).ToString('yyyy-MM-dd HH:mmzzz') -replace ':(\d\d)$', '$1' }
+        $stamp = if ($PotCreationDate) { $PotCreationDate } else { (Get-Date).ToString('yyyy-MM-dd HH:mmzzz', [cultureinfo]::InvariantCulture) -replace ':(\d\d)$', '$1' }
         [void]$sb.AppendLine(('"POT-Creation-Date: {0}\n"' -f $stamp))
     }
     [void]$sb.AppendLine('"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"')

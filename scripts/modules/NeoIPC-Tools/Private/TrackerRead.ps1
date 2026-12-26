@@ -5,8 +5,9 @@
 
 function Get-NeoIPCDistinctValue {
     # The values in first-seen order without repeats, null, or empty ones, compared ordinally: codes and UIDs are
-    # case-sensitive, while Sort-Object -Unique and Select-Object -Unique compare ignoring case. Returns one string[], empty
-    # or not, so a caller assigns the call rather than wrapping it in @(), which would nest the array.
+    # case-sensitive, while Sort-Object -Unique compares ignoring case (it folds case twins); Select-Object -Unique
+    # is itself case-exact but keeps empty values. Returns one string[], empty or not, so a caller assigns the call
+    # rather than wrapping it in @(), which would nest the array.
     [CmdletBinding()]
     [OutputType([string[]])]
     param([AllowNull()][AllowEmptyCollection()][string[]]$Value)

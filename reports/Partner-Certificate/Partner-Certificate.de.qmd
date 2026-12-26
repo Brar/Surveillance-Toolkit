@@ -1,6 +1,5 @@
 ---
 lang: de
-date-meta: now
 params:
   startYear: NULL
   endYear: NULL
@@ -15,6 +14,13 @@ params:
   dhis2Port: NULL
   dhis2Path: NULL
 ---
+
+```{r}
+#| label: Halt the render when a chunk errors
+#| include: false
+source("../common/error-halt-guard.R")
+register_render_halt_guard()
+```
 
 ```{r}
 #| label: Initialise Locale

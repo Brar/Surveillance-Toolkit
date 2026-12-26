@@ -9,12 +9,6 @@
 #
 # Language: en
 
-headerList:
-  datasetCompositionHeader: Dataset composition
-  effectiveAnalysisPeriodFootnote: "The effective analysis period is the time span between the surveillance end date of the earliest included patient and the surveillance end date of the latest included patient in the dataset."
-  mixedWbClassAddendum: "Additionally, this dataset includes data from countries whose economies belong to different income groups, as defined by the World Bank ({classes}). This means that the healthcare systems and infrastructure of the included countries may vary considerably, which could further affect the interpretation and comparability of some indicators."
-  multiCountryDatasetHint: This report aggregates data from neonatal departments in several countries. While ideally a single-country report would be preferable, aggregating data across multiple countries is pragmatically necessary when sufficient participation from a single country is not available. This means that, while it reflects a broad spectrum of care structures, it is only suitable as a benchmark to a somewhat limited extent due to the sometimes very different healthcare systems and the resources available there. The aim of NeoIPC Surveillance is therefore always to provide departments with a relevant national or regional report, provided that a sufficient number of departments in the respective region participate in the system.
-  singleCountryDatasetHint: This report presents data from neonatal departments in a single country. Because of the relative homogeneity of the healthcare system, it is in principle a good benchmark. However, it should be noted that only a proportion of neonatal departments in a country actually participate in NeoIPC Surveillance. Since participation is voluntary, these are typically hospitals that have a particular interest in infection prevention and are willing and able to provide the resources required for surveillance. The information presented here can therefore not fully describe the situation in the individual countries.
 aware_combination_therapy_footnote: >-
   Days with any antibiotic represents the number of patient-days during which
   at least one antibiotic was administered, expressed per 100 patient-days.
@@ -27,24 +21,135 @@ benchmarking_guidance: >-
   differences in unit size. The pooled rate reflects overall patient-level
   burden across the network.
 device_associated_infections_reference: Device-associated infections can be found in {reference}.
+headerList:
+  datasetCompositionHeader: Dataset composition
+  effectiveAnalysisPeriodFootnote: "The effective analysis period is the time span between the surveillance end date of the earliest included patient and the surveillance end date of the latest included patient in the dataset."
+  mixedWbClassAddendum: "Additionally, this dataset includes data from countries whose economies belong to different income groups, as defined by the World Bank ({classes}). This means that the healthcare systems and infrastructure of the included countries may vary considerably, which could further affect the interpretation and comparability of some indicators."
+  multiCountryDatasetHint: This report aggregates data from neonatal departments in several countries. While ideally a single-country report would be preferable, aggregating data across multiple countries is pragmatically necessary when sufficient participation from a single country is not available. This means that, while it reflects a broad spectrum of care structures, it is only suitable as a benchmark to a somewhat limited extent due to the sometimes very different healthcare systems and the resources available there. The aim of NeoIPC Surveillance is therefore always to provide departments with a relevant national or regional report, provided that a sufficient number of departments in the respective region participate in the system.
+  singleCountryDatasetHint: This report presents data from neonatal departments in a single country. Because of the relative homogeneity of the healthcare system, it is in principle a good benchmark. However, it should be noted that only a proportion of neonatal departments in a country actually participate in NeoIPC Surveillance. Since participation is voluntary, these are typically hospitals that have a particular interest in infection prevention and are willing and able to provide the resources required for surveillance. The information presented here can therefore not fully describe the situation in the country as a whole.
 headings:
   presence_of_risk_and_protective_factors: Presence of Risk and Protective Factors
 incidence_densities_reference: >-
   The incidence densities of primary sepsis/BSI, pneumonia and necrotizing
   enterocolitis, as well as the composite endpoint 'severe infection', are
   displayed in {reference}.
-# Translators: the sentence of the overview naming the denominators of the
-# infectious-agent measures. The report prints the engine's sentence only
-# where both its infectious-agent tables carry the engine's data.
-rates_denominators: >-
-  Infectious agent detection rates are expressed per infections, and
-  infection rates with resistant infectious agents per infections in which
-  an infectious agent was detected.
-rates_denominators_engine: >-
+# An edition's report withholds figures to protect the departments behind
+# them and stores them withheld in its dataset; the report says so where the
+# figure would have stood.
+# Translators: the lead sentence of the section's opening. The placeholder
+# for the clauses stands between "Overall, " and the period; it holds the
+# clause of the severe infections and the clause of the patients joined in
+# the order the sentence gives them, neither of which ends in a period, since
+# this sentence closes them.
+nosocomial_opening_overall: "Overall, {clauses}."
+# Translators: this sentence follows "Overall, " and holds the place of the
+# severe-infections figures the report's dataset withholds, naming the
+# patients the report still counts; begin lowercase and leave no period at
+# the end, since the lead sentence closes it.
+nosocomial_severe_infections_withheld_clause: >-
+  {patient_count} patients were included, but this report withholds its
+  severe-infection figures
+# Translators: the one-patient form of the sentence above; same place, same
+# leading case, no period at the end.
+nosocomial_severe_infections_withheld_clause_one: >-
+  {patient_count} patient was included, but this report withholds its
+  severe-infection figures
+# Translators: this sentence stands in the place of the one that opens with
+# "In total," and gives the numbers of infectious agents and of infections
+# with one.
+infectious_agent_counts_withheld: >-
+  This report withholds the counts of infectious agents, so that no
+  department's figures can be worked out from them.
+# Translators: the sentence that opens the section on infectious agents. The
+# placeholder {counts} holds the rest of the sentence with its full stop: the
+# text whose key begins with "infectious_agents_recorded" or, without figures,
+# "opening_counts_omitted".
+infectious_opening_overall: "In total, {counts}"
+# Translators: the second sentence of the report's introduction, after "This
+# document is a reference report on the NeoIPC Surveillance." The one whose key
+# ends in "_no_agents" prints in a report without a table on infectious agents.
+introduction_contents: >-
+  It contains information relating to nosocomial infections, their causative
+  infectious agents, and the associated risk and protective factors in
+  high-risk neonates which was collected by partners from multiple
+  neonatology departments participating in the NeoIPC Surveillance.
+introduction_contents_no_agents: >-
+  It contains information relating to nosocomial infections and the associated
+  risk and protective factors in high-risk neonates which was collected by
+  partners from multiple neonatology departments participating in the NeoIPC
+  Surveillance.
+# The join that closes an enumeration of three or more names in the note
+# below: the names before it stand apart by the list separator, and it
+# stands before the last one; the report's English closes with the serial
+# comma. Two names join by the header list's own conjunction instead.
+overview_withheld_last_join: ", and "
+# The one sentence under the overview list, printed where any of its counts
+# is withheld; {names} stands for exactly the counts that left the list,
+# each named by the name the list gives it, so that the reader learns what
+# left the list and why.
+# Translators: the placeholder names is replaced by the list of withheld
+# counts, composed with the header list's list separator and the join
+# string above; keep the sentence's own enumeration out of it.
+overview_withheld_lead: >-
+  This report withholds {names}, so that no department's figures can be
+  worked out from them.
+# The name the sentence above gives a withheld count, lowercase and without
+# a period, as it stands inside the enumeration; the mean surveillance time
+# is the ratio over the admissions, so it leaves with either count of that
+# ratio and is named on its own.
+overview_withheld_names:
+  meanSurveillanceTime: the mean surveillance time per admission
+  numberOfAdmissions: the number of patient admissions
+  numberOfDepartments: the number of departments
+  numberOfPatients: the number of patient records
+  sumOfPatientDays: the sum of patient days
+# Translators: the introduction says what the rates of the report are expressed
+# per. Each of the sentences below prints only where the report shows the table
+# it speaks of, so any of them can stand without the others. The keys with
+# "_engine" speak of the tables as they are calculated today; the ones with the
+# same name without it speak of the same tables in a dataset of an earlier
+# release.
+rates_denominators_incidence: Incidence density rates are expressed per patient-days.
+rates_denominators_devices: Device-associated incidence density rates are expressed per device-days.
+# Translators: the two sentences above in one, for a report with both tables.
+rates_denominators_incidence_and_devices: >-
+  Incidence density rates are expressed per patient-days, device-associated
+  ones per device-days.
+rates_denominators_risk: Risk and protective factor rates are expressed per patient-days.
+rates_denominators_detection: Infectious agent detection rates are expressed per infections.
+rates_denominators_detection_engine: >-
   The infectious-agent figures give, for each infection type, the positive
   share: the share of the tested infections whose test recorded at least one
-  infectious agent; infection rates with resistant infectious agents are
-  expressed per 1000 patient-days.
+  infectious agent.
+rates_denominators_resistance: >-
+  Infection rates with resistant infectious agents are expressed per
+  infections in which an infectious agent was detected.
+rates_denominators_resistance_engine: >-
+  Infection rates with resistant infectious agents are expressed per 1000
+  patient-days.
+rates_denominators_surgery: Surgical procedure rates are expressed per patient.
+# Translators: the placeholder {department_count} stands for the departments
+# where surgical procedures were recorded, of {department_total} departments
+# in the dataset ({department_share} of them); {patient_count} are the
+# patients operated on at least once, of {patient_total} patients
+# ({patient_share} of them); {operations_per_patient} is the surgical
+# procedures per patient operated on. The totals are placeholders too, so a
+# language that agrees with the total rather than the reported count can take
+# its forms from this sentence. {table_reference} is filled with the reference
+# to the surgical procedure rates table where that table prints and with
+# nothing where it does not, so a translation carries the sentence whole to
+# either state and places the reference where its punctuation puts it: leave
+# the placeholder untranslated and whole.
+# The opening sentence of the surgery section, filled with the figures the
+# dataset resources formatted. The verb agrees with the patient count the
+# sentence gives: the code holds one singular form for one patient operated
+# on, and every other count stands plural, English taking the plural at
+# zero. The departments count has no form of its own: the catalogue holds one
+# entry for one English text, and a language whose partitive noun follows
+# that count has no entry to express it in — the row
+# docs/count-dependent-strings.md gives for this family says it.
+surgical_procedures_recorded: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) were operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
+surgical_procedures_recorded_patients_one: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) was operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
 tbl-antibiotic-utilization:
   n_footnote: >-
     {column}: The aggregated number of days of therapy recorded in all infants.
@@ -52,3 +157,32 @@ tbl-antibiotic-utilization:
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
   n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+tbl-surgical-procedure-rates:
+  # Translators: the closing clause of the surgery section's opening
+  # sentence, printed only where the surgery table prints. "@tbl-surgical-
+  # procedure-rates" is a cross-reference anchor Quarto replaces with the
+  # table's number; keep it untranslated and whole. The leading space and
+  # the parentheses are yours to adapt to the language's punctuation, full-
+  # width parentheses included.
+  opening_cross_reference: " (@tbl-surgical-procedure-rates)"
+# These three notes mark what the report's own dataset withholds, at the
+# three distances the withheld index tells apart.
+# Translators: this note marks one cell — one measure of a printed row whose
+# figure the dataset withholds — while the row note marks a whole row and
+# the column note a measure withheld in every row at once.
+withheld_cell_note: This report withholds this figure.
+withheld_column_note: This report withholds this column.
+withheld_row_note: This report withholds this row.
+# Translators: each of these two sentences stands in the place of a figure that
+# the report withholds, above the figure's caption.
+withheld_birth_weight_figure_note: >-
+  This report withholds the distribution of birth weights, so that no
+  department's figures can be worked out from it.
+withheld_gestational_age_figure_note: >-
+  This report withholds the distribution of gestational ages, so that no
+  department's figures can be worked out from it.
+# Translators: this sentence stands beneath the table's caption, in place of a
+# table of which the report withholds every row.
+withheld_table_note: >-
+  This report withholds this table, so that no department's figures can be
+  worked out from it.

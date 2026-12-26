@@ -326,6 +326,29 @@ InModuleScope 'NeoIPC-Tools' {
         }
     }
 
+    Describe 'Case-exact UID and code keys' {
+        It 'leaves an element out of a section whose list carries only a case twin of its UID' {
+            # The section's dataElements list carries UIDs, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): 'depath' names no element of this package, so
+            # the element sits in no section. A case-insensitive comparison files it under the wrong section.
+            $pkg = New-TestPackage
+            $pkg['programStageSections'][0]['dataElements'] = @((Ref 'depath'), (Ref 'deNote'))
+            $rows = (Get-Sheet (Get-NeoIPCDataDictionaryRow -Package $pkg) 'Variables').Rows
+            (@($rows | Where-Object { $_['Code'] -eq 'TEST_PATHOGEN_1' })[0]['Section']) | Should -BeExactly ''
+            (@($rows | Where-Object { $_['Code'] -eq 'TEST_ORG_NAME' })[0]['Section']) | Should -BeExactly 'Organisms'
+        }
+        It 'omits a stage whose program reference names a case twin of the program UID and keeps one named by the exact UID' {
+            # A stage's program reference carries a UID, and DHIS2 objects compare UIDs case-exactly
+            # (typedEquals, BaseIdentifiableObject.java:547-548): the twin-linked stage is not this program's stage
+            # and must not appear in its dictionary, while the exactly referenced stage stays.
+            $pkg = New-TestPackage
+            foreach ($stg in $pkg['programStages']) { if ([string]$stg['id'] -eq 'stgAdm') { $stg['program'] = (Ref 'PROG1') } }
+            $rows = (Get-Sheet (Get-NeoIPCDataDictionaryRow -Package $pkg) 'Forms & dates').Rows
+            @($rows | ForEach-Object { $_['Module / form'] }) | Should -Not -Contain 'Admission'
+            @($rows | ForEach-Object { $_['Module / form'] }) | Should -Contain 'Infection'
+        }
+    }
+
     Describe 'XLSX writer' {
         It 'produces a schema-valid workbook with the expected sheet names' -Skip:(-not $script:XlsxAvailable) {
             $dir = Join-Path ([System.IO.Path]::GetTempPath()) ('neoipc-dd-xlsx-' + [guid]::NewGuid().ToString('N'))

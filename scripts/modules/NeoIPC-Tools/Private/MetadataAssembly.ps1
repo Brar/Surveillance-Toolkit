@@ -115,43 +115,47 @@ function Add-NeoIPCGeneratedOptionMetadata {
         NEOIPC_ANTIMICROBIAL_SUBSTANCES option set + options, the 34 ATC-4 + 3 AWaRe option groups, and the
         ATC5 / WHO_AWARE option-group-sets (from the antibiotics curation CSVs, whose `uid` columns carry the
         opaque UIDs). None of these are in the directory config (they are directory-excluded), so this is a pure
-        ADD — no replace-by-key, no salvage. The generators run WITHOUT -ExistingPackage (no seed); the deployed
-        sharing they used to copy is reproduced from the PUBLIC_RW profile, and the group-sets' dataDimension
-        defaults to true (both verified against the deployed export). Fails loud on a duplicate id across the
-        spliced result. Mutates and returns Config. No DHIS2 API calls.
+        ADD — no replace-by-key, no salvage. The generators run WITHOUT -ExistingPackage (no seed); the generated
+        objects take the PUBLIC_READ profile of the loaded sharing.yaml, and the group-sets' dataDimension defaults
+        to true (verified against the deployed export). Fails loud on a duplicate id across the spliced result, and
+        when no sharing profiles are loaded. Mutates and returns Config. No DHIS2 API calls.
     .PARAMETER Config
         The directory-sourced config package (ordered dict: type -> object array) — spliced in place.
     .PARAMETER OntologyPath
         Path to the infectious-agent YAML (drives the pathogen option set). Defaults in the generator.
     .PARAMETER PoDirectory
         Directory of the po4a locale catalogues for option-label localization. Defaults to the repo po/ directory.
+    .PARAMETER Language
+        The languages to take from -PoDirectory, each with its DHIS2 locale. Default: none, since a package names its
+        languages.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.IDictionary])]
     param(
         [Parameter(Mandatory)][System.Collections.IDictionary]$Config,
         [string]$OntologyPath,
-        [string]$PoDirectory = (Join-Path $PSScriptRoot '..' '..' '..' '..' 'po')
+        [string]$PoDirectory = (Join-Path $PSScriptRoot '..' '..' '..' '..' 'po'),
+        [ValidateNotNull()][System.Collections.IDictionary]$Language = [System.Collections.Specialized.OrderedDictionary]::new()
     )
     $ontologyArgs = @{}
     if ($OntologyPath) { $ontologyArgs['Path'] = $OntologyPath }
 
     # Generate the option-domain from its directory sources — no -ExistingPackage (export-free).
-    $optionFrag    = New-NeoIPCPathogenOptionSet @ontologyArgs -PoDirectory $PoDirectory
-    $abxOptFrag    = New-NeoIPCAntimicrobialOptionSet -PoDirectory $PoDirectory
-    $abxGrpFrag    = New-NeoIPCAntibioticOptionGroup -OptionSet $abxOptFrag -PoDirectory $PoDirectory
-    $abxGrpSetFrag = New-NeoIPCAntibioticOptionGroupSet -OptionGroup $abxGrpFrag -PoDirectory $PoDirectory
+    $optionFrag    = New-NeoIPCPathogenOptionSet @ontologyArgs -PoDirectory $PoDirectory -Language $Language
+    $abxOptFrag    = New-NeoIPCAntimicrobialOptionSet -PoDirectory $PoDirectory -Language $Language
+    $abxGrpFrag    = New-NeoIPCAntibioticOptionGroup -OptionSet $abxOptFrag -PoDirectory $PoDirectory -Language $Language
+    $abxGrpSetFrag = New-NeoIPCAntibioticOptionGroupSet -OptionGroup $abxGrpFrag -PoDirectory $PoDirectory -Language $Language
 
-    # Reproduce the deployed sharing the export used to supply: PUBLIC_RW on the option sets / groups / group-sets,
-    # and dataDimension=true on the group-sets (options carry no sharing of their own). A fresh sharing literal per
-    # object — never a shared reference — so the objects stay independent.
+    # The generated option sets / groups / group-sets take the PUBLIC_READ profile of sharing.yaml, like every
+    # directory object that needs nothing else, and the group-sets dataDimension=true (options carry no sharing of
+    # their own). Expand-NeoIPCSharingProfile returns a fresh object per call, so the objects stay independent.
     $genOptionSets      = @($optionFrag['optionSets']) + @($abxOptFrag['optionSets'])
     $genOptionGroups    = @($abxGrpFrag['optionGroups'])
     $genOptionGroupSets = @($abxGrpSetFrag['optionGroupSets'])
-    foreach ($o in ($genOptionSets + $genOptionGroups)) { if (-not $o.Contains('sharing')) { $o['sharing'] = [ordered]@{ public = 'rw------' } } }
+    foreach ($o in ($genOptionSets + $genOptionGroups)) { if (-not $o.Contains('sharing')) { $o['sharing'] = Expand-NeoIPCSharingProfile -Key 'PUBLIC_READ' } }
     foreach ($gs in $genOptionGroupSets) {
         if (-not $gs.Contains('dataDimension')) { $gs['dataDimension'] = $true }
-        if (-not $gs.Contains('sharing')) { $gs['sharing'] = [ordered]@{ public = 'rw------' } }
+        if (-not $gs.Contains('sharing')) { $gs['sharing'] = Expand-NeoIPCSharingProfile -Key 'PUBLIC_READ' }
     }
 
     $genOptions = @($optionFrag['options']) + @($abxOptFrag['options'])
@@ -348,14 +352,21 @@ function Add-NeoIPCGeneratedMetadata {
     # write onto the deployed rule's UID. Its actions stay dropped either way. The name is matched slot-normalized,
     # as the directory emit and the comparator match it too, so those consumers agree on which deployed rule is the
     # stale aggregate whatever spacing the source carries.
-    $staleAggregateRuleNames = New-NeoIPCKeySet @($script:NeoIPCMetadataRetiredRuleNames | ForEach-Object { ConvertTo-NeoIPCSubstanceUnpaddedName $_ })
+    # Ignore-case, unlike the sets built by New-NeoIPCKeySet: this one matches rule NAMES, and inside one
+    # program the instance rejects a second rule whose name equals another's ignoring case, under a UID that
+    # also differs ignoring case (E4057, ProgramRuleObjectBundleHook.java:59-63).
+    $staleAggregateRuleNames = [System.Collections.Generic.HashSet[string]]::new(
+        [string[]]@($script:NeoIPCMetadataRetiredRuleNames | ForEach-Object { ConvertTo-NeoIPCSubstanceUnpaddedName $_ }), [System.StringComparer]::OrdinalIgnoreCase)
     $genRuleNames  = New-NeoIPCKeySet @($genRules | ForEach-Object { [string]$_['name'] })
     $genRuleIds    = New-NeoIPCKeySet @($genRules | ForEach-Object { [string]$_['id'] })
     $genActionIds  = New-NeoIPCKeySet @($genActions | ForEach-Object { [string]$_['id'] })
-    $genRuleById = @{}
+    # Ordinal: keyed by rule UIDs, which DHIS2 compares case-sensitively (typedEquals,
+    # BaseIdentifiableObject.java:547-548); a case-folded index would hand one rule the twin's actions.
+    $genRuleById = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($r in $genRules) { $genRuleById[[string]$r['id']] = $r }
 
-    $deployedActionsByRuleId = @{}
+    # Ordinal, for the same reason as $genRuleById.
+    $deployedActionsByRuleId = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($a in @($Config['programRuleActions'])) {
         if ($a -isnot [System.Collections.IDictionary]) { continue }
         $pr = $a['programRule']

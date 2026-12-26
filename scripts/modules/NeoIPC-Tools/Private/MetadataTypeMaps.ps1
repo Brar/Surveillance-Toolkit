@@ -68,14 +68,19 @@ $script:NeoIPCMetadataDomainOptionSetCodes = [System.Collections.Generic.HashSet
 # per-slot resistance rules replace — the colistin #22/#23 residue), which the directory and the assembled package
 # shed while it is ACTIVE; an INERT copy (condition 'false', no actions) instead ships as an ordinary row, the
 # first write of the two-deployment retirement (docs/metadata-deployment.md §5).
+# Ignore-case: inside one program the instance rejects a second rule whose name equals another's ignoring
+# case, under a UID that also differs ignoring case (E4057, ProgramRuleObjectBundleHook.java:59-63), so any
+# spelling of a retired rule's name is that rule and reaches this guard.
 $script:NeoIPCMetadataRetiredRuleNames = [System.Collections.Generic.HashSet[string]]::new(
-    [string[]]@('NeoIPC HAP - set pathogen attribute variables'), [System.StringComparer]::Ordinal)
+    [string[]]@('NeoIPC HAP - set pathogen attribute variables'), [System.StringComparer]::OrdinalIgnoreCase)
 
 # The DEPLOYED UID each retired rule must be written under: the directory's inert row exists to land the write
 # on the deployed rule, so Read-NeoIPCMetadataDirectoryPackage refuses a retired-name row under any other id.
-# The names are already slot-normalized (ConvertTo-NeoIPCSubstanceUnpaddedName is their identity), the ids are
-# case-sensitive as every DHIS2 UID is, and a new retired name goes into BOTH sets at once.
-$script:NeoIPCMetadataRetiredRuleUids = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+# The names are already slot-normalized (ConvertTo-NeoIPCSubstanceUnpaddedName is their identity) and matched
+# ignore-case like the retired-name guards; the stored UIDs keep their exact case — UIDs are case-exact in
+# object identity (typedEquals, BaseIdentifiableObject.java:547-548) — and a new retired name goes into both
+# sets at once.
+$script:NeoIPCMetadataRetiredRuleUids = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 $script:NeoIPCMetadataRetiredRuleUids['NeoIPC HAP - set pathogen attribute variables'] = 'aWPufeaxUBf'
 
 # NON-CLOSURE types — first-class NeoIPC metadata the dependency closure cannot reach STRUCTURALLY, packaged
@@ -93,7 +98,7 @@ $script:NeoIPCMetadataRetiredRuleUids['NeoIPC HAP - set pathogen attribute varia
 #   userRoles and userGroups — the access-control config. userRoles (authorities + restrictions) are
 #   deployment-agnostic and referenced only by user accounts (which are excluded/synthetic), so nothing in
 #   the program closure points at them. userGroups carry the group definitions; one of them
-#   (NEOIPC_PATHOGEN_LIST_ADMINS) is the recipientUserGroup of every program notification template, so a
+#   (NEOIPC_INFECTIOUS_AGENT_CURATORS) is the recipientUserGroup of every program notification template, so a
 #   closure object DOES reference it by {id} — but since userGroups is packaged whole, that reference is
 #   satisfied without indexing the type into the closure walk (previously it resolved only because excluded
 #   types are treated as import-time overlays). Their per-deployment membership (the anonymized users[]) is
@@ -111,13 +116,47 @@ $script:NeoIPCMetadataDeferredTypes = @(
 )
 
 # DHIS2 system default objects (default Category / CategoryCombo / CategoryOption /
-# CategoryOptionCombo). Fixed system UIDs — never authored, minted, or diffed as package content.
+# CategoryOptionCombo) and the two objects DHIS2 creates on a database's first start
+# (DefaultAdminUserPopulator, from 2.40 to 2.43): the Superuser role and the admin user. Fixed system UIDs —
+# never authored, minted, or diffed as package content, and never reported as present only on an instance.
 $script:NeoIPCMetadataDefaultUids = @(
     'GLevLNI9wkl',
     'bjDvmb4bfuf',
     'xYerKDKCefk',
-    'HllvX50cXC0'
+    'HllvX50cXC0',
+    'yrB6vc5Ip3r',
+    'M5zQapPyTZI'
 )
+
+# DHIS2's first-start Superuser role (code Superuser). The package does not define it, since a deployment would
+# rewrite another instance's role; an authored play user assigned the code 'Superuser' refers to it by this UID.
+$script:NeoIPCDhis2SuperuserRoleUid = 'yrB6vc5Ip3r'
+
+# NEOIPC-COMPAT(retired-user-roles): remove once no deployment holds any of these (api/userRoles and api/userGroups
+# by these UIDs empty on every instance). The user roles and groups that earlier packages defined and the current one
+# does not, by the UIDs those packages gave them, since the roles carried no code. Update-NeoIPCUserRoleAssignment
+# moves users off them and deletes them, and the scoped configuration leaves them out of the NeoIPC scope. These
+# lists, and the attributes' below, are keyed by UID, which DHIS2 compares case-exactly, so they distinguish case.
+$script:NeoIPCRetiredUserRoles = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+foreach ($pair in @(
+        @('HhPyparp7LL', 'Base'), @('GuDCEG5fXdn', 'Metadata export'), @('GYL3tFe0NdF', 'NeoDecoExport'), @('Ec4B4EEQg2b', 'Nothing'),
+        @('G3910GlHxL7', 'Organisation Unit Manager'), @('UPF7N5ryEUJ', 'Self-registered'), @('ARp217GrqEZ', 'StandardUserRole'),
+        @('qttHu2VI51O', 'UserReader'))) { $script:NeoIPCRetiredUserRoles[$pair[0]] = $pair[1] }
+$script:NeoIPCRetiredUserGroups = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+foreach ($pair in @(@('zMDKk4Hg20T', 'NEOIPC_SPAIN'), @('sYUratKexos', 'NEOIPC_TESTERS'), @('bKee8TbEslM', 'NEOIPC_USER_MANAGERS'))) {
+    $script:NeoIPCRetiredUserGroups[$pair[0]] = $pair[1]
+}
+# NEOIPC-COMPAT(retired-org-unit-attributes): remove once no deployment holds any of these (api/attributes by these UIDs
+# empty on every instance). The org-unit attributes earlier packages defined and the current one does not: the contact
+# details, which onboarding keeps outside DHIS2, and the dates of the concluded NeoDeco trial. The scoped
+# configuration leaves them out of the NeoIPC scope, which otherwise keeps every attribute an instance holds.
+$script:NeoIPCRetiredAttributes = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
+foreach ($pair in @(
+        @('QMtyyuercQf', 'OPERATIONAL_CONTACT'), @('ZqC7qKHn4Qo', 'REPRESENTATIVE'),
+        @('QdWREB9i6r3', 'NEODECO_BASELINE_START'), @('gZKXXSO2Oqo', 'NEODECO_INTERVENTION_END'),
+        @('LnfELKM5njh', 'NEODECO_INTERVENTION_START'), @('sUIaJabCLli', 'NEODECO_RR_SURVEILLANCE_END'))) {
+    $script:NeoIPCRetiredAttributes[$pair[0]] = $pair[1]
+}
 
 # Per-type conversion maps. Each entry:
 #   NaturalKey  - property name (or @('a','b') composite) used as the deterministic-mint SEED for
@@ -263,7 +302,7 @@ $script:NeoIPCMetadataTypeMaps = [ordered]@{
         compulsory = 'bool'; dataDimension = 'bool'; includeSubhierarchyInAnalytics = 'bool'; organisationUnitGroups = 'idArray' } }   # idArray (NOT idArrayOrdered): OrganisationUnitGroupSet.hbm.xml maps organisationUnitGroups as an unordered <set> (no list-index) -> member order is not significant, ordinal-sort for determinism. Contrast optionGroupSets.optionGroups, an ordered <list> with a sort_order column -> idArrayOrdered.
     'organisationUnitLevels' = @{ NaturalKey = 'level'; Nesting = 'TopLevel'; Properties = $IdentifiableBase + [ordered]@{
         level = 'int'; offlineLevels = 'int' } }
-    'userRoles'             = @{ NaturalKey = 'name'; Nesting = 'TopLevel'; Properties = $IdentifiableBase + [ordered]@{
+    'userRoles'             = @{ NaturalKey = 'code'; Nesting = 'TopLevel'; Properties = $IdentifiableBase + [ordered]@{
         description = 'string'; authorities = 'stringArray'; restrictions = 'stringArray' } }   # description is userRole's OWN field (BaseIdentifiableObject, not nameable) — not the name-family one
     'userGroups'            = @{ NaturalKey = 'code'; Nesting = 'TopLevel'; Properties = $IdentifiableBase + [ordered]@{
         managedGroups = 'idArray' } }
@@ -361,29 +400,45 @@ $script:NeoIPCMetadataTranslatableProperties = [ordered]@{
 
 # (type -> tokens) deliberately NOT carried as translatable, even though the type's translations[] may contain
 # them: a translations[] entry on one of these is dropped from the PO WITHOUT the usual "token the type map
-# does not carry" warning, because the drop is intentional, not drift. Only FORM_NAME on the three nameable
-# config types (programs / programStages / trackedEntityTypes): in the live export their base `formName` is
-# empty and their FORM_NAME translation merely duplicates the NAME translation. DHIS2's getDisplayFormName()
-# falls back to the NAME translation when the base formName is empty (BaseNameableObject.getFormNameFallback ->
-# getDisplayName), so the displayed form name is identical with or without the FORM_NAME entry — carrying it
-# would only add a PO string duplicating NAME. (dataElements / trackedEntityAttributes DO carry a non-empty
-# base formName, so FORM_NAME stays translatable there and is not listed here.)
+# does not carry" warning, because the drop is intentional, not drift. Two cases:
+#   1. FORM_NAME on the three nameable config types (programs / programStages / trackedEntityTypes): in the live
+#      export their base `formName` is empty and their FORM_NAME translation merely duplicates the NAME translation.
+#      DHIS2's getDisplayFormName() falls back to the NAME translation when the base formName is empty
+#      (BaseNameableObject.getFormNameFallback -> getDisplayName), so the displayed form name is identical with or
+#      without the FORM_NAME entry — carrying it would only add a PO string duplicating NAME. (dataElements /
+#      trackedEntityAttributes DO carry a non-empty base formName, so FORM_NAME stays translatable there and is not
+#      listed here.)
+#   2. DESCRIPTION on userRoles, which DHIS2 never shows translated: UserRole declares its description itself, without
+#      @Translatable, and inherits only the translatable name (BaseIdentifiableObject; read at 2.40.12, 2.41.11,
+#      2.42.7, and 2.43.3).
 $script:NeoIPCMetadataTranslationIgnoredTokens = @{
     programs           = @('FORM_NAME')
     programStages      = @('FORM_NAME')
     trackedEntityTypes = @('FORM_NAME')
+    userRoles          = @('DESCRIPTION')
 }
 
-# Per-string Weblate PRIORITY for the metadata PO. The converter exports the FULL @Translatable surface (DHIS2
-# marks `name` @Translatable on every object — BaseIdentifiableObject.getDisplayName — so nothing is dropped),
-# but the thousands of strings on metadata/common are dominated by internal labels no end-user sees (program-rule and
-# program-rule-variable names — #{var} expression identifiers — raw data-element / category / userRole names). So
+# Types whose texts are not translated at all, although DHIS2 marks them @Translatable. Only administrators see the
+# name and the description of a program rule and of a program rule variable, in DHIS2's maintenance app; the messages
+# a rule shows to the person entering data are the `content` of its ACTIONS, which stay translatable but for the
+# actions that assign a value (Test-NeoIPCMetadataVariableAssignment).
+#
+# A variable's name must not be translated in any case. Rule expressions refer to it by its English name (#{...}),
+# but Capture and Tracker Capture look the variable up by its displayName, which is the translated name, so that the
+# rule does not find it for a user whose database language has a translation (capture-app VariableService.ts,
+# tracker-capture-app d2-tracker/dhis2.angular.services.js). A rule that needs the variable's value then has no
+# effect, and one that asks whether the variable is empty (!d2:hasValue) always has: it hides its fields, and
+# Tracker Capture clears what was entered in them.
+$script:NeoIPCMetadataUntranslatedTypes = @('programRules', 'programRuleVariables')
+
+# Per-string Weblate PRIORITY for the metadata PO. The converter exports the @Translatable surface of every type but
+# those above (DHIS2 marks `name` @Translatable on every object — BaseIdentifiableObject.getDisplayName), and much of
+# it is internal labels no end-user sees (raw data-element / category / userRole names). So
 # every (type, TOKEN) listed below is ELEVATED to the given Weblate priority (higher = translated first); every
 # (type, TOKEN) NOT listed is DEPRIORITIZED to $NeoIPCMetadataLowTranslationPriority so translators clear the
-# user-facing strings first and the internal ones sink to the bottom of the queue (nothing is excluded — the
-# whole surface stays translatable). The bands: form-entry labels (200) > option values / notifications (150) >
-# user-facing titles + descriptions (100, the Weblate default — no flag emitted) > the unlisted internal remainder
-# (low). Retune as translation needs change.
+# user-facing strings first and the internal ones sink to the bottom of the queue. The bands: form-entry labels
+# (200) > option values / notifications (150) > user-facing titles + descriptions (100, the Weblate default — no
+# flag emitted) > the unlisted internal remainder (low). Retune as translation needs change.
 $script:NeoIPCMetadataLowTranslationPriority = 10
 $script:NeoIPCMetadataTranslationPriorities = [ordered]@{
     dataElements                 = [ordered]@{ FORM_NAME = 200 }                                                   # data-entry field labels

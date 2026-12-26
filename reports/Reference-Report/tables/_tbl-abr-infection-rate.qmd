@@ -16,7 +16,9 @@ include_localised("_methods-abr-infection.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-abr-infection-rate
+#| eval: !expr 'params$includeResistantPathogenInfectionRateTable'
 #| tbl-cap: !expr 'sR$`tbl-abr-infection-rate`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -35,13 +37,7 @@ if (is.null(tbl_data)) {
   ia_slot <- "abr_infection_rate_table"
   tbl_data <- reference_data[[ia_slot]]
 }
-if (is.null(tbl_data)) {
-  rlang::abort(
-    c(gettextf("The calculated dataset has no table %s.",
-               paste0("`", ia_slot, "`")),
-      "i" = gettext("It was calculated by a version of neoipcr that did not compute this table; calculate it again from its raw dataset.")),
-    class = "neoipcr_table_not_in_dataset")
-}
+if (is.null(tbl_data)) abort_table_not_stored(reference_data, ia_slot)
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
 # their printed label come from the taxonomy that preceded it.
@@ -66,17 +62,13 @@ ia_bold <- if (ia_engine) {
 ia_italic <- if (ia_engine)
   tbl_data$rank %in% ia_italic_ranks else
   tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
-# The Total of each resistance category's block, named by its identity and
-# not by the printed label the engine may rename.
-ia_total_rows <- if (ia_engine)
-  grepl("(^|:)total$", ia_fold_identifier(ia_row_identities(tbl_data))) else
-  tbl_data$group == "Total"
 
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(c(
     ".ontology_path", "node_id", "parent_id", "rank",
     "quartile_departments", "n_total_only", "total"))) |>
   dplyr::mutate(
+    group = ia_printed_names(tbl_data, sR$total),
     # `gt::tab_stub_indent()` caps its per-level indent at five levels, so
     # the engine's deeper tree rows take their indent beyond the cap from
     # the label itself; see `ia_indent_labels()`.
@@ -254,21 +246,15 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        if (ia_engine) sR$`tbl-abr-infection-rate`$rate_name_engine else
-          sR$`tbl-abr-infection-rate`$`rate_name`,
-        "} = \\frac{\\text{",
-        if (ia_engine) sR$`tbl-abr-infection-rate`$rate_numerator_engine else
-          sR$`tbl-abr-infection-rate`$`rate_numerator`,
-        "}}{\\text{",
-        if (ia_engine) sR$patient_days else
-          sR$`tbl-abr-infection-rate`$`rate_denominator`,
-        "}} \\times ",
-        format_integer(if (ia_engine) 1000 else 100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = if (ia_engine) sR$`tbl-abr-infection-rate`$rate_name_engine else
+        sR$`tbl-abr-infection-rate`$rate_name,
+      numerator = if (ia_engine)
+        sR$`tbl-abr-infection-rate`$rate_numerator_engine else
+        sR$`tbl-abr-infection-rate`$rate_numerator,
+      denominator = if (ia_engine) sR$patient_days else
+        sR$`tbl-abr-infection-rate`$rate_denominator,
+      factor = format_integer(if (ia_engine) 1000 else 100)),
     locations = cells_column_spanners(spanners = "resistant_pathogen_infection_rate"),
     placement = "right"
   ) |>
@@ -338,15 +324,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -371,23 +348,19 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # Total row deduplication footnote
 gt_tbl <- gt_tbl |>
   gt::tab_footnote(
     footnote = sR$`tbl-abr-infection-rate`$total_dedup_footnote,
     locations = gt::cells_stub(
-      rows = ia_total_rows),
+      rows = ia_total_rows(tbl_data)),
     placement = "right")
 
 # Infections a block's Total counts but no row of the block counts.
@@ -406,6 +379,8 @@ if (ia_engine) {
           placement = "right")
   }
 }
+
+gt_tbl <- add_infectious_agents_source_note(gt_tbl)
 
 # Resistance category overlap source note
 gt_tbl <- gt_tbl |>
@@ -434,13 +409,18 @@ if (any(ia_residual, na.rm = TRUE)) {
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot. The table's quartiles stand on its patient-days, its
 # rates' denominator; the rendered rows stand in the stored order, so the
-# built table's labels name the rows when their counts differ.
+# built table's labels name the rows when their counts differ. The statement's
+# numbers are the table's, and a row can rest on fewer departments, as the
+# sentence after it says.
 ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "days",
                                 units = sR$contributors$unitsPatientDays,
-                                row_labels = as.character(gt_tbl$`_data`$group))
+                                row_labels = as.character(gt_tbl$`_data`$group),
+                                row_groups = ia_category_labels(tbl_data$abr, sR))
 if (length(ia_contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = ia_contrib)
+    gt::tab_source_note(source_note = gt::md(ia_contrib)) |>
+    gt::tab_source_note(
+      source_note = sR$`tbl-abr-infection-rate`$untested_departments_note)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -452,7 +432,13 @@ gt_tbl <- gt_tbl |>
 
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl)
+gt_tbl <- hide_engine_columns(gt_tbl) |>
+  open_limit_note(sR)
 
-gt_tbl
+row_keys <- withheld_key_values(tbl_data, ia_slot)
+gt_tbl |>
+  withheld_notes(
+    reference_data, ia_slot, row_keys, withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(reference_data, ia_slot, sR, row_keys)
 ```

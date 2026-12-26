@@ -1,1 +1,3 @@
 `r sR$methods$patient_population`
+
+`r sR$methods$crude_rates`
