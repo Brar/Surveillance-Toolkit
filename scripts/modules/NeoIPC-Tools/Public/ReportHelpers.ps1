@@ -633,6 +633,13 @@ The full path of the folder, as Resolve-NeoIPCReportFolder gives it.
 .PARAMETER Parameter
 The build's parameter that names the folder, for the error's text.
 
+.PARAMETER WhatIf
+Says which folder it would make, and makes none; a path that is a file is still refused.
+
+.PARAMETER Confirm
+Asks before it makes the folder, which it does not without this switch, as its confirm impact is Medium. A
+folder that is declined ends in an error, like one that cannot be made.
+
 .EXAMPLE
 Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
 
