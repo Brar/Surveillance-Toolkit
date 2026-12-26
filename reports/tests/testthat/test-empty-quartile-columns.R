@@ -75,10 +75,11 @@ test_that("the note beneath a table names the departments that enter quartiles
       side <- if (report == "Partner-Report") "_ref" else ""
       quartiles <- grep(paste0("^q[1-3]_?(share|operations)?", side, "$"),
                         names(dataset[[case$slot]]), value = TRUE)
-      notes <- function(value) {
+      notes <- function(value, first = value) {
         for (quartile in quartiles) {
           dataset[[case$slot]][[quartile]] <-
-            rep(value, nrow(dataset[[case$slot]]))
+            rep(if (startsWith(quartile, "q1")) first else value,
+                nrow(dataset[[case$slot]]))
         }
         tbl <- render_case(
           report, "none",
@@ -88,6 +89,9 @@ test_that("the note beneath a table names the departments that enter quartiles
       }
       info <- paste(report, case$slot)
       expect_match(notes(50), "Quartiles: ", fixed = TRUE, info = info)
+      # Any one of the three keeps the columns, and the note with them: a
+      # dataset can withhold the first quartile alone.
+      expect_identical(notes(50, first = NA_real_), notes(50), info = info)
       expect_no_match(notes(NA_real_), "Quartiles: ", fixed = TRUE, info = info)
       expect_length(notes(NA_real_), 1L)
     }
@@ -152,16 +156,21 @@ test_that("the methods texts know each figure that prints quartiles, by the
   }
   # The tables of infectious agents print the reporting groups or the whole
   # ontology, each from a table of its own.
+  on <- as.list(stats::setNames(rep(TRUE, length(parameters)), parameters))
   for (stem in c("infectious_agent_detection_rate_per_agent",
                  "abr_infection_rate", "infectious_agent_resistance_rate")) {
     dataset <- stats::setNames(
       list(data.frame(q2 = NA_real_), data.frame(q2 = 50)),
       paste0(stem, c("_table", "_ontology_table")))
-    on <- as.list(stats::setNames(rep(TRUE, length(parameters)), parameters))
     expect_false(report_shows_quartiles(dataset, on), info = stem)
     expect_true(report_shows_quartiles(dataset, on, rows = "ontology"),
                 info = stem)
   }
+  # NEOIPC-PERMANENT(dataset-format): the table of resistance under the name
+  # that a dataset of an earlier release has for it; see
+  # `report_shows_quartiles()` in reports/common/interval-flags.R.
+  expect_true(report_shows_quartiles(
+    list(organism_resistance_rate_table = data.frame(q2 = 50)), on))
 })
 
 test_that("a table without widths in percent is refused, since it could not fill

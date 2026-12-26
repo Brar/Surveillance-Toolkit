@@ -287,20 +287,18 @@ if (!surgery_table_printed) {
   # carries for the table, so it stands over any table with rows and its entry;
   # an empty table prints no figures, and a contributors statement describes
   # the figures the table it stands under shows, so none stands there. The two
-  # gates that decide a measure's Quartiles clause below still key on the
-  # displayed first-quartile cells, not the stored department counts, because a
-  # stored count above 0 does not mean a quartile shows: the engine stores a
-  # measure's entering-department count on every row even where that measure
-  # prints no first quartile, so the count can stand above 0 on rows that print
-  # no quartile of it. Only a shown first-quartile cell earns a clause. Two
+  # gates that decide a measure's Quartiles clause below ask for the quartiles
+  # that the table shows, as its columns do, not for the stored department
+  # counts, because a stored count above 0 does not mean a quartile shows: the
+  # engine stores a measure's entering-department count on every row even where
+  # that measure prints no quartile. Any one of the three earns the clause. Two
   # cases leave a clause out, while the note stands on its pooled sentence:
   # condition 1, a measure whose quartiles show nowhere contributes no clause;
   # condition 2, cell withholding can blank the department count in every row
   # while quartiles still show on some, and a clause that could name no
   # department behind a quartile is none.
-  share_shown <- any(!is.na(tbl_data$q1))
   quartile_departments_share <-
-    if (share_shown) n_quartile_departments else NA_real_
+    if (shows_quartile(tbl_data)) n_quartile_departments else NA_real_
   contrib <- contributors_note(
     reference_data, "surgery_rate_table", sR,
     measures = list(

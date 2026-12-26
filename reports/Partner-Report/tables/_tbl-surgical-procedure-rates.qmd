@@ -599,19 +599,17 @@ if (surgery_table_state$printed) {
   # table prints no pooled reference figure to speak of, and a benchmark
   # stored without the entry prints no note.
   if (has_reference) {
-    share_shown <- any(!is.na(tbl_data$q1))
-    operations_shown <- any(!is.na(surgery_data$q1_operations_ref))
     contrib <- contributors_note(
       benchmark_data, "surgery_rate_table", sR,
       measures = list(
         list(rule = "inclusionSurgeryShare",
-             counts = if (share_shown)
+             counts = if (shows_quartile(tbl_data))
                ref_quartile_departments_share else NA_real_),
         list(measure = sR$contributors$measureSurgeryOperations,
              rule = "count",
              units = sR$contributors$unitsPatientsOperatedInGroup,
              labels = tbl_data$pro_cat,
-             counts = if (operations_shown)
+             counts = if (operations_quartiles_shown)
                ref_quartile_departments_operations
              else rep(NA_real_, nrow(tbl_data)))))
     tbl <- leave_out_empty_quartiles(tbl, sR, list(paste0("q", 1:3))) |>
