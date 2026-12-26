@@ -574,7 +574,7 @@ $Command -Json '$($Payload.Replace("'", "''"))' -Auth @{ AuthType = 'Token'; Tok
                 Resolve-NeoIPCReportHostname | Should -BeExactly $Matches[1]
             }
             It '<Script> stops at a host of white space whatever the caller''s error preference' -ForEach @(
-                @{ Script = 'Build-PartnerCertificate.ps1'; Arguments = @{ Signatory = 'A Signatory'; SignatureImagePath = 'signature.png'; DepartmentCode = 'DEPT_A1' } }
+                @{ Script = 'Build-PartnerCertificate.ps1'; Arguments = @{ Signatory = 'A Signatory'; SignatureImagePath = $PSCommandPath; DepartmentCode = 'DEPT_A1' } }
                 @{ Script = 'Build-PatientDataReport.ps1'; Arguments = @{ PatientId = 'NEO-0001'; DepartmentCode = 'DEPT_A1' } }
                 @{ Script = 'Build-PartnerReport.ps1'; Arguments = @{} }
                 @{ Script = 'Build-ReferenceReport.ps1'; Arguments = @{} }

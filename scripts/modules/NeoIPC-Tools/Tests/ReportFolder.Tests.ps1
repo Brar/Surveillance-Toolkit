@@ -96,13 +96,14 @@ Describe 'Initialize-NeoIPCReportFolder' {
     }
 }
 
-Describe 'The folder that a report build writes to' {
+Describe 'A path that the caller of a report build names' {
     BeforeAll {
         $script:StubsDir = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'stubs')).FullName
         @'
 #!/usr/bin/env pwsh
 #Requires -Version 7.6
 if ($args.Length -gt 0 -and $args[0] -eq 'check') { Write-Output 'Quarto installation check ok.' }
+if ($args -contains 'render') { $args | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'render.txt') -Encoding utf8NoBOM }
 if ($env:NEOIPC_FAKE_QUARTO_FAILS -and $args -contains 'render') {
     'ERROR: the stand-in cannot render.', 'It lacks a page.'
     exit 1
@@ -128,6 +129,7 @@ exit 0
                 "`$env:NEOIPC_DHIS2_HOST = 'invalid.invalid'"
                 "`$env:NEOIPC_FAKE_QUARTO_FAILS = '$Fails'"
                 '[Environment]::SetEnvironmentVariable(''NEOIPC_DHIS2_TOKEN'', [NullString]::Value, ''Process'')'
+                "New-PSDrive -Name Own -PSProvider FileSystem -Root $(& $Quote $TestDrive) | Out-Null"
                 "Set-Location -LiteralPath $(& $Quote $build.Caller)"
                 "& $(& $Quote (Join-Path $ScriptsDir $Builder)) $($Arguments -creplace 'FILE', (& $Quote (Join-Path $TestDrive 'file.txt'))) -OutputDir $(& $Quote $OutputDir)"
                 '''The caller goes on.'''
@@ -142,7 +144,7 @@ exit 0
         }
     }
 
-    Context '<Builder>' -ForEach @(
+    Context 'The output folder of <Builder>' -ForEach @(
         # The first two end at the file that is no dataset, and the others at the stub's render.
         @{ Builder = 'Build-PartnerReport.ps1'; Arguments = '-DataFile FILE'; Fails = 'Could not extract unit codes' }
         @{ Builder = 'Build-ReferenceReport.ps1'; Arguments = '-DataFile FILE'; Fails = 'file\.txt' }
@@ -167,7 +169,8 @@ exit 0
         }
 
         It 'is refused where its path is a file, which stops the calling script, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop' {
-            $build = & $BuildFrom $Builder $Arguments (Join-Path $TestDrive 'file.txt') $_
+            # Without a token, a build that asked for the user's name first would end there.
+            $build = & $BuildFrom $Builder ($Arguments -replace " -Token '\w+'") (Join-Path $TestDrive 'file.txt') $_
             $build.Exit | Should -Not -Be 0
             $build.Text | Should -Match "The path of -OutputDir, '.*file\.txt', is a file\."
             $build.Text | Should -Not -Match 'The caller goes on|Build status'
@@ -189,11 +192,37 @@ exit 0
         }
     }
 
-    It 'is not made for a certificate whose signature image is missing, which stops the calling script: <_>' -ForEach 'Continue', 'Stop' {
-        $build = & $BuildFrom 'Build-PartnerCertificate.ps1' "-Signatory S -SignatureImagePath missing.png -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H -Token 'd2p_$('a' * 44)ABC123'" '~/reports' $_
+    It 'is refused for a signature image at <Image>, before a folder is made or the user asked, which stops the calling script: <Session>' -ForEach @(
+        @{ Image = 'missing.png'; Refusal = 'Signature image not found: missing\.png'; Session = 'Continue' }
+        @{ Image = 'missing.png'; Refusal = 'Signature image not found: missing\.png'; Session = 'Stop' }
+        @{ Image = '../home'; Refusal = "The path of the signature image, '\.\./home', is no file\."; Session = 'Continue' }
+    ) {
+        $build = & $BuildFrom 'Build-PartnerCertificate.ps1' "-Signatory S -SignatureImagePath $Image -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H" '~/reports' $Session
         $build.Exit | Should -Not -Be 0
-        $build.Text | Should -Match 'Signature image not found: missing\.png'
+        $build.Text | Should -Match $Refusal
         $build.Text | Should -Not -Match 'The caller goes on|Build status'
         @(Get-ChildItem -LiteralPath $build.Home, $build.Caller -Force) | Should -BeNullOrEmpty
+    }
+
+    # Quarto runs in the report's folder and knows neither the caller's location nor their drives.
+    It 'leads the render of <Builder> to the file at <Path>' -ForEach @(
+        foreach ($path in '../../file.txt', 'Own:/file.txt') {
+            @{ Path = $path; Builder = 'Build-PartnerCertificate.ps1'; Report = 'Partner-Certificate'; Parameter = 'signatureImagePath'
+                Arguments = "-SignatureImagePath $path -Signatory S -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H" }
+            @{ Path = $path; Builder = 'Build-ValidationReport.ps1'; Report = 'Validation-Report'; Parameter = 'validationExceptionFile'
+                Arguments = "-ValidationExceptionFile $path -Combined" }
+        }
+    ) {
+        $build = & $BuildFrom $Builder "$Arguments -Token 'd2p_$('a' * 44)ABC123'" '~/reports'
+        $given = @(Get-Content -LiteralPath (Join-Path $StubsDir 'render.txt')) -like "${Parameter}:*"
+        $given | Should -HaveCount 1 -Because $build.Text
+        $value = $given[0].Substring($Parameter.Length + 1).Trim("'")
+        [System.IO.Path]::GetFullPath($value, (Join-Path $ScriptsDir '..' 'reports' $Report)) |
+            Should -Be ([System.IO.Path]::GetFullPath((Join-Path $TestDrive 'file.txt')))
+    }
+
+    It 'leads R to a stored dataset on such a drive, which it reads and finds to be none' {
+        $build = & $BuildFrom 'Build-ReferenceReport.ps1' '-DataFile Own:/file.txt' '~/reports'
+        $build.Text | Should -Match 'not a serialized reference dataset \(R reported: .*no dataset'
     }
 }

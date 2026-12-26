@@ -17,7 +17,7 @@
     Name printed as the certifying signatory.
 
 .PARAMETER SignatureImagePath
-    Path to the signature image reproduced on the certificate.
+    Path to the signature image reproduced on the certificate, relative to the caller's location or full.
 
 .PARAMETER DepartmentCode
     The departments to certify, given as their codes. Each code is matched as a case-insensitive regular
@@ -184,16 +184,20 @@ $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.
 $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
-$auth = Resolve-NeoIPCAuth -Token $Token
 
 $currentDir = Get-Location
 $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Partner-Certificate/"
 
-$signatureImage = Resolve-Path -LiteralPath $SignatureImagePath -ErrorAction SilentlyContinue
+# Resolve SignatureImagePath BEFORE changing directory (it's relative to the caller's CWD). The file's own path,
+# since Quarto does not know a drive that the caller made with New-PSDrive.
+$signatureImage = Get-Item -LiteralPath $SignatureImagePath -Force -ErrorAction SilentlyContinue
 if (-not $signatureImage) {
     throw "Signature image not found: $SignatureImagePath"
 }
-$SignatureImagePath = Resolve-Path -LiteralPath $signatureImage.Path -Relative -RelativeBasePath $reportDirPath
+if ($signatureImage -isnot [System.IO.FileInfo]) {
+    throw "The path of the signature image, '$SignatureImagePath', is no file."
+}
+$SignatureImagePath = Resolve-Path -LiteralPath $signatureImage.FullName -Relative -RelativeBasePath $reportDirPath
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 if ($OutputDir) {
@@ -207,6 +211,9 @@ if ($OutputDir) {
 
 $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Certificate' -Locale $OutputLocale
+
+# After every refusal above, since it may ask for a user name and a password.
+$auth = Resolve-NeoIPCAuth -Token $Token
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the Quarto child two ways: the NEOIPC_LOG_LEVEL environment variable (read by

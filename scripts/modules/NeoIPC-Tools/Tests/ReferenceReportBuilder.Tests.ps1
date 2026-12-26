@@ -2283,7 +2283,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
     }
 
     Context 'The folders of a build named as a caller types them' {
-        It 'writes into folders <What>' -ForEach @(
+        It 'writes into folders <What>, and reads the exceptions from there' -ForEach @(
             @{ What = 'relative to the caller''s location'; Typed = 'here/'; Folder = 'caller/here' }
             @{ What = 'in the home folder'; Typed = '~/'; Folder = 'home' }
             @{ What = 'on a drive of PowerShell''s own'; Typed = 'Own:/'; Folder = 'drive' }
@@ -2294,16 +2294,21 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 New-Item -ItemType Directory -Force -Path (Join-Path $TestDrive "typed/$name") | Out-Null
             }
             $root = (Resolve-Path -LiteralPath (Join-Path $TestDrive 'typed')).ProviderPath
+            $folder = Join-Path $root $Folder
+            $exceptions = Join-Path (New-Item -ItemType Directory -Force -Path $folder).FullName 'exceptions.csv'
+            Set-Content -LiteralPath $exceptions -Value 'no list' -Encoding utf8NoBOM
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
             $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
                 "(Get-PSProvider -PSProvider FileSystem).Home = $(& $Quote (Join-Path $root 'home'))"
                 "New-PSDrive -Name Own -PSProvider FileSystem -Root $(& $Quote (Join-Path $root 'drive')) | Out-Null"
                 "Set-Location -LiteralPath $(& $Quote (Join-Path $root 'caller'))"
-                "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -BackupDataset -JsonReport -OutputDir '${Typed}out' -UnwithheldTwinDir '${Typed}twins' -BackupDir '${Typed}archive'"
+                "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -BackupDataset -JsonReport -OutputDir '${Typed}out' -UnwithheldTwinDir '${Typed}twins' -BackupDir '${Typed}archive' -ValidationExceptionFile '${Typed}exceptions.csv'"
             ) -join "`n") @()
             $result.Thrown | Should -BeNullOrEmpty
             $result.Errors | Should -BeNullOrEmpty
-            $folder = Join-Path $root $Folder
+            $rArgs = @(Get-Content -LiteralPath $RscriptLog)
+            $rArgs | Should -Contain '--validationExceptionFile'
+            $rArgs[$rArgs.IndexOf('--validationExceptionFile') + 1] | Should -Be $exceptions
             (& $ReadBuildReport (Join-Path $folder 'out')).status | Should -BeExactly 'success'
             @(Get-ChildItem -LiteralPath (Join-Path $folder 'twins') -File) | Should -HaveCount $script:PublishedEditionSlugs.Count
             @(Get-ChildItem -LiteralPath (Join-Path $folder 'archive') -File) | Should -HaveCount 1
@@ -2315,6 +2320,15 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-provider'), '-BackupDataset', '-BackupDir', 'Env:/archive') $null
             $result.Exit | Should -Not -Be 0
             & $ChildText $result.Lines | Should -Match 'not in the file system'
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+        }
+
+        It 'refuses a missing file of exceptions before any child runs' {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-exceptions'), '-ValidationExceptionFile', 'no-such-list.csv') $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match 'Validation exception file not found: no-such-list\.csv'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
     }

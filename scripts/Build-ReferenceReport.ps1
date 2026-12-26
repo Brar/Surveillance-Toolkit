@@ -138,8 +138,8 @@
     country is covered. Online set.
 
 .PARAMETER ValidationExceptionFile
-    CSV file listing patients to include despite failed validation, passed to data acquisition and the
-    report as given. Online set.
+    CSV file listing patients to include despite failed validation. A file that does not exist ends the build
+    before the import. Online set.
 
 .PARAMETER IncludeTestUnits
     Keep the patients of departments flagged as test units in the reference data, which by default filters
@@ -601,6 +601,16 @@ if (-not $WhatIfPreference) {
     }
 }
 
+# The provider's path, since R does not know a drive that the caller made with New-PSDrive. A value of blanks names
+# no file.
+$validationExceptionPath = $null
+if (-not [string]::IsNullOrWhiteSpace($ValidationExceptionFile)) {
+    $validationExceptionPath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
+    if (-not $validationExceptionPath) {
+        throw "Validation exception file not found: $ValidationExceptionFile"
+    }
+}
+
 $buildReportFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report-Build.json"
 
 $quartoCmd = Get-Command -Name quarto -ErrorAction SilentlyContinue
@@ -678,8 +688,9 @@ if (-not $EditionSet -and -not $isDataFileMode) {
 
 $editionTwinPaths = [ordered]@{}
 if ($isDataFileMode) {
-    # DataFile mode: data already exists, resolve its path
-    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).Path
+    # DataFile mode: data already exists, resolve its path. The provider's path, since R does not know a drive
+    # that the caller made with New-PSDrive.
+    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).ProviderPath
     $jsonFilePath = $resolvedDataFilePath
     $needsJson = $false
     $jsonIntermediate = $false
@@ -808,7 +819,7 @@ if ($BirthWeightTo) { $qmdParams.birthWeightTo = $BirthWeightTo }
 if ($GestationWeeksFrom) { $qmdParams.gestationWeeksFrom = $GestationWeeksFrom }
 if ($GestationWeeksTo) { $qmdParams.gestationWeeksTo = $GestationWeeksTo }
 if ($ReportingCountries) { $qmdParams.reportingCountries = ($ReportingCountries -join ',') }
-if ($ValidationExceptionFile) { $qmdParams.validationExceptionFile = $ValidationExceptionFile }
+if ($validationExceptionPath) { $qmdParams.validationExceptionFile = $validationExceptionPath }
 $qmdParams.testUnitFilter = (-not $IncludeTestUnits)
 $qmdParams.defaultPatientFilter = (-not $IncludeNonCorePatients)
 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false names the

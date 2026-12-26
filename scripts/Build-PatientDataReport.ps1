@@ -163,7 +163,6 @@ $ErrorActionPreference = 'Continue'
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.
 $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
-$auth = Resolve-NeoIPCAuth -Token $Token
 
 $currentDir = Get-Location
 $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Patient-Data-Report/"
@@ -177,6 +176,9 @@ if ($OutputDir) {
     $outputDirPath = Join-Path $reportDirPath '_output'
     $outputDirExplicit = $false
 }
+
+# After every refusal above, since it may ask for a user name and a password.
+$auth = Resolve-NeoIPCAuth -Token $Token
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the child processes two ways: the NEOIPC_LOG_LEVEL environment variable (read

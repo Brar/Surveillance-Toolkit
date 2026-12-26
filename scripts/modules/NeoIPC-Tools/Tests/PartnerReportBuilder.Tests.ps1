@@ -354,6 +354,23 @@ exit 0
         }
     }
 
+    Context 'A data file on a drive that the caller made' {
+        It 'is read by R and handed to the render by a path that both know' {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $runner = Join-Path $TestDrive 'runner-drive.ps1'
+            Set-Content -LiteralPath $runner -Encoding utf8NoBOM -Value @(
+                "New-PSDrive -Name Own -PSProvider FileSystem -Root '$((Split-Path -Parent $Dataset).Replace("'", "''"))' | Out-Null"
+                "& '$($BuilderPath.Replace("'", "''"))' -DataFile 'Own:/$(Split-Path -Leaf $Dataset)' -OutputDir '$((Join-Path $TestDrive 'out-drive').Replace("'", "''"))' -OutputFormats html"
+                'exit $LASTEXITCODE')
+            $result = & $InvokeBuilder $StubsDir $QuartoLog @() $runner
+            $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
+            $value = @(& $QuartoParams $QuartoLog | Where-Object { $_ -like 'partnerDataFile:*' })
+            $value | Should -HaveCount 1
+            [System.IO.Path]::GetFullPath($value[0].Substring('partnerDataFile:'.Length).Trim("'"), (Join-Path $ScriptsDir '..' 'reports' 'Partner-Report')) |
+                Should -Be ([System.IO.Path]::GetFullPath($Dataset))
+        }
+    }
+
     Context 'A build of two departments whose renders fail' {
         It 'renders the second one too, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop', 'SilentlyContinue' {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
@@ -407,12 +424,15 @@ exit 0
             $script:ClassReference = Join-Path $TestDrive 'class-reference.json'
             $script:OverallReference = Join-Path $TestDrive 'overall-reference.json'
             $ClassReference, $OverallReference | ForEach-Object { Set-Content -LiteralPath $_ -Value '{}' }
+            # The root of a drive that the caller made, beside the report's folder and not above it.
+            $script:OwnDrive = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'own-drive')).FullName
             # A synthetic token in the shape of a DHIS2 one.
             $script:InvokeOnline = {
                 param($Name, $Arguments)
                 Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
                 $wrapper = Join-Path $TestDrive "invoke-$Name.ps1"
-                $text = "& '$($BuilderCopy.Replace("'", "''"))' -Dhis2Hostname invalid.invalid " +
+                $text = "New-PSDrive -Name Own -PSProvider FileSystem -Root '$($OwnDrive.Replace("'", "''"))' | Out-Null`n" +
+                    "& '$($BuilderCopy.Replace("'", "''"))' -Dhis2Hostname invalid.invalid " +
                     "-Token 'd2p_$('a' * 44)ABC123' -OutputFormats json, pdf " +
                     "-OutputDir '$((Join-Path $TestDrive "out-$Name").Replace("'", "''"))' $Arguments`n" + 'exit $LASTEXITCODE'
                 [System.IO.File]::WriteAllText($wrapper, $text)
@@ -420,17 +440,23 @@ exit 0
             }
         }
 
-        It 'reaches the data generation and the render, each beside the one compared with' {
-            $result = & $InvokeOnline 'overall' "-ReferenceDataFile '$ClassReference' -OverallReferenceDataFile '$OverallReference'"
+        It 'reaches the data generation and the render, each beside the one compared with, from <From>' -ForEach @(
+            @{ From = 'a full path'; Drive = $false }
+            @{ From = 'a drive that the caller made'; Drive = $true }
+        ) {
+            $class, $overall = $ClassReference, $OverallReference |
+                ForEach-Object { $Drive ? (Copy-Item -LiteralPath $_ -Destination $OwnDrive -PassThru).FullName : $_ }
+            $named = $class, $overall | ForEach-Object { $Drive ? "Own:/$(Split-Path -Leaf $_)" : $_ }
+            $result = & $InvokeOnline 'overall' "-ReferenceDataFile '$($named[0])' -OverallReferenceDataFile '$($named[1])'"
             $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
             $rArgs = @(Get-Content -LiteralPath $RscriptLog)
-            foreach ($file in @{ '--referenceDataFile' = $ClassReference; '--overallReferenceDataFile' = $OverallReference }.GetEnumerator()) {
+            foreach ($file in @{ '--referenceDataFile' = $class; '--overallReferenceDataFile' = $overall }.GetEnumerator()) {
                 $rArgs | Should -Contain $file.Key
                 [System.IO.Path]::GetFullPath($rArgs[$rArgs.IndexOf($file.Key) + 1]) | Should -Be $file.Value
             }
             # The render reads the files from the report's directory.
             $params = & $QuartoParams $QuartoLog
-            foreach ($file in @{ referenceDataFile = $ClassReference; overallReferenceDataFile = $OverallReference }.GetEnumerator()) {
+            foreach ($file in @{ referenceDataFile = $class; overallReferenceDataFile = $overall }.GetEnumerator()) {
                 $value = @($params | Where-Object { $_ -like "$($file.Key):*" })
                 $value | Should -HaveCount 1
                 $path = $value[0].Substring($file.Key.Length + 1).Trim("'")

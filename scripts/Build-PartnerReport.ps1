@@ -416,12 +416,12 @@ $reportDirPath = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' 'report
 # then make it relative to partnerReportDir for Quarto
 $resolvedReferenceDataFilePath = $null
 if ($ReferenceDataFile) {
-    # Resolve absolute path from current directory
-    $absoluteRefFilePath = Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue
+    # Resolve absolute path from current directory. The provider's path, here and below, since R and Quarto do not
+    # know a drive that the caller made with New-PSDrive.
+    $absoluteRefFilePath = (Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteRefFilePath) {
         throw "Reference data file not found: $ReferenceDataFile"
     }
-    $absoluteRefFilePath = $absoluteRefFilePath.Path
 
     # Convert to path relative to partnerReportDir for Quarto
     $resolvedReferenceDataFilePath = Resolve-Path -LiteralPath $absoluteRefFilePath -Relative -RelativeBasePath $reportDirPath
@@ -435,7 +435,7 @@ if ($OverallReferenceDataFile) {
     if (-not $ReferenceDataFile) {
         throw '-OverallReferenceDataFile lends its design effects to a comparison with the reference of a class or range, which -ReferenceDataFile names.'
     }
-    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).Path
+    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteOverallRefFilePath) {
         throw "Overall reference data file not found: $OverallReferenceDataFile"
     }
@@ -445,11 +445,10 @@ if ($OverallReferenceDataFile) {
 # Resolve DataFile if provided
 $resolvedDataFilePath = $null
 if ($DataFile) {
-    $absoluteDataFilePath = Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue
+    $absoluteDataFilePath = (Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteDataFilePath) {
         throw "Data file not found: $DataFile"
     }
-    $absoluteDataFilePath = $absoluteDataFilePath.Path
     $resolvedDataFilePath = Resolve-Path -LiteralPath $absoluteDataFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
@@ -463,11 +462,11 @@ if ($OutputDir) {
 # Resolve ValidationExceptionFile BEFORE changing directory (relative to caller's CWD)
 $resolvedValidationExceptionFilePath = $null
 if ($ValidationExceptionFile) {
-    $absolutePath = Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue
+    $absolutePath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absolutePath) {
         throw "Validation exception file not found: $ValidationExceptionFile"
     }
-    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath.Path -Relative -RelativeBasePath $reportDirPath
+    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # In DataFile mode no DHIS2 auth is needed, but we still scope LC_ALL.

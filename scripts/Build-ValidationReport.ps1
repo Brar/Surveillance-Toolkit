@@ -244,8 +244,6 @@ if ($Dhis2PublicBaseUrl) {
     }
 }
 
-$auth = Resolve-NeoIPCAuth -Token $Token
-
 $reportDirPath = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' 'reports' 'Validation-Report')
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
@@ -266,12 +264,15 @@ $isCombined = $PSCmdlet.ParameterSetName -eq 'Combined'
 # could not tell the difference from a run that never named a file.
 $validationExceptionPath = $null
 if ($ValidationExceptionFile) {
-    $resolvedPath = Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue
-    if (-not $resolvedPath) {
+    # The provider's path, since R does not know a drive that the caller made with New-PSDrive.
+    $validationExceptionPath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
+    if (-not $validationExceptionPath) {
         throw "Validation exception file not found: '$ValidationExceptionFile'"
     }
-    $validationExceptionPath = $resolvedPath.Path
 }
+
+# After every refusal above, since it may ask for a user name and a password.
+$auth = Resolve-NeoIPCAuth -Token $Token
 
 # Quoted through Format-QmdParamValue because a plain value here could arrive as
 # something other than the address: a fallback would then send the report's links
