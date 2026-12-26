@@ -605,6 +605,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The reports' PDF build log no longer carries one overfull-hbox warning per footnoted table. The
+  block gt prints under a longtable as its note is a box as wide as the text line, and the class
+  option `parskip=half`, which Pandoc's template sets, keeps a paragraph's last line at least one
+  em short — a minimum no box of that width can ever meet. A Pandoc filter now ends the paragraph
+  holding the block inside a group of its own at zero `\parfillskip`. Nothing on the page looks
+  different, and the build log no longer shows these warnings.
 - The reports' title tables now join a selected surveillance-end date range with an en dash,
   the form the effective analysis period's row beside it already takes; the range printed with a
   hyphen set off by spaces.

@@ -30,11 +30,11 @@ Reports live under `reports/`:
 
 - **Shared R code**: `reports/common/` — `helpers.R` (locale parsing, string resource loading, DHIS2 connection helpers), `load-neoipcr.R`, `parse-args.R` (CLI arg parsing), `getDataset.R` (dataset export), `logging.R` (unified `logger`-based logging: `configure_logging()` + `logInfo`/`logVerbose`/`logDebug`/`logWarn`/`logError`, plus `with_error_trace()` to log a full backtrace when a render-time computation fails), `reference.docx` (Word template)
 - **Base string resources**: `reports/common.yaml` (English domain terms, table headers, footnotes) and `reports/common-basics.yaml` (what a date and a report's header need)
-- **Pandoc filters**: `reports/filters/` — `pandoc-quotes.lua` (language-aware typographic quotes), `fix-gt-footnote-display-math.lua` (a line for gt's footnote line break to end after display math, which tagged LaTeX otherwise rejects), `fix-unnumbered-bookmarks.lua` (a `\phantomsection` before each unnumbered heading, so its PDF bookmark points at it), and `date-meta-now.lua` (a UTC render timestamp for `date-meta: now`, which Quarto otherwise passes through unchanged)
+- **Pandoc filters**: `reports/filters/` — `pandoc-quotes.lua` (language-aware typographic quotes), `fix-gt-footnote-display-math.lua` (a line for gt's footnote line break to end after display math, which tagged LaTeX otherwise rejects), `fix-gt-footnote-width.lua` (ends the paragraph holding gt's full-width source-note box inside a group of zero `\parfillskip`, which KOMA-Script's `parskip=half` otherwise makes one empty overfull box per footnoted table), `fix-unnumbered-bookmarks.lua` (a `\phantomsection` before each unnumbered heading, so its PDF bookmark points at it), and `date-meta-now.lua` (a UTC render timestamp for `date-meta: now`, which Quarto otherwise passes through unchanged)
 
 ### Lua Filters
 
-Every report runs `pandoc-quotes.lua`; the Partner and Reference Reports also run `fix-gt-footnote-display-math.lua`, the Validation Report `fix-unnumbered-bookmarks.lua`, and the four HTML-capable reports `date-meta-now.lua`. Empty section headers are suppressed in R (conditional cat-emit gated on the section's `show_section_*` flag), not by a Lua filter.
+Every report runs `pandoc-quotes.lua`; the Partner and Reference Reports also run `fix-gt-footnote-display-math.lua` and `fix-gt-footnote-width.lua`, the Validation Report `fix-unnumbered-bookmarks.lua`, and the four HTML-capable reports `date-meta-now.lua`. Empty section headers are suppressed in R (conditional cat-emit gated on the section's `show_section_*` flag), not by a Lua filter.
 
 ### Validation Report
 
