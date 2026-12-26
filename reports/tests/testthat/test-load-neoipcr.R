@@ -360,3 +360,56 @@ test_that("load_neoipcr() leaves testthat off the search path in a fresh session
 test_that("the source-branch load leaves no pkgload shims on the search path", {
   expect_false("devtools_shims" %in% search())
 })
+
+# The source loader's dependency is a standing part of the development setup, not something a
+# render discovers and repairs. The package manager is the boundary: installing in place made a
+# missing dependency an implicit download and machine mutation from a report build. Whether the
+# loader's refusal fires is the library state of the machine it runs on, so the assertion stands
+# on the loader's own parse tree: it pins the refusal as written on every machine.
+strip_reference_delimiters <- function(texts) {
+  vapply(texts, function(text) {
+    repeat {
+      text <- trimws(text)
+      if (startsWith(text, "(") && endsWith(text, ")") && nchar(text) > 2L) {
+        text <- substr(text, 2L, nchar(text) - 1L)
+      } else if (startsWith(text, "`") && endsWith(text, "`") && nchar(text) > 2L) {
+        text <- substr(text, 2L, nchar(text) - 1L)
+      } else if (startsWith(text, "\"") && endsWith(text, "\"") && nchar(text) > 2L) {
+        text <- substr(text, 2L, nchar(text) - 1L)
+      } else {
+        break
+      }
+    }
+    text
+  }, character(1), USE.NAMES = FALSE)
+}
+
+collect_install_uses <- function(expr, names) {
+  found <- list()
+  visit <- function(node) {
+    if (any(strip_reference_delimiters(
+      deparse(node, width.cutoff = 500L)) %in% names)) {
+      found[[length(found) + 1L]] <<- node
+    }
+
+    if (is.expression(node)) {
+      for (subnode in node) visit(subnode)
+    } else if (is.call(node)) {
+      for (element in as.list(node)) visit(element)
+    }
+  }
+  visit(expr)
+  found
+}
+
+test_that("the loader's source refuses a missing pkgload without installing it", {
+  loader <- parse(report_path("common", "load-neoipcr.R"), keep.source = FALSE)
+  install_uses <- collect_install_uses(
+    loader, c("install.packages", "utils::install.packages"))
+
+  expect_length(install_uses, 0L)
+  loader_text <- paste(readLines(report_path("common", "load-neoipcr.R"),
+                                 warn = FALSE), collapse = "\n")
+  expect_match(loader_text, 'install.packages("pkgload")', fixed = TRUE)
+  expect_match(loader_text, "not installed", fixed = TRUE)
+})

@@ -214,14 +214,6 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
       rows = gt::everything(),
       indent = gt::from_column(column = "i")
     ) |>
-    tab_style(
-      style = cell_text(
-        style = "italic"
-        ),
-      locations = cells_stub(
-        rows = abr %in% c("car_if_3gcr","cor_if_3gcr&car")
-      )
-    ) |>
     cols_hide(columns = "i") |>
     tab_style(
       style = cell_text(weight = "bold"),

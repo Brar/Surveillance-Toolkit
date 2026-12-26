@@ -616,6 +616,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's secondary BSI rate table states its rate formula whenever it prints, including
+  a department-only rendering whose stored data has no reference columns. The formula stood only in the
+  reference block, so the rate printed without its definition once no reference block was present.
+- Loading neoipcr from a local source no longer installs `pkgload` during a render. The loader now
+  refuses and names the package and its installation command, leaving the development setup to install
+  the dependency where the developer chooses.
 - The reports' title tables now join a selected surveillance-end date range with an en dash,
   the form the effective analysis period's row beside it already takes; the range printed with a
   hyphen set off by spaces.
