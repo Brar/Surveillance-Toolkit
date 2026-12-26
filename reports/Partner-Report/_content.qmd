@@ -40,8 +40,8 @@ include_localised("_validation-summary.Rmd")
 ```{r}
 #| output: asis
 .show(params$includeValidationSummaryTable && params$includeIntroductionTexts &&
-        reconciliation_table_prints(
-          benchmark_data$reconciliationSummary[c("own", "ref")], sR))
+        reconciliation_corrected_records(
+          benchmark_data$reconciliationSummary[c("own", "ref")]))
 ```
 
 ```{r}

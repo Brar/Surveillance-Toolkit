@@ -1490,19 +1490,18 @@ reconciliation_summary_rows <- function(summaries, sR) {
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
 }
 
-#' Whether the table of the reconciliations prints rows
+#' Whether a reconciliation corrected any record of the datasets compared
 #'
-#' The sentence that announces the table asks this first. A dataset older than
-#' the record of its reconciliations, one imported with them switched off, and
-#' one in which no value needed any get a sentence of their own in the table's
-#' place, which the announcement would contradict.
+#' The sentence that announces the table of the reconciliations says that
+#' stored values were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
 #' @param summaries List of the `reconciliationSummary` slots that the report
 #'   compares, `NULL` for a dataset without one
-#' @param sR String resources
-#' @return TRUE where the table prints rows
-reconciliation_table_prints <- function(summaries, sR) {
-  shown <- Filter(has_reconciliation_summary, summaries)
-  length(shown) > 0L && !is.null(reconciliation_summary_rows(shown, sR))
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
 }
 
 #' Format the reconciliation summaries of one or more datasets as a table

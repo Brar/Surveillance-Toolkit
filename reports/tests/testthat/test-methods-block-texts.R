@@ -460,39 +460,88 @@ test_that("the methods texts that changed leave their retired wording behind", {
   }
 })
 
+# A dataset's record of its reconciliations: the first counts records it
+# corrected, the sixth records it kept as stored and only reported.
+reconciliation_record <- function(repaired = 0L, reported = 0L) {
+  data.frame(reconciliation_id = c(1L, 6L),
+             record_kind = c("enrollments", "events"),
+             n_repaired = c(repaired, 0L), n_reported = c(0L, reported))
+}
+
+test_that("a reconciliation corrected a record only where a dataset counts a repaired one", {
+  none <- reconciliation_record()
+  unread <- reconciliation_record(repaired = NA_integer_)
+  expect_true(reconciliation_corrected_records(
+    list(reconciliation_record(repaired = 1L))))
+  expect_true(reconciliation_corrected_records(
+    list(reconciliation_record(repaired = 1L, reported = 2L))))
+  expect_true(reconciliation_corrected_records(
+    list(own = reconciliation_record(repaired = 1L), ref = none)))
+  expect_true(reconciliation_corrected_records(
+    list(own = none, ref = reconciliation_record(repaired = 1L))))
+  expect_true(reconciliation_corrected_records(
+    list(own = unread, ref = reconciliation_record(repaired = 1L))))
+  expect_true(reconciliation_corrected_records(
+    list(own = NULL, ref = reconciliation_record(repaired = 1L))))
+
+  expect_false(reconciliation_corrected_records(list(none)))
+  expect_false(reconciliation_corrected_records(
+    list(reconciliation_record(reported = 2L))))
+  expect_false(reconciliation_corrected_records(list(unread)))
+  expect_false(reconciliation_corrected_records(list(own = none, ref = unread)))
+  expect_false(reconciliation_corrected_records(list(data.frame())))
+  expect_false(reconciliation_corrected_records(list(NULL)))
+  expect_false(reconciliation_corrected_records(NULL))
+})
+
 test_that("the sentence on the corrected values prints only above a table that counts some", {
   decided <- paste(
     "Before the rules were applied, the coordinating centre corrected",
     "stored values that Tracker Capture derives itself, and infectious",
     "agents in hidden sections of a form; @tbl-reconciliation-summary",
     "shows how many.")
-  summary <- function(repaired) {
-    data.frame(reconciliation_id = 1L, record_kind = "enrollments",
-               n_repaired = repaired, n_reported = 0L)
-  }
-  prints <- function(knitted) {
+  prints <- function(knitted, text = decided) {
     expect_null(knitted$message)
-    any(grepl(decided, visible_lines(knitted), fixed = TRUE))
+    any(grepl(text, visible_lines(knitted), fixed = TRUE))
   }
-  reference <- function(value) {
+  reference <- function(value, params = list()) {
     dataset <- fixture_reference_dataset()
     dataset["reconciliationSummary"] <- list(value)
-    knit_reference_report(dataset)
+    knit_reference_report(dataset, params = params)
   }
-  partner <- function(own, ref) {
+  partner <- function(own, ref, params = list()) {
     benchmark <- withheld_base()$benchmark
     benchmark$reconciliationSummary <- list(own = own, ref = ref)
-    knit_partner_report(benchmark)
+    knit_partner_report(benchmark, params = params)
   }
-  expect_true(prints(reference(summary(3L))))
-  # In each other state a sentence of its own stands in the table's place: no
-  # value needed a correction, the corrections were switched off, or the
+  none <- reconciliation_record()
+  corrected <- reconciliation_record(repaired = 3L)
+  reported <- reconciliation_record(reported = 2L)
+
+  expect_true(prints(reference(corrected)))
+  # In each of these states a sentence of its own stands in the table's place:
+  # no value needed a correction, the corrections were switched off, or the
   # dataset is older than their record.
-  expect_false(prints(reference(summary(0L))))
+  expect_false(prints(reference(none)))
   expect_false(prints(reference(data.frame())))
   expect_false(prints(reference(NULL)))
-  expect_true(prints(partner(summary(0L), summary(3L))))
-  expect_false(prints(partner(summary(0L), summary(0L))))
+  expect_true(prints(partner(none, corrected)))
+  expect_true(prints(partner(corrected, none)))
+  expect_false(prints(partner(none, none)))
+
+  # Here the table prints, and every record it counts was kept as stored, so
+  # nothing was corrected.
+  for (knitted in list(reference(reported), partner(reported, none))) {
+    expect_true(prints(knitted, "[table tbl-reconciliation-summary: 2 rows]"))
+    expect_false(prints(knitted))
+  }
+
+  # A report without the section, or without its texts, prints no sentence.
+  for (hidden in c("includeValidationSummaryTable", "includeIntroductionTexts")) {
+    off <- stats::setNames(list(FALSE), hidden)
+    expect_false(prints(reference(corrected, off)), label = hidden)
+    expect_false(prints(partner(corrected, none, off)), label = hidden)
+  }
 })
 
 test_that("the Reference introduction says a patient record stands for one department's patient", {
