@@ -730,10 +730,21 @@ test_that("the text on any ventilatory support speaks only for the kinds that co
     expect_reads(apart[[2]], "despite the low INV utilization",
                  advice("pairing_dev_ass_inv", "action_elevated_narrowed"))
 
+    # What little use does to a low rate is said of the kind that was used
+    # little, be it the total or a kind with a text of its own.
     apart <- says("below_q1", "below_q1", "below_q1", "above_q3")
     expect_length(apart, 2L)
+    expect_reads(apart[[1]], "consistent with the low ventilatory support utilization",
+                 paste(advice("pairing_dev_ass_vs", "action_low"), few_device_days))
     expect_reads(apart[[2]], "despite the elevated NIV utilization",
                  advice("pairing_dev_ass_niv", "action_low"))
+    expect_no_match(apart[[2]], few_device_days, fixed = TRUE)
+
+    apart <- says("below_q1", "above_q3", "above_q3", "below_q1")
+    expect_length(apart, 2L)
+    expect_no_match(apart[[1]], few_device_days, fixed = TRUE)
+    expect_reads(apart[[2]], "consistent with the low NIV utilization",
+                 paste(advice("pairing_dev_ass_niv", "action_low"), few_device_days))
   })
 })
 
