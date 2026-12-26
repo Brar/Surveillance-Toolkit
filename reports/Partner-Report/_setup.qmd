@@ -1861,14 +1861,24 @@ antibiotic_methods <- if (antibiotic_rate_engine)
     sR$methods$antibiotic_utilization_stored else
     sR$methods$antibiotic_utilization_stored_no_risk_factors_table
 
-# The {migration} placeholder in the risk-factor text stands for the date of
-# the migration of production to the canonical metadata once the caller
-# passes it (the reporting parameters' metadataMigrationDate); while the date
-# is open the sentence names the migration without a date.
-risk_density_methods <- interpolate_translation(
-  sR$methods$risk_density,
-  migration = if (is.null(params$metadataMigrationDate)) "" else
-    paste0(" (on ", params$metadataMigrationDate, ")"))
+# The methods texts of the risk-factor and secondary-BSI tables state the
+# measures of the table they stand under, so they follow its shape: a table
+# stored before the days-of-therapy shape carries neither the Not classified
+# category nor the Access share, and the earlier secondary-BSI table no
+# follow-up column. The checks mirror `rd_new_shape` at
+# `_tbl-risk-density-rates.qmd` and the follow-up marker at
+# `_tbl-secondary-bsi-rates.qmd`.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
+# these checks, whatever the compatibility list says: a stored dataset
+# outlives every release, as stated at `Reference-Report/_setup.qmd`.
+risk_density_rate_engine <- local({
+  rd <- benchmark_data$usage_density_rate_table
+  !is.null(rd) && risk_density_access_share %in% as.character(rd$factor)
+})
+secondary_bsi_rate_engine <- local({
+  sb <- benchmark_data$secondary_bsi_rate_table
+  !is.null(sb) && "followup_pooled_own" %in% names(sb)
+})
 ```
 
 ```{r Classify metrics}

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 22:44+0100\n"
+"POT-Creation-Date: 2026-12-26 01:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1309,34 +1309,16 @@ msgstr ""
 msgid "Confidence intervals for rates use exact Poisson methods when the denominator is an exposure measure (such as patient-days or device-days) and Wilson score intervals when the denominator is a count of discrete entities (such as the number of infections or pathogens tested). Both methods provide reliable coverage for small counts including zero."
 msgstr ""
 
-#. type: Hash Value: methods class_reference_price
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Comparing a department with patients like its own comes at a price in statistical power: with fewer departments and patients, its intervals widen, more quartiles fail the display test, and more rows carry a flag or are withheld."
-msgstr ""
-
-#. type: Hash Value: methods class_reports_read_back
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Where only one or two departments contribute to a case-mix chart, the overall report's charts give that chart's counts per bin back, and a report of a range gives its patient records back as the overall sum. The edition accepts this, because no chart singles out the individual infant closer than its bin."
-msgstr ""
-
-#. type: Hash Value: methods classes_without_report
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The protocol's birth-weight classes below 500 g and of 1500 g or more hold too few patients for a reference of their own, so no report is published for them. A department in one of these classes compares with the overall reference."
-msgstr ""
-
 #. type: Hash Value: methods crude_rates
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The rates of this edition are crude: they carry no adjustment for the differences in case mix between the departments they compare. The NeoIPC Core Protocol's stratified comparison and its standardized infection rate (version 1.2, pp. 43 and 46) are not yet implemented."
+msgid "The rates of this edition are crude: they carry no adjustment for the differences in case mix between the departments they compare."
 msgstr ""
 
 #. type: Hash Value: methods device_associated
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Device-associated infections are defined by a time-based association according to the NeoIPC Core Protocol: an infection is associated with a device if the device was in place on the day of infection (the infection date) or on the day before, and on that day it was at least the device's day 3, the day of placement counting as day 1 (version 1.2, p. 20). This represents a temporal rather than a proven causal relationship. The department records the association on the infection's form, whose description states this rule. Version 1.2 states no rule for a gap between days with the device or for a device replaced by another of the same kind; the protocol's next version states both, as clarifications of the count. The denominator is device-days — only days on which the device was present, the device's first two days included, which cannot carry an associated infection — and the rate is given per 1000 device-days."
+msgid "Device-associated infections are defined by a time-based association according to the NeoIPC Core Protocol: an infection is associated with a device if the device was in place on the day of infection (the infection date) or on the day before, and on that day it was at least the device's day 3, the day of placement counting as day 1 (version 1.2, p. 20). This represents a temporal rather than a proven causal relationship. The denominator is device-days — only days on which the device was present, the device's first two days included, which cannot carry an associated infection — and the rate is given per 1000 device-days. The rates of CVC-associated and PVC-associated sepsis/BSI include clinical sepsis."
 msgstr ""
 
 #. type: Hash Value: methods heading
@@ -1348,7 +1330,7 @@ msgstr ""
 #. type: Hash Value: methods incidence_density
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Incidence density rates count the episodes of the infection type of the row per 1000 patient-days, allowing comparison between departments with different patient volumes and lengths of stay. The primary sepsis/BSI category includes both clinical sepsis and laboratory-confirmed bloodstream infections."
+msgid "Incidence density rates count the episodes of the infection type of the row per 1000 patient-days, allowing comparison between departments with different patient volumes and lengths of stay. The primary sepsis/BSI category includes both clinical sepsis and laboratory-confirmed bloodstream infections. The patient-days include days on which a new infection normally does not count: days of life 1 to 3, days 1 and 2 of a stay, and the 13 days after an infection of the same type. A department with many short stays therefore tends to have lower rates, even where its infants' risk is the same."
 msgstr ""
 
 #. type: Hash Value: methods infectious_agent_detection
@@ -1405,12 +1387,6 @@ msgstr ""
 msgid "Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and 75th percentile (Q₃) of department-level rates. Quartiles are displayed only when at least five departments contribute to the denominator and the metric is frequent enough that a typical department would be expected to observe at least one event based on the pooled rate. When these conditions are not met, quartiles are suppressed to avoid presenting unreliable distributional estimates."
 msgstr ""
 
-#. type: Hash Value: methods report_floor_departments
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No Reference Report is published unless at least five actively participating departments contribute patient records with a stay ending in the period to what it covers; where a report is not published, its reference dataset is not uploaded either."
-msgstr ""
-
 #. type: Hash Value: methods resistance_test
 #: reports/common.yaml:1
 #, no-wrap
@@ -1438,13 +1414,25 @@ msgstr ""
 #. type: Hash Value: methods risk_density
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Exposure density rates measure the number of days a risk or protective factor was present per 100 patient-days. A catheter day requires the catheter to be in place for at least 12 hours on that calendar day. A stay's days of ventilatory support count as the forms on which its surveillance-end form was completed define them: at least 12 hours of the support before production's migration to the canonical metadata {migration} and more than 12 hours from it. A human milk day requires that the patient's enteral feeding exclusively consists of human milk (including donor milk and fortified breast milk). Probiotic days require an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive, including days where doses were skipped, but not days after the last dose. Antibiotic exposure is recorded per individual substance. For reporting, substance-days are aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve, and Not classified); the row of each category counts its substance-days per 100 patient-days, and the Access share gives the Access substance-days as a percentage of all substance-days, the Not classified included; combination therapy means a single patient-day may contribute substance-days to multiple categories."
+msgid "Exposure density rates measure the number of days a risk or protective factor was present per 100 patient-days. A catheter day or a day of ventilatory support requires the device or the support for at least 12 hours on that calendar day. A human milk day requires that the patient's enteral feeding exclusively consists of human milk (including donor milk and fortified breast milk). Probiotic days require an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive, including days where doses were skipped, but not days after the last dose. Antibiotic exposure is recorded per individual substance. For reporting, substance-days are aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve, and Not classified); the row of each category counts its substance-days per 100 patient-days, and the Access share gives the Access substance-days as a percentage of all substance-days, the Not classified included; combination therapy means a single patient-day may contribute substance-days to multiple categories."
+msgstr ""
+
+#. type: Hash Value: methods risk_density_stored
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Exposure density rates measure the number of days a risk or protective factor was present per 100 patient-days. A catheter day or a day of ventilatory support requires the device or the support for at least 12 hours on that calendar day. A human milk day requires that the patient's enteral feeding exclusively consists of human milk (including donor milk and fortified breast milk). Probiotic days require an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive, including days where doses were skipped, but not days after the last dose. Antibiotic exposure is recorded per individual substance. For reporting, substance-days are aggregated into the 2025 WHO AWaRe categories (Access, Watch, and Reserve); the row of each category counts its substance-days per 100 patient-days; combination therapy means a single patient-day may contribute substance-days to multiple categories."
 msgstr ""
 
 #. type: Hash Value: methods secondary_bsi
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives, as a percentage, the share of the infections followed up for a secondary BSI — answered Yes or No — that answered Yes and recorded a secondary-BSI finding naming an infectious agent, and, beside it, the share of all infections of the type that follow-up reached. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. The reports count the association the department recorded on the infection's form, whose help text gives the window alone until production's migration to the canonical metadata corrects it. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that the department followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgstr ""
+
+#. type: Hash Value: methods secondary_bsi_stored
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
 msgstr ""
 
 #. type: Hash Value: methods sparse_data
@@ -1456,7 +1444,7 @@ msgstr ""
 #. type: Hash Value: methods ssi_rate
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The table gives, per 100 surgical procedures of the row, the surgical site infections attributed to a surgical procedure the row counts. An infection is attributed by date to the most recent surgical procedure whose follow-up window holds it; an infection already present at the time of surgery leaves the rate together with its procedure, and its number stands in a column of its own."
+msgid "The table gives, per 100 surgical procedures of the row, the surgical site infections attributed to a surgical procedure the row counts. An infection is attributed by date to the most recent surgical procedure whose follow-up window holds it; an infection already present at the time of surgery leaves the rate together with its procedure, and its number stands in a column of its own. The rate counts only infections recorded during the stay of the procedure or a later stay in the same department."
 msgstr ""
 
 #. type: Hash Value: methods surgical_procedures
@@ -4717,13 +4705,10 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Partner-Report/content/_validation-summary.Rmd:9
+#: reports/Partner-Report/content/_validation-summary.Rmd:6
+#: reports/Reference-Report/content/_validation-summary.Rmd:6
 #, markdown-text, no-wrap
-msgid ""
-"Before the rules are applied, the NeoIPC coordinating centre reconciles two kinds of stored values with what Tracker Capture derives and shows: values it derives itself, which your department does not choose, and infectious agents in a section of a form that it hides.\n"
-"Of the values Tracker Capture derives, the coordinating centre reconciles the day of life of an infant admitted from the delivery room or on the day of birth, on the admission form and on the infection and procedure forms of that admission, and the total gestation days, which Tracker Capture computes from the gestational age.\n"
-"@tbl-reconciliation-summary shows how many records of which kind each reconciliation repaired and, where there are any, how many it reported and kept as stored, because a repair would have left a form that does not meet its case definition; where the report compares your department with reference data that carry a summary of their own, their counts are shown alongside.\n"
-"The Validation Report checks the reconciled values and does not list the reconciliations.\n"
+msgid "Before the rules were applied, the coordinating centre corrected stored values that Tracker Capture derives itself, and infectious agents in hidden sections of a form; @tbl-reconciliation-summary shows how many.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5461,7 +5446,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_introduction.Rmd:3
 #, markdown-text, no-wrap
-msgid "The following numbers provide an overview of the current dataset. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period, so a patient who was readmitted will have more than one admission. Patient-days are the cumulative days of surveillance across all patients.\n"
+msgid "The following numbers provide an overview of the current dataset. A patient record represents a patient of one department, so an infant treated in two participating departments counts twice; patient admissions count separately each admission episode during the surveillance period, so a patient who was readmitted will have more than one admission. Patient-days are the cumulative days of surveillance across all patients.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5472,16 +5457,6 @@ msgid ""
 "A record a rule flags is removed from the dataset together with the whole patient record it belongs to — the patient's admissions and forms — unless an exception list names it or the rule is only a warning, which flags data that may be correct as entered, and the removed records are not part of any value in this report.\n"
 "@tbl-validation-summary shows, for each rule that flagged a record, how many records of which kind it removed, exempted, or flagged as a warning, and the totals across all rules.\n"
 "The rules are numbered as in the NeoIPC Validation Report, which explains each rule.\n"
-msgstr ""
-
-#. type: Plain text
-#: reports/Reference-Report/content/_validation-summary.Rmd:9
-#, markdown-text, no-wrap
-msgid ""
-"Before the rules are applied, the NeoIPC coordinating centre reconciles two kinds of stored values with what Tracker Capture derives and shows: values it derives itself, which a department does not choose, and infectious agents in a section of a form that it hides.\n"
-"Of the values Tracker Capture derives, the coordinating centre reconciles the day of life of an infant admitted from the delivery room or on the day of birth, on the admission form and on the infection and procedure forms of that admission, and the total gestation days, which Tracker Capture computes from the gestational age.\n"
-"@tbl-reconciliation-summary shows how many records of which kind each reconciliation repaired and, where there are any, how many it reported and kept as stored, because a repair would have left a form that does not meet its case definition.\n"
-"The NeoIPC Validation Report checks the reconciled values and does not list the reconciliations.\n"
 msgstr ""
 
 #. type: Plain text

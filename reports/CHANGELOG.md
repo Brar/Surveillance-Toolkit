@@ -183,15 +183,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
-- The methods of both reports state what the edition accepts of a read-back of the
-  reports of the birth-weight classes and gestational-age ranges, what comparing a
-  department with patients like its own costs in statistical power, which classes hold
-  no reference of their own, and how many actively
-  participating departments a report needs before it is published; they describe how a
-  figure whose uncertainty cannot be estimated prints, without an interval and with a note
-  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
-  Protocol's stratified comparison and its standardized infection rate are not yet
-  implemented.
+- The methods of both reports state how a figure whose uncertainty cannot
+  be estimated prints, without an interval and with a note that says so, and
+  that this edition's rates are crude.
 
 ### Changed
 
@@ -202,11 +196,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
   their measures' denominators and scales, the device text following the
   NeoIPC Core Protocol's one rule of association for every device (version
-  1.2, p. 20); the risk-factor text names both definitions of the
-  ventilation day, at least 12 hours before the migration of production to
-  the canonical metadata and more than 12 hours from it, with a reporting
-  parameter carrying the migration's date once it is set; the SSI-rate and
-  exposed-patients tables gained methods texts of their own.
+  1.2, p. 20); the risk-factor text gives the catheter day and the day of
+  ventilatory support their one definition of at least 12 hours on the
+  calendar day; the incidence-density, device-associated, and SSI texts state
+  the counting rules a reader needs for their figures — the days on which no
+  new infection counts, clinical sepsis within the catheter- and
+  peripheral-line rates, and the stays whose infections the SSI rate counts;
+  the SSI-rate and exposed-patients tables gained methods texts of their own;
+  the risk-factor and secondary-BSI texts follow the shape of their own
+  table, as the infectious-agent texts do; the Reference Report's
+  introduction says a patient record stands for a patient of one department;
+  and the Validation Summary states the coordinating centre's corrections of
+  stored values in a single sentence.
 - The Validation Report's message on a sepsis form without an infectious agent that does not meet the
   definition of clinical sepsis names systemic antibiotic therapy, as the protocol's definition does,
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an

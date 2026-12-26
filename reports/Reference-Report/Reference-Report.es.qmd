@@ -24,7 +24,6 @@ params:
   includeConfidenceIntervals: "all"
   includeIntroductionTexts: true
   includeMethodsTexts: true
-  metadataMigrationDate: null
   includeValidationSummaryTable: true
   includeBirthWeightFigure: true
   includeGestationalAgeFigure: true

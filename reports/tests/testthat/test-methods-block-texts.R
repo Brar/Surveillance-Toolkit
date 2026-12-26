@@ -1,17 +1,18 @@
-# The shared methods block states, in both reports: what the reports of the
-# birth-weight classes and gestational-age ranges keep private and what the
-# edition accepts of a read-back of them, the price of comparing a department
-# with patients like its own, the classes that hold no reference of their own,
-# the floor of five departments under which no report appears, that the rates
-# are crude and the NeoIPC Core Protocol's stratified comparison and
-# standardized infection rate are not yet implemented, how a figure whose
-# uncertainty cannot be estimated prints, the records taken from the German
-# forms as they stand, and — for the tables — what each rate counts, over
-# what, and per how many: the incidence-density, device-associated,
-# secondary-BSI, risk-density, antibiotic, SSI and exposed-patients texts.
-# Every text stands in `reports/common.yaml` under `methods:`; these tests
-# pin each text's full wording in the shared resources and, per report, that
-# the methods files knit print it entire.
+# The shared methods block states, in both reports: that the rates are crude,
+# how a figure whose uncertainty cannot be estimated prints, and — for the
+# tables — what each rate counts, over what, and per how many: the
+# incidence-density, device-associated, secondary-BSI, risk-density,
+# antibiotic, SSI and exposed-patients texts. The risk-density and
+# secondary-BSI texts follow the shape of their own table, so each holds a
+# stored variant naming neither the Not classified category nor the Access
+# share nor the Followed up column of a table stored before the
+# days-of-therapy shape; both reports compute the two shape checks in their
+# `_setup.qmd`, before the files printing the texts are included. Two further
+# prose decisions stand in content files: the validation summary's one
+# sentence on the corrections of stored values, and the Reference Report's
+# introduction naming what a patient record represents. These tests pin each
+# text's full wording in the shared resources and, per report, that the
+# methods files knit print the text their shape gives entire.
 
 collapse_ws <- function(x) {
   gsub("[[:space:]]+", " ", paste(x, collapse = " "))
@@ -28,35 +29,39 @@ methods_text <- function(report, file) {
 
 methods_files <- c("Partner-Report", "Reference-Report")
 
+# The stored and days-of-therapy fixtures of the two shape checks, read as
+# the reports' tables read them: the factor codes of the risk table, and the
+# follow-up column of the secondary-BSI table — `followup_pooled` in the
+# reference table the Reference Report reads, `followup_pooled_own` in the
+# department's own table the Partner Report reads.
+risk_density_table <- function(engine) {
+  data.frame(factor = if (engine)
+    c("cvc", "human_milk", "access_share") else
+    c("cvc", "human_milk"))
+}
+
+secondary_bsi_table <- function(report, engine) {
+  marker <- if (report == "Reference-Report") "followup_pooled" else "followup_pooled_own"
+  table <- data.frame(event_type_key = "nec")
+  if (engine) table[[marker]] <- 0.8
+  table
+}
+
+shape_data <- function(report, engine) {
+  list(usage_density_rate_table = risk_density_table(engine),
+       secondary_bsi_rate_table = secondary_bsi_table(report, engine))
+}
+
+shape_data_name <- function(report) {
+  if (report == "Reference-Report") "reference_data" else "benchmark_data"
+}
+
 # The decided wording of each text, held once here; the resources hold it
 # under `methods:`, and each report's methods file prints it entire.
 expected_texts <- list(
   crude_rates = paste(
     "The rates of this edition are crude: they carry no adjustment for the",
-    "differences in case mix between the departments they compare. The",
-    "NeoIPC Core Protocol's stratified comparison and its standardized",
-    "infection rate (version 1.2, pp. 43 and 46) are not yet implemented."),
-  class_reports_read_back = paste(
-    "Where only one or two departments contribute to a case-mix chart, the",
-    "overall report's charts give that chart's counts per bin back, and a",
-    "report of a range gives its patient records back as the overall sum.",
-    "The edition accepts this, because no chart singles out the individual",
-    "infant closer than its bin."),
-  class_reference_price = paste(
-    "Comparing a department with patients like its own comes at a price in",
-    "statistical power: with fewer departments and patients, its intervals",
-    "widen, more quartiles fail the display test, and more rows carry a",
-    "flag or are withheld."),
-  classes_without_report = paste(
-    "The protocol's birth-weight classes below 500 g and of 1500 g or more",
-    "hold too few patients for a reference of their own, so no report is",
-    "published for them. A department in one of these classes compares",
-    "with the overall reference."),
-  report_floor_departments = paste(
-    "No Reference Report is published unless at least five actively",
-    "participating departments contribute patient records with a stay",
-    "ending in the period to what it covers; where a report is not",
-    "published, its reference dataset is not uploaded either."),
+    "differences in case mix between the departments they compare."),
   no_interval_rule = paste(
     "Where the uncertainty of a figure cannot be estimated from the data,",
     "the figure prints without a confidence interval and its row carries a",
@@ -72,7 +77,11 @@ expected_texts <- list(
     "the row per 1000 patient-days, allowing comparison between departments",
     "with different patient volumes and lengths of stay. The primary",
     "sepsis/BSI category includes both clinical sepsis and",
-    "laboratory-confirmed bloodstream infections."),
+    "laboratory-confirmed bloodstream infections. The patient-days include",
+    "days on which a new infection normally does not count: days of life 1",
+    "to 3, days 1 and 2 of a stay, and the 13 days after an infection of",
+    "the same type. A department with many short stays therefore tends to",
+    "have lower rates, even where its infants' risk is the same."),
   device_associated = paste(
     "Device-associated infections are defined by a time-based association",
     "according to the NeoIPC Core Protocol: an infection is associated with",
@@ -80,41 +89,44 @@ expected_texts <- list(
     "infection date) or on the day before, and on that day it was at least",
     "the device's day 3, the day of placement counting as day 1",
     "(version 1.2, p. 20). This represents a",
-    "temporal rather than a proven causal relationship. The department",
-    "records the association on the infection's form, whose description",
-    "states this rule. Version 1.2",
-    "states no rule for a gap between days with the device or for a device",
-    "replaced by another of the same kind; the protocol's next version",
-    "states both, as clarifications of the count. The denominator is",
+    "temporal rather than a proven causal relationship. The denominator is",
     "device-days — only days on which the device was present, the device's",
     "first two days included, which cannot carry an associated infection —",
-    "and the rate is given per 1000 device-days."),
+    "and the rate is given per 1000 device-days. The rates of CVC-associated",
+    "and PVC-associated sepsis/BSI include clinical sepsis."),
   secondary_bsi = paste(
-    "For each infection type, the table gives, as a percentage, the share",
-    "of the infections followed up for a secondary BSI — answered Yes or",
-    "No — that answered Yes and recorded a secondary-BSI finding naming an",
-    "infectious agent, and, beside it, the share of all infections of the",
-    "type that follow-up reached. A secondary bloodstream infection is a",
+    "For each infection type, the table gives the infections with a",
+    "recorded secondary BSI that names an infectious agent as a percentage",
+    "of the infections that the department followed up for one, and,",
+    "beside it, the share of all infections of the type that were followed",
+    "up. A secondary bloodstream infection is a laboratory-confirmed",
+    "bloodstream infection whose blood specimen was collected from 3 days",
+    "before to 13 days after the day of the primary infection; where an",
+    "infectious agent was identified at the primary site, it has to hold a",
+    "matching one, and where none was — always so for NEC — any",
+    "laboratory-confirmed bloodstream infection of that window counts.",
+    "Catheter-associated infections are excluded. Secondary BSI rates tend",
+    "to have small event counts, which frequently leads to quartile",
+    "suppression."),
+  secondary_bsi_stored = paste(
+    "For each infection type, the table gives the infections with a",
+    "recorded secondary BSI that names an infectious agent as a percentage",
+    "of the infections of the type that were followed up for one. A",
+    "secondary bloodstream infection is a",
     "laboratory-confirmed bloodstream infection whose blood specimen was",
     "collected from 3 days before to 13 days after the day of the primary",
     "infection; where an infectious agent was identified at the primary",
     "site, it has to hold a matching one, and where none was — always so",
     "for NEC — any laboratory-confirmed bloodstream infection of that",
-    "window counts. Catheter-associated infections are excluded. The",
-    "reports count the association the department recorded on the",
-    "infection's form, whose help text gives the window alone until",
-    "production's migration to the canonical metadata corrects it.",
-    "Secondary BSI rates tend to have small event counts, which frequently",
-    "leads to quartile suppression."),
+    "window counts. Catheter-associated infections are excluded. Secondary",
+    "BSI rates tend to have small event counts, which frequently leads to",
+    "quartile suppression."),
   risk_density = paste(
     "Exposure density rates measure the number of days a risk or protective",
-    "factor was present per 100 patient-days. A catheter day requires the",
-    "catheter to be in place for at least 12 hours on that calendar day. A",
-    "stay's days of ventilatory support count as the forms on which its",
-    "surveillance-end form was completed define them: at least 12 hours of",
-    "the support before production's migration to the canonical metadata",
-    "{migration} and more than 12 hours from it. A human milk day requires",
-    "that the patient's enteral feeding exclusively consists of human milk",
+    "factor was present per 100 patient-days. A catheter day or a day of",
+    "ventilatory support requires the device or the support for at least 12",
+    "hours on that calendar day. A human milk day requires that the",
+    "patient's enteral feeding exclusively consists of human milk",
     "(including donor milk and fortified breast milk). Probiotic days",
     "require an oral probiotic containing Lactobacillus spp. or",
     "Bifidobacterium spp. A kangaroo care day is recorded when the patient",
@@ -129,6 +141,24 @@ expected_texts <- list(
     "substance-days as a percentage of all substance-days, the Not",
     "classified included; combination therapy means a single patient-day",
     "may contribute substance-days to multiple categories."),
+  risk_density_stored = paste(
+    "Exposure density rates measure the number of days a risk or protective",
+    "factor was present per 100 patient-days. A catheter day or a day of",
+    "ventilatory support requires the device or the support for at least 12",
+    "hours on that calendar day. A human milk day requires that the",
+    "patient's enteral feeding exclusively consists of human milk",
+    "(including donor milk and fortified breast milk). Probiotic days",
+    "require an oral probiotic containing Lactobacillus spp. or",
+    "Bifidobacterium spp. A kangaroo care day is recorded when the patient",
+    "received intensive skin-to-skin contact for at least 2 hours on a",
+    "given calendar day. Antibiotic days are counted from the first dose to",
+    "the last dose of a therapy inclusive, including days where doses were",
+    "skipped, but not days after the last dose. Antibiotic exposure is",
+    "recorded per individual substance. For reporting, substance-days are",
+    "aggregated into the 2025 WHO AWaRe categories (Access, Watch, and",
+    "Reserve); the row of each category counts its substance-days per 100",
+    "patient-days; combination therapy means a single patient-day may",
+    "contribute substance-days to multiple categories."),
   antibiotic_utilization = paste(
     "Antibiotic utilization is reported per individual substance, the",
     "substances grouped by their ATC 4th level. Days of therapy are counted",
@@ -144,7 +174,9 @@ expected_texts <- list(
     "infection is attributed by date to the most recent surgical procedure",
     "whose follow-up window holds it; an infection already present at the",
     "time of surgery leaves the rate together with its procedure, and its",
-    "number stands in a column of its own."),
+    "number stands in a column of its own. The rate counts only infections",
+    "recorded during the stay of the procedure or a later stay in the same",
+    "department."),
   patients_exposed = paste(
     "For each factor, the table gives the share of all patients with at",
     "least one day of the factor and the mean days of the factor per",
@@ -152,16 +184,14 @@ expected_texts <- list(
     "the mean above the typical exposed patient's days.")
 )
 
-# Which methods file prints each text.
+# Which methods file prints each unbranched text; the risk-density and
+# secondary-BSI files branch on their shape and stand in their own test.
 methods_printed_in <- list(
-  "_methods-patient-population.Rmd" = c(
-    "crude_rates", "class_reports_read_back", "class_reference_price",
-    "classes_without_report", "report_floor_departments"),
+  "_methods-patient-population.Rmd" = "crude_rates",
   "_methods.Rmd" = "no_interval_rule",
   "_methods-surgical-procedures.Rmd" = "surgical_procedures",
   "_methods-incidence-density.Rmd" = "incidence_density",
   "_methods-device-associated.Rmd" = "device_associated",
-  "_methods-secondary-bsi.Rmd" = "secondary_bsi",
   "_methods-ssi-rate.Rmd" = "ssi_rate",
   "_methods-patients-exposed.Rmd" = "patients_exposed"
 )
@@ -201,59 +231,140 @@ test_that("both reports print every methods text entire", {
   }
 })
 
-test_that("both reports' risk-factor methods name the AWaRe classification's 2025 edition", {
+test_that("the shape checks tell the days-of-therapy tables", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "risk_density_methods")
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+      data_name <- shape_data_name(report)
       install_render_setup(report, "none")
-      setup_definition(report, "risk_density_methods")
-      out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
-      expect_match(
-        out,
-        paste("For reporting, substance-days are aggregated into the 2025",
-              "WHO AWaRe categories (Access, Watch, Reserve, and Not",
-              "classified); the row of each category counts its",
-              "substance-days per 100 patient-days, and the Access share",
-              "gives the Access substance-days as a percentage of all",
-              "substance-days, the Not classified included; combination",
-              "therapy means a single patient-day may contribute",
-              "substance-days to multiple categories."),
-        fixed = TRUE)
-      # The methods name the classification and print nothing more of it:
-      # no digital object identifier, no licence terms.
-      expect_no_match(out, "10.2471", fixed = TRUE)
-      expect_no_match(out, "licen[cs]e|CC BY|ShareAlike|Creative Commons")
+      leaked <- c("risk_density_rate_engine", "secondary_bsi_rate_engine",
+                  "sR", data_name)
+      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+      assign(data_name, shape_data(report, TRUE), envir = globalenv())
+      setup_definition(report, "risk_density_rate_engine")
+      setup_definition(report, "secondary_bsi_rate_engine")
+      expect_true(risk_density_rate_engine)
+      expect_true(secondary_bsi_rate_engine)
+      rm(list = c("risk_density_rate_engine", "secondary_bsi_rate_engine"),
+         envir = globalenv())
+      assign(data_name, shape_data(report, FALSE), envir = globalenv())
+      setup_definition(report, "risk_density_rate_engine")
+      setup_definition(report, "secondary_bsi_rate_engine")
+      expect_false(risk_density_rate_engine)
+      expect_false(secondary_bsi_rate_engine)
     })())
   }
 })
 
-test_that("the ventilation-day text names the migration date once the report knows it", {
+# NEOIPC-PERMANENT(dataset-format): the stored variants of these texts, their
+# shape checks and their knit tests stay, because a stored dataset outlives
+# every release.
+test_that("the risk-density and secondary-BSI texts follow their table's shape", {
+  for (report in methods_files) {
+    for (engine in c(TRUE, FALSE)) {
+      local((function() {
+        data_name <- shape_data_name(report)
+        leaked <- c("sR", "risk_density_rate_engine",
+                    "secondary_bsi_rate_engine", data_name)
+        on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+        install_render_setup(report, "none")
+        assign(data_name, shape_data(report, engine), envir = globalenv())
+        setup_definition(report, "risk_density_rate_engine")
+        setup_definition(report, "secondary_bsi_rate_engine")
+        rd <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
+        sb <- collapse_ws(methods_text(report, "_methods-secondary-bsi.Rmd"))
+        engine_rd <- expected_texts$risk_density
+        stored_rd <- expected_texts$risk_density_stored
+        engine_sb <- expected_texts$secondary_bsi
+        stored_sb <- expected_texts$secondary_bsi_stored
+        if (engine) {
+          expect_match(rd, engine_rd, fixed = TRUE,
+                       info = paste(report, "risk_density_engine"))
+          expect_match(sb, engine_sb, fixed = TRUE,
+                       info = paste(report, "secondary_bsi_engine"))
+        } else {
+          expect_match(rd, stored_rd, fixed = TRUE,
+                       info = paste(report, "risk_density_stored"))
+          expect_match(sb, stored_sb, fixed = TRUE,
+                       info = paste(report, "secondary_bsi_stored"))
+          # The stored tables carry neither the Not classified category nor
+          # the Access share nor a Followed up column; the texts name none,
+          # and the stored secondary-BSI text gives the rate's follow-up
+          # denominator without the share beside it.
+          expect_no_match(rd, "Not classified", fixed = TRUE)
+          expect_no_match(rd, "Access share", fixed = TRUE)
+          expect_no_match(sb, "beside it, the share", fixed = TRUE)
+        }
+        # Each variant stands on its own: the other variant's text is
+        # nowhere in the knit.
+        expect_no_match(rd, if (engine) stored_rd else engine_rd,
+                        fixed = TRUE, info = paste(report, "rd variant"))
+        expect_no_match(sb, if (engine) stored_sb else engine_sb,
+                        fixed = TRUE, info = paste(report, "sb variant"))
+      })())
+    }
+  }
+})
+
+test_that("both reports' risk-factor methods name the AWaRe classification's 2025 edition", {
+  for (report in methods_files) {
+    for (engine in c(TRUE, FALSE)) {
+      local((function() {
+        data_name <- shape_data_name(report)
+        leaked <- c("sR", "risk_density_rate_engine",
+                    "secondary_bsi_rate_engine", data_name)
+        on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+        install_render_setup(report, "none")
+        assign(data_name, shape_data(report, engine), envir = globalenv())
+        setup_definition(report, "risk_density_rate_engine")
+        setup_definition(report, "secondary_bsi_rate_engine")
+        out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
+        expect_match(out, "aggregated into the 2025 WHO AWaRe categories",
+                     fixed = TRUE, info = paste(report, engine))
+        # The methods name the classification and print nothing more of it:
+        # no digital object identifier, no licence terms.
+        expect_no_match(out, "10.2471", fixed = TRUE)
+        expect_no_match(out, "licen[cs]e|CC BY|ShareAlike|Creative Commons")
+      })())
+    }
+  }
+})
+
+test_that("the day of ventilatory support has one definition, and the migration date stands nowhere", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "params", "risk_density_methods")
+      data_name <- shape_data_name(report)
+      leaked <- c("sR", "risk_density_rate_engine",
+                  "secondary_bsi_rate_engine", data_name)
       on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
-      setup_definition(report, "risk_density_methods")
+      assign(data_name, shape_data(report, TRUE), envir = globalenv())
+      setup_definition(report, "risk_density_rate_engine")
       out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
       expect_match(
         out,
-        paste("before production's migration to the canonical metadata",
-              "and more than 12 hours from it"),
+        paste("A catheter day or a day of ventilatory support requires the",
+              "device or the support for at least 12 hours on that calendar",
+              "day."),
         fixed = TRUE, info = report)
       expect_no_match(out, "{migration}", fixed = TRUE, info = report)
-      # A caller that passes the date sees it in the sentence; the harness
-      # passes it as the render's front matter would.
-      assign("params", modifyList(get("params", envir = globalenv()),
-                                  list(metadataMigrationDate = "2027-01-18")),
-             envir = globalenv())
-      setup_definition(report, "risk_density_methods")
-      out_dated <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
-      expect_match(
-        out_dated,
-        paste("before production's migration to the canonical metadata",
-              "(on 2027-01-18) and more than 12 hours from it"),
-        fixed = TRUE, info = report)
+      expect_no_match(out, "canonical metadata", fixed = TRUE, info = report)
+      # One definition needs no migration date: no document of the report
+      # and no setup of it carries a migration-date parameter.
+      expect_no_match(
+        paste(readLines(report_path(report, "_setup.qmd"), warn = FALSE),
+              collapse = "\n"),
+        "risk_density_methods", fixed = TRUE, info = report)
+      for (doc in c(
+        paste0(report, ".qmd"),
+        paste0(report, ".de.qmd"),
+        if (report == "Reference-Report")
+          paste0(report, c(".el", ".es", ".et", ".it"), ".qmd"))) {
+        expect_no_match(
+          paste(readLines(report_path(report, doc), warn = FALSE),
+                collapse = "\n"),
+          "metadataMigrationDate", fixed = TRUE,
+          info = paste(report, doc))
+      }
     })())
   }
 })
@@ -267,21 +378,91 @@ test_that("the methods texts that changed leave their retired wording behind", {
       device <- collapse_ws(methods_text(report, "_methods-device-associated.Rmd"))
       expect_no_match(device, "three consecutive days", fixed = TRUE)
       expect_no_match(device, "four calendar days", fixed = TRUE)
-      secondary <- collapse_ws(methods_text(report, "_methods-secondary-bsi.Rmd"))
-      expect_no_match(secondary, "same organism", fixed = TRUE)
+      expect_no_match(device, "The department records the association",
+                      fixed = TRUE)
+      expect_no_match(device, "no rule for a gap", fixed = TRUE)
       incidence <- collapse_ws(methods_text(report, "_methods-incidence-density.Rmd"))
       expect_no_match(incidence, "are calculated per", fixed = TRUE)
+      # The class reports' privacy note, their read-back note, the price of
+      # a like-for-like comparison, the classes without a reference and the
+      # floor of departments are no part of the methods; the reports print
+      # none of them.
+      population <- collapse_ws(
+        methods_text(report, "_methods-patient-population.Rmd"))
+      expect_no_match(population, "singles out the individual infant",
+                      fixed = TRUE)
+      expect_no_match(population, "patients like its own", fixed = TRUE)
+      expect_no_match(population, "below 500 g", fixed = TRUE)
+      expect_no_match(population, "No Reference Report is published",
+                      fixed = TRUE)
+      expect_no_match(population, "not yet implemented", fixed = TRUE)
+      # Standing guards beyond this file's retired set: the privacy note left
+      # the printed methods before its sibling texts did, and no methods text
+      # may state that a report prints the rows of a withheld class. Both
+      # phrases must stay out of the catalogue itself, where a reintroduction
+      # would land.
+      catalogue <- paste(readLines(report_path("common.yaml"), warn = FALSE),
+                         collapse = "\n")
+      expect_no_match(catalogue, "keep a department's figures private",
+                      fixed = TRUE)
+      expect_no_match(catalogue, "prints its rows in every case",
+                      fixed = TRUE)
     })())
   }
+})
+
+test_that("the validation summary states the corrections of stored values in one sentence", {
+  decided <- paste(
+    "Before the rules were applied, the coordinating centre corrected",
+    "stored values that Tracker Capture derives itself, and infectious",
+    "agents in hidden sections of a form; @tbl-reconciliation-summary",
+    "shows how many.")
+  for (report in methods_files) {
+    src <- collapse_ws(
+      readLines(report_path(report, "content", "_validation-summary.Rmd"),
+                warn = FALSE))
+    expect_match(src, decided, fixed = TRUE, info = report)
+    expect_no_match(src, "reconciles two kinds of stored values",
+                    fixed = TRUE, info = report)
+    expect_no_match(src, "day of life of an infant", fixed = TRUE,
+                    info = report)
+    expect_no_match(src, "kept as stored", fixed = TRUE, info = report)
+    expect_no_match(src, "does not list the reconciliations", fixed = TRUE,
+                    info = report)
+  }
+})
+
+test_that("the Reference introduction says a patient record stands for one department's patient", {
+  reference <- collapse_ws(
+    readLines(report_path("Reference-Report", "content",
+                          "_introduction.Rmd"), warn = FALSE))
+  expect_match(
+    reference,
+    paste("A patient record represents a patient of one department, so an",
+          "infant treated in two participating departments counts twice"),
+    fixed = TRUE)
+  expect_no_match(reference, "represents an individual patient",
+                  fixed = TRUE)
+  # The Partner Report keeps its own sentence: a department's data hold each
+  # of its patients once.
+  partner <- collapse_ws(
+    readLines(report_path("Partner-Report", "content",
+                          "_introduction.Rmd"), warn = FALSE))
+  expect_match(partner, "A patient record represents an individual patient",
+               fixed = TRUE)
 })
 
 test_that("touched methods texts write their thousands without a comma", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "risk_density_methods")
+      data_name <- shape_data_name(report)
+      leaked <- c("sR", "risk_density_rate_engine",
+                  "secondary_bsi_rate_engine", data_name)
       on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
-      setup_definition(report, "risk_density_methods")
+      assign(data_name, shape_data(report, TRUE), envir = globalenv())
+      setup_definition(report, "risk_density_rate_engine")
+      setup_definition(report, "secondary_bsi_rate_engine")
       for (file in c("_methods-incidence-density.Rmd",
                      "_methods-device-associated.Rmd",
                      "_methods-secondary-bsi.Rmd",

@@ -1745,30 +1745,7 @@ methods:
     curve.
   crude_rates: >-
     The rates of this edition are crude: they carry no adjustment for the
-    differences in case mix between the departments they compare. The NeoIPC
-    Core Protocol's stratified comparison and its standardized infection rate
-    (version 1.2, pp. 43 and 46) are not yet implemented.
-  class_reports_read_back: >-
-    Where only one or two departments contribute to a case-mix chart, the
-    overall report's charts give that chart's counts per bin back, and a
-    report of a range gives its patient records back as the overall sum. The
-    edition accepts this, because no chart singles out the individual infant
-    closer than its bin.
-  class_reference_price: >-
-    Comparing a department with patients like its own comes at a price in
-    statistical power: with fewer departments and patients, its intervals
-    widen, more quartiles fail the display test, and more rows carry a flag or
-    are withheld.
-  classes_without_report: >-
-    The protocol's birth-weight classes below 500 g and of 1500 g or more hold
-    too few patients for a reference of their own, so no report is published
-    for them. A department in one of these classes compares with the overall
-    reference.
-  report_floor_departments: >-
-    No Reference Report is published unless at least five actively
-    participating departments contribute patient records with a stay ending in
-    the period to what it covers; where a report is not published, its
-    reference dataset is not uploaded either.
+    differences in case mix between the departments they compare.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
@@ -1808,7 +1785,11 @@ methods:
     row per 1000 patient-days, allowing comparison between departments with
     different patient volumes and lengths of stay. The primary sepsis/BSI
     category includes both clinical sepsis and laboratory-confirmed
-    bloodstream infections.
+    bloodstream infections. The patient-days include days on which a new
+    infection normally does not count: days of life 1 to 3, days 1 and 2 of
+    a stay, and the 13 days after an infection of the same type. A
+    department with many short stays therefore tends to have lower rates,
+    even where its infants' risk is the same.
   device_associated: >-
     Device-associated infections are defined by a time-based association
     according to the NeoIPC Core Protocol: an infection is associated with a
@@ -1816,30 +1797,39 @@ methods:
     date) or on the day before, and on that day it was at least the device's
     day 3, the day of placement counting as day 1 (version 1.2, p. 20). This
     represents a temporal rather than a
-    proven causal relationship. The department records the association on the
-    infection's form, whose description states this rule. Version 1.2 states
-    no rule for a gap between days with the device or for a device replaced
-    by another of the same kind; the protocol's next version states both, as
-    clarifications of the count.
-    The denominator is device-days — only days on which the device was
-    present, the device's first two days included, which cannot carry an
-    associated infection — and the rate is given per 1000 device-days.
+    proven causal relationship. The denominator is device-days — only days on
+    which the device was present, the device's first two days included, which
+    cannot carry an associated infection — and the rate is given per 1000
+    device-days. The rates of CVC-associated and PVC-associated sepsis/BSI
+    include clinical sepsis.
   secondary_bsi: >-
-    For each infection type, the table gives, as a percentage, the share of
-    the infections followed up for a secondary BSI — answered Yes or No —
-    that answered Yes and recorded a secondary-BSI finding naming an
-    infectious agent, and, beside it, the share of all infections of the type
-    that follow-up reached. A secondary bloodstream infection is a
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections that the department followed up for one, and, beside it, the
+    share of all infections of the type that were followed up. A secondary
+    bloodstream infection is a laboratory-confirmed bloodstream infection
+    whose blood specimen was collected from 3 days before to 13 days after
+    the day of the primary infection; where an infectious agent was
+    identified at the primary site, it has to hold a matching one, and where
+    none was — always so for NEC — any laboratory-confirmed bloodstream
+    infection of that window counts. Catheter-associated infections are
+    excluded. Secondary BSI rates tend to have small event counts, which
+    frequently leads to quartile suppression.
+  # The table of secondary bloodstream infections prints the Followed up
+  # column only where the engine measured the follow-up; the rate's own
+  # denominator is the infections followed up in both shapes.
+  secondary_bsi_stored: >-
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections of the type that were followed up for one. A secondary
+    bloodstream infection is a
     laboratory-confirmed bloodstream infection whose blood specimen was
     collected from 3 days before to 13 days after the day of the primary
     infection; where an infectious agent was identified at the primary site,
     it has to hold a matching one, and where none was — always so for NEC —
     any laboratory-confirmed bloodstream infection of that window counts.
-    Catheter-associated infections are excluded. The reports count the
-    association the department recorded on the infection's form, whose help
-    text gives the window alone until production's migration to the canonical
-    metadata corrects it. Secondary BSI rates tend to have small event
-    counts, which frequently leads to quartile suppression.
+    Catheter-associated infections are excluded. Secondary BSI rates tend to
+    have small event counts, which frequently leads to quartile suppression.
   agent_per_infection: >-
     The agent-per-infection rate measures how frequently specific pathogens are
     detected relative to the number of infections in which any infectious agent
@@ -1907,18 +1897,11 @@ methods:
     of eligible pathogens for which a resistance test result was recorded. Low
     AST rates may indicate gaps in microbiological diagnostic capacity and can
     limit the ability to detect resistant organisms.
-  # Translators: the placeholder {migration} stands for the date of the
-  # migration of production to the canonical metadata, written " (on <date>)"
-  # once the report is given that date and standing for nothing while it is
-  # not; keep it as written.
   risk_density: >-
     Exposure density rates measure the number of days a risk or protective
-    factor was present per 100 patient-days. A catheter day requires the
-    catheter to be in place for at least 12 hours on that calendar day. A
-    stay's days of ventilatory support count as the forms on which its
-    surveillance-end form was completed define them: at least 12 hours of
-    the support before production's migration to the canonical metadata
-    {migration} and more than 12 hours from it. A human milk day requires
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
     that the patient's enteral feeding exclusively consists of human milk
     (including donor milk and fortified breast milk). Probiotic days require
     an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
@@ -1933,6 +1916,27 @@ methods:
     Access share gives the Access substance-days as a percentage of all
     substance-days, the Not classified included; combination therapy means a
     single patient-day may contribute substance-days to multiple categories.
+  # The table of risk and protective factors prints the Not classified
+  # category and the Access share only in the days-of-therapy shape; the
+  # stored text names neither, as the stored table carries neither.
+  risk_density_stored: >-
+    Exposure density rates measure the number of days a risk or protective
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
+    that the patient's enteral feeding exclusively consists of human milk
+    (including donor milk and fortified breast milk). Probiotic days require
+    an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
+    kangaroo care day is recorded when the patient received intensive
+    skin-to-skin contact for at least 2 hours on a given calendar day.
+    Antibiotic days are counted from the first dose to the last dose of a
+    therapy inclusive, including days where doses were skipped, but not days
+    after the last dose. Antibiotic exposure is recorded per individual
+    substance. For reporting, substance-days are aggregated into the 2025 WHO
+    AWaRe categories (Access, Watch, and Reserve); the row of each category
+    counts its substance-days per 100 patient-days; combination therapy means
+    a single patient-day may contribute substance-days to multiple
+    categories.
   surgical_procedures: >-
     The table gives the share of patients with at least one surgical procedure
     of the group and the operations per patient operated on, by procedure
@@ -1943,7 +1947,8 @@ methods:
     is attributed by date to the most recent surgical procedure whose
     follow-up window holds it; an infection already present at the time of
     surgery leaves the rate together with its procedure, and its number
-    stands in a column of its own.
+    stands in a column of its own. The rate counts only infections recorded
+    during the stay of the procedure or a later stay in the same department.
   patients_exposed: >-
     For each factor, the table gives the share of all patients with at least
     one day of the factor and the mean days of the factor per patient exposed

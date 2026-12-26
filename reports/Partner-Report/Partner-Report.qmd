@@ -96,11 +96,6 @@ params:
   # @type logical
   includeMethodsTexts: true
 
-  # The date on which production moved to the canonical metadata, given to
-  # the methods text on the days of ventilatory support as " (on <date>)";
-  # while it stands null, that text names the migration without a date.
-  metadataMigrationDate: null
-
   # Include outlier-interpretation prose alongside outlier callouts.
   # @type logical
   includeOutlierInterpretation: false
