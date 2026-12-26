@@ -611,6 +611,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The reports' title tables now join a selected surveillance-end date range with an en dash,
+  the form the effective analysis period's row beside it already takes; the range printed with a
+  hyphen set off by spaces.
+- The Reference Report's surgery section opening now agrees with the patient count it reports: it
+  read "were operated on" for one patient too. The sentence moved from the content file into the
+  string layer, where a singular form stands for one patient operated on and every other count
+  reads in the plural. Where a figure is missing or NA the opening falls silent and the section
+  opens with its table or the table's note; the report never prints a sentence with holes in it.
 - Both reports say under every pooled figure of the reference when its data are sparse or its
   confidence interval rests on few degrees of freedom. The notes were missing under the shares of
   the infectious agents by type of infection in the Reference Report, under the share of infections
