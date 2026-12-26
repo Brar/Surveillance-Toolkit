@@ -518,10 +518,13 @@ outlier:
     # Translators: `low_reasons` and `low_reasons_narrowed`, here and in the
     # pairings below, fill {reasons} in the sentences `low_rate` and
     # `low_rate_diagnostics` above, where they begin the list. The narrowed ones
-    # stand where a rate is low although its device-associated part is high.
+    # stand where a rate is low although its device-associated part is high;
+    # those of `low_reasons_narrowed_much_use`, where the department used the
+    # devices more than the reference besides.
     low_reasons_narrowed: >-
       a low rate of non-device-associated sepsis/BSI, little use of vascular
       catheters
+    low_reasons_narrowed_much_use: "a low rate of non-device-associated sepsis/BSI"
     metric_label: "primary sepsis/BSI rate"
     paired_label: "device-associated sepsis/BSI rates"
 
@@ -605,6 +608,7 @@ outlier:
     low_reasons_narrowed: >-
       a low rate of pneumonia not associated with ventilatory support, little
       use of that support
+    low_reasons_narrowed_much_use: "a low rate of pneumonia not associated with ventilatory support"
     fallback_paired_label: "ventilatory support utilization"
     metric_label: "pneumonia rate"
 
@@ -717,11 +721,11 @@ outlier:
 
   # ── Infectious agent groupings (tbl-agent-per-infection-rate) ───
   agent_staphylococci_cns_low: >-
-    Low coagulase-negative staphylococci detection rates may reflect
-    strict blood culture criteria or practices that prevent
-    contamination. Coagulase-negative staphylococci are common skin
-    commensals, and detection rates are influenced by both true infection
-    and contamination.
+    Low coagulase-negative staphylococci detection rates may reflect lower
+    contamination rates, stricter blood culture criteria, fewer
+    coagulase-negative staphylococcal infections, case mix, or chance.
+    Coagulase-negative staphylococci are common skin commensals, and
+    detection rates are influenced by both true infection and contamination.
   agent_staphylococci_cns_high: >-
     Elevated coagulase-negative staphylococci detection rates may reflect
     higher contamination rates, more liberal blood culture criteria, or
@@ -740,9 +744,9 @@ outlier:
     environmental surveillance and review of hand hygiene and surface
     disinfection practices.
   agent_enterobacterales_low: >-
-    Low Enterobacterales detection rates relative to the reference
-    may reflect differences in patient population, antibiotic exposure
-    patterns, or microbiological sampling practices.
+    Low Enterobacterales detection rates relative to the reference may
+    reflect case mix, antibiotic exposure, microbiological sampling
+    practices, or chance.
 
   # ── Resistance groupings (tbl-abr-infection-rate) ───────────────
   # No text says which antibiotics work: a rate beside the reference range

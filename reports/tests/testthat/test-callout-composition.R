@@ -494,9 +494,10 @@ test_that("a low rate is laid to no reason alone, whatever stands beside it", {
     }
     expect_identical(unique(wrong), character(0))
     expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE)
-    expect_match(sR$outlier$agent_staphylococci_cns_low,
-                 "strict blood culture criteria or practices that prevent contamination.",
-                 fixed = TRUE)
+    # The texts on a low share of one infectious agent stand as a whole.
+    for (agent in c("staphylococci_cns", "enterobacterales"))
+      expect_match(sR$outlier[[paste0("agent_", agent, "_low")]],
+                   "may reflect [^.]*case mix[^.]*, or chance\\.", info = agent)
   })
 })
 

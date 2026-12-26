@@ -126,7 +126,7 @@ setup_interpretation <- function() {
                  "is_pooled_state", "compose_opening", "speaking_of",
                  "compose_interpretation", "rates_in_use", "with_one_clause",
                  "device_rate_names", "speaking_catheters", "used_no_more",
-                 "with_kinds_at_zero",
+                 "positions", "used_more", "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec")) {
     setup_definition("Partner-Report", name)
   }

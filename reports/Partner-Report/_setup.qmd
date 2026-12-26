@@ -147,10 +147,15 @@ select_action <- function(metric_coarse, concordance, pairing) {
 # contribute; it is named for that where the report prints it, and otherwise
 # they stand among the reasons.
 #
+# The pairing's own reasons for `action_low_narrowed` hold little use of the
+# devices, which is no reason where the department is known to have used them
+# more than the reference: `much_used` takes the reasons without it.
+#
 # Where the department recorded no such infection, the advice says that
 # instead: the reasons speak of how the infections were prevented or detected,
 # and the table prints nothing for a department without one.
-with_low_advice <- function(pairing, state_map, metric, sR) {
+with_low_advice <- function(pairing, state_map, metric, sR,
+                            much_used = FALSE) {
   if (is.null(pairing)) return(NULL)
   composed <- sR$outlier$composed
   if (is_at_zero(state_map, metric)) {
@@ -172,8 +177,9 @@ with_low_advice <- function(pairing, state_map, metric, sR) {
   # `$` would take `low_reasons_narrowed` for a pairing without `low_reasons`.
   pairing$action_low <-
     advice(pairing[["low_reasons"]] %||% composed$low_reasons_prevention)
-  if (!is.null(pairing$low_reasons_narrowed))
-    pairing$action_low_narrowed <- advice(pairing$low_reasons_narrowed)
+  narrowed <- pairing[[if (much_used) "low_reasons_narrowed_much_use" else
+    "low_reasons_narrowed"]]
+  if (!is.null(narrowed)) pairing$action_low_narrowed <- advice(narrowed)
   pairing
 }
 
@@ -481,6 +487,13 @@ used_no_more <- function(usage, devices) {
   }, logical(1)))
 }
 
+# Whether the department is known to have used one of the `devices` more than
+# the reference does. A use that cannot be compared is not known to be more, so
+# this is not the opposite of `used_no_more()`.
+used_more <- function(usage, devices) {
+  any(positions(usage, devices) %in% "high")
+}
+
 # An infection's row and, where the department recorded none, the rows of its
 # kinds, which are named after it: a text that says so speaks of them as well.
 with_kinds_at_zero <- function(infection, state_map) {
@@ -508,7 +521,9 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # device-associated table (tbl-device-associated-incidence-density-rates)
   bsi_state <- first_state(state_map, "bsi")
   if (!is.null(bsi_state) && coarse_state(bsi_state) %in% c("high", "low")) {
-    pairing <- with_low_advice(sR$outlier$pairing_bsi, state_map, "bsi", sR)
+    pairing <- with_low_advice(
+      sR$outlier$pairing_bsi, state_map, "bsi", sR,
+      much_used = used_more(usage, c("cvc", "pvc")))
     catheters <- rates_in_use(dev_ass, c("cvc", "pvc"))
     speaking <- speaking_catheters(bsi_state, catheters)
     # One catheter takes its own name, and both together that of the pair.
@@ -532,7 +547,9 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
   # support (primary) + use of ventilatory support (fallback)
   hap_state <- first_state(state_map, "hap")
   if (!is.null(hap_state) && coarse_state(hap_state) %in% c("high", "low")) {
-    pairing <- with_low_advice(sR$outlier$pairing_hap, state_map, "hap", sR)
+    pairing <- with_low_advice(
+      sR$outlier$pairing_hap, state_map, "hap", sR,
+      much_used = used_more(usage, c("vs", "inv", "niv")))
     pairing$primary_paired_label <- device_rate_names("vs", sR)
     vs_dev_state <- first_state(dev_ass, "vs")
     vs_util_state <- first_state(usage, "vs")
@@ -560,8 +577,14 @@ interpret_severe_infection <- function(state_map, sR, registry = NULL) {
                                paired_ref = pairing[[ref]]))
     }
 
-    if (!is.null(vs_dev_state) && !is.na(vs_dev_state) &&
-        !vs_dev_state %in% c("no_benchmark", "na")) {
+    rate_speaks <- !is.null(vs_dev_state) && !is.na(vs_dev_state) &&
+      !vs_dev_state %in% c("no_benchmark", "na")
+    # The narrowed reasons explain a low rate beside a high one under the
+    # support. Where the use of the support speaks instead, no such rate is
+    # known, and the reasons are those of any low rate.
+    if (!rate_speaks) pairing$action_low_narrowed <- NULL
+
+    if (rate_speaks) {
       # Primary: the row that speaks stands with the clause its own state
       # carries — a comparison of its own, or the reason it carries none.
       hap_text <- compose_interpretation(
@@ -1449,9 +1472,9 @@ for (pairing_name in names(pairing_table_refs)) {
 
 # ── Conditional cross-reference variables for glue placeholders ────
 # When the target table is disabled, the reference resolves to empty
-# and the text reads naturally without the cross-reference.
-ref_detection_table <- if (params$includeInfectiousAgentDetectionRateTable)
-  " (@tbl-infectious-agent-detection-rate)" else ""
+# and the text reads naturally without the cross-reference. That of the
+# table on infectious-agent detection, `ref_detection_table`, stands below,
+# where the dataset is read.
 ref_dev_ass_table <- if (params$includeDeviceAssociatedIncidenceDensityTable)
   " (@tbl-device-associated-incidence-density-rates)" else ""
 ref_org_rr_table <- if (params$includeOrganismResistanceRateTable)
@@ -1865,6 +1888,22 @@ detection_rate_engine <- local({
   iad <- benchmark_data$infectious_agent_detection_rate_per_inf_type_table
   !is.null(iad) && "tested_pooled_own" %in% names(iad)
 })
+# Whether that table prints rows: its chunk and the texts that name the table
+# read this one answer. The engine's table stands where the department has
+# infections of the types at all: one whose every tested infection read
+# negative still has shares to show, all of them zero. A table from before the
+# engine stands or falls by its positive count.
+# NEOIPC-PERMANENT(dataset-format): see the marker of this scope at
+# `surgery_table_state`.
+detection_table_printed <- local({
+  iad <- benchmark_data$infectious_agent_detection_rate_per_inf_type_table
+  counts <- if ("tested_pooled_own" %in% names(iad)) iad$total_own else iad$n_own
+  sum(counts, na.rm = TRUE) > 0
+})
+# The table as the comparison texts name it, empty where the reader gets none.
+ref_detection_table <- if (params$includeInfectiousAgentDetectionRateTable &&
+                             detection_table_printed)
+  " (@tbl-infectious-agent-detection-rate)" else ""
 agent_per_infection_engine <- ia_engine_table(
   benchmark_data,
   c(if (identical(infectious_agent_rows, "ontology"))

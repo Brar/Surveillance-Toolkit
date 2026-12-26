@@ -286,9 +286,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A
   low rate is no longer laid to "effective" care or prevention alone: beside them, every text on one
   names case mix, diagnostic practices, and chance as possible reasons, and beside a high
-  device-associated rate also few infections without a device and little use of the devices. No text
-  says any more which antibiotics work: where third-generation cephalosporin resistance alone is high,
-  it points to the susceptibility results of each infection.
+  device-associated rate also few infections without a device and, unless the department used the
+  devices more than the reference, little use of them. No text says any more which antibiotics work:
+  where third-generation cephalosporin resistance alone is high, it points to the susceptibility
+  results of each infection. The texts name the table on infectious-agent detection only where the
+  report prints it with rows.
 - Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
   Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
   data, or credited prevention and referred to a table that is empty for such a department. The
@@ -412,7 +414,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table's name, heading, and introduction where they spoke of organisms; the
   defined term "recognized pathogen" stands, as it marks the contrast with the
   common commensals. The texts that print only for a dataset of an older
-  release and some methods texts still carry the older words.
+  release and the methods text on the intervals still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.

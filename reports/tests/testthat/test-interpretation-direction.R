@@ -43,7 +43,7 @@ with_interpretation <- function(code, edit = identity) {
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
                  "rates_in_use", "with_one_clause", "device_rate_names",
-                 "speaking_catheters", "used_no_more", "speaking_of",
+                 "speaking_catheters", "used_no_more", "used_more", "speaking_of",
                  "positions", "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
@@ -102,7 +102,9 @@ advice_words <- list(
     action_elevated_secondary = "probiotic administration practices"))
 
 # The reasons for a low rate that are its own, before those that every rate can
-# have; under `narrowed`, those where its device-associated part is high.
+# have; under `narrowed`, those where its device-associated part is high, and
+# under `much_use`, those of them that are left where the devices were used more
+# than in the reference.
 low_reasons <- c(
   pairing_severe_infection = "prevention",
   pairing_bsi = "prevention",
@@ -118,6 +120,9 @@ low_reasons_narrowed <- c(
                       "little use of vascular catheters"),
   pairing_hap = paste("a low rate of pneumonia not associated with ventilatory",
                       "support, little use of that support"))
+low_reasons_much_use <- c(
+  pairing_bsi = "a low rate of non-device-associated sepsis/BSI",
+  pairing_hap = "a low rate of pneumonia not associated with ventilatory support")
 few_device_days <- "Chance weighs more where the low use means few device-days."
 
 # What stands in place of every advice on a low rate where the rate is 0.
@@ -142,7 +147,8 @@ test_that("each advice is about what its case calls for", {
 # diagnostic practices among its reasons.
 advice <- function(pairing, key) {
   reasons <- switch(key, action_low = low_reasons[[pairing]],
-                    action_low_narrowed = low_reasons_narrowed[[pairing]])
+                    action_low_narrowed = low_reasons_narrowed[[pairing]],
+                    action_low_much_use = low_reasons_much_use[[pairing]])
   if (!is.null(reasons)) return(paste0(
     "Possible reasons are ", reasons, ", case mix, diagnostic practices, and chance."))
   text <- sR$outlier[[pairing]][[key]]
@@ -158,10 +164,11 @@ test_that("a low rate names every reason it can have, and the table that tells o
              pairing_hap = " for pneumonia")
   with_interpretation(function() {
     expect_setequal(grep("^pairing_", names(sR$outlier), value = TRUE), names(low_reasons))
-    composed <- function(pairing) {
+    composed <- function(pairing, much_used) {
       metric <- c(pairing_severe_infection = "si")[pairing]
       if (is.na(metric)) metric <- sub("^pairing_(dev_ass_)?", "", pairing)
-      with_low_advice(sR$outlier[[pairing]], table_states(unname(metric)), unname(metric), sR)
+      with_low_advice(sR$outlier[[pairing]], table_states(unname(metric)), unname(metric), sR,
+                      much_used = much_used)
     }
     # What the overall rate says beside its reasons.
     parts <- function(pairing) if (pairing == "pairing_severe_infection") paste(
@@ -177,14 +184,16 @@ test_that("a low rate names every reason it can have, and the table that tells o
           if (named) paste0(
             " The figures on infectious-agent detection", tells[[pairing]], table,
             " may help show whether differences in diagnostic practices contribute."))
-        advised <- composed(pairing)
-        expect_identical(resolve_table_refs(advised$action_low),
-                         text(low_reasons[[pairing]]), info = pairing)
-        narrowed <- if (pairing %in% names(low_reasons_narrowed))
-          text(low_reasons_narrowed[[pairing]])
-        expect_identical(
-          if (!is.null(advised$action_low_narrowed))
-            resolve_table_refs(advised$action_low_narrowed), narrowed, info = pairing)
+        for (much_used in c(FALSE, TRUE)) {
+          advised <- composed(pairing, much_used)
+          expect_identical(resolve_table_refs(advised$action_low),
+                           text(low_reasons[[pairing]]), info = pairing)
+          of_the_case <- if (much_used) low_reasons_much_use else low_reasons_narrowed
+          narrowed <- if (pairing %in% names(of_the_case)) text(of_the_case[[pairing]])
+          expect_identical(
+            if (!is.null(advised$action_low_narrowed))
+              resolve_table_refs(advised$action_low_narrowed), narrowed, info = pairing)
+        }
       }
     }
     # Where the department recorded none, there is no reason to look for.
@@ -532,7 +541,47 @@ test_that("pneumonia falls back to the use of ventilatory support and says where
     expect_reads(says("low", "below_q1"), paste(use, "below", range),
                  advice("pairing_hap", "action_low"))
     expect_reads(says("low", "above_q3"), paste(use, "above", range),
-                 advice("pairing_hap", "action_low_narrowed"))
+                 advice("pairing_hap", "action_low"))
+    # No high rate under the support is known here, so wherever its use stands,
+    # a low rate has the reasons of any low rate.
+    for (state in metric_state_levels) for (rate in c("below_q1", "extreme_below_pooled"))
+      for (vs in c("no_benchmark", "na"))
+        expect_true(endsWith(hap_text(rate, vs, state), advice("pairing_hap", "action_low")),
+                    info = paste(rate, vs, state))
+  })
+})
+
+test_that("a low rate is laid to little use of the devices only where they were not used much", {
+  with_interpretation(function() {
+    infections <- list(
+      bsi = list(pairing = "pairing_bsi", devices = c("cvc", "pvc")),
+      hap = list(pairing = "pairing_hap", devices = c("vs", "inv", "niv")))
+    wrong <- character(0)
+    for (infection in names(infections)) {
+      of <- infections[[infection]]
+      # Each device's rate high in turn, beside every place of the use of each.
+      # A use that cannot be compared is not known to be much.
+      for (rate in c("below_q1", "extreme_below_pooled")) for (raised in of$devices)
+        for (used in of$devices) for (use in metric_state_levels) {
+          text <- paste(interpret_severe_infection(
+            table_states(severe_rows, setNames(rate, infection)), sR, list(
+              dev_ass_incidence_density_rate_table =
+                table_states(device_rows, setNames("above_q3", raised)),
+              usage_density_rate_table =
+                table_states(device_rows, setNames(use, used)))), collapse = " ")
+          key <- if (side[use] %in% "high") "action_low_much_use" else "action_low_narrowed"
+          wrong <- c(wrong, broken(text, c(
+            "the reasons of the case" = endsWith(text, advice(of$pairing, key))),
+            infection, rate, "with a high rate of", raised, "and the use of", used, use))
+        }
+      # Without the table on the use, nothing is known of it.
+      expect_true(endsWith(paste(interpret_severe_infection(
+        table_states(severe_rows, setNames("below_q1", infection)), sR, list(
+          dev_ass_incidence_density_rate_table =
+            table_states(device_rows, setNames("above_q3", of$devices[[1L]])))),
+        collapse = " "), advice(of$pairing, "action_low_narrowed")), info = infection)
+    }
+    expect_identical(wrong, character(0))
   })
 })
 

@@ -1010,7 +1010,7 @@ tbl-organism-resistance-rate:
   n_footnote_engine: >-
     {column}: The infections with at least one infectious agent at or beneath
     the row recorded resistant in this category.
-  no_data: "No organism-specific resistance data available for these report settings."
+  no_data: "No infectious-agent resistance data available for these report settings."
   pooled_footnote: "{column}: The organism-specific resistance rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infectious-agent resistance rate calculated across all departments: the infections with a result for an infectious agent of the row in which at least one was recorded resistant in this category, as a percentage."
   rate_denominator: "Number of tested detections of the organism"
@@ -1810,11 +1810,11 @@ methods:
     This section reports infectious-agent-specific resistance rates — for each
     infectious agent, the percentage of the infections in which it had a
     result for a resistance category in which it was recorded resistant in
-    that category. Unlike the resistant-pathogen infection rate, which counts
-    the infections per 1000 patient-days with a resistant infectious agent,
-    this metric counts the infections with a result for the infectious agent:
-    for example, the percentage of the infections in which Klebsiella
-    pneumoniae had a result for carbapenems in which it was recorded
+    that category. Unlike the infection rate with resistant infectious agents,
+    which counts the infections per 1000 patient-days with a resistant
+    infectious agent, this metric counts the infections with a result for the
+    infectious agent: for example, the percentage of the infections in which
+    Klebsiella pneumoniae had a result for carbapenems in which it was recorded
     carbapenem-resistant.
   infectious_agent_detection: >-
     The infectious agent detection rate measures the proportion of infections in
