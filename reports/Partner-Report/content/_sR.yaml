@@ -427,8 +427,8 @@ outlier:
     microbiome-supportive strategies and may also reflect limited
     availability of approved probiotic products.
   intestinal_microbiome_interpretation_hm_high: >-
-    High human milk feeding may reflect an established feeding strategy
-    associated with lower infection and NEC risk.
+    High human milk feeding may reflect lactation support, donor milk
+    availability, or feeding pathways.
   intestinal_microbiome_interpretation_hm_high_pro_low: >-
     Human milk feeding is above the reference range while probiotic
     use is below it. In settings with high human milk exposure, the
@@ -655,8 +655,9 @@ outlier:
   # ── Vascular catheter interpretation ───────────────────────────────
   vascular_catheter_interpretation_pvc_high_cvc_low: >-
     PVC utilization is above the reference range while CVC
-    utilization is below it. This pattern may suggest a
-    peripheral-access preference that reduces central-line exposure.
+    utilization is below it. This may suggest greater reliance on
+    peripheral access, which is associated with different complication
+    profiles.
 
   # ── Ventilatory support interpretation ─────────────────────────────
   ventilatory_support_interpretation_all_above: >-
@@ -680,9 +681,9 @@ outlier:
     non-invasive support or differences in weaning practices.
   ventilatory_support_interpretation_niv_high_inv_low: >-
     Non-invasive ventilation is above the reference range while
-    invasive ventilation is below it. This pattern may be consistent
-    with a non-invasive-first strategy that reduces the need for
-    intubation.
+    invasive ventilation is below it. This pattern may suggest a lower
+    threshold for initiating non-invasive support or differences in
+    escalation and weaning practices.
   ventilatory_support_interpretation_niv_high_inv_mid: >-
     Non-invasive ventilation is above the reference range while
     invasive ventilation is within it. This may reflect broader use
@@ -704,8 +705,8 @@ outlier:
     Elevated coagulase-negative staphylococci detection rates may reflect
     higher contamination rates, more liberal blood culture criteria, or
     a genuine increase in coagulase-negative staphylococcal infections.
-    These organisms are common skin commensals and elevated rates may
-    warrant review of blood culture collection practices.
+    These infectious agents are common skin commensals and elevated rates
+    may warrant review of blood culture collection practices.
   agent_staphylococci_cops_high: >-
     Elevated coagulase-positive staphylococci detection rates may
     indicate increased Staphylococcus aureus burden. This may warrant
@@ -714,9 +715,9 @@ outlier:
   agent_enterobacterales_high: >-
     Elevated Enterobacterales detection rates may suggest
     environmental or hygiene-related transmission patterns. Collective
-    elevation across Gram-negative organisms may warrant environmental
-    surveillance and review of hand hygiene and surface disinfection
-    practices.
+    elevation across Gram-negative infectious agents may warrant
+    environmental surveillance and review of hand hygiene and surface
+    disinfection practices.
   agent_enterobacterales_low: >-
     Low Enterobacterales detection rates relative to the reference
     may reflect differences in patient population, antibiotic exposure
@@ -795,38 +796,6 @@ tbl-abr-infection-rate:
     are both needed to interpret resistance burden.
 
 tbl-organism-resistance-rate:
-  abr_table_contrast: >-
-    While {reference} reports the rate of infections involving resistant
-    infectious agents, this table uses the detections of each infectious
-    agent as the denominator.
-  abr_table_contrast_engine: >-
-    While {reference} reports the infections per 1000 patient-days with a
-    resistant infectious agent, this table counts the infections with a
-    result for the infectious agent of the row.
-  # Translators: the introduction and closing sentences of the resistance
-  # table. "@tbl-organism-resistance-rate" is a cross-reference anchor Quarto
-  # replaces with the table's number; keep it untranslated and exactly where
-  # its sentence places it, as moving or altering it breaks the reference.
-  intro: >-
-    @tbl-organism-resistance-rate presents resistance rates by infectious
-    agent, showing, for each detected infectious agent, the proportion of
-    detections that fall into a given resistance category.
-  # Translators: the engine's introduction sentence; keep the anchor
-  # "@tbl-organism-resistance-rate" untranslated and exactly where it stands.
-  intro_engine: >-
-    @tbl-organism-resistance-rate presents resistance rates by infectious
-    agent, showing, for each infectious agent, the percentage of the
-    infections with a result for it in which it was recorded resistant in a
-    given resistance category.
-  closing: >-
-    This distinction is clinically important: a high organism-specific
-    resistance rate for a particular species may indicate local selective
-    pressure, clonal spread, or gaps in antimicrobial stewardship targeting
-    that organism.
-  closing_engine: >-
-    This distinction is clinically important: a high infectious-agent-specific
-    resistance rate may indicate local selective pressure, clonal spread, or
-    gaps in antimicrobial stewardship targeting that agent.
   n_footnote: "{column}: The number of resistant detections of this organism in your department's infants."
   n_footnote_engine: >-
     {column}: The infections in your department with at least one infectious
@@ -943,13 +912,6 @@ tbl-surgical-procedure-rates:
     @tbl-surgical-procedure-rates shows, for your department, the share of
     patients operated on and the operations per patient operated on, per
     procedure group.
-  # Translators: the sentence with which the section announces its two
-  # measures, printed only where the surgery table prints; where it does
-  # not, the section's general sentence stands alone. Keep the two measure
-  # names as in `intro` and the table's column spanners.
-  section_announcement: >-
-    The following subsection presents the share of patients operated on and
-    the operations per patient operated on, by procedure group.
   # The department's own figures for the two measures; the "No." counts use the
   # shared per-measure footnotes in `common.yaml`.
   share_rate_footnote: >-

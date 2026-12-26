@@ -264,32 +264,61 @@ test_that("the introduction speaks of the dataset and hyphenates the unit", {
   expect_no_match(introduction, "\\bPatient days\\b")
 })
 
-# The resistance table's display strings this change owns call what causes
-# an infection an infectious agent: the section's heading, the rate name and
-# the partner table's two introductions and contrast sentence. Other notes
-# of the table and the methods prose keep their older wording for a
-# coordinated rename with the translations of the whole family.
-test_that("the resistance table's own strings speak of infectious agents", {
+# What causes an infection is an infectious agent: in the resistance table's
+# heading and rate name, in every introduction of the Partner Report, and in
+# its comparison texts. The strings for a dataset of an older release keep the
+# words of the measures that they define.
+test_that("the headings, introductions, and comparison texts speak of infectious agents", {
   config <- common_yaml()
   expect_identical(config$headings$organism_resistance,
                    "Resistance Rates by Infectious Agent")
   expect_identical(config$`tbl-organism-resistance-rate`$rate_name,
                    "Resistance rate by infectious agent")
+  files <- list.files(report_file("Partner-Report", "content"), "[.]Rmd$",
+                      full.names = TRUE)
+  expect_gt(length(files), 20L)
+  # Quarto's anchors and the names within inline R are no words of the text.
+  prose <- vapply(files, function(file) gsub(
+    "@tbl-[a-z-]+|`r [^`]*`", "", paste(readLines(file, warn = FALSE),
+                                        collapse = " ")), "")
   partner <- yaml::read_yaml(
     report_file("Partner-Report", "content", "_sR.yaml"))
-  block <- partner$`tbl-organism-resistance-rate`
-  # The cross-reference anchor "@tbl-organism-resistance-rate" is Quarto's
-  # and stands untranslated; it is the surrounding words that must name the
-  # infectious agent.
-  for (key in c("intro", "intro_engine", "abr_table_contrast")) {
-    expect_no_match(gsub("@tbl-organism-resistance-rate", "", block[[key]]),
-                    "[Oo]rganism|[Pp]athogen")
-    expect_match(block[[key]], "infectious agent")
-  }
-  expect_match(block$intro, "resistance rates by infectious agent")
-  expect_match(block$intro_engine, "resistance rates by infectious agent")
-  expect_match(block$abr_table_contrast,
-               "detections of each infectious agent")
+  expect_no_match(c(prose, unlist(partner$outlier),
+                    config$methods$resistance_test,
+                    config$methods$infectious_agent_detection_engine),
+                  "organism|pathogen", ignore.case = TRUE)
+})
+
+# A positive culture whose infectious agent the released list cannot classify
+# is rare: the note on the kinds of primary sepsis/BSI counts such infections
+# where there were some, and gives the rule alone where there were none or the
+# dataset gives no count.
+test_that("the note on the kinds of sepsis/BSI counts only what there was", {
+  local((function() {
+    for (report in c("Partner-Report", "Reference-Report")) {
+      partner <- report == "Partner-Report"
+      data <- if (partner) fixture_calc_benchmark_dataset() else
+        fixture_calc_reference_dataset()
+      column <- if (partner) "n_agent_unclassified_own" else "n_agent_unclassified"
+      rows <- data$incidence_density_rate_table
+      expect_true("bsi_recognized" %in% rows$inf, info = report)
+      note_for <- function(count) {
+        rows[[column]][rows$inf == "bsi"] <- count
+        data$incidence_density_rate_table <- rows
+        install_render_setup(report, "none")
+        table <- render_case(report, "none",
+                             if (partner) "benchmark_data" else "reference_data",
+                             data, label = "tbl-incidence-density-rates")
+        notes <- unlist(table$`_footnotes`$footnotes)
+        unique(notes[startsWith(notes, "The 3 kinds of primary sepsis/BSI")])
+      }
+      texts <- sR$`tbl-incidence-density-rates`
+      expect_match(note_for(2L), "the last in 2 BSIs;", fixed = TRUE, info = report)
+      expect_identical(note_for(0L), texts$bsi_kinds_footnote_no_count, info = report)
+      expect_identical(note_for(NA_integer_), texts$bsi_kinds_footnote_no_count,
+                       info = report)
+    }
+  })())
 })
 
 # The header states the reporting period the build passed beside the instant

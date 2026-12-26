@@ -1468,13 +1468,13 @@ msgstr ""
 #. type: Hash Value: methods infectious_agent_detection
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The infectious agent detection rate measures the proportion of infections in which at least one infectious agent was identified. Higher detection rates for sepsis/BSI may reflect thorough microbiological workup practices. Lower detection rates for NEC are expected because the NEC surveillance definition is based on radiological and clinical criteria, and pathogens are only recorded when a secondary bloodstream infection occurs."
+msgid "The infectious agent detection rate measures the proportion of infections in which at least one infectious agent was identified. Higher detection rates for sepsis/BSI may reflect extensive microbiological workup. Lower detection rates for NEC are expected because the NEC surveillance definition is based on radiological and clinical criteria, and pathogens are only recorded when a secondary bloodstream infection occurs."
 msgstr ""
 
 #. type: Hash Value: methods infectious_agent_detection_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The positive share measures the proportion of the tested infections in which at least one infectious agent was identified. For a primary sepsis/BSI the share is over every episode, clinical sepsis included, because the form does not record whether a blood culture was taken. Higher shares for sepsis/BSI may reflect thorough microbiological workup practices. NEC has no row: its infectious agents are recorded only for a secondary bloodstream infection."
+msgid "The positive share measures the proportion of the tested infections in which at least one infectious agent was identified. For a primary sepsis/BSI the share is over every episode, clinical sepsis included, because the form does not record whether a blood culture was taken. Higher shares for sepsis/BSI may reflect extensive microbiological workup. NEC has no row: its infectious agents are recorded only for a secondary bloodstream infection."
 msgstr ""
 
 #. type: Hash Value: methods no_interval_rule
@@ -1528,7 +1528,7 @@ msgstr ""
 #. type: Hash Value: methods resistance_test
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The antimicrobial susceptibility testing (AST) rate measures the proportion of eligible pathogens for which a resistance test result was recorded. Low AST rates may indicate gaps in microbiological diagnostic capacity and can limit the ability to detect resistant organisms."
+msgid "The antimicrobial susceptibility testing (AST) rate measures the proportion of eligible infectious agents for which a resistance test result was recorded. Low AST rates may reflect which microbiological diagnostics are available and can limit the detection of resistant infectious agents."
 msgstr ""
 
 #. type: Hash Value: methods resistant_pathogens
@@ -3820,7 +3820,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_enterobacterales_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated Enterobacterales detection rates may suggest environmental or hygiene-related transmission patterns. Collective elevation across Gram-negative organisms may warrant environmental surveillance and review of hand hygiene and surface disinfection practices."
+msgid "Elevated Enterobacterales detection rates may suggest environmental or hygiene-related transmission patterns. Collective elevation across Gram-negative infectious agents may warrant environmental surveillance and review of hand hygiene and surface disinfection practices."
 msgstr ""
 
 #. type: Hash Value: outlier agent_enterobacterales_low
@@ -3832,7 +3832,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_staphylococci_cns_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated coagulase-negative staphylococci detection rates may reflect higher contamination rates, more liberal blood culture criteria, or a genuine increase in coagulase-negative staphylococcal infections. These organisms are common skin commensals and elevated rates may warrant review of blood culture collection practices."
+msgid "Elevated coagulase-negative staphylococci detection rates may reflect higher contamination rates, more liberal blood culture criteria, or a genuine increase in coagulase-negative staphylococcal infections. These infectious agents are common skin commensals and elevated rates may warrant review of blood culture collection practices."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cns_low
@@ -4108,7 +4108,7 @@ msgstr ""
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High human milk feeding may reflect an established feeding strategy associated with lower infection and NEC risk."
+msgid "High human milk feeding may reflect lactation support, donor milk availability, or feeding pathways."
 msgstr ""
 
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high_pro_low
@@ -4546,7 +4546,7 @@ msgstr ""
 #. type: Hash Value: outlier vascular_catheter_interpretation_pvc_high_cvc_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "PVC utilization is above the reference range while CVC utilization is below it. This pattern may suggest a peripheral-access preference that reduces central-line exposure."
+msgid "PVC utilization is above the reference range while CVC utilization is below it. This may suggest greater reliance on peripheral access, which is associated with different complication profiles."
 msgstr ""
 
 #. type: Hash Value: outlier ventilatory_support_interpretation_all_above
@@ -4576,7 +4576,7 @@ msgstr ""
 #. type: Hash Value: outlier ventilatory_support_interpretation_niv_high_inv_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Non-invasive ventilation is above the reference range while invasive ventilation is below it. This pattern may be consistent with a non-invasive-first strategy that reduces the need for intubation."
+msgid "Non-invasive ventilation is above the reference range while invasive ventilation is below it. This pattern may suggest a lower threshold for initiating non-invasive support or differences in escalation and weaning practices."
 msgstr ""
 
 #. type: Hash Value: outlier ventilatory_support_interpretation_niv_high_inv_mid
@@ -4789,42 +4789,6 @@ msgstr ""
 msgid "{column}: The share of your department's tested infections of the type whose test recorded an infectious agent, as a percentage."
 msgstr ""
 
-#. type: Hash Value: tbl-organism-resistance-rate abr_table_contrast
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "While {reference} reports the rate of infections involving resistant infectious agents, this table uses the detections of each infectious agent as the denominator."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate abr_table_contrast_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "While {reference} reports the infections per 1000 patient-days with a resistant infectious agent, this table counts the infections with a result for the infectious agent of the row."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate closing
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "This distinction is clinically important: a high organism-specific resistance rate for a particular species may indicate local selective pressure, clonal spread, or gaps in antimicrobial stewardship targeting that organism."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate closing_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "This distinction is clinically important: a high infectious-agent-specific resistance rate may indicate local selective pressure, clonal spread, or gaps in antimicrobial stewardship targeting that agent."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate intro
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent, showing, for each detected infectious agent, the proportion of detections that fall into a given resistance category."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate intro_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent, showing, for each infectious agent, the percentage of the infections with a result for it in which it was recorded resistant in a given resistance category."
-msgstr ""
-
 #. type: Hash Value: tbl-organism-resistance-rate n_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4921,12 +4885,6 @@ msgstr ""
 msgid "{column}: The operations per patient your department operated on in the row's group."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates section_announcement
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group."
-msgstr ""
-
 #. type: Hash Value: tbl-surgical-procedure-rates share_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4972,7 +4930,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_patient-population.Rmd:1
 #, markdown-text, no-wrap
-msgid "The NeoIPC surveillance system focuses on high-risk neonates to ensure sustainable continuous monitoring. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
+msgid "The NeoIPC Surveillance focuses on high-risk neonates, so that it can be sustained continuously. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5008,13 +4966,13 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
+msgid "Surgical interventions in neonates carry inherent infection risks.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_diagnostics.Rmd:1
 #, markdown-text, no-wrap
-msgid "Reliable interpretation of infectious agent and resistance data depends on the completeness and quality of microbiological diagnostics. The following subsections provide indicators to help assess whether observed pathogen and resistance patterns reflect true epidemiology or are shaped by diagnostic practices.\n"
+msgid "Reliable interpretation of infectious agent and resistance data depends on the completeness and quality of microbiological diagnostics. The following subsections provide indicators to help assess whether the observed patterns of infectious agents and resistance reflect true epidemiology or are shaped by diagnostic practices.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5026,43 +4984,43 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_fig-intro-birth-weight.Rmd:1
 #, markdown-text, no-wrap
-msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes, as lower birth weight is associated with increased vulnerability to healthcare-associated infections. @fig-bw shows both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of birth weights in your department, allowing you to compare your patients with the reference data when available.\n"
+msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes. @fig-bw shows the birth weights in your department, allowing you to compare your patients with the reference data when available.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_fig-intro-gestational-age.Rmd:1
 #, markdown-text, no-wrap
-msgid "Gestational age distribution provides essential context for interpreting clinical outcomes in your neonatal department. Extremely premature infants face substantially higher risks of complications and infections compared to more mature neonates. @fig-ga illustrates both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of gestational ages at birth, allowing you to assess how your patient population's maturity profile compares to reference data when available.\n"
+msgid "Gestational age distribution provides essential context for interpreting clinical outcomes in your neonatal department. @fig-ga shows the gestational ages at birth, allowing you to assess how your patient population's maturity profile compares to reference data when available.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-incidence-density.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-incidence-density-rates presents the incidence density rates for the most important healthcare-associated infections (HAI) in your neonatal department. Incidence density rates are calculated per 1,000 patient days, allowing for meaningful comparison between departments with different patient volumes and lengths of stay. The primary sepsis/BSI category includes both clinical sepsis and laboratory-confirmed bloodstream infections (LCBSI). Regular monitoring of these rates enables you to identify trends, evaluate the effectiveness of infection prevention measures, and compare your performance against reference data from other participating departments.\n"
+msgid "@tbl-incidence-density-rates presents the incidence density rates for the most important healthcare-associated infections (HAI) in your neonatal department. Regular monitoring of these rates enables you to identify trends, evaluate the effectiveness of infection prevention measures, and compare your rates with reference data from other participating departments.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-device-associated.Rmd:1
 #, markdown-text, no-wrap
-msgid "Device-associated infections represent a significant burden in neonatal intensive care. @tbl-device-associated-incidence-density-rates shows infection rates associated with central venous catheters (CVC), peripheral venous catheters (PVC), invasive ventilation (INV), and non-invasive ventilatory support (NIV). By tracking device-associated infection rates separately, you can assess the safety of device utilization in your department and identify specific areas where targeted interventions may reduce infection risk. Lower rates may indicate successful implementation of device care bundles and infection prevention protocols.\n"
+msgid "Device-associated infections represent a significant burden in neonatal intensive care. @tbl-device-associated-incidence-density-rates shows infection rates associated with central venous catheters (CVC), peripheral venous catheters (PVC), invasive ventilation (INV), and non-invasive ventilatory support (NIV). By tracking device-associated infection rates separately, you can assess the safety of device utilization in your department and identify specific areas where targeted interventions may reduce infection risk.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-agent-per-infection.Rmd:1
 #, markdown-text, no-wrap
-msgid "Understanding which pathogens cause infections in your department is essential for targeted prevention strategies and empirical treatment decisions. @tbl-agent-per-infection-rate presents the detection rates of infectious agents per infection type, highlighting the microbial epidemiology of healthcare-associated infections in your neonatal population. Patterns in pathogen distribution can inform antimicrobial stewardship efforts and help identify potential sources of transmission requiring specific control measures.\n"
+msgid "Understanding which infectious agents cause infections in your department is essential for targeted prevention strategies and empirical treatment decisions. @tbl-agent-per-infection-rate presents the detection rates of infectious agents per infection type, highlighting the microbial epidemiology of healthcare-associated infections in your neonatal population. Patterns in the distribution of infectious agents can inform antimicrobial stewardship efforts and help identify potential sources of transmission requiring specific control measures.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-abr-infection.Rmd:1
 #, markdown-text, no-wrap
-msgid "Antimicrobial resistance poses a critical threat to vulnerable neonatal patients. @tbl-abr-infection-rate displays infection rates caused by resistant infectious agents such as MRSA, VRE, and third-generation cephalosporin-resistant agents. This section reports *detected* resistant infectious agents in infections.`r ast_table_note` Monitoring these rates is crucial for assessing the burden of drug-resistant infections in your department and evaluating the effectiveness of antimicrobial stewardship programs. Elevated rates may signal the need for enhanced infection control measures, antibiotic prescribing review, or environmental screening protocols.\n"
+msgid "Antimicrobial resistance poses a critical threat to vulnerable neonatal patients. @tbl-abr-infection-rate displays infection rates caused by resistant infectious agents such as MRSA, VRE, and third-generation cephalosporin-resistant agents. This section reports *detected* resistant infectious agents in infections.`r ast_table_note` Monitoring these rates is crucial for assessing the burden of drug-resistant infections in your department and evaluating the effectiveness of antimicrobial stewardship programs. Elevated rates are a reason to look at infection control measures, antibiotic prescribing, and environmental screening.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-organism-resistance.Rmd:1
 #, markdown-text, no-wrap
-msgid "`r organism_resistance_intro` `r abr_table_contrast` `r organism_resistance_closing`\n"
+msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent. A high resistance rate of an infectious agent may reflect selective pressure from local antibiotic use or clonal spread.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5074,7 +5032,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-resistance-test.Rmd:1
 #, markdown-text, no-wrap
-msgid "Antimicrobial susceptibility testing (AST) is fundamental to both individual patient management and population-level surveillance. @tbl-resistance-test-rate presents the rate at which pathogens isolated from infections undergo testing for certain relevant antimicrobial resistances. This section assesses testing *completeness*.`r abr_table_note` High testing rates ensure reliable data for antimicrobial stewardship programs and enable accurate assessment of resistance trends. Lower rates may indicate gaps in microbiological diagnostic capacity or protocols that could limit your ability to detect and respond to emerging resistance patterns.\n"
+msgid "Antimicrobial susceptibility testing (AST) is fundamental to both individual patient management and population-level surveillance. @tbl-resistance-test-rate presents the rate at which infectious agents isolated from infections undergo testing for certain relevant antimicrobial resistances. This section assesses testing *completeness*.`r abr_table_note` High testing rates ensure reliable data for antimicrobial stewardship programs and enable accurate assessment of resistance trends.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5098,7 +5056,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-secondary-bsi.Rmd:1
 #, markdown-text, no-wrap
-msgid "A secondary bloodstream infection is a BSI that is seeded from a site-specific infection (pneumonia, NEC, or SSI) at another body site, except for catheter-associated infections. @tbl-secondary-bsi-rates shows the rate at which a secondary BSI is attributed to different primary infection types based on the NeoIPC criteria (an infectious agent from a blood specimen collected in the 17-day period around the infection date, matching one from the primary infection site where one was identified there, and otherwise meeting a definition of a laboratory-confirmed bloodstream infection). High rates of secondary BSI may indicate delayed diagnosis, inadequate source control, or particularly virulent infectious agents, and warrant careful review of clinical protocols and infection management strategies.\n"
+msgid "A secondary bloodstream infection is a BSI that is seeded from a site-specific infection (pneumonia, NEC, or SSI) at another body site. @tbl-secondary-bsi-rates shows how often one follows each of these infections. High rates of secondary BSI are a reason to look at the timing of diagnosis, at source control, and at the infectious agents involved.\n"
 msgstr ""
 
 #. type: Hash Value: admission_type after_day_of_birth

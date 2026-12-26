@@ -1819,7 +1819,7 @@ methods:
   infectious_agent_detection: >-
     The infectious agent detection rate measures the proportion of infections in
     which at least one infectious agent was identified. Higher detection rates
-    for sepsis/BSI may reflect thorough microbiological workup practices. Lower
+    for sepsis/BSI may reflect extensive microbiological workup. Lower
     detection rates for NEC are expected because the NEC surveillance definition
     is based on radiological and clinical criteria, and pathogens are only
     recorded when a secondary bloodstream infection occurs.
@@ -1828,14 +1828,14 @@ methods:
     which at least one infectious agent was identified. For a primary
     sepsis/BSI the share is over every episode, clinical sepsis included,
     because the form does not record whether a blood culture was taken.
-    Higher shares for sepsis/BSI may reflect thorough microbiological workup
-    practices. NEC has no row: its infectious agents are recorded only for a
+    Higher shares for sepsis/BSI may reflect extensive microbiological
+    workup. NEC has no row: its infectious agents are recorded only for a
     secondary bloodstream infection.
   resistance_test: >-
     The antimicrobial susceptibility testing (AST) rate measures the proportion
-    of eligible pathogens for which a resistance test result was recorded. Low
-    AST rates may indicate gaps in microbiological diagnostic capacity and can
-    limit the ability to detect resistant organisms.
+    of eligible infectious agents for which a resistance test result was
+    recorded. Low AST rates may reflect which microbiological diagnostics are
+    available and can limit the detection of resistant infectious agents.
   risk_density: >-
     Exposure density rates measure the number of days a risk or protective
     factor was present per 100 patient-days. A catheter day or a day of

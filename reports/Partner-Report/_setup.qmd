@@ -1882,41 +1882,13 @@ surgery_table_state <- local({
 
 # Whether the section's prose may name the procedure table is the switch and
 # the dataset read together: the surgery section opens on either of its two
-# tables' switches (`show_section_surgical`), and the section's opening is
-# included outside the `.show()` div by which `_content.qmd` hides the
-# procedure table's file. With that switch off and the SSI rate table's on,
-# the section stands and the dataset can carry a printable table, so an
-# opening reading the dataset alone would name a table the reader never
-# gets. The opening and the introduction, which stands inside the div with
-# the table, print their sentences from this one fact; the table's chunk
-# needs no such read, as it stands inside the switch's `.show()` already.
+# tables' switches (`show_section_surgical`), so with this one's off the
+# section can stand and the dataset carry a printable table that the reader
+# never gets. The introduction prints its sentence from this one fact; the
+# table's chunk needs no such read, as it stands inside the switch's `.show()`
+# already.
 surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
   surgery_table_state$printed
-
-# The contrast sentence of the infectious-agent resistance table's
-# introduction names the measures of both resistance tables, so it waits for
-# both checks above and takes the engine's wording only where both of them
-# are the engine's.
-abr_table_contrast <- table_note(
-  params$includeResistantPathogenInfectionRateTable,
-  interpolate_translation(
-    if (abr_rate_engine && organism_rate_engine)
-      sR$`tbl-organism-resistance-rate`$abr_table_contrast_engine else
-      sR$`tbl-organism-resistance-rate`$abr_table_contrast,
-    reference = "@tbl-abr-infection-rate"))
-# The introduction and closing sentences of the resistance table speak of the
-# measure that table computes, so they wait for the resistance table's check
-# alone.
-# NEOIPC-PERMANENT(dataset-format): never drop these earlier-wording
-# selections, whatever the compatibility list says: a stored dataset outlives
-# every release, and without them the report would describe an older dataset's
-# measures in the engine's words. Reasoned at `_tbl-abr-infection-rate.qmd`.
-organism_resistance_intro <- if (organism_rate_engine)
-  sR$`tbl-organism-resistance-rate`$intro_engine else
-  sR$`tbl-organism-resistance-rate`$intro
-organism_resistance_closing <- if (organism_rate_engine)
-  sR$`tbl-organism-resistance-rate`$closing_engine else
-  sR$`tbl-organism-resistance-rate`$closing
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the department's own shape: the days-of-therapy shape counts days of
