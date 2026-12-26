@@ -17,6 +17,7 @@ execute:
 filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-gt-footnote-display-math.lua"
+  - "../filters/date-meta-now.lua"
 format:
   html:
     link-external-icon: true
