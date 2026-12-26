@@ -28,7 +28,7 @@
     the human "DEAD KEYS (…)" block stays for the CI log.
 
 
-.SEE ALSO
+.LINK
     scripts/Test-StringResourceLayers.ps1
 #>
 
