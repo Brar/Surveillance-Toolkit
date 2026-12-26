@@ -149,9 +149,7 @@ anyone else. Confirm any reuse beyond this repository with the NeoIPC/Penta team
 | Path | Rights holder |
 |------|---------------|
 | [`common/img/NeoIPC-Logo.svg`](common/img/NeoIPC-Logo.svg), [`common/img/NeoIPC-Logo-Horizontal.svg`](common/img/NeoIPC-Logo-Horizontal.svg) | Fondazione Penta ETS |
-| [`common/logos/LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png`](common/logos/) | Fondazione Penta ETS |
-| [`doc/protocol/img/`](doc/protocol/img/) `LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png` | Fondazione Penta ETS |
-| [`reports/logos/`](reports/logos/) `LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png` | Fondazione Penta ETS |
+| [`reports/logos/`](reports/logos/) `NeoIPC-Logo.pdf`, `NeoIPC-Logo-Horizontal.pdf` | Fondazione Penta ETS |
 | [`reports/logos/`](reports/logos/) `eu-flag.png`, `eu-flag-hr.jpg` | European Union — the emblem is governed by the [EU's own conditions of use](https://commission.europa.eu/about/visual-identity_en), not by this licence |
 | [`common/logos/`](common/logos/) `by.xlarge.png`, `cc.xlarge.png` | Creative Commons — its trademarks, used to mark licence terms, and not licensed by this repository |
 

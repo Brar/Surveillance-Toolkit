@@ -595,6 +595,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
+- The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
+  brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
 
 ### Removed
 
