@@ -1096,10 +1096,10 @@ format_date_named <- function(d, sR) {
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {

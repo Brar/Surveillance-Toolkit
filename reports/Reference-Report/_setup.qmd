@@ -510,24 +510,11 @@ dR <- c(
 
 # The reporting period, stated beside the instant the import finished: the one
 # that the dataset was calculated for, so that every render of a dataset states
-# the same. The dates of the call stand in for a dataset that stores no two of
-# its own, and one date alone is no period. They arrive as text and state none by
-# standing absent, empty, zero-length or missing; only a single value that says
-# something is a date.
-dR$reportingPeriod <- local({
-  called <- function(value) {
-    if (length(value) == 1L && !is.na(value) && nzchar(value))
-      lubridate::as_date(value)
-  }
-  stored <- reference_data$metadata$dataset_options
-  period <- format_reporting_period(
-    stored$surveillance_end_from, stored$surveillance_end_to, sR)
-  if (is.null(period)) {
-    period <- format_reporting_period(
-      called(params$reportingPeriodFrom), called(params$reportingPeriodTo), sR)
-  }
-  period
-})
+# the same. Dates of the call bound no dataset that stores none, so they never
+# stand in.
+dR$reportingPeriod <- format_reporting_period(
+  reference_data$metadata$dataset_options$surveillance_end_from,
+  reference_data$metadata$dataset_options$surveillance_end_to, sR)
 
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:

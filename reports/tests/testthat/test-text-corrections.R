@@ -292,10 +292,10 @@ test_that("the resistance table's own strings speak of infectious agents", {
                "detections of each infectious agent")
 })
 
-# The header states the reporting period the build passed beside the instant
-# of the import. The period arrives as the two dates the caller gave; a
-# build that passed none has no period to state.
-test_that("the header's reporting period joins the two dates the build passed", {
+# The header states the reporting period beside the instant of the import: the
+# two dates that a Partner Report's build passed, or that a Reference Report's
+# dataset stores. One date alone, or none, is no period.
+test_that("the header's reporting period joins its two dates", {
   local((function() {
     install_render_setup("Reference-Report", "all")
     expect_identical(
@@ -342,12 +342,10 @@ setup_assignment <- function(report, opening) {
   text
 }
 
-# The reference setup reads the caller's reporting period, which arrives as
-# text and may state none in any of its shapes: absent, empty, a zero-length
-# value, or missing. None may abort the build. The period of the dataset stands
-# before that of the call, and is joined with no date of it: "1 March 2025–31
-# December 2024" would run backwards. One date alone is no period.
-test_that("the reference setup reads the period parameter in every shape a caller can pass", {
+# The Reference Report states the period that its dataset was calculated for.
+# The dates of the call bound no dataset that stores none, so they neither
+# stand in for its period nor complete a half of it.
+test_that("the reference setup states the period of its dataset, whatever the call names", {
   local((function() {
     install_render_setup("Reference-Report", "none")
     run_reference <- function(from, to, stored = list()) {
@@ -359,27 +357,18 @@ test_that("the reference setup reads the period parameter in every shape a calle
       eval(parse(text = stmt), envir = env)
       env$dR$reportingPeriod
     }
-    printed <- function(from, to) {
-      paste(format_date_named(as.Date(from), sR),
-            format_date_named(as.Date(to), sR), sep = "\u2013")
-    }
     stored <- list(surveillance_end_from = as.Date("2024-01-01"),
                    surveillance_end_to = as.Date("2026-10-31"))
-    for (none in list(NULL, "", character(0), NA_character_)) {
-      expect_null(run_reference(none, none))
-      expect_null(run_reference("2025-02-03", none))
-      expect_null(run_reference(none, "2025-02-03"))
-      expect_identical(run_reference(none, none, stored),
-                       printed("2024-01-01", "2026-10-31"))
-      expect_identical(run_reference("2025-02-03", none, stored),
-                       printed("2024-01-01", "2026-10-31"))
-    }
-    expect_identical(run_reference("2026-01-05", "2026-06-30", stored),
-                     printed("2024-01-01", "2026-10-31"))
-    for (half in names(stored)) {
-      expect_null(run_reference("2025-02-03", "", stored[half]))
-      expect_identical(run_reference("2026-01-05", "2026-06-30", stored[half]),
-                       printed("2026-01-05", "2026-06-30"))
+    printed <- paste(format_date_named(stored$surveillance_end_from, sR),
+                     format_date_named(stored$surveillance_end_to, sR),
+                     sep = "\u2013")
+    for (from in list(NULL, "2026-01-05")) {
+      for (to in list(NULL, "2026-06-30")) {
+        expect_identical(run_reference(from, to, stored), printed)
+        expect_null(run_reference(from, to))
+        expect_null(run_reference(from, to, stored["surveillance_end_from"]))
+        expect_null(run_reference(from, to, stored["surveillance_end_to"]))
+      }
     }
   })())
 })

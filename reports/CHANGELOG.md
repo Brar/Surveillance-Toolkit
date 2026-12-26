@@ -384,9 +384,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the render. The two patient-selection switches of `Generate-PartnerData.R`,
   `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
   `<true|false>` value and stand true when the flag is given alone.
-- The report headers state the reporting period the build passed, its two
-  dates joined by an en dash, beside the instant the import finished; a build
-  that passed no period states none.
+- The report headers state the reporting period, its two dates joined by an en
+  dash, beside the instant the import finished: the Partner Report the one the
+  build passed, and the Reference Report the one its dataset was calculated
+  for, the same in every render of that dataset. A report without two such
+  dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the
@@ -699,9 +701,6 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- The Reference Report states the reporting period for which its dataset was calculated, the same one in every
-  render of that dataset. It stated the period of the call, so that the line was missing from a report
-  rendered from a stored dataset, and from one whose call named one date alone.
 - A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
   which only an import reads.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
