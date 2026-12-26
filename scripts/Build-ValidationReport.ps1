@@ -205,6 +205,9 @@ param(
 # ErrorAction or session silences errors, and the build would go on with other settings than those asked
 # for. Thrown again, a refusal also stops a script that calls this one, unless its session silences errors.
 trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.

@@ -676,6 +676,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The build scripts of all five reports stop at each of their refusals, also for a caller who runs them with
   `-ErrorAction SilentlyContinue` or in a session that silences errors. They went on there, and built the
   reports with other settings than those asked for, such as without the preset whose name was mistyped.
+- A build of any of the five reports that fails says the same whatever its caller's session does with errors:
+  what failed, the build's status, the files it wrote, and its warnings on files that it leaves behind. A
+  session that stops at errors lost what came after the first line of the error, and one that silences them
+  the error itself. In a session that stops at errors too, a build of several departments now goes on with the
+  next one after a failed one.
 - The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
   path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
   caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.

@@ -440,6 +440,9 @@ param(
 # private files where it had just refused to, and end as a success. Thrown again, a refusal also stops a
 # script that calls this one, unless its session silences errors; ThrowTerminatingError stops none.
 trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, the warnings on files that it leaves behind, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.
@@ -1364,29 +1367,24 @@ finally {
         Parameters           = $paramSnapshot.source
         ExtraFields          = $extraFields
     }
-    # In a finally of its own, since the report of a failed build ends in an error, which leaves this block in
-    # a session that stops at errors.
-    try {
-        $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
-    } finally {
-        if ($null -ne $twinReport) {
-            Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
-            Write-Host 'The audit of the withheld figures:'
-            Write-Host "  $($twinReport.auditCommand)"
-        }
-        if ($leftTwins) {
-            Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
-        }
-        if ($leftDatasets) {
-            Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
-        }
-        # Repeated below the list of outputs, which names these files among the others.
-        if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
-        foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
-        # Also of a build that failed after the archive was written.
-        if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
-            Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
-        }
+    $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
+    if ($null -ne $twinReport) {
+        Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
+        Write-Host 'The audit of the withheld figures:'
+        Write-Host "  $($twinReport.auditCommand)"
+    }
+    if ($leftTwins) {
+        Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
+    }
+    if ($leftDatasets) {
+        Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
+    }
+    # Repeated below the list of outputs, which names these files among the others.
+    if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
+    foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
+    # Also of a build that failed after the archive was written.
+    if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
+        Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
     }
 
     if ($status -ne 'success') {

@@ -354,6 +354,29 @@ exit 0
         }
     }
 
+    Context 'A build of two departments whose renders fail' {
+        It 'renders the second one too, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop', 'SilentlyContinue' {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $stubs = Join-Path $TestDrive "stubs-failing-$_"
+            Copy-Item -Recurse -LiteralPath $StubsDir -Destination $stubs
+            $stub = Join-Path $stubs 'quarto.ps1'
+            Set-Content -LiteralPath $stub -Encoding utf8NoBOM -Value (
+                (Get-Content -LiteralPath $stub -Raw) -replace 'exit 0\s*$', "if (`$args -contains 'render') { 'ERROR: the stand-in cannot render.'; exit 1 }")
+            $two = Join-Path $TestDrive 'two-departments.json'
+            Set-Content -LiteralPath $two -Encoding utf8NoBOM -Value (
+                (Get-Content -LiteralPath $Dataset -Raw) -replace '"NEO_TEST_A"', '"NEO_TEST_A", "NEO_TEST_B"')
+            $runner = Join-Path $stubs 'runner.ps1'
+            Set-Content -LiteralPath $runner -Encoding utf8NoBOM -Value @(
+                "`$global:ErrorActionPreference = '$_'"
+                "& '$($BuilderPath.Replace("'", "''"))' -DataFile '$($two.Replace("'", "''"))' -OutputDir '$((Join-Path $TestDrive 'out-failing').Replace("'", "''"))' -OutputFormats html"
+                'exit $LASTEXITCODE')
+            $result = & $InvokeBuilder $stubs $QuartoLog @() $runner
+            $result.Exit | Should -Be 1
+            @(& $QuartoParams $QuartoLog | Where-Object { $_ -like 'unitCodes:*' }) |
+                Should -BeExactly "unitCodes:'NEO_TEST_A'", "unitCodes:'NEO_TEST_B'"
+        }
+    }
+
     Context 'The overall reference beside that of a class' {
         BeforeAll {
             # An online build asks DHIS2 for its departments and starts the data generation. Both

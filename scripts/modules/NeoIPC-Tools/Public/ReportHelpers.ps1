@@ -271,6 +271,10 @@ function Invoke-QuartoRender {
         [string]$Description = 'Quarto render'
     )
 
+    # Every line of a render's error is an error of its own: the first must not end the call in a session that
+    # stops at errors.
+    if (-not $PSBoundParameters.ContainsKey('ErrorAction')) { $ErrorActionPreference = 'Continue' }
+
     $messages = [System.Collections.Generic.List[string]]::new()
     $errorLines = [System.Collections.Generic.List[string]]::new()
     $isError = $false
@@ -418,6 +422,9 @@ function Invoke-Rscript {
         [Parameter()]
         [string]$Command = 'Rscript'
     )
+
+    # As in Invoke-QuartoRender: the first line of an error must not end the call.
+    if (-not $PSBoundParameters.ContainsKey('ErrorAction')) { $ErrorActionPreference = 'Continue' }
 
     $messages = [System.Collections.Generic.List[string]]::new()
     $errorLines = [System.Collections.Generic.List[string]]::new()

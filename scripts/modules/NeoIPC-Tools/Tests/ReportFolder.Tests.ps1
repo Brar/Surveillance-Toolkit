@@ -72,6 +72,10 @@ Describe 'The folder that a report build writes to' {
 #!/usr/bin/env pwsh
 #Requires -Version 7.6
 if ($args.Length -gt 0 -and $args[0] -eq 'check') { Write-Output 'Quarto installation check ok.' }
+if ($env:NEOIPC_FAKE_QUARTO_FAILS -and $args -contains 'render') {
+    'ERROR: the stand-in cannot render.', 'It lacks a page.'
+    exit 1
+}
 exit 0
 '@ | Set-Content -LiteralPath (Join-Path $StubsDir 'quarto.ps1') -Encoding utf8NoBOM
         'no dataset' | Set-Content -LiteralPath (Join-Path $TestDrive 'file.txt') -Encoding utf8NoBOM
@@ -79,7 +83,7 @@ exit 0
         # A build in a child, called from a folder that the test looks into afterwards.
         $script:Quote = { param($Text) "'" + ($Text -replace "'", "''") + "'" }
         $script:BuildFrom = {
-            param([string]$Builder, [string]$Arguments, [string]$OutputDir, [string]$Session)
+            param([string]$Builder, [string]$Arguments, [string]$OutputDir, [string]$Session, [string]$Fails)
             $root = (New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))).FullName
             $build = [pscustomobject]@{ Home = Join-Path $root 'home'; Caller = Join-Path $root 'caller'; Exit = $null; Text = $null }
             New-Item -ItemType Directory -Path $build.Home, $build.Caller | Out-Null
@@ -91,6 +95,7 @@ exit 0
                 "(Get-PSProvider -PSProvider FileSystem).Home = $(& $Quote $build.Home)"
                 "`$env:PATH = $(& $Quote $StubsDir) + [System.IO.Path]::PathSeparator + `$env:PATH"
                 "`$env:NEOIPC_DHIS2_HOST = 'invalid.invalid'"
+                "`$env:NEOIPC_FAKE_QUARTO_FAILS = '$Fails'"
                 '[Environment]::SetEnvironmentVariable(''NEOIPC_DHIS2_TOKEN'', [NullString]::Value, ''Process'')'
                 "Set-Location -LiteralPath $(& $Quote $build.Caller)"
                 "& $(& $Quote (Join-Path $ScriptsDir $Builder)) $($Arguments -creplace 'FILE', (& $Quote (Join-Path $TestDrive 'file.txt'))) -OutputDir $(& $Quote $OutputDir)"
@@ -107,11 +112,12 @@ exit 0
     }
 
     Context '<Builder>' -ForEach @(
-        @{ Builder = 'Build-PartnerReport.ps1'; Arguments = '-DataFile FILE' }
-        @{ Builder = 'Build-ReferenceReport.ps1'; Arguments = '-DataFile FILE' }
-        @{ Builder = 'Build-ValidationReport.ps1'; Arguments = "-Combined -Token 'd2p_$('a' * 44)ABC123'" }
-        @{ Builder = 'Build-PatientDataReport.ps1'; Arguments = "-PatientId P1 -DepartmentCode AT_TEST_TEST -Token 'd2p_$('a' * 44)ABC123'" }
-        @{ Builder = 'Build-PartnerCertificate.ps1'; Arguments = "-Signatory S -SignatureImagePath FILE -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H -Token 'd2p_$('a' * 44)ABC123'" }
+        # The first two end at the file that is no dataset, and the others at the stub's render.
+        @{ Builder = 'Build-PartnerReport.ps1'; Arguments = '-DataFile FILE'; Fails = 'Could not extract unit codes' }
+        @{ Builder = 'Build-ReferenceReport.ps1'; Arguments = '-DataFile FILE'; Fails = 'file\.txt' }
+        @{ Builder = 'Build-ValidationReport.ps1'; Arguments = "-Combined -Token 'd2p_$('a' * 44)ABC123'"; Fails = 'cannot render\..*It lacks a page\..*Quarto render failed for combined' }
+        @{ Builder = 'Build-PatientDataReport.ps1'; Arguments = "-PatientId P1 -DepartmentCode AT_TEST_TEST -Token 'd2p_$('a' * 44)ABC123'"; Fails = 'cannot render\..*It lacks a page\..*Quarto render failed for P1' }
+        @{ Builder = 'Build-PartnerCertificate.ps1'; Arguments = "-Signatory S -SignatureImagePath FILE -StartYear 2024 -EndYear 2025 -NumberOfPatients 1 -HospitalName H -Token 'd2p_$('a' * 44)ABC123'"; Fails = 'cannot render\..*It lacks a page\..*Quarto render failed for H' }
     ) {
         It 'lies in the home folder for a tilde, and nothing in the caller''s location' {
             $build = & $BuildFrom $Builder $Arguments '~/reports'
@@ -134,6 +140,14 @@ exit 0
             $build.Text | Should -Match 'The caller goes on'
             $build.Text | Should -Not -Match 'Build status'
             @(Get-ChildItem -LiteralPath $build.Home, $build.Caller -Force) | Should -BeNullOrEmpty
+        }
+
+        It 'gets the whole word on a build that fails, whatever its session does with errors: <_>' -ForEach 'Continue', 'Stop', 'SilentlyContinue' {
+            $build = & $BuildFrom $Builder "$Arguments -JsonReport" '~/reports' $_ 'fails'
+            $build.Text | Should -Match $Fails
+            $build.Text | Should -Match 'Build status: failed.*Outputs:.*Build report: .*The caller goes on'
+            $build.Exit | Should -Be 1
+            @(Get-ChildItem -LiteralPath (Join-Path $build.Home 'reports') -Filter '*-Build.json') | Should -HaveCount 1
         }
     }
 }
