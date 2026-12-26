@@ -501,9 +501,10 @@ test_that("a reconciliation corrected a record only where a dataset counts a rep
 
 test_that("the sentence on the corrected values prints only above a table that counts some", {
   decided <- paste(
-    "The coordinating centre corrected some of the records used for this",
-    "report; @tbl-reconciliation-summary shows what was corrected, and in",
-    "how many records.")
+    "Some values in the records used for this report were corrected",
+    "automatically, without changing the stored records;",
+    "@tbl-reconciliation-summary shows what was corrected, and in how many",
+    "records.")
   prints <- function(knitted, text = decided) {
     expect_null(knitted$message)
     any(grepl(text, visible_lines(knitted), fixed = TRUE))
