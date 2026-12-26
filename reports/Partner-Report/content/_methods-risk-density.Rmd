@@ -1,1 +1,1 @@
-`r sR$methods$risk_density`
+`r if (risk_density_rate_engine) sR$methods$risk_density else sR$methods$risk_density_stored`

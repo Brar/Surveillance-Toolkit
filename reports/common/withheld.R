@@ -260,7 +260,8 @@ withheld_key_values <- function(table_data, table) {
 
 # Which printed rows of one table the index withholds the reference quartiles
 # of: the answer is TRUE where it covers the row's `q1` or its `q3` — either
-# one blanked leaves no interquartile range to classify against — read through
+# one blanked leaves no interquartile range for a figure to stand in, though
+# the other still tells what lies outside it — read through
 # `withheld_reference_measure()` at exactly those parts, so a keyed part mark,
 # a whole-row mark, a keyless part mark, and a whole-table mark each answer
 # the rows they cover, and so does the removal of the whole table every row.

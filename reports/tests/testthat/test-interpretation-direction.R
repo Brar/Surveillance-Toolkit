@@ -49,7 +49,8 @@ with_interpretation <- function(code, edit = identity) {
                  "interpret_antibiotic_rates",
                  "interpret_dev_ass_vascular_catheter",
                  "interpret_dev_ass_ventilatory_support",
-                 "render_outlier_section", "format_outlier_text"))
+                 "render_outlier_section", "list_entries",
+                 "format_outlier_text"))
     setup_definition("Partner-Report", name, src = setup_code)
   # The render writes each pairing's table reference into the strings, empty
   # where the report leaves the table out, as it is here.
@@ -77,38 +78,38 @@ advice_words <- list(
   pairing_bsi = c(
     action_elevated = "catheter indication criteria and care bundle adherence",
     action_elevated_narrowed = "concentrated in non-device-associated infections",
-    action_low = "reflects effective prevention",
+    action_low = "Possible reasons are prevention,",
     action_low_narrowed = "a low rate of non-device-associated sepsis/BSI"),
   pairing_dev_ass_cvc = c(
     action_elevated = "Central line indication criteria",
     action_elevated_narrowed = "insertion and maintenance practices may be warranted rather than utilization",
-    action_low = "effective central line care"),
+    action_low = "Possible reasons are central line care,"),
   pairing_dev_ass_pvc = c(
     action_elevated = "dwell time policies",
     action_elevated_narrowed = "focused review of peripheral line management",
-    action_low = "effective peripheral line management"),
+    action_low = "Possible reasons are peripheral line care,"),
   pairing_dev_ass_vs = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective ventilatory care"),
+    action_low = "Possible reasons are ventilatory care,"),
   pairing_dev_ass_inv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective invasive ventilation care"),
+    action_low = "Possible reasons are invasive ventilation care,"),
   pairing_dev_ass_niv = c(
     action_elevated = "prevention measures may be relevant areas",
     action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "effective non-invasive ventilation care"),
+    action_low = "Possible reasons are non-invasive ventilation care,"),
   pairing_hap = c(
     action_elevated = "ventilator care bundles and weaning protocols",
     action_elevated_narrowed = "pneumonia not associated with ventilatory support",
-    action_low = "reflects effective respiratory care",
+    action_low = "Possible reasons are respiratory care,",
     action_low_narrowed = "case ascertainment practices"),
   pairing_nec = c(
     action_elevated = "Strengthening lactation support",
     action_elevated_narrowed = "Case mix, feeding advancement protocols",
     action_elevated_secondary = "probiotic administration practices",
-    action_low = "effective feeding and protective care"))
+    action_low = "Possible reasons are feeding, protective care,"))
 
 # What stands in place of every advice on a low rate where the rate is 0.
 none_recorded <- "No such infection was recorded."
@@ -170,7 +171,7 @@ for (device in names(devices)) {
       expect_reads(says("high", "low"), paste("despite the low", use),
                    advice(pairing, "action_elevated_narrowed"))
       # The rate is one per device-day, so little use makes a low rate
-      # uncertain; beside much use, the care itself is what it may reflect.
+      # uncertain; beside much use, the text names every possible reason.
       expect_reads(says("low", "low"), paste("consistent with the low", use),
                    paste("Where this means few device-days, a low rate may",
                          "also be due to chance."))
@@ -204,13 +205,15 @@ for (device in names(devices)) {
 # department's own has nothing to be said of it.
 rate_words <- c(
   above_q3 = "is above the reference range",
-  extreme_above_pooled = "is above the pooled reference rate",
+  above_pooled = "is above the pooled reference rate",
   below_q1 = "is below the reference range",
   zero = "is below the reference range",
   extreme_below_pooled = "is below the pooled reference rate")
-side <- c(above_q3 = "high", extreme_above_pooled = "high", below_q1 = "low",
+side <- c(above_q3 = "high", above_pooled = "high", below_q1 = "low",
           zero = "low", extreme_below_pooled = "low",
           q1_to_q2 = "mid", q2_to_q3 = "mid")
+# The states that the pooled rate gives, for want of quartiles.
+judged_by_pooled <- c("above_pooled", "extreme_below_pooled")
 reservation <- "for which the reference gives no quartiles"
 reasons <- c(no_benchmark = "The reference gives no quartiles for the",
              reference_withheld = "withheld by the reference dataset",
@@ -237,7 +240,7 @@ expect_states <- function(says, partner, burden, unpaired = character(0),
       "contradiction" = has(paste("despite", measure)) == isFALSE(agrees),
       "a comparison without one" = !is.null(agrees) ||
         !grepl("(consistent with|despite) the (elevated|low)", text),
-      "the reservation" = has(reservation) == startsWith(state, "extreme_"),
+      "the reservation" = has(reservation) == (state %in% judged_by_pooled),
       "the partner within its range" =
         has(paste(partner, "within the reference range")) == (where == "mid"),
       "the partner's name" = has(partner) == !state %in% c("na", unpaired)),
@@ -352,7 +355,7 @@ test_that("the enterocolitis text is true of both partners in every state", {
           "lactation support" = side[[rate]] == "low" ||
             has("lactation support") == lactation,
           "the low rate's advice" =
-            has("effective feeding") == (side[[rate]] == "low" && rate != "zero"),
+            has("feeding, protective care") == (side[[rate]] == "low" && rate != "zero"),
           "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", milk, "and", probiotic))
       }
@@ -421,7 +424,7 @@ test_that("a kind of support above its range speaks before the rate of any suppo
     # One judged by the reference range speaks before one judged by the
     # pooled rate.
     expect_identical(
-      hap_text("below_q1", "below_q1", inv = "extreme_above_pooled", niv = "above_q3"),
+      hap_text("below_q1", "below_q1", inv = "above_pooled", niv = "above_q3"),
       paste0(below, names[["niv"]], ". ", advice("pairing_hap", "action_low_narrowed")))
     # Beside a high rate, a low rate of any support does not lay the excess to
     # pneumonia without support where one kind stands above its range. The rate
@@ -433,13 +436,13 @@ test_that("a kind of support above its range speaks before the rate of any suppo
       above, "ventilatory support-associated pneumonia rate. ",
       advice("pairing_hap", "action_elevated")))
     wrong <- character(0)
-    kinds <- c("above_q3", "extreme_above_pooled", "zero", "q1_to_q2", "reference_withheld", "na")
+    kinds <- c("above_q3", "above_pooled", "zero", "q1_to_q2", "reference_withheld", "na")
     for (rate in names(rate_words))
       for (vs in c("above_q3", "below_q1", "q2_to_q3", "no_benchmark", "na"))
         for (inv in kinds) for (niv in kinds) {
           text <- hap_text(rate, vs, "q2_to_q3", inv, niv)
           raised <- c(inv = inv, niv = niv)
-          raised <- raised[raised %in% c("above_q3", "extreme_above_pooled")]
+          raised <- raised[raised %in% c("above_q3", "above_pooled")]
           if ("above_q3" %in% raised) raised <- raised[raised == "above_q3"]
           high <- side[[rate]] == "high"
           if (high && vs == "above_q3") raised <- character(0)
@@ -451,7 +454,7 @@ test_that("a kind of support above its range speaks before the rate of any suppo
               if (high) "consistent with the elevated" else "despite the elevated",
               text, fixed = TRUE),
             "no all-clear over an excess" = !(length(raised) > 0L && grepl(
-              "effective respiratory care|not associated with", text))),
+              "reasons are respiratory care|not associated with", text))),
             rate, "with", vs, inv, niv))
         }
     expect_identical(wrong, character(0))
@@ -502,7 +505,7 @@ test_that("pneumonia without a ventilated infant is compared with the use itself
 
 test_that("a use judged by the pooled rate is set against no reference range", {
   with_interpretation(function() {
-    text <- hap_text("extreme_above_pooled", use = "extreme_above_pooled")
+    text <- hap_text("above_pooled", use = "above_pooled")
     expect_match(text, "is above the pooled reference rate", fixed = TRUE)
     expect_match(text, paste0("consistent with the elevated ventilatory support ",
                               "utilization, ", reservation), fixed = TRUE)
@@ -535,8 +538,8 @@ test_that("a catheter speaks under its own name, one above its range first", {
     below <- "The primary sepsis/BSI rate is below the reference range"
     reads <- function(text, opening, clause, key)
       expect_identical(text, paste0(opening, clause, ". ", advice("pairing_bsi", key)))
-    # A low sepsis/BSI rate beside an elevated catheter-associated rate is no
-    # sign of effective prevention, whatever the other catheter does.
+    # A low sepsis/BSI rate beside an elevated catheter-associated rate is not
+    # laid to prevention, whatever the other catheter does.
     for (other in c("below_q1", "q2_to_q3", "no_benchmark", "reference_withheld", "na"))
       reads(bsi_text("below_q1", "above_q3", other), below,
             " despite the elevated CVC-associated sepsis/BSI rate", "action_low_narrowed")
@@ -574,7 +577,7 @@ test_that("a catheter speaks under its own name, one above its range first", {
                  fixed = TRUE)
     # Where one of two on a side is judged by the pooled rate, the other
     # speaks, without the reservation.
-    reads(bsi_text("above_q3", "extreme_above_pooled", "above_q3"), above,
+    reads(bsi_text("above_q3", "above_pooled", "above_q3"), above,
           ", consistent with the elevated PVC-associated sepsis/BSI rate",
           "action_elevated")
   })
@@ -598,7 +601,7 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
         first <- c("high", if (side[[rate]] == "high") c("mid", "low") else c("low", "mid"))
         first <- first[first %in% stands]
         alike <- used[stands %in% said]
-        pooled <- startsWith(alike, "extreme_")
+        pooled <- alike %in% judged_by_pooled
         if (!all(pooled)) alike <- alike[!pooled]
         reason <- intersect(c("reference_refused", "reference_withheld", "no_benchmark"),
                             used)
@@ -608,16 +611,16 @@ test_that("the sepsis/BSI text is true of every catheter it names and passes ove
           "whom it names" = setequal(named, if (length(first) > 0L) names(alike) else
             if (length(reason) > 0L) names(used)[used == reason[[1]]]),
           "the reservation" = has(reservation) ==
-            (length(first) > 0L && all(startsWith(alike, "extreme_"))),
+            (length(first) > 0L && all(alike %in% judged_by_pooled)),
           "a reason" = if (length(first) > 0L || length(reason) == 0L)
             !grepl("Reference quartiles|reference quartiles for the", text) else
               has(reasons[[reason[[1]]]]),
           "no all-clear over an excess" =
-            !("high" %in% stands && has("effective prevention")),
+            !("high" %in% stands && has("reasons are prevention")),
           "the devices ruled out" = has("concentrated in non-device-associated") ==
             (side[[rate]] == "high" && all(stands %in% "low")),
           "a low rate's advice" = side[[rate]] == "high" || rate == "zero" ||
-            has("effective prevention") != ("high" %in% stands),
+            has("reasons are prevention") != ("high" %in% stands),
           "the advice for none" = has(none_recorded) == (rate == "zero")),
           rate, "with", cvc, "and", pvc))
       }
@@ -699,7 +702,7 @@ test_that("two catheters share one text only where their use tells the same", {
     expect_match(apart[[1L]], "consistent with the elevated CVC utilization", fixed = TRUE)
     expect_match(apart[[2L]], "despite the low PVC utilization", fixed = TRUE)
     # A use judged by the pooled rate carries a reservation of its own.
-    expect_length(says("above_q3", "extreme_above_pooled"), 2L)
+    expect_length(says("above_q3", "above_pooled"), 2L)
     # An advice that both share stands once.
     low <- interpret_dev_ass_vascular_catheter(
       table_states(device_rows, cvc = "below_q1", pvc = "below_q1"), sR,
@@ -726,7 +729,7 @@ test_that("devices share no text where their rates stand apart or are judged apa
       expect_length(apart, 2L)
       expect_match(apart[[2L]], paste("The", devices$name, "is below the reference range"),
                    fixed = TRUE)
-      apart <- says("above_q3", "extreme_above_pooled", "above_q3", "above_q3")
+      apart <- says("above_q3", "above_pooled", "above_q3", "above_q3")
       expect_length(apart, 2L)
       expect_match(apart[[2L]], paste("The", devices$name, "is above the pooled reference rate"),
                    fixed = TRUE)
@@ -848,6 +851,14 @@ test_that("a comparison holds no English word that the strings do not carry", {
       labels = c(x1 = "Ж1", x2 = "Ж2", x3 = "Ж3"),
       ungrouped = list(below_q1 = character(0), above_q3 = c("x1", "x2", "x3"))), sR)
     expect_match(text, "\"Ж1\"", fixed = TRUE)
+    expect_no_match(text, "[A-Za-z]")
+    # The figure and the limit beside a name come with words of their own.
+    text <- format_outlier_text(list(
+      grouped_text = list(), table_name = NULL, labels = c(x1 = "Ж1"),
+      state_map = structure(states(c(x1 = "above_pooled")),
+                            figures = list(own = 4.2, upper = 2.9)),
+      ungrouped = list(above_pooled = "x1")), sR)
+    expect_match(text, "4.2", fixed = TRUE)
     expect_no_match(text, "[A-Za-z]")
   })
 })

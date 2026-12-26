@@ -906,10 +906,6 @@ unused_validation_exceptions_markdown <- function(state, usage, sR) {
 get_dataset_options <- function(
     reportingPeriodFrom,
     reportingPeriodTo,
-    birthWeightFrom,
-    birthWeightTo,
-    gestationWeeksFrom,
-    gestationWeeksTo,
     reportingCountries,
     departmentFilter,
     testUnitFilter,
@@ -939,10 +935,6 @@ get_dataset_options <- function(
     include_event = "full",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
-    birth_weight_from = birthWeightFrom,
-    birth_weight_to = birthWeightTo,
-    gestational_age_from = gestationWeeksFrom,
-    gestational_age_to = gestationWeeksTo,
     country_filter = if (!is.null(reportingCountries))
       unlist(strsplit(reportingCountries, ",")),
     department_filter = if (!is.null(departmentFilter))
@@ -1488,6 +1480,20 @@ reconciliation_summary_rows <- function(summaries, sR) {
       label   = purrr::map_chr(.data$reconciliation_id, label_of),
       records = dplyr::coalesce(unname(kind_labels[.data$record_kind]), .data$record_kind)) |>
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
+}
+
+#' Whether a reconciliation corrected any record of the datasets compared
+#'
+#' The sentence that announces the table of the reconciliations says that
+#' records were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
 }
 
 #' Format the reconciliation summaries of one or more datasets as a table
