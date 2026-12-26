@@ -58,6 +58,14 @@ test_that("load_neoipcr() loads the source package without attaching it", {
   expect_true(isNamespaceLoaded("neoipcr"))
   expect_true(is.function(neoipcr::neoipcr_exported))
   expect_false("package:neoipcr" %in% search())
+
+  # The source branch must say which checkout it loaded, on stderr where the build log reads it.
+  # A second call exercises the same announcement after the initial load, as the installed-branch
+  # test below does.
+  said <- paste(capture.output(suppressWarnings(suppressMessages(
+    invisible(load_neoipcr()))), type = "message"), collapse = "\n")
+  expect_match(said, "Loading neoipcr from source: ", fixed = TRUE)
+  expect_match(said, normalizePath(src, mustWork = FALSE), fixed = TRUE)
 })
 
 # The installed branch, driven offline with no network: a minimal package named `neoipcr` is
@@ -147,13 +155,11 @@ run_loader_child <- function(expr) {
   list(status = as.integer(status), stderr = said)
 }
 
-# A variable naming a path with no package there must stop the render, naming the variable, the
-# path as given, and the folder the path was read from: a mistyped path, a path to the
-# DESCRIPTION file, and a moved folder all went on with the installed package, and one build
-# could calculate with the checkout and render with the installed package because the builders
-# start the generator in the caller's folder and Quarto in the report's. A relative path fits
-# one of those and not the other, so it now fails loudly where it does not fit. Red while the
-# loader only warns and falls back.
+# A NEOIPCR_DEV_PATH that names no neoipcr checkout must stop the render. Its error names the
+# variable, the path as supplied, and the folder read from. The builders start the generator in
+# one folder and Quarto in another, so accepting such a path would let one build calculate from
+# a checkout while its render silently used the installed package. Red where the loader accepts
+# the path and falls back.
 test_that("a NEOIPCR_DEV_PATH that names no package stops the render", {
   not_a_package <- tempfile("not-a-checkout")
   dir.create(not_a_package, recursive = TRUE)
@@ -168,9 +174,8 @@ test_that("a NEOIPCR_DEV_PATH that names no package stops the render", {
   expect_match(res$stderr, "NEOIPCR_DEV_PATH", fixed = TRUE)
   expect_match(res$stderr, given, fixed = TRUE)
   expect_match(res$stderr, "names no package", fixed = TRUE)
-  # The phrase the hard stop adds over the former warn-and-fall-back text: a matcher
-  # that also fits the old warning would let a fallback return pass this test on
-  # exit status alone.
+  # The missing DESCRIPTION is the refusal that this case exercises; another refusal also
+  # names NEOIPCR_DEV_PATH but reports a DESCRIPTION whose declared package differs.
   expect_match(res$stderr, "no DESCRIPTION there", fixed = TRUE)
 })
 

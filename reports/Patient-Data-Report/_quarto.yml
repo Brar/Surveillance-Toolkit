@@ -3,7 +3,9 @@ project:
 date-meta: now
 echo: false
 engine: knitr
-filters: ["../filters/pandoc-quotes.lua"]
+filters:
+  - "../filters/pandoc-quotes.lua"
+  - "../filters/date-meta-now.lua"
 format:
   html:
     link-external-icon: true
