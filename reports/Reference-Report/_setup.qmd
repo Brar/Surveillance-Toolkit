@@ -403,6 +403,11 @@ secondary_bsi_rate_engine <- local({
   sb <- reference_data$secondary_bsi_rate_table
   !is.null(sb) && "followup_pooled" %in% names(sb)
 })
+
+# Whether the dataset gives a quartile for any table that the report's
+# parameters show; the methods texts that speak of quartiles print only then.
+quartiles_shown <- report_shows_quartiles(reference_data, params,
+                                          rows = infectious_agent_rows)
 ```
 
 ```{r Department minimum check}

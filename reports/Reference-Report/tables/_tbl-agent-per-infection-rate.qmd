@@ -78,7 +78,7 @@ cw <- compute_col_widths(tbl_data, stub_min = 34)
 # Reset to the default CI pattern in case an earlier sibling table mutated
 # the shared `ci_pattern` to inline.
 ci_pattern <- ci_pattern_default
-ci_pattern_text <- ci_pattern_text_default
+ci_pattern_text <- interval_pattern(tbl_data)
 
 # The interval texts the merged cells print, one column per figure, read as
 # the engine stores it: an open lower limit as the minimum of the row's own
@@ -565,6 +565,7 @@ gt_tbl <- gt_tbl |>
 # never printed.
 gt_tbl <- hide_engine_columns(
   gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi")) |>
+  leave_out_empty_quartiles(sR) |>
   open_limit_note(sR)
 
 type_columns <- stats::setNames(
