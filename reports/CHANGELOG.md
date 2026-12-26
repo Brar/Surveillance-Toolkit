@@ -676,11 +676,26 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   file be renamed. They lost the import's result there. When the writing of a set breaks off,
   `Generate-ReferenceData.R` removes its own files also in a folder with brackets in its name. It took the name
   for a pattern, and could remove files of the same name in another folder.
-- `Build-ReferenceReport.ps1` stops at each of its refusals, also for a caller who runs it with
-  `-ErrorAction SilentlyContinue` or in a session that silences errors. It went on there, and built the reports
-  with other settings than those asked for, such as without the preset whose name was mistyped.
-- `Build-ReferenceReport.ps1` takes a tilde at the start of `-OutputDir` for the home folder, and a path on a
-  drive of PowerShell's own for the folder it stands for. It made a folder named `~` in the caller's location.
+- The build scripts of all five reports stop at each of their refusals, also for a caller who runs them with
+  `-ErrorAction SilentlyContinue` or in a session that silences errors. They went on there, and built the
+  reports with other settings than those asked for, such as without the preset whose name was mistyped.
+- A build of any of the five reports that fails says the same whatever its caller's session does with errors:
+  what failed, the build's status, the files it wrote, and its warnings on files that it leaves behind. A
+  session that stops at errors lost what came after the first line of the error, and one that silences them
+  the error itself. In a session that stops at errors too, a build of several departments now goes on with the
+  next one after a failed one, and a failed build no longer stops the script that called it: that script has to
+  look at `$LASTEXITCODE`, which is 1 then. A refusal, such as of a file that does not exist, still stops it.
+- The builds of the Partner, Validation, and Patient Data Reports and of the Partner Certificate refuse an
+  `-OutputDir` that is a file or cannot be made, and the last one a `-SignatureImagePath` that is missing or no
+  file. They showed an error and went on. They refuse before they ask for the user's name and password.
+- `Build-PartnerCertificate.ps1` takes a relative `-SignatureImagePath` from the caller's location. It took it
+  from the folder of the certificate's sources.
+- A file that the caller of a build names on a drive of PowerShell's own reaches the report. R and Quarto were
+  given a path that they could not follow. `Build-ReferenceReport.ps1` refuses a missing file of validation
+  exceptions itself, before it starts R.
+- The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
+  path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
+  caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.

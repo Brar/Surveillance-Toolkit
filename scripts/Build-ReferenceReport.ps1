@@ -138,8 +138,8 @@
     country is covered. Online set.
 
 .PARAMETER ValidationExceptionFile
-    CSV file listing patients to include despite failed validation, passed to data acquisition and the
-    report as given. Online set.
+    CSV file listing patients to include despite failed validation. A file that does not exist ends the build
+    before the import. Online set.
 
 .PARAMETER IncludeTestUnits
     Keep the patients of departments flagged as test units in the reference data, which by default filters
@@ -440,6 +440,9 @@ param(
 # private files where it had just refused to, and end as a success. Thrown again, a refusal also stops a
 # script that calls this one, unless its session silences errors; ThrowTerminatingError stops none.
 trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, the warnings on files that it leaves behind, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.
@@ -540,25 +543,7 @@ if ($EditionSet) {
     $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
 }
 
-# The full path of a folder as the caller names it: relative to their location, which .NET's current
-# directory does not follow, on a drive of PowerShell's own, or with a tilde for the home folder, which
-# PowerShell expands for its own commands and not for a script's parameter. It creates nothing.
-$folderPathOf = {
-    param([string]$Folder)
-    $provider = $null
-    $drive = $null
-    try {
-        $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
-    } catch {
-        throw "The folder '$Folder' cannot be resolved: $($_.Exception.GetBaseException().Message)"
-    }
-    if ($provider.Name -ne 'FileSystem') {
-        throw "'$Folder' names no folder of the file system."
-    }
-    [System.IO.Path]::GetFullPath($path)
-}
-
-$outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
+$outputDirPath = if ($OutputDir) { Resolve-NeoIPCReportFolder -Path $OutputDir } else { Join-Path $reportDirPath '_output' }
 
 # Two folders hold what is never published, the twins' and the archive's, and are refused inside
 # the output directory: whoever publishes or uploads its content would take them along.
@@ -567,7 +552,7 @@ if ($UnwithheldTwinDir) {
     if (-not $EditionSet) {
         throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
     }
-    $twinDirPath = & $folderPathOf $UnwithheldTwinDir
+    $twinDirPath = Resolve-NeoIPCReportFolder -Path $UnwithheldTwinDir
     # The audit separates a dataset's path from its twin's at the first comma.
     if ($outputDirPath.Contains(',')) {
         throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
@@ -581,7 +566,7 @@ if ($BackupDir -and -not $BackupDataset) {
     throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
 }
 if ($BackupDataset) {
-    $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
+    $backupDirPath = if ($BackupDir) { Resolve-NeoIPCReportFolder -Path $BackupDir } else { $twinDirPath }
     if (-not $backupDirPath) {
         throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
     }
@@ -596,18 +581,11 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
 }
 
 # Here and not when their files are written, which is after the import, and the output directory's default
-# too, which no fresh checkout has. New-Item takes the path of an existing file without a word, and a path
-# below one, too.
+# too, which no fresh checkout has.
 $folders = [ordered]@{ '-OutputDir' = $outputDirPath } + $privateDirs
 foreach ($folder in $folders.GetEnumerator()) {
-    if ($folder.Value -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-        if (Test-Path -LiteralPath $folder.Value) {
-            throw "The path of $($folder.Key), '$($folder.Value)', is a file. Name a folder."
-        }
-        New-Item -ItemType Directory -Path $folder.Value -Force -ErrorAction Stop | Out-Null
-        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-            throw "The folder of $($folder.Key), '$($folder.Value)', was not made."
-        }
+    if ($folder.Value) {
+        Initialize-NeoIPCReportFolder -Path $folder.Value -Parameter $folder.Key -WhatIf:$WhatIfPreference
     }
 }
 # Once the folders exist, a file written into each proves that it takes one, and tells what the paths do not
@@ -620,6 +598,16 @@ if (-not $WhatIfPreference) {
         if ($privateDir.Value -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
             throw ($insideMessage -f $privateDir.Key, $privateDir.Value)
         }
+    }
+}
+
+# The provider's path, since R does not know a drive that the caller made with New-PSDrive. A value of blanks names
+# no file.
+$validationExceptionPath = $null
+if (-not [string]::IsNullOrWhiteSpace($ValidationExceptionFile)) {
+    $validationExceptionPath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
+    if (-not $validationExceptionPath) {
+        throw "Validation exception file not found: $ValidationExceptionFile"
     }
 }
 
@@ -700,8 +688,9 @@ if (-not $EditionSet -and -not $isDataFileMode) {
 
 $editionTwinPaths = [ordered]@{}
 if ($isDataFileMode) {
-    # DataFile mode: data already exists, resolve its path
-    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).Path
+    # DataFile mode: data already exists, resolve its path. The provider's path, since R does not know a drive
+    # that the caller made with New-PSDrive.
+    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).ProviderPath
     $jsonFilePath = $resolvedDataFilePath
     $needsJson = $false
     $jsonIntermediate = $false
@@ -830,7 +819,7 @@ if ($BirthWeightTo) { $qmdParams.birthWeightTo = $BirthWeightTo }
 if ($GestationWeeksFrom) { $qmdParams.gestationWeeksFrom = $GestationWeeksFrom }
 if ($GestationWeeksTo) { $qmdParams.gestationWeeksTo = $GestationWeeksTo }
 if ($ReportingCountries) { $qmdParams.reportingCountries = ($ReportingCountries -join ',') }
-if ($ValidationExceptionFile) { $qmdParams.validationExceptionFile = $ValidationExceptionFile }
+if ($validationExceptionPath) { $qmdParams.validationExceptionFile = $validationExceptionPath }
 $qmdParams.testUnitFilter = (-not $IncludeTestUnits)
 $qmdParams.defaultPatientFilter = (-not $IncludeNonCorePatients)
 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false names the
@@ -1382,29 +1371,24 @@ finally {
         Parameters           = $paramSnapshot.source
         ExtraFields          = $extraFields
     }
-    # In a finally of its own, since the report of a failed build ends in an error, which leaves this block in
-    # a session that stops at errors.
-    try {
-        $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
-    } finally {
-        if ($null -ne $twinReport) {
-            Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
-            Write-Host 'The audit of the withheld figures:'
-            Write-Host "  $($twinReport.auditCommand)"
-        }
-        if ($leftTwins) {
-            Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
-        }
-        if ($leftDatasets) {
-            Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
-        }
-        # Repeated below the list of outputs, which names these files among the others.
-        if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
-        foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
-        # Also of a build that failed after the archive was written.
-        if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
-            Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
-        }
+    $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
+    if ($null -ne $twinReport) {
+        Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
+        Write-Host 'The audit of the withheld figures:'
+        Write-Host "  $($twinReport.auditCommand)"
+    }
+    if ($leftTwins) {
+        Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
+    }
+    if ($leftDatasets) {
+        Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
+    }
+    # Repeated below the list of outputs, which names these files among the others.
+    if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
+    foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
+    # Also of a build that failed after the archive was written.
+    if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
+        Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
     }
 
     if ($status -ne 'success') {

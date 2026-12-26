@@ -271,6 +271,10 @@ function Invoke-QuartoRender {
         [string]$Description = 'Quarto render'
     )
 
+    # Every line of a render's error is an error of its own: the first must not end the call in a session that
+    # stops at errors.
+    if (-not $PSBoundParameters.ContainsKey('ErrorAction')) { $ErrorActionPreference = 'Continue' }
+
     $messages = [System.Collections.Generic.List[string]]::new()
     $errorLines = [System.Collections.Generic.List[string]]::new()
     $isError = $false
@@ -418,6 +422,9 @@ function Invoke-Rscript {
         [Parameter()]
         [string]$Command = 'Rscript'
     )
+
+    # As in Invoke-QuartoRender: the first line of an error must not end the call.
+    if (-not $PSBoundParameters.ContainsKey('ErrorAction')) { $ErrorActionPreference = 'Continue' }
 
     $messages = [System.Collections.Generic.List[string]]::new()
     $errorLines = [System.Collections.Generic.List[string]]::new()
@@ -574,6 +581,94 @@ function Resolve-NeoIPCLocaleQmd {
     }
 
     throw "No QMD found for '$BaseName' in locale '$Locale'. Expected '$qmdFilePath' or '$defaultQmdFilePath'."
+}
+
+<#
+.SYNOPSIS
+Resolve the folder a report build writes to, as its caller names it.
+
+.DESCRIPTION
+Takes a path relative to the caller's current location, which .NET's current directory does not follow;
+one with a tilde at its start for the home folder, which PowerShell expands for its own commands and not
+for a script's parameter; and one on a drive that the caller made with New-PSDrive. The folder need not
+exist, and none is created. A path that leads to no folder of the file system is refused.
+
+.PARAMETER Path
+The path as the caller gave it.
+
+.OUTPUTS
+[string] The full path of the folder.
+
+.EXAMPLE
+$outputDirPath = Resolve-NeoIPCReportFolder -Path '~/reports'
+
+Gives the folder reports in the caller's home folder.
+#>
+function Resolve-NeoIPCReportFolder {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    # Inside a try, so that a refusal reaches the caller even where SilentlyContinue would let it pass here.
+    try {
+        [System.IO.Path]::GetFullPath((Resolve-NeoIPCFileSystemPath -Path $Path -Noun 'folder' -SessionState $PSCmdlet.SessionState))
+    }
+    catch { $PSCmdlet.ThrowTerminatingError($_) }
+}
+
+<#
+.SYNOPSIS
+Make a folder that a report build writes to, where it does not exist yet.
+
+.DESCRIPTION
+Ends in an error where the path is a file or lies below one, or where the folder cannot be made, so that a
+build stops there and does not find out when it writes its report.
+
+.PARAMETER Path
+The full path of the folder, as Resolve-NeoIPCReportFolder gives it.
+
+.PARAMETER Parameter
+The build's parameter that names the folder, for the error's text.
+
+.PARAMETER WhatIf
+Says which folder it would make, and makes none; a path that is a file is still refused.
+
+.PARAMETER Confirm
+Asks before it makes the folder, which it does not without this switch, as its confirm impact is Medium. A
+folder that is declined ends in an error, like one that cannot be made.
+
+.EXAMPLE
+Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
+
+Makes the output directory of a build, or says so in a preview, whose preference a module's function does
+not see.
+#>
+function Initialize-NeoIPCReportFolder {
+    [CmdletBinding(SupportsShouldProcess)]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [Parameter(Mandatory)]
+        [string]$Parameter
+    )
+
+    # Inside a try, so that a refusal reaches the caller even where SilentlyContinue would let it pass here.
+    try {
+        if (Test-Path -LiteralPath $Path -PathType Container) { return }
+        # New-Item takes the path of an existing file without a word, and a path below one, too.
+        if (Test-Path -LiteralPath $Path) {
+            throw "The path of $Parameter, '$Path', is a file. Name a folder."
+        }
+        New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop | Out-Null
+        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $Path -PathType Container)) {
+            throw "The folder of $Parameter, '$Path', was not made."
+        }
+    }
+    catch { $PSCmdlet.ThrowTerminatingError($_) }
 }
 
 <#
