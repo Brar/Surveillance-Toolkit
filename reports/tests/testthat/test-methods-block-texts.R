@@ -101,9 +101,8 @@ expected_texts <- list(
   secondary_bsi = paste(
     "For each infection type, the table gives the infections with a",
     "recorded secondary BSI that names an infectious agent as a percentage",
-    "of the infections that the department followed up for one, and,",
-    "beside it, the share of all infections of the type that were followed",
-    "up. A secondary bloodstream infection is a laboratory-confirmed",
+    "of the infections that were followed up for one, and, beside it, the",
+    "share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed",
     "bloodstream infection whose blood specimen was collected from 3 days",
     "before to 13 days after the day of the primary infection; where an",
     "infectious agent was identified at the primary site, it has to hold a",
