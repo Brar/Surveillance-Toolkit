@@ -5263,12 +5263,6 @@ msgstr ""
 msgid "Patient ID"
 msgstr ""
 
-#. type: Hash Value: field procedure_category
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Category"
-msgstr ""
-
 #. type: Hash Value: field procedure_code
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5279,6 +5273,12 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Procedure date"
+msgstr ""
+
+#. type: Hash Value: field procedure_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Procedure group"
 msgstr ""
 
 #. type: Hash Value: field resistance
@@ -5405,6 +5405,24 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "No patient with ID '{patient_id}' was found in department '{department_code}'."
+msgstr ""
+
+#. type: Hash Value: procedure_group no_code
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure code"
+msgstr ""
+
+#. type: Hash Value: procedure_group no_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure group"
+msgstr ""
+
+#. type: Hash Value: procedure_group not_surgery
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Not a surgical procedure"
 msgstr ""
 
 #. type: Hash Value: section audit_trail
