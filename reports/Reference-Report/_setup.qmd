@@ -508,26 +508,25 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
-# The reporting period, stated beside the instant the import finished: that of
-# the build's call, or that of the dataset where the call names neither date, so
-# that a report rendered from a stored dataset states the same one as the report
-# it was stored with. One date of the call is no period, and none is made of it
-# and a stored one. The call's dates arrive as text and state none by standing
-# absent, empty, zero-length or missing; only a single value that says something
-# is a date.
+# The reporting period, stated beside the instant the import finished: the one
+# that the dataset was calculated for, so that every render of a dataset states
+# the same. The dates of the call stand in for a dataset that stores no two of
+# its own, and one date alone is no period. They arrive as text and state none by
+# standing absent, empty, zero-length or missing; only a single value that says
+# something is a date.
 dR$reportingPeriod <- local({
   called <- function(value) {
     if (length(value) == 1L && !is.na(value) && nzchar(value))
       lubridate::as_date(value)
   }
-  from <- called(params$reportingPeriodFrom)
-  to <- called(params$reportingPeriodTo)
-  if (is.null(from) && is.null(to)) {
-    stored <- reference_data$metadata$dataset_options
-    from <- stored$surveillance_end_from
-    to <- stored$surveillance_end_to
+  stored <- reference_data$metadata$dataset_options
+  period <- format_reporting_period(
+    stored$surveillance_end_from, stored$surveillance_end_to, sR)
+  if (is.null(period)) {
+    period <- format_reporting_period(
+      called(params$reportingPeriodFrom), called(params$reportingPeriodTo), sR)
   }
-  format_reporting_period(from, to, sR)
+  period
 })
 
 # The overview list's terms whose count the dataset stores as withheld, keyed

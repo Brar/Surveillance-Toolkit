@@ -699,8 +699,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- A Reference Report rendered from a stored dataset states the reporting period for which the dataset was
-  calculated. It left the line out unless the call named the period again.
+- The Reference Report states the reporting period for which its dataset was calculated, the same one in every
+  render of that dataset. It stated the period of the call, so that the line was missing from a report
+  rendered from a stored dataset, and from one whose call named one date alone.
 - A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
   which only an import reads.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
