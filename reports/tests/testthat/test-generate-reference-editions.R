@@ -56,6 +56,18 @@ writeLines(
     "    writeBin(charToRaw(paste0('import', '\\n')), con)",
     "    close(con)",
     "  }",
+    "  # A disk that is full at the file of the given number: what writes the",
+    "  # datasets finds this function before R's own, which writes the files.",
+    "  full_at <- as.integer(Sys.getenv('NEOIPC_EDITION_FAKE_FULL_AT', '0'))",
+    "  if (full_at > 0L) {",
+    "    written <- 0L",
+    "    assign('writeLines', function(text, con, ...) {",
+    "      written <<- written + 1L",
+    "      if (written < full_at) return(base::writeLines(text, con, ...))",
+    "      base::writeLines(substr(text, 1L, 20L), con, ...)",
+    "      stop('no space left on the stand-in disk')",
+    "    }, envir = globalenv())",
+    "  }",
     "  structure(list(dataset_options = dataset_options), class = 'neoipcr_ds')",
     "}",
     "",
@@ -424,34 +436,60 @@ test_that("a twin that no edition stands beside, and a neoipcr that does not
   expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
 })
 
-test_that("a set that cannot be written whole leaves no file", {
-  run_dir <- withr::local_tempdir()
+test_that("a set whose writing breaks off in the middle of a file leaves none", {
   slugs <- c("overall", "500-999-g")
-  # A folder stands where the last twin belongs.
-  dir.create(file.path(run_dir, "audit", "500-999-g.UNWITHHELD.json"),
-             recursive = TRUE)
-  run <- run_generator(
-    c(edition_spec_args("--edition", slugs, file.path(run_dir, "published")),
-      edition_spec_args("--unwithheld-twin", slugs, file.path(run_dir, "audit"))))
-  expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"), "none is", fixed = TRUE)
-  expect_length(list.files(run_dir, recursive = TRUE), 0L)
+  for (file in c("second dataset" = 2L, "last twin" = 4L)) {
+    run_dir <- withr::local_tempdir()
+    withr::local_envvar(NEOIPC_EDITION_FAKE_FULL_AT = file)
+    run <- run_generator(
+      c(edition_spec_args("--edition", slugs, file.path(run_dir, "published")),
+        edition_spec_args("--unwithheld-twin", slugs, file.path(run_dir, "audit"))))
+    expect_false(identical(run$status, 0L), info = file)
+    output <- paste(run$output, collapse = "\n")
+    expect_match(output, "no space left on the stand-in disk", fixed = TRUE)
+    expect_match(output, "none is", fixed = TRUE)
+    expect_length(list.files(run_dir, recursive = TRUE), 0L)
+  }
 })
 
-test_that("a folder that cannot take the twins ends the run before the import", {
+test_that("a path that cannot take its file ends the run before the import", {
   run_dir <- withr::local_tempdir()
   marker <- file.path(run_dir, "imports.log")
-  blocked <- file.path(run_dir, "audit")
+  blocked <- file.path(run_dir, "blocked")
   writeLines("a file, no folder", blocked)
-  run <- run_generator(
-    c(edition_spec_args("--edition", "overall", file.path(run_dir, "published")),
+  free <- file.path(run_dir, "free")
+  taken <- file.path(run_dir, "taken")
+  dir.create(file.path(taken, "overall.json"), recursive = TRUE)
+  calls <- list(
+    "the folder of a dataset" = edition_spec_args("--edition", "overall", blocked),
+    "the folder of a twin" = c(
+      edition_spec_args("--edition", "overall", free),
       edition_spec_args("--unwithheld-twin", "overall", blocked)),
-    import_marker = marker)
-  expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"), "cannot be created",
-               fixed = TRUE)
-  expect_false(file.exists(marker))
-  expect_false(dir.exists(file.path(run_dir, "published")))
+    "the folder of a single dataset" = c("--file", file.path(blocked, "a.json")),
+    "the path of a dataset" = edition_spec_args("--edition", "overall", taken))
+  for (call in names(calls)) {
+    run <- run_generator(calls[[call]], import_marker = marker)
+    expect_false(identical(run$status, 0L), info = call)
+    expect_match(paste(run$output, collapse = "\n"),
+                 "cannot be created|is a folder", info = call)
+    expect_false(file.exists(marker), info = call)
+  }
+})
+
+test_that("every dataset ends its lines alike on every platform", {
+  run_dir <- withr::local_tempdir()
+  single <- file.path(run_dir, "single.json")
+  expect_identical(run_generator(c("--file", single))$status, 0L)
+  expect_identical(run_generator(c(
+    edition_spec_args("--edition", "overall", run_dir),
+    edition_spec_args("--unwithheld-twin", "overall", run_dir)))$status, 0L)
+  paths <- c(single, file.path(run_dir, c("overall.json",
+                                          "overall.UNWITHHELD.json")))
+  for (path in paths) {
+    bytes <- readBin(path, "raw", file.size(path))
+    expect_gt(sum(bytes == charToRaw("\n")), 1L)
+    expect_false(any(bytes == charToRaw("\r")), info = basename(path))
+  }
 })
 
 test_that("the edition-set mode refuses --file beside the set before the
@@ -687,15 +725,18 @@ test_that("the edition-set mode refuses import bounds beside the set before
   marker <- file.path(run_dir, "imports-bounds.log")
   if (file.exists(marker)) file.remove(marker)
 
-  run <- run_generator(
-    c("--edition",
-      paste0("overall=", file.path(run_dir, "report.json")),
-      "--birthWeightFrom", "200"),
-    import_marker = marker
-  )
+  for (bound in c("--birthWeightFrom", "--birthWeightTo",
+                  "--gestationWeeksFrom", "--gestationWeeksTo")) {
+    run <- run_generator(
+      c("--edition",
+        paste0("overall=", file.path(run_dir, "report.json")),
+        bound, "25"),
+      import_marker = marker
+    )
 
-  expect_false(identical(run$status, 0L))
-  expect_match(paste(run$output, collapse = "\n"),
-               "whole-range", fixed = TRUE)
-  expect_false(file.exists(marker))
+    expect_false(identical(run$status, 0L), info = bound)
+    expect_match(paste(run$output, collapse = "\n"),
+                 "whole-range", fixed = TRUE, info = bound)
+    expect_false(file.exists(marker), info = bound)
+  }
 })

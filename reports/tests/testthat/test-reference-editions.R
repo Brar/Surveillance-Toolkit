@@ -239,6 +239,10 @@ test_that("the bounds of a single report become the engine's edition, as they we
   expect_error(reference_edition_from_bounds(gestational_age_from = 31,
                                              gestational_age_to = 28),
                "lies above the upper bound")
+  # Both bounds belong to the range, which can be of a single week.
+  expect_identical(reference_edition_from_bounds(gestational_age_from = 24,
+                                                 gestational_age_to = 24),
+                   list(gestational_age_from = 24, gestational_age_to = 24))
 })
 
 test_that("a dataset is recognized as its report's by the bounds it stores", {
@@ -323,10 +327,51 @@ test_that("the report's own import hands the bounds to the calculation alone", {
   bounded <- unlist(seen$options[grepl("birth_weight|gestational_age",
                                        names(seen$options))])
   expect_true(all(is.na(bounded)))
+  expect_no_warning(render_import(birthWeightFrom = 500, birthWeightTo = 999))
+  expect_equal(seen$edition, reference_edition_bounds("500-999-g"))
   render_import()
   expect_null(seen$edition)
   expect_warning(render_import(birthWeightFrom = 500, birthWeightTo = 1099),
                  "Do not publish it or its report", fixed = TRUE)
+
+  # A neoipcr that does not withhold in a class: the import, which such a run
+  # would pay for, does not start. The overall report needs no such neoipcr.
+  testthat::local_mocked_bindings(
+    calculate_reference_data = function(x, ...) {
+      force(x)
+      list(metadata = list(dataset_options = list()))
+    },
+    .package = "neoipcr")
+  seen$options <- NULL
+  expect_error(render_import(birthWeightFrom = 500, birthWeightTo = 999),
+               "The one loaded does not")
+  expect_null(seen$options)
+  render_import()
+  expect_false(is.null(seen$options))
+})
+
+test_that("a report from a stored dataset of no published report says so", {
+  before <- ls(globalenv())
+  path <- withr::local_tempfile(fileext = ".json")
+  on.exit({
+    added <- setdiff(ls(globalenv()), before)
+    if (length(added) > 0L) rm(list = added, envir = globalenv())
+  })
+  install_render_setup("Reference-Report", "none")
+  given <- params
+  render_stored <- function(birth_weight_to) {
+    writeLines(jsonlite::serializeJSON(list(
+      metadata = list(
+        dataset_options = list(birth_weight_from = 500,
+                               birth_weight_to = birth_weight_to),
+        effective_analysis_period_is_whole_range_import = TRUE),
+      withheld = data.frame(cell = integer()))), path)
+    params <<- modifyList(given, list(referenceDataFile = path))
+    setup_chunk("Reference-Report", "Importing data")
+  }
+  expect_no_warning(render_stored(999))
+  expect_warning(render_stored(1099), "Do not publish it or its report",
+                 fixed = TRUE)
 })
 
 test_that("the report refuses an unwithheld twin before it reads a figure from it", {

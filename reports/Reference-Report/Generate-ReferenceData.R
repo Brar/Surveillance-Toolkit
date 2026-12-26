@@ -321,14 +321,19 @@ if (length(editionSet) > 0L || !is.null(singleEdition)) {
   require_withholding_neoipcr()
 }
 validate_edition_twins(editionTwins, editionSet)
-# The twins are written last, after the published datasets, so a folder that
-# cannot take them ends the run here, before the import.
-for (twinDir in unique(dirname(vapply(editionTwins, `[[`, character(1), "path")))) {
-  dir.create(twinDir, recursive = TRUE, showWarnings = FALSE)
-  if (!dir.exists(twinDir)) {
+# Every file is written after the import and all calculations, so a path that
+# cannot take its file ends the run here.
+for (path in c(vapply(editionTwins, `[[`, character(1), "path"),
+               vapply(editionSet, `[[`, character(1), "path"),
+               referenceDataFile)) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  if (!dir.exists(dirname(path))) {
     rlang::abort(paste0(
-      "The folder for the unwithheld twins, '", twinDir, "', cannot be created."
+      "The folder of the output file '", path, "' cannot be created."
     ))
+  }
+  if (dir.exists(path)) {
+    rlang::abort(paste0("The output file '", path, "' is a folder."))
   }
 }
 
@@ -353,10 +358,6 @@ write_reference_data <- function(referenceData, path) {
   if (is.null(path)) {
     cat(json)
   } else {
-    outputDir <- dirname(path)
-    if (!dir.exists(outputDir)) {
-      dir.create(outputDir, recursive = TRUE, showWarnings = FALSE)
-    }
     write_lines_lf(json, path)
     logInfo("Reference data written to: {path}")
   }

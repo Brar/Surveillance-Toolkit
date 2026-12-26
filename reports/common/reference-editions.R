@@ -166,8 +166,11 @@ reference_edition_slug_of_bounds <- function(bounds) {
 #' calculated it did. The bounds alone make no published report: a class that
 #' neoipcr calculated from an import of its patients alone has nothing withheld
 #' for the published reports' sake, and gives the figures that the published one
-#' withholds. Such a dataset has no `withheld` index or does not record that its
-#' period is that of a whole-range import.
+#' withholds. Such a dataset of a tagged release, up to `v0.0.0.9008`, has no
+#' `withheld` index or does not record that its period is that of a whole-range
+#' import. One that a neoipcr between that tag and the next calculated can have
+#' both without the withholding, which nothing in it tells, so it is taken for
+#' the published report.
 #'
 #' @param dataset A reference dataset, as `calculate_reference_data()` returns
 #'   it or as a file stores it
