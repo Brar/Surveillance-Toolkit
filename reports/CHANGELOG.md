@@ -654,6 +654,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
   a failed or cancelled build leaves behind had the name of a published one. The build names the files that it
   leaves behind at its end, and in the field `leftBehind` of the report that `-JsonReport` writes.
+- `Build-ReferenceReport.ps1` and `Generate-ReferenceData.R` end before the import where one of their files
+  cannot be written: in a folder that cannot be made or takes no file, or in an output directory that lets no
+  file be renamed. They lost the import's result there. When the writing of a set breaks off,
+  `Generate-ReferenceData.R` removes its own files also in a folder with brackets in its name. It took the name
+  for a pattern, and could remove files of the same name in another folder.
 - `Build-ReferenceReport.ps1` stops at each of its refusals, also for a caller who runs it with
   `-ErrorAction SilentlyContinue` or in a session that silences errors. It went on there, and built the reports
   with other settings than those asked for, such as without the preset whose name was mistyped.

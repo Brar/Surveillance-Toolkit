@@ -2446,11 +2446,13 @@ exit 0
                 @{ By = $by; What = 'a value that the data step would read as an option'; Typed = '@{ CitationEdition = ''--includeNonCorePatients'' }' }
                 @{ By = $by; What = 'a folder for the twins in the output directory'; Typed = '-UnwithheldTwinDir OUT/twins' }
                 @{ By = $by; What = 'a folder on a drive that does not exist'; Typed = '-UnwithheldTwinDir NoSuchDrive:/twins' }
+                @{ By = $by; What = 'a folder below a file'; Typed = '-UnwithheldTwinDir FILE/twins' }
+                @{ By = $by; What = 'a host of white space'; Typed = "-Dhis2Hostname ' '" }
             }
         ) {
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
             $out = Join-Path $TestDrive 'out-silenced'
-            $typedArguments = "-Token $SyntheticToken -EditionSet -OutputDir $(& $Quote $out) $($Typed -creplace 'OUT', (& $Quote $out).Trim("'"))"
+            $typedArguments = "-Token $SyntheticToken -EditionSet -OutputDir $(& $Quote $out) $($Typed -creplace 'OUT', (& $Quote $out).Trim("'") -creplace 'FILE', (& $Quote $Dataset5).Trim("'"))"
             if ($By -like '*call') { $typedArguments += ' -ErrorAction SilentlyContinue' }
             $session = & $SessionWith ($By -like '*session' ? 'SilentlyContinue' : 'Continue') $typedArguments
             if ($Typed.StartsWith('@{')) {
@@ -2476,6 +2478,9 @@ exit 0
             }
             @{ What = 'takes an output directory with a folder in it that may not be listed'; Limited = 'out/closed'; Rights = '(RD)'; Mode = '000'; Twins = 'twins'; Refused = $null; Says = $null }
             @{ What = 'refuses an output directory that takes no file'; Limited = 'out'; Rights = '(WD)'; Mode = '555'; Twins = 'twins'; Refused = 'takes no file'; Says = $null }
+            if ($IsWindows) {
+                @{ What = 'refuses an output directory where a dataset could not take the name of its report'; Limited = 'out'; Rights = '(OI)(CI)(DE,DC)'; Mode = $null; Twins = 'twins'; Refused = 'lets it not be renamed'; Says = $null }
+            }
         ) {
             $root = (New-Item -ItemType Directory -Path (Join-Path $TestDrive "rights-$([guid]::NewGuid().ToString('N'))")).FullName
             foreach ($folder in 'out', $Twins, $Limited) { New-Item -ItemType Directory -Force -Path (Join-Path $root $folder) | Out-Null }
@@ -2504,6 +2509,63 @@ exit 0
                     Should -HaveCount $script:PublishedEditionSlugs.Count
                 if ($Says) { $text | Should -Match $Says }
             }
+        }
+
+        It 'renders a stored dataset into an output directory that lets nothing be renamed, where it renames nothing' -Skip:(-not $IsWindows) {
+            $out = (New-Item -ItemType Directory -Path (Join-Path $TestDrive "stored-$([guid]::NewGuid().ToString('N'))")).FullName
+            $user = "*$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+            try {
+                icacls $out /deny "${user}:(OI)(CI)(DE,DC)" | Out-Null
+                $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @('-DataFile', $Dataset5, '-OutputDir', $out) $null
+            } finally {
+                icacls $out /remove:d $user /T | Out-Null
+            }
+            $result.Exit | Should -Be 0 -Because (& $ChildText $result.Lines)
+        }
+    }
+
+    Context 'An output directory below a file, which cannot be made' {
+        It 'ends <What> before any child runs' -ForEach @(
+            @{ What = 'the build of a set'; Stored = $false }
+            @{ What = 'the render of a stored dataset'; Stored = $true }
+        ) {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $out = Join-Path $Dataset5 'out'
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-OutputDir', $out
+                if ($Stored) { '-DataFile', $Dataset5 } else { '-Token', $SyntheticToken, '-EditionSet' }
+            ) $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match ([regex]::Escape($out))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+        }
+    }
+
+    Context 'A dataset that cannot be removed after the render' {
+        It 'is named as left behind, where the call <What>' -Skip:(-not $IsWindows) -ForEach @(
+            @{ What = 'shows errors'; Preference = 'Continue' }
+            @{ What = 'stops at errors'; Preference = 'Stop' }
+        ) {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $out = Join-Path $TestDrive "out-held-$Preference"
+            # A reader that lets the file be read and not deleted, as a viewer may; it lives as long as the build.
+            $stubs = & $StubsEnding 'quarto.ps1' @"
+`$dataset = Get-ChildItem -LiteralPath $(& $Quote $out) -File -Filter '*.json'
+`$global:heldByTest = [System.IO.File]::Open(`$dataset.FullName, 'Open', 'Read', 'Read')
+exit 0
+"@
+            $result = & $InvokeBuilder $stubs $QuartoLog $RscriptLog $Dataset5 @() $null (
+                & $SessionWith 'Continue' "-Token $SyntheticToken -OutputDir $(& $Quote $out) -JsonReport -ErrorAction $Preference")
+            $text = & $ChildText $result.Lines
+            $dataset = & $DatasetsIn $out
+            $dataset | Should -HaveCount 1
+            $result.Exit | Should -Be 0 -Because $text
+            $text | Should -Match 'cannot be removed'
+            $text | Should -Match 'datasets that are none of its outputs'
+            $report = & $ReadBuildReport $out
+            $report.status | Should -BeExactly 'success'
+            @($report.leftBehind) | Should -BeExactly $dataset
         }
     }
 

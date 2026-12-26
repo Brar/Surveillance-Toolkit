@@ -70,6 +70,7 @@
         'Resolve-NeoIPCReferenceEditionDoi'
         'Test-NeoIPCPathWithin'
         'Test-NeoIPCFolderWithin'
+        'Assert-NeoIPCFolderWritable'
         # ConfidenceIntervals
         'Assert-NeoIPCConfidenceIntervalsValue'
         # PAT

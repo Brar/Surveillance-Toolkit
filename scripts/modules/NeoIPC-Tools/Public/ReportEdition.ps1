@@ -350,9 +350,10 @@ Compares two paths, following every symbolic link and junction on them, so that 
 reached through a link counts as what it is. A path that leads into the directory and out of it again
 through a link there counts as lying in it, too, since whoever copies the directory's content takes
 along what the link leads to. Neither path need exist: what does not exist yet is taken as it is
-written, and so is a folder that may not be asked. The directory itself counts as lying in it. Two
-spellings of one root, such as a mapped drive and its network path, count as two places; of folders
-that exist, Test-NeoIPCFolderWithin tells it in any spelling.
+written, and so is a folder that may not be asked. A path whose links lead back to one another is
+refused. The directory itself counts as lying in it. Two spellings of one root, such as a mapped drive
+and its network path, count as two places; of folders that exist, Test-NeoIPCFolderWithin tells it in
+any spelling.
 
 .PARAMETER Path
 The full path asked about.
@@ -380,9 +381,9 @@ function Test-NeoIPCPathWithin {
     )
 
     # Every place that a path passes through, each link's own place and then those of its target, and the
-    # place it ends at last.
+    # place it ends at last. $Following holds the links on whose targets it is under way.
     $placesOf = {
-        param([string]$FullPath)
+        param([string]$FullPath, [string[]]$Following)
         $place = [System.IO.Path]::GetPathRoot($FullPath)
         $place
         foreach ($segment in $FullPath.Substring($place.Length) -split '[\\/]' | Where-Object { $_ }) {
@@ -395,7 +396,10 @@ function Test-NeoIPCPathWithin {
                 if ([System.IO.Directory]::Exists($place)) { [System.IO.Directory]::ResolveLinkTarget($place, $false) }
             } catch { $null }
             if ($target) {
-                $passed = @(& $placesOf $target.FullName)
+                if ($Following -ccontains $place) {
+                    throw "The link '$place' leads back to itself, so no folder can be reached through it."
+                }
+                $passed = @(& $placesOf $target.FullName ($Following + $place))
                 $passed
                 $place = $passed[-1]
             }
@@ -414,18 +418,22 @@ function Test-NeoIPCPathWithin {
 Tell whether a folder lies in another one, however the two paths are spelled.
 
 .DESCRIPTION
-Writes an empty file with a name of its own into the folder, looks for it in the directory and every
-folder below it, and removes it, or warns that it stays where the folder lets nothing be deleted. A
-folder below the directory that may not be listed is passed over. So a folder is found also where its path has another root than that
-of the directory, as with a mapped drive, a network path, or the \\?\ prefix, which no comparison of
-the paths tells. Both have to exist. The directory itself counts as lying in it. Links below the
-directory are not followed; Test-NeoIPCPathWithin follows those on a path.
+Finds a folder also where its path has another root than that of the directory, as with a mapped drive, a
+network path, or the \\?\ prefix, which no comparison of the paths tells. It writes an empty file with a
+name of its own into each of the two, and removes both, or warns that one stays where its folder lets
+nothing be deleted. It looks for the folder's file in the directory and every folder below it, and asks for
+the directory's file in the folder and every folder above it. The second way needs no folder to be listed,
+and the first finds the target of a drive or a share that begins below the directory. Only where such a one
+begins in a folder that may not be listed does neither find it.
+
+Both folders have to exist. The directory itself counts as lying in it. Links below the directory are not
+followed; Test-NeoIPCPathWithin follows those on a path.
 
 .PARAMETER Path
 The full path of the folder asked about, which has to take a file.
 
 .PARAMETER Directory
-The full path of the directory.
+The full path of the directory, which has to take a file.
 
 .OUTPUTS
 [System.Boolean] Whether the folder is the directory or lies below it.
@@ -446,21 +454,66 @@ function Test-NeoIPCFolderWithin {
         [string]$Directory
     )
 
-    $probeName = ".neoipc-probe-$([guid]::NewGuid().ToString('N'))"
-    $probePath = [System.IO.Path]::Combine($Path, $probeName)
+    $probes = [System.Collections.Generic.List[string]]::new()
     try {
-        [System.IO.File]::WriteAllBytes($probePath, [byte[]]::new(0))
-    } catch {
-        throw "The folder '$Path' takes no file: $($_.Exception.GetBaseException().Message)"
-    }
-    try {
-        $found = Get-ChildItem -LiteralPath $Directory -Filter $probeName -File -Recurse -Force -ErrorAction SilentlyContinue |
-            Select-Object -First 1
-        return [bool]$found
-    } finally {
-        # A store that keeps what is written to it is a good place for an archive.
-        try { [System.IO.File]::Delete($probePath) } catch {
-            Write-Warning "The empty file '$probePath' stays, since its folder lets nothing be deleted."
+        $probes.Add((Write-NeoIPCProbeFile -Folder $Path))
+        $name = [System.IO.Path]::GetFileName($probes[0])
+        if (Get-ChildItem -LiteralPath $Directory -Filter $name -File -Recurse -Force -ErrorAction SilentlyContinue |
+                Select-Object -First 1) {
+            return $true
         }
+        $probes.Add((Write-NeoIPCProbeFile -Folder $Directory))
+        $name = [System.IO.Path]::GetFileName($probes[1])
+        for ($above = $Path; $above; $above = [System.IO.Path]::GetDirectoryName($above)) {
+            if ([System.IO.File]::Exists([System.IO.Path]::Combine($above, $name))) { return $true }
+        }
+        return $false
+    } finally {
+        foreach ($probe in $probes) { Clear-NeoIPCProbeFile -Path $probe }
+    }
+}
+
+<#
+.SYNOPSIS
+Refuse a folder that would not take a build's files.
+
+.DESCRIPTION
+Writes an empty file with a name of its own into the folder and removes it, or warns that it stays where the
+folder lets nothing be deleted. A build that asks before a long import does not lose its result to a folder
+without the rights for it.
+
+.PARAMETER Path
+The full path of the folder, which has to exist.
+
+.PARAMETER Renaming
+Refuse also a folder that takes a file and lets it not be renamed.
+
+.EXAMPLE
+Assert-NeoIPCFolderWritable -Path $outputDirPath -Renaming
+
+Ends in an error where the folder takes no file, or none that can be renamed there.
+#>
+function Assert-NeoIPCFolderWritable {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path,
+
+        [switch]$Renaming
+    )
+
+    $probe = Write-NeoIPCProbeFile -Folder $Path
+    try {
+        if ($Renaming) {
+            $renamed = "$probe-renamed"
+            try {
+                [System.IO.File]::Move($probe, $renamed)
+                $probe = $renamed
+            } catch {
+                throw "The folder '$Path' takes a file, but lets it not be renamed: $($_.Exception.GetBaseException().Message)"
+            }
+        }
+    } finally {
+        Clear-NeoIPCProbeFile -Path $probe
     }
 }

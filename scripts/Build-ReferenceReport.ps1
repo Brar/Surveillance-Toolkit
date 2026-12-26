@@ -442,9 +442,8 @@ param(
 trap { throw $_ }
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
-# One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
-# that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
-try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+# One host for every part of the build, the department list and the report data alike.
+$Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
 
 # "all" and "none" are the whole setting, not components: naming one beside
 # another value asks for every interval and a part of it at once. The render
@@ -596,25 +595,27 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
     }
 }
 
-if ($OutputDir -and -not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-    New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-}
 # Here and not when their files are written, which is after the import. New-Item takes the path of an
-# existing file without a word.
-foreach ($privateDir in $privateDirs.GetEnumerator()) {
-    if ($privateDir.Value -and -not (Test-Path -LiteralPath $privateDir.Value -PathType Container)) {
-        if (Test-Path -LiteralPath $privateDir.Value) {
-            throw "The path of $($privateDir.Key), '$($privateDir.Value)', is a file. Name a folder."
+# existing file without a word, and a path below one, too.
+$folders = [ordered]@{ '-OutputDir' = $OutputDir ? $outputDirPath : $null } + $privateDirs
+foreach ($folder in $folders.GetEnumerator()) {
+    if ($folder.Value -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
+        if (Test-Path -LiteralPath $folder.Value) {
+            throw "The path of $($folder.Key), '$($folder.Value)', is a file. Name a folder."
         }
-        New-Item -ItemType Directory -Path $privateDir.Value -Force -ErrorAction Stop | Out-Null
+        New-Item -ItemType Directory -Path $folder.Value -Force -ErrorAction Stop | Out-Null
+        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
+            throw "The folder of $($folder.Key), '$($folder.Value)', was not made."
+        }
     }
 }
 # Once the folders exist, a file written into each proves that it takes one, and tells what the paths do not
-# where two have different roots, as a mapped drive and its network path do. A preview has made no folder and
-# writes no file.
+# where two have different roots, as a mapped drive and its network path do. In the output directory, an
+# online build gives each dataset its report's name after the import. A preview has made no folder and writes
+# no file.
 if (-not $WhatIfPreference) {
     if (Test-Path -LiteralPath $outputDirPath) {
-        $null = Test-NeoIPCFolderWithin -Path $outputDirPath -Directory $outputDirPath
+        Assert-NeoIPCFolderWritable -Path $outputDirPath -Renaming:(-not $isDataFileMode)
     }
     foreach ($privateDir in $privateDirs.GetEnumerator()) {
         if ($privateDir.Value -and (Test-NeoIPCFolderWithin -Path $privateDir.Value -Directory $outputDirPath)) {
@@ -1325,7 +1326,12 @@ finally {
     # acquired and a below-floor operator needs it to inspect the count.
     if ($jsonIntermediate -and $buildCompleted -and $errors.Count -eq 0 -and (Test-Path -LiteralPath $jsonFilePath)) {
         if ($PSCmdlet.ShouldProcess($jsonFilePath, 'Remove intermediate JSON')) {
-            Remove-Item -LiteralPath $jsonFilePath -Force
+            # The end of this block names a file that stays.
+            try {
+                Remove-Item -LiteralPath $jsonFilePath -Force -ErrorAction Stop
+            } catch {
+                Write-Warning "The dataset '$jsonFilePath' cannot be removed: $($_.Exception.Message)"
+            }
         }
     }
 

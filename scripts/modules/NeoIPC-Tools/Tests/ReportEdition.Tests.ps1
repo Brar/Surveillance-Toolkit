@@ -410,6 +410,34 @@ Describe 'Test-NeoIPCPathWithin' {
         }
     }
 
+    # Unix takes no such link for a folder, so the path counts as it is written there, and the folder cannot be made.
+    It 'refuses a path through <What>' -Skip:(-not $IsWindows) -ForEach @(
+        @{ What = 'a link that leads to itself'; Links = @{ self = 'self' } }
+        @{ What = 'two links that lead to each other'; Links = @{ there = 'back'; back = 'there' } }
+    ) {
+        # A thread of its own, since a search without an end would hold up the whole run.
+        $job = $null
+        try {
+            foreach ($link in $Links.GetEnumerator()) {
+                cmd /c mklink /J (Join-Path $TestDrive $link.Key) (Join-Path $TestDrive $link.Value) | Out-Null
+            }
+            $module = Join-Path $PSScriptRoot '..'
+            $looped = Join-Path $TestDrive "$(@($Links.Keys)[0])/twins"
+            $job = Start-ThreadJob {
+                Import-Module $using:module
+                try { Test-NeoIPCPathWithin -Path $using:looped -Directory $using:Outer } catch { "$_" }
+                try { Test-NeoIPCPathWithin -Path $using:Outer -Directory $using:looped } catch { "$_" }
+            }
+            $job | Wait-Job -Timeout 60 | Should -Not -BeNullOrEmpty -Because 'the search has an end'
+            $said = @($job | Receive-Job)
+            $said | Should -HaveCount 2
+            $said | Should -BeLike "The link '*' leads back to itself*"
+        } finally {
+            if ($job) { $job | Remove-Job -Force }
+            foreach ($link in $Links.Keys) { [System.IO.Directory]::Delete((Join-Path $TestDrive $link)) }
+        }
+    }
+
     It 'takes neither the parent, a folder whose name begins alike, nor one named with dots for a part of it' {
         foreach ($path in (Split-Path -Parent $Outer), "$Outer-audit", (Join-Path $TestDrive '..outer')) {
             Test-NeoIPCPathWithin -Path $path -Directory $Outer | Should -BeFalse -Because $path
@@ -441,9 +469,61 @@ Describe 'Test-NeoIPCFolderWithin' {
         Test-NeoIPCFolderWithin -Path "\\?\$Beside" -Directory $Published | Should -BeFalse
     }
 
+    It 'finds a folder whose own path begins below the directory' {
+        # As a drive or a share does that is made for a folder there; a link stands in for one.
+        $path = Join-Path $TestDrive 'begins-below'
+        New-Item -ItemType ($IsWindows ? 'Junction' : 'SymbolicLink') -Path $path -Target (Join-Path $Published 'below') | Out-Null
+        Test-NeoIPCFolderWithin -Path $path -Directory $Published | Should -BeTrue
+    }
+
+    It 'finds it there also <What>' -Skip:(-not $IsWindows) -ForEach @(
+        @{ What = 'where it may not be listed'; Shut = 'shut'; Below = 'shut' }
+        @{ What = 'below a folder that may not be listed'; Shut = 'shut-above'; Below = 'shut-above/drop' }
+    ) {
+        $path = (New-Item -ItemType Directory -Force -Path (Join-Path $Published $Below)).FullName
+        $target = Join-Path $Published $Shut
+        $user = "*$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+        try {
+            icacls $target /deny "${user}:(RD)" | Out-Null
+            Test-NeoIPCFolderWithin -Path "\\?\$path" -Directory $Published | Should -BeTrue
+            Test-NeoIPCFolderWithin -Path "\\?\$Beside" -Directory $Published | Should -BeFalse
+        } finally {
+            icacls $target /remove:d $user | Out-Null
+        }
+        @(Get-ChildItem -LiteralPath $TestDrive -Recurse -Force -Filter '*probe*') | Should -BeNullOrEmpty
+    }
+
     It 'names a folder that takes no file' {
         { Test-NeoIPCFolderWithin -Path (Join-Path $TestDrive 'not-there') -Directory $Published } |
             Should -Throw "*not-there' takes no file*"
+    }
+}
+
+Describe 'Assert-NeoIPCFolderWritable' {
+    BeforeAll {
+        $script:Folder = (New-Item -ItemType Directory -Path (Join-Path $TestDrive 'takes-files')).FullName
+    }
+
+    It 'takes a folder with every right, and leaves no file behind' {
+        { Assert-NeoIPCFolderWritable -Path $Folder } | Should -Not -Throw
+        { Assert-NeoIPCFolderWritable -Path $Folder -Renaming } | Should -Not -Throw
+        Get-ChildItem -LiteralPath $Folder -Force | Should -BeNullOrEmpty
+    }
+
+    It 'names a folder that takes no file' {
+        { Assert-NeoIPCFolderWritable -Path (Join-Path $TestDrive 'not-there') } | Should -Throw "*not-there' takes no file*"
+    }
+
+    It 'refuses a folder that lets nothing be renamed only where the caller renames, and names the file that stays' -Skip:(-not $IsWindows) {
+        $user = "*$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+        try {
+            icacls $Folder /deny "${user}:(OI)(CI)(DE,DC)" | Out-Null
+            { Assert-NeoIPCFolderWritable -Path $Folder -WarningVariable script:said -WarningAction SilentlyContinue } | Should -Not -Throw
+            "$said" | Should -BeLike "*stays, since its folder lets nothing be deleted*"
+            { Assert-NeoIPCFolderWritable -Path $Folder -Renaming -WarningAction SilentlyContinue } | Should -Throw '*lets it not be renamed*'
+        } finally {
+            icacls $Folder /remove:d $user /T | Out-Null
+        }
     }
 }
 

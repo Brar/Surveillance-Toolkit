@@ -454,6 +454,35 @@ test_that("a set whose writing breaks off in the middle of a file leaves none", 
   }
 })
 
+test_that("a set that breaks off removes its files as they are named, and no
+           other", {
+  run_dir <- withr::local_tempdir()
+  slugs <- c("overall", "500-999-g")
+  # Read as a pattern, the first folder's name is that of the second.
+  folders <- file.path(run_dir, c("out[1]", "out1"))
+  lapply(folders, dir.create)
+  own <- file.path(folders[[2L]], paste0(slugs, ".json"))
+  lapply(own, function(path) writeLines("a file of the user", path))
+  withr::local_envvar(NEOIPC_EDITION_FAKE_FULL_AT = 2L)
+  run <- run_generator(edition_spec_args("--edition", slugs, folders[[1L]]))
+  expect_match(paste(run$output, collapse = "\n"),
+               "no space left on the stand-in disk", fixed = TRUE)
+  expect_length(list.files(folders[[1L]]), 0L)
+  expect_identical(list.files(folders[[2L]], full.names = TRUE), sort(own))
+})
+
+test_that("a calculation that fails leaves the file at its output path as it
+           was", {
+  run_dir <- withr::local_tempdir()
+  path <- file.path(run_dir, "a.json")
+  writeLines("an earlier file", path)
+  withr::local_envvar(NEOIPC_EDITION_FAKE_FAIL_AFTER = 0L)
+  run <- run_generator(c("--file", path))
+  expect_match(paste(run$output, collapse = "\n"),
+               "the stand-in engine calculation failed on command", fixed = TRUE)
+  expect_identical(readLines(path), "an earlier file")
+})
+
 # A 7-Zip that writes what it is given where the archive would stand: its
 # arguments, one to a line, and the length of its input.
 local_seven_zip <- function(env = parent.frame()) {
@@ -577,7 +606,8 @@ test_that("a path that cannot take its file ends the run before the import", {
       single, "--backup-dataset", file.path(blocked, "a.7z")),
     "the path of the archive" = c(
       single, "--backup-dataset", file.path(taken, "overall.json")),
-    "an archive without a path" = c(single, "--backup-dataset"))
+    "an archive without a path" = c(single, "--backup-dataset"),
+    "a dataset without a path" = "--file")
   # The administrator of a Unix system writes to both.
   if (file.access(locked, 2L) != 0L) {
     calls[["a file that is not to be written"]] <- c("--file", locked)

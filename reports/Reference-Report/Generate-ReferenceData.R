@@ -322,6 +322,9 @@ if (length(editionSet) > 0L || !is.null(singleEdition)) {
   require_withholding_neoipcr()
 }
 validate_edition_twins(editionTwins, editionSet)
+if (!is.null(referenceDataFile) && !is.character(referenceDataFile)) {
+  rlang::abort("--file requires a file path.")
+}
 if (!is.null(backupDataset) && !is.character(backupDataset)) {
   rlang::abort("--backup-dataset requires a file path.")
 }
@@ -481,7 +484,8 @@ if (length(editionSet) > 0L) {
                     "audit alone. Never publish or upload it."))
     }
   }, error = function(e) {
-    unlink(written)
+    # As they are named, since brackets in a folder's name are a pattern else.
+    unlink(written, expand = FALSE)
     rlang::abort("The datasets of the edition set could not be written, so none is kept.",
                  parent = e)
   })
