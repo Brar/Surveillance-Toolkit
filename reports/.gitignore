@@ -4,6 +4,8 @@ _quarto-*.yml
 # hand-authored opt-in accessibility-audit profile (not po4a-generated, so not ignored)
 !_quarto-audit.yml
 common.*.yaml
+common-basics.*.yaml
+_language-*.yml
 content.*/
 *.tex
 !before-body.tex

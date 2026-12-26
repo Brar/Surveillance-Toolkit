@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-24 01:49+0100\n"
+"POT-Creation-Date: 2026-12-25 08:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -269,11 +269,6 @@ msgid "Increased level of interleukin (IL) 6 or 8"
 msgstr ""
 
 #, priority:10
-msgctxt "dataElements/NEOIPC_BSI_INTERLEUKIN/DESCRIPTION"
-msgid "Increased level of interleukin (IL) 6 or 8."
-msgstr ""
-
-#, priority:10
 msgctxt "dataElements/NEOIPC_BSI_IRRITABILITY/NAME"
 msgid "NeoIPC BSI Irritability"
 msgstr ""
@@ -286,11 +281,6 @@ msgstr ""
 #, priority:200
 msgctxt "dataElements/NEOIPC_BSI_IRRITABILITY/FORM_NAME"
 msgid "Irritability, lethargy, apathy or unstable condition"
-msgstr ""
-
-#, priority:10
-msgctxt "dataElements/NEOIPC_BSI_IRRITABILITY/DESCRIPTION"
-msgid "Irritability, lethargy, apathy or unstable condition."
 msgstr ""
 
 #, priority:10
@@ -1689,11 +1679,6 @@ msgid "Purulent tracheal aspirate"
 msgstr ""
 
 #, priority:10
-msgctxt "dataElements/NEOIPC_HAP_PURULENT_TRACHEAL_ASPIRATE/DESCRIPTION"
-msgid "Purulent tracheal aspirate"
-msgstr ""
-
-#, priority:10
 msgctxt "dataElements/NEOIPC_HAP_RESPIRATORY_DISTRESS/NAME"
 msgid "NeoIPC HAP Respiratory distress"
 msgstr ""
@@ -2206,11 +2191,6 @@ msgstr ""
 #, priority:200
 msgctxt "dataElements/NEOIPC_NEC_ABDOMINAL_DISTENSION/FORM_NAME"
 msgid "Abdominal distension"
-msgstr ""
-
-#, priority:10
-msgctxt "dataElements/NEOIPC_NEC_ABDOMINAL_DISTENSION/DESCRIPTION"
-msgid "Distended abdomen."
 msgstr ""
 
 #, priority:10

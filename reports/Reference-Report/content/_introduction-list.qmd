@@ -36,30 +36,7 @@ lines <- c(
       interpolate_translation(
         sR$headerList$meanSurveillanceTimeValue,
         days = dR$meanSurveillanceTime)
-    else dR$meanSurveillanceTime),
-  # The per-department quartiles ride on the dataset resources' fields,
-  # which the setup hands over only where the display rule prints them;
-  # without the fields the list ends with the mean above.
-  if (!is.null(dR$numberOfPatientsQuartiles)) c(
-    "",
-    term_label(sR$headerList$patientRecordsPerDepartmentQuartiles, sR),
-    "",
-    paste0(":   ", interpolate_translation(
-      sR$headerList$quartilesValue,
-      q1 = dR$numberOfPatientsQuartiles[["q1"]],
-      q2 = dR$numberOfPatientsQuartiles[["q2"]],
-      q3 = dR$numberOfPatientsQuartiles[["q3"]]))
-  ) else character(0),
-  if (!is.null(dR$numberOfPatientDaysQuartiles)) c(
-    "",
-    term_label(sR$headerList$patientDaysPerDepartmentQuartiles, sR),
-    "",
-    paste0(":   ", interpolate_translation(
-      sR$headerList$quartilesValue,
-      q1 = dR$numberOfPatientDaysQuartiles[["q1"]],
-      q2 = dR$numberOfPatientDaysQuartiles[["q2"]],
-      q3 = dR$numberOfPatientDaysQuartiles[["q3"]]))
-  ) else character(0)
+    else dR$meanSurveillanceTime)
 )
 # entry() ends each block with the blank separator between list items; the
 # list closed on its last value line, so that closing blank stands only

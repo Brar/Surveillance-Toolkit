@@ -16,6 +16,8 @@ include_localised("_methods-infectious-agent-detection.Rmd")
 ```
 
 ```{r}
+#| eval: !expr 'params$includeInfectiousAgentDetectionRateTable'
+
 # The engine's table of the testing of nosocomial infections carries the share
 # tested beside the positive share and has no row for all types together or
 # for NEC; a table from before the engine has neither. The dataset stores what
@@ -26,12 +28,17 @@ include_localised("_methods-infectious-agent-detection.Rmd")
 # columns or those rows' replacement would no longer lay out; see the marker
 # of the same scope in `_setup.qmd`.
 tbl_data <- reference_data$infectious_agent_detection_rate_per_inf_type_table
+if (is.null(tbl_data))
+  abort_table_not_stored(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table")
 iad_engine <- "tested_pooled" %in% names(tbl_data)
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-infectious-agent-detection-rate
-#| tbl-cap: !expr 'if (iad_engine) sR$`tbl-infectious-agent-detection-rate`$tbl_cap_engine else sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`'
+#| eval: !expr 'params$includeInfectiousAgentDetectionRateTable'
+#| tbl-cap: !expr 'if (detection_rate_engine) sR$`tbl-infectious-agent-detection-rate`$tbl_cap_engine else sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`'
 #| tbl-cap-location: top
 
 tbl <- tbl_data |>
@@ -88,12 +95,13 @@ ci_pattern_text <- ci_pattern_text_default
 # The interval texts the merged cells print, open sides included. A stored
 # table from before the interval engine carries plain bounds and no flags,
 # and the same helper stands — both bounds there, no side open.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
       tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci))
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data)))
 tbl <- tbl |>
   dplyr::mutate(
     q1_ci_text = interval_display(
@@ -118,12 +126,14 @@ if (iad_engine)
     dplyr::mutate(
       tested_ci_text = interval_display(
         tbl_data$tested_ci_lower, tbl_data$tested_ci_upper, FALSE, FALSE,
-        0, sR$interval_open, fmt_ci))
+        0, sR$interval_open, fmt_ci,
+        whole = whole_percent_rows(tbl_data, prefix = "tested_")))
 
 gt_tbl <- tbl |>
   gt(rowname_col = "inf") |>
   sub_missing() |>
   gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
@@ -313,15 +323,11 @@ if (any(positive_sparse, na.rm = TRUE)) {
         rows = positive_sparse),
       placement = "right")
 }
-if (any(positive_no_interval))
-  gt_tbl <- gt_tbl |>
-    gt::tab_footnote(
-      footnote = if (include_pooled_ci) sR$no_interval_note
-                 else sR$no_interval_note_short,
-      locations = cells_body(
-        columns = sR$table_headers$pooled,
-        rows = positive_no_interval),
-      placement = "right")
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, positive_no_interval,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 if (include_pooled_ci && any(positive_df_low))
   gt_tbl <- gt_tbl |>
     gt::tab_footnote(
@@ -363,15 +369,11 @@ if (iad_engine && "tested_pooled" %in% names(tbl_data)) {
           columns = sR$table_headers$tested,
           rows = tested_sparse),
         placement = "right")
-  if (any(tested_no_interval))
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$tested,
-          rows = tested_no_interval),
-        placement = "right")
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$tested, tested_no_interval,
+      few_departments = stored_flag(tbl_data, "tested_few_departments"),
+      include_ci = include_pooled_ci)
   if (include_pooled_ci && any(tested_df_low))
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -432,5 +434,17 @@ gt_tbl <- gt_tbl |>
 gt_tbl <- hide_engine_columns(gt_tbl, prefixes = c("", "tested_")) |>
   open_limit_note(sR)
 
-gt_tbl
+row_keys <- list(inf = as.character(tbl_data$inf))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table",
+    row_keys,
+    c(withheld_rate_columns(sR),
+      stats::setNames(
+        list(c("tested_pooled", "tested_ci_lower", "tested_ci_upper")),
+        sR$table_headers$tested)),
+    sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "infectious_agent_detection_rate_per_inf_type_table", sR,
+    row_keys)
 ```

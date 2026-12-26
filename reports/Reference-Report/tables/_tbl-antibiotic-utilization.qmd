@@ -16,14 +16,38 @@ cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
-#| label: tbl-antibiotic-utilization
-#| tbl-cap: !expr 'sR$`tbl-antibiotic-utilization`$`tbl-cap`'
-#| tbl-cap-location: top
+#| eval: !expr 'params$includeAntibioticUtilisationTable'
 
 tbl_data <- reference_data |>
   neoipcr::get_antibiotic_utilization_table()
+abx_row_keys <- withheld_key_values(tbl_data, "antibiotic_utilization_table")
+abx_withheld <- withheld_table_whole(
+  reference_data, "antibiotic_utilization_table", abx_row_keys)
+# A count is missing only where the dataset withholds it.
+abx_prints <- !abx_withheld && nrow(tbl_data) > 0 &&
+  (anyNA(tbl_data$n) || sum(tbl_data$n) > 0)
 
-if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
+# The layout stands in this chunk because the option deciding the landscape page
+# reads it, and knitr evaluates a `!expr` chunk option before the chunk's own
+# code.
+abx_layout <- abx_pdf_layout(
+  tbl_data, prints = abx_prints, own = FALSE, reference = TRUE,
+  intervals = c(
+    own = FALSE,
+    pooled = include_pooled_ci && abx_has_interval(tbl_data, "ci_lower"),
+    quartile = include_quartile_ci &&
+      any_quartile_interval(tbl_data, c("", "_share"))))
+```
+
+```{r}
+#| output: asis
+#| label: tbl-antibiotic-utilization
+#| eval: !expr 'params$includeAntibioticUtilisationTable'
+#| tbl-cap: !expr 'sR$`tbl-antibiotic-utilization`$`tbl-cap`'
+#| tbl-cap-location: top
+#| landscape: !expr 'params$includeAntibioticUtilisationTable && isTRUE(abx_layout$landscape)'
+
+if (abx_prints) {
 
   # Map the AWaRe code to its badge (HTML) or bare letter (PDF), the days-of-therapy
   # "nc" to the plain "Not classified" text, and NA / an unmapped code to "".
@@ -37,7 +61,10 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       not_classified = sR$not_classified))
 
   cw <- compute_col_widths(tbl_data, stub_min = 30)
-  ci_pattern_text <- ci_pattern_text_inline
+  # In the two sets of the PDF, a column holds an interval beside a short figure
+  # and not beside a long one, so all of them stand below their figures.
+  ci_pattern_text <- if (is.null(abx_layout)) ci_pattern_text_inline else
+    ci_pattern_text_wrap
   # The days-of-therapy reference table carries, beside the use rate, the share of the
   # patients given any antibiotic who received each substance, rendered as a
   # second column set under its own measure spanner, using the same column
@@ -99,7 +126,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # marks on the figures these texts stand beside and follows the locale
   # behind any explicit sep_mark, so the resource's group mark would not be
   # the mark the reader sees between the limits.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
@@ -126,7 +153,8 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
     # limit as the minimum of the share, 0, or open.
     tbl$pooled_share_ci_text <- interval_display(
       tbl_data$ci_lower_share, tbl_data$ci_upper_share, FALSE, FALSE,
-      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+      minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = "_share"))
     if ("q1_ci_lower_share" %in% names(tbl_data)) {
       for (q in 1:3) {
         tbl[[paste0("q", q, "_share_ci_text")]] <- interval_display(
@@ -147,6 +175,7 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       "n_any_antibiotic", "quartile_departments",
       "quartile_departments_share"))) |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
@@ -169,23 +198,29 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       min_sep_threshold = 2) |>
     gt::fmt_markdown(columns = "aware")
 
-  # The AWaRe column holds only a narrow badge/letter, so 3% suits the PDF; the
-  # "AWaRe" header needs more room in HTML or it clips, so widen it there — taken
-  # from the stub, keeping the row total unchanged. PDF layout is untouched.
+  # The AWaRe column holds only a narrow badge or letter, taken from the stub, so
+  # that the row's total stays unchanged; its head needs more room in HTML or it
+  # clips. The two sets of the PDF have widths of their own.
   aware_w <- if (knitr::is_html_output()) 5 else 3
-  w_n <- (cw$n %||% 0) * half
-  w_pooled <- (cw$pooled %||% 0) * half
-  w_q <- (cw$q %||% 0) * half
+  layout <- if (is.null(abx_layout)) {
+    set <- list(count = cw$n * half, pooled = cw$pooled * half,
+                quartile = cw$q * half)
+    list(font_size = cw$font_size, stub = cw$stub - aware_w, aware = aware_w,
+         rate = set, share = set)
+  } else {
+    abx_layout
+  }
   gt_tbl <- gt_tbl |>
+    gt::tab_options(table.font.size = layout$font_size) |>
     gt::cols_label(aware = sR$aware) |>
     cols_width(
-      stub() ~ pct(cw$stub - aware_w),
-      "aware" ~ pct(aware_w),
-      sR$table_headers$count ~ pct(w_n),
-      sR$table_headers$pooled ~ pct(w_pooled),
-      sR$table_headers$q1 ~ pct(w_q),
-      sR$table_headers$q2 ~ pct(w_q),
-      sR$table_headers$q3 ~ pct(w_q))
+      stub() ~ pct(layout$stub),
+      "aware" ~ pct(layout$aware),
+      sR$table_headers$count ~ pct(layout$rate$count),
+      sR$table_headers$pooled ~ pct(layout$rate$pooled),
+      sR$table_headers$q1 ~ pct(layout$rate$quartile),
+      sR$table_headers$q2 ~ pct(layout$rate$quartile),
+      sR$table_headers$q3 ~ pct(layout$rate$quartile))
   if (new_shape) {
     # The share set's leaf headers are the report's common column words,
     # identical to the rate set's; the measure spanner above each set reads a
@@ -198,11 +233,11 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
         share_q2 = sR$table_headers$q2,
         share_q3 = sR$table_headers$q3) |>
       cols_width(
-        "share_count" ~ pct(w_n),
-        "share_pooled" ~ pct(w_pooled),
-        tidyselect::any_of("share_q1") ~ pct(w_q),
-        tidyselect::any_of("share_q2") ~ pct(w_q),
-        tidyselect::any_of("share_q3") ~ pct(w_q))
+        "share_count" ~ pct(layout$share$count),
+        "share_pooled" ~ pct(layout$share$pooled),
+        tidyselect::any_of("share_q1") ~ pct(layout$share$quartile),
+        tidyselect::any_of("share_q2") ~ pct(layout$share$quartile),
+        tidyselect::any_of("share_q3") ~ pct(layout$share$quartile))
   }
 
   # Bold ATC5 rows, indent substance rows
@@ -435,15 +470,6 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = no_interval_rows),
-          placement = "right")
-    }
     if (any(df_low_rows)) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
@@ -464,15 +490,85 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
             rows = sparse_rows & !no_interval_rows),
           placement = "right")
     }
-    if (any(no_interval_rows)) {
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note_short,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = no_interval_rows),
-          placement = "right")
+  }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$pooled, no_interval_rows,
+      few_departments = stored_flag(tbl_data, "few_departments"),
+      include_ci = include_pooled_ci)
+
+  # The share's own flags choose the share's own notes, on the share's own
+  # columns: the sparse-data note stands on the share's count and names what
+  # the share counts among, the patients given any antibiotic as
+  # `sparse_units` words it; the no-interval and degrees-of-freedom notes
+  # stand on the share's figure. A table stored without the share's flags has
+  # the raw denominator count choose the sparse note, as the rate's notes
+  # above do: the note speaks of the denominator, never of the receiving
+  # count, and the engine flags this share too, on its
+  # design-effect-adjusted effective count
+  # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
+  # reports/common/interval-flags.R).
+  if (new_shape) {
+    with_share <- !is.na(tbl_data$pooled_share)
+    share_sparse_rows <- if ("sparse_data_share" %in% names(tbl_data)) {
+      stored_flag(tbl_data, "sparse_data_share") & with_share
+    } else {
+      with_share & tbl_data$n_any_antibiotic < sparse_threshold
     }
+    share_no_interval_rows <-
+      if ("no_interval_share" %in% names(tbl_data)) {
+        stored_flag(tbl_data, "no_interval_share") & with_share
+      } else {
+        rep(FALSE, nrow(tbl_data))
+      }
+    share_df_low_rows <-
+      if ("df_low_share" %in% names(tbl_data)) {
+        stored_flag(tbl_data, "df_low_share") & with_share &
+          !share_no_interval_rows
+      } else {
+        rep(FALSE, nrow(tbl_data))
+      }
+    if (include_pooled_ci) {
+      if (any(share_sparse_rows & !share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = interpolate_translation(
+              sR$sparse_data_share_footnote,
+              units = sR$`tbl-antibiotic-utilization`$sparse_units,
+              threshold = sparse_threshold),
+            locations = cells_body(
+              columns = "share_count",
+              rows = share_sparse_rows & !share_no_interval_rows),
+            placement = "right")
+      }
+      if (any(share_df_low_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = sR$df_low_footnote,
+            locations = cells_body(
+              columns = "share_pooled",
+              rows = share_df_low_rows),
+            placement = "right")
+      }
+    } else {
+      if (any(share_sparse_rows & !share_no_interval_rows)) {
+        gt_tbl <- gt_tbl |>
+          gt::tab_footnote(
+            footnote = interpolate_translation(
+              sR$sparse_data_share_footnote_no_ci,
+              units = sR$`tbl-antibiotic-utilization`$sparse_units,
+              threshold = sparse_threshold),
+            locations = cells_body(
+              columns = "share_count",
+              rows = share_sparse_rows & !share_no_interval_rows),
+            placement = "right")
+      }
+    }
+    gt_tbl <- gt_tbl |>
+      no_interval_notes(
+        sR, "share_pooled", share_no_interval_rows,
+        few_departments = stored_flag(tbl_data, "few_departments_share"),
+        include_ci = include_pooled_ci)
   }
 
   # The zero note explains why this Q1 interval can only start at zero; its
@@ -495,6 +591,14 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
   # The engine's workings — effective values, degrees of freedom, and flags —
   # stand beside the figures it stores and are never printed.
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("", "_share")) |>
+    withheld_notes(
+      reference_data, "antibiotic_utilization_table", abx_row_keys,
+      c(withheld_rate_columns(sR),
+        withheld_rate_columns(
+          sR, count = "n_receiving", suffix = "_share",
+          columns = c("share_count", "share_pooled",
+                      paste0("share_q", 1:3)))),
+      sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
     open_limit_note(sR)
 
   # The reference's contributors beneath the table, as the dataset carries
@@ -512,13 +616,15 @@ if (nrow(tbl_data) > 0 && sum(tbl_data$n, na.rm = TRUE) > 0) {
       list(measure = sR$contributors$measureReceiving, rule = "count",
            units = sR$contributors$unitsPatientsGivenAntibiotic,
            labels = tbl$display_name,
-           counts = tbl_data$share_quartile_departments)))
+           counts = tbl_data$quartile_departments_share)))
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
 
   gt_tbl
 } else {
-  no_data_table(sR$`tbl-antibiotic-utilization`$no_data)
+  no_data_table(
+    if (abx_withheld) sR$withheld_table_note else
+      sR$`tbl-antibiotic-utilization`$no_data)
 }
 ```

@@ -79,6 +79,11 @@ install_render_setup <- function(report, ci) {
   # recomputing the assignment through `setup_definition()`.
   nosocomial_severe_withheld <<- withheld_is_withheld(
     list(), "incidence_density_rate_table", part = "n", keys = c(inf = "si"))
+  # So do the opening on infectious agents and the methods text on the
+  # resistance rates, which name a withheld count and a withheld table.
+  infectious_agent_counts_withheld <<- FALSE
+  abr_table_withheld <<- FALSE
+  refer_to_ast_table <<- FALSE
   infectious_agent_rows <<- "groups"
   # The Partner Report's _setup.qmd always defines the reference dataset the
   # tables read their comparison columns from, NULL where no reference file
@@ -93,6 +98,8 @@ install_render_setup <- function(report, ci) {
     setup_definition(report, name, src = setup_src, optional = optional)
   }
   setup_def("compute_col_widths")
+  # The Partner Report alone prints a department's second share.
+  setup_def("share_col_widths", optional = TRUE)
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")
@@ -248,6 +255,11 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
     setup_definition(report, "not_comparable_tables")
+    # The surgery chunk reads whether its table prints from `_setup.qmd`
+    # (the section's prose reads the derived `surgery_prose_names_table`
+    # there); the harness pulls that same reading so a surgery case built
+    # through it sees the state the render would.
+    setup_definition(report, "surgery_table_state")
   }
   stem <- if (is.null(table)) label else table
   build_labelled_chunk(
@@ -328,6 +340,17 @@ render_case <- function(report, ci, data_name, data_value, label,
   # environment; `data_name` is the name that assignment reads, which every
   # render case gives it.
   setup_definition(report, "sparse_threshold")
+  # The Reference Report's surgery chunk reads whether its table prints from
+  # `_setup.qmd` (the section's prose reads the derived
+  # `surgery_prose_names_table` there); the harness pulls that same reading so
+  # a surgery case built through it sees the state the render would. The
+  # Partner Report's reading sits beside the `not_comparable_tables`
+  # derivation in `build_table_chunk`, which evaluates it for every Partner
+  # chunk.
+  if (identical(report, "Reference-Report") &&
+      exists("reference_data", envir = globalenv(), inherits = FALSE)) {
+    setup_definition(report, "surgery_table_printed")
+  }
   build_table_chunk(report, label, table = table, preceding = preceding)
 }
 
@@ -354,14 +377,14 @@ spanner_members <- function(gt_tbl) {
 }
 
 # The workings the interval engine stores beside the figures — effective
-# values, degrees of freedom, flags, open-side marks, zero-note marks,
+# values, degrees of freedom, design effects, flags, open-side marks, zero-note marks,
 # department counts, and the utilization table's unconsumed share columns —
 # and the interval text columns the merges consume are never printed, under
 # whatever prefix or suffix the table's naming gives them.
 engine_workings_shown <- function(gt_tbl) {
   shown <- shown_labels(gt_tbl)
   shown[grepl(
-    "effective_value|ci_df|no_interval|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
+    "effective_value|ci_df|design_effect|no_interval|few_departments|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
     shown)]
 }
 

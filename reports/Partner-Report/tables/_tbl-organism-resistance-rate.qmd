@@ -76,8 +76,9 @@ if (!is.null(tbl_data) &&
     !not_comparable_here(ia_slot, not_comparable_tables)
 
   # Rows the reference dataset withholds as whole rows, told by the withheld
-  # index alone; the key columns are the ones the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # index, which the joined table completes for the rows the reference took
+  # out of its own; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R, at the pinned commit).
   # Rows from before the classification engine carry no node id, so the
   # reading names only the key columns the printed table actually has; a
   # mark naming a column the table lacks cannot single out a printed row.
@@ -92,7 +93,7 @@ if (!is.null(tbl_data) &&
         if ("node_id" %in% names(tbl_data))
           list(node_id = as.character(tbl_data$node_id)),
         list(group = as.character(tbl_data$group))),
-      dataset_name = "ref")
+      dataset_name = "ref", joined = tbl_data)
   } else {
     rep(FALSE, nrow(tbl_data))
   }
@@ -128,12 +129,12 @@ if (!is.null(tbl_data) &&
   # share tested intervals never open a side, the reference's quartiles print
   # an open lower limit as the minimum of this measure, 0, and an open upper
   # as open.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_own_ci_text(sR, fmt_ci, "tested_own_ci_text",
       lower = "tested_ci_lower_own", upper = "tested_ci_upper_own") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+    partner_ref_ci_texts(sR, fmt_ci, share = TRUE)
 
   # Row styling: the engine styles by `rank` and the row identity; the older
   # table styled by `taxon`.
@@ -629,10 +630,11 @@ if (!is.null(tbl_data) &&
   ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
                                   units = sR$contributors$unitsTestedInfectionsWithAgent,
                                   scope = "row",
-                                  row_labels = as.character(tbl$`_data`$group))
-  if (length(ia_contrib))
+                                  row_labels = as.character(tbl$`_data`$group),
+                                  row_groups = ia_category_labels(tbl_data$abr, sR))
+  if (has_reference && length(ia_contrib))
     tbl <- tbl |>
-      gt::tab_source_note(source_note = ia_contrib)
+      gt::tab_source_note(source_note = gt::md(ia_contrib))
 
   # The engine's workings stand beside the figures and are never printed, the
   # tested share's under their own prefix.

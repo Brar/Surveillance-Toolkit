@@ -127,8 +127,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
     tbl_data <- tbl_data |> dplyr::select(-tidyselect::all_of(cols_to_drop))
 
   # The joined rows are factors with both measures as columns; the engine
-  # withholds a row per factor and measure (`.withheld_key_columns`,
-  # R/calc-api.R:3177-3194, at the pinned commit), so a mark keyed by
+  # withholds a row per factor and measure (`.withheld_key_columns` in
+  # neoipcr's R/calc-api.R), so a mark keyed by
   # factor and measure blanks one measure of the printed row, which the
   # per-measure reading below notes on that measure's own cells. Only a
   # mark over the factor alone, or over the whole table, empties both
@@ -201,7 +201,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
   # own measure, 0 for the exposed share and 1 for the mean days, and an
   # open upper as open, read from the flags the engine stored under the long
   # dataset names, which the rename above left untouched.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   if ("ci_lower_rate_exp" %in% names(tbl_data))
     tbl_data$rate_exp_ci_text <- interval_display(
       tbl_data$ci_lower_rate_exp, tbl_data$ci_upper_rate_exp,
@@ -211,7 +211,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
     tbl_data$pooled_exp_ci_text <- interval_display(
       tbl_data$ci_lower_pooled_exp, tbl_data$ci_upper_pooled_exp,
       FALSE, FALSE, minimum = 0,
-      open_text = sR$interval_open, fmt = fmt_ci)
+      open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = "_ref_patients_exposed"))
   if ("q1_ci_lower_exp" %in% names(tbl_data)) {
     for (q in 1:3) {
       tbl_data[[paste0("q", q, "_exp_ci_text")]] <- interval_display(
@@ -257,6 +258,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
     gt(rowname_col = "factor") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = if (has_reference) 8 else 10,
@@ -388,7 +390,18 @@ if (all(pe_own_columns %in% names(pe_data))) {
       locations = cells_column_spanners(spanners = "span_exposed"),
       placement = "right")
 
-  if (has_reference) {
+  if (has_reference && include_quartile_ci &&
+      any_quartile_interval(tbl_data, c("_exp", "_days"))) {
+    # Each column of a share holds "(100.0–100.0)" on a line of its own, and
+    # each of the mean's quartiles "(10.0–20.0)".
+    tbl <- tbl |>
+      cols_width(
+        stub() ~ pct(14.4),
+        count_exp ~ pct(5), rate_exp ~ pct(8.6), pooled_exp ~ pct(8.5),
+        q1_exp ~ pct(8.5), q2_exp ~ pct(8.5), q3_exp ~ pct(8.5),
+        count_days ~ pct(5.5), rate_days ~ pct(6.4), pooled_days ~ pct(6),
+        q1_days ~ pct(6.7), q2_days ~ pct(6.7), q3_days ~ pct(6.7))
+  } else if (has_reference) {
     tbl <- tbl |>
       cols_width(
         stub() ~ pct(16),
@@ -486,15 +499,12 @@ if (all(pe_own_columns %in% names(pe_data))) {
             columns = pooled_exp, rows = ref_sparse),
           placement = "right")
     }
-    if (any(ref_no_interval)) {
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = if (include_pooled_ci) sR$no_interval_note
-                     else sR$no_interval_note_short,
-          locations = cells_body(
-            columns = pooled_exp, rows = ref_no_interval),
-          placement = "right")
-    }
+    tbl <- tbl |>
+      no_interval_notes(
+        sR, "pooled_exp", ref_no_interval,
+        few_departments =
+          stored_flag(tbl_data, "few_departments_ref_patients_exposed"),
+        include_ci = include_pooled_ci)
     if (include_pooled_ci && any(ref_df_low)) {
       tbl <- tbl |>
         gt::tab_footnote(
@@ -537,8 +547,15 @@ if (all(pe_own_columns %in% names(pe_data))) {
   }
   if (has_reference && "sparse_data_ref_mean_days" %in% names(tbl_data)) {
     ref_mean_fig <- !is.na(tbl_data$pooled_days)
+    ref_mean_few_departments <-
+      stored_flag(tbl_data, "few_departments_ref_mean_days") & ref_mean_fig
+    tbl <- tbl |>
+      no_interval_notes(
+        sR, "pooled_days", ref_mean_few_departments,
+        few_departments = ref_mean_few_departments, include_ci = FALSE)
     ref_mean_sparse <-
-      stored_flag(tbl_data, "sparse_data_ref_mean_days") & ref_mean_fig
+      stored_flag(tbl_data, "sparse_data_ref_mean_days") & ref_mean_fig &
+      !ref_mean_few_departments
     ref_mean_with_ci <- ref_mean_sparse & include_pooled_ci &
       !stored_flag(tbl_data, "no_interval_ref_mean_days")
     if (any(ref_mean_with_ci)) {
@@ -584,7 +601,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
               sR$q1_zero_note,
               zeros = format(tbl_data[[zero_col]][i]),
               departments = format(tbl_data[[entering_col]][i])),
-            locations = cells_body(columns = spec[["cell"]], rows = i),
+            locations = cells_body(columns = spec[["cell"]], rows = !!i),
             placement = "right")
       }
     }
@@ -619,7 +636,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
             labels = pe_row_labels[pe_rows == "mean_days"],
             counts = pe_data$quartile_departments_ref[
               pe_rows == "mean_days"])))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

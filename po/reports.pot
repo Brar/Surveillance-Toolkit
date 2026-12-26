@@ -5,13 +5,187 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 01:14+0100\n"
+"POT-Creation-Date: 2026-12-26 09:51+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#. type: Hash Value: appendix-attribution-bibtex
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "BibTeX citation:"
+msgstr ""
+
+#. type: Hash Value: appendix-attribution-cite-as
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "For attribution, please cite this work as:"
+msgstr ""
+
+#. type: Hash Value: appendix-view-license
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "View License"
+msgstr ""
+
+#. type: Hash Value: callout-caution-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Caution"
+msgstr ""
+
+#. type: Hash Value: callout-important-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Important"
+msgstr ""
+
+#. type: Hash Value: callout-note-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Note"
+msgstr ""
+
+#. type: Hash Value: callout-tip-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Tip"
+msgstr ""
+
+#. type: Hash Value: callout-warning-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Warning"
+msgstr ""
+
+#. type: Hash Value: crossref-apx-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Appendix"
+msgstr ""
+
+#. type: Hash Value: crossref-eq-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Equation"
+msgstr ""
+
+#. type: Hash Value: crossref-fig-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Figure"
+msgstr ""
+
+#. type: Hash Value: crossref-sec-prefix
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Section"
+msgstr ""
+
+#. type: Hash Value: crossref-tbl-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Table"
+msgstr ""
+
+#. type: Hash Value: link-external-newwindow-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "(opens in a new tab)"
+msgstr ""
+
+#. type: Hash Value: related-formats-title
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Other Formats"
+msgstr ""
+
+#. type: Hash Value: scrollable-code-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Scrollable code"
+msgstr ""
+
+#. type: Hash Value: scrollable-output-label
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Scrollable output"
+msgstr ""
+
+#. type: Hash Value: section-title-appendices
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Appendices"
+msgstr ""
+
+#. type: Hash Value: section-title-footnotes
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Footnotes"
+msgstr ""
+
+#. type: Hash Value: section-title-references
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "References"
+msgstr ""
+
+#. type: Hash Value: skip-to-content
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Skip to main content"
+msgstr ""
+
+#. type: Hash Value: title-block-affiliation-plural
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Affiliations"
+msgstr ""
+
+#. type: Hash Value: title-block-affiliation-single
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Affiliation"
+msgstr ""
+
+#. type: Hash Value: title-block-author-plural
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Authors"
+msgstr ""
+
+#. type: Hash Value: title-block-author-single
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Author"
+msgstr ""
+
+#. type: Hash Value: title-block-keywords
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Keywords"
+msgstr ""
+
+#. type: Hash Value: title-block-modified
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Modified"
+msgstr ""
+
+#. type: Hash Value: title-block-published
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Published"
+msgstr ""
+
+#. type: Hash Value: toc-title-document
+#: reports/common/_language.yml:1
+#, no-wrap
+msgid "Table of contents"
+msgstr ""
 
 #. type: Hash Value: 3gcr_label
 #: reports/common.yaml:1
@@ -139,54 +313,6 @@ msgstr ""
 msgid "for each row, the departments with {inclusion_rule}: {counts}"
 msgstr ""
 
-#. type: Hash Value: contributors clauseRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowDepartments_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} departments, those with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRowQuartiles_quartile_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {quartile_departments} department with {inclusion_rule}"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patients"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_departments_one_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} department, {patients} patient"
-msgstr ""
-
-#. type: Hash Value: contributors clauseRow_patients_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{row}, {departments} departments, {patients} patient"
-msgstr ""
-
 #. type: Hash Value: contributors clauseShared
 #: reports/common.yaml:1
 #, no-wrap
@@ -257,24 +383,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "the operations per patient operated on"
-msgstr ""
-
-#. type: Hash Value: contributors perRow
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowMeasures
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles: {clauses}."
-msgstr ""
-
-#. type: Hash Value: contributors perRowQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Pooled, per row: {rows}. Quartiles, per row: {quartile_rows}."
 msgstr ""
 
 #. type: Hash Value: contributors pooledOnly
@@ -553,7 +661,7 @@ msgstr ""
 msgid "confirmed infections"
 msgstr ""
 
-#. type: Hash Value: contributors unitsDaysOfTherapy
+#. type: Hash Value: tbl-risk-density-rates access_share_sparse_units
 #: reports/common.yaml:1
 #, no-wrap
 msgid "days of therapy"
@@ -661,12 +769,6 @@ msgstr ""
 msgid "United Kingdom"
 msgstr ""
 
-#. type: Hash Value: date_format
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{day} {month} {year}"
-msgstr ""
-
 #. type: Hash Value: day
 #: reports/common.yaml:1
 #, no-wrap
@@ -685,10 +787,70 @@ msgstr ""
 msgid " "
 msgstr ""
 
+#. type: Hash Value: few_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure, so it is given without a confidence interval."
+msgstr ""
+
+#. type: Hash Value: few_departments_note_short
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Fewer than 5 departments contribute to this figure."
+msgstr ""
+
 #. type: Hash Value: few_patients_footnote
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-department_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of this department."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patients of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data count-reference_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The figure shows {count} patient of the reference data."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of this department spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data curve-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The density curve of the reference data spans {from} to {to}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-department
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data values-reference
+#: reports/common.yaml:1
+#, no-wrap
+msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
@@ -889,12 +1051,6 @@ msgstr ""
 msgid "g"
 msgstr ""
 
-#. type: Hash Value: header department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Department"
-msgstr ""
-
 #. type: Hash Value: headerList admissionsExceedRecordsNote
 #: reports/common.yaml:1
 #, no-wrap
@@ -953,12 +1109,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Country"
-msgstr ""
-
-#. type: Hash Value: headerList created
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Created"
 msgstr ""
 
 #. type: Hash Value: headerList dataUpTo
@@ -1037,24 +1187,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Number of patient records"
-msgstr ""
-
-#. type: Hash Value: headerList patientDaysPerDepartmentQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Patient-days per department"
-msgstr ""
-
-#. type: Hash Value: headerList patientRecordsPerDepartmentQuartiles
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Patient records per department"
-msgstr ""
-
-#. type: Hash Value: headerList quartilesValue
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Q₁ {q1}, Q₂ {q2}, Q₃ {q3}"
 msgstr ""
 
 #. type: Hash Value: headerList reportingPeriod
@@ -1378,10 +1510,16 @@ msgstr ""
 #. type: Hash Value: methods pooled_rate
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The pooled rate is the arithmetic mean across all individual records in the reference population. Because it is calculated at the patient level rather than as an average of department-level rates, the pooled rate can fall outside the interquartile range, which is derived from department-level rates."
+msgid "The pooled rate divides the events of all departments by their combined denominator, such as all their patient-days, so that a department counts in proportion to its size."
 msgstr ""
 
 #. type: Hash Value: methods quartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and 75th percentile (Q₃) of department-level rates. A department enters the quartiles of a row if the denominator of its rate holds at least 50 days, or at least 5 patients, infections, procedures, or infectious agents. Quartiles are displayed only where at least 15 departments enter and where, at the pooled rate, a typical one of them would be expected to record at least one event. Otherwise they are left out, since few departments or few events say little about how the departments differ."
+msgstr ""
+
+#. type: Hash Value: methods quartiles_stored
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and 75th percentile (Q₃) of department-level rates. Quartiles are displayed only when at least five departments contribute to the denominator and the metric is frequent enough that a typical department would be expected to observe at least one event based on the pooled rate. When these conditions are not met, quartiles are suppressed to avoid presenting unreliable distributional estimates."
@@ -1405,10 +1543,16 @@ msgstr ""
 msgid "Resistance testing completeness is reported separately in the antimicrobial susceptibility testing section."
 msgstr ""
 
+#. type: Hash Value: methods resistant_pathogens_empty_table
+#: reports/common.yaml:1
+#, no-wrap
+msgid "An empty table indicates that no infection with a resistant infectious agent was recorded — it does not indicate that testing was not performed."
+msgstr ""
+
 #. type: Hash Value: methods resistant_pathogens_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "This section reports the infections per 1000 patient-days with at least one infectious agent recorded resistant in the resistance category of the row. An empty table indicates that no infection with a resistant infectious agent was recorded — it does not indicate that testing was not performed."
+msgid "This section reports the infections per 1000 patient-days with at least one infectious agent recorded resistant in the resistance category of the row."
 msgstr ""
 
 #. type: Hash Value: methods risk_density
@@ -1451,78 +1595,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The table gives the share of patients with at least one surgical procedure of the group and the operations per patient operated on, by procedure group."
-msgstr ""
-
-#. type: Hash Value: months april
-#: reports/common.yaml:1
-#, no-wrap
-msgid "April"
-msgstr ""
-
-#. type: Hash Value: months august
-#: reports/common.yaml:1
-#, no-wrap
-msgid "August"
-msgstr ""
-
-#. type: Hash Value: months december
-#: reports/common.yaml:1
-#, no-wrap
-msgid "December"
-msgstr ""
-
-#. type: Hash Value: months february
-#: reports/common.yaml:1
-#, no-wrap
-msgid "February"
-msgstr ""
-
-#. type: Hash Value: months january
-#: reports/common.yaml:1
-#, no-wrap
-msgid "January"
-msgstr ""
-
-#. type: Hash Value: months july
-#: reports/common.yaml:1
-#, no-wrap
-msgid "July"
-msgstr ""
-
-#. type: Hash Value: months june
-#: reports/common.yaml:1
-#, no-wrap
-msgid "June"
-msgstr ""
-
-#. type: Hash Value: months march
-#: reports/common.yaml:1
-#, no-wrap
-msgid "March"
-msgstr ""
-
-#. type: Hash Value: months may
-#: reports/common.yaml:1
-#, no-wrap
-msgid "May"
-msgstr ""
-
-#. type: Hash Value: months november
-#: reports/common.yaml:1
-#, no-wrap
-msgid "November"
-msgstr ""
-
-#. type: Hash Value: months october
-#: reports/common.yaml:1
-#, no-wrap
-msgid "October"
-msgstr ""
-
-#. type: Hash Value: months september
-#: reports/common.yaml:1
-#, no-wrap
-msgid "September"
 msgstr ""
 
 #. type: Hash Value: mrsa_label
@@ -1903,6 +1975,12 @@ msgstr ""
 msgid "The Total row counts infections in which at least one resistant infectious agent of this resistance category was detected. Because a single infection may involve resistant infectious agents from more than one infectious-agent group, the infectious-agent-level subtotals may sum to more than the Total."
 msgstr ""
 
+#. type: Hash Value: tbl-abr-infection-rate untested_departments_note
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A row leaves out the departments that found infectious agents of the row to which its resistance category applies, but tested none of them for this resistance."
+msgstr ""
+
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2099,6 +2177,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The Antibiotic Exposure Density Rate calculated across all infants from all departments in the reference data."
+msgstr ""
+
+#. type: Hash Value: tbl-antibiotic-utilization sparse_units
+#: reports/common.yaml:1
+#, no-wrap
+msgid "patients given any antibiotic"
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization substance_days
@@ -2851,6 +2935,12 @@ msgstr ""
 msgid "Ventilatory support"
 msgstr ""
 
+#. type: Hash Value: tbl-risk-density-rates vs
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Any ventilatory support"
+msgstr ""
+
 #. type: Hash Value: tbl-secondary-bsi-rates followed_up_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -3271,12 +3361,6 @@ msgstr ""
 msgid "{column}: Records a rule that is only a warning flagged, since such a record may be correct as entered; the validation kept each in the dataset, unless another rule removed it."
 msgstr ""
 
-#. type: Hash Value: term_label
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{term}:"
-msgstr ""
-
 #. type: Hash Value: total
 #: reports/common.yaml:1
 #, no-wrap
@@ -3323,6 +3407,102 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Upper middle income"
+msgstr ""
+
+#. type: Hash Value: date_format
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{day} {month} {year}"
+msgstr ""
+
+#. type: Hash Value: header department
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Department"
+msgstr ""
+
+#. type: Hash Value: headerList created
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "Created"
+msgstr ""
+
+#. type: Hash Value: months april
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "April"
+msgstr ""
+
+#. type: Hash Value: months august
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "August"
+msgstr ""
+
+#. type: Hash Value: months december
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "December"
+msgstr ""
+
+#. type: Hash Value: months february
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "February"
+msgstr ""
+
+#. type: Hash Value: months january
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "January"
+msgstr ""
+
+#. type: Hash Value: months july
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "July"
+msgstr ""
+
+#. type: Hash Value: months june
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "June"
+msgstr ""
+
+#. type: Hash Value: months march
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "March"
+msgstr ""
+
+#. type: Hash Value: months may
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "May"
+msgstr ""
+
+#. type: Hash Value: months november
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "November"
+msgstr ""
+
+#. type: Hash Value: months october
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "October"
+msgstr ""
+
+#. type: Hash Value: months september
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "September"
+msgstr ""
+
+#. type: Hash Value: term_label
+#: reports/common-basics.yaml:1
+#, no-wrap
+msgid "{term}:"
 msgstr ""
 
 #. type: Hash Value: format pdf author-meta
@@ -3550,19 +3730,31 @@ msgstr ""
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Both third-generation cephalosporin resistance (3GCR) and carbapenem resistance (CARBR) are elevated, indicating broad Gram-negative resistance. This significantly limits treatment options and may warrant enhanced infection control measures and antimicrobial stewardship review."
+msgid "Both third-generation cephalosporin resistance (3GCR) and carbapenem resistance (CARBR) are elevated, indicating broad Gram-negative resistance. This may limit treatment options and may warrant enhanced infection control measures and antimicrobial stewardship review."
+msgstr ""
+
+#. type: Hash Value: outlier abr_gram_negative_3gcr_high_car_no_quartiles
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Elevated third-generation cephalosporin resistance (3GCR) may indicate extended-spectrum beta-lactamase (ESBL) production. The reference gives no quartiles for carbapenem resistance."
+msgstr ""
+
+#. type: Hash Value: outlier abr_gram_negative_3gcr_high_car_unknown
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Elevated third-generation cephalosporin resistance (3GCR) may indicate extended-spectrum beta-lactamase (ESBL) production. Carbapenem resistance could not be compared with the reference."
 msgstr ""
 
 #. type: Hash Value: outlier abr_gram_negative_3gcr_high_only
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated third-generation cephalosporin resistance (3GCR) without corresponding carbapenem resistance elevation may indicate extended-spectrum beta-lactamase (ESBL) production. Carbapenems may remain effective for these organisms."
+msgid "Elevated third-generation cephalosporin resistance (3GCR) without a corresponding elevation of carbapenem resistance may indicate extended-spectrum beta-lactamase (ESBL) production. Which antibiotics remain effective is shown by the susceptibility results of each infection."
 msgstr ""
 
 #. type: Hash Value: outlier abr_gram_negative_cor_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated colistin resistance (COLR) is a critical concern as colistin is often a last-resort agent for multidrug-resistant Gram-negative infections."
+msgid "Elevated colistin resistance (COLR) may limit treatment, as colistin is often a last-resort agent for multidrug-resistant Gram-negative infections."
 msgstr ""
 
 #. type: Hash Value: outlier abr_gram_positive_mrsa_high
@@ -3580,13 +3772,13 @@ msgstr ""
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Shares of infections with an infectious agent recorded are above the reference range across infection types. Higher shares may reflect thorough microbiological workup practices."
+msgid "Shares of infections with an infectious agent recorded are above the reference range across infection types. Higher shares may reflect extensive microbiological workup."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_above_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Positive shares are above the reference range across infection types. Higher positive shares may reflect thorough microbiological workup practices."
+msgid "Positive shares are above the reference range across infection types. Higher positive shares may reflect which infections are tested and how samples are taken."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_all_below
@@ -3604,25 +3796,25 @@ msgstr ""
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Higher shares of infections with an infectious agent recorded may reflect thorough microbiological workup practices for these infection types."
+msgid "Higher shares of infections with an infectious agent recorded may reflect extensive microbiological workup."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_above_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Higher positive shares may reflect thorough microbiological workup practices for these infection types."
+msgid "Higher positive shares may reflect which infections are tested and how samples are taken."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Lower shares of infections with an infectious agent recorded may reflect differences in microbiological sampling practices or laboratory capacity for these infection types."
+msgid "Lower shares of infections with an infectious agent recorded may reflect differences in microbiological sampling practices or laboratory capacity."
 msgstr ""
 
 #. type: Hash Value: outlier agent_detection_per_inf_type_interpretation_some_below_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Lower positive shares may reflect differences in microbiological sampling practices or laboratory capacity for these infection types."
+msgid "Lower positive shares may reflect differences in microbiological sampling practices or laboratory capacity."
 msgstr ""
 
 #. type: Hash Value: outlier agent_enterobacterales_high
@@ -3658,7 +3850,7 @@ msgstr ""
 #. type: Hash Value: outlier antibiotic_rate_ab_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No antibiotic exposure was recorded during the surveillance period despite available patient day data. This is unusual in a neonatal setting and may indicate incomplete data capture, a very small population resulting from narrow filter criteria, or generation of the report very early after starting surveillance."
+msgid "No antibiotic exposure was recorded during the surveillance period. How much this says depends on how completely antibiotics were recorded, on the number of patients, and on how long surveillance has run."
 msgstr ""
 
 #. type: Hash Value: outlier antibiotic_rate_interpretation_all_above
@@ -3694,7 +3886,7 @@ msgstr ""
 #. type: Hash Value: outlier antibiotic_rate_interpretation_review_resistance
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may be considered together with resistance and infectious-agent detection results, as Watch- and Reserve-group use may be expected to increase where resistant or multidrug-resistant infectious agents are common."
+msgid "Elevated Watch- or Reserve-group exposure may be considered together with resistance and infectious-agent detection results, as it may be expected where resistant or multidrug-resistant infectious agents are common."
 msgstr ""
 
 #. type: Hash Value: outlier antibiotic_rate_interpretation_watch_high
@@ -3706,19 +3898,25 @@ msgstr ""
 #. type: Hash Value: outlier antibiotic_rate_interpretation_watch_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low Watch-group exposure may reflect conservative prescribing that favours Access-group agents. This may be consistent with appropriate antibiotic stewardship practices."
+msgid "Low Watch-group exposure may reflect conservative prescribing that favours Access-group agents."
 msgstr ""
 
 #. type: Hash Value: outlier caution_limited_data
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The reference data is based on fewer than 5 contributing departments. Comparisons should be interpreted with caution due to limited sample size."
+msgid "The reference gives no quartiles for these rates, because too few departments have enough infections of these types or because secondary bloodstream infections after them are too rare. A comparison with the pooled rates calls for caution."
 msgstr ""
 
 #. type: Hash Value: outlier composed action_few_device_days
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Where this means few device-days, a low rate may also be due to chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed action_none_recorded
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No such infection was recorded. How much this says depends on how completely infections were recorded and on how many days the rate rests on."
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_high
@@ -3730,7 +3928,7 @@ msgstr ""
 #. type: Hash Value: outlier composed clause_concordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the elevated {paired_label}{paired_ref}, for which the reference gives no quartiles"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_concordant_low
@@ -3742,7 +3940,7 @@ msgstr ""
 #. type: Hash Value: outlier composed clause_concordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ", consistent with the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid ", consistent with the low {paired_label}{paired_ref}, for which the reference gives no quartiles"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_high
@@ -3754,7 +3952,7 @@ msgstr ""
 #. type: Hash Value: outlier composed clause_discordant_high_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite the elevated {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the elevated {paired_label}{paired_ref}, for which the reference gives no quartiles"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_discordant_low
@@ -3766,31 +3964,31 @@ msgstr ""
 #. type: Hash Value: outlier composed clause_discordant_low_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid " despite the low {paired_label}{paired_ref}, noting that reference quartiles for this metric are not yet available"
+msgid " despite the low {paired_label}{paired_ref}, for which the reference gives no quartiles"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is above the reference range{fallback_paired_ref}"
+msgid ". The reference gives no quartiles for the {primary_paired_label}{primary_paired_ref}, while the {fallback_paired_label} is above the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is below the reference range{fallback_paired_ref}"
+msgid ". The reference gives no quartiles for the {primary_paired_label}{primary_paired_ref}, while the {fallback_paired_label} is below the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_fallback_within
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for the {primary_paired_label}{primary_paired_ref} are not yet available, while the {fallback_paired_label} is within the reference range{fallback_paired_ref}"
+msgid ". The reference gives no quartiles for the {primary_paired_label}{primary_paired_ref}, while the {fallback_paired_label} is within the reference range{fallback_paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_no_quartiles
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid ". Reference quartiles for the {paired_label}{paired_ref} are not yet available"
+msgid ". The reference gives no quartiles for the {paired_label}{paired_ref}"
 msgstr ""
 
 #. type: Hash Value: outlier composed clause_reference_refused
@@ -3856,13 +4054,25 @@ msgstr ""
 #. type: Hash Value: outlier dev_ass_ventilatory_support_vs_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No ventilatory support-associated infections were recorded during the surveillance period despite available denominator data."
+msgid "No infections associated with ventilatory support were recorded during the surveillance period. How much this says depends on how completely infections were recorded and on the number of days of ventilatory support."
+msgstr ""
+
+#. type: Hash Value: outlier framing_above_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The following metrics are more than ten times the pooled rate of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier framing_above_q3
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The following metrics are above the 75th percentile of the reference population:"
+msgstr ""
+
+#. type: Hash Value: outlier framing_below_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The following metrics are below a tenth of the pooled rate of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier framing_below_q1
@@ -3898,7 +4108,7 @@ msgstr ""
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High human milk feeding may reflect strong implementation of a protective feeding strategy associated with lower infection and NEC risk."
+msgid "High human milk feeding may reflect an established feeding strategy associated with lower infection and NEC risk."
 msgstr ""
 
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high_pro_low
@@ -3934,7 +4144,7 @@ msgstr ""
 #. type: Hash Value: outlier kangaroo_care_interpretation_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High uptake of kangaroo mother care (KMC), a protective intervention that WHO recommends, is a positive finding and may reflect strong implementation of skin-to-skin care practices."
+msgid "High uptake of kangaroo mother care (KMC), a protective intervention that WHO recommends, may reflect established skin-to-skin care."
 msgstr ""
 
 #. type: Hash Value: outlier kangaroo_care_interpretation_low
@@ -4222,13 +4432,13 @@ msgstr ""
 #. type: Hash Value: outlier resistance_test_interpretation_routine_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High resistance testing rates suggest thorough screening practices, which may improve detection of resistant organisms."
+msgid "High resistance testing rates suggest extensive testing, which may improve detection of resistant infectious agents."
 msgstr ""
 
 #. type: Hash Value: outlier resistance_test_interpretation_routine_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low resistance testing rates may limit the ability to detect resistant organisms. This could affect both clinical management and the accuracy of reported resistance rates."
+msgid "Low resistance testing rates may limit the ability to detect resistant infectious agents. This could affect both clinical management and the accuracy of reported resistance rates."
 msgstr ""
 
 #. type: Hash Value: outlier secondary_bsi_interpretation_multiple_above
@@ -4240,13 +4450,25 @@ msgstr ""
 #. type: Hash Value: outlier severe_infection_si_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No severe infections (primary sepsis/BSI or pneumonia) were recorded during the surveillance period despite available patient day data. This may indicate incomplete data capture, a very small population, or generation of the report very early after starting surveillance."
+msgid "No severe infections (primary sepsis/BSI or pneumonia) were recorded during the surveillance period. How much this says depends on how completely infections were recorded, on the number of patients, and on how long surveillance has run."
+msgstr ""
+
+#. type: Hash Value: outlier share_framing_above_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is more than ten times the pooled share of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_above_q3
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is above the 75th percentile of the reference population:"
+msgstr ""
+
+#. type: Hash Value: outlier share_framing_below_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is below a tenth of the pooled share of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_below_q1
@@ -4261,10 +4483,22 @@ msgstr ""
 msgid "Operations per patient operated on are above the reference range in {groups}. This may reflect complex cases or staged and repeated procedures."
 msgstr ""
 
+#. type: Hash Value: outlier surgery_operations_above_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Operations per patient operated on are more than ten times the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgstr ""
+
 #. type: Hash Value: outlier surgery_operations_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Operations per patient operated on are below the reference range in {groups}. This may reflect fewer staged or repeated procedures."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_operations_below_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Operations per patient operated on are below a tenth of the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect fewer staged or repeated procedures."
 msgstr ""
 
 #. type: Hash Value: outlier surgery_share_above
@@ -4273,10 +4507,22 @@ msgstr ""
 msgid "The share of patients operated on is above the reference range in {groups}. This may reflect a higher-acuity case mix or a surgical referral centre profile."
 msgstr ""
 
+#. type: Hash Value: outlier surgery_share_above_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The share of patients operated on is more than ten times the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgstr ""
+
 #. type: Hash Value: outlier surgery_share_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The share of patients operated on is below the reference range in {groups}. This may reflect patients transferred elsewhere for surgery."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_share_below_pooled
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The share of patients operated on is below a tenth of the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect patients transferred elsewhere for surgery."
 msgstr ""
 
 #. type: Hash Value: outlier vascular_catheter_interpretation_both_above
@@ -4288,7 +4534,7 @@ msgstr ""
 #. type: Hash Value: outlier vascular_catheter_interpretation_both_below
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Both CVC and PVC utilization are below the reference range. This may reflect lower acuity or successful line-reduction strategies."
+msgid "Both CVC and PVC utilization are below the reference range. This may reflect lower acuity or line-reduction strategies."
 msgstr ""
 
 #. type: Hash Value: outlier vascular_catheter_interpretation_cvc_high_pvc_low
@@ -4342,7 +4588,7 @@ msgstr ""
 #. type: Hash Value: outlier ventilatory_support_vs_zero
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "No ventilatory support exposure was recorded during the surveillance period despite available patient day data. This may indicate incomplete data capture, a very small population, or generation of the report very early after starting surveillance."
+msgid "No ventilatory support was recorded during the surveillance period. How much this says depends on how completely ventilatory support was recorded, on the number of patients, and on how long surveillance has run."
 msgstr ""
 
 #. type: Hash Value: own_data_label
@@ -4663,10 +4909,22 @@ msgstr ""
 msgid "{column}: The Surgical Site Infection Rate for your department."
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates intro
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "@tbl-surgical-procedure-rates shows, for your department, the share of patients operated on and the operations per patient operated on, per procedure group."
+msgstr ""
+
 #. type: Hash Value: tbl-surgical-procedure-rates operations_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "{column}: The operations per patient your department operated on in the row's group."
+msgstr ""
+
+#. type: Hash Value: tbl-surgical-procedure-rates section_announcement
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates share_rate_footnote
@@ -4685,7 +4943,7 @@ msgstr ""
 #: reports/Partner-Report/content/_introduction.Rmd:3
 #: reports/Partner-Report/content/_introduction_no_reference.Rmd:3
 #, markdown-text, no-wrap
-msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; each table's formula footnote specifies the exact denominator used.\n"
+msgid "The following summary presents key surveillance metrics for this report. A patient record represents an individual patient; patient admissions count separately each admission episode during the surveillance period. Rates in this report use different denominators depending on the metric; where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -4750,7 +5008,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group.\n"
+msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
 msgstr ""
 
 #. type: Plain text
@@ -4834,7 +5092,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-surgical-procedure.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-surgical-procedure-rates shows, for your department, the share of patients operated on and the operations per patient operated on, per procedure group. Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
+msgid "`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$intro else \"\"` Understanding your surgical case mix is essential for interpreting infection rates and implementing appropriate surgical site infection prevention protocols. Comparison with reference data helps contextualize your department's surgical workload and associated infection risks.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5341,6 +5599,30 @@ msgstr ""
 msgid "The incidence densities of primary sepsis/BSI, pneumonia and necrotizing enterocolitis, as well as the composite endpoint 'severe infection', are displayed in {reference}."
 msgstr ""
 
+#. type: Hash Value: infectious_agent_counts_withheld
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the counts of infectious agents, so that no department's figures can be worked out from them."
+msgstr ""
+
+#. type: Hash Value: infectious_opening_overall
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "In total, {counts}"
+msgstr ""
+
+#. type: Hash Value: introduction_contents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
+#. type: Hash Value: introduction_contents_no_agents
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "It contains information relating to nosocomial infections and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance."
+msgstr ""
+
 #. type: Hash Value: nosocomial_opening_overall
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5401,6 +5683,60 @@ msgstr ""
 msgid "the sum of patient days"
 msgstr ""
 
+#. type: Hash Value: rates_denominators_detection
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infectious agent detection rates are expressed per infections."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_detection_engine
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The infectious-agent figures give, for each infection type, the positive share: the share of the tested infections whose test recorded at least one infectious agent."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Device-associated incidence density rates are expressed per device-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_incidence_and_devices
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Incidence density rates are expressed per patient-days, device-associated ones per device-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per infections in which an infectious agent was detected."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_resistance_engine
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Infection rates with resistant infectious agents are expressed per 1000 patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_risk
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Risk and protective factor rates are expressed per patient-days."
+msgstr ""
+
+#. type: Hash Value: rates_denominators_surgery
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Surgical procedure rates are expressed per patient."
+msgstr ""
+
 #. type: Hash Value: tbl-antibiotic-utilization n_footnote
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5419,6 +5755,18 @@ msgstr ""
 msgid "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 msgstr ""
 
+#. type: Hash Value: tbl-surgical-procedure-rates opening_cross_reference
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid " (@tbl-surgical-procedure-rates)"
+msgstr ""
+
+#. type: Hash Value: withheld_birth_weight_figure_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the distribution of birth weights, so that no department's figures can be worked out from it."
+msgstr ""
+
 #. type: Hash Value: withheld_cell_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5431,22 +5779,40 @@ msgstr ""
 msgid "This report withholds this column."
 msgstr ""
 
+#. type: Hash Value: withheld_gestational_age_figure_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds the distribution of gestational ages, so that no department's figures can be worked out from it."
+msgstr ""
+
 #. type: Hash Value: withheld_row_note
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "This report withholds this row."
 msgstr ""
 
-#. type: Plain text
-#: reports/Reference-Report/content/_introduction.Rmd:2
-#, markdown-text, no-wrap
-msgid "This document is a reference report on the NeoIPC Surveillance. It contains information relating to nosocomial infections, their causative infectious agents, and the associated risk and protective factors in high-risk neonates which was collected by partners from multiple neonatology departments participating in the NeoIPC Surveillance. If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
+#. type: Hash Value: withheld_table_note
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report withholds this table, so that no department's figures can be worked out from it."
 msgstr ""
 
 #. type: Plain text
-#: reports/Reference-Report/content/_introduction.Rmd:3
+#: reports/Reference-Report/content/_introduction.Rmd:2
+#, markdown-text, no-wrap
+msgid "This document is a reference report on the NeoIPC Surveillance. `r introduction_contents` If you are interested in the surveillance definitions, data collection methods and sheets, please refer to the [surveillance resources on the NeoIPC website](https://neoipc.org/surveillance/resources/).\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Reference-Report/content/_introduction.Rmd:4
 #, markdown-text, no-wrap
 msgid "The following numbers provide an overview of the current dataset. A patient record represents a patient of one department, so an infant treated in two participating departments counts twice; patient admissions count separately each admission episode during the surveillance period, so a patient who was readmitted will have more than one admission. Patient-days are the cumulative days of surveillance across all patients.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Reference-Report/content/_introduction.Rmd:5
+#, markdown-text, no-wrap
+msgid "Rates in this report use different denominators depending on the metric. `r rates_denominators` Where a formula stands beneath a table, it gives the exact denominator.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5486,7 +5852,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_infectious_agents.Rmd:5
 #, markdown-text, no-wrap
-msgid "In total, `r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
+msgid "`r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""
 
 #. type: Plain text
@@ -5498,7 +5864,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on (@tbl-surgical-procedure-rates).\n"
+msgid "In the period, `r dR$numberOfSurgicalDepartments` of the `r dR$numberOfDepartments` departments in this dataset (`r dR$proportionOfSurgicalDepartments`) recorded surgical procedures, and `r dR$numberOfSurgicalPatients` of `r dR$numberOfPatients` patients (`r dR$proportionOfOperatedPatients`) were operated on at least once, with `r dR$numberOfSurgicalProceduresPerPatient` operations per patient operated on`r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$opening_cross_reference else \"\"`.\n"
 msgstr ""
 
 #. type: Hash Value: author-meta
@@ -6624,6 +6990,18 @@ msgstr ""
 msgid "A patient record holds no birth weight although its gestational age is recorded."
 msgstr ""
 
+#. type: Hash Value: problems 74 description
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The completed surveillance end form does not state the number of {count_label}."
+msgstr ""
+
+#. type: Hash Value: problems 74 summary
+#: reports/Validation-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "A completed surveillance end form leaves a day count blank."
+msgstr ""
+
 #. type: Hash Value: problems 8 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
@@ -6651,7 +7029,7 @@ msgstr ""
 #. type: Hash Value: problems_warning_note
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "A problem labelled as a warning points to data that may be correct as recorded, so the validation removes nothing because of it. The other problems remove records: the messages of rules 19, 29, 30, 33, 34, 37, 38, and 49 remove only the infection they report, with its forms, its recorded infectious agents, and its secondary bloodstream infection entries, while the patient record stays; the other messages remove the patient record itself. An enrolment that is still open stays out of the analyses until its surveillance has ended, warning or not. Please check each warning all the same."
+msgid "A problem labelled as a warning points to data that may be correct as recorded, or to a missing value that only some of the analyses need, so the validation removes nothing because of it. The other problems remove records: the messages of rules 19, 29, 30, 33, 34, 37, 38, and 49 remove only the infection they report, with its forms, its recorded infectious agents, and its secondary bloodstream infection entries, while the patient record stays; the other messages remove the patient record itself. An enrolment that is still open stays out of the analyses until its surveillance has ended, warning or not. Please check each warning all the same."
 msgstr ""
 
 #. type: Hash Value: rules_applied_all
@@ -8222,6 +8600,44 @@ msgid ""
 "If you reopened a form, complete it again after the correction (see @sec-solution-8).\n"
 "If a form does not describe a surgical procedure at all, delete it (see @sec-solution-12).\n"
 "Where you cannot find the correct code, please contact us and we will be happy to help.\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:1
+#, markdown-text, no-wrap
+msgid "A Day Count Is Missing From the Surveillance End Form {#sec-problem-details-42}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:6
+#, markdown-text, no-wrap
+msgid ""
+"The surveillance end form records the number of days with a central or a peripheral venous catheter, with invasive or non-invasive ventilation, with antibiotics, with human milk, with kangaroo care, and with probiotics.\n"
+"The form asks for all eight counts when it is completed, so a count can be missing only from a form that another tool wrote or that was completed before the form asked for it.\n"
+"This message appears in the validation report when a completed form leaves a count blank; there is one message per count.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:9
+#, markdown-text, no-wrap
+msgid ""
+"A blank does not mean zero: it does not say whether there were no such days or whether they were not recorded.\n"
+"The rate the count enters, such as the CVC days per 100 patient days, is therefore incomplete or cannot be reported.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:13
+#, markdown-text, no-wrap
+msgid ""
+"Please look up the number, for instance in the patient progress chart or the medical record.\n"
+"Then open the surveillance end form (see @sec-solution-15), reopen it for editing (see @sec-solution-9), enter the number, or 0 if there were no such days, and complete the form again (see @sec-solution-8), and the enrolment as well if you had to reopen it (see @sec-solution-4).\n"
+"If the number can no longer be established, leave the form as it is: once reopened, it cannot be completed without the count.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:14
+#, markdown-text, no-wrap
+msgid "The finding is a warning: the patient and the other counts stay in the analyses.\n"
 msgstr ""
 
 #. type: Title ###

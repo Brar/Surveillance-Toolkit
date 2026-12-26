@@ -139,6 +139,12 @@ test_that("the withheld reference figure chunk prints the department's own witho
       withheld_benchmark_figures_at(ds)
     }
     benchmark_data <<- bw_figure_benchmark(TRUE)
+    # The engine leaves no point of the withheld curve and bars, so nothing
+    # of the reference can set the axis or a bar's width.
+    for (piece in c("density", "frequency"))
+      expect_false(any(
+        benchmark_data$birth_weight_figure[[piece]]$dataset == "ref"),
+        info = piece)
     setup_definition("Partner-Report", "birth_weight_figure_ref_withheld")
     setup_definition("Partner-Report", "birth_weight_figure_ref_state")
     expect_s3_class(run_fig_bw(), "patchwork")
@@ -153,7 +159,8 @@ test_that("the withheld reference figure chunk prints the department's own witho
     # computed and their numeric type are the engine's own detail, which
     # the report never reads — since neoipcr commit 0349e55 a reference's
     # ends come from its bin centres and are double, while a department's
-    # follow the floor rule (neoipcr R/calc-tables.R:31-32).
+    # follow the floor rule (`get_birthweight_figure_data()` in neoipcr's
+    # R/calc-tables.R).
     expect_equal(bw_scale_min, 500)
     expect_equal(bw_scale_max, 1500)
     # Nothing withheld: the same chunk keeps the reference curve and marks,
@@ -227,7 +234,7 @@ test_that("the withheld reference gestational-age figure loses its reference
     # the engine's own detail, which the report never reads — since
     # neoipcr commit 0349e55 a reference's ends come from its bin
     # centres and are double, while a department's follow the floor rule
-    # (neoipcr R/calc-tables.R:156-157).
+    # (`get_gestational_age_figure_data()` in neoipcr's R/calc-tables.R).
     expect_equal(ga_scale_min, 210)
     expect_equal(ga_scale_max, 301)
     benchmark_data <<- ga_figure_benchmark(FALSE)
@@ -336,6 +343,23 @@ test_that("the captions and alt texts of the case-mix figures describe the
     # stored base's five own records do not reach.
     base$benchmark <- withheld_benchmark_figures_at(base$benchmark)
     for (case in cap_cases) {
+      # The raised base's stored numbers as the figure's labels state them:
+      # the department's own, and the reference's as they stand unwithheld.
+      if (case$slot == "birth_weight_figure") {
+        own_alt <- list(q1 = gram_label(800), q2 = gram_label(1000),
+                        q3 = gram_label(1200), mean = gram_label(1000),
+                        from = gram_label(500), to = gram_label(1500))
+        ref_alt <- list(q1 = gram_label(900), q2 = gram_label(1300),
+                        q3 = gram_label(1650), mean = gram_label(1266),
+                        from = gram_label(627), to = gram_label(1923))
+      } else {
+        own_alt <- list(q1 = week_label(34), q2 = week_label(36),
+                        q3 = week_label(38), mean = week_label(36),
+                        from = week_label(30), to = week_label(43))
+        ref_alt <- list(q1 = week_label(35), q2 = week_label(38),
+                        q3 = week_label(42), mean = week_label(38),
+                        from = week_label(31), to = week_label(43))
+      }
       for (state in c("withheld", "no-reference")) {
         index <- if (state == "withheld") {
           withheld_dataset_with_marks(
@@ -356,8 +380,21 @@ test_that("the captions and alt texts of the case-mix figures describe the
         setup_definition("Partner-Report", case$verdict)
         setup_definition("Partner-Report", case$state_name)
         alt <- figure_option(case$file, "fig-alt")
-        expect_identical(alt, sR$`fig-alt`[[case$figure]]$`no-bnch`,
-                         info = paste(case$figure, state))
+        expect_identical(
+          alt,
+          paste(
+            sR$`fig-alt`[[case$figure]]$`no-bnch`,
+            interp_alt("count-department", count = format_integer(10L)),
+            interp_alt("values-department", q1 = own_alt$q1,
+                       q2 = own_alt$q2, q3 = own_alt$q3,
+                       mean = own_alt$mean),
+            interp_alt("curve-department", from = own_alt$from,
+                       to = own_alt$to)),
+          info = paste(case$figure, state))
+        # Neither of the two readings lets a word of the reference into the
+        # screen-reader description.
+        expect_false(grepl("reference", alt, fixed = TRUE),
+                     info = paste(case$figure, state))
         cap <- figure_option(case$file, "fig-cap")
         expect_true(startsWith(cap, sR$`fig-cap`[[case$figure]]),
                     info = paste(case$figure, state))
@@ -375,9 +412,21 @@ test_that("the captions and alt texts of the case-mix figures describe the
       benchmark_data <<- bd
       setup_definition("Partner-Report", case$verdict)
       setup_definition("Partner-Report", case$state_name)
-      expect_identical(figure_option(case$file, "fig-alt"),
-                       sR$`fig-alt`[[case$figure]]$bnch,
-                       info = paste(case$figure, "complete"))
+      expect_identical(
+        figure_option(case$file, "fig-alt"),
+        paste(
+          sR$`fig-alt`[[case$figure]]$bnch,
+          interp_alt("count-department", count = format_integer(10L)),
+          interp_alt("values-department", q1 = own_alt$q1, q2 = own_alt$q2,
+                     q3 = own_alt$q3, mean = own_alt$mean),
+          interp_alt("curve-department", from = own_alt$from,
+                     to = own_alt$to),
+          interp_alt("count-reference", count = format_integer(75L)),
+          interp_alt("values-reference", q1 = ref_alt$q1, q2 = ref_alt$q2,
+                     q3 = ref_alt$q3, mean = ref_alt$mean),
+          interp_alt("curve-reference", from = ref_alt$from,
+                     to = ref_alt$to)),
+        info = paste(case$figure, "complete"))
       expect_match(
         figure_option(case$file, "fig-cap"),
         interpolate_translation(sR$`fig-cap`$panels$bnch, step = case$step),
@@ -387,8 +436,8 @@ test_that("the captions and alt texts of the case-mix figures describe the
 })
 
 # A reference dataset may withhold a single piece of a figure: the engine
-# records a mark naming that piece (R/calc-api.R:1842-1847 of the commit
-# named in reports/tests/fixtures/neoipcr-commit), and the figure then draws
+# records a mark naming that piece (`withhold_cells()` in neoipcr's
+# R/calc-api.R), and the figure then draws
 # a reference it cannot draw whole. Each drawn piece — the density curve,
 # the location-parameter box, and the shared scale ends — is one query of
 # the verdict, so a mark on any of them stands the verdict, the note, and
@@ -420,6 +469,15 @@ test_that("a reference mark on one drawn piece of a case-mix figure gets the fig
            step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)))
     base <- withheld_base()
     for (case in piece_cases) {
+      if (case$slot == "birth_weight_figure") {
+        own_alt <- list(q1 = gram_label(800), q2 = gram_label(1000),
+                        q3 = gram_label(1200), mean = gram_label(1000),
+                        from = gram_label(500), to = gram_label(1500))
+      } else {
+        own_alt <- list(q1 = week_label(34), q2 = week_label(36),
+                        q3 = week_label(38), mean = week_label(36),
+                        from = week_label(30), to = week_label(43))
+      }
       for (piece in c("density", "location_parameters")) {
         ds <- withheld_dataset_with_marks(
           stats::setNames(list(withheld_reference_slot(base, case$slot)),
@@ -440,9 +498,17 @@ test_that("a reference mark on one drawn piece of a case-mix figure gets the fig
         expect_identical(get(case$note),
                          paste0(sR[[case$note_string]], "."),
                          info = paste(case$slot, "piece", piece))
-        expect_identical(figure_option(case$file, "fig-alt"),
-                         sR$`fig-alt`[[case$figure]]$`no-bnch`,
-                         info = paste(case$slot, "piece", piece))
+        expect_identical(
+          figure_option(case$file, "fig-alt"),
+          paste(
+            sR$`fig-alt`[[case$figure]]$`no-bnch`,
+            interp_alt("count-department", count = format_integer(10L)),
+            interp_alt("values-department", q1 = own_alt$q1,
+                       q2 = own_alt$q2, q3 = own_alt$q3,
+                       mean = own_alt$mean),
+            interp_alt("curve-department", from = own_alt$from,
+                       to = own_alt$to)),
+          info = paste(case$slot, "piece", piece))
         cap <- figure_option(case$file, "fig-cap")
         expect_true(startsWith(cap, sR$`fig-cap`[[case$figure]]),
                     info = paste(case$slot, "piece", piece))
@@ -546,32 +612,22 @@ test_that("the loader self-check refuses a marked figure whose measures stand", 
     marks <- list(list(table = "birth_weight_figure"))
     bnch <- withheld_marked_benchmark("rates", marks)
     unmarked_fig <- base$benchmark$birth_weight_figure
-    fig <- bnch$birth_weight_figure
-    for (piece_name in names(fig)) {
-      piece <- fig[[piece_name]]
-      unmarked <- unmarked_fig[[piece_name]]
-      ref_rows <- as.character(piece$dataset) == "ref"
-      measures <- setdiff(names(piece), "dataset")
-      piece[ref_rows, measures] <-
-        unmarked[as.character(unmarked$dataset) == "ref", measures,
-                 drop = FALSE]
-      fig[[piece_name]] <- piece
+    for (piece_name in names(base$ref$birth_weight_figure)) {
+      restored <- bnch
+      restored$birth_weight_figure[[piece_name]] <- unmarked_fig[[piece_name]]
+      expect_error(withheld_marked_benchmark_check(restored, marks),
+                   paste(piece_name, "piece holding measures"))
     }
-    bnch$birth_weight_figure <- fig
-    expect_error(withheld_marked_benchmark_check(bnch, marks),
-                 "piece holding measures")
     # The same tampering under a piece mark: the piece the mark names must
     # not stand with values either.
     piece_marks <- list(list(table = "birth_weight_figure",
                              part = "density"))
     bnch2 <- withheld_marked_benchmark("rates", piece_marks)
-    piece <- bnch2$birth_weight_figure$density
-    ref_rows <- as.character(piece$dataset) == "ref"
-    unmarked <- unmarked_fig$density
-    piece[ref_rows, "density"] <-
-      unmarked[as.character(unmarked$dataset) == "ref", "density",
-               drop = FALSE]
-    bnch2$birth_weight_figure$density <- piece
+    bnch2$birth_weight_figure$density <- unmarked_fig$density
+    expect_error(withheld_marked_benchmark_check(bnch2, piece_marks),
+                 "piece holding measures")
+    # Its x values alone, without the curve, still tell where the records lie.
+    bnch2$birth_weight_figure$density$density <- NA_real_
     expect_error(withheld_marked_benchmark_check(bnch2, piece_marks),
                  "piece holding measures")
     # The engine-built marked figure passes its own check.

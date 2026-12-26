@@ -79,6 +79,10 @@ marked <- function(data) {
       for (flag in c("sparse_data_own", "no_interval_own", "few_patients_own"))
         table[[flag]] <- FALSE
       table$df_low_own <- TRUE
+      # The tests that read this marking speak of the department's own figure,
+      # so no pooled figure may rest on few degrees of freedom beside it.
+      pooled <- setdiff(grep("df_low", names(table), value = TRUE), "df_low_own")
+      table[pooled] <- FALSE
     }
     data[[slot]] <- table
   }
@@ -127,8 +131,8 @@ test_that("a table that prints no open limit has no such note", {
     flags <- grep("_open", quartiles, value = TRUE)
     table[setdiff(quartiles, flags)] <- NA_real_
     table[flags] <- TRUE
-    suffix <- sub("^q3_ci_upper_open", "", flags)
-    table[[paste0("q3_ci_lower_open", suffix)]] <- TRUE
+    for (suffix in unique(sub("^q[1-3]_ci_(lower|upper)_open", "", flags)))
+      table[[paste0("q3_ci_lower_open", suffix)]] <- TRUE
     data$incidence_density_rate_table <- table
     data
   }

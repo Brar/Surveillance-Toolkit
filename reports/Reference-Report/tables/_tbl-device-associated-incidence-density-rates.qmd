@@ -16,7 +16,9 @@ include_localised("_methods-device-associated.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-device-associated-incidence-density-rates
+#| eval: !expr 'params$includeDeviceAssociatedIncidenceDensityTable'
 #| tbl-cap: !expr 'sR$`tbl-device-associated-incidence-density-rates`$`tbl-cap`'
 #| tbl-cap-location: top
 
@@ -72,6 +74,7 @@ gt_tbl <- tbl |>
   gt(rowname_col = "dev") |>
   sub_missing() |>
   gt::tab_options(
+    latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
     table.width = pct(100),
     table.font.size = cw$font_size,
@@ -227,15 +230,6 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
   if (any(df_low_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -256,16 +250,12 @@ if (include_pooled_ci) {
           rows = sparse_rows & !no_interval_rows),
         placement = "right")
   }
-  if (any(no_interval_rows)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled,
-          rows = no_interval_rows),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, no_interval_rows,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -291,5 +281,12 @@ if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
 
-gt_tbl
+row_keys <- list(dev = as.character(tbl_data$dev))
+gt_tbl |>
+  withheld_notes(
+    reference_data, "dev_ass_incidence_density_rate_table", row_keys,
+    withheld_rate_columns(sR), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(
+    reference_data, "dev_ass_incidence_density_rate_table", sR, row_keys)
 ```

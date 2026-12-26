@@ -34,9 +34,9 @@
 # covers the overall edition's infants exactly once, but the class or range
 # the reports do not publish, the rest, prints no figures of its own: what
 # the withholding protects is that a reader cannot work the rest's figures
-# out from the published editions. Three kinds of identity are known to
+# out from the published editions. Five kinds of identity are known to
 # close on these editions, numbered in their own descriptions below; the
-# example carries the two identities of kind 1, the only kind these
+# example carries identities of kinds 1, 4, and 5, the only kinds these
 # datasets give the audit, for the reason kind 2's description gives.
 #
 # Kind 1, the rest-empty sum, gives the withheld class count as the overall
@@ -55,11 +55,9 @@
 # withheld class's bin wherever no infant of the rest falls in that bin, and
 # a withheld bin outside that condition leaves the identity refuted, not
 # wrong. No identity of this kind is declared below: densities are not
-# additive, and the engine's reference figures are decided to print a
-# density curve, not counts per bin. The commit
-# `reports/tests/fixtures/neoipcr-commit` currently names predates that
-# removal, so the datasets it builds still carry the per-bin frequency
-# piece, and a rehearsal of such a dataset can declare this kind.
+# additive, and a reference dataset stores a density curve, not counts per
+# bin. A dataset whose reference figures still hold the per-bin frequency
+# piece can declare this kind.
 #
 # Kind 3, the class's count from the overall edition's bars: the overall
 # edition's figure of one variable sums every infant by that variable, so
@@ -86,6 +84,30 @@
 # below the bins and the audit performs no sum over the bars inside the
 # kept range.
 #
+# Kind 4, the count that a contributors' statement repeats: beneath each of
+# the four tables that the report of a class or range prints, it states how
+# many patients contribute to the table, which are all patients of the
+# edition with a patient-day. The identity has no component, since nothing
+# needs subtracting. An edition that withholds its number of patients
+# therefore withholds the patients of these statements too (neoipcr's
+# API-DESIGN.md, §13.11.2). It is declared for each class and range, once for
+# each table.
+#
+# Kind 5, the figures of one report that give one another back, for which the
+# engine withholds a further row or statement beside the one it has to
+# (API-DESIGN.md, §13.11.2). It is declared for each edition, in three forms:
+#   1. The days with invasive and with non-invasive ventilation add up to the
+#      days with any ventilatory support, so each of the two follows from the
+#      other.
+#   2. A factor's days stand twice, in the exposure table and as the total
+#      days in the table of the patients exposed.
+#   3. The patients exposed to a device are the patients whom the
+#      contributors' statement of the table of device-associated infections
+#      gives for that device.
+# One more sum is not declared: the days of therapy of an AWaRe category
+# follow from the other categories' and the Access share, but the share
+# stands rounded, and the audit recovers a count from counts alone.
+#
 # No engine test pins the class sums against the overall edition; this
 # audit, not the engine, is what checks that the two published classes and
 # the unpublished rest partition the overall edition's infants.
@@ -111,3 +133,63 @@ audit_identities <- list(
            keys = character()))))
   # Kinds 2 and 3 stand described in the header without instances here, for
   # the reason each description gives.
+
+audit_identities <- c(audit_identities, unlist(
+  lapply(c("bw500-999", "bw1000-1499", "ga24-27", "ga28-31"),
+         function(edition) {
+    lapply(c("incidence_density_rate_table",
+             "dev_ass_incidence_density_rate_table",
+             "usage_density_rate_table", "patients_exposed_table"),
+           function(table) {
+             list(
+               name = paste(edition, "contributors", table, sep = "-"),
+               target = list(edition = edition, table = "n_patients",
+                             part = "total", keys = character()),
+               total = list(edition = edition, table = "table_contributors",
+                            part = "n_patients",
+                            keys = c(table = table, abr = NA, row = NA)),
+               components = list())
+           })
+  }), recursive = FALSE))
+
+audit_identities <- c(audit_identities, unlist(
+  lapply(c("overall", "bw500-999", "bw1000-1499", "ga24-27", "ga28-31"),
+         function(edition) {
+    days <- function(factor) {
+      list(edition = edition, table = "usage_density_rate_table", part = "n",
+           keys = c(factor = factor))
+    }
+    exposed <- function(factor, measure) {
+      list(edition = edition, table = "patients_exposed_table", part = "n",
+           keys = c(factor = factor, measure = measure))
+    }
+    identity <- function(name, target, total, components = list()) {
+      list(name = paste(edition, name, sep = "-"), target = target,
+           total = total, components = components)
+    }
+    factors <- c("cvc", "pvc", "inv", "niv", "ab", "human_milk", "probiotic",
+                 "kangaroo_care")
+    c(
+      list(
+        identity("days-inv-from-vs", days("inv"), days("vs"),
+                 list(days("niv"))),
+        identity("days-niv-from-vs", days("niv"), days("vs"),
+                 list(days("inv")))),
+      lapply(factors, function(factor) {
+        identity(paste("days", factor, sep = "-"), days(factor),
+                 exposed(factor, "mean_days"))
+      }),
+      lapply(factors, function(factor) {
+        identity(paste("total-days", factor, sep = "-"),
+                 exposed(factor, "mean_days"), days(factor))
+      }),
+      lapply(c("cvc", "pvc", "inv", "niv"), function(device) {
+        identity(
+          paste("patients-exposed", device, sep = "-"),
+          exposed(device, "patients_exposed"),
+          list(edition = edition, table = "table_contributors",
+               part = "n_patients",
+               keys = c(table = "dev_ass_incidence_density_rate_table",
+                        abr = NA, row = device)))
+      }))
+  }), recursive = FALSE))

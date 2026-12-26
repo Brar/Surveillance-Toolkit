@@ -19,11 +19,9 @@
 # A column the dataset does not carry is no flag at all — the older shape
 # keeps the flag off, and its rows come to no note here
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
-# A rename of an
-# engine column would read as this older shape and silently drop a footnote;
-# the patients-exposed test fixtures are captured from the engine's own
-# builders, so a rename turns red at their capture before any render trusts
-# it; the other test fixtures name the engine columns as literals.
+# A rename of an engine column would read as this older shape and silently
+# drop a footnote, so test-pooled-figure-flags.R asks the tables that the
+# engine itself calculated for each flag by its name.
 stored_flag <- function(data, column) {
   if (!column %in% names(data)) {
     return(rep(FALSE, nrow(data)))
@@ -86,15 +84,108 @@ sparse_threshold_from <- function(dataset) {
 # ones, so a department kept at the engine default could never be
 # benchmarked against a reference stored at another; where no reference
 # stands, the calculation's own default stands.
+#
+# A reference goes to the calculation as well: a figure of a department that
+# too few of its infants carry to show how much their events cluster takes the
+# design effect that the reference stores over all its patients, while a
+# figure on 8 degrees of freedom or more keeps its own (API-DESIGN.md §13.1.4,
+# item 4). The reference of a birth-weight class or a gestational-age range
+# stores none, since beside those over all patients they would tell of the
+# patients outside it. So `overall_reference_data` takes the overall reference
+# of the same edition beside it, which lends its design effects alone: the
+# department is compared with `reference_data`. A reference that holds effects
+# itself gives its own, whatever stands beside it.
+#
+# Without the overall one, a reference that holds no such effects leaves the
+# department's figures the effect of its own data. The engine refuses each of
+# the two under its own class:
+#   1. The reference of a class or range (`neoipcr_ref_not_whole_range`).
+#   2. A dataset calculated before the reference stored the table of the
+#      surgical site infection rate (`neoipcr_table_not_in_dataset`).
+#      NEOIPC-PERMANENT(dataset-format): never drop this fallback. A stored
+#      dataset outlives every release, and without it a Partner Report
+#      against such a reference no longer renders.
+# A dataset that was given as the overall reference and is one of the two is
+# refused, since the caller asked for its effects.
 calculate_partner_department_data <- function(imported_data,
-                                              reference_data = NULL) {
+                                              reference_data = NULL,
+                                              overall_reference_data = NULL) {
   if (is.null(reference_data)) {
-    neoipcr::calculate_department_data(imported_data)
-  } else {
-    neoipcr::calculate_department_data(
-      imported_data,
-      sparse_threshold = sparse_threshold_from(reference_data))
+    if (!is.null(overall_reference_data)) {
+      rlang::abort(
+        paste0("The overall reference lends its design effects to a comparison ",
+               "with the reference of a class or range, and no such reference ",
+               "was given."),
+        class = "neoipc_overall_reference_alone")
+    }
+    return(neoipcr::calculate_department_data(imported_data))
   }
+  threshold <- sparse_threshold_from(reference_data)
+  calculate <- function(ref) {
+    neoipcr::calculate_department_data(
+      imported_data, ref = ref, sparse_threshold = threshold)
+  }
+  if (!is.null(overall_reference_data)) {
+    overall_threshold <- sparse_threshold_from(overall_reference_data)
+    if (overall_threshold != threshold) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references were calculated at different sparse-data ",
+          "thresholds, %d for the one compared with and %d for the overall ",
+          "one, so they are not of one edition."),
+          threshold, overall_threshold),
+        class = "neoipc_overall_reference_threshold")
+    }
+    period <- reference_period(reference_data)
+    overall_period <- reference_period(overall_reference_data)
+    if (!identical(overall_period, period)) {
+      rlang::abort(
+        sprintf(paste0(
+          "The two references are of different periods, %s for the one ",
+          "compared with and %s for the overall one, so they are not of one ",
+          "edition."),
+          period, overall_period),
+        class = "neoipc_overall_reference_period")
+    }
+  }
+  # Without an overall reference, this calculates without any.
+  with_overall <- function(cnd) calculate(overall_reference_data)
+  tryCatch(
+    calculate(reference_data),
+    neoipcr_ref_not_whole_range = with_overall,
+    neoipcr_table_not_in_dataset = with_overall)
+}
+
+# The period a reference was asked for, by the end of the infants' surveillance,
+# as "2024-01-01 to 2024-12-31"; a side without a limit reads as "open".
+reference_period <- function(dataset) {
+  options <- dataset$metadata$dataset_options
+  limits <- lapply(c("surveillance_end_from", "surveillance_end_to"),
+                   function(name) options[[name]] %||% "open")
+  paste(vapply(limits, format, character(1)), collapse = " to ")
+}
+
+# What whoever builds a Partner Report should know where the figures of its
+# department took no design effects of the network, or NULL where they did or
+# where the report compares with no reference. `benchmark` is what
+# `get_benchmark_data()` gave, whose metadata name the reference that lent the
+# effects.
+# NEOIPC-PERMANENT(dataset-format): a dataset stored before the metadata named
+# it took none, and reads so here.
+network_effects_caution <- function(benchmark) {
+  effects <- benchmark$metadata$own$network_effects
+  if (!"ref" %in% benchmark$dataset_names ||
+      !(is.null(effects) || is.na(effects))) {
+    return(NULL)
+  }
+  paste0(
+    "The department's figures were calculated without the network's design ",
+    "effects, so the confidence intervals of those that few infants carry may ",
+    "be too narrow.",
+    if (reference_records_range_bound(benchmark, "ref")) paste0(
+      " The reference of a birth-weight class or gestational-age range holds ",
+      "none; the calculation takes them from the overall reference, where it ",
+      "is given that beside it."))
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
@@ -134,20 +225,66 @@ format_ci_number <- function(x, decimals = 1L, locale) {
 # its open flag — the older shape — leaves the whole text `NA`, so the caller
 # merges nothing and the bare figure stands
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
+#
+# `whole` marks the rows whose limits print as whole percents, one value or
+# one per row (`whole_percent_rows()`); `fmt` then takes `decimals = 0L`. A
+# limit that the dataset stores with decimals is rounded outwards there, the
+# lower one down and the upper one up, so that no interval prints narrower
+# than it is or leaves its own figure out; the inner rounding keeps a whole
+# number that a binary fraction misses by a hair from moving to the next one.
+# NEOIPC-PERMANENT(dataset-format): only a dataset stored before the engine
+# rounded such limits itself holds one with decimals, and it outlives every
+# release.
 interval_display <- function(lower, upper, lower_open, upper_open, minimum,
-                             open_text, fmt) {
+                             open_text, fmt, whole = FALSE) {
   if (length(minimum) == 1L) {
     minimum <- rep(minimum, length(lower))
   }
+  if (length(whole) == 1L) {
+    whole <- rep(whole, length(lower))
+  }
+  limit <- function(x, i, outwards) {
+    if (isTRUE(whole[i])) fmt(outwards(round(x, 6)), decimals = 0L) else fmt(x)
+  }
   vapply(seq_along(lower), function(i) {
-    lo <- if (isTRUE(lower_open[i])) fmt(minimum[i]) else fmt(lower[i])
-    up <- if (isTRUE(upper_open[i])) open_text else fmt(upper[i])
+    lo <- limit(if (isTRUE(lower_open[i])) minimum[i] else lower[i], i, floor)
+    up <- if (isTRUE(upper_open[i])) open_text else limit(upper[i], i, ceiling)
     if (is.na(lo) || is.na(up)) {
       NA_character_
     } else {
       paste0(lo, "–", up)
     }
   }, character(1))
+}
+
+# Whether any quartile of a table prints an interval, which decides how wide its
+# columns are. `suffix` is what the table's columns carry behind the name of the
+# limit, one or several. Every limit counts, since an open one is stored as
+# missing: with 15 departments, the first quartile has no lower limit in any row,
+# and the third no upper one.
+any_quartile_interval <- function(data, suffix = "") {
+  limits <- outer(
+    paste0(rep(c("q1", "q2", "q3"), each = 2L), c("_ci_lower", "_ci_upper")),
+    suffix, paste0)
+  any(!is.na(unlist(data[intersect(limits, names(data))])))
+}
+
+# The rows of a reference's shares whose limits print as whole percents: those
+# that its dataset flags as sparse. The engine stores the limits of such a row
+# in whole percents, since one decimal in so small a row still tells which
+# counts the other departments can have (API-DESIGN.md §13.1.4, item 2), and
+# "14.0" would claim a precision the limit does not have. The flag decides and
+# not the value, since a limit stored with a decimal can be a whole number too.
+# The figure itself keeps its decimal, and so do the limits of a department's
+# own share, which its dataset stores in full.
+#
+# `share` says which rows are shares, TRUE for a table that holds nothing
+# else. A share here is a figure in percent whose flag tests its denominator:
+# a rate over days, a share of patient-days included, a mean, and the total of
+# the infectious agents per 100 infections keep the decimal, flagged or not.
+# `prefix` and `suffix` name the flag's column as the table spells it.
+whole_percent_rows <- function(data, prefix = "", suffix = "", share = TRUE) {
+  share & stored_flag(data, paste0(prefix, "sparse_data", suffix))
 }
 
 # The note that says what an open upper limit means, beneath a table that
@@ -169,16 +306,53 @@ open_limit_note <- function(gt_tbl, sR) {
       sR$interval_open_note, open = sR$interval_open))
 }
 
+# The notes of the figures a table prints without a confidence interval. The
+# engine gives a pooled figure none from fewer than 5 departments
+# (API-DESIGN.md §13.1.4, item 2), whatever the data would allow, and sets
+# `few_departments` beside it; every other figure without one lacks it because
+# its uncertainty cannot be estimated. `rows` marks the figures without an
+# interval and `few_departments` those with that flag; `column` names the
+# printed column the notes mark. `include_ci` says whether the table prints
+# intervals at all, since the clause on the absent one drops where it prints
+# none.
+#
+# A measure that has no interval whatever its data — the mean days, the
+# operations per patient — carries no such note, but from few departments its
+# sparse-data flag stands for their number and not for its counts, so a table
+# passes such rows here, as `rows` and `few_departments` alike, and keeps the
+# sparse-data note off them.
+no_interval_notes <- function(tbl, sR, column, rows, few_departments,
+                              include_ci) {
+  note <- function(tbl, rows, text) {
+    if (!any(rows)) {
+      return(tbl)
+    }
+    tbl |>
+      gt::tab_footnote(
+        footnote = text,
+        locations = gt::cells_body(columns = tidyselect::all_of(column),
+                                   rows = rows),
+        placement = "right")
+  }
+  tbl |>
+    note(rows & few_departments,
+         if (include_ci) sR$few_departments_note
+         else sR$few_departments_note_short) |>
+    note(rows & !few_departments,
+         if (include_ci) sR$no_interval_note else sR$no_interval_note_short)
+}
+
 # The columns the interval engine stores beside the figures — the effective
-# value and degrees of freedom behind each interval, the flags, the open-side
-# and zero-note marks, and the department counts behind them — are workings,
-# never printed. Each table keeps them under its own naming: the detection
-# table prefixes the per-testing-name columns with `tested_`, the agent tree
-# and the patients-exposed table suffix theirs. Names a table lacks pass, so
-# every converted table may hide the full set.
+# value and degrees of freedom behind each interval, the design effect, the
+# flags, the open-side and zero-note marks, and the department counts behind
+# them — are workings, never printed. Each table keeps them under its own
+# naming: the detection table prefixes the per-testing-name columns with
+# `tested_`, the agent tree and the patients-exposed table suffix theirs.
+# Names a table lacks pass, so every converted table may hide the full set.
 hide_engine_columns <- function(gt_tbl, prefixes = "", suffixes = "") {
   workings <- c(
-    "effective_value", "ci_df", "no_interval", "sparse_data", "df_low",
+    "effective_value", "ci_df", "design_effect", "no_interval",
+    "few_departments", "sparse_data", "df_low",
     "few_patients", "n_contributing_patients", "q1_zero_note",
     "zero_departments", "entering_departments", "quartile_departments",
     outer(paste0("q", 1:3, "_ci_"), c("lower", "upper"),
@@ -223,9 +397,13 @@ partner_own_ci_text <- function(tbl_data, sR, fmt_ci, out,
 # a benchmark built without one carries nothing. `minimum` is one measure
 # minimum or one per row, used on an open lower quartile limit
 # (`quartile_minimum`); the pooled design-effect interval never opens a side.
+# `share` names the rows that are shares, whose pooled limits print as whole
+# percents where the reference flags them as sparse (`whole_percent_rows()`);
+# `fmt_ci` then takes `decimals`.
 # NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file.
 partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
-                                 quartile_minimum = NULL, suffix = "_ref") {
+                                 quartile_minimum = NULL, suffix = "_ref",
+                                 share = FALSE) {
   if (is.null(quartile_minimum)) {
     quartile_minimum <- minimum
   }
@@ -237,7 +415,8 @@ partner_ref_ci_texts <- function(tbl_data, sR, fmt_ci, minimum = 0,
       tbl_data[[paste0("ci_lower", suffix)]],
       tbl_data[[paste0("ci_upper", suffix)]],
       FALSE, FALSE,
-      minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci)
+      minimum = minimum, open_text = sR$interval_open, fmt = fmt_ci,
+      whole = whole_percent_rows(tbl_data, suffix = suffix, share = share))
   }
   if (paste0("q1_ci_lower", suffix) %in% names(tbl_data)) {
     for (q in 1:3) {
@@ -305,18 +484,27 @@ partner_ref_ci_merge <- function(tbl, tbl_data, sR, ci_pattern_text,
 # where the measure's denominator counts units and the share form applies;
 # `sparse_total_rows` names the rows that are a ratio flagged on a count, not
 # a share — a table whose Total mixes the two passes them so those rows take
-# the rate keys while the share rows take `sparse_text`.
+# the rate keys while the share rows take `sparse_text`. `prefix` and `suffix`
+# spell the flag and pooled-figure columns: the suffix is `"_ref"` for the
+# reference's rates, the share set's `"_share_ref"` for the reference's share,
+# and in the Reference Report the infection type of a share (`"_bsi"`); the
+# prefix is `"tested_"` for a share tested. `column` names the display column
+# the notes mark.
 partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_pooled_ci, has_reference,
-                              sparse_text = NULL, sparse_total_rows = NULL) {
-  if (!isTRUE(has_reference) || !("sparse_data_ref" %in% names(tbl_data))) {
+                              sparse_text = NULL, sparse_total_rows = NULL,
+                              prefix = "", suffix = "_ref",
+                              column = sR$table_headers$pooled) {
+  name <- function(part) paste0(prefix, part, suffix)
+  if (!isTRUE(has_reference) ||
+      !(name("sparse_data") %in% names(tbl_data))) {
     return(tbl)
   }
-  ref_figure <- !is.na(tbl_data$pooled_ref)
-  ref_no_interval <- stored_flag(tbl_data, "no_interval_ref") & ref_figure
-  ref_sparse <- stored_flag(tbl_data, "sparse_data_ref") & ref_figure &
+  ref_figure <- !is.na(tbl_data[[name("pooled")]])
+  ref_no_interval <- stored_flag(tbl_data, name("no_interval")) & ref_figure
+  ref_sparse <- stored_flag(tbl_data, name("sparse_data")) & ref_figure &
     !ref_no_interval
-  ref_df_low <- stored_flag(tbl_data, "df_low_ref") & ref_figure &
+  ref_df_low <- stored_flag(tbl_data, name("df_low")) & ref_figure &
     !ref_no_interval
   sparse_rate_form <- interpolate_translation(
     if (include_pooled_ci) sR$sparse_data_footnote
@@ -332,7 +520,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
         gt::tab_footnote(
           footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
           locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_share_sparse),
+            columns = column, rows = ref_share_sparse),
           placement = "right")
     }
     if (any(ref_total_sparse, na.rm = TRUE)) {
@@ -340,7 +528,7 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
         gt::tab_footnote(
           footnote = sparse_rate_form,
           locations = cells_body(
-            columns = sR$table_headers$pooled, rows = ref_total_sparse),
+            columns = column, rows = ref_total_sparse),
           placement = "right")
     }
   } else if (any(ref_sparse)) {
@@ -348,27 +536,56 @@ partner_ref_notes <- function(tbl, tbl_data, sR, sparse_threshold,
       gt::tab_footnote(
         footnote = if (is.null(sparse_text)) sparse_rate_form else sparse_text,
         locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_sparse),
+          columns = column, rows = ref_sparse),
         placement = "right")
   }
-  if (any(ref_no_interval)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_no_interval),
-        placement = "right")
-  }
+  tbl <- tbl |>
+    no_interval_notes(
+      sR, column, ref_no_interval,
+      few_departments = stored_flag(tbl_data, name("few_departments")),
+      include_ci = include_pooled_ci)
   if (include_pooled_ci && any(ref_df_low)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sR$df_low_footnote,
         locations = cells_body(
-          columns = sR$table_headers$pooled, rows = ref_df_low),
+          columns = column, rows = ref_df_low),
         placement = "right")
   }
   tbl
+}
+
+# The methods text on the quartiles, by the least number of departments behind
+# the quartiles that `dataset` holds: 15, or 5 where a table still holds a
+# quartile that fewer than 15 departments enter, or one of which it does not
+# say how many do. `suffix` is the one a join gave the reference's columns.
+# NEOIPC-PERMANENT(dataset-format): never drop the text of the lower minimum. A
+# stored dataset outlives every release, and the present text would deny the
+# quartiles that the tables print from it.
+quartiles_text <- function(dataset, sR, suffix = "") {
+  of_fewer <- function(table) {
+    if (!is.data.frame(table)) {
+      return(FALSE)
+    }
+    quartiles <- grep(paste0("^q1(_[a-z]+)?", suffix, "$"), names(table),
+                      value = TRUE)
+    any(vapply(quartiles, function(column) {
+      beside <- function(name) sub("q1", name, column, fixed = TRUE)
+      # The overview's counts of earlier releases hold quartiles that no
+      # report prints, and no pooled figure beside them.
+      if (!beside("pooled") %in% names(table)) {
+        return(FALSE)
+      }
+      entering <- table[[beside("quartile_departments")]]
+      if (is.null(entering)) entering <- rep(NA_integer_, nrow(table))
+      any(!is.na(table[[column]]) & (is.na(entering) | entering < 15L))
+    }, logical(1)))
+  }
+  if (any(vapply(dataset, of_fewer, logical(1)))) {
+    sR$methods$quartiles_stored
+  } else {
+    sR$methods$quartiles
+  }
 }
 
 # The zero note under a Q1, on the rows the engine marks, from the row's own
@@ -397,8 +614,10 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
           zeros = format(tbl_data[[paste0("zero_departments", suffix)]][i]),
           departments = format(
             tbl_data[[paste0("entering_departments", suffix)]][i])),
+        # gt reads a name in `rows` as a column of the table before it looks
+        # for a variable, and the table of resistance testing has a column `i`.
         locations = cells_body(
-          columns = column, rows = i),
+          columns = column, rows = !!i),
         placement = "right")
   }
   tbl
@@ -410,30 +629,32 @@ q1_zero_notes <- function(tbl, tbl_data, sR, include_quartile_ci,
 # or NULL for a table whose own figure never carried a sparse note.
 # `count_column` and `value_column` name the two columns the notes mark.
 # `prefix` names a second share's flags, as the tested share's `tested_*`;
-# `sparse_text_flag` replaces the sparse wording where the flags decide, for a
-# table whose denominator is named by its own footnote; `sparse_text_fallback`
-# is the wording where the raw count decides, on a table stored with the
-# tested columns but before the engine flags
+# `suffix` spells the flag columns, `"_own"` for the measure's own flags and
+# `"_share_own"` for a share's own; `sparse_text_flag` replaces the sparse
+# wording where the flags decide, for a table whose denominator is named by
+# its own footnote; `sparse_text_fallback` is the wording where the raw count
+# decides, on a table stored with the tested columns but before the engine flags
 # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this file).
 partner_own_notes <- function(tbl, tbl_data, sR, sparse_threshold,
                               include_rate_ci, figure, count_column,
                               value_column, raw = NULL, prefix = "",
+                              suffix = "_own",
                               sparse_text_flag = NULL,
                               sparse_text_fallback = NULL) {
-  use_flags <- paste0(prefix, "sparse_data_own") %in% names(tbl_data)
+  use_flags <- paste0(prefix, "sparse_data", suffix) %in% names(tbl_data)
   own_no_interval <- if (use_flags &&
-                         paste0(prefix, "no_interval_own") %in%
+                         paste0(prefix, "no_interval", suffix) %in%
                            names(tbl_data)) {
-    stored_flag(tbl_data, paste0(prefix, "no_interval_own")) & figure
+    stored_flag(tbl_data, paste0(prefix, "no_interval", suffix)) & figure
   } else {
     rep(FALSE, nrow(tbl_data))
   }
   # The note speaks of the width of the interval, so a row the engine stored
   # without one carries the no-interval note alone.
-  own_few_infants <- few_infants_rows(tbl_data, prefix) & figure &
+  own_few_infants <- few_infants_rows(tbl_data, prefix, suffix) & figure &
     !own_no_interval
   own_sparse <- if (use_flags) {
-    stored_flag(tbl_data, paste0(prefix, "sparse_data_own")) & figure
+    stored_flag(tbl_data, paste0(prefix, "sparse_data", suffix)) & figure
   } else if (!is.null(raw)) {
     figure & raw < sparse_threshold
   } else {

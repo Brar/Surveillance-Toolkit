@@ -76,8 +76,8 @@ test_that("the withheld-row reading marks exactly the rows withheld as whole
                rep(FALSE, 3L))
 
   # An unrecorded category is a real row key, named apart from a key whose
-  # value is the string "NA" (`.withheld_keys`, R/calc-api.R:3122-3140 at
-  # the pinned commit). The rule-table form stands here because the
+  # value is the string "NA" (`.withheld_keys()` in neoipcr's
+  # R/calc-api.R). The rule-table form stands here because the
   # engine's grid holds no row keyed by a missing value: this coordinate is
   # a matcher case, vouched by `test-withheld-engine-oracle.R`, not a cell
   # withheld from a dataset.
@@ -110,8 +110,8 @@ test_that("the Partner secondary-BSI table footnotes the reference cells of a
   base <- withheld_base()
   # The reference slot of the merged table is marked through the engine, and
   # its blanked figures are written back: a whole-row mark blanks every
-  # non-key column of the row (`.withheld_blankable_columns`,
-  # R/calc-api.R:3242-3251 at the pinned commit), so every reference figure
+  # non-key column of the row (`.withheld_blankable_columns()` in neoipcr's
+  # R/calc-api.R), so every reference figure
   # of the row stands blank in the join as the engine left it.
   ds <- withheld_dataset_with_marks(
     list(secondary_bsi_rate_table = withheld_reference_slot(
@@ -183,10 +183,10 @@ test_that("a table standing without the reference block goes unexplained when
 # whose data position the group order moves apart from the display position,
 # pinning that the row mask follows the data. The marks name the engine's own
 # grid rows, and `at` is the withheld row's position in the grid the marked
-# benchmark hands the chunk; the surgery slot names each measure with its
-# family token last (`pooled_share`, `q1_share`, `q1_ci_lower_share`,
-# R/calc-tables.R:2098-2107 and :2199-2211 at the engine's pinned commit),
-# so its keyless parts carry that token. The columns each case reads its
+# benchmark hands the chunk; `get_ref_surgery_rate_table()` in neoipcr's
+# R/calc-tables.R names each measure of the surgery slot with its family token
+# last (`pooled_share`, `q1_share`, `q1_ci_lower_share`), so the slot's
+# keyless parts carry that token. The columns each case reads its
 # note on are the ones the chunk builds the reference block from: where the
 # department's own block shares the leaf headers, as the surgery table's
 # does, the reference columns answer by the names the chunk leaves them.
@@ -206,9 +206,10 @@ rate_table_cases <- list(
   list(label = "tbl-surgical-procedure-rates", slot = "surgery_rate_table",
        key = "pro_cat", mark = "abdominal_surgery", at = 5L,
        keyless_parts = c("pooled_share", "ci_lower_share", "ci_upper_share"),
+       # The base has no quartile of the operations, so the table leaves their
+       # columns out.
        note_columns = c("pooled_ref", "q1", "q2", "q3",
-                        "pooled_ref_operations", "q1_ref_operations",
-                        "q2_ref_operations", "q3_ref_operations"),
+                        "pooled_ref_operations"),
        own_count_column = "count_share"),
   list(label = "tbl-risk-density-rates", slot = "usage_density_rate_table",
        key = "factor", mark = "a", at = 7L,
@@ -338,11 +339,22 @@ test_that("the Partner antibiotic-utilization table footnotes the withheld
                0L)
   # The share set prints beside the rate's, so the row note stands on its
   # columns too, read by those columns' internal names.
+  share_note <- "Its uncertainty cannot be estimated from the data."
   for (share_column in c("share_pooled", "share_q1", "share_q2",
                          "share_q3")) {
     share_fn <- cell_footnotes(tbl, share_column)
-    expect_equal(names(share_fn), "2", info = share_column)
-    expect_equal(unname(share_fn[[1]]), note, info = share_column)
+    expect_equal(names(share_fn)[share_fn == note], "2",
+                 info = share_column)
+    if (share_column == "share_pooled") {
+      # The four rows the mark leaves standing keep their stored share
+      # figure and its stored no-interval flag, so the share's own note
+      # stands beside each; the withheld row carries the row note alone.
+      expect_equal(names(share_fn)[share_fn == share_note],
+                   c("1", "3", "4", "5"), info = share_column)
+      expect_equal(length(share_fn), 5L, info = share_column)
+    } else {
+      expect_equal(length(share_fn), 1L, info = share_column)
+    }
   }
   # The badge stands directly after the stub: its column is the first
   # printed column of the table.
@@ -388,8 +400,9 @@ test_that("the Partner detection table footnotes the withheld row over the
 # The blood-culture explanation belongs to the primary sepsis row alone:
 # the engine computes the share of tested infections for the types other
 # than the primary sepsis and holds the `"bsi"` row's share and all its
-# columns save `total` as `NA` (R/calc-tables.R:2773-2777 and :2816, at the
-# pinned commit). A reference Tested figure the dataset never held is no
+# columns save `total` as `NA`
+# (`get_infectious_agent_detection_rate_per_inf_type_table()` in neoipcr's
+# R/calc-tables.R). A reference Tested figure the dataset never held is no
 # structural gap: its row prints unnoted, and removing the restriction of
 # the note to the `"bsi"` row turns this case red on the `vai` row.
 test_that("the Partner detection table's blood-culture note stands on the
@@ -417,9 +430,8 @@ test_that("the Partner detection table's blood-culture note stands on the
   # The grid home of this case is the rule table, not a marked dataset: a
   # mark can only name rows the joined table holds, and the grid of this
   # slot carries exactly the three rows of neoipcr's fixed
-  # `testing_infection_types` vector (R/calc-rates.R:544 of the commit named
-  # in reports/tests/fixtures/neoipcr-commit; the table builder builds the
-  # row keys from that vector at R/calc-tables.R:2787-2823). The case marks
+  # `testing_infection_types` vector in its R/calc-rates.R, from which the
+  # table builder takes the row keys. The case marks
   # the `si` row and needs the `vai` row beside it, so it is built here with
   # the index in the shape neoipcr's own `withheld_mark()` records.
   mark_index <- withheld_mark_cells(withheld_mark_cells_empty_index(), slot,
@@ -506,9 +518,8 @@ test_that("the Partner patients-exposed table footnotes each measure's
 
 # A mark keyed by the factor alone names a coordinate of no measure: the
 # engine's coverage rule reaches both measure rows of that factor and blanks
-# every non-key column of each (`.withheld_row_matches` and
-# `.withheld_blank_cell`, R/calc-api.R:3199-3208 and :3275-3300, at the
-# pinned commit), so no reference figure of the printed row survives and
+# every non-key column of each (`.withheld_row_matches()` and
+# `.withheld_blank_cell()` in neoipcr's R/calc-api.R), so no reference figure of the printed row survives and
 # the row-level note stands over both blocks at once. It answers to the
 # row reading keyed by the factor alone and to no other reading: remove
 # that note and this case stands red.
@@ -551,8 +562,7 @@ test_that("the Partner patients-exposed table notes a factor-keyed withheld
 # through `helper-withheld-fixtures.R`.
 
 # A whole-row mark blanks every non-key column of its row
-# (`.withheld_blankable_columns`, R/calc-api.R:3242-3251 at the pinned
-# commit); the
+# (`.withheld_blankable_columns()` in neoipcr's R/calc-api.R); the
 # key columns of these tables carry no `_ref` suffix, so the engine marking
 # the withheld row is exactly its reference columns falling to NA. The case
 # extracts the reference slot, marks it through `withhold_cells()`, and
@@ -567,21 +577,58 @@ test_that("the Partner infectious-agent-per-infection table footnotes the
     list(list(table = slot_name,
               keys = c(node_id = "enterobacterales",
                        group = "Enterobacterales"))))
+  joined <- withheld_reference_join(ds, slot_name)
   tbl <- render_case("Partner-Report", "none", "benchmark_data", list(
-    infectious_agent_detection_rate_per_agent_table =
-      withheld_reference_join(ds, slot_name),
+    infectious_agent_detection_rate_per_agent_table = joined,
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld)),
     label = "tbl-agent-per-infection-rate")
 
+  # The table prints the joined rows in their order, which the engine takes
+  # from the reference's shares: a row whose share is withheld stands behind
+  # its siblings.
+  row <- which(joined$node_id == "enterobacterales")
   for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                    header_en$q3)) {
     fn <- cell_footnotes(tbl, column)
-    expect_noted_at(fn, note, 6L, info = column)
+    expect_noted_at(fn, note, row, info = column)
   }
   own_notes <- cell_footnotes(tbl, header_en$count)
   expect_equal(length(grep("withholds this row", own_notes, fixed = TRUE)),
                0L)
+})
+
+# Where a reference withholds its overall surgical site infection rate, the
+# engine takes the resistance tables out of it whole and records each under no
+# key (its API-DESIGN.md, §13.10.4). The department's rows then stand beside a
+# reference without a figure, and the report says that the reference withholds
+# them, since a dash alone reads as a reference in which nothing was found.
+test_that("the Partner resistance tables say that a withheld surgical site
+           infection rate takes the reference's rows with it", {
+  base <- withheld_base()
+  ref <- neoipcr::withhold_cells(
+    base$ref, "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA))
+  benchmark <- neoipcr::get_benchmark_data(own = base$own, ref = ref)
+  labels <- c(
+    abr_infection_rate_table = "tbl-abr-infection-rate",
+    infectious_agent_resistance_rate_table = "tbl-organism-resistance-rate",
+    resistance_test_rate_table = "tbl-resistance-test-rate")
+  for (slot in names(labels)) {
+    expect_identical(nrow(ref[[slot]]), 0L, info = slot)
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", c(
+      benchmark[slot],
+      list(dataset_names = c("own", "ref"), withheld = benchmark$withheld)),
+      label = labels[[slot]])
+    for (column in c(header_en$pooled, header_en$q1, header_en$q2,
+                     header_en$q3)) {
+      fn <- cell_footnotes(tbl, column)
+      noted <- names(fn)[fn == "The reference dataset withholds this row."]
+      expect_identical(sort(as.integer(noted)),
+                       seq_len(nrow(benchmark[[slot]])),
+                       info = paste(slot, column))
+    }
+  }
 })
 
 test_that("the Partner resistance-category infection table footnotes the
@@ -711,8 +758,7 @@ test_that("a reference that records a class or range gives the edition's
 })
 
 # A keyless part mark — no row keys — withholds one measure of the slot in
-# every row (`.withheld_blank_cell`, R/calc-api.R:3293-3300 at the pinned
-# commit), so
+# every row (`.withheld_blank_cell()` in neoipcr's R/calc-api.R), so
 # the printed reference column stands blank as a whole. The note says so at
 # the column; the measures the marks do not name keep printing, because a
 # benchmark shows every measure no mark names.
@@ -1263,16 +1309,80 @@ test_that("the Partner surgical-procedure table notes its Pooled column for a
   expect_true(column_note %in% fn[names(fn) == "pooled_ref"])
 })
 
-# The operations figures print bare in every configuration, so an interval
-# bound of theirs reaches no cell: a keyless mark of one withholds a bound
-# no cell shows and stands unnoted, under both spellings the slot names its
-# bounds with — the plain one and the one carrying the quartile's family
-# token.
-test_that("the Partner surgical-procedure table leaves a mark of an
-           operations interval unnoted", {
+# Where the calculation withholds the overall rate of surgical site infections,
+# it takes the rows of the infectious agents that these infections alone grew
+# out of the reference's tables, since such a row says as much by standing
+# there. So neither report may tell such an agent from one that the reference
+# never recorded: the reference in which it stood is set against the same one
+# without its rows.
+test_that("no report tells an agent of the withheld infections alone from one never recorded", {
+  agent_slots <- c("infectious_agent_detection_rate_per_agent_table",
+                   "infectious_agent_detection_rate_per_agent_ontology_table")
+  overall_rate <- list(list(
+    table = "ssi_rate_table",
+    keys = c(row_kind = "overall", level = NA, parent_group = NA)))
+  found_alone <- never_found <- withheld_base("bsi")
+  for (slot in agent_slots) {
+    agents <- withheld_base("bsi")$ref[[slot]]
+    # The Gram-positive agents, which the fixture has in 6 pneumonias.
+    rows <- which(agents$n_hap == 6L)
+    expect_gt(length(rows), 0L)
+    never_found$ref[[slot]] <- agents[-rows, ]
+    agents[rows, "n_hap"] <- 0L
+    found_alone$ref[[slot]] <- agents
+  }
+  references <- lapply(list(found_alone, never_found),
+                       withheld_marked_reference, marks = overall_rate)
+  # The case is one only where the calculation did take rows out.
+  expect_identical(nrow(references[[1]][[agent_slots[[1]]]]),
+                   nrow(references[[2]][[agent_slots[[1]]]]))
+  expect_true(any(!is.na(references[[1]]$withheld$key_column) &
+                    references[[1]]$withheld$part == "row_removed"))
+
+  printed <- function(report, data_name, data, rows) {
+    tbl <- render_case(report, "all", data_name, data,
+                       label = "tbl-agent-per-infection-rate",
+                       extras = list(infectiousAgentRows = rows))
+    notes <- tbl$`_footnotes`
+    list(as.character(gt::as_latex(tbl)),
+         notes[c("locname", "colname", "rownum", "footnotes")])
+  }
+  benchmarks <- lapply(references, function(ref) {
+    neoipcr::get_benchmark_data(own = withheld_base("bsi")$own, ref = ref)
+  })
+  for (rows in c("groups", "ontology")) {
+    expect_identical(
+      printed("Reference-Report", "reference_data", references[[1]], rows),
+      printed("Reference-Report", "reference_data", references[[2]], rows),
+      info = rows)
+    expect_identical(
+      printed("Partner-Report", "benchmark_data", benchmarks[[1]], rows),
+      printed("Partner-Report", "benchmark_data", benchmarks[[2]], rows),
+      info = rows)
+  }
+  # Nor do the texts that compare the department with the reference, whose
+  # reasons for a missing benchmark follow the same record.
+  texts <- lapply(benchmarks, function(benchmark) {
+    report <- knit_partner_report(
+      benchmark, list(includeOutlierInterpretation = TRUE))
+    expect_null(report$message)
+    # Without the time of the report and the place of its figures' files.
+    lines <- visible_lines(report)
+    sub("src=\"[^\"]*\"", "", lines[!grepl("UTC$", lines)])
+  })
+  expect_identical(texts[[1]], texts[[2]])
+})
+
+# A bound of the operations' intervals is named with the measure after it, and
+# a quartile's with the quartile before it. A mark of one stands noted at the
+# column that prints it, and nowhere where the setting prints no interval.
+test_that("the Partner surgical-procedure table notes a mark of an
+           operations interval where it prints one", {
   slot <- "surgery_rate_table"
   base <- withheld_base()
-  for (part in c("ci_lower_operations", "q1_ci_upper_operations")) {
+  columns <- c(ci_lower_operations = "pooled_ref_operations",
+               q1_ci_upper_operations = "q1_ref_operations")
+  for (part in names(columns)) {
     ds <- withheld_dataset_with_marks(
       stats::setNames(list(withheld_reference_slot(base, slot)), slot),
       list(list(table = slot, part = part)))
@@ -1280,19 +1390,28 @@ test_that("the Partner surgical-procedure table leaves a mark of an
     expect_true(paste0(part, "_ref") %in% names(withheld_table), info = part)
     expect_true(all(is.na(withheld_table[[paste0(part, "_ref")]])),
                 info = part)
-    tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
-      surgery_rate_table = withheld_table,
-      dataset_names = c("own", "ref"),
-      withheld = list(ref = ds$withheld)),
-      label = "tbl-surgical-procedure-rates")
-    expect_equal(length(grep("withholds", unlist(tbl$`_footnotes`$footnotes),
+    # The base has no quartile of the operations, whose columns print only
+    # where a row has one.
+    withheld_table$q1_operations_ref[1] <- 1.5
+    render <- function(ci) {
+      render_case("Partner-Report", ci, "benchmark_data", list(
+        surgery_rate_table = withheld_table,
+        dataset_names = c("own", "ref"),
+        withheld = list(ref = ds$withheld)),
+        label = "tbl-surgical-procedure-rates")
+    }
+    fn <- column_footnotes(render("all"))
+    expect_identical(names(fn)[fn == column_note], columns[[part]],
+                     info = part)
+    expect_equal(length(grep("withholds",
+                             unlist(render("none")$`_footnotes`$footnotes),
                              fixed = TRUE)), 0L, info = part)
   }
 })
 
 # The engine hands the surgery slot's key column as a factor over its fixed
 # grid rows, `overall` first and the eight groups in their order
-# (R/calc-tables.R:2044 and :1748, at the pinned commit); the stored
+# (`.surgery_row_levels` in neoipcr's R/calc-tables.R); the stored
 # fixture keeps that type, and the chunk's label recode must work on it and
 # keep the grid's row order. The first expectation pins the engine's own
 # type on the fixture: a hand-built character column would hide a chunk that
