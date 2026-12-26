@@ -156,7 +156,9 @@
     neither is refused. The build report names it in its backup field, not among its outputs. The build asks
     for the backup password at a hidden prompt, clears any value the environment already carried before
     asking, and hands what it read to the data child in the NEOIPC_BACKUP_PASSWORD environment variable; an
-    ambient value of that variable is not used. Online set.
+    ambient value of that variable is not used. An empty password, or one of blanks alone, ends the build
+    before the import, and so does, on Windows, one with a quotation mark, a percent sign, or a backslash
+    at its end, none of which reaches 7-Zip as typed. Online set.
 
 .PARAMETER BackupDir
     The folder for the archive of -BackupDataset, created when it does not exist yet. It must lie outside the
@@ -797,6 +799,14 @@ if (-not $isDataFileMode -and $BackupDataset -and [string]::IsNullOrWhiteSpace($
     $secureBackupPassword = Read-Host -Prompt 'Backup password' -AsSecureString
     $env:NEOIPC_BACKUP_PASSWORD =
         [System.Net.NetworkCredential]::new('', $secureBackupPassword).Password
+    if ([string]::IsNullOrWhiteSpace($env:NEOIPC_BACKUP_PASSWORD)) {
+        throw 'The archive of -BackupDataset needs a password.'
+    }
+    # The command line of cmd, by which the data step starts 7-Zip on Windows, changes a password
+    # with one of these, and the archive would not open with the one that was typed.
+    if ($IsWindows -and $env:NEOIPC_BACKUP_PASSWORD -match '["%]|\\$') {
+        throw 'On Windows, the password of the archive cannot contain a quotation mark (") or a percent sign (%), or end in a backslash (\).'
+    }
 }
 
 $qmdParams = @{}

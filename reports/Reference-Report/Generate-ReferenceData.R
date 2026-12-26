@@ -41,7 +41,8 @@ printUsage <- function() {
     "  --includeTestUnits, -t               Include test departments\n",
     "  --includeNonCorePatients, -n         Include non-core patients\n",
     "  --validationExceptionFile, -v <path> Input CSV file path\n",
-    "  --backup-dataset, -B <path>          Encrypted JSON backup (.7z)\n",
+    "  --backup-dataset, -B <path>          Encrypted JSON backup (.7z), under the\n",
+    "                                       password in NEOIPC_BACKUP_PASSWORD\n",
     "  --edition <slug>=<path>              Calculate one edition of a set from the\n",
     "                                       whole-range import and write its dataset\n",
     "                                       to <path>; repeat once per edition\n",
@@ -133,8 +134,7 @@ getDatasetOptions <- function(
   )
 }
 
-backupReferenceDataset <- function(data, backupPath) {
-  timeoutSeconds <- 60
+findSevenZip <- function() {
   sevenZip <- Sys.which("7z")
   if (is.na(sevenZip) || sevenZip == "") {
     if (.Platform$OS.type == "windows") {
@@ -159,10 +159,11 @@ backupReferenceDataset <- function(data, backupPath) {
   if (is.na(sevenZip) || sevenZip == "") {
     rlang::abort("7z is required for --backup-dataset but was not found in PATH.")
   }
-  password <- Sys.getenv("NEOIPC_BACKUP_PASSWORD", unset = NA)
-  if (is.na(password) || identical(password, "")) {
-    password <- readline("Backup password: ")
-  }
+  sevenZip
+}
+
+backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
+  timeoutSeconds <- 60
   json <- jsonlite::serializeJSON(
     data,
     pretty = FALSE
@@ -324,6 +325,26 @@ validate_edition_twins(editionTwins, editionSet)
 if (!is.null(backupDataset) && !is.character(backupDataset)) {
   rlang::abort("--backup-dataset requires a file path.")
 }
+backupPassword <- Sys.getenv("NEOIPC_BACKUP_PASSWORD")
+if (!is.null(backupDataset)) {
+  # 7-Zip writes an archive without a password as readily, and calls it a
+  # success.
+  if (!grepl("[^\\h\\v]", backupPassword, perl = TRUE)) {
+    rlang::abort(paste(
+      "The archive of --backup-dataset needs a password,",
+      "in the environment variable NEOIPC_BACKUP_PASSWORD."
+    ))
+  }
+  # The command line of cmd, which starts 7-Zip on Windows, changes a password
+  # with one of these, and the archive would not open with the one given.
+  if (.Platform$OS.type == "windows" &&
+      grepl("[\"%]|\\\\$", backupPassword)) {
+    rlang::abort(paste(
+      "On Windows, the password of the archive cannot contain a quotation",
+      "mark (\") or a percent sign (%), or end in a backslash (\\)."
+    ))
+  }
+}
 # Every file is written after the import, so a path that cannot take its file
 # ends the run here.
 for (path in c(vapply(editionTwins, `[[`, character(1), "path"),
@@ -353,6 +374,7 @@ for (path in c(vapply(editionTwins, `[[`, character(1), "path"),
     logWarn("The empty file '{probe}' stays: its folder lets nothing be deleted.")
   }
 }
+sevenZip <- if (!is.null(backupDataset)) findSevenZip()
 
 # A calculation that carries no withheld index at all has marked nothing, and
 # the dataset it writes is the one the upload takes and the audit reads, both of
@@ -402,7 +424,7 @@ rawData <- neoipcr::import_dhis2(
 )
 if (!is.null(backupDataset)) {
   logVerbose("Creating encrypted backup: {backupDataset}")
-  backupReferenceDataset(rawData, backupDataset)
+  backupReferenceDataset(rawData, backupDataset, backupPassword, sevenZip)
 }
 if (length(editionSet) > 0L) {
   # One import stands behind all editions: the loop names the edition

@@ -454,7 +454,107 @@ test_that("a set whose writing breaks off in the middle of a file leaves none", 
   }
 })
 
+# A 7-Zip that writes what it is given where the archive would stand: its
+# arguments, one to a line, and the length of its input.
+local_seven_zip <- function(env = parent.frame()) {
+  folder <- withr::local_tempdir(.local_envir = env)
+  script <- file.path(folder, "stand-in.R")
+  writeLines(c(
+    "args <- commandArgs(trailingOnly = TRUE)",
+    "input <- readLines(file('stdin'), warn = FALSE)",
+    "path <- grep('[.]7z$', args, value = TRUE)",
+    "writeLines(c(args, sum(nchar(input))), path)"
+  ), script)
+  rscript <- file.path(R.home("bin"), "Rscript")
+  if (.Platform$OS.type == "windows") {
+    writeLines(paste0("@\"", rscript, "\" --vanilla \"", script, "\" %*"),
+               file.path(folder, "7z.cmd"))
+  } else {
+    writeLines(c("#!/bin/sh", paste("exec", shQuote(rscript), "--vanilla",
+                                    shQuote(script), "\"$@\"")),
+               file.path(folder, "7z"))
+    Sys.chmod(file.path(folder, "7z"), "755")
+  }
+  withr::local_path(folder, action = "prefix", .local_envir = env)
+}
+
+test_that("the archive takes the whole import under the password as given", {
+  local_seven_zip()
+  run_dir <- withr::local_tempdir()
+  archive <- file.path(run_dir, "a.7z")
+  passwords <- c("a password", "a&b|c<d>e^f!g'h,i;j=k\\l")
+  if (.Platform$OS.type == "unix") {
+    passwords <- c(passwords, "a\"b", "50%HOME%", "end\\")
+  }
+  for (password in passwords) {
+    withr::local_envvar(NEOIPC_BACKUP_PASSWORD = password)
+    run <- run_generator(
+      c("--file", file.path(run_dir, "a.json"), "--backup-dataset", archive))
+    expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+    received <- readLines(archive)
+    expect_true(paste0("-p", password) %in% received, info = password)
+    expect_true("-mhe=on" %in% received)
+    expect_gt(as.integer(received[[length(received)]]), 0L)
+    unlink(archive)
+  }
+})
+
+test_that("a password that the archive would not have ends the run before the
+           import", {
+  local_seven_zip()
+  run_dir <- withr::local_tempdir()
+  marker <- file.path(run_dir, "imports.log")
+  passwords <- list("needs a password" = c(NA, "", " \t "))
+  if (.Platform$OS.type == "windows") {
+    passwords[["quotation mark"]] <- c("typed\"here", "typed%here", "typed\\")
+  }
+  for (message in names(passwords)) {
+    for (password in passwords[[message]]) {
+      withr::local_envvar(NEOIPC_BACKUP_PASSWORD = password)
+      run <- run_generator(
+        c("--file", file.path(run_dir, "a.json"),
+          "--backup-dataset", file.path(run_dir, "a.7z")),
+        import_marker = marker)
+      expect_false(identical(run$status, 0L), info = password)
+      output <- paste(run$output, collapse = "\n")
+      expect_match(output, message, info = password)
+      expect_no_match(output, "typed", info = password)
+      expect_length(list.files(run_dir, recursive = TRUE), 0L)
+    }
+  }
+})
+
+test_that("a computer without 7-Zip ends the run before the import", {
+  folders <- strsplit(Sys.getenv("PATH"), .Platform$path.sep)[[1L]]
+  with_seven_zip <- vapply(folders, function(folder) {
+    any(file.exists(file.path(folder, c("7z", "7z.exe", "7z.cmd", "7z.bat"))))
+  }, logical(1L))
+  withr::local_envvar(
+    PATH = paste(folders[!with_seven_zip], collapse = .Platform$path.sep),
+    NEOIPC_BACKUP_PASSWORD = "a password")
+  nowhere <- withr::local_tempdir()
+  if (.Platform$OS.type == "windows") {
+    # Windows gives a 64-bit child the third as its first.
+    withr::local_envvar(c("ProgramFiles" = nowhere,
+                          "ProgramFiles(x86)" = nowhere,
+                          "ProgramW6432" = nowhere))
+  } else {
+    skip_if_not(nzchar(Sys.which("sed")),
+                "7-Zip lies apart from the system's own programs")
+  }
+  marker <- file.path(nowhere, "imports.log")
+  run <- run_generator(
+    c("--file", file.path(nowhere, "a.json"),
+      "--backup-dataset", file.path(nowhere, "a.7z")),
+    import_marker = marker)
+  expect_false(identical(run$status, 0L))
+  expect_match(paste(run$output, collapse = "\n"), "7z is required",
+               fixed = TRUE)
+  expect_false(file.exists(marker))
+})
+
 test_that("a path that cannot take its file ends the run before the import", {
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password for the test")
   run_dir <- withr::local_tempdir()
   marker <- file.path(run_dir, "imports.log")
   blocked <- file.path(run_dir, "blocked")

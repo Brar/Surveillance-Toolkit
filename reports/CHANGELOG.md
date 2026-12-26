@@ -645,7 +645,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - `Build-ReferenceReport.ps1` writes the archive of `-BackupDataset`, which holds the records of every
   patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
   or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
-  reports, in the directory from which they are published.
+  reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
+  an empty password, or one of blanks alone, before the import, where they wrote the archive without one and
+  reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, or a
+  backslash at its end, since the archive then took another one than the password typed. A missing 7-Zip ends
+  the run before the import too.
 - `Build-ReferenceReport.ps1` writes each dataset under a name that contains `NOT-FOR-PUBLICATION`, and gives
   it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
   a failed or cancelled build leaves behind had the name of a published one. The build names the files that it

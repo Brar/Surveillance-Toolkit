@@ -193,7 +193,8 @@ public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public readonly List<string> DeclineContains = new List<string>();
     public override PSHostRawUserInterface RawUI => null;
     public override string ReadLine() => "";
-    public override SecureString ReadLineAsSecureString() => new SecureString();
+    public string HiddenAnswer = "";
+    public override SecureString ReadLineAsSecureString() => throw new NotSupportedException();
     public override void Write(string value) { }
     public override void Write(ConsoleColor f, ConsoleColor b, string value) { }
     public override void WriteLine(string value) { }
@@ -202,10 +203,10 @@ public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public override void WriteProgress(long sourceId, ProgressRecord record) { }
     public override void WriteVerboseLine(string message) { }
     public override void WriteWarningLine(string message) { }
-    // Read-Host -AsSecureString asks through this; an empty password is the answer.
+    // Read-Host -AsSecureString asks through this.
     public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) =>
         descriptions.All(d => d.ParameterTypeFullName == typeof(SecureString).FullName)
-            ? descriptions.ToDictionary(d => d.Name, d => PSObject.AsPSObject(new SecureString()))
+            ? descriptions.ToDictionary(d => d.Name, d => PSObject.AsPSObject(new System.Net.NetworkCredential("", HiddenAnswer).SecurePassword))
             : throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t) => throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t, PSCredentialTypes a, PSCredentialUIOptions o) => throw new NotSupportedException();
@@ -247,11 +248,12 @@ public sealed class PromptChoiceAnswerHost : PSHost {
 
     # Runs the builder in a runspace of that host — same stub PATH and fake-*
     # environment as $InvokeBuilder — answering no at every prompt whose message
-    # carries one of $DeclineContains and yes at every other ask. Returns what the
-    # operator saw: the thrown error, the error and warning streams, the notices of
-    # Write-Host, and the prompt records.
+    # carries one of $DeclineContains and yes at every other ask, and $HiddenAnswer at
+    # the hidden prompt for the archive's password. Returns what the operator saw: the
+    # thrown error, the error and warning streams, the notices of Write-Host, and the
+    # prompt records.
     $script:InvokeBuilderAnsweredHost = {
-        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText, $DeclineContains)
+        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $CallText, $DeclineContains, $HiddenAnswer = 'a password for the test')
         $savedPath = $env:PATH
         $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
         $savedRscriptLog = ${env:NEOIPC_FAKE_RSCRIPT_LOG}
@@ -259,6 +261,7 @@ public sealed class PromptChoiceAnswerHost : PSHost {
         $savedRealRscript = ${env:NEOIPC_FAKE_RSCRIPT_REAL}
         $h = [PromptChoiceAnswerHost]::new()
         foreach ($needle in $DeclineContains) { $h.AnswerUserInterface.DeclineContains.Add($needle) }
+        $h.AnswerUserInterface.HiddenAnswer = $HiddenAnswer
         $rs = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace($h)
         $rs.Open()
         $ps = $null
@@ -2215,13 +2218,12 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
     Context 'The archive of the patients'' records' {
         BeforeAll {
             $script:BuildWithBackup = {
-                param([string]$Name, [string]$MoreArguments)
+                param([string]$Name, [string]$MoreArguments, [string]$HiddenAnswer = 'a password for the test')
                 Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
                 $out = Join-Path $TestDrive $Name
-                # The answering host gives an empty password at the prompt, which the stand-in does not read.
                 $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (
                     "& $(& $Quote $BuilderPath) -Token $SyntheticToken -OutputDir $(& $Quote $out) -BackupDataset -JsonReport $MoreArguments"
-                ) @()
+                ) @() $HiddenAnswer
                 [pscustomobject]@{ Out = $out; Result = $result; Report = (Test-Path -LiteralPath $out) ? (& $ReadBuildReport $out) : $null }
             }
         }
@@ -2242,6 +2244,22 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             @(Get-ChildItem -LiteralPath $build.Out -Recurse -Filter '*.7z') | Should -BeNullOrEmpty
             @($build.Result.Notices) -like "*'$($archive[0].FullName)'. Never publish it." |
                 Should -HaveCount 1 -Because 'the build ends by naming the file with every patient''s records'
+        }
+
+        It 'refuses <What> for its password before any child runs' -ForEach @(
+            @{ What = 'an empty answer'; Answer = ''; Message = 'needs a password.' }
+            @{ What = 'an answer of blanks'; Answer = " `t "; Message = 'needs a password.' }
+            if ($IsWindows) {
+                @{ What = 'an answer with a quotation mark'; Answer = 'typed"here'; Message = 'cannot contain a quotation mark (")' }
+                @{ What = 'an answer with a percent sign'; Answer = 'typed%here'; Message = 'or a percent sign (%)' }
+                @{ What = 'an answer that ends in a backslash'; Answer = 'typedhere\'; Message = 'or end in a backslash (\)' }
+            }
+        ) {
+            $build = & $BuildWithBackup 'out-no-password' "-BackupDir '$TestDrive/archive-no-password'" $Answer
+            $build.Result.Thrown | Should -Match ([regex]::Escape($Message))
+            $build.Result.Thrown | Should -Not -Match 'typed'
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
         }
 
         It 'refuses <What> before any child runs' -ForEach @(
