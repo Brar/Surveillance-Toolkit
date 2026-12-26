@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 14:28+0100\n"
+"POT-Creation-Date: 2026-12-26 17:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1570,13 +1570,19 @@ msgstr ""
 #. type: Hash Value: methods secondary_bsi
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
+msgstr ""
+
+#. type: Hash Value: methods secondary_bsi_quartile_suppression
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
 msgstr ""
 
 #. type: Hash Value: methods secondary_bsi_stored
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
 msgstr ""
 
 #. type: Hash Value: methods sparse_data
@@ -2849,6 +2855,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates; the departments' quartiles are the reference."
+msgstr ""
+
+#. type: Hash Value: tbl-risk-density-rates access_share_footnote_no_quartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates."
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates any

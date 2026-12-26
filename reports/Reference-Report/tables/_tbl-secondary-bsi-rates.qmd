@@ -65,8 +65,10 @@ cw <- compute_col_widths(tbl_data, stub_min = 25)
 
 # The follow-up share's width comes out of the stub, as the resistance tables
 # do for their share column, and the data columns share any shortfall in
-# proportion so the declared widths keep their 100%.
-followup_w <- if (sec_followup) cw$pooled else 0
+# proportion so the declared widths keep their 100%. The share prints no
+# interval, so it takes no more than its head needs, and leaves the room to the
+# columns whose intervals would else break off their figure.
+followup_w <- if (sec_followup) min(cw$pooled, 10) else 0
 # The floor guards the stub after the Followed up column's width is taken
 # from it; without that column, as in a table whose stored data predates
 # the engine, nothing is taken and the stub stands at its computed width.
@@ -347,6 +349,7 @@ gt_tbl <- gt_tbl |>
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
 gt_tbl <- hide_engine_columns(gt_tbl) |>
+  leave_out_empty_quartiles(sR) |>
   open_limit_note(sR)
 
 row_keys <- list(event_type_key = as.character(tbl_data$event_type_key))

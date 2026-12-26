@@ -269,6 +269,109 @@ any_quartile_interval <- function(data, suffix = "") {
   any(!is.na(unlist(data[intersect(limits, names(data))])))
 }
 
+# Whether any row of a table shows a quartile. `suffix` is what the columns of
+# the quartiles carry behind their names, one or several.
+shows_quartile <- function(data, suffix = "") {
+  quartiles <- outer(c("q1", "q2", "q3"), suffix, paste0)
+  any(!is.na(unlist(data[intersect(quartiles, names(data))])))
+}
+
+# How a table prints an interval with its figure: in the pattern that the report
+# has for a table whose quartiles crowd it, on a line of its own beside their
+# intervals, and else on the figure's line.
+interval_pattern <- function(data, suffix = "") {
+  if (shows_quartile(data, suffix)) ci_pattern_text_default else
+    ci_pattern_text_inline
+}
+
+# How many departments enter the quartiles of each row, for the note beneath a
+# table, which says so only of a measure whose quartiles show in some row: `NA`
+# in every row otherwise. `rows` picks the measure's rows.
+shown_quartile_departments <- function(data, suffix = "",
+                                       rows = rep(TRUE, nrow(data))) {
+  data <- data[rows, ]
+  counts <- data[[paste0("quartile_departments", suffix)]]
+  if (shows_quartile(data, suffix)) counts else rep(NA, length(counts))
+}
+
+# A built table without the quartiles that none of its rows shows: three columns
+# of dashes would take their room from the intervals. The other columns share
+# the room in proportion to their widths. `measures` gives the built columns of
+# the three quartiles, once for each measure that the table has.
+leave_out_empty_quartiles <- function(
+    gt_tbl, sR,
+    measures = list(unlist(sR$table_headers[c("q1", "q2", "q3")]))) {
+  head <- gt_tbl$`_boxhead`
+  visible <- head$type %in% c("default", "stub")
+  empty <- unlist(lapply(measures, function(columns) {
+    columns <- intersect(columns, head$var[visible])
+    if (all(is.na(unlist(gt_tbl$`_data`[columns])))) columns
+  }))
+  if (length(empty) == 0L) {
+    return(gt_tbl)
+  }
+  percent <- as.numeric(sub("%$", "", unlist(head$column_width[visible])))
+  left <- !head$var[visible] %in% empty
+  gt_tbl <- gt::cols_hide(gt_tbl, columns = tidyselect::all_of(empty))
+  if (length(percent) != sum(visible) || anyNA(percent)) {
+    rlang::abort("a table that leaves its quartiles out gives no width of a column in percent")
+  }
+  percent <- percent * sum(percent) / sum(percent[left])
+  gt::cols_width(gt_tbl, .list = Map(function(column, width) {
+    rlang::new_formula(column, gt::pct(width))
+  }, head$var[visible][left], percent[left]))
+}
+
+# The tables of both reports that print quartiles, by the parameter that shows
+# each: the dataset's table, and the measures in it whose quartiles print, by
+# what the names of their columns carry behind the quartile's.
+tables_with_quartiles <- list(
+  includeRiskDensityRateTable = list(
+    usage_density_rate_table = "", patients_exposed_table = ""),
+  includeAntibioticUtilisationTable = list(
+    antibiotic_utilization_table = c("", "_share")),
+  includeSurgicalProcedureRateTable = list(
+    surgery_rate_table = c("_share", "_operations")),
+  includeIncidenceDensityTable = list(incidence_density_rate_table = ""),
+  includeDeviceAssociatedIncidenceDensityTable = list(
+    dev_ass_incidence_density_rate_table = ""),
+  includeSecondaryBsiRateTable = list(secondary_bsi_rate_table = ""),
+  includeInfectiousAgentDetectionRateTable = list(
+    infectious_agent_detection_rate_per_inf_type_table = ""),
+  includeAntibioticResistanceTestRateTable = list(
+    resistance_test_rate_table = ""),
+  includeAgentPerInfectionRateTable = list(
+    infectious_agent_detection_rate_per_agent_table = ""),
+  includeResistantPathogenInfectionRateTable = list(
+    abr_infection_rate_table = ""),
+  includeOrganismResistanceRateTable = list(
+    infectious_agent_resistance_rate_table = ""))
+
+# Whether a report shows a quartile in any table, which every methods text that
+# speaks of quartiles asks first. The dataset decides and not
+# whether it has a reference: beside a reference of an earlier release, the join
+# can leave each of the reference's figures empty. `suffix` is the one a join
+# gave the reference's columns, and `rows` says which rows the tables of
+# infectious agents print, the reporting groups or the whole ontology.
+report_shows_quartiles <- function(dataset, params, suffix = "",
+                                   rows = "groups") {
+  shown <- vapply(names(tables_with_quartiles),
+                  function(name) isTRUE(params[[name]]), logical(1))
+  tables <- unlist(unname(tables_with_quartiles[shown]), recursive = FALSE)
+  any(vapply(names(tables), function(table) {
+    ontology <- sub("_table$", "_ontology_table", table)
+    held <- if (identical(rows, "ontology") && !is.null(dataset[[ontology]]))
+      dataset[[ontology]] else dataset[[table]]
+    # NEOIPC-PERMANENT(dataset-format): a stored dataset outlives every
+    # release, and an earlier one has this table under its earlier name.
+    if (is.null(held) &&
+        identical(table, "infectious_agent_resistance_rate_table")) {
+      held <- dataset$organism_resistance_rate_table
+    }
+    is.data.frame(held) && shows_quartile(held, paste0(tables[[table]], suffix))
+  }, logical(1)))
+}
+
 # The rows of a reference's shares whose limits print as whole percents: those
 # that its dataset flags as sparse. The engine stores the limits of such a row
 # in whole percents, since one decimal in so small a row still tells which

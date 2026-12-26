@@ -2047,8 +2047,9 @@ contributors_measures_key <- function(sR, entry) {
 #' row: the table's shared count where its rows enter alike, each row's own
 #' count where they differ. A count of zero enters just as a positive one
 #' does, so the blank quartiles a table prints stand beside the reason.
-#' A table without the column, a dataset saved before the engine carried
-#' it, answers nothing.
+#' A table of which no row shows a quartile prints none of their columns and
+#' answers nothing, nor does one without the column, of a dataset saved before
+#' the engine carried it.
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table.
 #' @return NULL, or a list with the shared `count` or the rows' `counts`,
@@ -2062,12 +2063,9 @@ table_quartile_departments <- function(dataset, table) {
   # benchmark join suffixes the embedded reference's whole table `_ref`,
   # and quartiles are computed for the reference side only, so a benchmark
   # table carries this count under that suffix alone.
-  counts <- if ("quartile_departments" %in% names(tbl)) {
-    tbl[["quartile_departments"]]
-  } else {
-    tbl[["quartile_departments_ref"]]
-  }
-  if (is.null(counts)) {
+  suffix <- if ("quartile_departments" %in% names(tbl)) "" else "_ref"
+  counts <- tbl[[paste0("quartile_departments", suffix)]]
+  if (is.null(counts) || !shows_quartile(tbl, suffix)) {
     return(NULL)
   }
   entered <- unique(counts[!is.na(counts)])

@@ -148,7 +148,7 @@ if (!is.null(tbl_data) &&
 
   # Reset to the default CI pattern in case an earlier sibling table mutated
   # the shared `ci_pattern_text` to inline.
-  ci_pattern_text <- ci_pattern_text_default
+  ci_pattern_text <- interval_pattern(tbl_data, "_ref")
 
   # The interval texts the merged cells print: the department's own intervals
   # — the pooled share's and each infection type's — never open a side, the
@@ -761,6 +761,7 @@ if (!is.null(tbl_data) &&
       as.vector(outer(paste0("_", names(ia_types)),
                       c("_own", "_ref"), paste0)),
       "_own", "_ref")) |>
+    leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
   tbl

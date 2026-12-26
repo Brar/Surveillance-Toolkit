@@ -1365,6 +1365,13 @@ tbl-risk-density-rates:
     of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
     share concern antibiotic use in human health as a whole, not the care
     of high-risk neonates; the departments' quartiles are the reference.
+  # The same footnote where the table shows no quartiles for the Access share.
+  access_share_footnote_no_quartiles: >-
+    Access share: Access days of therapy among all days of therapy. No target
+    is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and
+    of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
+    share concern antibiotic use in human health as a whole, not the care
+    of high-risk neonates.
   # The entity the Access share's denominator counts, for the share form of the
   # sparse-data footnote.
   access_share_sparse_units: "days of therapy"
@@ -1749,8 +1756,7 @@ methods:
     identified at the primary site, it has to hold a matching one, and where
     none was — always so for NEC — any laboratory-confirmed bloodstream
     infection of that window counts. Catheter-associated infections are
-    excluded. Secondary BSI rates tend to have small event counts, which
-    frequently leads to quartile suppression.
+    excluded.
   # The table of secondary bloodstream infections prints the Followed up
   # column only where the engine measured the follow-up; the rate's own
   # denominator is the infections followed up in both shapes.
@@ -1764,8 +1770,12 @@ methods:
     infection; where an infectious agent was identified at the primary site,
     it has to hold a matching one, and where none was — always so for NEC —
     any laboratory-confirmed bloodstream infection of that window counts.
-    Catheter-associated infections are excluded. Secondary BSI rates tend to
-    have small event counts, which frequently leads to quartile suppression.
+    Catheter-associated infections are excluded.
+  # Translators: this sentence follows either of the two texts above in a report
+  # that shows quartiles; a report without any leaves it out.
+  secondary_bsi_quartile_suppression: >-
+    Secondary BSI rates tend to have small event counts, which frequently leads
+    to quartile suppression.
   agent_per_infection: >-
     The agent-per-infection rate measures how frequently specific pathogens are
     detected relative to the number of infections in which any infectious agent

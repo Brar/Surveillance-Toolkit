@@ -1597,16 +1597,17 @@ compute_col_widths <- function(tbl_data, stub_min, has_reference = TRUE,
 # as the rate's and the pooled figure's, whose settings decide whether they print
 # an interval, but beside a reference no wider than they need: for the share with
 # its interval on one line or, in the smaller type beside the quartiles'
-# intervals, on two, and for the head of a share that never prints one
-# (`interval`). The stub gives up that room as far as 22, and the other columns
-# share the rest in proportion: `scale` is the factor to their widths, so that
-# all add up to 100.
-share_col_widths <- function(cw, own, reference, interval = TRUE) {
+# intervals, on two (`quartiles` says whether the table shows any), and for the
+# head of a share that never prints one (`interval`). The stub gives up that
+# room as far as 22, and the other columns share the rest in proportion: `scale`
+# is the factor to their widths, so that all add up to 100.
+share_col_widths <- function(cw, own, reference, interval = TRUE,
+                             quartiles = TRUE) {
   most <- if (!reference) {
     cw$rate
   } else if (!interval) {
     10
-  } else if (include_quartile_ci) {
+  } else if (include_quartile_ci && quartiles) {
     11
   } else {
     17
@@ -1973,6 +1974,12 @@ secondary_bsi_rate_engine <- local({
   sb <- benchmark_data$secondary_bsi_rate_table
   !is.null(sb) && "followup_pooled_own" %in% names(sb)
 })
+
+# Whether any table of the report shows a quartile of its reference; the methods
+# texts that speak of quartiles print only then.
+quartiles_shown <- report_shows_quartiles(benchmark_data, params,
+                                          suffix = "_ref",
+                                          rows = infectious_agent_rows)
 ```
 
 ```{r Classify metrics}

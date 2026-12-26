@@ -612,6 +612,8 @@ if (all(pe_own_columns %in% names(pe_data))) {
   tbl <- hide_engine_columns(tbl, suffixes = c(
     "_own_patients_exposed", "_own_mean_days",
     "_ref_patients_exposed", "_ref_mean_days")) |>
+    leave_out_empty_quartiles(
+      sR, list(paste0("q", 1:3, "_exp"), paste0("q", 1:3, "_days"))) |>
     open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
@@ -629,13 +631,13 @@ if (all(pe_own_columns %in% names(pe_data))) {
       list(measure = sR$`tbl-patients-exposed`$measure_exposed,
            rule = "count", units = sR$contributors$unitsPatients,
             labels = pe_row_labels[pe_rows == "patients_exposed"],
-            counts = pe_data$quartile_departments_ref[
-              pe_rows == "patients_exposed"]),
+            counts = shown_quartile_departments(
+              pe_data, "_ref", rows = pe_rows == "patients_exposed")),
        list(measure = sR$`tbl-patients-exposed`$measure_mean_days,
             rule = "count", units = sR$contributors$unitsExposedPatients,
             labels = pe_row_labels[pe_rows == "mean_days"],
-            counts = pe_data$quartile_departments_ref[
-              pe_rows == "mean_days"])))
+            counts = shown_quartile_departments(
+              pe_data, "_ref", rows = pe_rows == "mean_days"))))
   if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)

@@ -299,7 +299,10 @@ if (rd_new_shape) {
       placement = "right"
     ) |>
     tab_footnote(
-      footnote = sR$`tbl-risk-density-rates`$access_share_footnote,
+      footnote = if (shows_quartile(
+        tbl_data[tbl_data$factor %in% "access_share", ]))
+        sR$`tbl-risk-density-rates`$access_share_footnote else
+          sR$`tbl-risk-density-rates`$access_share_footnote_no_quartiles,
       locations = gt::cells_stub(
         rows = tidyselect::any_of(sR$`tbl-risk-density-rates`$access_share)),
       placement = "right")
@@ -404,6 +407,7 @@ gt_tbl <- gt_tbl |>
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
 gt_tbl <- hide_engine_columns(gt_tbl) |>
+  leave_out_empty_quartiles(sR) |>
   open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries
@@ -421,10 +425,10 @@ contrib <- contributors_note(
   measures = list(
     list(rule = "days", units = sR$contributors$unitsPatientDays,
          labels = us_labels[us_days],
-         counts = tbl_data$quartile_departments[us_days]),
+         counts = shown_quartile_departments(tbl_data, rows = us_days)),
     list(measure = sR$contributors$measureAccessShare,
          rule = "days", units = sR$contributors$unitsDaysOfTherapy,
-         counts = tbl_data$quartile_departments[!us_days])))
+         counts = shown_quartile_departments(tbl_data, rows = !us_days))))
 if (length(contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = contrib)
