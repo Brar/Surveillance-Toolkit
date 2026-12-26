@@ -16,7 +16,9 @@ include_localised("_methods-organism-resistance.Rmd")
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-organism-resistance-rate
+#| eval: !expr 'params$includeOrganismResistanceRateTable'
 #| tbl-cap: !expr 'sR$headings$organism_resistance'
 #| tbl-cap-location: top
 
@@ -136,15 +138,17 @@ ci_pattern_text <- ci_pattern_text_inline
 # the older shape — leaves no text, and that cell stands with the bare figure.
 # The Tested share folds its interval under the same setting as the rate; it
 # is a pooled share, so its bounds are never open.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 if ("ci_lower" %in% names(tbl_data))
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+    whole = whole_percent_rows(tbl_data))
 if ("tested_ci_lower" %in% names(tbl_data))
   tbl$tested_ci_text <- interval_display(
     tbl_data$tested_ci_lower, tbl_data$tested_ci_upper, FALSE, FALSE,
-    0, sR$interval_open, fmt_ci)
+    0, sR$interval_open, fmt_ci,
+    whole = whole_percent_rows(tbl_data, prefix = "tested_"))
 if ("q1_ci_lower" %in% names(tbl_data)) {
   tbl$q1_ci_text <- interval_display(
     tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
@@ -307,21 +311,17 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_name_engine else
-          sR$`tbl-organism-resistance-rate`$`rate_name`,
-        "} = \\frac{\\text{",
-        if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_numerator_engine else
-          sR$`tbl-organism-resistance-rate`$`rate_numerator`,
-        "}}{\\text{",
-        if (ia_engine) sR$`tbl-organism-resistance-rate`$rate_denominator_engine else
-          sR$`tbl-organism-resistance-rate`$`rate_denominator`,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = if (ia_engine)
+        sR$`tbl-organism-resistance-rate`$rate_name_engine else
+        sR$`tbl-organism-resistance-rate`$rate_name,
+      numerator = if (ia_engine)
+        sR$`tbl-organism-resistance-rate`$rate_numerator_engine else
+        sR$`tbl-organism-resistance-rate`$rate_numerator,
+      denominator = if (ia_engine)
+        sR$`tbl-organism-resistance-rate`$rate_denominator_engine else
+        sR$`tbl-organism-resistance-rate`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "organism_resistance_rate"),
     placement = "right"
   ) |>
@@ -408,14 +408,6 @@ if (include_pooled_ci) {
           columns = sR$table_headers$count, rows = ia_rate_sparse),
         placement = "right")
   }
-  if (any(rate_no_interval)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note,
-        locations = cells_body(
-          columns = sR$table_headers$pooled, rows = rate_no_interval),
-        placement = "right")
-  }
   if (any(rate_df_low)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -433,15 +425,12 @@ if (include_pooled_ci) {
           columns = sR$table_headers$count, rows = ia_rate_sparse),
         placement = "right")
   }
-  if (any(rate_no_interval)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = sR$no_interval_note_short,
-        locations = cells_body(
-          columns = sR$table_headers$pooled, rows = rate_no_interval),
-        placement = "right")
-  }
 }
+gt_tbl <- gt_tbl |>
+  no_interval_notes(
+    sR, sR$table_headers$pooled, rate_no_interval,
+    few_departments = stored_flag(tbl_data, "few_departments"),
+    include_ci = include_pooled_ci)
 if (ia_engine && "tested_pooled" %in% names(tbl_data)) {
   with_tested <- !is.na(tbl_data$tested_pooled)
   tested_no_interval <-
@@ -479,16 +468,11 @@ if (ia_engine && "tested_pooled" %in% names(tbl_data)) {
           rows = ia_tested_sparse),
         placement = "right")
   }
-  if (any(tested_no_interval)) {
-    gt_tbl <- gt_tbl |>
-      gt::tab_footnote(
-        footnote = if (include_pooled_ci) sR$no_interval_note
-                   else sR$no_interval_note_short,
-        locations = cells_body(
-          columns = tidyselect::any_of(sR$table_headers$tested),
-          rows = tested_no_interval),
-        placement = "right")
-  }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$tested, tested_no_interval,
+      few_departments = stored_flag(tbl_data, "tested_few_departments"),
+      include_ci = include_pooled_ci)
   if (include_pooled_ci && any(tested_df_low)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -532,10 +516,11 @@ if (any(ia_residual, na.rm = TRUE)) {
 ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "count",
                                 units = sR$contributors$unitsTestedInfectionsWithAgent,
                                 scope = "row",
-                                row_labels = as.character(gt_tbl$`_data`$group))
+                                row_labels = as.character(gt_tbl$`_data`$group),
+                                row_groups = ia_category_labels(tbl_data$abr, sR))
 if (length(ia_contrib))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = ia_contrib)
+    gt::tab_source_note(source_note = gt::md(ia_contrib))
 
 # The zero note explains why this Q1 interval can only start at zero; its
 # counts are the row's own, so each row carries its own note.
@@ -548,10 +533,22 @@ gt_tbl <- gt_tbl |>
 # The engine's workings — effective values, degrees of freedom, and flags,
 # the Tested share's under its prefix — stand beside the figures it stores
 # and are never printed.
-gt_tbl <- hide_engine_columns(gt_tbl, prefixes = c("", "tested_"))
+gt_tbl <- hide_engine_columns(gt_tbl, prefixes = c("", "tested_")) |>
+  open_limit_note(sR)
 
-gt_tbl
+row_keys <- withheld_key_values(tbl_data, ia_slot)
+gt_tbl |>
+  withheld_notes(
+    reference_data, ia_slot, row_keys,
+    c(withheld_rate_columns(sR),
+      stats::setNames(
+        list(c("tested_pooled", "tested_ci_lower", "tested_ci_upper")),
+        sR$table_headers$tested)),
+    sR, pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(reference_data, ia_slot, sR, row_keys)
 } else {
-  cat(sR$`tbl-organism-resistance-rate`$no_data)
+  no_data_table(
+    if (withheld_table_whole(reference_data, ia_slot)) sR$withheld_table_note
+    else sR$`tbl-organism-resistance-rate`$no_data)
 }
 ```

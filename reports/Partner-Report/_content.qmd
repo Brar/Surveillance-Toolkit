@@ -39,6 +39,23 @@ include_localised("_validation-summary.Rmd")
 
 ```{r}
 #| output: asis
+.show(params$includeValidationSummaryTable && params$includeIntroductionTexts &&
+        reconciliation_corrected_records(
+          benchmark_data$reconciliationSummary[c("own", "ref")]))
+```
+
+```{r}
+#| output: asis
+include_localised("_reconciliation-summary.Rmd")
+```
+
+```{r}
+#| output: asis
+.end()
+```
+
+```{r}
+#| output: asis
 .show(params$includeValidationSummaryTable)
 ```
 
@@ -338,7 +355,7 @@ if (show_section_diagnostics)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts)
+.show(params$includeIntroductionTexts && show_section_diagnostics)
 ```
 
 ```{r}
@@ -392,7 +409,7 @@ if (show_section_risk)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts)
+.show(params$includeIntroductionTexts && show_section_risk)
 ```
 
 ```{r}
@@ -448,7 +465,7 @@ if (show_section_surgical)
 
 ```{r}
 #| output: asis
-.show(params$includeIntroductionTexts)
+.show(params$includeIntroductionTexts && show_section_surgical)
 ```
 
 ```{r}

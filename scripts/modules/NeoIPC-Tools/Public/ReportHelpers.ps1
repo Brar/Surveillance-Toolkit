@@ -52,6 +52,39 @@ function Get-NeoIPCRenderLogLevel {
 
 <#
 .SYNOPSIS
+Whether a render output line is the loader naming the neoipcr it loaded.
+
+.DESCRIPTION
+load_neoipcr() (reports/common/load-neoipcr.R) announces every load on stderr: the source
+branch names the checkout it read, the installed branch the version and the library. A
+render must not run a neoipcr the operator cannot see it chose, so Invoke-QuartoRender,
+Invoke-Rscript, and the Partner wrapper test every line the level classifier leaves
+unclassified against this before falling through to Write-Verbose, which hides the line at
+the verbosity people actually run.
+
+.PARAMETER Line
+One line of the render output, ANSI colour sequences included.
+#>
+function Test-NeoIPCRenderAnnouncement {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory, ValueFromPipeline)]
+        [AllowEmptyString()]
+        [string]$Line
+    )
+
+    process {
+        # \e is .NET's escape-character class, so the pattern needs no literal ESC.
+        $ansi = '^(\e\[[0-9;]*m)*'
+        # ${ansi} bounds the variable name: "$ansiLoading" would be one identifier, and the
+        # dropped anchor would match a WARN line that merely contains the phrase.
+        $Line -match "${ansi}Loading neoipcr\b"
+    }
+}
+
+<#
+.SYNOPSIS
 Whether a render output line is the head of a Quarto filter warning.
 
 .DESCRIPTION
@@ -305,6 +338,12 @@ function Invoke-QuartoRender {
             # level of their own, up to the first blank one.
             $warningBody = Test-NeoIPCRenderWarningHead -Line $s
         }
+        elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
+            # The loader's line naming the neoipcr it loaded: the build log shows
+            # it at normal verbosity, or a render runs a package nobody can see
+            # it chose.
+            $s | Write-Host
+        }
         else {
             $s | Write-Verbose
         }
@@ -418,6 +457,11 @@ function Invoke-Rscript {
         }
         elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
             $s | Write-Warning
+        }
+        elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
+            # The loader's line naming the neoipcr it loaded, shown as in the
+            # Quarto render's loop.
+            $s | Write-Host
         }
         else {
             $s | Write-Verbose

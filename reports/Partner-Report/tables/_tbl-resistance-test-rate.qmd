@@ -75,14 +75,15 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     dplyr::mutate(stub_key = stub_key) |>
     dplyr::arrange(.data$stub_key)
   # Rows the reference dataset withholds as whole rows, told by the withheld
-  # index alone; the key columns are the ones the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # index, which the joined table completes for the rows the reference took
+  # out of its own; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R, at the pinned commit).
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
       benchmark_data$withheld, "resistance_test_rate_table",
       list(cond = as.character(tbl_data$cond),
            abr = as.character(tbl_data$abr)),
-      dataset_name = "ref")
+      dataset_name = "ref", joined = tbl_data)
   } else {
     rep(FALSE, nrow(tbl_data))
   }
@@ -117,10 +118,10 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   # The interval texts the merged cells print: the department's own interval
   # never opens a side, the reference's quartiles print an open lower limit as
   # the minimum of this measure, 0, and an open upper as open.
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci)
+    partner_ref_ci_texts(sR, fmt_ci, share = TRUE)
 
   tbl <- tbl_data |>
     # The engine's test totals and the department count behind the reference
@@ -313,18 +314,11 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   if (has_reference) {
     tbl <- tbl |>
       tab_footnote(
-        footnote = md(
-          paste0(
-            "$$\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_name`,
-            "} = \\frac{\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_numerator`,
-            "}}{\\text{",
-            sR$`tbl-resistance-test-rate`$`rate_denominator`,
-            "}} \\times ",
-            format_integer(100),
-            "$$"
-          )),
+        footnote = rate_formula(
+          name = sR$`tbl-resistance-test-rate`$rate_name,
+          numerator = sR$`tbl-resistance-test-rate`$rate_numerator,
+          denominator = sR$`tbl-resistance-test-rate`$rate_denominator,
+          factor = format_integer(100)),
         locations = cells_column_spanners(spanners = "department_data"),
         placement = "right"
       )
@@ -373,14 +367,16 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
       has_reference = has_reference)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
   # beneath the table, as the benchmark carries them for this slot; a
   # benchmark saved without them prints none. The statement reads the
   # benchmark's own rows, named as the stub prints them: its counts are the
   # stored rows' and the labels pair with them by position, so the stored
-  # slot — not the table's arranged frame — names the rows here.
+  # slot — not the table's arranged frame — names the rows here. A label can
+  # hold Markdown ("3^rd^ gen."), so the note is read as the stub is.
   contrib <- contributors_note(benchmark_data, "resistance_test_rate_table",
                                sR, rule = "count",
                                units = sR$contributors$unitsApplicableDetections,
@@ -389,9 +385,9 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
                                  benchmark_data$resistance_test_rate_table$abr,
                                  "_",
                                  benchmark_data$resistance_test_rate_table$cond)])
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
-      gt::tab_source_note(source_note = contrib)
+      gt::tab_source_note(source_note = gt::md(contrib))
 
   # The reference's withheld rows stand noted on their blanked figures, at
   # the pooled column and the quartiles under the reference spanner.

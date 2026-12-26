@@ -38,9 +38,10 @@ include_localised("_methods-incidence-density.Rmd")
 
 check_outlier_interpretation <- FALSE
 
-# Conditionally render table only if department data exists
-if (!is.null(benchmark_data$incidence_density_rate_table) && 
-    sum(benchmark_data$incidence_density_rate_table$n_own, na.rm = TRUE) > 0) {
+# The table prints wherever the department has a rate, one of 0 included: no
+# recorded infection over its patient-days is a result to compare. It stays
+# away only from a department without patient-days, which has no rate.
+if (any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own))) {
   
   # The reference block stands wherever the join ran and was not refused.
   # The withheld marks are read measure by measure below, and one measure's
@@ -57,7 +58,7 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
   tbl_data <- benchmark_data$incidence_density_rate_table
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone; the key column is the one the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R).
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
       benchmark_data$withheld, "incidence_density_rate_table",
@@ -160,6 +161,7 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
     gt(rowname_col = "inf") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
@@ -229,18 +231,11 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
       )
     ) |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          sR$`tbl-incidence-density-rates`$incidence_density_rate,
-          "} = \\frac{\\text{",
-          sR$`tbl-incidence-density-rates`$n_inf,
-          "}}{\\text{",
-          sR$patient_days,
-          "}} \\times ",
-          format_integer(1000),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = sR$`tbl-incidence-density-rates`$incidence_density_rate,
+        numerator = sR$`tbl-incidence-density-rates`$n_inf,
+        denominator = sR$patient_days,
+        factor = format_integer(1000)),
       locations = cells_column_spanners(spanners = "incidence_density_rate"),
       placement = "right"
     ) |>
@@ -472,12 +467,13 @@ if (!is.null(benchmark_data$incidence_density_rate_table) &&
                                sR, rule = "days",
                                units = sR$contributors$unitsPatientDays,
                                row_labels = as.character(tbl$`_data`$inf))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 
   # The engine's workings stand beside the figures and are never printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

@@ -16,6 +16,8 @@ include_localised("_methods-agent-per-infection.Rmd")
 ```
 
 ```{r}
+#| eval: !expr 'params$includeAgentPerInfectionRateTable'
+
 # The version of the table the report renders: the reporting groups of the
 # released classification, or the full ontology when the parameter asks for
 # it. A dataset saved before the classification engine carries no ontology
@@ -32,18 +34,10 @@ if (is.null(tbl_data)) {
   ia_slot <- "infectious_agent_detection_rate_per_agent_table"
   tbl_data <- reference_data[[ia_slot]]
 }
-if (is.null(tbl_data)) {
-  rlang::abort(
-    c(gettextf("The calculated dataset has no table %s.",
-               paste0("`", ia_slot, "`")),
-      "i" = gettext("It was calculated by a version of neoipcr that did not compute this table; calculate it again from its raw dataset.")),
-    class = "neoipcr_table_not_in_dataset")
-}
+if (is.null(tbl_data)) abort_table_not_stored(reference_data, ia_slot)
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
-# their printed label come from the taxonomy that preceded it. This stands in
-# its own chunk because knitr evaluates a `!expr` chunk option before the
-# chunk's own code, and the caption reads it.
+# their printed label come from the taxonomy that preceded it.
 ia_engine <- "node_id" %in% names(tbl_data)
 ia_groups <- identical(ia_slot, "infectious_agent_detection_rate_per_agent_table")
 
@@ -62,16 +56,22 @@ ia_types <- if (ia_engine)
                      names(tbl_data)] else
     character(0)
 
+row_keys <- withheld_key_values(tbl_data, ia_slot)
+
 # With the type columns the table stands wider than the portrait page: the
 # PDF takes it on a landscape page of its own, HTML keeps the page as it is.
-ia_landscape <- knitr::is_latex_output() && length(ia_types) > 0
+# A table that the dataset withholds whole gives way to a sentence.
+ia_landscape <- knitr::is_latex_output() && length(ia_types) > 0 &&
+  !withheld_table_whole(reference_data, ia_slot, row_keys)
 ```
 
 ```{r}
+#| output: asis
 #| label: tbl-agent-per-infection-rate
-#| tbl-cap: !expr 'if (ia_engine) sR$`tbl-agent-per-infection-rate`$tbl_cap_engine else sR$`tbl-agent-per-infection-rate`$`tbl-cap`'
+#| eval: !expr 'params$includeAgentPerInfectionRateTable'
+#| tbl-cap: !expr 'if (agent_per_infection_engine) sR$`tbl-agent-per-infection-rate`$tbl_cap_engine else sR$`tbl-agent-per-infection-rate`$`tbl-cap`'
 #| tbl-cap-location: top
-#| landscape: !expr 'ia_landscape'
+#| landscape: !expr 'params$includeAgentPerInfectionRateTable && ia_landscape'
 
 cw <- compute_col_widths(tbl_data, stub_min = 34)
 
@@ -92,10 +92,13 @@ ia_q_min <- if ("level" %in% names(tbl_data)) {
 } else {
   0
 }
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+# Every row but that Total is a share.
+ia_share <- if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE
+fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(".ontology_path")) |>
   dplyr::mutate(
+    group = ia_printed_names(tbl_data, sR$total),
     group = dplyr::if_else(
       !ia_engine & stringr::str_detect(group, "spp."),
       paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -134,7 +137,8 @@ if (ia_engine)
 # order-statistic intervals may.
 tbl$pooled_ci_text <- interval_display(
   tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+  whole = whole_percent_rows(tbl_data, share = ia_share))
 tbl$q1_ci_text <- interval_display(
   tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
   stored_flag(tbl_data, "q1_ci_lower_open"),
@@ -154,7 +158,9 @@ for (ia_type in names(ia_types))
   tbl[[paste0("ci_text_", ia_type)]] <- interval_display(
     tbl_data[[paste0("ci_lower_", ia_type)]],
     tbl_data[[paste0("ci_upper_", ia_type)]], FALSE, FALSE,
-    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+    minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+    whole = whole_percent_rows(tbl_data, suffix = paste0("_", ia_type),
+                               share = ia_share))
 
 # Row styling: the engine styles by `rank` and the row identity; the older
 # table styled by `taxon`.
@@ -258,7 +264,9 @@ if ("q1_ci_lower" %in% colnames(gt_tbl$`_data`)) {
 }
 
 # The infection-type columns take fixed widths, the stub gives up the space.
-ia_type_w <- if (length(ia_types) > 0) 8 else 0
+# On the landscape page, each holds an interval of the Total above 100, such as
+# "(100.0–211.5)", with the marks of two notes behind it.
+ia_type_w <- if (length(ia_types) == 0) 0 else if (ia_landscape) 11 else 9
 ia_stub_w <- max(cw$stub - length(ia_types) * ia_type_w, 24)
 
 # The widths of the other columns together with the type columns stand past
@@ -314,20 +322,15 @@ gt_tbl <- gt_tbl |>
     )
   ) |>
   tab_footnote(
-    footnote = md(
-      paste0(
-        "$$\\text{",
-        sR$`tbl-agent-per-infection-rate`$rate_name,
-        "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_numerator,
-        "}}{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_denominator,
-        "}} \\times ",
-        format_integer(100),
-        "$$"
-      )),
+    footnote = rate_formula(
+      name = sR$`tbl-agent-per-infection-rate`$rate_name,
+      numerator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_numerator,
+      denominator = if (ia_engine)
+        sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
+        sR$`tbl-agent-per-infection-rate`$rate_denominator,
+      factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
     placement = "right"
   ) |>
@@ -415,14 +418,6 @@ if (ia_engine) {
             columns = sR$table_headers$pooled,
             rows = ia_sparse & !ia_no_interval),
           placement = "right")
-    if (any(ia_no_interval))
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = ia_no_interval),
-          placement = "right")
     if (any(ia_df_low))
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
@@ -470,14 +465,29 @@ if (ia_engine) {
             columns = sR$table_headers$count,
             rows = ia_sparse_total & !ia_no_interval),
           placement = "right")
-    if (any(ia_no_interval))
-      gt_tbl <- gt_tbl |>
-        gt::tab_footnote(
-          footnote = sR$no_interval_note_short,
-          locations = cells_body(
-            columns = sR$table_headers$pooled,
-            rows = ia_no_interval),
-          placement = "right")
+  }
+  gt_tbl <- gt_tbl |>
+    no_interval_notes(
+      sR, sR$table_headers$pooled, ia_no_interval,
+      few_departments = stored_flag(tbl_data, "few_departments"),
+      include_ci = include_pooled_ci)
+
+  # Each infection type's figure has flags of its own, since it holds the
+  # infections of its type alone, and takes its notes by the same rule.
+  for (ia_type in names(ia_types)) {
+    gt_tbl <- gt_tbl |>
+      partner_ref_notes(
+        tbl_data, sR, sparse_threshold,
+        include_pooled_ci = include_pooled_ci,
+        has_reference = TRUE,
+        sparse_text = interpolate_translation(
+          if (include_pooled_ci) sR$sparse_data_share_footnote
+          else sR$sparse_data_share_footnote_no_ci,
+          units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
+          threshold = sparse_threshold),
+        sparse_total_rows = tbl_data$level == 0,
+        suffix = paste0("_", ia_type),
+        column = ia_types[[ia_type]])
   }
 
   # The Total's infectious agents that no row counts, from `n_total_only`.
@@ -554,7 +564,18 @@ gt_tbl <- gt_tbl |>
 # stand beside the figures it stores under every infection type too, and are
 # never printed.
 gt_tbl <- hide_engine_columns(
-  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi"))
+  gt_tbl, suffixes = c("", "_bsi", "_hap", "_nec", "_ssi")) |>
+  open_limit_note(sR)
 
-gt_tbl
+type_columns <- stats::setNames(
+  lapply(names(ia_types), function(type) {
+    paste0(c("pooled_", "ci_lower_", "ci_upper_"), type)
+  }),
+  unname(ia_types))
+gt_tbl |>
+  withheld_notes(
+    reference_data, ia_slot, row_keys,
+    c(withheld_rate_columns(sR), type_columns), sR,
+    pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
+  table_unless_withheld(reference_data, ia_slot, sR, row_keys)
 ```

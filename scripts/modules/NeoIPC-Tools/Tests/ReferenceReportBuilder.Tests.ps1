@@ -47,9 +47,11 @@ BeforeAll {
     # A child pwsh whose PATH leads with the stubs, run with -File; returns the child's exit code,
     # stdout, and stderr. The fake-* environment variables tell the stubs where to log and what to
     # answer with. The caller's PATH is restored in finally, as in-process environment assignments
-    # persist.
+    # persist. $RunScript replaces the builder file when a test must invoke it through a script of
+    # its own — the way a typed command line reaches an array parameter as an array literal, which
+    # -File's own binder does not do.
     $script:InvokeBuilder = {
-        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $Arguments)
+        param($StubsDir, $QuartoLog, $RscriptLog, $DatasetForRscript, $Arguments, $RunScript)
         $savedPath = $env:PATH
         $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
         $savedRscriptLog = ${env:NEOIPC_FAKE_RSCRIPT_LOG}
@@ -62,7 +64,11 @@ BeforeAll {
             ${env:NEOIPC_FAKE_RSCRIPT_REAL} = $RealRscript
             if ($DatasetForRscript) { ${env:NEOIPC_FAKE_RSCRIPT_DATASET} = $DatasetForRscript }
             else { [Environment]::SetEnvironmentVariable('NEOIPC_FAKE_RSCRIPT_DATASET', [NullString]::Value, 'Process') }
-            $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            if ($RunScript) {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $RunScript @Arguments 2>&1
+            } else {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            }
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
                 Lines = @($stdout | ForEach-Object { "$_" })
@@ -464,6 +470,60 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
         }
     }
 
+    Context 'The rate interval mode reaches the render' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-cirate'
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-ConfidenceIntervals', 'rate'
+            )
+        }
+
+        It 'the build accepts rate' {
+            $Result.Exit | Should -Be 0
+        }
+
+        It 'hands the render rate, which the setup reads as the pooled rate''s interval' {
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -like 'includeConfidenceIntervals:*' }) |
+                Should -BeExactly 'includeConfidenceIntervals:''rate'''
+        }
+    }
+
+    Context 'An interval list mixing all with a component stops the build' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $RscriptLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-mixed-ci'
+            # The typed command line's `all,rate` is an array literal to its parser;
+            # -File's binder does not form one from separate arguments (it reports a
+            # positional parameter instead), so the invocation goes through this
+            # script, which spells the literal as a person types it.
+            $wrapperText = ('& ''__BUILDER'' -DataFile ''__DATA'' -OutputDir ''__OUT'' -ConfidenceIntervals all,rate' + "`n" + 'exit $LASTEXITCODE')
+            $wrapperText = $wrapperText.
+                Replace('__BUILDER', $BuilderPath.Replace("'", "''")).
+                Replace('__DATA', $Dataset5.Replace("'", "''")).
+                Replace('__OUT', $Out.Replace("'", "''"))
+            $script:MixedWrapper = Join-Path $TestDrive 'invoke-mixed-ci.ps1'
+            [System.IO.File]::WriteAllText($MixedWrapper, $wrapperText)
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @() $MixedWrapper
+        }
+
+        It 'ends the build with a message naming the stand-alone rule' {
+            $Result.Exit | Should -Not -Be 0
+            ($Result.Lines -join "`n") | Should -Match 'stand alone' -Because 'the mixed list must say what is wrong with it'
+        }
+
+        It 'stops before any data or render step' {
+            # The floor gate decodes the dataset through the real Rscript behind
+            # the stub, so an empty log means no data step ran at all.
+            $quartoCalls = if (Test-Path -LiteralPath $QuartoLog) { @(Get-Content -LiteralPath $QuartoLog) } else { @() }
+            $rscriptCalls = if (Test-Path -LiteralPath $RscriptLog) { @(Get-Content -LiteralPath $RscriptLog) } else { @() }
+            $quartoCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the render'
+            $rscriptCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the data step'
+        }
+    }
+
     Context 'An element override forces the surgical-site infection rate table' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
@@ -597,6 +657,60 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
             $Result.Exit | Should -Be 0
             Test-Path -LiteralPath $QuartoLog | Should -BeTrue
             (& $ReadBuildReport $Out).status | Should -BeExactly 'success'
+        }
+    }
+
+    Context 'A build of the <Format> format' -ForEach @(
+        @{ Format = 'html'; Embeds = $true }
+        @{ Format = 'pdf'; Embeds = $false }
+        @{ Format = 'docx'; Embeds = $false }
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive "out-format-$Format"
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $Out, '-OutputFormats', $Format
+            )
+        }
+
+        It 'asks Quarto to embed the figures: <Embeds>' {
+            # Quarto writes the figures of every HTML report rendered from one .qmd to files of the
+            # same names, so without this a report shows the figures of the one rendered after it.
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $words[$words.IndexOf('--to') + 1] | Should -BeExactly $Format
+            $words -ccontains '--embed-resources' | Should -Be $Embeds
+        }
+    }
+
+    Context 'A build of two HTML locales' {
+        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The stubbed Quarto command records the requested profile; it does not render that locale.
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath "$QuartoLog.metafile" -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+            $script:Result = & $InvokeBuilderScript $StubsDir $QuartoLog $RscriptLog $null (
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+            )
+        }
+
+        It 'asks each locale''s HTML render to embed its figures once' {
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $renderStarts = @(0..($words.Count - 1) | Where-Object { $words[$_] -eq 'render' })
+            $renderStarts.Count | Should -Be 2 -Because 'both locales must reach Quarto'
+
+            $profiles = @()
+            for ($i = 0; $i -lt $renderStarts.Count; $i++) {
+                $end = if ($i + 1 -lt $renderStarts.Count) { $renderStarts[$i + 1] } else { $words.Count }
+                $command = @($words[$renderStarts[$i]..($end - 1)])
+                $command[$command.IndexOf('--to') + 1] | Should -BeExactly 'html'
+                @($command | Where-Object { $_ -eq '--embed-resources' }).Count |
+                    Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
+                $profiles += $command[$command.IndexOf('--profile') + 1]
+            }
+            $profiles | Sort-Object | Should -Be @('en', 'fr')
         }
     }
 

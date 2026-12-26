@@ -640,7 +640,10 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 $text | Should -Match 'length\(\w+\$n_infectious_agents\) >= 1L' -Because "$setup reads an absent agent count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'length\(\w+\$n_infections_with_agent\) >= 1L' -Because "$setup reads an absent infections-with-an-agent count as no value, including the length-zero pull of a table without the row"
                 $text | Should -Match 'if \(!show_nosocomial_opening\) "" else\s*\r?\n\s+if \(nosocomial_opening_printable\)\s*\r?\n\s+severe_infections_clause\(' -Because "$setup runs the severe-infections selector only in the shown branch under its printability flag"
-                $text | Should -Match 'if \(!show_infectious_opening\) "" else\s*\r?\n\s+if \(infectious_opening_printable\)\s*\r?\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector only in the shown branch under its printability flag"
+                # The Reference Report's setup also writes the opening's lead-in
+                # and the sentence on withheld counts between the two; no
+                # further assignment may stand there.
+                $text | Should -Match 'if \(!show_infectious_opening\) "" else\s[^<]*\bif \(infectious_opening_printable\)\s*\r?\n\s+infectious_agents_opening\(' -Because "$setup runs the infectious-agent selector only in the shown branch under its printability flag"
                 if ($setup -like 'Reference*') {
                     # The withheld edition is told apart from the unprintable
                     # one by the index: where the edition withholds the severe
@@ -658,7 +661,7 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 } else {
                     $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "clause"\)') -Because "$setup puts the clause-form note in the severe opening's place where its standing counts cannot be printed"
                 }
-                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the content file's lead-in stands before the slot, so a capital sentence would read wrong after the comma"
+                $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the opening's lead-in stands before it, so a capital sentence would read wrong after the comma"
                 $text | Should -Match 'infectious_opening_clauses <- if \(!show_infectious_opening \|\|\s+!infectious_opening_printable\) "" else' -Because "$setup prints the per-type clause block only where the opening itself prints: a note already standing in the opening's place says the figures are missing, and the block would only repeat it"
                 $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "types"\)') -Because "$setup puts the per-type figures' own sentence in the clause block's place where an opening that prints loses its type counts"
                 $flagIndex = $text.IndexOf('show_section_infectious  <-')
@@ -785,26 +788,28 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             $text = Get-ReportSource 'Reference-Report/tables/_tbl-patients-exposed.qmd'
             $block = [regex]::Match($text, '(?s)cols_width\(.*?\) \|>').Value
             $block | Should -Not -BeNullOrEmpty -Because 'the table sizes its columns'
-            $widths = @([regex]::Matches($block, 'pct\((\d+)\)') | ForEach-Object { [int]$_.Groups[1].Value })
-            $widths | Should -Be @(16, 7, 11, 8, 8, 8, 7, 11, 8, 8, 8) -Because 'the stub and the two sides of five columns fill exactly the 100 % of the text width'
+            [decimal[]]$widths = [regex]::Matches($block, 'pct\(([\d.]+)\)') | ForEach-Object { [decimal]::Parse($_.Groups[1].Value, [cultureinfo]::InvariantCulture) }
+            $widths.Count | Should -Be 11 -Because 'the stub and the two sides of five columns each have a width'
+            [System.Linq.Enumerable]::Sum($widths) | Should -Be 100 -Because 'they fill exactly the 100 % of the text width'
         }
     }
 
     Context 'the Partner exposed-patients table fits the text width' {
 
-        It 'both width blocks of the Partner table total the whole text width' {
-            # The Partner table sizes its columns in two blocks, one with the
-            # interval columns and one without. Each block must fill the
+        It 'every width block of the Partner table totals the whole text width' {
+            # The Partner table sizes its columns in three blocks: beside a
+            # reference with the quartiles' intervals, beside one without
+            # them, and without a reference. Each block must fill the
             # whole width on its own: gt reads pct() against the text area
             # and sums no column widths, so a block under 100 % prints an
             # under-filled table and gt never says so.
             $text = Get-ReportSource 'Partner-Report/tables/_tbl-patients-exposed.qmd'
             $blocks = @([regex]::Matches($text, '(?s)cols_width\((.*?)\)\r?\n'))
-            $blocks.Count | Should -Be 2 -Because 'the table sizes its columns once with the interval columns and once without'
+            $blocks.Count | Should -Be 3 -Because 'the table sizes its columns once for each of the three'
             foreach ($block in $blocks) {
-                $sum = 0
-                foreach ($pct in [regex]::Matches($block.Groups[1].Value, 'pct\((\d+)\)')) {
-                    $sum += [int]$pct.Groups[1].Value
+                $sum = [decimal]0
+                foreach ($pct in [regex]::Matches($block.Groups[1].Value, 'pct\(([\d.]+)\)')) {
+                    $sum += [decimal]::Parse($pct.Groups[1].Value, [cultureinfo]::InvariantCulture)
                 }
                 $sum | Should -Be 100 -Because 'each width block fills exactly the 100 % of the text width'
             }
@@ -1203,13 +1208,9 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $setup = Get-ReportSource 'Partner-Report/_setup.qmd'
             $setup | Should -Not -Match 'metrics\s*=\s*c\("all"'
             $setup | Should -Not -Match 'total_metric\s*=\s*"all"'
-            # A dataset stored before neoipcr's classification engine arrived
-            # carries a pooled "all" row in the per-type table. No group
-            # takes it, so the grouping step must drop it itself: the generic
-            # fallback else calls it out under its internal name.
-            $setup | Should -Match 'infectious_agent_detection_rate_per_inf_type_table"\)\)\s*\{?\s*\n\s*(#.*\n\s*)*grouped\$ungrouped\$below_q1' -Because 'the grouping drops the pooled all row of the per-type table out of the ungrouped callouts'
-            $setup | Should -Match 'grouped\$ungrouped\$below_q1 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$below_q1,\s*"all"\)' -Because 'the below-fence callout drops the pooled row by name'
-            $setup | Should -Match 'grouped\$ungrouped\$above_q3 <- remove_case_insensitive\(\s*\n?\s*grouped\$ungrouped\$above_q3,\s*"all"\)' -Because 'the above-fence callout drops the pooled row by name'
+            # That the callout leaves out the pooled "all" row which a stored
+            # dataset can carry is tested on its text, in
+            # reports/tests/testthat/test-callout-composition.R.
         }
 
         It 'the type clauses point at the table that carries the shares' {

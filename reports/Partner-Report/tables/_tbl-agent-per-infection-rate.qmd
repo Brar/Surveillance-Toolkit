@@ -105,8 +105,9 @@ if (!is.null(tbl_data) &&
   check_outlier_interpretation <- has_reference
 
   # Rows the reference dataset withholds as whole rows, told by the withheld
-  # index alone; the key columns are the ones the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # index, which the joined table completes for the rows the reference took
+  # out of its own; the key columns are the ones the engine names for the slot
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R, at the pinned commit).
   # Rows from before the classification engine carry no node id, so the
   # reading names only the key columns the printed table actually has; a
   # mark naming a column the table lacks cannot single out a printed row.
@@ -116,7 +117,7 @@ if (!is.null(tbl_data) &&
       c(if ("node_id" %in% names(tbl_data))
           list(node_id = as.character(tbl_data$node_id)),
         list(group = as.character(tbl_data$group))),
-      dataset_name = "ref")
+      dataset_name = "ref", joined = tbl_data)
   } else {
     rep(FALSE, nrow(tbl_data))
   }
@@ -161,10 +162,12 @@ if (!is.null(tbl_data) &&
   } else {
     0
   }
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
-    partner_ref_ci_texts(sR, fmt_ci, quartile_minimum = ia_ref_q_min)
+    partner_ref_ci_texts(
+      sR, fmt_ci, quartile_minimum = ia_ref_q_min,
+      share = if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE)
   for (ia_type in names(ia_types)) {
     tbl_data <- partner_own_ci_text(
       tbl_data, sR, fmt_ci, paste0("ci_text_", ia_type),
@@ -177,6 +180,7 @@ if (!is.null(tbl_data) &&
     dplyr::select(-tidyselect::any_of(c(
       "n_ref", ".ontology_path", ".ontology_path_own"))) |>
     dplyr::mutate(
+      group = ia_printed_names(tbl_data, sR$total),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -366,8 +370,10 @@ if (!is.null(tbl_data) &&
   }
 
   # The infection-type columns take fixed widths, the stub gives up the
-  # space; a share with its interval needs the wider inline pattern.
-  ia_type_w <- if (length(ia_types) > 0) 8 else 0
+  # space. On the landscape page, each holds an interval of the Total as wide
+  # as one or two infants give, such as "(100.0–5,375.8)", with the marks of
+  # two notes behind it.
+  ia_type_w <- if (length(ia_types) == 0) 0 else if (ia_landscape) 11 else 8
   ia_stub_w <- max(cw$stub - length(ia_types) * ia_type_w, 22)
 
   # The widths of the other columns together with the type columns stand
@@ -476,20 +482,15 @@ if (!is.null(tbl_data) &&
   # Formula footnote shown in all variants (GAP-04)
   tbl <- tbl |>
     tab_footnote(
-      footnote = md(
-        paste0(
-          "$$\\text{",
-          sR$`tbl-agent-per-infection-rate`$rate_name,
-          "} = \\frac{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_numerator,
-          "}}{\\text{",
-          if (ia_engine) sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
-            sR$`tbl-agent-per-infection-rate`$rate_denominator,
-          "}} \\times ",
-          format_integer(100),
-          "$$"
-        )),
+      footnote = rate_formula(
+        name = sR$`tbl-agent-per-infection-rate`$rate_name,
+        numerator = if (ia_engine)
+          sR$`tbl-agent-per-infection-rate`$rate_numerator_engine else
+          sR$`tbl-agent-per-infection-rate`$rate_numerator,
+        denominator = if (ia_engine)
+          sR$`tbl-agent-per-infection-rate`$rate_denominator_engine else
+          sR$`tbl-agent-per-infection-rate`$rate_denominator,
+        factor = format_integer(100)),
       locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
       placement = "right"
     )
@@ -515,21 +516,19 @@ if (!is.null(tbl_data) &&
     ia_sparse_total <- ia_flag_fig & tbl_data$level == 0 & ia_sparse_total_own
     ia_no_interval <- ia_flag_fig &
       stored_flag(tbl_data, "no_interval_own")
-    ia_df_low <- ia_flag_fig & stored_flag(tbl_data, "df_low_own") &
-      !ia_no_interval
     # The note speaks of the width of the interval, so a row the engine
     # stored without one carries the no-interval note alone.
-    ia_few_patients <- ia_flag_fig &
-      stored_flag(tbl_data, "few_patients_own") & !ia_no_interval
+    ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
+      !ia_no_interval
+    # A group or agent row prints a share over microbiologically confirmed
+    # infections, so its footnote takes the share form.
+    sparse_note <- interpolate_translation(
+      if (include_rate_ci) sR$sparse_data_share_footnote
+      else sR$sparse_data_share_footnote_no_ci,
+      units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
+      threshold = sparse_threshold)
     if (any(ia_sparse_share, na.rm = TRUE) ||
         any(ia_sparse_total, na.rm = TRUE)) {
-      # A group or agent row prints a share over microbiologically confirmed
-      # infections, so its footnote takes the share form.
-      sparse_note <- interpolate_translation(
-        if (include_rate_ci) sR$sparse_data_share_footnote
-        else sR$sparse_data_share_footnote_no_ci,
-        units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
-        threshold = sparse_threshold)
       if (any(ia_sparse_share & !ia_no_interval, na.rm = TRUE))
         tbl <- tbl |>
           gt::tab_footnote(
@@ -560,21 +559,32 @@ if (!is.null(tbl_data) &&
           locations = cells_body(
             columns = sR$table_headers$rate, rows = ia_no_interval),
           placement = "right")
-    if (include_rate_ci && any(ia_df_low, na.rm = TRUE))
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = sR$df_low_footnote,
-          locations = cells_body(
-            columns = sR$table_headers$rate, rows = ia_df_low),
-          placement = "right")
-    if (include_rate_ci && any(ia_few_patients, na.rm = TRUE))
+    if (include_rate_ci && any(ia_few_infants, na.rm = TRUE))
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = sR$few_patients_footnote,
           locations = cells_body(
             columns = sR$table_headers$rate,
-            rows = ia_few_patients),
+            rows = ia_few_infants),
           placement = "right")
+
+    # Each infection type's figure has flags of its own, since it rests on the
+    # infections of its type alone, and takes its notes by the same rule. The
+    # count behind it does not print, so all of them stand at the figure.
+    for (ia_type in names(ia_types)) {
+      type_figure <- !is.na(tbl_data[[paste0("pooled_", ia_type, "_own")]])
+      for (total in c(FALSE, TRUE)) {
+        tbl <- tbl |>
+          partner_own_notes(
+            tbl_data, sR, sparse_threshold,
+            include_rate_ci = include_rate_ci,
+            figure = type_figure & (tbl_data$level == 0) == total,
+            count_column = ia_types[[ia_type]],
+            value_column = ia_types[[ia_type]],
+            suffix = paste0("_", ia_type, "_own"),
+            sparse_text_flag = if (!total) sparse_note)
+      }
+    }
 
     # The Total's infectious agents that no row counts, from the engine's
     # `n_total_only_own` on the Total row.
@@ -739,7 +749,7 @@ if (!is.null(tbl_data) &&
   ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
                                   units = sR$contributors$unitsConfirmedInfections,
                                   row_labels = as.character(tbl$`_data`$group))
-  if (length(ia_contrib))
+  if (has_reference && length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)
 
@@ -750,7 +760,8 @@ if (!is.null(tbl_data) &&
     tbl, suffixes = c(
       as.vector(outer(paste0("_", names(ia_types)),
                       c("_own", "_ref"), paste0)),
-      "_own", "_ref"))
+      "_own", "_ref")) |>
+    open_limit_note(sR)
 
   tbl
 } else {

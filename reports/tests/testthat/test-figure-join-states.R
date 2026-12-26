@@ -4,8 +4,8 @@
 # join over differing rate definitions, and the benchmark holds no reference
 # dataset at all. A refusal records the figure slot in the
 # benchmark's `not_comparable` and takes the dataset none of the figure's
-# rows (neoipcr R/calc-api.R:527-528, 781-795 of the commit named in
-# reports/tests/fixtures/neoipcr-commit); an absent figure records nothing and
+# rows (`get_benchmark_data()` in neoipcr's R/calc-api.R); an absent figure
+# records nothing and
 # likewise joins no rows. Both states print the department's own figure
 # alone, so the caption, the alt text, the legend, the sentence under the
 # figure, and the interpretation callout must all speak of a comparison that
@@ -13,7 +13,7 @@
 
 # `benchmark` joined whole; the reference's rows of `slot` removed part by
 # part, as the engine joins a figure the reference lacks or refused: every
-# part or none, never one part alone (R/calc-api.R:786-795).
+# part or none, never one part alone.
 drop_reference_figure <- function(benchmark, slot) {
   benchmark[[slot]] <- lapply(benchmark[[slot]], function(part)
     part[part$dataset != "ref", , drop = FALSE])
@@ -87,6 +87,15 @@ test_that("an absent or refused reference case-mix figure prints its department'
     # reach the floor the drawn pieces ask.
     base$benchmark <- withheld_benchmark_figures_at(base$benchmark)
     for (case in join_state_cases) {
+      if (case$figure == "fig-bw") {
+        own_alt <- list(q1 = gram_label(800), q2 = gram_label(1000),
+                        q3 = gram_label(1200), mean = gram_label(1000),
+                        from = gram_label(500), to = gram_label(1500))
+      } else {
+        own_alt <- list(q1 = week_label(34), q2 = week_label(36),
+                        q3 = week_label(38), mean = week_label(36),
+                        from = week_label(30), to = week_label(43))
+      }
       for (state in c("absent", "refused")) {
         benchmark_data <<- join_state_benchmark(base, case$slot, state)
         setup_definition("Partner-Report", case$verdict)
@@ -105,9 +114,17 @@ test_that("an absent or refused reference case-mix figure prints its department'
                      info = paste(case$figure, state))
         expect_false(check_figure_interpretation,
                      info = paste(case$figure, state))
-        expect_identical(figure_option(case$file, "fig-alt"),
-                         sR$`fig-alt`[[case$figure]]$`no-bnch`,
-                         info = paste(case$figure, state))
+        expect_identical(
+          figure_option(case$file, "fig-alt"),
+          paste(
+            sR$`fig-alt`[[case$figure]]$`no-bnch`,
+            interp_alt("count-department", count = format_integer(10L)),
+            interp_alt("values-department", q1 = own_alt$q1,
+                       q2 = own_alt$q2, q3 = own_alt$q3,
+                       mean = own_alt$mean),
+            interp_alt("curve-department", from = own_alt$from,
+                       to = own_alt$to)),
+          info = paste(case$figure, state))
         expect_match(
           figure_option(case$file, "fig-cap"),
           interpolate_translation(sR$`fig-cap`$panels$`no-bnch`,

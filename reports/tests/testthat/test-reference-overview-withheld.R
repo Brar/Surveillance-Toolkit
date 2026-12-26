@@ -40,11 +40,12 @@ test_that("the reader names the withheld overview counts by their slots", {
     list(n_enrollments = slot("n_enrollments")),
     list(list(table = "n_enrollments", part = "",
               keys = character())))), "n_enrollments")
-  # A mark on a quartile of the patients slot withholds the quartile, not
-  # the printed overview count.
+  # A mark on the number of departments behind the patient-days' minimum
+  # withholds that number, not the printed overview count.
   expect_identical(withheld_overview_counts(withheld_dataset_with_marks(
-    list(n_patients = slot("n_patients")),
-    list(list(table = "n_patients", part = "q1")))), character())
+    list(n_patient_days = slot("n_patient_days")),
+    list(list(table = "n_patient_days",
+              part = "quartile_departments")))), character())
   # The departments count is an overview count the report can withhold:
   # its mark stands at part `""` or at `n`, the query at `n` answers both,
   # and the reader names it as it names the other counts, so the list
@@ -129,6 +130,10 @@ test_that("the minimum check names the withheld count in place of the check", {
     leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
+    # The region spans the Methods shape checks, whose surgery derivation
+    # reads the procedure table's switch as a render's params carry it from
+    # the QMD default.
+    params <<- modifyList(params, list(includeSurgicalProcedureRateTable = TRUE))
     base <- withheld_base()
     # A withheld value never stops a render: the minimum-departments check
     # only warns, and where the count it would check is withheld it says
@@ -147,6 +152,9 @@ test_that("a reference dataset of fewer than five departments warns", {
     leaked <- c("reference_data")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
+    # The region's surgery derivation reads the switch as the render's
+    # params carry it; see the case above.
+    params <<- modifyList(params, list(includeSurgicalProcedureRateTable = TRUE))
     # A small count that prints reaches the check's own warning.
     reference_data <<- list(n_departments = 3L)
     expect_warning(run_setup_region("Department minimum check"),
@@ -689,7 +697,7 @@ test_that("the prepared counts are the marked dataset's, blank or standing", {
   # so this derives over a reference without that section — the shape the
   # chunk's own `NULL` guard keeps open.
   local((function() {
-    leaked <- c("ref_counts", "overview_range_edition", "ia_agent_table",
+    leaked <- c("ref_counts", "ia_agent_table", "ia_total_row",
                 "reference_data", "sR", "params")
     on.exit(rm(list = intersect(leaked, ls(globalenv())),
                envir = globalenv()))
@@ -706,7 +714,7 @@ test_that("the prepared counts are the marked dataset's, blank or standing", {
     marked$surgery_rate_table <- NULL
     reference_data <<- marked
     setup_definition("Reference-Report", "ia_agent_table")
-    setup_definition("Reference-Report", "overview_range_edition")
+    setup_definition("Reference-Report", "ia_total_row")
     setup_definition("Reference-Report", "ref_counts")
     expect_identical(ref_counts$n_patients, NA_integer_)
     expect_identical(ref_counts$n_enrollments, NA_integer_)
@@ -725,7 +733,6 @@ test_that("the prepared counts are the marked dataset's, blank or standing", {
     unmarked$surgery_rate_table <- NULL
     reference_data <<- unmarked
     setup_definition("Reference-Report", "ia_agent_table")
-    setup_definition("Reference-Report", "overview_range_edition")
     setup_definition("Reference-Report", "ref_counts")
     expect_identical(ref_counts$n_patients, base$ref$n_patients$total)
     expect_identical(ref_counts$n_enrollments, base$ref$n_enrollments$total)

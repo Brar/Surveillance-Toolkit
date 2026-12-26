@@ -100,6 +100,50 @@ abx_rate_scale <- function(table_data) {
   if (abx_new_shape(table_data)) 1000L else 100L
 }
 
+# The columns of the days-of-therapy table in the PDF, where its two sets, the
+# days of therapy and the share of patients, stand side by side: their widths,
+# the type, and whether the table needs a landscape page. NULL leaves the table
+# to the report's usual widths: in HTML, where the browser sizes the columns by
+# what they hold, for the earlier shape with its single set, and where `prints`
+# is FALSE because a sentence takes the table's place.
+#
+# `own` and `reference` say whose columns the table prints, `intervals` which of
+# its figures (`own`, `pooled`, `quartile`) print a confidence interval. In
+# per cent of a portrait page's text, a column holds its head with a mark, or
+# its interval on a line of its own, with days of therapy below 1,000 and the
+# marks that can stand behind it: two behind a pooled figure's, one behind the
+# others. The names of the substances take the rest up to 26. Where fewer than
+# 18 are left for them, the table takes a landscape page, whose text is half as
+# wide again, through the chunk option that `ia_landscape_wrap()` in
+# infectious-agent-rows.R reads.
+abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
+  if (!knitr::is_latex_output() || !prints || !abx_new_shape(table_data)) {
+    return(NULL)
+  }
+  figures <- c("own", "pooled", "quartile")
+  set <- function(count, bare, with_interval) {
+    c(count = count, ifelse(intervals[figures], with_interval, bare))
+  }
+  aware <- 7
+  rate <- set(5, c(6.3, 7.2, 4.7), c(12.4, 13.6, 11.6))
+  share <- set(4.5, c(6, 6.6, 4.5), c(11.5, 11.5, 10.4))
+  columns <- aware + sum((rate + share) * c(1, own, reference, 3 * reference))
+  landscape <- 100 - columns < 18
+  page <- if (landscape) 150 else 100
+  stub <- min(page - columns, 26)
+  scale <- ia_landscape_scale(page)
+  column_scale <- scale * (page - stub) / columns
+  list(landscape = landscape, font_size = 10L, stub = stub * scale,
+       aware = aware * column_scale, rate = as.list(rate * column_scale),
+       share = as.list(share * column_scale))
+}
+
+# Whether any row of the table carries the interval whose lower limit stands in
+# `column`.
+abx_has_interval <- function(table_data, column) {
+  any(!is.na(table_data[[column]]))
+}
+
 # The AWaRe badge letters, in column order, with their codes as names.
 abx_aware_badges <- c(
   WHO_AWARE_ACCESS = "A",
@@ -150,12 +194,11 @@ risk_density_not_classified <- "nc"
 
 # The outlier callout text for one antibiotic metric. `states` is the metric's
 # state map from `classify_metrics()`, keyed by the folded row identity;
-# `group_rows` are the ATC5-group rows of the same table; `q1_column` names that
-# metric's first quartile within `group_rows` — `q1_share_ref` for the share.
+# `group_rows` are the ATC5-group rows of the same table. `framings` holds the
+# text above the list of each of `outlier_directions`, by the direction's name.
 # Returns one framing + bullets string per direction the groups fall outside the
 # reference, or `character(0)` when no group is an outlier.
-antibiotic_outlier_sections <- function(states, group_rows, framing_above, framing_below,
-                                        q1_column = "q1_ref") {
+antibiotic_outlier_sections <- function(states, group_rows, framings) {
   if (is.null(states) || !has_outliers(states)) return(character(0))
   # `classify_metrics()` keys its state map by `ia_fold_identifier(row_id)`,
   # which folds to lower case; match the group rows on the same fold. The group
@@ -176,24 +219,10 @@ antibiotic_outlier_sections <- function(states, group_rows, framing_above, frami
   keep <- state_id %in% group_id
   sub_states <- states[keep]
   names(sub_states) <- state_id[keep]
-  if (!has_outliers(sub_states)) return(character(0))
-  above <- names(sub_states[sub_states == "above_q3"])
-  # `classify_metrics()` names a zero own value `zero` before comparing it with
-  # the quartiles. A metric used by fewer than three quarters of the departments
-  # stands at a first quartile of 0, and such a row equals that quartile — it is
-  # below it only where the quartile stands above 0.
-  below <- names(sub_states[sub_states == "below_q1"])
-  q1_by_id <- stats::setNames(as.numeric(group_rows[[q1_column]]), group_id)
-  zero_ids <- names(sub_states[sub_states == "zero"])
-  below <- c(below, zero_ids[!is.na(q1_by_id[zero_ids]) & q1_by_id[zero_ids] > 0])
-  sections <- character(0)
-  if (length(above) > 0) {
-    sections <- c(sections, paste(framing_above,
-      paste("-", unname(name_lookup[above]), collapse = "\n"), sep = "\n\n"))
-  }
-  if (length(below) > 0) {
-    sections <- c(sections, paste(framing_below,
-      paste("-", unname(name_lookup[below]), collapse = "\n"), sep = "\n\n"))
-  }
-  sections
+  listed <- get_outliers(sub_states)
+  listed <- listed[lengths(listed) > 0L]
+  unlist(lapply(names(listed), function(direction)
+    paste(framings[[direction]],
+          paste("-", unname(name_lookup[listed[[direction]]]), collapse = "\n"),
+          sep = "\n\n"))) %||% character(0)
 }

@@ -24,14 +24,21 @@ BeforeAll {
     # A child pwsh whose PATH leads with the stub quarto, run with -File; returns the child's
     # exit code and output lines. The fake environment variable tells the stub where to log.
     # The caller's PATH is restored in finally, as in-process environment assignments persist.
+    # $RunScript replaces the builder file when a test must invoke it through a script of its
+    # own — the way a typed command line reaches an array parameter as an array literal, which
+    # -File's own binder does not do.
     $script:InvokeBuilder = {
-        param($StubsDir, $QuartoLog, $Arguments)
+        param($StubsDir, $QuartoLog, $Arguments, $RunScript)
         $savedPath = $env:PATH
         $savedQuartoLog = ${env:NEOIPC_FAKE_QUARTO_LOG}
         try {
             $env:PATH = "$StubsDir$([System.IO.Path]::PathSeparator)$savedPath"
             ${env:NEOIPC_FAKE_QUARTO_LOG} = $QuartoLog
-            $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            if ($RunScript) {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $RunScript @Arguments 2>&1
+            } else {
+                $stdout = & $PwshPath -NoProfile -NonInteractive -File $BuilderPath @Arguments 2>&1
+            }
             [pscustomobject]@{
                 Exit  = $LASTEXITCODE
                 Lines = @($stdout | ForEach-Object { "$_" })
@@ -114,6 +121,68 @@ writeLines(jsonlite::serializeJSON(structure(
         }
     }
 
+    Context 'A build of the <Format> format' -ForEach @(
+        @{ Format = 'html'; Embeds = $true }
+        @{ Format = 'pdf'; Embeds = $false }
+        @{ Format = 'docx'; Embeds = $false }
+    ) {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive "out-format-$Format"
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out, '-OutputFormats', $Format
+            )
+        }
+
+        It 'asks Quarto to embed the figures: <Embeds>' {
+            # Quarto writes the figures of every HTML report rendered from one .qmd to files of the
+            # same names, so without this a department's report shows another department's figures.
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $words[$words.IndexOf('--to') + 1] | Should -BeExactly $Format
+            $words -ccontains '--embed-resources' | Should -Be $Embeds
+        }
+    }
+
+    Context 'A build of two HTML locales' {
+        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The stubbed Quarto command records the requested profile; it does not render that locale.
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+
+            # The runner script carries the locale array, which the native -File argument
+            # list binds one token at a time and cannot express as an array.
+            function Format-RunnerText {
+                param([string]$Text)
+                "'" + ($Text -replace "'", "''") + "'"
+            }
+            $runnerText = "& $(Format-RunnerText $BuilderPath) -DataFile $(Format-RunnerText $Dataset) -OutputDir $(Format-RunnerText $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+            $runnerPath = Join-Path $StubsDir 'two-html-locales-runner.ps1'
+            [System.IO.File]::WriteAllText(
+                $runnerPath, $runnerText, (New-Object System.Text.UTF8Encoding $false))
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @() $runnerPath
+        }
+
+        It 'asks each locale''s HTML render to embed its figures once' {
+            $Result.Exit | Should -Be 0
+            $words = @(Get-Content -LiteralPath $QuartoLog)
+            $renderStarts = @(0..($words.Count - 1) | Where-Object { $words[$_] -eq 'render' })
+            $renderStarts.Count | Should -Be 2 -Because 'both locales must reach Quarto'
+
+            $profiles = @()
+            for ($i = 0; $i -lt $renderStarts.Count; $i++) {
+                $end = if ($i + 1 -lt $renderStarts.Count) { $renderStarts[$i + 1] } else { $words.Count }
+                $command = @($words[$renderStarts[$i]..($end - 1)])
+                $command[$command.IndexOf('--to') + 1] | Should -BeExactly 'html'
+                @($command | Where-Object { $_ -eq '--embed-resources' }).Count |
+                    Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
+                $profiles += $command[$command.IndexOf('--profile') + 1]
+            }
+            $profiles | Sort-Object | Should -Be @('en', 'fr')
+        }
+    }
+
     Context 'The introduction-texts switch given hides them' {
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
@@ -179,6 +248,39 @@ writeLines(jsonlite::serializeJSON(structure(
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeMethodsTexts:*' }) |
                 Should -BeExactly 'includeMethodsTexts:true'
+        }
+    }
+
+    Context 'The render announces the neoipcr it loaded' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            # A second stub directory, so the render answers with the line the loader
+            # really prints. A [Console]::Error.WriteLine in a stub .ps1 would bypass the
+            # builder's 2>&1 by handle inheritance and reach the harness unread, so the
+            # line goes into the pipeline the builder classifies. Red without the
+            # announcement branch in this builder's own render loop: the line then
+            # falls to Write-Verbose and never reaches the child's output.
+            $script:AnnounceStubsDir = Join-Path $TestDrive 'announce-stubs'
+            New-Item -ItemType Directory -Path $AnnounceStubsDir | Out-Null
+            @'
+#!/usr/bin/env pwsh
+#Requires -Version 7.6
+if ($args.Length -gt 0 -and $args[0] -eq 'check') { Write-Output 'Quarto installation check ok.' }
+if ($args.Length -gt 0 -and $args[0] -eq 'render') {
+    Write-Output 'Loading neoipcr from source: C:/src/neoipcr'
+}
+Add-Content -LiteralPath ${env:NEOIPC_FAKE_QUARTO_LOG} -Value $args
+exit 0
+'@ | Set-Content -LiteralPath (Join-Path $AnnounceStubsDir 'quarto.ps1') -Encoding utf8NoBOM
+            $script:Out = Join-Path $TestDrive 'out-announce'
+            $script:Result = & $InvokeBuilder $AnnounceStubsDir $QuartoLog @(
+                '-DataFile', $Dataset, '-OutputDir', $Out
+            )
+        }
+
+        It 'shows the loader line at normal verbosity' {
+            $Result.Exit | Should -Be 0
+            $Result.Lines | Should -Contain 'Loading neoipcr from source: C:/src/neoipcr'
         }
     }
 
@@ -249,6 +351,110 @@ writeLines(jsonlite::serializeJSON(structure(
             $params = & $QuartoParams $QuartoLog
             @($params | Where-Object { $_ -like 'includeSsiRateGroupsAndStrata:*' }) |
                 Should -BeExactly 'includeSsiRateGroupsAndStrata:false'
+        }
+    }
+
+    Context 'The overall reference beside that of a class' {
+        BeforeAll {
+            # An online build asks DHIS2 for its departments and starts the data generation. Both
+            # are stood in for: the first in a copy of the builder's tree, whose module defines the
+            # function a second time, the second by a program that records its arguments. The host
+            # named below resolves nowhere, so a stand-in that fails can reach no instance.
+            $tree = Join-Path $TestDrive 'tree'
+            $moduleCopy = Join-Path $tree 'scripts/modules/NeoIPC-Tools'
+            $script:ReportCopy = Join-Path $tree 'reports/Partner-Report'
+            $null = New-Item -ItemType Directory -Path $moduleCopy, $ReportCopy
+            $module = Join-Path $ScriptsDir 'modules/NeoIPC-Tools'
+            Get-ChildItem -LiteralPath $module | Where-Object Name -NE 'Tests' |
+                Copy-Item -Destination $moduleCopy -Recurse
+            Add-Content -LiteralPath (Join-Path $moduleCopy 'Public/OrgUnits.ps1') -Value "`nfunction Get-NeoIPCDepartments { 'NEO_TEST_A' }"
+            Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Partner-Report') -File |
+                Copy-Item -Destination $ReportCopy
+            $script:BuilderCopy = Join-Path $tree 'scripts/Build-PartnerReport.ps1'
+            Copy-Item -LiteralPath $BuilderPath -Destination $BuilderCopy
+            $script:OnlineStubs = Join-Path $TestDrive 'stubs-online'
+            Copy-Item -LiteralPath $StubsDir -Destination $OnlineStubs -Recurse
+            $script:RscriptLog = Join-Path $TestDrive 'rscript-args.txt'
+            @"
+#!/usr/bin/env pwsh
+#Requires -Version 7.6
+Add-Content -LiteralPath '$($RscriptLog.Replace("'", "''"))' -Value `$args
+exit 0
+"@ | Set-Content -LiteralPath (Join-Path $OnlineStubs 'Rscript.ps1') -Encoding utf8NoBOM
+            $script:ClassReference = Join-Path $TestDrive 'class-reference.json'
+            $script:OverallReference = Join-Path $TestDrive 'overall-reference.json'
+            $ClassReference, $OverallReference | ForEach-Object { Set-Content -LiteralPath $_ -Value '{}' }
+            # A synthetic token in the shape of a DHIS2 one.
+            $script:InvokeOnline = {
+                param($Name, $Arguments)
+                Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+                $wrapper = Join-Path $TestDrive "invoke-$Name.ps1"
+                $text = "& '$($BuilderCopy.Replace("'", "''"))' -Dhis2Hostname invalid.invalid " +
+                    "-Token 'd2p_$('a' * 44)ABC123' -OutputFormats json, pdf " +
+                    "-OutputDir '$((Join-Path $TestDrive "out-$Name").Replace("'", "''"))' $Arguments`n" + 'exit $LASTEXITCODE'
+                [System.IO.File]::WriteAllText($wrapper, $text)
+                & $InvokeBuilder $OnlineStubs $QuartoLog @() $wrapper
+            }
+        }
+
+        It 'reaches the data generation and the render, each beside the one compared with' {
+            $result = & $InvokeOnline 'overall' "-ReferenceDataFile '$ClassReference' -OverallReferenceDataFile '$OverallReference'"
+            $result.Exit | Should -Be 0 -Because ($result.Lines -join "`n")
+            $rArgs = @(Get-Content -LiteralPath $RscriptLog)
+            foreach ($file in @{ '--referenceDataFile' = $ClassReference; '--overallReferenceDataFile' = $OverallReference }.GetEnumerator()) {
+                $rArgs | Should -Contain $file.Key
+                [System.IO.Path]::GetFullPath($rArgs[$rArgs.IndexOf($file.Key) + 1]) | Should -Be $file.Value
+            }
+            # The render reads the files from the report's directory.
+            $params = & $QuartoParams $QuartoLog
+            foreach ($file in @{ referenceDataFile = $ClassReference; overallReferenceDataFile = $OverallReference }.GetEnumerator()) {
+                $value = @($params | Where-Object { $_ -like "$($file.Key):*" })
+                $value | Should -HaveCount 1
+                $path = $value[0].Substring($file.Key.Length + 1).Trim("'")
+                [System.IO.Path]::GetFullPath($path, $ReportCopy) | Should -Be $file.Value
+            }
+        }
+
+        It 'is refused <What>' -ForEach @(
+            @{ What = 'without a reference to compare with'; Name = 'alone'; Class = $false; File = 'overall-reference.json'; Message = 'lends its design effects to a comparison' }
+            @{ What = 'where its file does not exist'; Name = 'missing'; Class = $true; File = 'no-such-file.json'; Message = 'Overall reference data file not found' }
+        ) {
+            $arguments = "-OverallReferenceDataFile '$(Join-Path $TestDrive $File)'"
+            if ($Class) { $arguments += " -ReferenceDataFile '$ClassReference'" }
+            $result = & $InvokeOnline $Name $arguments
+            $result.Exit | Should -Not -Be 0
+            ($result.Lines -join ' ') -replace '\s+', ' ' | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+        }
+    }
+
+    Context 'An interval list mixing none with a component stops the build' {
+        BeforeAll {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $script:Out = Join-Path $TestDrive 'out-mixed-ci'
+            # The typed command line's `none,rate` is an array literal to its parser;
+            # -File's binder does not form one from separate arguments (it reports a
+            # positional parameter instead), so the invocation goes through this
+            # script, which spells the literal as a person types it.
+            $wrapperText = ('& ''__BUILDER'' -DataFile ''__DATA'' -OutputDir ''__OUT'' -ConfidenceIntervals none,rate' + "`n" + 'exit $LASTEXITCODE')
+            $wrapperText = $wrapperText.
+                Replace('__BUILDER', $BuilderPath.Replace("'", "''")).
+                Replace('__DATA', $Dataset.Replace("'", "''")).
+                Replace('__OUT', $Out.Replace("'", "''"))
+            $script:MixedWrapper = Join-Path $TestDrive 'invoke-mixed-ci.ps1'
+            [System.IO.File]::WriteAllText($MixedWrapper, $wrapperText)
+            $script:Result = & $InvokeBuilder $StubsDir $QuartoLog @() $MixedWrapper
+        }
+
+        It 'ends the build with a message naming the stand-alone rule' {
+            $Result.Exit | Should -Not -Be 0
+            ($Result.Lines -join "`n") | Should -Match 'stand alone' -Because 'the mixed list must say what is wrong with it'
+        }
+
+        It 'stops before the render' {
+            $quartoCalls = if (Test-Path -LiteralPath $QuartoLog) { @(Get-Content -LiteralPath $QuartoLog) } else { @() }
+            $quartoCalls | Should -BeNullOrEmpty -Because 'a refused interval list must stop the build before the render'
         }
     }
 }

@@ -2,7 +2,8 @@
 #
 # Layer 2 in the string resource cascade (after glossary.yaml).
 # Shared domain terms, table headers, footnotes, and labels used by
-# multiple reports. Report-specific strings go in content/_sR.yaml.
+# multiple reports. Report-specific strings go in content/_sR.yaml, and what
+# a date and a report's header need in common-basics.yaml.
 #
 # Translated via po4a (po/reports.po4a.cfg) and Weblate.
 # Do not edit generated files (common.<lang>.yaml) — edit .po files instead.
@@ -74,12 +75,6 @@ countryNames:
   Spain: Spain
   Switzerland: Switzerland
   UnitedKingdom: United Kingdom
-# Translators: the form of a printed date; {day} is the day of the month
-# without a leading zero, {month} the month's name from the months block,
-# {year} the four-digit year. English reads "2 December 2026"; your
-# language sets its own order of the three parts.
-date_format: >-
-  {day} {month} {year}
 day: "day"
 digit_group_separator: " "
 # fig-cap: a mapping keyed by name, never a list. The string cascade merges each layer with modifyList(),
@@ -228,6 +223,26 @@ fig-alt:
     # tenth of the largest one's part are needed in each tail; panel A then
     # carries no curve, only the reference box plot and its marks in panel B.
     reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+  # Translators: the value sentences that follow the construction sentence of
+  # the case-mix figures' screen-reader text above, one per drawn part. Each
+  # stands only where the figure draws its part: the count where the figure
+  # prints, the quartiles and mean wherever that dataset's box plot prints,
+  # and the span wherever its curve prints. "This department" is the report's
+  # department; "the reference data" is the network's reference dataset, a
+  # Partner Report's benchmark and what the Reference Report draws. The count
+  # sentences agree with their number and carry a `_one` sibling, as the
+  # families in docs/count-dependent-strings.md do. Values are the figure's
+  # own stored numbers under its axis labels: birth weights in whole grams,
+  # gestational ages in completed weeks.
+  data:
+    count-department: "The figure shows {count} patients of this department."
+    count-department_one: "The figure shows {count} patient of this department."
+    count-reference: "The figure shows {count} patients of the reference data."
+    count-reference_one: "The figure shows {count} patient of the reference data."
+    values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    values-reference: "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+    curve-department: "The density curve of this department spans {from} to {to}."
+    curve-reference: "The density curve of the reference data spans {from} to {to}."
 fig_sample_size: "(N = {count} patients)"
 # Translators: the leading line of the notes that stand in a case-mix
 # figure; the condition, and for the reference note its reason, follow as
@@ -244,8 +259,6 @@ fig_no_records: "Your filter settings must include at least one patient with thi
 # the tenth: over fewer infants it peaks at each one's own value.
 fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 gramm_abbreviation: "g"
-header:
-  department: Department
 headings:
   antibiotic_utilization: Antibiotic Utilization
   antimicrobial_susceptibility_testing: Antimicrobial Susceptibility Testing
@@ -280,7 +293,6 @@ headerList:
   birthweightFilter: "Birth weight filter"
   countries: Countries
   country: Country
-  created: Created
   dataUpTo: "Data up to"
   reportingPeriod: "Reporting period"
   effectiveAnalysisPeriod: "Effective analysis period"
@@ -306,13 +318,6 @@ headerList:
   numberOfAdmissions: Number of patient admissions
   numberOfDepartments: Number of departments contributing at least one patient record
   numberOfPatients: Number of patient records
-  patientDaysPerDepartmentQuartiles: Patient-days per department
-  patientRecordsPerDepartmentQuartiles: Patient records per department
-  # Translators:
-  # The value of the entries "Patient records per department" and "Patient-days per department".
-  # `{q1}`, `{q2}` and `{q3}` are replaced by whole numbers; the Q letters carry subscript
-  # digits, the first and the last quartile and the median. Keep them as written.
-  quartilesValue: "Q₁ {q1}, Q₂ {q2}, Q₃ {q3}"
   # Translators: the title-table entry naming the surveillance-end dates the
   # report was built with; the value is either an explicit span, one of the
   # one-sided entries below, or the all-dates entry.
@@ -390,98 +395,6 @@ contributors:
     {departments} departments, {patients} patients. Quartiles: for each
     share, {quartile_departments} departments, those with
     {inclusion_rule}.
-  # Translators:
-  # The one statement beneath a pooled table, its counts half, where the table
-  # has no quartiles: one clause per row giving that row its own counts, in the
-  # order the table prints its rows. `{rows}` is that list, its clauses joined
-  # by a semicolon (see `separatorClauses`), each clause from `clauseRow` or
-  # `clauseRowDepartments`. Where the table has quartiles, this list carries the
-  # Quartiles half too, in `perRowQuartiles`. A dataset that carries the
-  # whole-table entry but no per-row entries prints no such statement.
-  perRow: >-
-    Pooled, per row:
-    {rows}.
-  # Translators:
-  # The one statement beneath a pooled table whose rows have quartiles: the
-  # per-row counts and, in the same statement, the per-row quartiles. `{rows}`
-  # is the counts list as in `perRow`; `{quartile_rows}` is each row's
-  # Quartiles clause from `clauseRowQuartiles`, joined by the same semicolon.
-  # English reads "Pooled, per row: Sepsis/BSI, 9 departments, 247 patients;
-  # …. Quartiles, per row: Sepsis/BSI, 3 departments, those with at least 100
-  # device-days; ….". Keep both halves in this one string. The fold before
-  # `{quartile_rows}` is only for po4a: keep the text one statement.
-  perRowQuartiles: >-
-    Pooled, per row:
-    {rows}. Quartiles, per row:
-    {quartile_rows}.
-  # Translators:
-  # The one statement beneath a pooled table whose rows are counted per row but
-  # whose quartiles pool two measures: the per-row counts and, in the same
-  # statement, the two measures' Quartiles clauses. `{rows}` is the counts list
-  # as in `perRow`; `{clauses}` is the measures' Quartiles clauses, the same the
-  # whole-table statement of such a table gives (from `clauseShared`/
-  # `clausePerRow` and `measureShared`/`measurePerRow`), joined by the same
-  # semicolon. The counts half is measure-agnostic: the stored entry gives each
-  # row its departments and patients once, while the two measures each carry
-  # their own entering departments in the Quartiles half. English reads "Pooled,
-  # per row: Amoxicillin, 9 departments, 247 patients; …. Quartiles: 3
-  # departments, those with at least 50 patient-days; for the patients receiving
-  # a substance, 2 departments, those with at least 5 patients given an
-  # antibiotic.". Keep both halves in this one string. The fold before
-  # `{clauses}` is only for po4a: keep the text one statement.
-  perRowMeasures: >-
-    Pooled, per row:
-    {rows}. Quartiles:
-    {clauses}.
-  # Translators:
-  # One row's clause in `perRow`: `{row}` is the row's label as the table
-  # prints it, `{departments}` and `{patients}` whole numbers. The label
-  # carries no number; do not change it. The clause holds commas of its
-  # own, which is why the list separates its clauses with semicolons. The
-  # fold before `{row}` is only for po4a: keep the text one clause.
-  clauseRow: >-
-    {row},
-    {departments} departments, {patients} patients
-  # Translators:
-  # One row's clause in `perRow` where a report withholds that row's patients:
-  # the departments only, no patient count.
-  clauseRowDepartments: >-
-    {row},
-    {departments} departments
-  # Translators:
-  # The singular forms of the two clauses above: English takes the singular
-  # of a noun standing right after a number when that number is one. R reads
-  # each row's counts and picks the key whose names mark the counts that are
-  # one, in the order the counts stand in the clause.
-  clauseRow_departments_one: >-
-    {row},
-    {departments} department, {patients} patients
-  clauseRow_patients_one: >-
-    {row},
-    {departments} departments, {patients} patient
-  clauseRow_departments_one_patients_one: >-
-    {row},
-    {departments} department, {patients} patient
-  clauseRowDepartments_departments_one: >-
-    {row},
-    {departments} department
-  # Translators:
-  # One row's Quartiles clause in `perRowQuartiles`: `{row}` is the row's label
-  # as the table prints it, `{quartile_departments}` the departments entering at
-  # least the row's inclusion rule, and `{inclusion_rule}` that rule in words
-  # (`inclusionDays` or `inclusionCount`). The clause holds commas of its own,
-  # which is why the list separates its clauses with semicolons. The fold before
-  # `{row}` is only for po4a: keep the text one clause.
-  clauseRowQuartiles: >-
-    {row},
-    {quartile_departments} departments, those with {inclusion_rule}
-  # Translators:
-  # The singular of the clause above: English drops the demonstrative "those"
-  # when the departments count is one, as in "1 department with at least 50
-  # patient-days."
-  clauseRowQuartiles_quartile_departments_one: >-
-    {row},
-    {quartile_departments} department with {inclusion_rule}
   # Translators:
   # The singular forms of the statements: English takes the singular of a
   # noun standing right after a number when that number is one, and the
@@ -775,26 +688,11 @@ contributors:
   # "CVC 12, PVC 15".
   separatorList: ", "
   # Translators:
-  # The separator between the clauses of a table pooling two measures. In
-  # Greek the semicolon reads as a question mark; Greek takes the middle
-  # dot (·) here.
+  # The separator between the clauses of a table pooling two measures, and
+  # between the resistance categories where the per-row list names its rows
+  # under each. In Greek the semicolon reads as a question mark; Greek takes
+  # the middle dot (·) here.
   separatorClauses: "; "
-# Translators: the month's name, standing in place of the month number in
-# every printed date; the name enters the date at the position the
-# date_format string gives it.
-months:
-  january: January
-  february: February
-  march: March
-  april: April
-  may: May
-  june: June
-  july: July
-  august: August
-  september: September
-  october: October
-  november: November
-  december: December
 mrsa_label: "Methicillin-resistant Staphylococcus aureus (MRSA)"
 no_data: No data.
 not_available: Not available.
@@ -878,7 +776,7 @@ severe_infection_counts_omitted_sentence: "No figures can be given for the refer
 # open as the clause the sentence goes on with, the opening's own lead
 # sentence closes it.
 opening_counts_validation_hint: "A Validation Report names the records behind the flagged data and how to correct them; correcting what it reports restores these figures"
-nos_footnote: "n.o.s. = not otherwise specified; isolates identified to genus but not species level."
+nos_footnote: "n.o.s. = not otherwise specified; at a genus or a group within it, the infectious agents identified that far but not to the species."
 not_comparable_note: >-
   The reference data for this table were calculated under other rate
   definitions than the department's data, so the two cannot be compared here.
@@ -901,9 +799,10 @@ infectious_agents_source_note: >-
 # share form (whose `{units}` names the counted entity of the denominator — the
 # surgery tables pass their patients), or the mean form for its figures, and
 # the `_no_ci` form wherever it prints no interval; a row without any interval
-# of its own carries `no_interval_note` alone — in its short form wherever the
-# table prints no interval at all — and no note of its own where the figure is
-# a mean, whose stored interval is absent by the design of the measure.
+# of its own carries `few_departments_note` or `no_interval_note` alone — in
+# its short form wherever the table prints no interval at all. A figure whose
+# interval is absent by the design of its measure, as a mean's, carries only
+# the short form of `few_departments_note`, where it applies.
 # Translators: the number {threshold} gives the sparse-data threshold in whole
 # numbers; {units} names the entity the share form's denominator counts.
 # Neither placeholder is translated, and both keep their braces.
@@ -933,10 +832,28 @@ no_interval_note: "Its uncertainty cannot be estimated from the data, so it has 
 # drops when no figure carries an interval at all — as it does in the `_no_ci`
 # forms of the sparse-data notes above.
 no_interval_note_short: "Its uncertainty cannot be estimated from the data."
+# The note of a pooled figure that has no interval because of the number of its
+# departments, whatever its data would allow: together with the row's totals,
+# an interval from fewer than 5 gives the single departments' counts back to a
+# reader who is one of them (§13.1.4 of the analysis package's API-DESIGN.md).
+# Translators: this note stands under one figure of the reference data. A
+# department contributes to a figure when it recorded something that the figure
+# divides by, such as patient-days or infections, even if it recorded none of
+# the events that the figure counts. The 5 is fixed.
+few_departments_note: "Fewer than 5 departments contribute to this figure, so it is given without a confidence interval."
+# Translators: the short form of the note above, for a figure of a table that
+# prints no confidence intervals, or of a measure that never has one.
+few_departments_note_short: "Fewer than 5 departments contribute to this figure."
 # The word an open upper confidence limit prints inside the merged interval,
 # as "(2.5–open)"; the open lower limit prints the minimum of the measure
 # instead, so it needs no word.
 interval_open: "open"
+# Translators: the note beneath a table that prints an open upper limit. The
+# placeholder {open} is the word above, as the interval prints it; put it in
+# your language's own quotation marks.
+interval_open_note: >-
+  An interval that ends in “{open}” has no upper limit: too few departments
+  enter the quartile to give one.
 summary_block_note: >-
   The summary block counts bacteria by Gram reaction and by oxygen
   requirement, apart from the groups; its rows therefore count infections
@@ -982,6 +899,15 @@ tbl-abr-infection-rate:
   # of its sparse-data footnote; the engine denominates on patient-days and
   # keeps the rate form.
   sparse_units: "infections in which an infectious agent was detected"
+  # Translators: this sentence follows, on a line of its own, the one that says
+  # how many departments and patients contribute to the table. A department that
+  # found none of these infectious agents counts in the row, at 0, so the
+  # sentence has to say both: that the department found some, and that it
+  # tested none.
+  untested_departments_note: >-
+    A row leaves out the departments that found infectious agents of the row to
+    which its resistance category applies, but tested none of them for this
+    resistance.
   rate_footnote_engine: >-
     {column}: The infections per 1000 patient-days with at least one
     infectious agent recorded resistant in this category.
@@ -1071,6 +997,12 @@ tbl-antibiotic-utilization:
   pooled_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated across all infants
     from all departments in the reference data.
+  # Translators: this names what the patients-receiving-it share counts
+  # among. It fills the placeholder {units} in the sentence "The equivalent
+  # of fewer than {threshold} independent {units} in the denominator" of the
+  # sparse-data footnote, so the value must be the plural term for the
+  # patients that sentence counts.
+  sparse_units: "patients given any antibiotic"
   substance_days: "Substance-days"
   tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:
@@ -1268,11 +1200,11 @@ tbl-infectious-agent-detection-rate:
   # "Unidentifiable", "Not listed", and a code the released list lacks
   # included; a slot holding only a source or a resistance category does not.
   tested_footnote: >-
-    {column}: Tested is the share of the type's infections whose
-    microbiological test, and whose culture at the depth the infection type
-    records, is recorded positive or negative. The share in the rate columns
-    is that of the tested infections whose test recorded an infectious
-    agent, "Unidentifiable" and "Not listed" and a code the released list
+    {column}: Tested is the share of the type's infections whose test is
+    recorded positive or negative: the microbiological test of a pneumonia,
+    the culture of an SSI at the depth of its type. The share in the rate
+    columns is that of the tested infections whose test recorded an infectious
+    agent, “Unidentifiable” and “Not listed” and a code the released list
     lacks included.
 tbl-patients-exposed:
   abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
@@ -1292,58 +1224,58 @@ tbl-patients-exposed:
   tbl-cap: "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
   total_days: "Total days"
 tbl-reconciliation-summary:
-  tbl-cap: "Records the NeoIPC Coordinating Centre Reconciled"
+  tbl-cap: "Automatic Reconciliation of the Records for This Report"
   reconciliations:
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     admission_day_of_life: >-
       Day of life set to 1 on the admission form of an infant admitted from the
       delivery room or on the day of birth
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     form_day_of_life: >-
       Day of life of the infection and procedure forms recalculated from a
       repaired admission form
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     gestation_days_from_text: "Total gestation days recalculated from the gestational age"
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     implausible_gestation_days: >-
       Total gestation days outside 140 to 349 days removed where no gestational
       age is recorded in the required format
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     ssi_secondary_bsi_agents: >-
       Secondary-BSI infectious agents removed from a surgical site infection form
       whose secondary-BSI item is not Yes
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     culture_negative_sepsis_agents: >-
       Infectious agents removed from a sepsis form recorded as culture-negative
   # Translators:
-  # The row label of a reconciliation the report has no label for, in the table of the records the
-  # NeoIPC coordinating centre reconciled, in the Partner and Reference Reports. `{reconciliation}`
+  # The row label of a reconciliation the report has no label for, in the table of the records
+  # reconciled automatically for a report, in the Partner and Reference Reports. `{reconciliation}`
   # is replaced by the reconciliation's number, a whole number. Keep it as written.
   unknown_label: "Reconciliation {reconciliation}"
   repaired: "Repaired"
   reported: "Reported"
   # Translators:
-  # A footnote on the column of reported records in the table of the records the NeoIPC coordinating
-  # centre reconciled, in the Partner and Reference Reports. `{column}` is replaced by that column's
-  # heading, as translated in the string "Reported". Keep it as written.
+  # A footnote on the column of reported records in the table of the records reconciled
+  # automatically for a report, in the Partner and Reference Reports. `{column}` is replaced by that
+  # column's heading, as translated in the string "Reported". Keep it as written.
   reported_footnote: >-
     {column}: Records the reconciliation concerns but kept as stored rather
     than repaired, since the repair would have left a form that does not meet
@@ -1381,7 +1313,7 @@ tbl-reconciliation-summary:
 tbl-resistance-test-rate:
   carbr_if_3gcr: "in case of 3GCR"
   colr_if_3gcr_and_carbr: "in case of 3GCR and CARBR"
-  n_footnote: "{column}: The aggregated number of antibiotic-resistant infectious agents that have a documented test for antibiotic resistance."
+  n_footnote: "{column}: The aggregated number of infectious agents that have a documented test for antibiotic resistance."
   no_data: "No antibiotic resistance diagnostics data available for these report settings."
   pooled_footnote: "{column}: The antibiotic resistance test rate calculated across all infants from all departments."
   rate_denominator: "Number of infectious agents eligible for antibiotic resistance test recording"
@@ -1433,6 +1365,9 @@ tbl-risk-density-rates:
     of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
     share concern antibiotic use in human health as a whole, not the care
     of high-risk neonates; the departments' quartiles are the reference.
+  # The entity the Access share's denominator counts, for the share form of the
+  # sparse-data footnote.
+  access_share_sparse_units: "days of therapy"
   kmc_day_footnote: "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
   no_data: "No risk/protective factor data available for these report settings."
   exposure_density_rate: "Exposure Density Rate"
@@ -1440,6 +1375,9 @@ tbl-risk-density-rates:
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
   vascular_catheter: "Vascular catheter"
   ventilatory_support: "Ventilatory support"
+  # Translators: the name of this section's row `any` in a list beneath the
+  # table, where the heading "Ventilatory support" does not stand above it.
+  vs: "Any ventilatory support"
 tbl-secondary-bsi-rates:
   # Translators: a footnote beside the Followed up column of the table of
   # secondary bloodstream infections in both reports. It states that the
@@ -1684,22 +1622,26 @@ tbl-validation-summary:
   reference_pass_not_run: >-
     The validation rules were not applied to the reference data: they were
     built with the records the rules would remove kept in.
-# Translators:
-# The label of an entry in a report's header or overview list, such as "Created" or "Number of patient
-# records", followed by the value on the next line. `{term}` is replaced by the entry's name. Keep it
-# as written, with the punctuation your language puts after a label: French, for example, writes a
-# no-break space before the colon.
-term_label: "{term}:"
 total: "Total"
 unit_separator: " "
 methods:
   heading: "Methodology"
   pooled_rate: >-
-    The pooled rate is the arithmetic mean across all individual records in the
-    reference population. Because it is calculated at the patient level rather
-    than as an average of department-level rates, the pooled rate can fall outside
-    the interquartile range, which is derived from department-level rates.
+    The pooled rate divides the events of all departments by their combined
+    denominator, such as all their patient-days, so that a department counts in
+    proportion to its size.
   quartiles: >-
+    Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and
+    75th percentile (Q₃) of department-level rates. A department enters the
+    quartiles of a row if the denominator of its rate holds at least 50 days, or
+    at least 5 patients, infections, procedures, or infectious agents. Quartiles
+    are displayed only where at least 15 departments enter and where, at the
+    pooled rate, a typical one of them would be expected to record at least one
+    event. Otherwise they are left out, since few departments or few events say
+    little about how the departments differ.
+  # The text above for a dataset stored by an earlier release, which holds
+  # quartiles of 5 departments or more.
+  quartiles_stored: >-
     Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and
     75th percentile (Q₃) of department-level rates. Quartiles are displayed only
     when at least five departments contribute to the denominator and the metric is
@@ -1720,9 +1662,6 @@ methods:
     resampled 2,000 times using non-informative prior distributions, and quartiles
     are recalculated for each iteration. The reported bounds represent the 2.5th
     and 97.5th percentiles of the bootstrap distribution.
-  ci_quartile_auto_note: >-
-    Bootstrap confidence intervals for reference quartiles are displayed only for
-    metrics where quartile values are not suppressed.
   sparse_data: >-
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
@@ -1741,53 +1680,17 @@ methods:
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
   crude_rates: >-
-    The rates of this edition are crude: they carry no adjustment for the
-    differences in case mix between the departments they compare. The NeoIPC
-    Core Protocol's stratified comparison and its standardized infection rate
-    (version 1.2, pp. 43 and 46) are not yet implemented.
-  class_reports_protection: >-
-    The reports of the birth-weight classes and gestational-age ranges, the
-    overall report among them, protect this: no reader, a participating
-    department included with its own figures subtracted, can work out from the
-    edition's reports together a single department's events, days, or patients
-    in a class or range, or attribute a row's events there to one department.
-    Two limits belong to the edition: where only two departments contribute to
-    a span of birth weights or gestational ages, either can work out from the
-    case-mix figures how many of the other's infants fall in each bin of it,
-    and where one alone contributes, anyone can work out how many of its
-    infants do. In neither case can a reader tell, from the reports alone,
-    which department it is. The overall report protects only how its own rows
-    divide among the classes and ranges: the SSI rate's minimum cell aside,
-    it prints its rows in every case, a row that every report of a division
-    withholds included, flagged where the figure is small.
-  class_reports_read_back: >-
-    Where only one or two departments contribute to a case-mix figure, the
-    overall report's figures give that figure's counts per bin back, and a
-    report of a range gives its patient records back as the overall sum. The
-    edition accepts this, because no figure singles out the individual infant
-    closer than its bin.
-  class_reference_price: >-
-    Comparing a department with patients like its own comes at a price in
-    statistical power: with fewer departments and patients, its intervals
-    widen, more quartiles fail the display test, and more rows carry a flag or
-    are withheld.
-  classes_without_report: >-
-    The protocol's birth-weight classes below 500 g and of 1500 g or more hold
-    too few patients for a reference of their own, so no report is published
-    for them. A department in one of these classes compares with the overall
-    reference.
-  report_floor_departments: >-
-    No Reference Report is published unless at least five actively
-    participating departments contribute patient records with a stay ending in
-    the period to what it covers; where a report is not published, its
-    reference dataset is not uploaded either.
+    The rates of this report are crude: they carry no adjustment for
+    differences in case mix between departments.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
   antibiotic_utilization: >-
     Antibiotic utilization is reported per individual substance, the substances
     grouped by their ATC 4th level. Days of therapy are counted per {scale}
-    patient-days.
+    patient-days, and the patients receiving a substance or group are given as
+    a share of the patients given any antibiotic (NeoIPC Core Protocol version
+    1.2, p. 44).
     Antibiotic days are counted from the first dose to the last dose of a therapy
     inclusive. Each substance is counted separately; a patient receiving two
     antibiotics on the same day contributes one day to each substance's tally.
@@ -1814,25 +1717,55 @@ methods:
     therapy, the sum of individual substance rates can exceed the total
     antibiotic exposure rate.
   incidence_density: >-
-    Incidence density rates are calculated per 1,000 patient-days, allowing
-    comparison between departments with different patient volumes and lengths of
-    stay. The primary sepsis/BSI category includes both clinical sepsis and
-    laboratory-confirmed bloodstream infections.
+    Incidence density rates count the episodes of the infection type of the
+    row per 1000 patient-days, allowing comparison between departments with
+    different patient volumes and lengths of stay. The primary sepsis/BSI
+    category includes both clinical sepsis and laboratory-confirmed
+    bloodstream infections. The patient-days include days on which a new
+    infection normally does not count: days of life 1 to 3, days 1 and 2 of
+    a stay, and the 13 days after an infection of the same type. A
+    department with many short stays therefore tends to have lower rates,
+    even where its infants' risk is the same.
   device_associated: >-
     Device-associated infections are defined by a time-based association
-    according to the NeoIPC Core Protocol: a vascular catheter must have been in
-    place for at least three consecutive days, and ventilatory support for at
-    least four calendar days, before an infection on that day or the day before
-    qualifies as device-associated. This represents a temporal rather than a
+    according to the NeoIPC Core Protocol: an infection is associated with a
+    device if the device was in place on the day of infection (the infection
+    date) or on the day before, and on that day it was at least the device's
+    day 3, the day of placement counting as day 1 (version 1.2, p. 20). This
+    represents a temporal rather than a
     proven causal relationship. The denominator is device-days — only days on
-    which the device was present.
+    which the device was present, the device's first two days included, which
+    cannot carry an associated infection — and the rate is given per 1000
+    device-days. The rates of CVC-associated and PVC-associated sepsis/BSI
+    include clinical sepsis.
   secondary_bsi: >-
-    A secondary bloodstream infection is a BSI attributed to a site-specific
-    infection (pneumonia, NEC, or SSI) when the same organism is identified
-    within a 17-day window around the primary infection (3 days before through
-    13 days after). Catheter-associated infections are excluded. Secondary BSI
-    rates tend to have small event counts, which frequently leads to quartile
-    suppression.
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections that were followed up for one, and, beside it, the share of all
+    infections of the type that were followed up. A secondary
+    bloodstream infection is a laboratory-confirmed bloodstream infection
+    whose blood specimen was collected from 3 days before to 13 days after
+    the day of the primary infection; where an infectious agent was
+    identified at the primary site, it has to hold a matching one, and where
+    none was — always so for NEC — any laboratory-confirmed bloodstream
+    infection of that window counts. Catheter-associated infections are
+    excluded. Secondary BSI rates tend to have small event counts, which
+    frequently leads to quartile suppression.
+  # The table of secondary bloodstream infections prints the Followed up
+  # column only where the engine measured the follow-up; the rate's own
+  # denominator is the infections followed up in both shapes.
+  secondary_bsi_stored: >-
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections of the type that were followed up for one. A secondary
+    bloodstream infection is a
+    laboratory-confirmed bloodstream infection whose blood specimen was
+    collected from 3 days before to 13 days after the day of the primary
+    infection; where an infectious agent was identified at the primary site,
+    it has to hold a matching one, and where none was — always so for NEC —
+    any laboratory-confirmed bloodstream infection of that window counts.
+    Catheter-associated infections are excluded. Secondary BSI rates tend to
+    have small event counts, which frequently leads to quartile suppression.
   agent_per_infection: >-
     The agent-per-infection rate measures how frequently specific pathogens are
     detected relative to the number of infections in which any infectious agent
@@ -1857,6 +1790,9 @@ methods:
   resistant_pathogens_engine: >-
     This section reports the infections per 1000 patient-days with at least one
     infectious agent recorded resistant in the resistance category of the row.
+  # Translators: this sentence follows the one above where the table prints; a
+  # report that withholds the table leaves it out.
+  resistant_pathogens_empty_table: >-
     An empty table indicates that no infection with a resistant infectious
     agent was recorded — it does not indicate that testing was not performed.
   resistant_pathogens_ast_ref: >-
@@ -1901,25 +1837,62 @@ methods:
     AST rates may indicate gaps in microbiological diagnostic capacity and can
     limit the ability to detect resistant organisms.
   risk_density: >-
-    Exposure density rates measure the number of days a risk or protective factor
-    was present per 100 patient-days. A catheter day requires the catheter to
-    be in place for at least 12 hours on that calendar day, and a ventilation
-    day requires more than 12 hours of the respective support.
-    A human milk day requires that the patient's enteral feeding exclusively
-    consists of human milk (including donor milk and fortified breast milk).
-    Probiotic days require an oral probiotic containing Lactobacillus spp. or
-    Bifidobacterium spp. A kangaroo care day is recorded when the patient
-    received intensive skin-to-skin contact for at least 2 hours on a given
-    calendar day. Antibiotic days are counted from the first dose to the last
-    dose of a therapy inclusive, including days where doses were skipped, but not
-    days after the last dose. Antibiotic exposure is recorded per individual
+    Exposure density rates measure the number of days a risk or protective
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
+    that the patient's enteral feeding exclusively consists of human milk
+    (including donor milk and fortified breast milk). Probiotic days require
+    an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
+    kangaroo care day is recorded when the patient received intensive
+    skin-to-skin contact for at least 2 hours on a given calendar day.
+    Antibiotic days are counted from the first dose to the last dose of a
+    therapy inclusive, including days where doses were skipped, but not days
+    after the last dose. Antibiotic exposure is recorded per individual
     substance. For reporting, substance-days are aggregated into the 2025 WHO
-    AWaRe categories (Access, Watch, and Reserve); combination therapy means a
+    AWaRe categories (Access, Watch, Reserve, and Not classified); the row of
+    each category counts its substance-days per 100 patient-days, and the
+    Access share gives the Access substance-days as a percentage of all
+    substance-days, the Not classified included; combination therapy means a
     single patient-day may contribute substance-days to multiple categories.
+  # The table of risk and protective factors prints the Not classified
+  # category and the Access share only in the days-of-therapy shape; the
+  # stored text names neither, as the stored table carries neither.
+  risk_density_stored: >-
+    Exposure density rates measure the number of days a risk or protective
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
+    that the patient's enteral feeding exclusively consists of human milk
+    (including donor milk and fortified breast milk). Probiotic days require
+    an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
+    kangaroo care day is recorded when the patient received intensive
+    skin-to-skin contact for at least 2 hours on a given calendar day.
+    Antibiotic days are counted from the first dose to the last dose of a
+    therapy inclusive, including days where doses were skipped, but not days
+    after the last dose. Antibiotic exposure is recorded per individual
+    substance. For reporting, substance-days are aggregated into the 2025 WHO
+    AWaRe categories (Access, Watch, and Reserve); the row of each category
+    counts its substance-days per 100 patient-days; combination therapy means
+    a single patient-day may contribute substance-days to multiple
+    categories.
   surgical_procedures: >-
     The table gives the share of patients with at least one surgical procedure
     of the group and the operations per patient operated on, by procedure
     group.
+  ssi_rate: >-
+    The table gives, per 100 surgical procedures of the row, the surgical site
+    infections attributed to a surgical procedure the row counts. An infection
+    is attributed by date to the most recent surgical procedure whose
+    follow-up window holds it; an infection already present at the time of
+    surgery leaves the rate together with its procedure, and its number
+    stands in a column of its own. The rate counts only infections recorded
+    during the stay of the procedure or a later stay in the same department.
+  patients_exposed: >-
+    For each factor, the table gives the share of all patients with at least
+    one day of the factor and the mean days of the factor per patient exposed
+    to it. Exposures are skewed, so a few long ones raise the mean above the
+    typical exposed patient's days.
 sourceLabels:
   # The only translatable word in the closing section's per-source entries. Each
   # source's citation, URL, licence designation, and terms live in

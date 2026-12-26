@@ -38,9 +38,11 @@ include_localised("_methods-device-associated.Rmd")
 
 check_outlier_interpretation <- FALSE
 
-# Conditionally render table only if department data exists
-if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) && 
-    sum(benchmark_data$dev_ass_incidence_density_rate_table$n_own, na.rm = TRUE) > 0) {
+# The table prints wherever the department has a rate, one of 0 included: no
+# recorded infection over its device-days is a result to compare. It stays
+# away only from a department that used none of the devices, which has no rate.
+if (any(!is.na(
+      benchmark_data$dev_ass_incidence_density_rate_table$pooled_own))) {
   
   # The reference block stands wherever the join ran and was not refused.
   # The withheld marks are read measure by measure below, and one measure's
@@ -57,7 +59,7 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   tbl_data <- benchmark_data$dev_ass_incidence_density_rate_table
   # Rows the reference dataset withholds as whole rows, told by the withheld
   # index alone; the key column is the one the engine names for the slot
-  # (`.withheld_key_columns`, R/calc-api.R:3177-3194, at the pinned commit).
+  # (`.withheld_key_columns` in neoipcr's R/calc-api.R).
   ref_withheld_rows <- if (has_reference) {
     withheld_reference_rows(
       benchmark_data$withheld, "dev_ass_incidence_density_rate_table",
@@ -171,6 +173,7 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
     gt(rowname_col = "dev") |>
     sub_missing() |>
     gt::tab_options(
+      latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
       table.width = pct(100),
       table.font.size = cw$font_size,
@@ -334,18 +337,11 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   if (has_reference) {
     tbl <- tbl |>
       tab_footnote(
-        footnote = md(
-          paste0(
-            "$$\\text{",
-            sR$`tbl-device-associated-incidence-density-rates`$dev_ass_incidence_density_rate,
-            "} = \\frac{\\text{",
-            sR$`tbl-device-associated-incidence-density-rates`$n_dev_ass_inf,
-            "}}{\\text{",
-            sR$`tbl-device-associated-incidence-density-rates`$n_dev_days,
-            "}} \\times ",
-            format_integer(1000),
-            "$$"
-          )),
+        footnote = rate_formula(
+          name = sR$`tbl-device-associated-incidence-density-rates`$dev_ass_incidence_density_rate,
+          numerator = sR$`tbl-device-associated-incidence-density-rates`$n_dev_ass_inf,
+          denominator = sR$`tbl-device-associated-incidence-density-rates`$n_dev_days,
+          factor = format_integer(1000)),
         locations = cells_column_spanners(spanners = "department_data"),
         placement = "right"
       ) |>
@@ -379,19 +375,10 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   } else {
     rep(FALSE, nrow(tbl_data))
   }
-  own_df_low <- if (use_flags && "df_low_own" %in% names(tbl_data)) {
-    stored_flag(tbl_data, "df_low_own") & own_figure & !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
-  own_few_patients <- if (use_flags &&
-                          "few_patients_own" %in% names(tbl_data)) {
-    # The note speaks of the width of the interval, so a row the engine
-    # stored without one carries the no-interval note alone.
-    stored_flag(tbl_data, "few_patients_own") & own_figure & !own_no_interval
-  } else {
-    rep(FALSE, nrow(tbl_data))
-  }
+  # The note speaks of the width of the interval, so a row the engine stored
+  # without one carries the no-interval note alone.
+  own_few_infants <- few_infants_rows(tbl_data) & own_figure &
+    !own_no_interval
   if (any(own_sparse & !own_no_interval, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_footnote(
@@ -413,20 +400,12 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
           columns = sR$table_headers$rate, rows = own_no_interval),
         placement = "right")
   }
-  if (include_rate_ci && any(own_df_low)) {
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = sR$df_low_footnote,
-        locations = cells_body(
-          columns = sR$table_headers$rate, rows = own_df_low),
-        placement = "right")
-  }
-  if (include_rate_ci && any(own_few_patients)) {
+  if (include_rate_ci && any(own_few_infants)) {
     tbl <- tbl |>
       gt::tab_footnote(
         footnote = sR$few_patients_footnote,
         locations = cells_body(
-          columns = sR$table_headers$rate, rows = own_few_patients),
+          columns = sR$table_headers$rate, rows = own_few_infants),
         placement = "right")
   }
   tbl <- partner_ref_notes(
@@ -443,7 +422,8 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
   # The engine's workings — effective values, degrees of freedom, and flags,
   # each dataset's under its suffix — stand beside the figures and are never
   # printed.
-  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref"))
+  tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand
   # beneath the table, as the benchmark carries them for this slot; a
@@ -456,7 +436,7 @@ if (!is.null(benchmark_data$dev_ass_incidence_density_rate_table) &&
     row_labels = dplyr::recode_values(
       as.character(tbl_data$dev),
       from = names(dev_factor_labels), to = unname(dev_factor_labels)))
-  if (length(contrib))
+  if (has_reference && length(contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = contrib)
 

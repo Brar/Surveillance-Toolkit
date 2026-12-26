@@ -303,24 +303,78 @@ test_that("the infectious-agent openings keep their words out of inline R", {
   }
 })
 
+# The three tables come from calculations of their own, so a dataset can hold
+# one of them in the engine's shape and another in the earlier one. Each
+# methods file therefore follows the flag of its own table alone, which shows
+# only where the flags differ.
+test_that("each methods file follows the shape of its own table", {
+  local((function() {
+    flags <- c(abr = "abr_rate_engine", organism = "organism_rate_engine",
+               detection = "detection_rate_engine")
+    engine <- c(abr = "infections per 1000 patient-days with at least one",
+                organism = "counts the infections with a result for the infectious agent",
+                detection = "positive share measures the proportion of the tested infections")
+    earlier <- c(abr = "rate at which detected pathogens fall",
+                 organism = "organism-level detections",
+                 detection = "proportion of infections in which at least one")
+    on.exit(rm(list = intersect(c(flags, "params"), ls(globalenv())),
+               envir = globalenv()))
+    for (report in c("Partner-Report", "Reference-Report")) {
+      install_render_setup(report, "none")
+      params <<- list(includeAntibioticResistanceTestRateTable = FALSE)
+      for (own in names(flags)) {
+        for (own_is_engine in c(TRUE, FALSE)) {
+          for (flag in flags) {
+            assign(flag, if (flag == flags[[own]]) own_is_engine else !own_is_engine,
+                   envir = globalenv())
+          }
+          text <- collapse_ws(methods_text(report, methods_files[[own]]))
+          printed <- if (own_is_engine) engine else earlier
+          other <- if (own_is_engine) earlier else engine
+          expect_match(text, printed[[own]], fixed = TRUE,
+                       info = paste(report, own, own_is_engine))
+          expect_no_match(text, other[[own]], fixed = TRUE,
+                          info = paste(report, own, own_is_engine))
+        }
+      }
+    }
+  })())
+})
+
 # The Reference Report's overview paragraph states the measures' denominators
-# for the whole report, and the Partner Report introduces its testing table
-# with the measures that table computes. On engine data both say otherwise:
-# the detection figures are positive shares over the tested infections, the
-# resistant-agent rate runs per 1000 patient-days, and the testing table
-# gives no agent-specific frequency at all. Each text therefore has an
-# `_engine` variant selected on the shape flags.
+# for the whole report. On engine data it says otherwise than on earlier data:
+# the detection figures are positive shares over the tested infections, and the
+# resistant-agent rate runs per 1000 patient-days. Each sentence therefore has
+# an `_engine` variant selected on the shape flags.
 test_that("the Reference introduction states the denominators the data's tables compute", {
   local((function() {
-    leaked <- c("detection_rate_engine", "abr_rate_engine")
+    shown <- c("incidence_table_prints", "device_table_prints",
+               "risk_table_prints", "rates_denominators")
+    leaked <- c("detection_rate_engine", "abr_rate_engine", "params",
+                "reference_data", "surgery_prose_names_table",
+                "introduction_contents", shown)
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Reference-Report", "none")
-    detection_rate_engine <<- FALSE
-    abr_rate_engine <<- FALSE
-    out <- methods_text("Reference-Report", "_introduction.Rmd")
-    detection_rate_engine <<- TRUE
-    abr_rate_engine <<- TRUE
-    engine_out <- methods_text("Reference-Report", "_introduction.Rmd")
+    params <<- list(includeInfectiousAgentDetectionRateTable = TRUE,
+                    includeResistantPathogenInfectionRateTable = TRUE,
+                    includeIncidenceDensityTable = TRUE,
+                    includeDeviceAssociatedIncidenceDensityTable = FALSE,
+                    includeRiskDensityRateTable = TRUE)
+    reference_data <<- list(
+      infectious_agent_detection_rate_per_inf_type_table =
+        data.frame(inf = "bsi"),
+      incidence_density_rate_table = data.frame(inf = "bsi"),
+      abr_infection_rate_table = data.frame(group = "Total"))
+    surgery_prose_names_table <<- TRUE
+    introduction_contents <<- sR$introduction_contents
+    introduction <- function(detection, resistance) {
+      detection_rate_engine <<- detection
+      abr_rate_engine <<- resistance
+      for (name in shown) setup_definition("Reference-Report", name)
+      methods_text("Reference-Report", "_introduction.Rmd")
+    }
+    out <- introduction(FALSE, FALSE)
+    engine_out <- introduction(TRUE, TRUE)
     expect_match(collapse_ws(out),
                  "per infections in which an infectious agent was detected")
     expect_match(collapse_ws(engine_out),
@@ -330,21 +384,44 @@ test_that("the Reference introduction states the denominators the data's tables 
                     "infections in which an infectious agent was detected")
     # The paragraph's other denominators stand on both shapes.
     expect_match(collapse_ws(engine_out), "per patient-days")
-    expect_match(collapse_ws(engine_out), "per patient. Each")
+    expect_match(collapse_ws(engine_out), "per patient. Where a formula")
     # The engine's sentence names the testing measure by its engine name.
     expect_match(collapse_ws(engine_out),
                  "the positive share: the share of the tested infections")
-    # The engine's sentence waits for both tables: where only the testing
-    # table is the engine's, the ABR table still counts per detected
-    # infections and the overview names that denominator.
-    detection_rate_engine <<- TRUE
-    abr_rate_engine <<- FALSE
-    mixed_out <- methods_text("Reference-Report", "_introduction.Rmd")
+    # Each sentence follows its own table: where only the testing table is the
+    # engine's, the resistance table still counts per detected infections and
+    # the overview names that denominator.
+    mixed_out <- introduction(TRUE, FALSE)
     expect_match(collapse_ws(mixed_out),
                  "per infections in which an infectious agent was detected")
+    expect_match(collapse_ws(mixed_out),
+                 "the positive share: the share of the tested infections")
+    # A table that the dataset withholds whole prints no rate.
+    slots <- names(reference_data)
+    for (slot in slots) {
+      reference_data[[slot]] <<- data.frame(
+        inf = "bsi", abr = "mrsa", group = "Total")
+      reference_data$withheld <<- withheld_mark_cells(
+        reference_data$withheld, slot)
+    }
+    surgery_prose_names_table <<- FALSE
+    expect_match(collapse_ws(introduction(TRUE, TRUE)),
+                 "depending on the metric. +Where a formula")
+    # A table that the dataset leaves out has neither definition.
+    reference_data <<- list()
+    absent_out <- introduction(FALSE, FALSE)
+    expect_no_match(collapse_ws(absent_out),
+                    "detection rates|resistant infectious agents|[Ss]urgical")
+    # Nor does a sentence stand for a table that prints no figures.
+    expect_match(collapse_ws(absent_out),
+                 "depending on the metric. +Where a formula")
   })())
 })
 
+# The Partner Report introduces its testing table with the measures that
+# table computes. On engine data it says otherwise: the testing table gives
+# no agent-specific frequency at all. The text therefore has an `_engine`
+# variant selected on the shape flag.
 test_that("the Partner testing-table introduction names the measures its table holds", {
   local((function() {
     leaked <- c("detection_rate_engine")
@@ -412,13 +489,14 @@ test_that("the per-agent methods paragraph names the engine's row and Total deno
 # pre-engine data, the positive share on the engine's.
 test_that("the outlier callout under the testing table names the engine's measure", {
   local((function() {
-    leaked <- c("detection_rate_engine", "coarse_state", "interp",
-                "interpret_agent_detection_per_inf_type")
+    definitions <- c("coarse_state", "interp", "is_pooled_state", "positions",
+                     "speaking_of",
+                     "interpret_agent_detection_per_inf_type")
+    leaked <- c("detection_rate_engine", definitions)
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
-    setup_definition("Partner-Report", "coarse_state")
-    setup_definition("Partner-Report", "interp")
-    setup_definition("Partner-Report", "interpret_agent_detection_per_inf_type")
+    for (definition in definitions)
+      setup_definition("Partner-Report", definition)
     state_map <- c(bsi = "above_q3", hap = "above_q3")
     detection_rate_engine <<- FALSE
     expect_match(
@@ -435,7 +513,7 @@ test_that("the outlier callout under the testing table names the engine's measur
     state_map <- c(bsi = "above_q3", hap = "below_q1")
     mixed <- collapse_ws(interpret_agent_detection_per_inf_type(state_map, sR))
     expect_match(mixed,
-                 "Higher positive shares may reflect thorough microbiological workup practices")
+                 "Higher positive shares may reflect which infections are tested")
     expect_match(mixed,
                  "Lower positive shares may reflect differences in microbiological sampling practices")
     detection_rate_engine <<- FALSE
@@ -501,7 +579,8 @@ test_that("the Reference opening renders its counts and clauses on both shapes",
       out, "confirmed infections, in the primary infection or a secondary ",
       fixed = TRUE)
     expect_match(
-      out, "bloodstream infection following it.", fixed = TRUE)
+      out, "bloodstream infection following it. Of the 100 bloodstream ",
+      fixed = TRUE)
     # The opening passes the clauses through unchanged, closing table
     # reference included; the setup's own wiring of that tail is pinned
     # textually by the ReworkInfectionReads gate.
@@ -972,43 +1051,32 @@ test_that("the overview states the mean surveillance time per admission", {
   })())
 })
 
-# The list prints both quartile lines with the fields, at the shared value
-# string, and closes without either where the dataset stores none — a
-# class's dataset, or one saved before the quartiles arrived.
-test_that("the introduction list prints the overview's per-department quartiles", {
+test_that("the introduction list prints no quartiles of the departments, though a stored dataset holds them", {
   local((function() {
-    leaked <- c("dR", "sR")
+    leaked <- c("dR", "sR", "ref_counts", "reference_data", "ia_agent_table")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    list_shape <- function(report, file) {
-      lines <- strsplit(methods_text(report, file), "\n")[[1]]
-      lines <- lines[!grepl("^```", lines)]
-      trimws(collapse_ws(gsub("^## ", "", lines)))
-    }
     install_render_setup("Reference-Report", "none")
     sR$decimal_mark <<- table_decimal_mark(locale_gt)
-    dR <<- format_dataset_resources(
-      list(),
-      list(n_departments = 6L, n_patients = 210L, n_enrollments = 180L,
-           n_patient_days = 1400L,
-           n_patients_quartiles = list(q1 = 2L, q2 = 7L, q3 = 15L),
-           n_patient_days_quartiles = list(q1 = 12L, q2 = 45L, q3 = 90L)),
-      sR)
-    out <- list_shape("Reference-Report", "_introduction-list.qmd")
-    expect_match(out, paste0(term_label(
-      sR$headerList$patientRecordsPerDepartmentQuartiles, sR),
-      " : Q₁ 2, Q₂ 7, Q₃ 15"), fixed = TRUE)
-    expect_true(endsWith(out, paste0(term_label(
-      sR$headerList$patientDaysPerDepartmentQuartiles, sR),
-      " : Q₁ 12, Q₂ 45, Q₃ 90")))
-    dR <<- format_dataset_resources(
-      list(),
-      list(n_departments = 3L, n_patients = 210L, n_enrollments = 180L,
-           n_patient_days = 1400L), sR)
+    count <- function(total, q1, q2, q3) {
+      tibble::tibble(total = total, pooled_mean = total / 20, q1 = q1, q2 = q2,
+                     q3 = q3, quartile_departments = 20L)
+    }
+    reference_data <<- list(
+      n_departments = 20L,
+      n_patients = count(2107L, 41L, 73L, 157L),
+      n_enrollments = count(2207L, 43L, 79L, 163L),
+      n_patient_days = count(42013L, 811L, 1453L, 3109L),
+      n_patients_with_severe_infection = 3L,
+      incidence_density_rate_table = tibble::tibble(inf = "si", n = 4L),
+      n_surgical_patients = tibble::tibble(total = 0L),
+      n_surgical_procedures = tibble::tibble(total = 0L))
+    setup_definition("Reference-Report", "ia_agent_table")
+    setup_definition("Reference-Report", "ref_counts")
+    dR <<- format_dataset_resources(list(), ref_counts, sR)
     out <- methods_text("Reference-Report", "_introduction-list.qmd")
-    expect_no_match(out, term_label(
-      sR$headerList$patientRecordsPerDepartmentQuartiles, sR), fixed = TRUE)
-    expect_no_match(out, term_label(
-      sR$headerList$patientDaysPerDepartmentQuartiles, sR), fixed = TRUE)
+    expect_match(out, "2107", fixed = TRUE)
+    expect_no_match(
+      out, "Q₁|\\b(41|73|157|43|79|163|811|1453|3109)\\b", perl = TRUE)
   })())
 })
 
@@ -1119,8 +1187,8 @@ test_that("the infectious-agent files render the fallback in each slot", {
     # render; the passthrough itself is pinned by the ReworkInfectionReads
     # gate, and the harness reads no assignment into a field.
     dR <<- modifyList(dR, list(agentTypeClauses = infectious_opening_clauses))
-    # The lead-in stands before the lower-case note and the code's full stop
-    # closes it; the clause block adds nothing beside it.
+    # The setup's lead-in stands before the lower-case note and the code's full
+    # stop closes it; the clause block adds nothing beside it.
     out <- collapse_ws(methods_text("Reference-Report",
                                     "_infectious_agents.Rmd"))
     expect_match(

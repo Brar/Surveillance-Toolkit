@@ -99,7 +99,8 @@ params:
   # @values [groups, ontology]
   infectiousAgentRows: "groups"
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "pooled"
+  # and "quartiles" are accepted too, with "rate" as an alias for "pooled".
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "all"

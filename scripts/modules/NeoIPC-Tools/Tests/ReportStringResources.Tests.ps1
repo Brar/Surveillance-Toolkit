@@ -335,6 +335,31 @@ cat(problem_text(73L, context, sR, warning_rule_ids = c(1L, 73L)))
         Invoke-ValidationReportSnippet $body | Should -Match $expected
     }
 
+    It 'renders rule 74''s warning sentence for each day count, by its name' {
+        $counts = [ordered]@{
+            cvc_days = 'CVC days'
+            pvc_days = 'PVC days'
+            inv_days = 'INV days'
+            niv_days = 'NIV days'
+            ab_days = 'antibiotic days'
+            human_milk_days = 'human milk days'
+            probiotic_days = 'probiotic days'
+            kangaroo_care_days = 'kangaroo care days'
+        }
+        $body = @'
+for (count in c("cvc_days", "pvc_days", "inv_days", "niv_days", "ab_days",
+                "human_milk_days", "probiotic_days", "kangaroo_care_days"))
+  cat(problem_text(74L, tibble::tibble(count = count), sR, warning_rule_ids = 74L), "\n", sep = "")
+'@
+        $lines = @((Invoke-ValidationReportSnippet $body) -split "`n" | Where-Object { $_ -match '^\*' })
+        $lines.Count | Should -Be $counts.Count
+        $index = 0
+        foreach ($label in $counts.Values) {
+            $lines[$index++] | Should -Match ('^\* Rule 74 \(warning\): The completed surveillance end form ' +
+                "does not state the number of $label\.")
+        }
+    }
+
     It 'renders rule 66''s sentence, naming the tract-opening code' {
         $body = @'
 context <- tibble::tibble(wound_class = "1", procedure_code = "KMA.DB.BB")
@@ -456,14 +481,15 @@ cat(problem_text(72L, context, sR, warning_rule_ids = 70L:72L))
         $entered, $missing, $codeless = (Invoke-ValidationReportSnippet $body) -split "`n"
         $expected = '^\* Rule 72 \(warning\): A surgical procedure form \(''Percutaneous drainage of abdomen''\) ' +
             'with its code ''JHJ\\\.FC\\\.BA'' holds this surgical site infection in its follow-up window, ' +
-            'but no surgical procedure the report can attribute the infection to takes it: no procedure ' +
-            'group places the operation the form describes; a recorded revision closed the window of the ' +
-            'operation the form describes before the infection''s date; a procedure that no procedure ' +
-            'group places, dated on or after the most recent procedure whose window holds the infection, ' +
-            'has voided the attribution; the form describes no surgical procedure at all; ' +
-            'or the operation took place on the patient''s death date, which takes only the infection ' +
-            'recorded as present at that surgery, so the surgical site infection rate leaves the ' +
-            'infection out while every other count keeps it\. See @sec-problem-details-41\.'
+            'but no surgical procedure the report can attribute the infection to takes it, for one of ' +
+            'five reasons: \(1\) no procedure group places the operation the form describes; \(2\) a ' +
+            'recorded revision closed the window of the operation the form describes before the ' +
+            'infection''s date; \(3\) a procedure that no procedure group places, dated on or after the ' +
+            'most recent procedure whose window holds the infection, has voided the attribution; \(4\) ' +
+            'the form describes no surgical procedure at all; or \(5\) the operation took place on the ' +
+            'patient''s death date, which takes only the infection recorded as present at that surgery\. ' +
+            'The surgical site infection rate therefore leaves the infection out, while every other ' +
+            'count keeps it\. See @sec-problem-details-41\.'
         $entered | Should -Match $expected
         $missing | Should -Match "^\* Rule 72 \(warning\): A surgical procedure form \('not available'\) with its code"
         $codeless | Should -Match (
@@ -569,11 +595,11 @@ cat(sR$problems[["54"]]$summary)
             'or 63 reports them instead.')
     }
 
-    It 'routes rules 63 and 73 to their problem details' {
+    It 'routes rules 63, 73, and 74 to their problem details' {
         $body = @'
-cat(vapply(c(63L, 73L), problem_primary_detail, integer(1)), sep = "|")
+cat(vapply(c(63L, 73L, 74L), problem_primary_detail, integer(1)), sep = "|")
 '@
-        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39'
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39|42'
     }
 
     It 'includes the patient days detail wherever the substance entries detail appears' {
@@ -814,11 +840,11 @@ cat(problem_text(49L, context, sR))
         $note = Invoke-ValidationReportSnippet 'cat(sR$problems_warning_note)'
         $note | Should -Match 'so the validation removes nothing because of it\.'
         $note | Should -Match (
-            'on its own \(rules 19, 29, 30, 33, 34, 37, 38, and 49\), the validation') -Because (
-            'the labels beside the note print rule numbers, and the rules belong in parentheses, as ' +
-            'an appositive would read as the subject of the clause that follows')
-        $note | Should -Not -Match 'on its own, the messages of rules' -Because (
-            'the bare appositive reads as the subject of "the validation removes"')
+            'the messages of rules 19, 29, 30, 33, 34, 37, 38, and 49 remove only the infection they report') -Because (
+            'the labels beside the note print rule numbers, and "only" says that the patient record is kept')
+        $note | Should -Not -Match 'on its own' -Because (
+            'an infection that the analyses "leave out on its own" can be read as one left out by itself, ' +
+            'without anyone''s doing')
         $note | Should -Match 'while the patient record stays; the other messages remove the patient record itself\.' -Because (
             'the errors that report an infection the analyses leave out on its own remove that ' +
             'infection, not the patient')
@@ -1105,7 +1131,7 @@ cat(unused_validation_exceptions_markdown("applied", usage, sR), sep = "\n")
         $native = ($markdown | & pandoc -f markdown -t native 2>&1) -join "`n"
         $widths = [regex]::Matches($native, 'ColWidth ([0-9.e-]+)') | ForEach-Object { [double]$_.Groups[1].Value }
         $widths.Count | Should -Be 7
-        # Rule, Department, NeoIPC-ID, Enrolment date, Form, Form date, Outcome.
+        # Rule, Department, NeoIPC-ID, Admission date, Form, Form date, Outcome.
         $widths[1] | Should -BeGreaterThan $widths[0]
         $widths[2] | Should -BeGreaterThan $widths[4]
         $native | Should -Match 'Str "PAT\|9"'
@@ -1392,10 +1418,11 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # check_validation_rule_texts() is given the rule ids, so it runs without neoipcr. Each case
         # prints `ok`, or the class of the error raised and its message, on a line of its own. The ids
         # given are the ones the English string resources carry sentences for, and each case changes
-        # one side. The last four cases name rules by number whose sentences the resources must carry
+        # one side. The last five cases name rules by number whose sentences the resources must carry
         # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, rules
-        # 63 and 73, the two department warnings, rules 64 and 65, and the three attribution warnings,
-        # rules 70 to 72, so that a resources file missing one of their sentences fails here.
+        # 63 and 73, the two department warnings, rules 64 and 65, the three attribution warnings,
+        # rules 70 to 72, and the blank day counts, rule 74, so that a resources file missing one of
+        # their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -1417,7 +1444,8 @@ no_same_days$problems[["54"]]$description_same_days <- NULL
 cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids),
     check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
     check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))),
-    check(sR, union(ids, c(64L, 65L))), check(sR, union(ids, 70L:72L)), sep = "\n")
+    check(sR, union(ids, c(64L, 65L))), check(sR, union(ids, 70L:72L)),
+    check(sR, union(ids, 74L)), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -1456,6 +1484,10 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
 
     It 'carries sentences for the three attribution warnings, rules 70 to 72' {
         $lines[10] | Should -BeExactly 'ok'
+    }
+
+    It 'carries a sentence for the blank day counts, rule 74' {
+        $lines[11] | Should -BeExactly 'ok'
     }
 }
 

@@ -42,6 +42,13 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
     report compares against. Resolved against the caller's current location before the build enters the
     report directory.
 
+.PARAMETER OverallReferenceDataFile
+    Path to the overall reference's data JSON, of the same edition as -ReferenceDataFile, where that is the
+    reference of a birth-weight class or gestational-age range. A department's figures that few of its infants
+    carry take the network's design effects for their confidence intervals, which the reference of a class or
+    range does not hold; the report compares with -ReferenceDataFile alone. Without it, such intervals can be
+    too narrow, and the build warns. Resolved like -ReferenceDataFile, which it needs. Online set.
+
 .PARAMETER ReportingPeriodFrom
     Earliest date of the reporting period: surveillance data before it stays out of the report. Passed to the
     data generation and the render alike.
@@ -136,6 +143,11 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 .NOTES
 - Cleans Quarto temporary files before each render to avoid cross-iteration contamination.
 - Streams and parses Quarto output to detect and report errors and warnings.
+- NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+  read a neoipcr checkout: this builder starts its R generators with R --vanilla, which skips
+  the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+  the document and not the figures. Each render names in the build log which neoipcr it
+  loaded.
 
 .EXAMPLE
     .\Build-PartnerReport.ps1 -SiteCodeFilter 'NEO_.*' -OutputLocales @('en','de') -OutputDir 'C:\tmp\partner-reports' -ReferenceDataFile '2026-01-28_124237Z.Reference-Report.json' -IncludeNonCorePatients -Verbose
@@ -199,6 +211,10 @@ param(
     [Parameter()]
     [string]
     $ReferenceDataFile = $null,
+
+    [Parameter(ParameterSetName='Online')]
+    [string]
+    $OverallReferenceDataFile = $null,
 
     [Parameter(ParameterSetName='Online')]
     [Nullable[System.DateOnly]]
@@ -346,6 +362,14 @@ Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose
 # that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
 try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
 
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
+
 # --- Runtime validation ---
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
 
@@ -394,6 +418,21 @@ if ($ReferenceDataFile) {
 
     # Convert to path relative to partnerReportDir for Quarto
     $resolvedReferenceDataFilePath = Resolve-Path -LiteralPath $absoluteRefFilePath -Relative -RelativeBasePath $reportDirPath
+}
+
+# The overall reference in the same two forms: absolute for the R script, relative to the
+# report's directory for Quarto.
+$absoluteOverallRefFilePath = $null
+$resolvedOverallRefFilePath = $null
+if ($OverallReferenceDataFile) {
+    if (-not $ReferenceDataFile) {
+        throw '-OverallReferenceDataFile lends its design effects to a comparison with the reference of a class or range, which -ReferenceDataFile names.'
+    }
+    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).Path
+    if (-not $absoluteOverallRefFilePath) {
+        throw "Overall reference data file not found: $OverallReferenceDataFile"
+    }
+    $resolvedOverallRefFilePath = Resolve-Path -LiteralPath $absoluteOverallRefFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # Resolve DataFile if provided
@@ -594,6 +633,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     $absRefFilePathForR = Join-Path $reportDirPath $resolvedReferenceDataFilePath
                     $rArgs += @('--referenceDataFile', $absRefFilePathForR)
                 }
+                if ($absoluteOverallRefFilePath) { $rArgs += @('--overallReferenceDataFile', $absoluteOverallRefFilePath) }
                 if ($ReportingPeriodFrom -ne $null) { $rArgs += @('--reportingPeriodFrom', $ReportingPeriodFrom.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
                 if ($ReportingPeriodTo -ne $null) { $rArgs += @('--reportingPeriodTo', $ReportingPeriodTo.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
                 if ($BirthWeightFrom -ne $null) { $rArgs += @('--birthWeightFrom', $BirthWeightFrom) }
@@ -692,6 +732,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 }
 
                 if ($resolvedReferenceDataFilePath) { $qmdParams['referenceDataFile'] = $resolvedReferenceDataFilePath }
+                if ($resolvedOverallRefFilePath) { $qmdParams['overallReferenceDataFile'] = $resolvedOverallRefFilePath }
                 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false
                 # names the parameter explicitly and must forward the keeping value rather
                 # than be ignored, so the call wins in both directions.
@@ -737,6 +778,10 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
 
                     # Build Quarto argument list for this format
                     $quartoArgs = @('render', '--profile', $lang, $qmdFilePath, '--to', $format, '-o', $outFileName)
+                    # Quarto names an HTML report's figure files after the .qmd, not after the
+                    # output, so the reports of several departments in one folder would all show
+                    # the figures of the department rendered last.
+                    if ($format -eq 'html') { $quartoArgs += '--embed-resources' }
                     if ($outputDirPath) {
                         $quartoArgs += '--output-dir'
                         $quartoArgs += $outputDirPath
@@ -785,6 +830,11 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                             }
                             elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
                                 $s | Write-Warning
+                            }
+                            elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
+                                # The loader's line naming the neoipcr it
+                                # loaded, shown as in Invoke-QuartoRender.
+                                $s | Write-Host
                             }
                             else {
                                 $s | Write-Verbose
