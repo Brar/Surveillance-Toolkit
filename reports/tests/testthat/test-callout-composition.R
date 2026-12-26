@@ -237,10 +237,12 @@ test_that("a rate of zero is not credited to prevention or sent to an empty tabl
         alone(table, row, "zero"),
         alone(table, row, "extreme_below_pooled", at_zero = row))) {
         expect_match(case, sober, fixed = TRUE, info = row)
-        expect_no_match(case, "effective|DETECTION|chance", info = row)
+        expect_no_match(case, "reflect|DETECTION|chance", info = row)
       }
-      # A low rate above 0 keeps its reasons.
-      expect_no_match(alone(table, row, "below_q1"), sober, fixed = TRUE, info = row)
+      # A low rate above 0 keeps its reasons, which all say what it may reflect.
+      low <- alone(table, row, "below_q1")
+      expect_no_match(low, sober, fixed = TRUE, info = row)
+      expect_match(low, "reflect", fixed = TRUE, info = row)
     }
     # Two catheters share a text only where neither or both are at 0.
     both <- function(...) callout("dev_ass_incidence_density_rate_table", ...)
@@ -436,6 +438,16 @@ test_that("no metric outside the reference passes unlisted or without a word", {
 })
 
 # ── What a text may claim ───────────────────────────────────────────
+
+test_that("no text calls care or prevention effective", {
+  with_callouts(function() {
+    texts <- unlist(sR$outlier)
+    # The one text left with the word speaks of antibiotics, and says where to
+    # read which of them work.
+    expect_identical(names(texts)[grepl("effective", texts, ignore.case = TRUE)],
+                     "abr_gram_negative_3gcr_high_only")
+  })
+})
 
 test_that("the text on 3GCR draws no conclusion on carbapenems", {
   with_callouts(function() {

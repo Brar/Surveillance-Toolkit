@@ -476,9 +476,9 @@ outlier:
       infections. Blood culture practices and clinical sepsis
       diagnostic criteria may warrant review.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help confirm
-      this reflects effective prevention rather than differences in
-      diagnostic practices.
+      Infectious-agent detection rates{ref_detection_table} may help show
+      whether this reflects prevention or differences in diagnostic
+      practices.
     action_low_narrowed: >-
       This pattern may reflect a low rate of non-device-associated
       sepsis/BSI.
@@ -502,9 +502,9 @@ outlier:
       A focused review of central line insertion and maintenance
       practices may be warranted rather than utilization patterns.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help confirm
-      this reflects effective central line care rather than
-      differences in diagnostic practices.
+      Infectious-agent detection rates{ref_detection_table} may help show
+      whether this reflects central line care or differences in
+      diagnostic practices.
     metric_label: "CVC-associated sepsis/BSI rate"
     paired_label: "CVC utilization"
   pairing_dev_ass_inv:
@@ -517,8 +517,8 @@ outlier:
       warranted rather than utilization patterns.
     action_low: >-
       Infectious-agent detection for pneumonia{ref_detection_table} may help
-      confirm this reflects effective invasive ventilation care
-      rather than differences in diagnostic practices.
+      show whether this reflects invasive ventilation care or differences
+      in diagnostic practices.
     metric_label: "INV-associated pneumonia rate"
     paired_label: "INV utilization"
   pairing_dev_ass_niv:
@@ -530,8 +530,7 @@ outlier:
       A focused review of non-invasive ventilation care practices may
       be warranted rather than utilization patterns.
     action_low: >-
-      This may reflect effective non-invasive ventilation care
-      practices.
+      This may reflect non-invasive ventilation care practices.
     metric_label: "NIV-associated pneumonia rate"
     paired_label: "NIV utilization"
   # Definition 6: PVC-associated sepsis/BSI ↔ PVC utilization (simple)
@@ -544,8 +543,7 @@ outlier:
       A focused review of peripheral line management practices may
       be warranted.
     action_low: >-
-      This may reflect effective peripheral line management
-      practices.
+      This may reflect peripheral line management practices.
     metric_label: "PVC-associated sepsis/BSI rate"
     paired_label: "PVC utilization"
   # Definitions 7–9: VS/INV/NIV-associated pneumonia ↔ utilization (simple)
@@ -559,9 +557,9 @@ outlier:
       prevention measures may be warranted rather than utilization
       patterns.
     action_low: >-
-      Infectious-agent detection rates{ref_detection_table} may help confirm
-      this reflects effective ventilatory care rather than differences
-      in diagnostic practices.
+      Infectious-agent detection rates{ref_detection_table} may help show
+      whether this reflects ventilatory care or differences in diagnostic
+      practices.
     metric_label: "ventilatory support-associated pneumonia rate"
     paired_label: "ventilatory support utilization"
   # Definition 3: Pneumonia ↔ pneumonia associated with any ventilatory
@@ -578,8 +576,8 @@ outlier:
       infectious-agent detection{ref_detection_table} may warrant review.
     action_low: >-
       Infectious-agent detection for pneumonia{ref_detection_table} may
-      help confirm this reflects effective respiratory care rather than
-      differences in diagnostic practices.
+      help show whether this reflects respiratory care or differences in
+      diagnostic practices.
     action_low_narrowed: >-
       Pneumonia diagnostic criteria and case ascertainment practices
       may warrant review.
@@ -599,8 +597,8 @@ outlier:
       Feeding protocols, probiotic administration practices, and
       antibiotic stewardship may be relevant considerations.
     action_low: >-
-      This may reflect effective feeding and protective care
-      practices or case mix differences.
+      This may reflect feeding and protective care practices or case mix
+      differences.
     metric_label: "necrotizing enterocolitis rate"
     primary_paired_label: "human milk exposure"
     secondary_paired_label: "probiotic exposure"
@@ -696,8 +694,8 @@ outlier:
   # ── Infectious agent groupings (tbl-agent-per-infection-rate) ───
   agent_staphylococci_cns_low: >-
     Low coagulase-negative staphylococci detection rates may reflect
-    strict blood culture criteria or effective contamination prevention
-    practices. Coagulase-negative staphylococci are common skin
+    strict blood culture criteria or practices that prevent
+    contamination. Coagulase-negative staphylococci are common skin
     commensals, and detection rates are influenced by both true infection
     and contamination.
   agent_staphylococci_cns_high: >-

@@ -3844,7 +3844,7 @@ msgstr ""
 #. type: Hash Value: outlier agent_staphylococci_cns_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low coagulase-negative staphylococci detection rates may reflect strict blood culture criteria or effective contamination prevention practices. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
+msgid "Low coagulase-negative staphylococci detection rates may reflect strict blood culture criteria or practices that prevent contamination. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cops_high
@@ -4174,7 +4174,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_bsi action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective prevention rather than differences in diagnostic practices."
+msgid "Infectious-agent detection rates{ref_detection_table} may help show whether this reflects prevention or differences in diagnostic practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi action_low_narrowed
@@ -4210,7 +4210,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_cvc action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective central line care rather than differences in diagnostic practices."
+msgid "Infectious-agent detection rates{ref_detection_table} may help show whether this reflects central line care or differences in diagnostic practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
@@ -4240,7 +4240,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_inv action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective invasive ventilation care rather than differences in diagnostic practices."
+msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help show whether this reflects invasive ventilation care or differences in diagnostic practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
@@ -4270,7 +4270,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_niv action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective non-invasive ventilation care practices."
+msgid "This may reflect non-invasive ventilation care practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
@@ -4300,7 +4300,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_pvc action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective peripheral line management practices."
+msgid "This may reflect peripheral line management practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
@@ -4330,7 +4330,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_dev_ass_vs action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective ventilatory care rather than differences in diagnostic practices."
+msgid "Infectious-agent detection rates{ref_detection_table} may help show whether this reflects ventilatory care or differences in diagnostic practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label
@@ -4360,7 +4360,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_hap action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective respiratory care rather than differences in diagnostic practices."
+msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help show whether this reflects respiratory care or differences in diagnostic practices."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_hap action_low_narrowed
@@ -4396,7 +4396,7 @@ msgstr ""
 #. type: Hash Value: outlier pairing_nec action_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective feeding and protective care practices or case mix differences."
+msgid "This may reflect feeding and protective care practices or case mix differences."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec metric_label
