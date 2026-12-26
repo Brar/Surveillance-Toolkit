@@ -345,7 +345,8 @@ setup_assignment <- function(report, opening) {
 # The reference setup reads the caller's reporting period, which arrives as
 # text and may state none in any of its shapes: absent, empty, a zero-length
 # value, or missing. Each shape gives the period of the dataset, where that has
-# one, and none may abort the build.
+# one, and none may abort the build. One date alone is no period, and is joined
+# with no stored one: "1 March 2025–31 December 2024" would run backwards.
 test_that("the reference setup reads the period parameter in every shape a caller can pass", {
   local((function() {
     install_render_setup("Reference-Report", "none")
@@ -368,8 +369,8 @@ test_that("the reference setup reads the period parameter in every shape a calle
       expect_null(run_reference(none, none))
       expect_identical(run_reference(none, none, stored),
                        printed("2024-01-01", "2026-10-31"))
-      expect_identical(run_reference("2025-02-03", none, stored),
-                       printed("2025-02-03", "2026-10-31"))
+      expect_null(run_reference("2025-02-03", none, stored))
+      expect_null(run_reference(none, "2025-02-03", stored))
     }
     expect_null(run_reference(NULL, NULL, stored["surveillance_end_from"]))
     expect_identical(run_reference("2026-01-05", "2026-06-30", stored),

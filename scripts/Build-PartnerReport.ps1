@@ -480,8 +480,9 @@ $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-Neo
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 # Snapshot whether the switches below were named at all, for the forwarding to the
 # children in the scriptblock below: there $PSBoundParameters is the scriptblock's
 # own empty dictionary, so mere presence cannot be asked from inside it.

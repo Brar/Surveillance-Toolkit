@@ -744,8 +744,9 @@ $authForEnv = if (-not $isDataFileMode) { Resolve-NeoIPCAuth -Token $Token } els
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 # Snapshot whether the switches below were named at all, for the preset overrides in
 # the render scriptblock below: there $PSBoundParameters is the scriptblock's own empty
 # dictionary, so mere presence cannot be asked from inside it.

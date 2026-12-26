@@ -32,6 +32,21 @@ test_that("a PDF's own title has a dash where Pandoc would write two hyphens", {
                    "Report: 24`\u2013`{=latex}27 wk")
 })
 
+test_that("a range open on one side has its sign on a PDF's cover in the font of
+           the text, since that of the title has none", {
+  for (sign in c("\u2264", "\u2265")) {
+    title <- paste("Report:", sign, "1500 g")
+    matter <- front_matter(with_document_title("Text", title, latex = TRUE))
+    expect_identical(
+      matter[["title"]],
+      paste0("Report: `{\\rmfamily ", sign, "}`{=latex} 1500 g"))
+    expect_identical(matter[["title-meta"]], title)
+    expect_identical(
+      front_matter(with_document_title("Text", title, latex = FALSE)),
+      list(title = title))
+  }
+})
+
 test_that("the report of a class or range has the title of its citation, and
            the overall report that of its profile", {
   citation <- list(citationTitle = "Reference Report",

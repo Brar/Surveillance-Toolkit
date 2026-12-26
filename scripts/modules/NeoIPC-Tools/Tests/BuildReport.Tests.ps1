@@ -584,3 +584,31 @@ Describe 'Invoke-Rscript' {
             ForEach-Object { "$_" }) | Should -Contain 'Loading neoipcr 1.4.0 from C:/lib'
     }
 }
+
+Describe 'The level of the lines that <_> asks its children for' -ForEach @(
+    'Build-PartnerReport.ps1', 'Build-ReferenceReport.ps1', 'Build-ValidationReport.ps1'
+    'Build-PatientDataReport.ps1', 'Build-PartnerCertificate.ps1'
+) {
+    BeforeAll {
+        # The build's own statements, run under its own switches and without the build around them.
+        $path = Join-Path $PSScriptRoot '..' '..' '..' $_
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path -LiteralPath $path).Path, [ref]$null, [ref]$null)
+        $names = '$debugRequested', '$verboseRequested', '$logLevel'
+        $statements = @($ast.EndBlock.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.AssignmentStatementAst] -and $_.Left.Extent.Text -in $names })
+        $statements | Should -HaveCount 3
+        $script:Level = [scriptblock]::Create(
+            "[CmdletBinding()]param([switch]`$Quiet)`n$($statements.Extent.Text -join "`n")`n`$logLevel")
+    }
+
+    It 'is <Expected> for <Switches>' -ForEach @(
+        @{ Switches = '-Verbose'; Given = @{ Verbose = $true }; Expected = 'verbose' }
+        @{ Switches = '-Debug'; Given = @{ Debug = $true }; Expected = 'debug' }
+        @{ Switches = '-Verbose:$false -Debug:$false'; Given = @{ Verbose = $false; Debug = $false }; Expected = 'normal' }
+        @{ Switches = '-Verbose -Debug:$false'; Given = @{ Verbose = $true; Debug = $false }; Expected = 'verbose' }
+        @{ Switches = '-Quiet -Verbose'; Given = @{ Quiet = $true; Verbose = $true }; Expected = 'quiet' }
+        @{ Switches = 'none'; Given = @{}; Expected = 'normal' }
+    ) {
+        & $Level @Given | Should -BeExactly $Expected
+    }
+}

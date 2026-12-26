@@ -187,8 +187,9 @@ $auth = Resolve-NeoIPCAuth -Token $Token
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 $logLevel =
     if ($Quiet) { 'quiet' }
     elseif ($debugRequested) { 'debug' }

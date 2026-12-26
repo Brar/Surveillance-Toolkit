@@ -1057,6 +1057,10 @@ with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
   text <- paste(text, collapse = "\n")
   titles <- list(title = title)
   if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
     # The PDF's own title. Pandoc writes a dash there as two hyphens, which
     # only a page's text turns into a dash again.
     titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,

@@ -290,11 +290,12 @@ $wd = Get-Location
 # Snapshot the common-parameter flags and resolve the level (and the Quarto flag
 # array) here in the script scope; inside the Invoke-WithNeoIPCAuth scriptblock
 # $PSBoundParameters is the scriptblock's own (empty) dictionary, so the
-# scriptblock reads the resolved array via closure. -Rules is snapshotted the
-# same way, by presence rather than value: `-Rules 0` is an array a Boolean
-# test reads as false, and it must reach the render so validate() rejects it.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# scriptblock reads the resolved array via closure. -Verbose and -Debug count by
+# value, since -Verbose:$false names the parameter, too, and -Rules by presence:
+# `-Rules 0` is an array a Boolean test reads as false, and it must reach the
+# render so validate() rejects it.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 $rulesSpecified   = $PSBoundParameters.ContainsKey('Rules')
 $logLevel =
     if ($Quiet) { 'quiet' }
