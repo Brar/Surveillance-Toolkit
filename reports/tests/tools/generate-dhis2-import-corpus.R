@@ -4,15 +4,16 @@
 # Regenerates the DHIS2 wire corpus under reports/tests/fixtures/dhis2-import,
 # which reports/tests/testthat/helper-dhis2-mock.R serves over mocked HTTP to
 # the Partner Report's real import. Two sources make the thirteen files:
-#   1. Nine are the engine's own testthat fixtures at the pinned commit,
+#   1. Eight are the engine's own testthat fixtures at the pinned commit,
 #      renamed and written with line feeds and one final line feed: the eight
 #      parts the report's metadata read assembles into one document (the
 #      system info, the program, the metadata organisation units, the
 #      surveillance-end stage, the patient eligibility attributes, the
-#      reconciliation and NEC/HAP stages, the antimicrobial option sets) and
-#      the /me answer (the engine's me-nested.json). The import reads these
-#      bytes as an instance would answer.
-#   2. Four are built here: the /organisationUnits answer for the three
+#      reconciliation and NEC/HAP stages, and the antimicrobial option sets).
+#      The import reads these bytes as an instance would answer.
+#   2. Five are built here: the /me answer, from the engine's me-nested.json
+#      with its three organisation-unit lists replaced by one capture root
+#      above every department; the /organisationUnits answer for the three
 #      departments, and the three tracker bodies — four stays over those
 #      departments, three enrolments COMPLETED and the fourth CANCELLED, every
 #      patient 1200 g at 30+0 (210 days) so the eligibility filter keeps them
@@ -28,13 +29,11 @@
 #
 # It needs a checkout of neoipcr sitting exactly at the commit
 # reports/tests/fixtures/neoipcr-commit names, with a clean tree, which the
-# guard below requires: the nine copies must be the bytes the commit carries,
+# guard below requires: the eight copies must be the bytes the commit carries,
 # and a checkout at another commit could copy a fixture whose shape the
 # report's import test fails on. There is no default for NEOIPC_SRC: it would
 # name a path that does not exist outside one machine. The generator reads the
 # checkout's fixture files only, installs nothing and changes nothing.
-# NEOIPC-COMPAT(neoipcr-pin-on-pull-request-head): see the mark of this name
-# in reports/tests/fixtures/neoipcr-commit, which carries its condition.
 #
 # Author: NeoIPC
 
@@ -67,7 +66,7 @@ write_text_lf <- function(text, name) {
   cat(sprintf("wrote %s (%d bytes)\n", name, length(charToRaw(text)) + 1L))
 }
 
-# One of the nine copies: the engine fixture's bytes, carriage returns dropped
+# One of the eight copies: the engine fixture's bytes, carriage returns dropped
 # (raw CR is a line terminator in these files and only that), one final LF.
 copy_engine_fixture <- function(from, to) {
   path <- file.path(neoipcr_src, "tests", "testthat", "fixtures", from)
@@ -92,49 +91,77 @@ copy_engine_fixture("program-stages-reconciliation.json",
 copy_engine_fixture("program-stages-nec-hap.json",
                     "metadata-stages-nec-hap.json")
 copy_engine_fixture("antimicrobials.json", "metadata-antimicrobials.json")
-copy_engine_fixture("me-nested.json", "me.json")
+
+# The capture root every department's path hangs under, and the single unit the
+# corpus's reading account captures. The built /me answer and the built
+# organisation-unit paths both name it, so the two agree on one scope.
+OU_NETWORK <- "OU_NETWORK"
+
+# The /me answer the import reads as its own user: the engine's me-nested.json
+# with every organisation-unit list the account carries set to one capture root
+# above all three departments. `neoipcr`'s `.assert_org_units_within_capture_unit`
+# refuses a returned unit with no non-empty `path` or with a `path` whose segments
+# hold no capture unit, the capture unit being the reader's `/me` `organisationUnits`
+# id — so an account capturing a single leaf department cannot be the account of
+# a corpus spanning three departments in two countries: the corpus's reader must
+# capture at the network that holds them all, and the departments' paths hang from
+# that root.
+me <- jsonlite::fromJSON(
+  file.path(neoipcr_src, "tests", "testthat", "fixtures", "me-nested.json"),
+  simplifyVector = FALSE)
+capture_root <- list(id = OU_NETWORK, name = "NeoIPC",
+                     path = paste0("/", OU_NETWORK))
+for (unit_list in c("organisationUnits", "dataViewOrganisationUnits",
+                    "teiSearchOrganisationUnits"))
+  me[[unit_list]] <- list(capture_root)
+write_text_lf(as.character(
+  jsonlite::toJSON(me, auto_unbox = TRUE, null = "null")), "me.json")
 
 # The /organisationUnits answer the tracker reads' ACCESSIBLE scope resolves
-# through: the three departments, their two hospitals, each hospital under its
+# through: the three departments, each carrying its full path from the capture
+# root through its country and hospital, and each parented to its hospital and
 # country. The import reads these objects for the department attribution of
-# every stay; the report's dataset options keep only the NEO_DEPARTMENT level.
-# The engine's hospitals schema declares no openingDate, so the opening date
-# stands on the departments only.
-ou <- function(id, code, name, parent, opening_date = NULL) {
+# every stay; the report's dataset options keep only the NEO_DEPARTMENT level,
+# so the hospitals and countries stand as path segments and parents only, never
+# as answer rows, and need no path of their own. The engine's hospitals schema
+# declares no openingDate, so the opening date stands on the departments only.
+ou <- function(id, code, name, parent, path = NULL, opening_date = NULL) {
   unit <- list(
     id = id, code = code,
     displayName = name, displayShortName = name,
     displayDescription = paste("NeoIPC test unit", code))
   if (!is.null(opening_date)) unit$openingDate <- opening_date
+  if (!is.null(path)) unit$path <- path
   c(unit, list(comment = "test unit", parent = parent))
 }
 hosp <- function(id, code, name, country) ou(id, code, name, list(id = country))
-dept <- function(id, code, name, h)
-  ou(id, code, name, h, opening_date = "2020-01-01T00:00:00.000")
+dept <- function(id, code, name, h, country)
+  ou(id, code, name, h, opening_date = "2020-01-01T00:00:00.000",
+     path = paste0("/", OU_NETWORK, "/", country, "/", h$id, "/", id))
 hosp_1 <- hosp("OU_HOSP_1", "HOSP_01", "Hospital 1", "TS5pOUJsdoa")
 hosp_2 <- hosp("OU_HOSP_2", "HOSP_02", "Hospital 2", "P3M2xL6Gtbs")
 write_text_lf(jsonlite::toJSON(list(organisationUnits = list(
-  dept("OU_DEPT_1", "DEPT_01", "Department 1", hosp_1),
-  dept("OU_DEPT_2", "DEPT_02", "Department 2", hosp_1),
-  dept("OU_DEPT_3", "DEPT_03", "Department 3", hosp_2))),
+  dept("OU_DEPT_1", "DEPT_01", "Department 1", hosp_1, "TS5pOUJsdoa"),
+  dept("OU_DEPT_2", "DEPT_02", "Department 2", hosp_1, "TS5pOUJsdoa"),
+  dept("OU_DEPT_3", "DEPT_03", "Department 3", hosp_2, "P3M2xL6Gtbs"))),
   auto_unbox = TRUE, null = "null", pretty = TRUE),
   "organisation-units.json")
 
 # The tracker cohort: the UIDs below are the engine fixture copies' — the
 # program, its admission and surveillance-end stages, the day fields and the
 # tracked entity attributes — so the bodies join onto the metadata the report
-# reads without naming an object the copies do not carry. The end-day data
-# elements join at serve time, where helper-dhis2-mock.R's metadata assembly
-# adds them to the surveillance-end stage.
+# reads without naming an object the copies do not carry. The day-field data
+# elements are the copied surveillance-end stage's own; the helper's metadata
+# assembly adds only the reason, which the copied stage carries none of.
 STG_ADM <- "YGowWPumDia"; STG_END <- "DDLi3OGC5Yh"
 DE_ADM_DOL <- "rvq4L9wWbwW"; DE_ADM_TYPE <- "AgBqfnnsUzd"
 TEA <- c(id = "yQwpowV0o08", sex = "E5OMg8BC8be", siblings = "RWgBBhSiu5U",
          bw = "ZbL9VmLRB6D", ga = "qLGOhTzMVyY", gd = "Qyu9KOWyazL")
 END_D <- list(reason = "seReason0001", patient = "Xn8q3giOGcB",
-              cvc = "seCvcDays001", pvc = "sePvcDays001",
-              inv = "seInvDays001", niv = "seNivDays001",
-              ab = "seAbDays0001", hm = "seHumanMilk01",
-              kc = "seKangCare001", prob = "seProbiotic01")
+              cvc = "Z3GQcwMosHH", pvc = "ZrBvuqbXY0I",
+              inv = "mRAdPplmm5a", niv = "nHIk8qJetwF",
+              ab = "huoQuMzJwgw", hm = "vlFLj6rwVgf",
+              kc = "gCZe3wijCy4", prob = "U4ys5n9dSRR")
 stays <- data.frame(
   dept = c("OU_DEPT_1", "OU_DEPT_1", "OU_DEPT_2", "OU_DEPT_3"),
   adm_date = as.Date(c("2024-01-01", "2024-01-03", "2024-01-05", "2024-01-08")),

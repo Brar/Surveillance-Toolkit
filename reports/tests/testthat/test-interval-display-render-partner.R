@@ -219,11 +219,12 @@ test_that("the Partner Report calculates its department data at the reference's 
   httr2::local_mocked_responses(report_mock$mock)
   run_branch("params$partnerDataFile")
   us <- report_mock$urls()
-  expect_length(us, 6L)
+  expect_length(us, 7L)
   paths <- vapply(us, function(u)
     sub("^/api/", "", httr2::url_parse(u)$path), character(1))
   expect_setequal(paths,
                   c("me", "metadata", "organisationUnits",
+                    "systemSettings/KeyTrackedEntityInstanceMaxLimit",
                     "tracker/trackedEntities", "tracker/enrollments",
                     "tracker/events"))
   expect_match(grep("/api/metadata", us, value = TRUE),

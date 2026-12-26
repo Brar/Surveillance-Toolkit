@@ -6,9 +6,11 @@
 # httr2, and `httr2::local_mocked_responses()` answers them here, so no
 # request leaves the process and no fixture is ever served by hand.
 #
-# Nine of the corpus's thirteen files are the engine's own testthat fixtures
+# Eight of the corpus's thirteen files are the engine's own testthat fixtures
 # at the commit `neoipcr-commit` beside the corpus directory names, copied as
-# line-feed text as they stand there; the script
+# line-feed text as they stand there; the generator builds the other five, the
+# /me answer among them, whose account captures at a network root above every
+# department. The script
 # `reports/tests/tools/generate-dhis2-import-corpus.R` regenerates the whole
 # family against a checkout at that commit. Its shape follows from that
 # engine, and three properties of it are easy to break by editing the JSON in
@@ -49,16 +51,16 @@
 # filter keeps them without being bypassed. Three enrolments read COMPLETED;
 # the fourth stay, in `OU_DEPT_3`, reads CANCELLED — the wide read fetches it
 # and the narrowing drops it, so the report renders the three completed
-# stays. The mock answers the import's six requests — /me, /metadata, one
-# organisation-unit list, and one body per tracker collection — and the
-# tracker reads carry no per-unit fan-out. The import follows up with a
-# seventh request when the metadata answer defines precisely one attribute
-# with the code `IsTestunit`; no metadata answer in the corpus defines
-# attributes at all, which is what keeps the count at six. The identifiers
-# the built files
-# carry — `TE_1`, `OU_DEPT_1`, the added end-stage data-element ids — are
-# DHIS2-style strings, not an instance's eleven-character UIDs; the import
-# treats an identifier as an opaque value.
+# stays. The mock answers the import's seven requests — /me, /metadata, one
+# organisation-unit list, one system-setting read, and one body per tracker
+# collection — and the tracker reads carry no per-unit fan-out. The import
+# follows up with an eighth request when the metadata answer defines precisely
+# one attribute with the code `IsTestunit`; no metadata answer in the corpus
+# defines attributes at all, which is what keeps the count at seven. The
+# identifiers the built files
+# carry — `TE_1`, `OU_DEPT_1`, the added end-stage reason id — are DHIS2-style
+# strings, not an instance's eleven-character UIDs; the import treats an
+# identifier as an opaque value.
 
 # A synthetic JSON response, as the instance would have sent it. The URL must
 # be the request URL: the reader dispatches the metadata response against the
@@ -72,6 +74,20 @@ mock_json_response <- function(url, body) {
     method = "GET",
     headers = list(`Content-Type` = "application/json"),
     body = charToRaw(paste(body, collapse = "\n")))
+}
+
+# A synthetic text response, for the system setting the import reads in
+# `check_tracked_entity_limit` with an `Accept: text/plain` and parses as a whole
+# number; it refuses an answer that is no number. A JSON body would carry the
+# wrong content type and a quoted value, not the bare number that check wants.
+mock_text_response <- function(url, body) {
+  if (!is.character(body)) body <- paste(body, collapse = "\n")
+  httr2::response(
+    status_code = 200L,
+    url = url,
+    method = "GET",
+    headers = list(`Content-Type` = "text/plain"),
+    body = charToRaw(body))
 }
 
 # One corpus file's raw JSON text, served as stored, never parsed here.
@@ -104,24 +120,19 @@ report_metadata_response <- function() {
       displayShortName = paste("NeoIPC SE", display),
       displayFormName = display))
   }
+  # The copied surveillance-end stage carries its day fields under the engine's
+  # own data elements. The reason is the one element this assembly adds: the
+  # copied stage carries none, and `neoipcr`'s enrollment rule 48 reads the
+  # surveillance-end form's reason (compared to code `2` in
+  # `validation-rules-enrollment.R`), deriving the `reason` column only when the
+  # metadata names the element — without it the rule skips, so this line is what
+  # lets the tracker's reason value reach that column at all. The corpus serves
+  # no option set for the reason, so its value is parsed by the element's integer
+  # value type rather than checked against option codes; rule 48 compares the
+  # value to code `2` alone, which that leaves enough for here.
   end_stage$programStageDataElements <- c(
     end_stage$programStageDataElements,
-    list(
-      mk_de("seReason0001", "NEOIPC_SURVEILLANCE_END_REASON", "Reason"),
-      mk_de("seCvcDays001", "NEOIPC_SURVEILLANCE_END_CVC_DAYS", "CVC days"),
-      mk_de("sePvcDays001", "NEOIPC_SURVEILLANCE_END_PVC_DAYS", "PVC days"),
-      mk_de("seInvDays001", "NEOIPC_SURVEILLANCE_END_INV_DAYS",
-            "Invasive ventilation days"),
-      mk_de("seNivDays001", "NEOIPC_SURVEILLANCE_END_NIV_DAYS",
-            "Non-invasive ventilation days"),
-      mk_de("seAbDays0001", "NEOIPC_SURVEILLANCE_END_AB_DAYS",
-            "Antibiotic days"),
-      mk_de("seHumanMilk01", "NEOIPC_SURVEILLANCE_END_HUMAN_MILK_DAYS",
-            "Human milk days"),
-      mk_de("seKangCare001", "NEOIPC_SURVEILLANCE_END_KANGAROO_CARE_DAYS",
-            "Kangaroo care days"),
-      mk_de("seProbiotic01", "NEOIPC_SURVEILLANCE_END_PROBIOTIC_DAYS",
-            "Probiotic days")))
+    list(mk_de("seReason0001", "NEOIPC_SURVEILLANCE_END_REASON", "Reason")))
   prog$programStages <- c(
     prog$programStages, list(end_stage),
     read_part("metadata-stages-reconciliation.json")$programStages,
@@ -147,8 +158,9 @@ report_metadata_response <- function() {
 }
 
 # A URL-dispatching mock for the whole import. `fixtures` maps the endpoint
-# keys me, metadata, organisationUnits, trackedEntities, enrollments, and
-# events to raw JSON text or to a function of the request, so one endpoint
+# keys me, metadata, organisationUnits, systemSettings, trackedEntities,
+# enrollments, and events to raw JSON text, the raw text of a system setting,
+# or a function of the request, so one endpoint
 # can answer per-request bodies. It returns `mock`, for
 # `httr2::local_mocked_responses()`, and `urls`, a zero-argument accessor for
 # every request URL seen, in order, for the request-shape assertions. A
@@ -165,6 +177,7 @@ new_dhis2_mock <- function(fixtures) {
       "trackedEntities"
     else if (grepl("/tracker/enrollments", path, fixed = TRUE)) "enrollments"
     else if (grepl("/tracker/events", path, fixed = TRUE)) "events"
+    else if (grepl("/systemSettings/", path, fixed = TRUE)) "systemSettings"
     else NA_character_
   }
   mock <- function(req) {
@@ -174,7 +187,8 @@ new_dhis2_mock <- function(fixtures) {
       rlang::abort(paste0("unmocked DHIS2 request: ", req$url))
     body <- fixtures[[key]]
     if (is.function(body)) body <- body(req)
-    mock_json_response(req$url, body)
+    if (identical(key, "systemSettings")) mock_text_response(req$url, body)
+    else mock_json_response(req$url, body)
   }
   list(mock = mock, urls = function() seen)
 }
@@ -185,6 +199,10 @@ new_report_import_mock <- function() {
     me = dhis2_fixture_text("me.json"),
     metadata = report_metadata_response(),
     organisationUnits = dhis2_fixture_text("organisation-units.json"),
+    # A ceiling above the corpus's tracked entities, so `check_tracked_entity_limit`
+    # reads a whole number, finds it unequal to the rows read, and returns without
+    # probing on a corpus never meant to reach a server's paging limit.
+    systemSettings = "50000",
     trackedEntities = dhis2_fixture_text("tracker-tracked-entities.json"),
     enrollments = dhis2_fixture_text("tracker-enrollments.json"),
     events = dhis2_fixture_text("tracker-events.json")))
