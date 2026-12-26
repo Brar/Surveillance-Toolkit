@@ -11,7 +11,7 @@
     {
       "type": "character",
       "attributes": {},
-      "value": ["04203e0e902f4d8fa218c3e5bcd2e206abfff387"]
+      "value": ["d0459c7d98bf4c466f5b9b51defceccc5d84ea76"]
     },
     {
       "type": "character",
@@ -8509,7 +8509,7 @@
             "names": {
               "type": "character",
               "attributes": {},
-              "value": ["event_type_key", "n", "pooled", "ci_lower", "ci_upper", "no_interval", "few_departments", "sparse_data", "df_low", "few_patients", "n_contributing_patients", "q1", "q2", "q3", "q1_ci_lower", "q1_ci_upper", "q2_ci_lower", "q2_ci_upper", "q3_ci_lower", "q3_ci_upper", "q1_ci_lower_open", "q1_ci_upper_open", "q2_ci_lower_open", "q2_ci_upper_open", "q3_ci_lower_open", "q3_ci_upper_open", "q1_zero_note", "zero_departments", "entering_departments", "quartile_departments", "design_effect", "followup_n", "total_n", "followup_pooled", "followup_q1", "followup_q2", "followup_q3"]
+              "value": ["event_type_key", "n", "pooled", "ci_lower", "ci_upper", "no_interval", "few_departments", "sparse_data", "df_low", "few_patients", "n_contributing_patients", "q1", "q2", "q3", "q1_ci_lower", "q1_ci_upper", "q2_ci_lower", "q2_ci_upper", "q3_ci_lower", "q3_ci_upper", "q1_ci_lower_open", "q1_ci_upper_open", "q2_ci_lower_open", "q2_ci_upper_open", "q3_ci_lower_open", "q3_ci_upper_open", "q1_zero_note", "zero_departments", "entering_departments", "quartile_departments", "followup_n", "total_n", "followup_pooled", "followup_q1", "followup_q2", "followup_q3", "design_effect"]
             },
             "row.names": {
               "type": "integer",
@@ -8685,11 +8685,6 @@
               "value": [0, 15, 15]
             },
             {
-              "type": "double",
-              "attributes": {},
-              "value": ["NA", "NA", "NA"]
-            },
-            {
               "type": "integer",
               "attributes": {},
               "value": [9, 87, 84]
@@ -8718,6 +8713,11 @@
               "type": "double",
               "attributes": {},
               "value": ["NA", 100, 100]
+            },
+            {
+              "type": "double",
+              "attributes": {},
+              "value": ["NA", "NA", "NA"]
             }
           ]
         },
