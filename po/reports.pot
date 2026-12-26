@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 14:03+0100\n"
+"POT-Creation-Date: 2026-12-26 14:28+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -2770,7 +2770,7 @@ msgstr ""
 #. type: Hash Value: tbl-reconciliation-summary tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Records Reconciled Automatically for This Report"
+msgid "Automatic Reconciliation of the Records for This Report"
 msgstr ""
 
 #. type: Hash Value: tbl-reconciliation-summary unknown_label

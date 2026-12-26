@@ -1224,7 +1224,7 @@ tbl-patients-exposed:
   tbl-cap: "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
   total_days: "Total days"
 tbl-reconciliation-summary:
-  tbl-cap: "Records Reconciled Automatically for This Report"
+  tbl-cap: "Automatic Reconciliation of the Records for This Report"
   reconciliations:
     # Translators:
     # A row label in the table of the records reconciled automatically for a report, in the Partner
