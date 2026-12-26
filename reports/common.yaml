@@ -233,11 +233,14 @@ fig-alt:
   # department; "the reference data" is the network's reference dataset, a
   # Partner Report's benchmark and what the Reference Report draws. The count
   # is never one, these figures drawing from ten records, so the sentence
-  # needs no `_one` sibling. The value forms below give the numbers under the
-  # figure's labels, every one rounded to a whole unit first: birth weights
-  # in whole grams, gestational ages in whole weeks and days. The `_day_one`
-  # sibling agrees in the days' count; a week-one form and grams need none,
-  # no infant's gestational age being one week and no figure's mean birth
+  # needs no `_one` sibling. The value forms below state every number
+  # rounded to a whole unit first: birth weights in whole grams, gestational
+  # ages in whole weeks and days. `weeks_completed` reads a reference
+  # quartile or mean the engine holds only to its completed week, where that
+  # week joins fewer than three departments; it names no day, as the stored
+  # value says none. The `_day_one` sibling agrees in the days' count; a
+  # week-one form, a completed-week-one form, and grams need none, no
+  # infant's gestational age being one week and no figure's mean birth
   # weight one gram.
   data:
     count-reference: "The figure shows {count} patients in the reference data."
@@ -246,6 +249,7 @@ fig-alt:
     weeks-days: "{weeks} weeks {days} days"
     weeks-days_day_one: "{weeks} weeks {days} day"
     weeks: "{weeks} weeks"
+    weeks_completed: "{weeks} completed weeks"
     grams: "{grams} grams"
 fig_sample_size: "(N = {count} patients)"
 fig_sample_size_one: "(N = {count} patient)"

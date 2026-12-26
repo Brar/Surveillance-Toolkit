@@ -49,24 +49,31 @@ labels_wk <- function(x) {
 
 # One value of a case-mix figure as the screen-reader description states it,
 # in this report's own copy of the Partner Report's pair: a gestational age
-# read to whole days first, then divided into whole weeks and the days left,
-# since stored marks and means are seldom whole days; a birth weight spelled
-# out where the axis abbreviates. The Partner Report's comment gives the
-# reasoning.
+# stored at its week's middle read as completed weeks and no day, every
+# other one to whole days first and then into whole weeks and the days left;
+# a birth weight spelled out where the axis abbreviates. The Partner
+# Report's comment gives the reasoning.
 gestational_age_words <- function(x) {
-  days <- round(x)
-  rest <- days %% 7
-  weeks <- format_integer(days %/% 7)
-  # Each branch passes its own template's placeholders alone, as the Partner
-  # Report's copy gives.
-  if (rest == 0) {
-    interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
-  } else if (rest == 1) {
-    interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
-                            weeks = weeks, days = format_integer(rest))
+  # The week-middle test reads the stored value before rounding, as the
+  # Partner Report's copy explains.
+  if (x %% 7 == 3.5) {
+    interpolate_translation(sR$`fig-alt`$data$`weeks_completed`,
+                            weeks = format_integer((x - 3.5) %/% 7))
   } else {
-    interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
-                            weeks = weeks, days = format_integer(rest))
+    days <- round(x)
+    rest <- days %% 7
+    weeks <- format_integer(days %/% 7)
+    # Each branch passes its own template's placeholders alone, as the
+    # Partner Report's copy gives.
+    if (rest == 0) {
+      interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
+    } else if (rest == 1) {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
+                              weeks = weeks, days = format_integer(rest))
+    } else {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
+                              weeks = weeks, days = format_integer(rest))
+    }
   }
 }
 

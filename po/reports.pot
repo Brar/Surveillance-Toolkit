@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 12:49+0100\n"
+"POT-Creation-Date: 2026-12-26 19:15+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -845,6 +845,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{weeks} weeks {days} day"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks_completed
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} completed weeks"
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch

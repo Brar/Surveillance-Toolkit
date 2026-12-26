@@ -91,10 +91,10 @@ test_that("chunk_option_text carries a plain sentence unchanged, collapses a lin
 # The value sentences state what the caption does not: the department's
 # count belongs to the caption alone, and a drawn curve spans no sentence,
 # because the stored ends of a density read wider or narrower than the
-# figure's own claim. Gestational ages read as weeks and whole days and
-# birth weights as spelled-out grams, every value rounded to a whole unit
-# first, since the axis only ever shows a completed week and the description
-# has no axis to stand under.
+# figure's own claim. Gestational ages read as weeks and whole days, or as
+# completed weeks alone at the week's middle the engine stores, and birth
+# weights as spelled-out grams; the axis only ever shows a completed week
+# and the description has no axis to stand under.
 
 test_that("a partner gestational-age figure reads its values in weeks and days and names only the reference's count", {
   install_render_setup("Partner-Report", "none")
@@ -134,6 +134,65 @@ test_that("a partner gestational-age figure reads its values in weeks and days a
     interp_alt("values-reference",
                q1 = alt_gestational_age_words(231), q2 = alt_gestational_age_words(259),
                q3 = alt_gestational_age_words(287), mean = alt_gestational_age_words(259.7))))
+  # The same alt with the value words spelled out. Every expectation above
+  # interpolates through a catalogue form, the helper and the production
+  # formatter alike, so a form with its weeks and days exchanged satisfies
+  # them all at once. Only the spelled-out words pin a value to what its
+  # count must read as, the days' singularity among them.
+  expect_identical(res$alt, paste(
+    sR$`fig-alt`$`fig-ga`$`bnch-no-curve`,
+    interp_alt("values-department",
+               q1 = "28 weeks 4 days", q2 = "30 weeks",
+               q3 = "31 weeks 1 day", mean = "29 weeks 6 days"),
+    interp_alt("count-reference", count = format_integer(18L)),
+    interp_alt("values-reference",
+               q1 = "33 weeks", q2 = "37 weeks",
+               q3 = "41 weeks", mean = "37 weeks 1 day")))
+})
+
+test_that("a joined reference mark stored at a week's middle reads as completed weeks", {
+  install_render_setup("Partner-Report", "none")
+  fixtures <- case_mix_fixtures()
+  dataset <- fixtures$benchmark$ref_empty_curve
+  fig <- dataset$gestational_age_figure
+  marks <- fig$location_parameters
+  # Where a reference week holds records of fewer than three departments,
+  # the engine stores the middle of the completed week instead of the
+  # quartile: 7 × week + 3.5. A week's middle stands for every day of its
+  # week alike: 199.5 is where the engine puts a record at 28 weeks 0 days
+  # and one at 28 weeks 6 days. It names no day; read through the days, the
+  # rounded middle stands 4 or 3 days past the completed week by which way
+  # the even-number rounding turns. The department's marks here take the
+  # days path, as own data never stands at a week's placeholder.
+  own <- marks$dataset == "own"
+  marks$q1[own] <- 200
+  marks$q2[own] <- 210
+  marks$q3[own] <- 218
+  marks$mean[own] <- 209.4
+  ref <- marks$dataset == "ref"
+  marks$q1[ref] <- 199.5
+  marks$q2[ref] <- 206.5
+  marks$q3[ref] <- 213.5
+  marks$mean[ref] <- 206.5
+  fig$location_parameters <- marks
+  dataset$gestational_age_figure <- fig
+  res <- run_figure_case(
+    "Partner-Report", "_fig-ga.qmd", "fig-ga", "benchmark_data", dataset,
+    setup_names = c("NeoIPC_pallette", "pal", "figure_record_count",
+                    "case_mix_figure_marks", "case_mix_figure_panels",
+                    "case_mix_figure_description", "label_bw", "week_labels",
+                    "gestational_age_words", "birth_weight_words",
+                    "gestational_age_figure_ref_withheld",
+                    "gestational_age_figure_ref_state"))
+  expect_identical(res$alt, paste(
+    sR$`fig-alt`$`fig-ga`$`bnch-no-curve`,
+    interp_alt("values-department",
+               q1 = "28 weeks 4 days", q2 = "30 weeks",
+               q3 = "31 weeks 1 day", mean = "29 weeks 6 days"),
+    interp_alt("count-reference", count = format_integer(18L)),
+    interp_alt("values-reference",
+               q1 = "28 completed weeks", q2 = "29 completed weeks",
+               q3 = "30 completed weeks", mean = "29 completed weeks")))
 })
 
 test_that("a one-record department captions its figure as one patient and
@@ -198,18 +257,42 @@ test_that("a reference gestational-age figure states its values in weeks and day
     interp_alt("values-reference",
                q1 = alt_gestational_age_words(231), q2 = alt_gestational_age_words(245),
                q3 = alt_gestational_age_words(253), mean = alt_gestational_age_words(240))))
-  # The same alt rebuilt from literals the catalogue hands back by number,
-  # with no round / modulo selection behind them: alt_gestational_age_words()
-  # mirrors the production formatter's rule, so it alone could not tell a
-  # wrong key choice from the right one. These literals pin each value to the
-  # form its whole-day count must take.
+  # The same alt with the value words spelled out, no catalogue value form
+  # behind them: alt_gestational_age_words() and the key-built expectation
+  # above both interpolate through the forms the catalogue holds, so a form
+  # with its weeks and days exchanged satisfies them. Only the spelled-out
+  # words pin each value to what its whole-day count must read as.
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$`reference-no-curve`,
     interp_alt("values-reference",
-               q1 = interp_alt("weeks", weeks = format_integer(33L)),
-               q2 = interp_alt("weeks", weeks = format_integer(35L)),
-               q3 = interp_alt("weeks-days_day_one", weeks = format_integer(36L),
-                               days = format_integer(1L)),
-               mean = interp_alt("weeks-days", weeks = format_integer(34L),
-                                 days = format_integer(2L)))))
+               q1 = "33 weeks", q2 = "35 weeks",
+               q3 = "36 weeks 1 day", mean = "34 weeks 2 days")))
+})
+
+test_that("a gestational-age mark at a week's middle reads as completed weeks", {
+  install_render_setup("Reference-Report", "none")
+  fixtures <- case_mix_fixtures()
+  dataset <- fixtures$reference$empty_curve
+  fig <- dataset$gestational_age_figure
+  marks <- fig$location_parameters
+  # 7 × week + 3.5: what the engine stores for a quartile or mean whose
+  # week joins fewer than three departments. Read through the days, the
+  # middle claims a day nobody recorded. The whole-day mean beside them
+  # keeps its days.
+  marks$q1 <- 199.5
+  marks$q2 <- 206.5
+  marks$q3 <- 213.5
+  marks$mean <- 205
+  fig$location_parameters <- marks
+  dataset$gestational_age_figure <- fig
+  res <- run_figure_case(
+    "Reference-Report", "_fig-ga.qmd", "fig-ga", "reference_data", dataset,
+    setup_names = c("figure_record_count", "case_mix_figure_description",
+                    "breaks_wk", "labels_wk", "gestational_age_words",
+                    "birth_weight_words"))
+  expect_identical(res$alt, paste(
+    sR$`fig-alt`$`fig-ga`$`reference-no-curve`,
+    interp_alt("values-reference",
+               q1 = "28 completed weeks", q2 = "29 completed weeks",
+               q3 = "30 completed weeks", mean = "29 weeks 2 days")))
 })

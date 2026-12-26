@@ -137,12 +137,16 @@ install_case_mix_figure_definitions <- function() {
 }
 
 # One value of a case-mix figure as its screen-reader description states it:
-# a gestational age as whole weeks and days, a birth weight as spelled-out
-# grams. These build the description's value strings from the catalogue's
-# value keys; the description rounds a gestational age to whole days before
-# the weeks' split, as its formatter does, so a fractional value goes in
-# already rounded.
+# a gestational age stored at its week's middle as completed weeks alone,
+# every other one rounded to whole days first and then divided into whole
+# weeks and the days left, as its formatter does; a birth weight as
+# spelled-out grams. These build the description's value strings from the
+# catalogue's value keys.
 alt_gestational_age_words <- function(days) {
+  if (days %% 7 == 3.5) {
+    return(interp_alt("weeks_completed",
+                      weeks = format_integer((days - 3.5) %/% 7)))
+  }
   days <- round(days)
   rest <- days %% 7L
   interp_alt(

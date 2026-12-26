@@ -2548,10 +2548,11 @@ pal <- c(NeoIPC_pallette[5],NeoIPC_pallette[2],NeoIPC_pallette[6])
 ```{r Case-mix figure records}
 #| include: false
 
-# The value-axis labels of the two case-mix figures. A figure's `!expr`
-# options evaluate before its chunk body, and its description states the
-# values under the very labels its axis prints, so the two labels stand here
-# and the figure chunks read them beside their own breaks.
+# The value-axis labels of the two case-mix figures, which stand where the
+# figure prints its scale. A figure's `!expr` options evaluate before its
+# chunk body, so the two labels stand here and the figure chunks read them
+# beside their own breaks. The description states its values in words of its
+# own, below; the axis shows weeks and grams alone.
 label_bw <- function(x) {
   paste(
     format(x),
@@ -2571,25 +2572,43 @@ week_labels <- function(x) {
 
 # One value of a case-mix figure as the screen-reader description states it.
 # The axis labels above stand where the figure prints its scale; these words
-# stand in the description, which has no axis to read under: a gestational
-# age read to whole days first, then divided into whole weeks and the days
-# left, since stored marks and means are seldom whole days while a screen
-# reader saying "28.6" conveys no more than "28 weeks 4 days"; a birth
-# weight spelled out where the axis abbreviates.
+# stand in the description, which has no axis to read under. A gestational
+# age stored at its week's middle, 7 × week + 3.5, says the completed week
+# and no day: the engine keeps that middle for a reference quartile or mean
+# whose week joins fewer than three departments, and it reads as completed
+# weeks alone. Every other gestational age goes to whole days first, then
+# into whole weeks and the days left, as a mark reaching the description can
+# come fractional while a screen reader saying "28.6" conveys no more than
+# "28 weeks 4 days"; a birth weight spelled out where the axis abbreviates.
 gestational_age_words <- function(x) {
-  days <- round(x)
-  rest <- days %% 7
-  weeks <- format_integer(days %/% 7)
-  # Each branch passes its own template's placeholders alone: the whole-week
-  # key names only weeks, so a days value there would drop out silently.
-  if (rest == 0) {
-    interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
-  } else if (rest == 1) {
-    interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
-                            weeks = weeks, days = format_integer(rest))
+  # The week-middle test stands on the stored value before any rounding:
+  # rounded, the middle lands 3 or 4 days past the week it marks by which
+  # way the even-number rounding turns. The engine truncates every mark it
+  # stores to a whole day, quartiles and means alike, so the one value it
+  # keeps at a week's middle is that week's placeholder. A mark reaching
+  # the description from a stored figure older than the truncation can
+  # still land on the same value, and nothing in the number tells the two
+  # apart: both read as completed weeks and no day, as the axis too places
+  # both at that week.
+  if (x %% 7 == 3.5) {
+    interpolate_translation(sR$`fig-alt`$data$`weeks_completed`,
+                            weeks = format_integer((x - 3.5) %/% 7))
   } else {
-    interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
-                            weeks = weeks, days = format_integer(rest))
+    days <- round(x)
+    rest <- days %% 7
+    weeks <- format_integer(days %/% 7)
+    # Each branch passes its own template's placeholders alone: the whole-
+    # week key names only weeks, so a days value there would drop out
+    # silently.
+    if (rest == 0) {
+      interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
+    } else if (rest == 1) {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
+                              weeks = weeks, days = format_integer(rest))
+    } else {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
+                              weeks = weeks, days = format_integer(rest))
+    }
   }
 }
 
