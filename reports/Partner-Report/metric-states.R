@@ -133,20 +133,37 @@ classify_metrics <- function(table_data, identifier_col = NULL,
   states <- character(length(identifiers))
   for (i in seq_along(identifiers)) {
     own <- own_values[i]
+    # A reference gives all quartiles of a row or none, but its analyst can
+    # withhold one of them. One that stands still judges its own side: a figure
+    # above Q3 is high and one below Q1 is low, whatever else is missing.
     if (is.na(own)) {
       states[i] <- "na"
+    } else if (!is.na(q3[i]) && own_printed[i] > q3[i]) {
+      states[i] <- "above_q3"
+    } else if (!is.na(q1[i]) && own == 0 && q1[i] > 0) {
+      # A figure is below the reference range only where it falls below Q1:
+      # a rare row's Q1 is itself 0, and the engine's 0 for a row nobody
+      # recorded then stands within the range, not below it. The figure is
+      # read in full here, since one that merely prints as 0.0 has an event,
+      # which the text on a department without one would deny.
+      states[i] <- "zero"
+    } else if (!is.na(q1[i]) && own_printed[i] < q1[i]) {
+      states[i] <- "below_q1"
     } else if (is.na(q1[i]) || is.na(q3[i])) {
-      # Without quartiles the pooled figure judges. That its interval can carry
-      # the verdict is said by the engine's flags on the row, not by the width
-      # of the interval: a design-effect interval is legitimately wide where
-      # few departments enter the row, while a pooled figure without an
-      # interval, one resting on fewer than 8 degrees of freedom, and one
-      # flagged as sparse cannot carry it. A table stored before the engine
-      # carries none of those flags, and there the width of the pooled
-      # interval still gates the callout on its own (NEOIPC-PERMANENT
-      # (dataset-format): see the marker at the head of this file).
+      # Without any quartile the pooled figure judges, and only then: the texts
+      # on a figure that it judges say that the reference gives no quartiles.
+      # That its interval can carry the verdict is said by the engine's flags
+      # on the row, not by the width of the interval: a design-effect interval
+      # is legitimately wide where few departments enter the row, while a
+      # pooled figure without an interval, one resting on fewer than 8 degrees
+      # of freedom, and one flagged as sparse cannot carry it. A table stored
+      # before the engine carries none of those flags, and there the width of
+      # the pooled interval still gates the callout on its own
+      # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of this
+      # file).
       states[i] <- "no_benchmark"
-      if (has_pooled_ci && !is.na(pooled_ref[i]) &&
+      if (is.na(q1[i]) && is.na(q2[i]) && is.na(q3[i]) &&
+          has_pooled_ci && !is.na(pooled_ref[i]) &&
           !is.na(ci_lower_ref[i]) && !is.na(ci_upper_ref[i]) &&
           pooled_ref[i] > 0 && !pooled_flagged(i) &&
           (has_engine_flags ||
@@ -167,21 +184,10 @@ classify_metrics <- function(table_data, identifier_col = NULL,
           states[i] <- "extreme_below_pooled"
         }
       }
-    } else if (own == 0 && q1[i] > 0) {
-      # A figure is below the reference range only where it falls below Q1:
-      # a rare row's Q1 is itself 0, and the engine's 0 for a row nobody
-      # recorded then stands within the range, not below it. The figure is
-      # read in full here, since one that merely prints as 0.0 has an event,
-      # which the text on a department without one would deny.
-      states[i] <- "zero"
-    } else if (own_printed[i] < q1[i]) {
-      states[i] <- "below_q1"
     } else if (!is.na(q2[i]) && own_printed[i] <= q2[i]) {
       states[i] <- "q1_to_q2"
-    } else if (own_printed[i] <= q3[i]) {
-      states[i] <- "q2_to_q3"
     } else {
-      states[i] <- "above_q3"
+      states[i] <- "q2_to_q3"
     }
   }
 

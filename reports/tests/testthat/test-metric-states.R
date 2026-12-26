@@ -183,6 +183,33 @@ test_that("a figure without quartiles is high above the pooled interval, whateve
                    list(own = 4.2, upper = 2.9))
 })
 
+test_that("a quartile that stands beside a withheld one judges its own side", {
+  # Every figure lies above the pooled interval, which 0 and 0.5 lie far
+  # below; the texts on a figure that the pooled one judges say that the
+  # reference gives no quartiles, so it judges only where none stands.
+  state <- function(own, q1 = NA, q2 = NA, q3 = NA) {
+    as.character(classify_metrics(tibble::tibble(
+      node_id = "a", pooled_own = own, pooled_ref = 10,
+      ci_lower_ref = 8, ci_upper_ref = 12, ci_lower_own = own / 2,
+      ci_upper_own = own * 2, no_interval_ref = FALSE, df_low_ref = FALSE,
+      sparse_data_ref = FALSE, q1_ref = as.numeric(q1), q2_ref = as.numeric(q2),
+      q3_ref = as.numeric(q3))))
+  }
+  expect_identical(state(20, q2 = 10, q3 = 15), "above_q3")
+  expect_identical(state(20, q3 = 15), "above_q3")
+  expect_identical(state(0.5, q1 = 5, q2 = 10), "below_q1")
+  expect_identical(state(0, q1 = 5), "zero")
+  # On the side of the withheld quartile, nothing is told of the figure.
+  expect_identical(state(20, q1 = 5, q2 = 10), "no_benchmark")
+  expect_identical(state(0.5, q2 = 10, q3 = 15), "no_benchmark")
+  expect_identical(state(0, q1 = 0, q2 = 0), "no_benchmark")
+  # A median that stands alone tells of neither side.
+  expect_identical(state(20, q2 = 10), "no_benchmark")
+  expect_identical(state(0.5, q2 = 10), "no_benchmark")
+  expect_identical(state(20), "above_pooled")
+  expect_identical(state(0.5), "extreme_below_pooled")
+})
+
 test_that("a list names the figure and the limit that it lies above", {
   tbl <- tibble::tibble(
     node_id = c("a", "b", "c"), pooled_own = c(1, 1234.56, 4.2), pooled_ref = 2,

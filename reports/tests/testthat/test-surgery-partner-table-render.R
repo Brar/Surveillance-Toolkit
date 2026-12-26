@@ -784,10 +784,13 @@ test_that("a group without reference quartiles is set against the pooled figure
   # Both measures stand above the interval of the reference's pooled figure in
   # abdominal wall surgery, and in neurosurgery with an interval of their own
   # that reaches below it, and far below the pooled figure in hernia repair.
-  # There is no quartile to compare with. No other group has a figure.
+  # There is no quartile to compare with. No other group has a figure. The
+  # figures of operations are half those of the share, so that a sentence with
+  # the other measure's figure or limit shows.
   table <- surgery_engine_fixtures$benchmark$with_share_outliers$surgery_rate_table
   row <- function(group) which(table$pro_cat == group)
   for (measure in c("share", "operations")) {
+    scale <- c(share = 1, operations = 0.5)[[measure]]
     set <- function(rows, column, side, value) {
       name <- paste(column, measure, side, sep = "_")
       table[[name]][rows] <<- value
@@ -795,25 +798,25 @@ test_that("a group without reference quartiles is set against the pooled figure
     set(TRUE, "pooled", "own", NA_real_)
     for (quartile in c("q1", "q2", "q3")) set(TRUE, quartile, "ref", NA_real_)
     for (flag in c("no_interval", "df_low", "sparse_data")) set(TRUE, flag, "ref", FALSE)
-    set(TRUE, "pooled", "ref", 5)
-    set(TRUE, "ci_lower", "ref", 4)
-    set(TRUE, "ci_upper", "ref", 6)
+    set(TRUE, "pooled", "ref", 5 * scale)
+    set(TRUE, "ci_lower", "ref", 4 * scale)
+    set(TRUE, "ci_upper", "ref", 6 * scale)
     above <- row("abdominal_wall_surgery")
-    set(above, "pooled", "own", 60)
-    set(above, "ci_lower", "own", 40)
-    set(above, "ci_upper", "own", 80)
+    set(above, "pooled", "own", 60 * scale)
+    set(above, "ci_lower", "own", 40 * scale)
+    set(above, "ci_upper", "own", 80 * scale)
     slightly <- row("neurosurgery")
-    set(slightly, "pooled", "own", 6.3)
-    set(slightly, "ci_lower", "own", 1)
-    set(slightly, "ci_upper", "own", 20)
+    set(slightly, "pooled", "own", 6.4 * scale)
+    set(slightly, "ci_lower", "own", 1 * scale)
+    set(slightly, "ci_upper", "own", 20 * scale)
     below <- row("inguinal_umbilical_hernia_repair")
-    set(below, "pooled", "own", 0.4)
-    set(below, "ci_lower", "own", 0.1)
-    set(below, "ci_upper", "own", 1)
+    set(below, "pooled", "own", 0.4 * scale)
+    set(below, "ci_lower", "own", 0.1 * scale)
+    set(below, "ci_upper", "own", 1 * scale)
   }
   expect_identical(render_partner_case("all", table)$outlier_texts, c(
     paste("The share of patients operated on is above the confidence interval of",
-          "the pooled share of the reference population in Neurosurgery (6.3%,",
+          "the pooled share of the reference population in Neurosurgery (6.4%,",
           "upper limit 6.0%) and Abdominal wall surgery (60.0%, upper limit",
           "6.0%), where the reference gives no quartiles. This may reflect a",
           "higher-acuity case mix or a surgical referral centre profile."),
@@ -822,8 +825,8 @@ test_that("a group without reference quartiles is set against the pooled figure
           "where the reference gives no quartiles. This may reflect patients",
           "transferred elsewhere for surgery."),
     paste("Operations per patient operated on are above the confidence interval",
-          "of the pooled number of the reference population in Neurosurgery (6.3,",
-          "upper limit 6.0) and Abdominal wall surgery (60.0, upper limit 6.0),",
+          "of the pooled number of the reference population in Neurosurgery (3.2,",
+          "upper limit 3.0) and Abdominal wall surgery (30.0, upper limit 3.0),",
           "where the reference gives no quartiles. This may reflect complex cases",
           "or staged and repeated procedures."),
     paste("Operations per patient operated on are below a tenth of the pooled",

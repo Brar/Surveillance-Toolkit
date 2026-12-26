@@ -127,6 +127,33 @@ test_that("each box stands beneath its table and speaks of that table's rows", {
     "The PVC-associated sepsis/BSI rate is above the pooled reference rate"))
 })
 
+test_that("a box says that there are no quartiles only of a row that prints none", {
+  # The reference withholds one quartile of two rows and all three of a third.
+  # Each of the department's figures lies above its row's third quartile and
+  # above its pooled interval.
+  marks <- function(factor, parts) lapply(parts, function(part)
+    list(table = "usage_density_rate_table", part = part,
+         keys = c(factor = factor)))
+  report <- knit_partner_report(
+    withheld_marked_benchmark("rates", c(
+      marks("vs", "q1"), marks("probiotic", "q3"),
+      marks("cvc", c("q1", "q2", "q3")))),
+    list(includeOutlierInterpretation = TRUE))
+  expect_null(report$message)
+  box <- knitted_comparisons(report)[["tbl-risk-density-rates"]]
+  framed <- grep("^The following metrics", box)
+  expect_length(framed, 2L)
+  expect_match(box[framed], "above the 75th percentile|gives no quartiles for them")
+  # The bullets beneath each of the two.
+  beneath <- function(at) {
+    after <- box[-seq_len(at)]
+    after[cumsum(!startsWith(after, "- ")) == 0L]
+  }
+  expect_true("- Any ventilatory support" %in% beneath(framed[[1L]]))
+  expect_identical(beneath(framed[[2L]]), "- CVC: 2.6, upper limit 1.9")
+  expect_no_match(box, "robiotic")
+})
+
 test_that("a report without the comparison texts prints no box", {
   report <- knit_partner_report(outlying_department(), every_table)
   expect_null(report$message)
