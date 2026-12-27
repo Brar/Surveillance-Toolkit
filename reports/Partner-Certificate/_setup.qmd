@@ -128,6 +128,19 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
   department <- ds$metadata$departments |>
     dplyr::select(department_key, hospital_key)
 
+  years <- stay_end_form_years(ds$events, department)
+  # The import returns nothing of a department without such a stay, the
+  # hospital's name included.
+  if (length(years) == 0L) {
+    asked <- c(if (!is.null(data$startYear)) paste("from", data$startYear),
+               if (!is.null(data$endYear)) paste("to", data$endYear))
+    rlang::abort(paste0(
+      "No stay with a completed surveillance end was found for the department '",
+      data$departmentCode, "' in the period asked for (",
+      if (is.null(asked)) "all years" else paste(asked, collapse = " "),
+      "), so there is nothing to certify."))
+  }
+
   if (is.null(data$nPatients))
     data$nPatients <- ds$enrollments |>
     dplyr::semi_join(department, dplyr::join_by(department_key)) |>
@@ -136,10 +149,10 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
     length()
 
   if (is.null(data$startYear))
-    data$startYear <- stay_end_form_years(ds$events, department) |> min()
+    data$startYear <- min(years)
 
   if (is.null(data$endYear))
-    data$endYear <- stay_end_form_years(ds$events, department) |> max()
+    data$endYear <- max(years)
 
   if (is.null(data$hospitalName))
     data$hospitalName <- ds$metadata$hospitals  |>
@@ -147,6 +160,7 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
     dplyr::pull(displayName)
 
   rm(department)
+  rm(years)
   rm(ds)
 }
 

@@ -767,6 +767,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes names no patient and no department. Where
   the build had a list of validation exceptions, it held the id of every patient and the departments of that
   list. The figures can be calculated from it again, but neoipcr's `validate()` cannot run on it.
+- The Partner Certificate says that a department has no completed stay in the period asked for. It said that it
+  could not find the department.
 
 ### Removed
 

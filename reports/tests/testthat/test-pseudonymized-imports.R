@@ -315,3 +315,17 @@ test_that("the certificate names a department's code that the instance does not 
     certificate_data(list(departmentCode = "DEPT_99"), certificate_instance()),
     "Could not find a department with the code 'DEPT_99'.", fixed = TRUE)
 })
+
+test_that("the certificate says where a department has no completed stay in the period", {
+  # The one stay of DEPT_03 is cancelled.
+  none <- function(...) certificate_data(list(...), certificate_instance())
+  expect_error(
+    none(departmentCode = "DEPT_03"),
+    paste("No stay with a completed surveillance end was found for the department",
+          "'DEPT_03' in the period asked for (all years)"), fixed = TRUE)
+  expect_error(none(departmentCode = "DEPT_01", startYear = 2025),
+               "'DEPT_01' in the period asked for (from 2025)", fixed = TRUE)
+  # A number of 0 patients is nothing to certify either.
+  expect_error(none(departmentCode = "DEPT_01", startYear = 2020, endYear = 2021),
+               "(from 2020 to 2021)", fixed = TRUE)
+})
