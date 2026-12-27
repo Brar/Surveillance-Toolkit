@@ -199,6 +199,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   procedure, the device association of a sepsis or pneumonia, or the type of a surgical site infection.
   It names the field as the form does, and a new problem detail says what the analyses do with a blank
   and how to complete the form.
+- The Validation Report's instructions for reopening a completed form say which recorded values the
+  team notes first. Once the form is open for editing, the platform can delete the infectious agents
+  or antibiotic substances that depend on an answer while that answer is blank.
 - The reports say what a reference dataset leaves out. A withheld reference figure of the
   Partner Report's tables prints as an em dash footnoted as withheld, and a withheld quartile
   keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on

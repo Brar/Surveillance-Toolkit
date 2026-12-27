@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 09:32+0100\n"
+"POT-Creation-Date: 2026-12-27 10:25+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -8401,9 +8401,11 @@ msgid "The second case arises on a record written by a tool or an older client t
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0031.Rmd:9
+#: reports/Validation-Report/en/_problem_detail_0031.Rmd:10
 #, markdown-text, no-wrap
-msgid "Please open the form (see @sec-solution-15), reopen it for editing if it is completed (see @sec-solution-9) and either set the item to 'Yes' and record the organisms, or set it to the correct answer and clear the organism fields.\n"
+msgid ""
+"Please open the form (see @sec-solution-15) and note the organisms that it shows, since the platform can delete them once the form is open for editing.\n"
+"Then reopen the form if it is completed (see @sec-solution-9), and either set the item to 'Yes' and record the organisms, or set it to the correct answer and clear the organism fields.\n"
 msgstr ""
 
 #. type: Title ###
@@ -8739,13 +8741,24 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0042.Rmd:15
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:16
 #, markdown-text, no-wrap
-msgid "Otherwise, reopen the form for editing (see @sec-solution-9), enter the answers, with 0 for a count if there were no such days, and complete the form again (see @sec-solution-8), and the enrolment as well if you had to reopen it (see @sec-solution-4).\n"
+msgid ""
+"If the antibiotic days are missing, note the antibiotic substances and their days that the form shows before you reopen it, since the platform can delete them while this count is blank.\n"
+"If there were antibiotic days, the form also requires the substances, whose days must add up to at least this count.\n"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_problem_detail_0042.Rmd:16
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:20
+#, markdown-text, no-wrap
+msgid ""
+"Then reopen the form for editing (see @sec-solution-9) and enter the missing answers, the antibiotic days first, with 0 for a count if there were no such days.\n"
+"If the antibiotic days were missing, check the substances and enter again what is missing.\n"
+"Complete the form again (see @sec-solution-8), and the enrolment as well if you had to reopen it (see @sec-solution-4).\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0042.Rmd:21
 #, markdown-text, no-wrap
 msgid "The finding is a warning: the patient and the other counts stay in the analyses.\n"
 msgstr ""
@@ -9027,19 +9040,21 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:12
+#: reports/Validation-Report/en/_solution_0009.Rmd:13
 #, markdown-text, no-wrap
-msgid "Before you do so, look for compulsory answers that the form leaves blank, and make sure that you can give all of them: a reopened form can only be completed with every compulsory answer, and a form that remains open after the end of surveillance takes the patient out of the analyses.\n"
+msgid ""
+"Before you do so, look for compulsory answers that the form leaves blank, and make sure that you can give all of them: a reopened form can only be completed with every compulsory answer, and a form that remains open after the end of surveillance takes the patient out of the analyses.\n"
+"Once the form is open for editing, enter them before you change anything else, leave the form, or reload the page: while such an answer is blank, the platform can delete values recorded in the fields that depend on it.\n"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:14
+#: reports/Validation-Report/en/_solution_0009.Rmd:15
 #, markdown-text, no-wrap
 msgid "To incomplete it, open the relevant event form (see @sec-solution-15) in the tracked entity dashboard and then click the 'Incomplete' button, which is usually located at the bottom left of the event form (see @fig-incomplete-event).\n"
 msgstr ""
 
 #. type: Fenced div block ({.callout-note})
-#: reports/Validation-Report/en/_solution_0009.Rmd:15
+#: reports/Validation-Report/en/_solution_0009.Rmd:16
 #, no-wrap
 msgid ""
 "The NeoIPC Surveillance platform permissions system includes specific permissions for incompleting event forms.\n"
@@ -9049,7 +9064,7 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:22
+#: reports/Validation-Report/en/_solution_0009.Rmd:23
 #, markdown-text, no-wrap
 msgid "![The 'Incomplete' button in an event form of the Tracked Entity Instance Dashboard](img/fig-incomplete-event.png){#fig-incomplete-event fig-alt=\"A screenshot of an event form of the Tracked Entity Instance Dashboard, in which the 'Incomplete' button is highlighted\"}\n"
 msgstr ""

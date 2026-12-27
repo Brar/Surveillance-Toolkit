@@ -12,9 +12,15 @@ Please open the form (see @sec-solution-15) and look for every compulsory answer
 Look the answers up, for instance in the medical record or the operation note.
 If one of them can no longer be established, leave the form as it is: a form that remains open after the end of surveillance takes the patient out of the analyses.
 
+If the missing answer is 'Secondary bloodstream infection', 'Culture/non-culture based microbiologic testing' of a pneumonia, or 'Infection involves...' of a surgical site infection, have the infectious agents with their resistances and sources at hand before you reopen the form.
+The platform can delete the recorded ones while the answer is blank, and the form does not always show them beforehand.
+The answer can also ask for more: 'Yes' requires at least one infectious agent, and the type of a surgical site infection requires findings that meet its definition.
+
 If the admission type is missing, note the day of life that the admission form shows before you reopen it, since the platform sets it to 1 for as long as the type is blank.
-Then reopen the form for editing (see @sec-solution-9) and enter the answers.
+
+Then reopen the form for editing (see @sec-solution-9) and enter the missing answers first.
 When you enter the admission type of an infant transferred or readmitted the day after birth or later, enter the day of life at admission as well.
+Where infectious agents were recorded, check them and enter again what is missing.
 Complete the form again (see @sec-solution-8).
 If you entered an admission type, check whether the day of life values on the enrolment's other forms need to be updated (see @sec-solution-11).
 Finally, complete the enrolment as well if you had to reopen it (see @sec-solution-4).
