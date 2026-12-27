@@ -276,6 +276,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   at top and bottom, and the emblem could cover the funding statement. The
   switch widens the body to the landscape page, keeps the header and footer
   aligned with it, and leaves the pages before and after as they were.
+- A page no longer tears one line out of a note under a table.  The filter
+  that lets such a note divide across pages kept its lines inside one
+  paragraph, where the widow and club penalties reach only the paragraph's own
+  boundaries; the filter now ends every note as a paragraph of its own,
+  without the document's paragraph space, and carries those penalties at ten
+  thousand, so a note's first and last line hold to its body.  A note of up to
+  three lines keeps whole; a note of four or more can still divide in its
+  middle, with two lines at least on each side.  A note of a single line can
+  still move alone to the next page's head or stand alone at a page's foot,
+   since the block now divides between its notes.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.

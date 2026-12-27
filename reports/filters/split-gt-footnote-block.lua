@@ -4,16 +4,34 @@
 -- leaves the space under the table empty.  This filter takes the box apart:
 -- the note's paragraphs stand in a group of braces instead, ordinary vertical
 -- material LaTeX can break between pages where a full-width box never could.
--- A closing brace does not end an open paragraph, so the group ends the note's
--- last paragraph with the explicit `\par` `\end{minipage}` used to execute;
--- without it, whatever follows the table would continue the note's paragraph.
--- Widow and orphan penalties, left at their document values, keep a lone line
--- of the note from standing at a page's foot or head.
+-- gt keeps the notes of a block in one paragraph, divided by forced line
+-- breaks.  A page may break a paragraph at any of its lines; the widow and
+-- club penalties guard only the lines next to a paragraph's start and end,
+-- so a page could tear a line out of the middle of a two-line note.  The
+-- group therefore ends every note line gt divides with a forced break as a
+-- paragraph of its own, holds `\parskip`
+-- at zero so the notes keep their one-line spacing without the box, and
+-- carries the widow and club penalties at ten thousand; the two penalties
+-- hold a note's first and last line to its body, so a note of up to three
+-- lines keeps together.  A note of four or more lines can still divide in its
+-- middle, with two lines at least on each side.  A note of a single line can
+-- still fall alone to a page's head or foot along with its paragraph — that
+-- is inherent to letting the block divide, which is what the box never let
+-- TeX do.  A closing brace does not end an open paragraph, so the group still
+-- ends with an explicit `\par` before it; the last note's own `\par` stands
+-- beside it.
 --
 -- Zeroing `\parfillskip` needs no separate repair here: the empty overfull
 -- box of one em that KOMA-Script's `parskip=half` gave the boxed note came
 -- from the box filling the line with the last one; a paragraph of ordinary
--- text never fills its last line that way.
+-- text never fills its last line that way.  The zeroed `\parskip` acts where
+-- a `\par` runs with it in effect: the glue between the notes comes out zero,
+-- and the explicit `\par` inside the group zeroes what would stand below the
+-- block.  A prose paragraph written directly before the block keeps the
+-- document's space above it — its `\par` runs before the group's
+-- `\setlength` reaches it; no source file of the reports holds a note block
+-- written by hand, so no printed report has that shape — gt always closes
+-- the longtable above its note, which stands in vertical space instead.
 --
 -- gt's footnoted table without the longtable stands under `\centering` inside
 -- a float, where the note cannot reach a page's foot on its own; the longtable
@@ -56,12 +74,14 @@ end
 --- and the note minipage are separate blocks, the note block coming directly
 --- after the one that ends the longtable.  Where one block holds the whole
 --- table (a fenced chunk, an author's raw block), the closed longtable stands
---- in the same block before the note.  Shapes beyond gt's are hand-written
---- LaTeX and stay untouched: a note whose minipage is not of the full text
---- width, a block holding more than one note block or a minipage within the
---- note (which an unwrapping of the first close would tear apart), and a note
---- that opens before the longtable closes, which is not the source note gt
---- puts under its table.
+--- in the same block before the note.  Shapes beyond gt's stay untouched
+--- where a guard recognises them: a note whose minipage is not of the full
+--- text width, a block holding more than one note block or a minipage within
+--- the note (which an unwrapping of the first close would tear apart), and a
+--- note that opens before the longtable closes, which is not the source note
+--- gt puts under its table.  A hand-written block no guard catches is
+--- rewritten like gt's, and the rewrite turns every forced break in the note
+--- body into `\par` — the row ends of an inner tabular included.
 ---
 --- @param blocks pandoc.Blocks
 --- @return pandoc.Blocks|nil the rewritten blocks, or nil where none are
@@ -76,17 +96,29 @@ function Blocks(blocks)
       and count_of(block.text, "\\end{minipage}") == 1 then
       local note_start = block.text:find(note_open, 1, true)
       local longtable_end = block.text:find("\\end{longtable", 1, true)
-      local repaired = false
+      local triggers = false
       if longtable_end and note_start > longtable_end then
-        repaired = true
+        triggers = true
       elseif block.text:find("\\begin{longtable", 1, true) == nil
         and i > 1 and block_holds(blocks[i - 1], "\\end{longtable") then
-        repaired = true
+        triggers = true
       end
-      if repaired then
-        local text = block.text
-          :gsub("\\begin%{minipage%}%{\\linewidth%}", "{")
-          :gsub("\\end%{minipage%}", "\\par}")
+      local text
+      if triggers then
+        local close = "\\end{minipage}"
+        local note_end = block.text:find(close, 1, true)
+        if note_end > note_start then
+          local note_body = block.text
+            :sub(note_start + #note_open, note_end - 1)
+            :gsub("\\\\\r?\n", "\\par\n")
+          text = block.text:sub(1, note_start - 1)
+            .. "{\\setlength{\\parskip}{0pt}\\widowpenalty=10000 \\clubpenalty=10000 "
+            .. note_body
+            .. "\\par}"
+            .. block.text:sub(note_end + #close)
+        end
+      end
+      if text then
         block = pandoc.RawBlock(block.format, text)
         changed = true
       end
