@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 14:28+0100\n"
+"POT-Creation-Date: 2026-12-26 22:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -805,40 +805,16 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patients of this department."
-msgstr ""
-
-#. type: Hash Value: fig-alt data count-department_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patient of this department."
-msgstr ""
-
 #. type: Hash Value: fig-alt data count-reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patients of the reference data."
+msgid "The figure shows {count} patients in the reference data."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-reference_one
+#. type: Hash Value: fig-alt data grams
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patient of the reference data."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of this department spans {from} to {to}."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-reference
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of the reference data spans {from} to {to}."
+msgid "{grams} grams"
 msgstr ""
 
 #. type: Hash Value: fig-alt data values-department
@@ -851,6 +827,30 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} days"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days_day_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} day"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks_completed
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} completed weeks"
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
@@ -1037,6 +1037,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "(N = {count} patients)"
+msgstr ""
+
+#. type: Hash Value: fig_sample_size_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "(N = {count} patient)"
 msgstr ""
 
 #. type: Hash Value: fig_ten_records_needed
@@ -1570,13 +1576,19 @@ msgstr ""
 #. type: Hash Value: methods secondary_bsi
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
+msgstr ""
+
+#. type: Hash Value: methods secondary_bsi_quartile_suppression
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
 msgstr ""
 
 #. type: Hash Value: methods secondary_bsi_stored
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
 msgstr ""
 
 #. type: Hash Value: methods sparse_data
@@ -1901,12 +1913,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The infections in which an infectious agent at or beneath the row was recorded resistant in this category. The Total counts the infections with at least one infectious agent of this category recorded resistant."
-msgstr ""
-
-#. type: Hash Value: tbl-abr-infection-rate no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data on resistant infectious agents available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-abr-infection-rate pooled_footnote
@@ -2251,12 +2257,6 @@ msgstr ""
 msgid "NIV-associated pneumonia"
 msgstr ""
 
-#. type: Hash Value: tbl-device-associated-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No device-associated infection data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-device-associated-incidence-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2351,12 +2351,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Surgical NEC"
-msgstr ""
-
-#. type: Hash Value: tbl-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-incidence-density-rates pooled_footnote
@@ -2851,6 +2845,12 @@ msgstr ""
 msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates; the departments' quartiles are the reference."
 msgstr ""
 
+#. type: Hash Value: tbl-risk-density-rates access_share_footnote_no_quartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates."
+msgstr ""
+
 #. type: Hash Value: tbl-risk-density-rates any
 #: reports/common.yaml:1
 #, no-wrap
@@ -2905,12 +2905,6 @@ msgstr ""
 msgid "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
 msgstr ""
 
-#. type: Hash Value: tbl-risk-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No risk/protective factor data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-risk-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2951,12 +2945,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The aggregated number of infections where a secondary BSI was recorded."
-msgstr ""
-
-#. type: Hash Value: tbl-secondary-bsi-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No secondary BSI data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-secondary-bsi-rates pooled_footnote
@@ -5179,18 +5167,6 @@ msgstr ""
 msgid "Birth weight (g)"
 msgstr ""
 
-#. type: Hash Value: field created_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Created by"
-msgstr ""
-
-#. type: Hash Value: field date_of_birth
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Date of birth"
-msgstr ""
-
 #. type: Hash Value: field day_of_life
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5227,12 +5203,6 @@ msgstr ""
 msgid "Hospital"
 msgstr ""
 
-#. type: Hash Value: field infection_type
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Infection type"
-msgstr ""
-
 #. type: Hash Value: field pathogen_name
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5245,12 +5215,6 @@ msgstr ""
 msgid "Patient ID"
 msgstr ""
 
-#. type: Hash Value: field procedure_category
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Category"
-msgstr ""
-
 #. type: Hash Value: field procedure_code
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5261,6 +5225,12 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Procedure date"
+msgstr ""
+
+#. type: Hash Value: field procedure_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Procedure group"
 msgstr ""
 
 #. type: Hash Value: field resistance
@@ -5281,12 +5251,6 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#. type: Hash Value: field substance
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Substance"
-msgstr ""
-
 #. type: Hash Value: field surveillance_end_date
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5303,12 +5267,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Last modified"
-msgstr ""
-
-#. type: Hash Value: field updated_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Modified by"
 msgstr ""
 
 #. type: Hash Value: generated_on
@@ -5389,6 +5347,24 @@ msgstr ""
 msgid "No patient with ID '{patient_id}' was found in department '{department_code}'."
 msgstr ""
 
+#. type: Hash Value: procedure_group no_code
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure code"
+msgstr ""
+
+#. type: Hash Value: procedure_group no_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure group"
+msgstr ""
+
+#. type: Hash Value: procedure_group not_surgery
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Not a surgical procedure"
+msgstr ""
+
 #. type: Hash Value: section audit_trail
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5405,12 +5381,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infections"
-msgstr ""
-
-#. type: Hash Value: section pathogens
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Pathogens"
 msgstr ""
 
 #. type: Hash Value: section secondary_bsi
@@ -5868,13 +5838,7 @@ msgid "Epidemiology of the infectious agents causing nosocomial infections in ne
 msgstr ""
 
 #. type: Plain text
-#: reports/Reference-Report/content/_infectious_agents.Rmd:4
-#, markdown-text, no-wrap
-msgid "<!-- When comparing the information on infectious agents presented in @tbl-agent-per-infection-rate and information on drug resistance in @tbl-abr-infection-rate, please also have a look at the infectious agent detection rates presented in @tbl-infectious-agent-detection-rate and the antibiotic resistance test rates in @tbl-resistance-test-rate. -->\n"
-msgstr ""
-
-#. type: Plain text
-#: reports/Reference-Report/content/_infectious_agents.Rmd:5
+#: reports/Reference-Report/content/_infectious_agents.Rmd:3
 #, markdown-text, no-wrap
 msgid "`r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""

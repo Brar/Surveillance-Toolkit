@@ -68,7 +68,7 @@ cw <- compute_col_widths(tbl_data, stub_min = 30)
 # shared `ci_pattern` to inline, which would otherwise overflow this table's
 # narrow rate columns when both pooled and quartile CIs are shown.
 ci_pattern <- ci_pattern_default
-ci_pattern_text <- ci_pattern_text_default
+ci_pattern_text <- interval_pattern(tbl_data)
 
 # The interval texts the merged cells print, one column per figure, read as
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
@@ -303,6 +303,7 @@ gt_tbl <- gt_tbl |>
 # The engine's workings — effective values, degrees of freedom, and flags —
 # stand beside the figures it stores and are never printed.
 gt_tbl <- hide_engine_columns(gt_tbl) |>
+  leave_out_empty_quartiles(sR) |>
   open_limit_note(sR)
 
 # The reference's contributors beneath the table, as the dataset carries

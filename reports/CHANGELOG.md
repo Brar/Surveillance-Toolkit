@@ -19,10 +19,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
   descriptions do not reach a screen reader there. Where a figure prints, its
-  description states the patient
-  count of the dataset it draws, that dataset's quartiles and mean as its own
-  axis labels show them, and, wherever its density curve draws, the span that
-  curve covers. A joined reference is described by its own sentences beside
+  description names the quartiles and mean of each dataset it draws: a
+  gestational age as whole weeks and days, or as completed weeks alone where
+  the data hold that mark only to its week, and a birth weight as whole
+  grams. Where a reference is joined, the
+  description names its patient count besides, since no caption gives that
+  one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
   no word, so the withheld figure and the one without a reference read alike.
   A figure too small to draw stands a note in its place, and that note states
@@ -245,6 +247,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Patient Data Report's Surgical Procedures table names its group column
+  "Procedure group" and lists every ICHI code a procedure records, not only the
+  one that matched its body-site group.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
@@ -652,6 +657,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
+- A table of either report in which no row shows a quartile prints none of the three columns, and the others
+  take their room. In a table of two measures, this holds for each of them. The note beneath the table then
+  names no departments that enter quartiles. Where the reference gives no quartile for any table that a report
+  is to show, the methods no longer explain them or say that few infections often leave them out. The columns
+  stood there with a dash in every row.
 - `Build-ReferenceReport.ps1` with `-BirthWeightFrom`, `-BirthWeightTo`, `-GestationWeeksFrom`, or
   `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
   calculation to the bounds. The import of a class's report therefore takes as long as the overall
@@ -684,11 +694,26 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   file be renamed. They lost the import's result there. When the writing of a set breaks off,
   `Generate-ReferenceData.R` removes its own files also in a folder with brackets in its name. It took the name
   for a pattern, and could remove files of the same name in another folder.
-- `Build-ReferenceReport.ps1` stops at each of its refusals, also for a caller who runs it with
-  `-ErrorAction SilentlyContinue` or in a session that silences errors. It went on there, and built the reports
-  with other settings than those asked for, such as without the preset whose name was mistyped.
-- `Build-ReferenceReport.ps1` takes a tilde at the start of `-OutputDir` for the home folder, and a path on a
-  drive of PowerShell's own for the folder it stands for. It made a folder named `~` in the caller's location.
+- The build scripts of all five reports stop at each of their refusals, also for a caller who runs them with
+  `-ErrorAction SilentlyContinue` or in a session that silences errors. They went on there, and built the
+  reports with other settings than those asked for, such as without the preset whose name was mistyped.
+- A build of any of the five reports that fails says the same whatever its caller's session does with errors:
+  what failed, the build's status, the files it wrote, and its warnings on files that it leaves behind. A
+  session that stops at errors lost what came after the first line of the error, and one that silences them
+  the error itself. In a session that stops at errors too, a build of several departments now goes on with the
+  next one after a failed one, and a failed build no longer stops the script that called it: that script has to
+  look at `$LASTEXITCODE`, which is 1 then. A refusal, such as of a file that does not exist, still stops it.
+- The builds of the Partner, Validation, and Patient Data Reports and of the Partner Certificate refuse an
+  `-OutputDir` that is a file or cannot be made, and the last one a `-SignatureImagePath` that is missing or no
+  file. They showed an error and went on. They refuse before they ask for the user's name and password.
+- `Build-PartnerCertificate.ps1` takes a relative `-SignatureImagePath` from the caller's location. It took it
+  from the folder of the certificate's sources.
+- A file that the caller of a build names on a drive of PowerShell's own reaches the report. R and Quarto were
+  given a path that they could not follow. `Build-ReferenceReport.ps1` refuses a missing file of validation
+  exceptions itself, before it starts R.
+- The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
+  path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
+  caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
@@ -702,6 +727,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
+  table with notes. The notes were not too wide, and nothing changes on the page.
+- The Patient Data Report renders again. Its sections on infections and on
+  surgical procedures called functions that neoipcr no longer exports, so the
+  render stopped at the first of them for every patient found, with an infection
+  or without. They now name each infectious agent by its concept name and take
+  the body-site group of a procedure from all three of its ICHI codes.
 - The reports' title tables now join a selected surveillance-end date range with an en dash,
   the form the effective analysis period's row beside it already takes; the range printed with a
   hyphen set off by spaces.

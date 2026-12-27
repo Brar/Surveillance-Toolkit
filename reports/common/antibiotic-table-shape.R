@@ -116,7 +116,11 @@ abx_rate_scale <- function(table_data) {
 # 18 are left for them, the table takes a landscape page, whose text is half as
 # wide again, through the chunk option that `ia_landscape_wrap()` in
 # infectious-agent-rows.R reads.
-abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
+#
+# `quartiles` says which of the two sets shows quartiles. The columns of one that
+# shows none leave the table (`leave_out_empty_quartiles()`) and take no room.
+abx_pdf_layout <- function(table_data, prints, own, reference, intervals,
+                           quartiles = c(rate = TRUE, share = TRUE)) {
   if (!knitr::is_latex_output() || !prints || !abx_new_shape(table_data)) {
     return(NULL)
   }
@@ -127,6 +131,8 @@ abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
   aware <- 7
   rate <- set(5, c(6.3, 7.2, 4.7), c(12.4, 13.6, 11.6))
   share <- set(4.5, c(6, 6.6, 4.5), c(11.5, 11.5, 10.4))
+  rate[["quartile"]] <- rate[["quartile"]] * quartiles[["rate"]]
+  share[["quartile"]] <- share[["quartile"]] * quartiles[["share"]]
   columns <- aware + sum((rate + share) * c(1, own, reference, 3 * reference))
   landscape <- 100 - columns < 18
   page <- if (landscape) 150 else 100
@@ -136,6 +142,19 @@ abx_pdf_layout <- function(table_data, prints, own, reference, intervals) {
   list(landscape = landscape, font_size = 10L, stub = stub * scale,
        aware = aware * column_scale, rate = as.list(rate * column_scale),
        share = as.list(share * column_scale))
+}
+
+# The antibiotic table with names that break behind a slash in the PDF. LaTeX
+# breaks a combination such as "Piperacillin/Tazobactam" there no more than it
+# hyphenates its first part, and a narrow column then lets it run over the next
+# one. A browser breaks it by itself.
+abx_break_names <- function(gt_tbl) {
+  if (!knitr::is_latex_output()) {
+    return(gt_tbl)
+  }
+  gt::text_transform(
+    gt_tbl, locations = gt::cells_stub(),
+    fn = function(name) gsub("/", "/\\hspace{0pt}", name, fixed = TRUE))
 }
 
 # Whether any row of the table carries the interval whose lower limit stands in
