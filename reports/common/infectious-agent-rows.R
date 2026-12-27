@@ -184,40 +184,49 @@ ia_italic_ranks <- c(
 # where its column widths fill the landscape text width together instead of
 # running over the text block as their sum past 100 per cent does. Two parts
 # of this stand here: the factor scaling a wide table's column widths to that
-# width in the ratios the portrait page gave them, and the chunk hook placing
-# the rendered table in pdflscape's landscape environment, the package the
-# PDF preamble loads.
+# width in the ratios the portrait page gave them, and the two fences that
+# place a section — its heading, its opening texts, and the wide table — in
+# pdflscape's landscape environment, the package the PDF preamble loads. The
+# report files hand `cat()` the fences and read them from a guarded chunk of
+# their own, so a section that renders portrait emits neither.
+
 ia_landscape_scale <- function(...) {
   100 / sum(c(...))
 }
 
-# The wrap fences the rendered chunk between two raw LaTeX blocks, which
-# pandoc passes to the LaTeX writer alone and drops for HTML. It fires for
-# the chunk carrying the `landscape` option; the option's expression reads
-# the output format and the table's shape, so HTML and DOCX render the table
-# on the page as it is. A chunk whose own guard printed nothing hands empty
-# text, and wrapping that would stand an empty landscape page in the PDF.
-ia_landscape_wrap <- function(text, landscape) {
-  if (!isTRUE(landscape) || !nzchar(trimws(text)))
-    return(text)
-  paste0(
-    "\n\n```{=latex}\n\\begin{landscape}\n```\n\n", text,
-    "\n\n```{=latex}\n\\end{landscape}\n```\n\n")
+# The fences stand as raw LaTeX blocks fenced for LaTeX alone, which pandoc
+# passes to the LaTeX writer and drops for every other format; a portrait
+# render never sees them. An open backtick stands built here rather than
+# written out, so the string can stand inside a report's own R chunk of the
+# very fence it carries.
+ia_landscape_open <- function() {
+  fence <- strrep("`", 3L)
+  paste0("\n\n", fence, "{=latex}\n\\begin{landscape}\n", fence, "\n\n")
 }
 
-# The wrap hangs off knitr's own `chunk` hook, which is the hook handed a
-# chunk's rendered text; a hook registered under the option's own name would
-# be called in knitr's before/after form, without that text. The attribute
-# marks the hook this file installed, so a second source of this file — the
-# test harness re-sources it — leaves the chain single rather than nesting
-# the wrap.
-ia_chunk_hook_base <- knitr::knit_hooks$get("chunk")
-ia_landscape_chunk_hook <- function(x, options) {
-  ia_landscape_wrap(ia_chunk_hook_base(x, options), options$landscape)
+ia_landscape_close <- function() {
+  fence <- strrep("`", 3L)
+  paste0("\n\n", fence, "{=latex}\n\\end{landscape}\n", fence, "\n\n")
 }
-attr(ia_landscape_chunk_hook, "ia_landscape") <- TRUE
-if (!isTRUE(attr(knitr::knit_hooks$get("chunk"), "ia_landscape")))
-  knitr::knit_hooks$set(chunk = ia_landscape_chunk_hook)
+
+# The guard of the fence chunks: whether the section's layout or flag, under
+# the name it stands for in the report, calls for the landscape page. An
+# absent one stands for portrait: the Reference state chunks stand behind a
+# parameter, so a knit that takes the section out of the report never
+# computes their layout or flag, and a knit of single chunks stops short of
+# either report's; both must simply keep the page as it is. A guard may not
+# raise an error: knitr evaluates the option expression before the chunk and
+# aborts the whole render on an error there. The two fences of one section
+# must answer this guard alike as well: open and close guards that differ let
+# a render emit one fence without its pair, and an unmatched close fence
+# would end a landscape environment the render never opened.
+ia_landscape_calls <- function(name) {
+  if (!exists(name, envir = parent.frame(), inherits = TRUE)) {
+    return(FALSE)
+  }
+  value <- get(name, envir = parent.frame(), inherits = TRUE)
+  if (is.list(value)) isTRUE(value$landscape) else isTRUE(value)
+}
 
 # The printed labels of the engine's deeper tree rows, with one en space
 # (U+2002) added per level before them. `gt::tab_stub_indent()` caps its

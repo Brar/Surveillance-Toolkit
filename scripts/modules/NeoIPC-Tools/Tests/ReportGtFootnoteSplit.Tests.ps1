@@ -3,24 +3,25 @@
 
 <#
 .SYNOPSIS
-    Gates the reports' fix for the overfull box paragraph of gt's source note.
+    Gates the reports' repair that lets gt's source note divide across pages.
 
 .DESCRIPTION
-    KOMA-Script's `parskip=half`, which Pandoc's template applies to the
-    reports' class, keeps the last line of a paragraph at least 1 em short. gt
-    writes a footnoted longtable's source note as a minipage of the full text
-    width, so the box paragraph holding it overfulls by that em once per
-    footnoted table. A small render exercises the repository filter that ends
-    that paragraph inside a group of zero `\parfillskip` and holds gt's note
-    under a plain table and the hand-written wider shapes — a narrower
-    minipage, two note blocks in one, a note holding a minipage of its own,
-    and a note opening before the longtable closes — untouched. A
-    configuration check holds every report that lists the sibling footnote
+    gt writes a footnoted longtable's source note as a minipage of the full
+    text width, an unbreakable box: where the table ends near a page foot, the
+    whole note block jumps to the next page and leaves the space under the
+    table empty. The repository filter replaces that box's environment with a
+    group of its own, which ends the paragraph inside it as the box did but
+    lets LaTeX break the note between pages. A small render holds the repair
+    on gt's note under a longtable, both as separate raw blocks and fenced
+    whole, and holds the hand-written wider shapes — a narrower minipage, two
+    note blocks in one, a note holding a minipage of its own, a note opening
+    before the longtable closes, and a note under a plain table — untouched.
+    A configuration check holds every report that lists the sibling footnote
     filter to list this one too. The render test stays local where Quarto is
     absent.
 
 .EXAMPLE
-    Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportGtFootnoteWidth.Tests.ps1
+    Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportGtFootnoteSplit.Tests.ps1
 #>
 
 BeforeAll {
@@ -28,7 +29,7 @@ BeforeAll {
 
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
     $script:ReportsRoot = Join-Path $script:RepoRoot 'reports'
-    $script:FilterPath = Join-Path $script:ReportsRoot 'filters' 'fix-gt-footnote-width.lua'
+    $script:FilterPath = Join-Path $script:ReportsRoot 'filters' 'split-gt-footnote-block.lua'
     $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
     # The LaTeX of a footnoted gt table as the reports' chunks hand it on.  The
@@ -100,8 +101,8 @@ BeforeAll {
         '```'
     ) -join "`n"
 
-    # A whole fenced block whose note block opens before the longtable, so the
-    # box paragraph ends inside the table's own group rather than after it.
+    # A whole fenced block whose note block opens before the longtable, so a
+    # repair keyed on the closed table ahead of it would tear the shape apart.
     $script:NoteBeforeTableWholeTableLatex = @(
         '```{=latex}'
         '\begin{minipage}{\linewidth}'
@@ -115,8 +116,9 @@ BeforeAll {
     ) -join "`n"
 
     # The same note as gt writes it without the longtable: the note's full-width
-    # minipage stands inside a plain table float, where `\centering` centers the
-    # box and no overfull arises.
+    # minipage stands inside a plain table float, where the float itself keeps
+    # the note from dividing and the shape is not the one the reports leave on a
+    # page's foot.
     $script:GtTabularNoteLatex = @(
         '```{=latex}'
         '\begin{table}'
@@ -130,8 +132,6 @@ BeforeAll {
         '\end{table}'
         '```'
     ) -join "`n"
-
-    $script:ParfillskipMarker = '\{\\setlength\{\\parfillskip\}\{0pt\}'
 
     function script:Invoke-LatexRender {
         param(
@@ -165,9 +165,9 @@ Describe 'The source-note block filter' {
         }
     }
 
-    It 'ends gt note block paragraph at zero parfillskip' {
+    It 'takes gt''s note box open so the note can divide' {
         if ($script:QuartoMissing) {
-            Set-ItResult -Skipped -Because 'Quarto is not installed; only the render itself shows the box paragraph'
+            Set-ItResult -Skipped -Because 'Quarto is not installed; only the render itself shows the box'
             return
         }
 
@@ -175,13 +175,15 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'note' -Body $script:GtFootnoteLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 1 -Because 'one group of zero parfillskip must open the note block, not the table above it'
-        $tex | Should -Match '\\end\{minipage\}\r?\n\\par\}' `
-            -Because 'the paragraph must end inside that group, which is where its parfillskip still holds'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 0 -Because 'the note under a longtable must stop standing in a box that no page can break'
+        $tex | Should -Match 'A limit note\.\\\\\r?\n\\par\}' `
+            -Because 'a closing brace does not end an open paragraph, so the group must end the note with the `\par` the minipage used to execute'
+        $tex | Should -Match 'A limit note\.' `
+            -Because 'the note text must stand as it did, only outside the box'
     }
 
-    It 'ends the paragraph in a whole-table raw block too' {
+    It 'opens the box in a whole-table raw block too' {
         if ($script:QuartoMissing) {
             Set-ItResult -Skipped -Because 'the filter is only needed when a render happens'
             return
@@ -191,10 +193,26 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'whole' -Body $script:GtWholeTableLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 1 -Because 'one fenced raw block holding longtable and note must be ended at zero parfillskip as well'
-        $tex | Should -Match '\\end\{minipage\}\r?\n\\par\}' `
-            -Because 'the paragraph must end inside that group, which is where its parfillskip still holds'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 0 -Because 'one fenced raw block holding longtable and note must lose the box as well'
+        $tex | Should -Match 'A limit note\.\\\\\r?\n\\par\}' `
+            -Because 'the fenced shape must end the note paragraph too, the way `\end{minipage}` did'
+        $tex | Should -Match 'A limit note\.' `
+            -Because 'the note text must stand as it did, only outside the box'
+    }
+
+    It 'keeps the note text whole' {
+        if ($script:QuartoMissing) {
+            Set-ItResult -Skipped -Because 'the filter rewrites the block around the note only'
+            return
+        }
+
+        $scratch = Join-Path $TestDrive 'text'
+        New-Item -ItemType Directory -Path $scratch | Out-Null
+        $tex = Invoke-LatexRender -Directory $scratch -Name 'note' -Body $script:GtFootnoteLatex
+
+        $tex | Should -Match '\\vspace\{\.05em\}\r?\nA limit note\.\\' `
+            -Because 'the filter may take the box apart but must leave every token of the note itself in order'
     }
 
     It 'leaves a block of two note blocks as it is' {
@@ -207,8 +225,8 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'twonotes' -Body $script:TwoNotesWholeTableLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 0 -Because 'one gt note block never holds two full-width blocks, so this hand-written shape stays untouched rather than half-wrapped'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 2 -Because 'one gt note block never holds two full-width blocks, so this hand-written shape keeps both boxes rather than half of one'
     }
 
     It 'leaves a note block that holds another as it is' {
@@ -221,8 +239,8 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'nested' -Body $script:NestedNoteWholeTableLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 0 -Because 'a note block holding a minipage of its own is hand-written LaTeX, and wrapping the inner close would strand the outer one'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}'))).Count
+        $boxes | Should -Be 2 -Because 'a note block holding a minipage of its own is hand-written LaTeX, and taking the outer box apart would leave the inner one without its shape'
     }
 
     It 'leaves a note that opens before the longtable as it is' {
@@ -235,8 +253,8 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'before' -Body $script:NoteBeforeTableWholeTableLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 0 -Because 'the box paragraph only overfulls after the longtable closes, so a note that opens before it must stay untouched'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 1 -Because 'a note that opens before the longtable is not gt''s source note after the table, and stays as written'
     }
 
     It 'leaves a narrower minipage as it is' {
@@ -250,8 +268,8 @@ Describe 'The source-note block filter' {
         $body = $script:GtFootnoteLatex.Replace('\begin{minipage}{\linewidth}', '\begin{minipage}{0.5\linewidth}')
         $tex = Invoke-LatexRender -Directory $scratch -Name 'narrow' -Body $body
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 0 -Because 'hand-written LaTeX, which a narrower minipage marks, must stay untouched'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{0.5\linewidth}'))).Count
+        $boxes | Should -Be 1 -Because 'hand-written LaTeX, which a narrower minipage marks, must keep its box'
     }
 
     It 'leaves a note under a plain table as it is' {
@@ -264,11 +282,11 @@ Describe 'The source-note block filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'tabular' -Body $script:GtTabularNoteLatex
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 0 -Because 'a note under a plain table is centered and overfulls nothing; the repair belongs to the longtable form alone'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 1 -Because 'a note inside a plain table float stands in the float, not on the page, and its box leaves no empty space under the table'
     }
 
-    It 'ends one paragraph per footnoted table' {
+    It 'opens one box per footnoted table' {
         if ($script:QuartoMissing) {
             Set-ItResult -Skipped -Because 'the filter is only needed when a render happens'
             return
@@ -279,8 +297,10 @@ Describe 'The source-note block filter' {
         $body = $script:GtFootnoteLatex + "`n`n" + $script:GtFootnoteLatex
         $tex = Invoke-LatexRender -Directory $scratch -Name 'twice' -Body $body
 
-        $marked = ([regex]::Matches($tex, $script:ParfillskipMarker)).Count
-        $marked | Should -Be 2 -Because 'both source-note blocks must be ended at zero parfillskip and neither twice'
+        $boxes = ([regex]::Matches($tex, [regex]::Escape('\begin{minipage}{\linewidth}'))).Count
+        $boxes | Should -Be 0 -Because 'both source-note blocks must lose the box, and neither twice'
+        $notes = ([regex]::Matches($tex, 'A limit note\.')).Count
+        $notes | Should -Be 2 -Because 'both notes must still stand'
     }
 }
 
@@ -294,7 +314,7 @@ Describe 'The source-note block filter configuration' {
             if ($null -eq $config) { continue }
 
             if (@($config.filters) -contains '../filters/fix-gt-footnote-display-math.lua') {
-                @($config.filters) | Should -Contain '../filters/fix-gt-footnote-width.lua' `
+                @($config.filters) | Should -Contain '../filters/split-gt-footnote-block.lua' `
                     -Because "$($configPath.Name) renders gt tables with footnotes, whose source-note block needs this filter"
             }
         }

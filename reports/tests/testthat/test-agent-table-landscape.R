@@ -20,30 +20,16 @@ test_that("the landscape scale fills the width of the Partner table too", {
   expect_equal(sum(portrait * scale), 100)
 })
 
-test_that("the landscape wrap puts the environment around the rendered chunk", {
-  out <- ia_landscape_wrap("TABLE", TRUE)
-  expect_match(out, "```\\{=latex\\}")
-  expect_match(out, "\\\\begin\\{landscape\\}")
-  expect_match(out, "\\\\end\\{landscape\\}")
-  expect_match(out, "TABLE", fixed = TRUE)
-  expect_true(startsWith(out, "\n\n"))
-})
-
-test_that("the landscape wrap stands aside for a page that is not landscape", {
-  expect_identical(ia_landscape_wrap("TABLE", FALSE), "TABLE")
-  expect_identical(ia_landscape_wrap("TABLE", NULL), "TABLE")
-  expect_identical(ia_landscape_wrap("\n\n", TRUE), "\n\n")
-})
-
-test_that("the landscape wrap hangs off the chunk hook once, not nested", {
-  hook <- knitr::knit_hooks$get("chunk")
-  expect_true(isTRUE(attr(hook, "ia_landscape")))
-  # Sourcing the helper file a second time must leave the installed hook
-  # the one it is: a wrapped wrap would put the table through two landscape
-  # environments.
-  source(file.path("..", "..", "common", "infectious-agent-rows.R"),
-         local = new.env())
-  expect_identical(knitr::knit_hooks$get("chunk"), hook)
+test_that("the landscape fences open and close pdflscape's environment as raw LaTeX", {
+  open <- ia_landscape_open()
+  close <- ia_landscape_close()
+  expect_match(open, "```{=latex}", fixed = TRUE)
+  expect_match(open, "\\begin{landscape}", fixed = TRUE)
+  expect_match(close, "\\end{landscape}", fixed = TRUE)
+  expect_false(grepl("\\begin{landscape}", close, fixed = TRUE))
+  # The two fences stand the same way in the text: nothing but the
+  # environment's own name differs, or one format's writer would drop one.
+  expect_identical(sub("begin", "end", open, fixed = TRUE), close)
 })
 
 # The rendered table itself: the landscape branch runs only where the format

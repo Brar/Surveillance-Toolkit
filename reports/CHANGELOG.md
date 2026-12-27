@@ -263,6 +263,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement beside it stands as high as
   the emblem.
+- Where a Partner or Reference Report table takes a landscape page in the PDF,
+  the section heading and the texts that open its section now stand on that
+  page with the table, instead of the last page of portrait text before it. A
+  table that fits the portrait page, and the sentence in the place of a
+  withheld table, keep their heading and texts portrait as before.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
@@ -767,8 +772,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
   that installs the package.
-- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
-  table with notes. The notes were not too wide, and nothing changes on the page.
+- The notes under a table in a Partner or Reference Report no longer stand as one block the page
+  cannot divide: a block that does not fit under the table now continues on the next page where it
+  left off, instead of jumping whole and leaving the space under the table empty. The LaTeX log no
+  longer warns of an overfull line beneath every table with notes either — the notes were never
+  too wide, it was the block that could not break.
+- A row label of a Partner or Reference Report table that wraps keeps its indent on every line of
+  itself. The indent stood on the first line alone, so the continuation of a long infectious-agent
+  name began at the cell margin and the row's level in the tree read away on the wrap; the wrapped
+  line now hangs to the same width the first line was printed at.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection

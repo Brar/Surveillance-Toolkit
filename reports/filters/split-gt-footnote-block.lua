@@ -1,18 +1,23 @@
--- gt closes the LaTeX group around a longtable (`\endgroup`) before the
--- paragraph holding the block of source notes ends.  KOMA-Script's
--- `parskip=half`, which Pandoc's template applies to the reports' `scrartcl`
--- class, keeps the last line of a paragraph at least 1 em short, and gt's note
--- block is a box as wide as the line: the box paragraph therefore overfulls by
--- that em at the `\par` after `\endgroup`, once per table with notes.  The box
--- holds no glyphs, so the page does not change; the warning in the build log
--- does.  Zeroing `\parfillskip` takes effect only where that `\par` falls
--- inside the group carrying the setting, and gt's `\endgroup` restores the
--- document value first, so the repair wraps the block in a group of its own
--- and ends the paragraph inside it.
+-- gt writes a footnoted longtable's source note as a minipage of the full text
+-- width.  A minipage is a box: it cannot divide across pages, so where the
+-- table ends near a page foot the whole note block jumps to the next page and
+-- leaves the space under the table empty.  This filter takes the box apart:
+-- the note's paragraphs stand in a group of braces instead, ordinary vertical
+-- material LaTeX can break between pages where a full-width box never could.
+-- A closing brace does not end an open paragraph, so the group ends the note's
+-- last paragraph with the explicit `\par` `\end{minipage}` used to execute;
+-- without it, whatever follows the table would continue the note's paragraph.
+-- Widow and orphan penalties, left at their document values, keep a lone line
+-- of the note from standing at a page's foot or head.
 --
--- gt's footnoted table without the longtable stands under `\centering`, which
--- centers the box and overfulls nothing; the longtable check keeps this filter
--- off that form.
+-- Zeroing `\parfillskip` needs no separate repair here: the empty overfull
+-- box of one em that KOMA-Script's `parskip=half` gave the boxed note came
+-- from the box filling the line with the last one; a paragraph of ordinary
+-- text never fills its last line that way.
+--
+-- gt's footnoted table without the longtable stands under `\centering` inside
+-- a float, where the note cannot reach a page's foot on its own; the longtable
+-- check keeps this filter off that form.
 if not FORMAT:match("latex") then
   return {}
 end
@@ -44,7 +49,7 @@ local function count_of(text, needle)
   end
 end
 
---- End gt's source-note box paragraph inside a group of zero `\parfillskip`.
+--- Stand gt's source note outside its unbreakable box.
 ---
 --- gt's chunk output reaches pandoc's reader as LaTeX verbatim, and the reader
 --- hands on every LaTeX environment as a raw block of its own: the longtable
@@ -54,9 +59,9 @@ end
 --- in the same block before the note.  Shapes beyond gt's are hand-written
 --- LaTeX and stay untouched: a note whose minipage is not of the full text
 --- width, a block holding more than one note block or a minipage within the
---- note (which a wrap of the first close would tear apart), and a note that
---- opens before the longtable closes, whose box paragraph ends inside the
---- table's own group.
+--- note (which an unwrapping of the first close would tear apart), and a note
+--- that opens before the longtable closes, which is not the source note gt
+--- puts under its table.
 ---
 --- @param blocks pandoc.Blocks
 --- @return pandoc.Blocks|nil the rewritten blocks, or nil where none are
@@ -79,13 +84,11 @@ function Blocks(blocks)
         repaired = true
       end
       if repaired then
-        local text, count = block.text:gsub(
-          "(\\begin%{minipage%}%{\\linewidth%}.-\\end%{minipage%})",
-          "{\\setlength{\\parfillskip}{0pt}\n%1\n\\par}")
-        if count == 1 then
-          block = pandoc.RawBlock(block.format, text)
-          changed = true
-        end
+        local text = block.text
+          :gsub("\\begin%{minipage%}%{\\linewidth%}", "{")
+          :gsub("\\end%{minipage%}", "\\par}")
+        block = pandoc.RawBlock(block.format, text)
+        changed = true
       end
     end
     rewritten[i] = block
