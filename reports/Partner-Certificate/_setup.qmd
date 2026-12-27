@@ -106,39 +106,38 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
     scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
     port = params$dhis2Port, path = params$dhis2Path)
 
-  # The certified department's records alone, and of its patients no more than
-  # the keys that count them.
-  ds <- with_error_trace(tryCatch(
-    import_pseudonymized(
-      connection_options = connection_options,
-      dataset_options = neoipcr::dhis2_dataset_options(
-        department_filter = data$departmentCode,
-        surveillance_end_from = startFrom,
-        surveillance_end_to = endTo,
-        include_hospital = "full",
-        include_department = "full",
-        include_patient = "pseudo",
-        include_enrollment = "pseudo",
-        include_event = "pseudo"
-        )),
-    neoipcr_empty_department_filter = function(e)
-      rlang::abort(paste0("Could not find a department with the code '",
-                          data$departmentCode, "'."))))
+  # Of the patients, no more than the keys that count them. The import takes no
+  # `department_filter`: DHIS2 answers one with the patients that the department
+  # owns in the program, and each patient has one owner, so the certificate of a
+  # department would miss a patient whose record another one owns.
+  ds <- with_error_trace(import_pseudonymized(
+    connection_options = connection_options,
+    dataset_options = neoipcr::dhis2_dataset_options(
+      surveillance_end_from = startFrom,
+      surveillance_end_to = endTo,
+      include_hospital = "full",
+      include_department = "full",
+      include_patient = "pseudo",
+      include_enrollment = "pseudo",
+      include_event = "pseudo"
+      )))
 
   department <- ds$metadata$departments |>
+    dplyr::filter(code == data$departmentCode) |>
     dplyr::select(department_key, hospital_key)
 
   years <- stay_end_form_years(ds$events, department)
-  # The import returns nothing of a department without such a stay, the
-  # hospital's name included.
+  # The import returns no department without such a stay, so a code that the
+  # platform does not have leaves the same nothing.
   if (length(years) == 0L) {
     asked <- c(if (!is.null(data$startYear)) paste("from", data$startYear),
                if (!is.null(data$endYear)) paste("to", data$endYear))
-    rlang::abort(paste0(
-      "No stay with a completed surveillance end was found for the department '",
-      data$departmentCode, "' in the period asked for (",
-      if (is.null(asked)) "all years" else paste(asked, collapse = " "),
-      "), so there is nothing to certify."))
+    rlang::abort(c(
+      paste0("No stay with a completed surveillance end was found for the ",
+             "department '", data$departmentCode, "' in the period asked for (",
+             if (is.null(asked)) "all years" else paste(asked, collapse = " "),
+             "), so there is nothing to certify."),
+      i = "The code may also be wrong, or name a department that the account cannot see."))
   }
 
   if (is.null(data$nPatients))

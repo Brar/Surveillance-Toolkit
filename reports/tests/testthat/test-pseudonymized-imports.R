@@ -189,28 +189,34 @@ imported <- function(options, instance = new_report_import_mock()) {
     neoipcr::dhis2_connection_options(hostname = "dhis2.example.org"), options))
 }
 
+# An instance whose answers are changed on the way: `change` names collections of
+# the tracker, each with a function of its records and of the request's query.
+changed_instance <- function(whole, change) {
+  list(urls = whole$urls, mock = function(req) {
+    answer <- whole$mock(req)
+    asked <- httr2::url_parse(req$url)
+    collection <- basename(asked$path)
+    if (!collection %in% names(change)) return(answer)
+    body <- httr2::resp_body_json(answer, simplifyVector = FALSE)
+    body[[collection]] <- change[[collection]](body[[collection]], asked$query)
+    mock_json_response(req$url, body)
+  })
+}
+
 # The instance whose patients lack some attributes, each patient those that
 # `lacking` gives for the patient's id.
 instance_without <- function(lacking) {
-  body <- jsonlite::fromJSON(dhis2_fixture_text("tracker-tracked-entities.json"),
-                             simplifyVector = FALSE)
-  taken <- 0L
-  body$trackedEntities <- lapply(body$trackedEntities, function(entity) {
-    of <- vapply(entity$attributes, function(a) a$attribute, character(1))
-    id <- entity$attributes[[match("yQwpowV0o08", of)]]$value
-    out <- of %in% lacking(id)
-    taken <<- taken + sum(out)
-    entity$attributes <- entity$attributes[!out]
-    entity
-  })
-  expect_gt(taken, 0L)
-  body <- as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null"))
-  whole <- new_report_import_mock()
-  list(urls = whole$urls, mock = function(req) {
-    answer <- whole$mock(req)
-    if (grepl("/tracker/trackedEntities", req$url, fixed = TRUE))
-      mock_json_response(req$url, body) else answer
-  })
+  changed_instance(new_report_import_mock(), list(
+    trackedEntities = function(entities, query) {
+      left <- lapply(entities, function(entity) {
+        of <- vapply(entity$attributes, function(a) a$attribute, character(1))
+        id <- entity$attributes[[match("yQwpowV0o08", of)]]$value
+        entity$attributes <- entity$attributes[!of %in% lacking(id)]
+        entity
+      })
+      expect_false(identical(left, entities))
+      left
+    }))
 }
 
 # The instance with a record that the validation removes: `PAT_2` has neither a
@@ -305,32 +311,54 @@ certificate_data <- function(data, instance) {
 # its patients go without it here.
 certificate_instance <- function() instance_without(function(id) "E5OMg8BC8be")
 
-test_that("the certificate reads its own department's records alone", {
-  instance <- certificate_instance()
-  data <- certificate_data(list(departmentCode = "DEPT_01"), instance)
+test_that("the certificate counts the patients of its department and gives their years", {
+  data <- certificate_data(list(departmentCode = "DEPT_01"), certificate_instance())
   expect_identical(data$nPatients, 2L)
   expect_equal(data[c("startYear", "endYear")], list(startYear = 2024, endYear = 2024))
-  expect_type(data$hospitalName, "character")
-  expect_length(data$hospitalName, 1L)
-  patients <- grep("/tracker/trackedEntities", instance$urls(), value = TRUE, fixed = TRUE)
-  expect_length(patients, 1L)
-  expect_match(patients, "OU_DEPT_1", fixed = TRUE)
-  expect_no_match(patients, "OU_DEPT_2|ACCESSIBLE")
+  expect_identical(data$hospitalName, "Hospital 1")
 })
 
-test_that("the certificate names a department's code that the instance does not have", {
-  expect_error(
-    certificate_data(list(departmentCode = "DEPT_99"), certificate_instance()),
-    "Could not find a department with the code 'DEPT_99'.", fixed = TRUE)
+test_that("the certificate of each department counts a patient with stays in both", {
+  # A patient record with stays in two departments, which NeoIPC is to have and
+  # does not have yet: PAT_1 goes on from DEPT_01 to DEPT_02. Asked for one
+  # department, DHIS2 answers with the patients whose record the department owns
+  # in the program, and a record has one owner.
+  owner <- c(TE_1 = "OU_DEPT_1", TE_2 = "OU_DEPT_1", TE_3 = "OU_DEPT_2", TE_4 = "OU_DEPT_3")
+  owned <- function(records, query) {
+    if (!identical(query$ouMode, "SELECTED")) return(records)
+    Filter(function(record) owner[[record$trackedEntity]] == query$orgUnit, records)
+  }
+  second_stay <- function(record, ...) {
+    record[c("enrollment", "orgUnit", ...names())] <- list("ENR_5", "OU_DEPT_2", ...)
+    record
+  }
+  # The records of the first stay, its admission and its surveillance end, give
+  # those of the second: a transfer from another hospital on day of life 32.
+  transferred <- function() changed_instance(certificate_instance(), list(
+    trackedEntities = owned,
+    enrollments = function(records, query) owned(c(records, list(
+      second_stay(records[[1L]], enrolledAt = "2024-02-01T12:00:00.000"))), query),
+    events = function(records, query) c(records, list(
+      second_stay(records[[1L]], event = "EVT_9", occurredAt = "2024-02-01T12:00:00.000",
+                  dataValues = list(list(dataElement = "rvq4L9wWbwW", value = "3"),
+                                    list(dataElement = "AgBqfnnsUzd", value = "32"))),
+      second_stay(records[[2L]], event = "EVT_10", occurredAt = "2024-02-10T12:00:00.000")))))
+  for (code in c("DEPT_01", "DEPT_02")) {
+    data <- certificate_data(list(departmentCode = code), transferred())
+    expect_identical(data$nPatients, 2L, label = code)
+  }
 })
 
 test_that("the certificate says where a department has no completed stay in the period", {
-  # The one stay of DEPT_03 is cancelled.
+  # The one stay of DEPT_03 is cancelled, and no department has the code DEPT_99.
   none <- function(...) certificate_data(list(...), certificate_instance())
-  expect_error(
-    none(departmentCode = "DEPT_03"),
-    paste("No stay with a completed surveillance end was found for the department",
-          "'DEPT_03' in the period asked for (all years)"), fixed = TRUE)
+  for (code in c("DEPT_03", "DEPT_99")) {
+    refusal <- expect_error(
+      none(departmentCode = code),
+      paste0("No stay with a completed surveillance end was found for the department '",
+             code, "' in the period asked for (all years)"), fixed = TRUE)
+    expect_match(conditionMessage(refusal), "The code may also be wrong", fixed = TRUE)
+  }
   expect_error(none(departmentCode = "DEPT_01", startYear = 2025),
                "'DEPT_01' in the period asked for (from 2025)", fixed = TRUE)
   # A number of 0 patients is nothing to certify either.
