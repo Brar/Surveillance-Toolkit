@@ -22,7 +22,30 @@
     an alias or a function parameter — is reported UNVERIFIED, not failed, because the opaque read can name it at
     run time. What the scan cannot see: a top-level key that code reads only by a computed name (sR[[name]], the
     name held in a variable) is called DEAD, since no literal path names it; whoever meets that looks the key up
-    and gives it a dead: entry in po/string-layer-allowlist.txt to spare it.
+    and gives it a dead: entry in po/string-layer-allowlist.txt to spare it. Indexing a mapping by position
+    (sR$content[[5]], or sR$content[5] as the Partner Certificate reads a row of sR$content) is opaque the same
+    way — it records the mapping's own name but not the child it selects — so unreferenced siblings under it are
+    reported UNVERIFIED, not dead, like the computed-name index above.
+
+    It also reports missing keys: a key path that report code reads and no layer defines prints as empty text,
+    so it fails the check. A reference in shared code (reports/common/, reports/filters/) fails only where no
+    report defines the key; where only some reports define it, which report renders the path cannot be decided
+    statically, so it is reported as "cannot tell", not a failure. Two reads resolve with no layer defining
+    them: the code's own assignment (sR$decimal_mark <- …) and a glossary term's derived sentence-case label
+    ("<term>_sc", built at run time from the term — see the mirror in the missing-key section). What the scan
+    cannot see is a key read through an alias (strings$key). Only string values are checked for being dead: a
+    number or a list is defined for whoever reads it, but one that no code reads is not reported dead.
+
+    The missing check decides against a static approximation of the cascade: a report's defined set is the union
+    of the shared and report paths, not the ordered merge, so a layer that replaces a mapping with a scalar (or
+    the reverse) across layers is not caught, and a key present with a null value counts as defined because it
+    stands where the read points even if it renders empty. A run-time assignment is spared only where it reads
+    sR$K <- directly; a write to a computed index (sR$K[[i]] <-) is not recognised as an assignment, a key named
+    only after a '#' on a code line is recorded as a read, and a name one report assigns and another report reads
+    is spared because the assignment set is global rather than per report.
+
+    It prints a machine-readable summary line for each category — #dead-keys:, #unverified-keys:, #missing-keys:,
+    #cannot-tell-keys: — which the gates parse; the human-readable report block stands separately.
 
 .PARAMETER Fix
     Enable interactive fix mode.
@@ -164,6 +187,57 @@ function Get-YamlEntries {
 }
 
 # -------------------------------------------------
+# Every key path in a node, whatever its value type — a number, a list, a
+# mapping, or a string. A read that names such a path resolves, so the missing
+# check uses this; the dead-key check keeps Get-FlattenedStrings, the string
+# leaves only, so widening what counts as defined never moves a dead key.
+# -------------------------------------------------
+function Get-AllKeyPaths {
+    param(
+        $Node,
+        [string]$Prefix = ''
+    )
+
+    $paths = @()
+
+    if ($Node -is [System.Collections.IDictionary]) {
+        foreach ($k in $Node.Keys) {
+            $path = if ($Prefix) { "$Prefix.$k" } else { "$k" }
+            $paths += $path
+            $paths += Get-AllKeyPaths -Node $Node[$k] -Prefix $path
+        }
+    }
+
+    return $paths
+}
+
+# -------------------------------------------------
+# Parse a YAML file and return every key path with its layer and report
+# -------------------------------------------------
+function Get-YamlKeyPaths {
+    param(
+        [string]$FilePath,
+        [string]$Layer,
+        [string]$ReportName
+    )
+
+    if (-not (Test-Path $FilePath)) { return @() }
+
+    $yaml = Get-Content $FilePath -Raw | ConvertFrom-Yaml
+    if (-not $yaml) { return @() }
+
+    $entries = @()
+    foreach ($path in (Get-AllKeyPaths -Node $yaml)) {
+        $entries += [PSCustomObject]@{
+            KeyPath    = $path
+            Layer      = $Layer
+            ReportName = $ReportName
+        }
+    }
+    return $entries
+}
+
+# -------------------------------------------------
 # Find the line number of a key path in a YAML file
 # -------------------------------------------------
 function Find-YamlKeyLine {
@@ -280,6 +354,7 @@ function Get-AllRCodeReferences {
     )
 
     $refMap = @{}
+    $assignedKeyPaths = @{}
     $files = Get-ChildItem -Path $SearchDir -Recurse -Include '*.qmd', '*.R', '*.Rmd' -File
 
     # Regex to match sR followed by one or more literal accessor segments. When a [[ index ]] follows that literal
@@ -297,6 +372,10 @@ function Get-AllRCodeReferences {
 
         for ($i = 0; $i -lt $lines.Count; $i++) {
             $line = $lines[$i]
+            # A key that a comment names counts as alive for the dead-key check, so a comment line stays in the
+            # reference map. The code reads no key there, so the reference is flagged, and the missing-key check
+            # ignores a flagged one.
+            $isCommentLine = $line.TrimStart().StartsWith('#')
             $chainMatches = [regex]::Matches($line, $chainPattern)
 
             foreach ($m in $chainMatches) {
@@ -315,10 +394,17 @@ function Get-AllRCodeReferences {
 
                 if ($segments.Count -gt 0) {
                     $keyPath = $segments -join '.'
+
+                    # The left-hand side of an assignment populates the key at run time, so that key is not
+                    # required in a YAML layer; record it so the missing-key check leaves it alone.
+                    $afterChain = $line.Substring($m.Index + $m.Length)
+                    if (-not $isCommentLine -and $afterChain -match '^\s*(?:<<-|<-|=(?!=))') { $assignedKeyPaths[$keyPath] = $true }
+
                     $ref = [PSCustomObject]@{
-                        File    = $relPath
-                        Line    = $i + 1
-                        Content = $line.Trim()
+                        File      = $relPath
+                        Line      = $i + 1
+                        Content   = $line.Trim()
+                        IsComment = $isCommentLine
                     }
 
                     if (-not $refMap.ContainsKey($keyPath)) {
@@ -330,7 +416,7 @@ function Get-AllRCodeReferences {
         }
     }
 
-    return $refMap
+    return [pscustomobject]@{ RefMap = $refMap; AssignedKeyPaths = $assignedKeyPaths }
 }
 
 # -------------------------------------------------
@@ -846,11 +932,25 @@ foreach ($dir in $reportDirs) {
     $allEntries += Get-YamlEntries -FilePath $srPath -Layer 'report' -ReportName $dir.Name
 }
 
+# The missing-key check judges a read against every key path, whatever its value: a number and a list are
+# defined for whoever reads them whole, though only string leaves can go dead. This set is used only for
+# "is this read missing"; the dead-key check above keeps the string leaves it already has.
+$allNodePaths = @()
+$allNodePaths += Get-YamlKeyPaths -FilePath $glossaryPath -Layer 'glossary' -ReportName ''
+$allNodePaths += Get-YamlKeyPaths -FilePath $commonPath -Layer 'common' -ReportName ''
+$allNodePaths += Get-YamlKeyPaths -FilePath $basicsPath -Layer 'common-basics' -ReportName ''
+foreach ($dir in $reportDirs) {
+    $srPath = Join-Path $dir.FullName 'content' '_sR.yaml'
+    $allNodePaths += Get-YamlKeyPaths -FilePath $srPath -Layer 'report' -ReportName $dir.Name
+}
+
 # -------------------------------------------------
 # Upfront R code reference scan
 # -------------------------------------------------
 Write-Host "Scanning R/QMD/Rmd files for sR references..." -ForegroundColor DarkGray
-$refMap = Get-AllRCodeReferences -SearchDir $reportsDir
+$scan = Get-AllRCodeReferences -SearchDir $reportsDir
+$refMap = $scan.RefMap
+$assignedKeyPaths = $scan.AssignedKeyPaths
 Write-Host "  Found $($refMap.Count) unique key path(s) referenced in code." -ForegroundColor DarkGray
 Write-Host ""
 
@@ -933,10 +1033,34 @@ Write-Host ("#unverified-keys: " + ($unverifiedPaths -join ','))
 # Missing key detection
 # -------------------------------------------------
 $missingKeys = @()
+$cannotTellKeys = @()
+
+# reports/common/helpers.R, in get_string_resources(), derives a sentence-case label for every glossary term,
+# so a read of "<term>_sc" resolves for each top-level glossary term held as one string, though no layer
+# defines that key. This mirrors that loop's rule; change the rule and this mirror changes with it:
+#   for (term in glossary_terms) {              # glossary_terms = names(sR) taken from glossary.yaml alone
+#     if (grepl("_(sc|tc)$", term)) next
+#     variant <- paste0(term, "_sc")
+#     if (!is.null(sR[[variant]])) next         # a term with an explicit "_sc" key is left alone
+#     if (is.character(sR[[term]]) && length(sR[[term]]) == 1)
+#       sR[[variant]] <- sentence_case(sR[[term]], localeObj$language)
+#   }
+#   The mirror tests glossary.yaml's own value, a top-level term held as one string, while the loop tests
+#   sR[[term]] after the whole cascade. Two inputs diverge: a lower layer replacing a term with a non-scalar (the
+#   loop stops deriving its "_sc", the mirror still counts it), and a term written as a one-element sequence (the
+#   loop derives it, the mirror's string test does not). Neither stands in the glossary today.
+$derivedScKeys = @{}
+$glossaryNode = Get-Content $glossaryPath -Raw | ConvertFrom-Yaml
+if ($glossaryNode -is [System.Collections.IDictionary]) {
+    foreach ($term in $glossaryNode.Keys) {
+        if ($term -match '_(sc|tc)$') { continue }
+        if ($glossaryNode[$term] -is [string]) { $derivedScKeys["$($term)_sc"] = $true }
+    }
+}
 
 # Build per-report key sets (union of the shared layers + report-specific)
 $sharedKeyPaths = @{}
-foreach ($entry in $allEntries) {
+foreach ($entry in $allNodePaths) {
     if ($entry.Layer -ne 'report') {
         $sharedKeyPaths[$entry.KeyPath] = $true
     }
@@ -950,22 +1074,9 @@ foreach ($dir in $reportDirs) {
         $reportKeyPaths[$dir.Name][$k] = $true
     }
     # Add report-specific keys
-    foreach ($entry in $allEntries) {
+    foreach ($entry in $allNodePaths) {
         if ($entry.Layer -eq 'report' -and $entry.ReportName -eq $dir.Name) {
             $reportKeyPaths[$dir.Name][$entry.KeyPath] = $true
-        }
-    }
-}
-
-# Also build per-report parent prefix sets (for dynamic access)
-$reportParentPrefixes = @{}
-foreach ($rn in $reportKeyPaths.Keys) {
-    $reportParentPrefixes[$rn] = @{}
-    foreach ($kp in $reportKeyPaths[$rn].Keys) {
-        $segments = $kp -split '\.'
-        for ($p = 1; $p -lt $segments.Count; $p++) {
-            $prefix = ($segments[0..($p - 1)]) -join '.'
-            $reportParentPrefixes[$rn][$prefix] = $true
         }
     }
 }
@@ -975,61 +1086,78 @@ foreach ($keyPath in $refMap.Keys) {
     # Skip array-indexed paths
     if ($keyPath -match '\[') { continue }
 
+    # A key the code assigns is populated at run time, not taken from a YAML layer.
+    if ($assignedKeyPaths.ContainsKey($keyPath)) { continue }
+
+    # A derived sentence-case glossary label "<term>_sc" is likewise populated at run time (see the note above).
+    if ($keyPath -notmatch '\.' -and $derivedScKeys.ContainsKey($keyPath)) { continue }
+
     foreach ($ref in $refMap[$keyPath]) {
-        # Determine report ownership from file path
+        # A comment reference names no key the code reads, so it cannot make another key path "missing".
+        if ($ref.IsComment) { continue }
+
+        # Determine report ownership from the reference path. Get-AllRCodeReferences returns paths relative to
+        # reports/, so the first segment is the report directory, a shared-code directory (common, filters), or a
+        # non-report tree such as tests/ or logos/ — the last has no report to own it and is left unchecked.
         $fileParts = $ref.File -split '/'
-        $ownerReports = @()
-        if ($fileParts.Count -ge 2 -and $fileParts[0] -eq 'reports') {
-            $candidateReport = $fileParts[1]
-            if ($reportKeyPaths.ContainsKey($candidateReport)) {
-                $ownerReports = @($candidateReport)
-            } elseif ($candidateReport -eq 'common' -or $candidateReport -eq 'filters') {
-                # Shared code — check all reports
-                $ownerReports = @($reportKeyPaths.Keys)
+        $firstPart = $fileParts[0]
+        $isShared = ($firstPart -eq 'common' -or $firstPart -eq 'filters')
+
+        # A literal read names its key path exactly, so it is defined for a report only where that report's
+        # layers hold that path as a node — a string, a number, a list, or a mapping read whole are all nodes.
+        # An ancestor mapping does not spare a literal child read: sR$map$missing names a child no layer holds.
+        # A read through an alias (strings$key) is not in the reference map at all, so it never reaches here.
+        $definedForReport = {
+            param($r)
+            $reportKeyPaths[$r].ContainsKey($keyPath)
+        }
+
+        if ($isShared) {
+            # Shared code (common/, filters/) renders inside whichever report calls it, so it is not bound to one
+            # report's key set. Report a shared reference missing only where no report defines the key at all;
+            # where only some reports define it, the check cannot tell which report will take the path, so it is
+            # information rather than a failure.
+            $definingReports = @($reportKeyPaths.Keys | Where-Object { & $definedForReport $_ })
+            if ($definingReports.Count -eq $reportKeyPaths.Keys.Count) { continue }
+            if ($definingReports.Count -gt 0) {
+                $cannotTellKeys += [PSCustomObject]@{ KeyPath = $keyPath }
+                continue
+            }
+            $missingKeys += [PSCustomObject]@{
+                KeyPath             = $keyPath
+                Report              = $firstPart
+                Reference           = $ref
+                FoundInOtherReports = @()
+            }
+            continue
+        }
+
+        if (-not $reportKeyPaths.ContainsKey($firstPart)) { continue }
+
+        $report = $firstPart
+        if (& $definedForReport $report) { continue }
+
+        # Report-specific code may read a key another report defines but this one (and no shared layer) does not;
+        # that path renders empty for this report, so it is a genuine miss. Name where else it stands.
+        $foundInOtherReports = @()
+        foreach ($otherReport in $reportKeyPaths.Keys) {
+            if ($otherReport -eq $report) { continue }
+            $otherReportEntries = @($allEntries | Where-Object {
+                $_.Layer -eq 'report' -and $_.ReportName -eq $otherReport -and $_.KeyPath -eq $keyPath
+            })
+            if ($otherReportEntries.Count -gt 0) {
+                $foundInOtherReports += [PSCustomObject]@{
+                    ReportName = $otherReport
+                    Entry      = $otherReportEntries[0]
+                }
             }
         }
 
-        foreach ($report in $ownerReports) {
-            # Check if key exists in this report's accessible layers
-            if ($reportKeyPaths[$report].ContainsKey($keyPath)) { continue }
-
-            # Check parent prefixes (dynamic access)
-            $segments = $keyPath -split '\.'
-            $parentFound = $false
-            if ($segments.Count -gt 1) {
-                for ($p = $segments.Count - 1; $p -ge 1; $p--) {
-                    $parentPath = ($segments[0..($p - 1)]) -join '.'
-                    if ($reportKeyPaths[$report].ContainsKey($parentPath) -or
-                        $reportParentPrefixes[$report].ContainsKey($parentPath)) {
-                        $parentFound = $true
-                        break
-                    }
-                }
-            }
-            if ($parentFound) { continue }
-
-            # Check if it exists in another report's _sR.yaml
-            $foundInOtherReports = @()
-            foreach ($otherReport in $reportKeyPaths.Keys) {
-                if ($otherReport -eq $report) { continue }
-                # Check only report-specific entries (not shared)
-                $otherReportEntries = @($allEntries | Where-Object {
-                    $_.Layer -eq 'report' -and $_.ReportName -eq $otherReport -and $_.KeyPath -eq $keyPath
-                })
-                if ($otherReportEntries.Count -gt 0) {
-                    $foundInOtherReports += [PSCustomObject]@{
-                        ReportName = $otherReport
-                        Entry      = $otherReportEntries[0]
-                    }
-                }
-            }
-
-            $missingKeys += [PSCustomObject]@{
-                KeyPath            = $keyPath
-                Report             = $report
-                Reference          = $ref
-                FoundInOtherReports = $foundInOtherReports
-            }
+        $missingKeys += [PSCustomObject]@{
+            KeyPath             = $keyPath
+            Report              = $report
+            Reference           = $ref
+            FoundInOtherReports = $foundInOtherReports
         }
     }
 }
@@ -1044,6 +1172,15 @@ $missingKeys = @($missingKeys | Group-Object -Property { "$($_.Report):$($_.KeyP
         FoundInOtherReports = $group[0].FoundInOtherReports
     }
 })
+
+# Machine-readable summary of missing keys, report-qualified, for the gate's own tests to read.
+$missingKeyPaths = @($missingKeys | ForEach-Object { "$($_.Report):$($_.KeyPath)" } | Sort-Object -Unique)
+Write-Host ("#missing-keys: " + ($missingKeyPaths -join ','))
+
+# Shared code that reads a key only some reports define is information, not a failure: which report renders the
+# path decides whether it renders empty, and that cannot be decided statically.
+$cannotTellPaths = @($cannotTellKeys | ForEach-Object { $_.KeyPath } | Sort-Object -Unique)
+Write-Host ("#cannot-tell-keys: " + ($cannotTellPaths -join ','))
 
 # -------------------------------------------------
 # Group by string value and classify duplicates
