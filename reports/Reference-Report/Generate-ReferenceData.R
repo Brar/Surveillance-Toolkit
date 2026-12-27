@@ -166,9 +166,12 @@ findSevenZip <- function() {
 
 # The import as the archive takes it, without what someone typed. Anything can
 # stand in a description, a name included, and in a code or a gestational age
-# that has not the form of one. No figure reads any of it: such a code belongs to
-# no group of procedures whatever it says, so a fixed text stands for it, and the
-# calculations take such an age for none.
+# that has not the form of one. No figure reads any of it: such a code of a
+# procedure belongs to no group whatever it says, and a code of a substance that
+# the option set lacks counts nowhere, so a fixed text stands for either, and the
+# calculations take such an age for none. A procedure's code that has the form
+# can still end in any text behind a `#`, and in capitals behind an `&`. The
+# groups and the risk strata follow from its stems, which are all that stays.
 withoutFreeText <- function(data) {
   has <- function(slot, columns) intersect(columns, names(data[[slot]]))
   for (column in has("surgeryData", c("procedure_description", "infection_signs"))) {
@@ -178,7 +181,13 @@ withoutFreeText <- function(data) {
                                       "side_procedure_code_2"))) {
     code <- data$surgeryData[[column]]
     code[!is.na(code) & !neoipcr::is_valid_ichi_code(code)] <- "no ICHI code"
-    data$surgeryData[[column]] <- code
+    data$surgeryData[[column]] <- gsub("[&#][^/]*", "", code)
+  }
+  for (column in has("substanceDays", "substance_code")) {
+    code <- data$substanceDays[[column]]
+    known <- as.character(data$metadata$antimicrobialSubstances$code)
+    code[!is.na(code) & !code %in% known] <- "no substance code"
+    data$substanceDays[[column]] <- code
   }
   for (slot in c("patients", "editionClassValues")) {
     for (column in has(slot, "gest_age")) {

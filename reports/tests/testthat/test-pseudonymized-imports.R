@@ -297,20 +297,33 @@ test_that("the archive names no patient and no department", {
 
 test_that("the archive holds nothing that someone typed, and gives the same figures", {
   # The corpus of the validation's findings, with typed texts: the surgery form
-  # of PAT_VR009, whose code is none, which is rule 22, and the gestational age of
-  # PAT_VR001, which is rule 58 and removes the patient.
+  # of PAT_VR009, whose second side code is none, which is rule 24, and the
+  # gestational age of PAT_VR001, which is rule 58 and removes the patient. The
+  # form's two other codes have the form of one, whatever stands behind it. The
+  # patient's stay names a substance that the option set lacks, which no form of
+  # DHIS2 takes, but its API does.
   typed <- c(description = "typed as a description", signs = "typed as signs",
-             code = "typed as a code", age = "typed as an age")
+             code = "typed as a code", age = "typed as an age",
+             suffix = "typed as a suffix", line = "typed after a line break",
+             extension = "XTYPED.EXTENSION", substance = "typed as a substance")
+  codes <- c(paste0("KCF.JK.AA#", typed[["suffix"]], "\n", typed[["line"]]),
+             paste0("KBA.JJ.AA&", typed[["extension"]], "/KBF.LI.AA#", typed[["suffix"]]),
+             typed[["code"]])
+  expect_identical(neoipcr::is_valid_ichi_code(codes), c(TRUE, TRUE, FALSE))
+  forms <- list(
+    # The surgery form: description, signs of infection, and the three codes.
+    EVV_018 = c(ki0ykiLotTO = typed[["description"]], pojfTuJ4RlC = typed[["signs"]],
+                VaJLazkIZ5E = codes[[1L]], zPmHnqnPgpf = codes[[2L]],
+                aFchS2IgTuh = codes[[3L]]),
+    # The surveillance end: antibiotic days, and two substances with theirs.
+    EVV_017 = c(huoQuMzJwgw = "5", qVSSgJGFF4D = typed[["substance"]], b8MqWU4ekHD = "3",
+                XifsJyPuYfi = "J01CA04", FKxg1geQ63L = "4"))
   instance <- function() changed_instance(new_validation_import_mock(), list(
     events = function(events, query) lapply(events, function(event) {
-      if (identical(event$event, "EVV_018")) {
-        event$dataValues <- c(
-          Filter(function(v) !v$dataElement %in% c("ki0ykiLotTO", "VaJLazkIZ5E"),
-                 event$dataValues),
-          list(list(dataElement = "ki0ykiLotTO", value = typed[["description"]]),
-               list(dataElement = "pojfTuJ4RlC", value = typed[["signs"]]),
-               list(dataElement = "VaJLazkIZ5E", value = typed[["code"]])))
-      }
+      form <- forms[[event$event]]
+      event$dataValues <- c(
+        Filter(function(v) !v$dataElement %in% names(form), event$dataValues),
+        lapply(names(form), function(id) list(dataElement = id, value = form[[id]])))
       event
     }),
     trackedEntities = function(entities, query) lapply(entities, function(entity) {
@@ -324,7 +337,7 @@ test_that("the archive holds nothing that someone typed, and gives the same figu
     })))
   # With the exception, the form stays in its table; without it, the finding
   # quotes the form of the patient whom the validation removed.
-  file <- exception_file("DEPT_04", "PAT_VR009,2024-02-15,pro,2024-02-17", rule = 22L)
+  file <- exception_file("DEPT_04", "PAT_VR009,2024-02-15,pro,2024-02-17", rule = 24L)
   on.exit(unlink(file))
   kept <- imported(reference_options(file), instance())
   removed <- imported(reference_options(), instance())
@@ -332,12 +345,19 @@ test_that("the archive holds nothing that someone typed, and gives the same figu
   expect_identical(nrow(removed$surgeryData), 0L)
   expect_identical(held_in(kept, typed), typed)
   expect_identical(held_in(removed, typed), typed[c("description", "code", "age")])
+  # The stems of a procedure's code stay, and so does a substance of the option set.
+  expect_identical(
+    unlist(archived(kept)$surgeryData[c("main_procedure_code", "side_procedure_code_1",
+                                        "side_procedure_code_2")], use.names = FALSE),
+    c("KCF.JK.AA", "KBA.JJ.AA/KBF.LI.AA", "no ICHI code"))
+  expect_setequal(archived(kept)$substanceDays$substance_code,
+                  c("no substance code", "J01CA04"))
   for (raw in list(kept, removed)) {
     expect_identical(unname(held_in(archived(raw), typed)), character(0))
     # Every column of the records that can hold text, a list of texts among them,
-    # filled here or not. The first eight are emptied of what was typed; the
-    # last two hold codes, those of an option set and neoipcr's own. Another
-    # column has to be judged before it goes into the archive.
+    # filled here or not. The first nine are emptied of what was typed; the last
+    # holds codes of neoipcr's own. Another column has to be judged before it goes
+    # into the archive.
     tables <- Filter(is.data.frame, unclass(raw))
     texts <- unlist(lapply(names(tables), function(name) {
       can <- vapply(tables[[name]], function(column)
