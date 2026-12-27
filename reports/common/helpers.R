@@ -1790,6 +1790,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
     )
   }
 
+  # The patient records without a recorded birth weight: optional as well,
+  # since a dataset over a birth-weight class or gestational-age range has no
+  # such count.
+  # NEOIPC-PERMANENT(dataset-format): see the patients with a severe infection
+  # above; a stored dataset without the count gives no figure, never a 0.
+  if (!is.null(counts$n_patients_without_birth_weight)) {
+    result$numberOfPatientsWithoutBirthWeight <- format_integer(
+      counts$n_patients_without_birth_weight
+    )
+  }
+
   # Infectious agent fields (optional — present in Reference-Report and
   # Partner-Report): like the patients' slot above, a stored dataset before
   # the infectious-agent columns leaves no field for the openings, and the

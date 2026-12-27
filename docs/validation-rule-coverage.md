@@ -11,8 +11,8 @@ does, what would.
 
 The inventory is hand-maintained. It describes the protocol at `doc/protocol/VERSION` 1.3.0-preview2
 together with the changes under [Unreleased] in its changelog, the 61 rules and the six
-reconciliations of neoipcr v0.0.0.9008 (rule ids 1 to 62, with id 16 withdrawn), rule 74 of its
-development version, whose rules 63 to 73 are not entered yet, and the program rules, compulsory
+reconciliations of neoipcr v0.0.0.9008 (rule ids 1 to 62, with id 16 withdrawn), rules 74 and 75 of
+its development version, whose rules 63 to 73 are not entered yet, and the program rules, compulsory
 flags, and option sets of `metadata/common/`. A change to any of the three has to be
 reflected here: a new protocol constraint gets a row, a new rule is entered in the rows it covers, a
 new reconciliation in the gap entry it closes, and a program rule that starts or stops enforcing
@@ -107,9 +107,9 @@ which cannot fire at all.
 
 | Class | Rows |
 |---|---|
-| Covered | 39 |
-| Partial | 64 |
-| Capture time | 44 |
+| Covered | 44 |
+| Partial | 65 |
+| Capture time | 38 |
 | Interface only | 9 |
 | Not covered | 7 |
 | Not checkable | 118 |
@@ -139,7 +139,7 @@ and 2: home 1 as the validation rules, home 2 as the reconciliations of `import_
    analyses can use as it stands although it may hide a mistake the record cannot prove, leaves it
    in the analyses and is counted as a warning or exempted; so does one that flags a missing value
    only some of the analyses need. `neoipcr::validation_rule_severities()` names the warnings, rules
-   43, 44, 54, and 74 among them.
+   43, 44, 54, 74, and 75 among them.
 2. **Reconciliation by the NeoIPC coordinating centre.** The inconsistency is invisible, or not of
    the team's making, or one the client itself removes without asking once it processes the
    reopened form, and the intended state can be inferred reliably. It belongs to a class of its own
@@ -304,7 +304,7 @@ reconciliations by the coordinating centre repair the rest:
 A type-1 or type-2 admission on an enrolment dated after another enrolment of the patient that the
 import read, whether or not a reporting period keeps that enrolment, is left as stored: its type is
 what is wrong, which rule 47 reports where the dataset holds both enrolments (G4). An admission
-without a type is left alone. The client's assign rule sets day 1 in that case too, once the reopened
+without a type is left alone, and rule 75 warns of the missing type (G11). The client's assign rule sets day 1 in that case too, once the reopened
 form is processed, but its condition reads a missing type as type 1 or 2, and nothing on such a
 record says which admission it was.
 
@@ -476,20 +476,34 @@ Post hoc the day counts of the surveillance-end form are checked: rule 18 flags 
 on a completed form that stores no value at all too, and rule 74, a warning, each of the other eight
 counts that a completed form leaves blank (CVC, PVC, INV, NIV, antibiotic, human milk, probiotic, and
 kangaroo care days). A blank is no 0: nobody can tell whether there were no such days or they were
-not recorded, so the usage rate of that count cannot count the stay. The surgery form's main
-procedure code and description, the SSI type, the secondary-BSI item, the pneumonia imaging and
-respiratory-support booleans, an infectious agent's source once an infectious agent is set, and every
-other compulsory value can be absent from a completed form unseen. Rule 22 filters missing codes out
-before its grammar check; rule 19 deliberately tolerates a missing SSI type, and rule 61 judges a
-form without one against no definition; rule 26 flags a missing admission form only on a completed
+not recorded, so the usage rate of that count cannot count the stay. Rule 75, a warning too, flags
+each of the 15 other compulsory answers that the analyses read, as a figure or in what the import's
+validation pass removes: the admission type; the main procedure code, the wound class, the implant,
+the primary closure, and the revision of a surgical procedure; the device association of a sepsis and
+of a pneumonia; the secondary-BSI item of a NEC, a pneumonia, and an SSI; the pneumonia's test
+result; the SSI's type and whether it was present at surgery; and the reason for the end of
+surveillance. Without one, the analyses leave the infection or the procedure out of a figure or take
+the blank for a No. An admission form that stores no value at all takes its stay out of the analyses.
+
+The other 10 compulsory answers can be absent from a completed form unseen: the day of life on the 4
+infection forms, which the onset rules derive from the dates; the procedure's description, ASA score,
+duration, and endoscopic flag; and the pneumonia's imaging finding and respiratory support. So can
+what a program rule makes mandatory, such as an infectious agent's source once an infectious agent is
+set. The three rules nearest to these answers leave a blank to rule 75: rule 22 filters missing codes
+out before its grammar check, rule 19 deliberately tolerates a missing SSI type, and rule 61 judges a
+form without one against no definition. Rule 26 flags a missing admission form only on a completed
 enrolment, although the form is auto-generated at enrolment.
 
 Proposal: one event-level completeness rule flagging a completed form that lacks a value its stage
 marks compulsory, with the form and field as context. The rule needs the compulsory flags in the
 dataset, which the import does not carry today, or a list fixed in the package that the metadata
 tests keep aligned. Who acts: the partner; the form refuses to save without the value once it is
-opened. Decided: rule 74 for the day counts, one finding per blank count; the other values are
-documented only, until the import carries the compulsory flags of the data elements.
+opened. Decided: rule 74 for the day counts and rule 75 for the other compulsory answers that the
+analyses read, one finding per blank, with the list fixed in neoipcr; the answers that no analysis
+reads are documented only. A test of the Validation Report's strings
+(`scripts/modules/NeoIPC-Tools/Tests/ReportStringResources.Tests.ps1`) holds the list to
+`programStageDataElements.csv`, so an answer that becomes compulsory there fails it until somebody has
+sorted it into one of the two.
 
 ### G12 — Secondary bloodstream infection consistency
 
@@ -1022,7 +1036,7 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `sec-collect-master-data-collection-sheet` | Each admission or readmission of an eligible patient to the neonatology department results in an enrolment. | Partial | 1 | program `NEOIPC_CORE` onlyEnrollOnce=false | G24 |
-| `sec-collect-master-data-collection-sheet` | An enrolled patient has admission information entered and follow-up data collected on patient progress charts. | Partial | 5, 26 | `NEOIPC_STG_ADM` autoGenerateEvent, openAfterEnrollment; `NEOIPC_ADMISSION_TYPE` compulsory; `NEOIPC_ADM_TYPE_2_PLUS` | G11 |
+| `sec-collect-master-data-collection-sheet` | An enrolled patient has admission information entered and follow-up data collected on patient progress charts. | Partial | 5, 26, 75 | `NEOIPC_STG_ADM` autoGenerateEvent, openAfterEnrollment; `NEOIPC_ADMISSION_TYPE` compulsory; `NEOIPC_ADM_TYPE_2_PLUS` | G11 |
 | `sec-collect-master-data-collection-sheet` | Follow-up is ended when the patient is discharged, transferred to another hospital or dies. | Partial | 43, 44, 48 | — | G24 |
 | `sec-collect-master-data-collection-sheet` | The surveillance-end data on the master data sheet or in the online system equals the totals of the patient progress chart (the chart is not submitted; rules 18 and 21 check the entered totals against the dates and each other, not against the chart). | Not checkable | — | `NEOIPC_SURV_END_*_DAYS_VR`, `NEOIPC_SURV_END_AB_SUBST_DAYS_VR` |  |
 | `sec-collect-master-data-collection-sheet` | When data is submitted to NeoIPC, all information collected on the master data collection sheet is entered into the online data entry system. | Not checkable | — | — |  |
@@ -1194,7 +1208,7 @@ publications. None constrains a record; none is checkable.
 | `sec-def-surgical-site-infection` | SSI follow-up for a surgical procedure ends early on death, transfer or discharge of the patient. | Not covered | — | — | G6 |
 | `sec-def-surgical-site-infection` | A revision procedure in the same area ends the SSI follow-up of the earlier procedure and starts a new follow-up period for the revision procedure. | Not covered | — | `NEOIPC_SURGERY_REVISION_PROCEDURE` compulsory | G13 |
 | `sec-def-surgical-site-infection` | A minor intervention such as a simple puncture of a hematoma/seroma is not a revision procedure and neither terminates SSI surveillance nor starts a new follow-up period. | Not checkable | — | — |  |
-| `sec-def-surgical-site-infection` | A surgical procedure record carries the main procedure and its associated ICHI code. | Capture time | — | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory, `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
+| `sec-def-surgical-site-infection` | A surgical procedure record carries the main procedure and its associated ICHI code. | Partial | 75 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory, `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
 | `sec-def-surgical-site-infection` | A surgical procedure record carries at most two further ICHI codes beyond the main procedure, and only for complex interventions that one main procedure cannot adequately describe (the cap is structural; the complexity condition is a judgement and not checkable). | Capture time | — | two side-code data elements exist |  |
 | `sec-def-surgical-site-infection`, `dd-ssi-type` | The reported SSI type (superficial incisional, deep incisional or organ/space) is the deepest tissue level at which SSI criteria are met during the surveillance period, so no finding of a deeper level is recorded beside a shallower type. | Interface only | — | `NEOIPC_SSI_INFECTION_TYPE_SUPERFICIAL`, `NEOIPC_SSI_INFECTION_TYPE_DEEP`, `NEOIPC_SSI_INFECTION_TYPE_ORGAN_SPACE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G15 |
 | `sec-def-surgical-site-infection` | *(derived)* When an SSI deepens during the surveillance period, its recorded infection day is the day the deepest-level criteria are met. | Not checkable | — | — |  |
@@ -1252,7 +1266,7 @@ publications. None constrains a record; none is checkable.
 |---|---|---|---|---|---|
 | `dd-admission-date` | The admission form records the admission date as the day the patient is admitted to the hospital. | Partial | 3, 26 | DHIS2: the event date is required; `NEOIPC_ADM_DATE_MUST_MATCH_ENR_ADM_DATE` | G11 |
 | `dd-admission-date` | For an infant born in the hospital, the admission date equals the date of birth (no date of birth is collected; the checkable proxy is the admission day of life below). | Not checkable | — | `NEOIPC_ADM_TYPE_1` |  |
-| `dd-admission-type` | Admission type is one of: admitted from the delivery room (delivered in the hospital), transferred or readmitted on the day of birth, transferred or readmitted the day after birth or later. | Capture time | — | `NEOIPC_ADMISSION_TYPE` compulsory, option set `NEOIPC_ADMISSION_TYPES` | G3 |
+| `dd-admission-type` | Admission type is one of: admitted from the delivery room (delivered in the hospital), transferred or readmitted on the day of birth, transferred or readmitted the day after birth or later. | Covered | 75 | `NEOIPC_ADMISSION_TYPE` compulsory, option set `NEOIPC_ADMISSION_TYPES` | G3, G11 |
 | `dd-admission-on-day-of-life` | For an infant not delivered in the hospital, the day of life on the day of admission is recorded; for an inborn infant it is not (the configuration records 1). | Partial | 46 | `NEOIPC_ADM_TYPE_2_PLUS`, `NEOIPC_ADM_TYPE_1` | G3 |
 | `dd-admission-on-day-of-life` | Day of life counts from 1 on the day of birth, and each following calendar day starting at 00:00 is the next day of life, so admission on day of life is an integer of at least 1. | Partial | 46 | `NEOIPC_ADMISSION_DOL` INTEGER_POSITIVE, `NEOIPC_ADM_DOL_1`, `NEOIPC_ADM_DOL_VAL_150_PLUS` (warning only) | G3 |
 
@@ -1261,7 +1275,7 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `dd-surveillance-end-date` | The surveillance end form records the surveillance end date as the day data collection and follow-up for the patient stopped. | Partial | 4, 12, 13, 14, 15, 18, 25, 43, 44 | DHIS2: the event date is required | G24 |
-| `dd-surveillance-end-reason` | Surveillance end reason is one of "Discharge or transfer" and "Death". | Capture time | — | `NEOIPC_SURVEILLANCE_END_REASON` compulsory, option set `NEOIPC_SURVEILLANCE_END_REASON` |  |
+| `dd-surveillance-end-reason` | Surveillance end reason is one of "Discharge or transfer" and "Death". | Covered | 75 | `NEOIPC_SURVEILLANCE_END_REASON` compulsory, option set `NEOIPC_SURVEILLANCE_END_REASON` | G11 |
 | `dd-patient-days` | Patient days count every day of the stay in the department including both the day of admission and the day of discharge/transfer/death, with no minimum duration of stay. | Covered | 18 | `NEOIPC_SURV_END_PATIENT_DAYS_SET`, `NEOIPC_SURVEILLANCE_END_PATIENT_DAYS` compulsory |  |
 | `dd-patient-days` | *(derived)* Patient days is at least 1, at most the number of calendar days from admission date to surveillance end date inclusive, and no other cumulative day count exceeds it. | Covered | 4, 18, 51 | the nine `NEOIPC_SURV_END_*_DAYS_VR` rules | G9 |
 | `dd-cvc-days`, `dd-pvc-days`, `dd-inv-days`, `dd-niv-days` | CVC and PVC days count each day on which the catheter was in place for at least 12 hours; INV and NIV days count each day on which the ventilation was given for more than 12 hours. | Not checkable | — | the four counts compulsory; `NEOIPC_SURV_END_CVC_DAYS_VR`, `NEOIPC_SURV_END_PVC_DAYS_VR`, `NEOIPC_SURV_END_INV_DAYS_VR`, `NEOIPC_SURV_END_NIV_DAYS_VR`, `NEOIPC_SURV_END_NIV_INV_DAYS_VR` |  |
@@ -1281,12 +1295,12 @@ publications. None constrains a record; none is checkable.
 | `dd-procedure-date` | A surgical procedure form records the procedure date as the day of the surgical procedure. | Partial | 15, 39, 40 | DHIS2: the event date is required | G24 |
 | `dd-procedure-description` | A surgical procedure form records a human-readable name or description of the procedure as used by surgeons in the institution. | Capture time | — | `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
 | `dd-procedure-description` | The procedure description holds the name or description of the procedure only, and nothing that could identify the patient or another person, such as a name, a date, a bed or a room, or a hospital record number. The dataset holds the text, but whether a free text identifies a person is a matter of judgement. | Not checkable | — | — |  |
-| `dd-main-procedure-code` | The main procedure code is an ICHI (International Classification of Health Interventions) code. | Partial | 22 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory | G24 |
+| `dd-main-procedure-code` | The main procedure code is an ICHI (International Classification of Health Interventions) code. | Partial | 22, 75 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory | G11, G24 |
 | `dd-main-procedure-code` | When several different procedures are performed in one surgery, the surgeon decides which is the main procedure (typically the most complex or the one with the highest infection risk). | Not checkable | — | — |  |
 | `dd-side-procedure-code` | Each side procedure code is an ICHI code. | Partial | 23, 24 | — | G24 |
 | `dd-side-procedure-code` | A surgical procedure form carries at most two side procedure codes. | Capture time | — | two side-code data elements exist |  |
 | `dd-duration` | Duration is the length of the surgical procedure in minutes (incision-to-suture time where available). | Capture time | — | `NEOIPC_SURGERY_DURATION` compulsory, INTEGER_POSITIVE |  |
-| `dd-wound-class` | Wound class is one of the four CDC wound classifications, assigned by a person involved in the procedure. | Capture time | — | `NEOIPC_SURGERY_WOUND_CLASS` compulsory, option set `NEOIPC_WOUND_CLASSES` |  |
+| `dd-wound-class` | Wound class is one of the four CDC wound classifications, assigned by a person involved in the procedure. | Covered | 75 | `NEOIPC_SURGERY_WOUND_CLASS` compulsory, option set `NEOIPC_WOUND_CLASSES` | G11 |
 | `dd-asa-score` | ASA score is a value of the American Society of Anesthesiologists' Physical Status Classification System. | Capture time | — | `NEOIPC_SURGERY_ASA_SCORE` compulsory, option set `NEOIPC_ASA_SCORE` |  |
 | `dd-endoscopic-procedure` | The endoscopic-procedure flag is Yes when the operation was performed entirely endoscopically and No otherwise. | Capture time | — | `NEOIPC_SURGERY_ENDOSCOPIC_PROCEDURE` compulsory |  |
 | `dd-emergency-procedure` | The emergency-procedure item is Yes, No or Unknown (no information available). | Capture time | — | `NEOIPC_SURGERY_EMERGENCY_PROCEDURE`, an optional boolean whose empty value stands for Unknown |  |
@@ -1308,7 +1322,7 @@ publications. None constrains a record; none is checkable.
 | `dd-mdros` | For each isolated organism, the applicable multidrug-resistant organism categories are selected. | Capture time | — | per slot and stage: `NEOIPC_*_AGENT_n_SET_<category>`, `NEOIPC_*_AGENT_n_MAYBE_<category>`, `NEOIPC_*_AGENT_n_NOT_<category>` | G16 |
 | `sec-dd-general-infection-data` | Each resistance category of an isolated organism takes exactly one of Yes (resistant), No (not resistant) or Not tested. | Capture time | — | option set `NEOIPC_YES_NO_NOT_TESTED` | G16 |
 | `sec-dd-general-infection-data` | Collecting secondary BSI data is optional, and a department not following patients for secondary BSI records No follow-up; Yes is recorded only when the patient developed a secondary BSI that meets the criteria. | Partial | 55 | option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G12 |
-| `sec-dd-general-infection-data` | The secondary BSI field of an infection takes exactly one of Yes, No or No follow-up. | Capture time | — | `NEOIPC_NEC_SECONDARY_BSI`, `NEOIPC_HAP_SECONDARY_BSI`, `NEOIPC_SSI_SEC_BSI` compulsory, option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G11 |
+| `sec-dd-general-infection-data` | The secondary BSI field of an infection takes exactly one of Yes, No or No follow-up. | Covered | 75 | `NEOIPC_NEC_SECONDARY_BSI`, `NEOIPC_HAP_SECONDARY_BSI`, `NEOIPC_SSI_SEC_BSI` compulsory, option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G11 |
 | `dd-secondary-bloodstream-infection` | A secondary BSI is a BSI seeded from a site-specific infection at another body site (not a catheter) and is attributed to a NEC, pneumonia or SSI by the criteria of `sec-collect-secondary-bloodstream-infection`. | Partial | 55 | — | G12 |
 | `sec-dd-general-infection-data` | Secondary BSI organisms are recorded only when secondary BSI is Yes. | Partial | 55 | `NEOIPC_HAP_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_NEC_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_SSI_NO_SEC_BSI`, `NEOIPC_HAP_SEC_BSI_VAL_1_PLUS`, `NEOIPC_NEC_SEC_BSI_VAL_1_PLUS`, `NEOIPC_SSI_HAS_SEC_BSI` | G12 |
 
@@ -1340,7 +1354,7 @@ publications. None constrains a record; none is checkable.
 | `dd-niv-associated-pneumonia` | A pneumonia recorded as NIV-associated has the patient receiving non-invasive ventilatory support for at least 3 consecutive days on the infection date or the day before and does not meet the INV-associated criteria. | Partial | 50 | — | G8 |
 | `dd-organisms-respiratory-tract`, `dd-organism-surgical-site` | Organisms identified from the respiratory tract or the surgical site count only when identified by a culture or non-culture microbiologic test performed for clinical diagnosis or treatment, not by active surveillance culture/testing. | Not checkable | — | — |  |
 | `dd-infection-at-surgery` | Infection Present at Time of Surgery is YES only when the sign of infection identified during the procedure applies to the depth of the SSI attributed to that procedure. | Not checkable | — | `NEOIPC_SSI_INFECTION_PRESENT` compulsory |  |
-| `dd-ssi-type` | An SSI form records the SSI type (depth). | Capture time | — | `NEOIPC_SSI_INFECTION_TYPE` compulsory, option set `NEOIPC_SSI_TYPE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G11 |
+| `dd-ssi-type` | An SSI form records the SSI type (depth). | Covered | 75 | `NEOIPC_SSI_INFECTION_TYPE` compulsory, option set `NEOIPC_SSI_TYPE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G11 |
 
 The text under `dd-respiratory-support-increase` and `dd-ssi-type` repeats the criteria inventoried
 under 4.3 and 4.4, including the earliest infection date of a device-associated pneumonia and the

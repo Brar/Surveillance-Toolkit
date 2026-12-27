@@ -561,6 +561,15 @@ add_event(enr64, te64, STG_END, DEPT[5], as.Date("2024-04-09"), vals(c(
 te73 <- add_patient(DEPT[5], bw = NULL)
 invisible(add_enrollment(te73, DEPT[5], as.Date("2024-04-01")))
 
+# Rule 75 reads the compulsory answers of the completed forms: a BSI form that
+# holds everything the other forms of the cohort do but its device association.
+# Without that answer the form also gives rule 50 nothing to compare.
+s75 <- add_stay(DEPT[5], as.Date("2024-04-10"), 9L)
+add_event(s75$enr, s75$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-04-14"), vals(c(
+            NEOIPC_BSI_DOL = "5",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+
 write_lf_json <- function(body, name) {
   write_text_lf(as.character(
     jsonlite::toJSON(body, auto_unbox = TRUE, null = "null")), name)

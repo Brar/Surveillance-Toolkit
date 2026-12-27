@@ -100,3 +100,13 @@ common:tbl-risk-density-rates.access_share_sparse_units
 # gettext by the message, so it gives the two keys the one catalogue entry.
 common:contributors.unitsPatientsOperatedInGroup
 common:tbl-surgical-procedure-rates.counted_operations
+
+# "Admission type" and "Reason" each name two things: the field of a form that
+# the Validation Report's warning of a blank answer names, which has to read as
+# the form shows it, and the label the Patient Data Report prints before the
+# value. The keys stay separate so the label can change where the form does not;
+# while both read the same text, po4a gives the two keys the one catalogue entry.
+Validation-Report:compulsory_answers.admission_type
+Patient-Data-Report:field.admission_type
+Validation-Report:compulsory_answers.surveillance_end_reason
+Patient-Data-Report:field.surveillance_end_reason
