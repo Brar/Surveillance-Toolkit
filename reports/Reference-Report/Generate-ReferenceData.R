@@ -43,7 +43,8 @@ printUsage <- function() {
     "  --validationExceptionFile, -v <path> Input CSV file path\n",
     "  --backup-dataset, -B <path>          Encrypted JSON backup, a new .7z file\n",
     "                                       under the password in\n",
-    "                                       NEOIPC_BACKUP_PASSWORD\n",
+    "                                       NEOIPC_BACKUP_PASSWORD. It names the\n",
+    "                                       departments of a --departmentFilter.\n",
     "  --edition <slug>=<path>              Calculate one edition of a set from the\n",
     "                                       whole-range import and write its dataset\n",
     "                                       to <path>; repeat once per edition\n",
@@ -120,10 +121,10 @@ getDatasetOptions <- function(
     include_country = "full",
     include_department = "pseudo",
     include_world_bank_class = "full",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = reportingCountries,
@@ -163,10 +164,57 @@ findSevenZip <- function() {
   sevenZip
 }
 
+# The import as the archive takes it, without what someone typed. Anything can
+# stand in a description, a name included, and in a code or a gestational age
+# that has not the form of one. No figure reads any of it: such a code of a
+# procedure belongs to no group whatever it says, and a code of a substance that
+# the option set lacks counts nowhere, so a fixed text stands for either, and the
+# calculations take such an age for none. A procedure's code that has the form
+# can still end in any text behind a `#`, and in capitals behind an `&`. The
+# groups and the risk strata follow from its stems, which are all that stays.
+withoutFreeText <- function(data) {
+  has <- function(slot, columns) intersect(columns, names(data[[slot]]))
+  for (column in has("surgeryData", c("procedure_description", "infection_signs"))) {
+    data$surgeryData[[column]] <- rep(NA_character_, nrow(data$surgeryData))
+  }
+  for (column in has("surgeryData", c("main_procedure_code", "side_procedure_code_1",
+                                      "side_procedure_code_2"))) {
+    code <- data$surgeryData[[column]]
+    code[!is.na(code) & !neoipcr::is_valid_ichi_code(code)] <- "no ICHI code"
+    data$surgeryData[[column]] <- gsub("[&#][^/]*", "", code)
+  }
+  for (column in has("substanceDays", "substance_code")) {
+    code <- data$substanceDays[[column]]
+    known <- as.character(data$metadata$antimicrobialSubstances$code)
+    code[!is.na(code) & !code %in% known] <- "no substance code"
+    data$substanceDays[[column]] <- code
+  }
+  for (slot in c("patients", "editionClassValues")) {
+    for (column in has(slot, "gest_age")) {
+      age <- data[[slot]][[column]]
+      age[!grepl("^[2-4][0-9][+][0-6]$", age)] <- NA_character_
+      data[[slot]][[column]] <- age
+    }
+  }
+  # A finding of the validation quotes what it objects to. Its rule and the keys
+  # of its records say which finding it is.
+  for (column in has("validationResults", "context")) {
+    data$validationResults[[column]] <- lapply(
+      data$validationResults[[column]],
+      function(context) {
+        for (name in names(context)[vapply(context, is.character, logical(1))]) {
+          context[[name]] <- rep(NA_character_, length(context[[name]]))
+        }
+        context
+      })
+  }
+  data
+}
+
 backupReferenceDataset <- function(data, backupPath, password, sevenZip) {
   timeoutSeconds <- 60
   json <- jsonlite::serializeJSON(
-    data,
+    withoutFreeText(data),
     pretty = FALSE
   )
   args <- c(
@@ -443,7 +491,7 @@ datasetOptions <- getDatasetOptions(
 )
 
 logVerbose("Importing DHIS2 data...")
-rawData <- neoipcr::import_dhis2(
+rawData <- import_pseudonymized(
   connection_options = connectionOptions,
   dataset_options = datasetOptions
 )

@@ -542,10 +542,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   other messages remove the patient record.
 - The Partner Certificate reads its certified period from the department's stays: the two
   year values now join the events by the stay's department (`enrollment_department_key`)
-  instead of the plain `department_key` neoipcr retired from the events table. The certificate
-  needs the release of neoipcr that introduced `enrollment_department_key`, `v0.0.0.9009`:
-  rendered with an older neoipcr, whose events carry no department of the stay, it leaves
-  the certified period out of the document and prints a note naming that release. A form
+  instead of the plain `department_key` neoipcr retired from the events table. A form
   of the department's stay recorded under another organisation unit now counts in the
   department's certified period.
 - The Partner Report now defaults the secondary bloodstream infection table
@@ -790,9 +787,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
   and not only in that of the Partner Report. `-Verbose:$false` and `-Debug:$false` no longer count as asking for
   them.
+- The Partner Report, the Reference Report, and the Partner Certificate import patients, stays, and events at
+  neoipcr's pseudonymized tier, without the id of a patient. Their figures are those of a full import, which
+  adds identifiers alone and stays with the Validation Report and the Patient Data Report. The Partner Report
+  imports no name of its department or hospital either. All three need neoipcr 0.0.0.9009 or later, and name it
+  where an older one refuses such an import.
+- The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes holds no id of a patient, no name or code
+  of a department, and no free text, but each patient's birth weight, gestational age, and exact dates. It held
+  the descriptions of the procedures and the signs of infection as they were typed, and where the build had a
+  list of validation exceptions, the id of every patient and the departments of that list. The figures can be
+  calculated from it again, but neoipcr's `validate()` cannot run on it.
+- The Partner Certificate says that a department has no completed stay in the period asked for, or that the
+  code may be wrong. It said that it could not find the department.
 
 ### Removed
 
+- `reports/common/getDataset.R`, a script that wrote a full import, with the patients' ids, to a JSON file. No
+  report used it, and it failed before its import unless it was told to skip the validation.
 - The `sparseDataThreshold` parameter of both reports, their language wrappers, and both build
   scripts: a threshold is set where the figures are calculated (neoipcr's
   `calculate_reference_data()`, `calculate_department_data()`, and `get_benchmark_data()`), not

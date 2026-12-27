@@ -68,7 +68,9 @@ writeLines(
     "      stop('no space left on the stand-in disk')",
     "    }, envir = globalenv())",
     "  }",
-    "  structure(list(dataset_options = dataset_options), class = 'neoipcr_ds')",
+    "  surgery <- data.frame(procedure_description = 'typed by somebody')",
+    "  structure(list(dataset_options = dataset_options, surgeryData = surgery),",
+    "            class = 'neoipcr_ds')",
     "}",
     "",
     "calculate_reference_data <- function(x, edition = NULL, use_cache = TRUE) {",
@@ -490,7 +492,7 @@ test_that("a calculation that fails leaves the file at its output path as it
 })
 
 # A 7-Zip that writes what it is given where the archive would stand: its
-# arguments, one to a line, and the length of its input.
+# arguments, one to a line, and its input, which is one line.
 local_seven_zip <- function(env = parent.frame()) {
   folder <- withr::local_tempdir(.local_envir = env)
   script <- file.path(folder, "stand-in.R")
@@ -500,7 +502,7 @@ local_seven_zip <- function(env = parent.frame()) {
     "path <- grep('[.]7z$', args, value = TRUE)",
     "# 7-Zip knows no home folder, but R's own functions would take one.",
     "if (startsWith(path, '~')) path <- file.path('.', path)",
-    "writeLines(c(args, sum(nchar(input))), path)"
+    "writeLines(c(args, input), path)"
   ), script)
   rscript <- file.path(R.home("bin"), "Rscript")
   if (.Platform$OS.type == "windows") {
@@ -515,7 +517,7 @@ local_seven_zip <- function(env = parent.frame()) {
   withr::local_path(folder, action = "prefix", .local_envir = env)
 }
 
-test_that("the archive takes the whole import under the password as given", {
+test_that("the archive takes the import, less its free text, under the password as given", {
   local_seven_zip()
   run_dir <- withr::local_tempdir()
   archive <- file.path(run_dir, "a.7z")
@@ -531,7 +533,9 @@ test_that("the archive takes the whole import under the password as given", {
     received <- readLines(archive)
     expect_true(paste0("-p", password) %in% received, info = password)
     expect_true("-mhe=on" %in% received)
-    expect_gt(as.integer(received[[length(received)]]), 0L)
+    held <- jsonlite::unserializeJSON(received[[length(received)]])
+    expect_setequal(names(held), c("dataset_options", "surgeryData"))
+    expect_identical(held$surgeryData$procedure_description, NA_character_)
     unlink(archive)
   }
 })

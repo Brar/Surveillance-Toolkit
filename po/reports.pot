@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 11:26+0100\n"
+"POT-Creation-Date: 2026-12-27 13:29+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -5541,18 +5541,6 @@ msgstr ""
 msgid "Berlin,"
 msgstr ""
 
-#. type: Hash Value: department_participated
-#: reports/Partner-Certificate/content/_sR.yaml:1
-#, no-wrap
-msgid "The neonatal department at {hospital} participated in the NeoIPC Surveillance network."
-msgstr ""
-
-#. type: Hash Value: period_unavailable_note
-#: reports/Partner-Certificate/content/_sR.yaml:1
-#, no-wrap
-msgid "The certified period cannot be shown, because computing it needs version 0.0.0.9009 or later of the NeoIPC R package, neoipcr."
-msgstr ""
-
 #. type: Hash Value: signature_alt
 #: reports/Partner-Certificate/content/_sR.yaml:1
 #, no-wrap
@@ -8785,6 +8773,75 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0042.Rmd:21
 #, markdown-text, no-wrap
 msgid "The finding is a warning: the patient and the other counts stay in the analyses.\n"
+msgstr ""
+
+#. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:1
+#, markdown-text, no-wrap
+msgid "A Compulsory Answer Is Missing From a Completed Form {#sec-problem-details-43}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:5
+#, markdown-text, no-wrap
+msgid ""
+"The forms ask for certain answers before they can be completed, so such an answer can be missing only from a form that another tool wrote or that was completed before the form asked for it.\n"
+"This message appears in the validation report when a completed form leaves blank a compulsory answer that the analyses use; there is one message per answer.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:10
+#, markdown-text, no-wrap
+msgid ""
+"A blank does not mean \"No\": it does not say what the answer would have been.\n"
+"Depending on the field, the analyses leave the infection or the surgical procedure out of some of the figures, or count it as if the answer were \"No\".\n"
+"Without the admission type, they take the stay to begin on the day of birth, so that a hospital-acquired infection can be left out as an early one.\n"
+"Without the reason for the end of surveillance, a death remains unknown, and a surgical procedure on the day of death stays in the surgical site infection rate.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:14
+#, markdown-text, no-wrap
+msgid ""
+"Please open the form (see @sec-solution-15) and look for every compulsory answer that it leaves blank, since a reopened form can only be completed with all of them.\n"
+"Look the answers up, for instance in the medical record or the operation note.\n"
+"If one of them can no longer be established, leave the form as it is: a form that remains open after the end of surveillance takes the patient out of the analyses.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:18
+#, markdown-text, no-wrap
+msgid ""
+"If the missing answer is 'Secondary bloodstream infection', 'Culture/non-culture based microbiologic testing' of a pneumonia, or 'Infection involves...' of a surgical site infection, have the infectious agents with their resistances and sources at hand before you reopen the form.\n"
+"The platform can delete the recorded ones while the answer is blank, and the form does not always show them beforehand.\n"
+"The answer can also ask for more: 'Yes' requires at least one infectious agent, and the type of a surgical site infection requires findings that meet its definition.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:20
+#, markdown-text, no-wrap
+msgid "If the admission type is missing, note the day of life that the admission form shows before you reopen it, since the platform sets it to 1 for as long as the type is blank.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:28
+#, markdown-text, no-wrap
+msgid ""
+"Then reopen the form for editing (see @sec-solution-9) and enter the missing answers first.\n"
+"When you enter the admission type of an infant transferred or readmitted the day after birth or later, enter the day of life at admission as well.\n"
+"On the form of a surgical site infection, start with 'Infection involves...' if it is missing, and give the answer to 'Organism(s) identified from...' again if the platform has deleted it, since the form offers the infectious agents of the infection only with this answer.\n"
+"Where infectious agents were recorded, check them and enter again what is missing.\n"
+"Complete the form again (see @sec-solution-8).\n"
+"If you entered an admission type, check whether the day of life values on the enrolment's other forms need to be updated (see @sec-solution-11).\n"
+"Finally, complete the enrolment as well if you had to reopen it (see @sec-solution-4).\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:30
+#, markdown-text, no-wrap
+msgid ""
+"The finding is a warning: it does not take the patient out of the analyses.\n"
+"There is one exception: if the admission form states neither the admission type nor the day of life, the analyses leave out the whole stay, with its infections and patient days, until the form is complete.\n"
 msgstr ""
 
 #. type: Title ###

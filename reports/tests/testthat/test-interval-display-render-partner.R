@@ -173,12 +173,12 @@ test_that("the Partner Report calculates its department data at the reference's 
     include_invalid_patients = FALSE,
     include_world_bank_class = "full",
     include_country = "full",
-    include_hospital = "full",
-    include_department = "full",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_hospital = "pseudo",
+    include_department = "pseudo",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     include_test_data = FALSE)
   reference_mock <- new_report_import_mock()
   httr2::local_mocked_responses(reference_mock$mock)
