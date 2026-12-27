@@ -18,6 +18,7 @@ filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-gt-footnote-display-math.lua"
   - "../filters/fix-gt-footnote-width.lua"
+  - "../filters/fix-gt-group-heading-width.lua"
   - "../filters/date-meta-now.lua"
 format:
   html:

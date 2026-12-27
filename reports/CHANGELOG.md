@@ -819,6 +819,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   that installs the package.
 - The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
   table with notes. The notes were not too wide, and nothing changes on the page.
+- In the PDFs of both reports, a table with group headings ends at the text's right margin like every
+  other table. It stood 4 mm beyond it.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection
