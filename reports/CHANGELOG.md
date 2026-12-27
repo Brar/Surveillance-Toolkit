@@ -15,6 +15,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The "Sources and Attributions" section gains a third part, "Sources of
+  Other Classifications", beside its parts for the infectious agents and the
+  antibiotics. It carries the two sources the reports draw on and did not
+  name: the WHO International Classification of Health Interventions (ICHI),
+  from which the surgical-procedure rate table's footnote quotes a code, and
+  the World Bank country and lending groups, by which the title page groups
+  the report's countries. Each entry prints only where the material that
+  draws on its source prints: the ICHI entry with that footnote, and the
+  income groups wherever a printed list of countries carries their classes;
+  where neither prints, the part goes. The section, its heading, and the note
+  beneath the title-page imprint stand with any one of the three parts.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the

@@ -17,6 +17,36 @@ full_text <- function(dataset, params = list()) {
   collapse_ws(report$text)
 }
 
+# The third part's fixed strings: the two entries as their directory names
+# them, the licence sentence the citation of WHO's International
+# Classification of Health Interventions (ICHI) turns on, and the third
+# part's heading as it prints once the string resource exists.
+ichi_name <- "WHO International Classification of Health Interventions (ICHI)"
+ichi_licence_sentence <- "Attribution-NoDerivatives 3.0 IGO licence (CC BY-ND 3.0 IGO)"
+world_bank_name <- "World Bank country and lending groups"
+third_part_heading <- "### Sources of Other Classifications"
+
+# The countries without their World Bank class column: a dataset stored
+# without the income classes owes the report no income-groups entry. The
+# reference stores its countries at `metadata$countries`, the benchmark
+# under `metadata$own` and `metadata$ref`; one helper serves both shapes.
+strip_wb_class <- function(dataset) {
+  if (!is.null(dataset$metadata$countries)) {
+    dataset$metadata$countries <- dataset$metadata$countries[, "name", drop = FALSE]
+  }
+  if (!is.null(dataset$metadata$own$countries)) {
+    dataset$metadata$own$countries <- dataset$metadata$own$countries[, "name", drop = FALSE]
+  }
+  if (!is.null(dataset$metadata$ref$countries)) {
+    dataset$metadata$ref$countries <- dataset$metadata$ref$countries[, "name", drop = FALSE]
+  }
+  dataset
+}
+strip_own_wb_class <- function(dataset) {
+  dataset$metadata$own$countries <- dataset$metadata$own$countries[, "name", drop = FALSE]
+  dataset
+}
+
 agent_slot_names <- c("infectious_agent_detection_rate_per_agent_table",
                       "abr_infection_rate_table",
                       "infectious_agent_resistance_rate_table")
@@ -67,14 +97,18 @@ test_that("agent tables withheld whole take the infectious-agent half with them"
 test_that("a report with none of the sources' tables printed leaves the section out", {
   # The incidence table's kinds rest on the NHSN list, so the list of
   # switches that empties the section includes it: the test beside it shows
-  # the section standing on that table alone.
-  text <- full_text(withheld_base()$ref, params = list(
+  # the section standing on that table alone. The surgery table's footnote
+  # names an ICHI code and the title page groups the countries by income
+  # class, so this report switches that table off too, and its countries
+  # stand without the class column, as a dataset stored without the classes.
+  text <- full_text(strip_wb_class(withheld_base()$ref), params = list(
     includeIncidenceDensityTable = FALSE,
     includeAgentPerInfectionRateTable = FALSE,
     includeResistantPathogenInfectionRateTable = FALSE,
     includeOrganismResistanceRateTable = FALSE,
     includeRiskDensityRateTable = FALSE,
-    includeAntibioticUtilisationTable = FALSE))
+    includeAntibioticUtilisationTable = FALSE,
+    includeSurgicalProcedureRateTable = FALSE))
   # The cover's licence sentence names the licence and the non-commercial
   # condition, and the risk section's own text names the AWaRe categories in
   # words; neither points at the section, so both stand always. The cover's
@@ -89,6 +123,7 @@ test_that("a report with none of the sources' tables printed leaves the section 
                   fixed = TRUE)
   expect_no_match(text, "### Sources of the Antibiotic Classification",
                   fixed = TRUE)
+  expect_no_match(text, third_part_heading, fixed = TRUE)
   expect_no_match(text, "MycoBank", fixed = TRUE)
   expect_no_match(text, "WHO AWaRe classification of antibiotics",
                   fixed = TRUE)
@@ -157,14 +192,18 @@ test_that("the Partner Report leaves the antibiotic half out with its switches o
 })
 
 test_that("the Partner Report leaves the section out with both halves off", {
+  # The third part stands and falls on its own flags, so this report takes
+  # the surgery table's switch off too and its countries stand without the
+  # income classes, as a dataset stored without them.
   off <- knit_partner_report(
-    withheld_base()$benchmark, as.list(c(
+    strip_wb_class(withheld_base()$benchmark), as.list(c(
       includeIncidenceDensityTable = FALSE,
       includeAgentPerInfectionRateTable = FALSE,
       includeResistantPathogenInfectionRateTable = FALSE,
       includeOrganismResistanceRateTable = FALSE,
       includeRiskDensityRateTable = FALSE,
-      includeAntibioticUtilisationTable = FALSE)))
+      includeAntibioticUtilisationTable = FALSE,
+      includeSurgicalProcedureRateTable = FALSE)))
   expect_null(off$message)
   text <- collapse_ws(off$text)
   expect_no_match(text, "## Sources and Attributions", fixed = TRUE)
@@ -396,13 +435,17 @@ test_that("the Partner Report holds the NHSN entry on the incidence kinds alone"
 test_that("a department without patient-days keeps the incidence kinds out of the half", {
   benchmark <- withheld_base()$benchmark
   benchmark$incidence_density_rate_table$pooled_own <- NA_real_
+  # The third part stands on its own flags here: the surgery table's switch
+  # is off and the countries stand without the income classes, so nothing
+  # any of the section's three parts reads prints.
   out <- knit_partner_report(
-    benchmark, as.list(c(
+    strip_wb_class(benchmark), as.list(c(
       includeAgentPerInfectionRateTable = FALSE,
       includeResistantPathogenInfectionRateTable = FALSE,
       includeOrganismResistanceRateTable = FALSE,
       includeRiskDensityRateTable = FALSE,
-      includeAntibioticUtilisationTable = FALSE)))
+      includeAntibioticUtilisationTable = FALSE,
+      includeSurgicalProcedureRateTable = FALSE)))
   expect_null(out$message)
   text <- collapse_ws(out$text)
   expect_no_match(text, "## Sources and Attributions", fixed = TRUE)
@@ -450,4 +493,124 @@ test_that("the Partner Report leaves the Access share documents out with the ear
   expect_no_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
   expect_no_match(text, "resolution 79/2", fixed = TRUE)
   expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
+})
+
+# ── The third part: ICHI and the income groups ───────────────────
+#
+# The third part of the section names the two sources the reports draw on
+# outside the infectious-agent and antibiotic classifications: WHO's ICHI,
+# whose code the surgical-procedure table's footnote names, and the World
+# Bank income groups, which the title page groups the countries by. Each
+# entry stands where its own material prints and nowhere else.
+
+test_that("a full edition prints the third part with both entries", {
+  # A control pin beside the test that empties the section: the full
+  # edition prints the surgery table with its footnote and groups the
+  # countries by class, so both entries stand under their own heading.
+  text <- full_text(withheld_base()$ref)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, ichi_licence_sentence, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+})
+
+test_that("the ICHI entry leaves with the surgery table's switch", {
+  text <- full_text(withheld_base()$ref, params = list(
+    includeSurgicalProcedureRateTable = FALSE))
+  expect_no_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+})
+
+test_that("a withheld surgery table keeps the ICHI entry out", {
+  # The footnote of a wholly withheld table prints no code, as the
+  # utilization table above shows for its own entry.
+  dataset <- withheld_marked_reference(
+    withheld_base(), list(list(table = "surgery_rate_table")))
+  text <- full_text(dataset)
+  expect_no_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+})
+
+test_that("a dataset without the income classes keeps the World Bank entry out", {
+  text <- full_text(strip_wb_class(withheld_base()$ref))
+  expect_no_match(text, world_bank_name, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+})
+
+test_that("a dataset with empty countries keeps the World Bank entry out", {
+  # A stored list without a single country row can carry the class column
+  # (neoipcr's filter leaves the schema behind) yet groups nothing: the
+  # title page says it has no countries, and the entry follows that read,
+  # which `format_countries()` takes before the column.
+  dataset <- withheld_base()$ref
+  dataset$metadata$countries <- dataset$metadata$countries[0, ]
+  text <- full_text(dataset)
+  expect_no_match(text, world_bank_name, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+})
+
+test_that("the section and its cover note stand on the third part alone", {
+  # Every switch-backed table off, the surgery table printing and the
+  # classes on the countries: the two halves leave, and the section, its
+  # heading, and the cover's note stand on the third part alone.
+  text <- full_text(withheld_base()$ref, params = list(
+    includeIncidenceDensityTable = FALSE,
+    includeAgentPerInfectionRateTable = FALSE,
+    includeResistantPathogenInfectionRateTable = FALSE,
+    includeOrganismResistanceRateTable = FALSE,
+    includeRiskDensityRateTable = FALSE,
+    includeAntibioticUtilisationTable = FALSE))
+  expect_match(text, "## Sources and Attributions", fixed = TRUE)
+  expect_match(text, cover_note, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+  expect_no_match(text, "### Sources of the Infectious-Agent Classification",
+                  fixed = TRUE)
+  expect_no_match(text, "### Sources of the Antibiotic Classification",
+                  fixed = TRUE)
+})
+
+test_that("the Partner Report prints the third part by default", {
+  out <- knit_partner_report(withheld_base()$benchmark)
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+})
+
+test_that("the Partner Report's ICHI entry leaves without the department's operations", {
+  # A department with no operation of its own reads "No data." in the
+  # table's place, and its footnote's code is nowhere in the report.
+  out <- knit_partner_report(
+    with_own_counts_at_zero("surgery_rate_table",
+                            count = "n_patients_operated_own"))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, ichi_name, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, world_bank_name, fixed = TRUE)
+})
+
+test_that("the Partner Report keeps the World Bank entry out with the classes gone", {
+  out <- knit_partner_report(strip_wb_class(withheld_base()$benchmark))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, world_bank_name, fixed = TRUE)
+  expect_match(text, third_part_heading, fixed = TRUE)
+  expect_match(text, ichi_name, fixed = TRUE)
+})
+
+test_that("the Partner Report's World Bank entry stands on the reference's classes alone", {
+  # The comparison beneath the tables groups by the reference's classes
+  # too, so the department's own countries standing without theirs leaves
+  # the entry on.
+  out <- knit_partner_report(strip_own_wb_class(withheld_base()$benchmark))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_match(text, world_bank_name, fixed = TRUE)
 })
