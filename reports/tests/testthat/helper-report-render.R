@@ -57,6 +57,9 @@ install_render_setup <- function(report, ci) {
   # environment like the files above. The Reference Report has no such file.
   if (identical(report, "Partner-Report"))
     source("metric-states.R")
+  # Only the Reference Report has editions.
+  if (identical(report, "Reference-Report"))
+    source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
   locale_gt <<- "en"
   ci_config <<- ci
@@ -275,12 +278,16 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   # report computes rather than a copy the harness keeps.
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
-    setup_definition(report, "not_comparable_tables")
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    setup_definition(report, "not_comparable_tables", src = src)
     # The surgery chunk reads whether its table prints from `_setup.qmd`
     # (the section's prose reads the derived `surgery_prose_names_table`
-    # there); the harness pulls that same reading so a surgery case built
-    # through it sees the state the render would.
-    setup_definition(report, "surgery_table_state")
+    # there), as does the chunk on infectious-agent detection, which the
+    # comparison texts name; the harness pulls the same readings so a case
+    # built through it sees the state the render would.
+    setup_definition(report, "surgery_table_state", src = src)
+    setup_definition(report, "detection_table_printed", src = src)
   }
   stem <- if (is.null(table)) label else table
   build_labelled_chunk(

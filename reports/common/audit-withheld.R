@@ -51,7 +51,9 @@
 # equal to another edition's figure at the same coordinate under its own
 # status, since that coincidence is what a rest of zero silently turns into an
 # exact recovery; the scan matches piece by piece and bin by bin, so a figure
-# of another piece never answers for the withheld one.
+# of another piece never answers for the withheld one. It passes over the
+# marks beside a figure, the logical columns: one of two values says nothing
+# where it is the same in two editions, and the marks would hide the figures.
 #
 # The index, the coverage rule and the blankable columns follow neoipcr's
 # withholding at the commit `reports/tests/fixtures/neoipcr-commit` names:
@@ -1870,12 +1872,18 @@ audit_empty_findings <- function() {
 # findings' `given_by` text, or `NA`. The name carries the coordinate as the
 # mark stored it — the part the mark named, or the piece the withheld figure
 # stands in where the mark named none — so the line points at the figure a
-# reader saw printed, not at a measure path composed over it.
+# reader saw printed, not at a measure path composed over it. A logical
+# column holds marks and no figures, and gives `NA`.
 audit_printed_equal_against <- function(editions, edition, cell, piece,
                                         measure, true_value, row_text,
                                         slot_keys, layout_columns,
                                         figure_axis_pieces) {
-  if (is.na(true_value)) {
+  held <- edition$twin[[cell$table]]
+  if (!is.na(piece)) {
+    held <- held[[piece]]
+  }
+  if (is.na(true_value) ||
+      (is.data.frame(held) && is.logical(held[[measure]]))) {
     return(NA_character_)
   }
   for (other in editions) {

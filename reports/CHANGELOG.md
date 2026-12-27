@@ -16,11 +16,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Added
 
 - The birth-weight and gestational-age case-mix figures of the Partner and
-  Reference Reports describe their values to a screen reader, not just their
-  construction. Where a figure prints, its description states the patient
-  count of the dataset it draws, that dataset's quartiles and mean as its own
-  axis labels show them, and, wherever its density curve draws, the span that
-  curve covers. A joined reference is described by its own sentences beside
+  Reference Reports describe their values to a screen reader in the HTML reports,
+  not just their construction. The PDFs carry no structure tags, so the
+  descriptions do not reach a screen reader there. Where a figure prints, its
+  description names the quartiles and mean of each dataset it draws: a
+  gestational age as whole weeks and days, or as completed weeks alone where
+  the data hold that mark only to its week, and a birth weight as whole
+  grams. Where a reference is joined, the
+  description names its patient count besides, since no caption gives that
+  one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
   no word, so the withheld figure and the one without a reference read alike.
   A figure too small to draw stands a note in its place, and that note states
@@ -36,22 +40,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   classification, and the ATC/DDD index among them — and the two documents
   behind the Access share's targets; a translated edition notes there that its
   infectious-agent names come from the
-  list's translation catalogue. The section stands in two halves, and each
-  prints only where the edition prints a table that reads its sources: the
-  infectious-agent half wherever one of the three infectious-agent tables
-  prints, or wherever the incidence table prints its kinds of primary
-  sepsis/BSI — the catalogues behind the printed names following the three
-  tables and the NHSN list the half, so the incidence table alone owes only
-  that entry — and the antibiotic half where the antibiotic utilization or
-  the risk and protective factor table prints, with the ATC/DDD entry
-  following the utilization table alone and the two Access-share documents
-  the risk table wherever its dataset stores the Access share the footnote
-  reads; where neither half prints, the section leaves with its heading. The
-  three infectious-agent tables of both reports say where the names they print
-  come from; where the dataset behind the table stores its release of the list,
-  the note names that release and links to the page that describes it, and
-  where a report's datasets store no release or name different ones, it names
-  the list alone. The Reference Report's
+  list's translation catalogue. The section stands in two halves, for the
+  infectious agents and for the antibiotics, and lists only the sources that a
+  printed table rests on, so the report of a birth-weight class or a
+  gestational-age range lists fewer of them. The three infectious-agent tables
+  of both reports say where the names they print come from, with the release
+  of the list and a link to its page where the dataset stores the release. The
+  Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
 - The text Quarto generates when a report renders — the contents
@@ -101,6 +96,33 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the quartiles of the reference beside it in the Partner Report and the
   reference's own in the Reference Report. The mean prints without an
   interval: the calculated datasets carry none for it.
+- `Build-ReferenceReport.ps1` takes `-EditionSet`: one run builds the whole edition
+  set, the overall report beside the four birth-weight-class and gestational-age-range
+  editions. One whole-range import stands behind all five datasets:
+  `Generate-ReferenceData.R` calculates each edition from that one import
+  (`--edition <slug>=<path>`; each bounded calculation narrows the import to its
+  edition's bounds, the overall calculation takes none; a neoipcr that takes no
+  edition, or withholds nothing in it for the published reports' sake, is refused
+  before the import) and the build renders
+  every edition from its own dataset, the four class and range editions with the
+  `class-range-edition` preset and the overall edition without it; a class or range
+  render carries its slug in the output file name, the overall render keeps the plain
+  name a single build writes. The floor of
+  contributing departments stays a hard stop for the overall edition. A class or range
+  edition of the set below the floor renders, but is not for publication: the build warns
+  with its count, and its report and dataset have `NOT-FOR-PUBLICATION` in their names.
+  Every edition dataset stands beside the reports as an output: none of them is
+  intermediate. What `-EnableElements` or a named preset switches on stays with the overall
+  report, since the dataset of a class or range holds no further table. `-EditionCitationDoi`
+  gives each report the DOI its citation prints; `-CitationDoi`, whose one DOI all five
+  would print, is refused. `-UnwithheldTwinDir` writes the unwithheld twin of each dataset,
+  which only the audit of the withheld figures reads, into a folder outside the output
+  directory, and the build ends with the audit's command for these files. No report is
+  rendered from a twin.
+- `Build-ReferenceReport.ps1` takes `-CitationYear`, the year of publication that the
+  citation of the Reference Report prints. Without it, the citation prints the year in which
+  the analysis period ends, as before, which is wrong for an edition that appears in the year
+  after.
 - `Build-ReferenceReport.ps1` takes `-Preset`: a named preset of the report's
   `presets.json`, applied beneath the parameters named on the command line, so an explicit
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
@@ -208,6 +230,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- The Patient Data Report shows every stay of a person, cancelled stays
+  included, which its standalone generator asks the import for as well. In the
+  sections on admission and on the end of surveillance, each stay stands under
+  a heading of its own, in the same order; stays of the same admission date
+  carry a number, and a cancelled stay says that it was cancelled. An
+  antibiotic substance stored without its number of days is named, too.
 - Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
   that locale from the English profile's title: it writes the title into a metadata file for the
   render, asks before the write under `-Confirm`, and skips the locale with its reason recorded
@@ -217,15 +245,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   whose format is empty standing for every format of its locale, and stands empty when the
   build skipped nothing, so a reader can tell why fewer files exist than the build was asked to
   write.
-- The methods of both reports state how the reports of the birth-weight classes and
-  gestational-age ranges keep a department's figures private and what the edition accepts of
-  a read-back of them, what comparing a department with patients like its own costs in
-  statistical power, which classes hold no reference of their own, and how many actively
-  participating departments a report needs before it is published; they describe how a
-  figure whose uncertainty cannot be estimated prints, without an interval and with a note
-  that says so; and they state that the edition prints crude rates and that the NeoIPC Core
-  Protocol's stratified comparison and its standardized infection rate are not yet
-  implemented.
+- The methods of both reports state how a figure whose uncertainty cannot
+  be estimated prints, without an interval and with a note that says so, and
+  that the report's rates are crude.
 - The Patients-receiving-it columns of the antibiotic-utilization tables of both reports
   carry the notes the use-rate figures already carried: a share resting on a sparse
   denominator is explained by a note naming the patients given any antibiotic it counts
@@ -236,20 +258,65 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- Beside the effective analysis period in the report of a birth-weight class or
+  a gestational-age range, the footnote says that the period is the one of the
+  whole dataset, of which the report presents one class or range. It gave the
+  period as that of the patients in the report. A Partner Report against such a
+  reference gives each of its two columns the footnote that is true of it.
+- The EU emblem in the footer of the Reference Report, the Partner Report, and
+  the Partner Certificate is a vector drawing, made from the European Union's
+  description of the emblem, and just over one centimetre high, where it was a
+  coarse and smaller bitmap. The funding statement beside it stands as high as
+  the emblem.
+- The Patient Data Report's Surgical Procedures table names its group column
+  "Procedure group" and lists every ICHI code a procedure records, not only the
+  one that matched its body-site group.
+- What a table's figures count, over what, and per how many now stands in the
+  optional methods text of that table: the texts of the incidence-density,
+  device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
+  their measures' denominators and scales, the device text following the
+  NeoIPC Core Protocol's one rule of association for every device (version
+  1.2, p. 20); the risk-factor text gives the catheter day and the day of
+  ventilatory support their one definition of at least 12 hours on the
+  calendar day; the incidence-density, device-associated, and SSI texts state
+  the counting rules a reader needs for their figures — the days on which no
+  new infection counts, clinical sepsis within the catheter- and
+  peripheral-line rates, and the stays whose infections the SSI rate counts;
+  the SSI-rate and exposed-patients tables gained methods texts of their own;
+  the risk-factor and secondary-BSI texts follow the shape of their own
+  table, as the infectious-agent texts do; the Reference Report's
+  introduction says a patient record stands for a patient of one department;
+  and the Validation Summary says in a single sentence that values in the
+  records used for the report were corrected automatically, without changing
+  the stored records. It prints only above a table that counts such a
+  correction. The text and the table's caption named the coordinating centre
+  as the one who made the corrections, which the import makes by itself.
 - The Partner Report prints the tables of nosocomial and of device-associated infections for a
   department that recorded no such infection, with its zeros beside the reference, where it printed
   "No data.": no infection over the department's patient-days or device-days is a result to compare.
   Only a department without such days gets no table.
-- The Partner Report's comparison with the reference shows a rate that stands far from the pooled rate
-  where the reference gives no quartiles. Such a rate raises the callout by itself and stands in a list
-  of its own, of what is more than ten times the pooled rate or below a tenth of it; it was mentioned
-  only where another metric raised the callout, and in no list. The lists of the antibiotic groups and
-  the sentences on surgical procedures follow the same rule.
+- The Partner Report's comparison with the reference shows an excess where the reference gives no
+  quartiles, too. A rate is called high there as soon as it lies above the upper limit of the
+  confidence interval of the pooled rate, whatever the department's own interval; it had to be more than
+  ten times the pooled rate, with the two intervals apart. A low rate still has to lie below a tenth
+  of the pooled rate, with the intervals apart. Such a rate raises the callout by itself and stands in
+  a list of its own; it was mentioned only where another metric raised the callout, and in no list.
+  The list of what is high gives the department's figure and the limit beside each name, since the
+  table prints no interval of the pooled rate unless a setting asks for it. The lists of the
+  antibiotic groups and the sentences on surgical procedures follow the same rule. The general
+  sentence on the listed values says that they differ from the reference population, no longer
+  "notably", since a rate can lie just above the limit. Where a reference dataset withholds a single
+  quartile of a row, one that stands still tells what lies above or below it.
 - The Partner Report's comparison texts name possible reasons for a result and judge no result as good
   or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
-  the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". No
-  text says any more which antibiotics work: where third-generation cephalosporin resistance alone is
-  high, it points to the susceptibility results of each infection.
+  the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A
+  low rate is no longer laid to "effective" care or prevention alone: beside them, every text on one
+  names case mix, diagnostic practices, and chance as possible reasons, and beside a high
+  device-associated rate also few infections without a device and, where the department used the
+  devices less than the reference, little use of them. No text says any more which antibiotics work:
+  where third-generation cephalosporin resistance alone is high, it points to the susceptibility
+  results of each infection. The texts name the table on infectious-agent detection only where the
+  report prints it with rows.
 - Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
   Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
   data, or credited prevention and referred to a table that is empty for such a department. The
@@ -259,10 +326,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an
   infectious agent, where they said pathogen, and of a secondary bloodstream infection, where one said
   secondary sepsis.
-- The Partner Report's introduction to the table of secondary bloodstream infections gives the
-  protocol's criteria: the infectious agent from the blood matches one from the primary infection site
-  where one was identified there, and otherwise meets a definition of a laboratory-confirmed bloodstream
-  infection. The text asked for a match in every case.
+- The Partner Report's introductions say what a table or figure is for and when to look closer, and
+  leave to the methods text that follows what a figure is and how it is counted; both said much of it.
+  The introduction to the secondary bloodstream infections thus no longer gives the protocol's
+  criteria, of which it asked for a match of the infectious agents in every case. A report built
+  without its methods texts carries no such definitions.
+- The Partner Report's introductions, three of its comparison texts, and the methods texts of both
+  reports on the detection of infectious agents and on resistance testing judge no result as good or
+  bad: low device-associated rates no longer show a "successful implementation" of care bundles, high
+  rates of secondary bloodstream infections no "delayed diagnosis" or "inadequate source control", and
+  little resistance testing no "gaps". A high rate is a reason to look, and what is named is a possible
+  reason.
+- The note on the 3 kinds of primary sepsis/BSI gives the number of infections whose infectious agent
+  the released list cannot classify only where there were some.
 - A report now loads neoipcr from a source checkout only when the environment variable
   `NEOIPCR_DEV_PATH` names one, and otherwise from the installed package; the reports no longer
   carry a path into a sibling `neoipcr` checkout of their own. Rendering the sources straight
@@ -337,18 +413,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   cannot read, the reports print a short sentence in the table's place, and the
   Partner Report's introduction to the table opens directly on the case-mix
   prose. There, and where the surgical procedure rate table is switched off and
-  the surgical site infection rate table keeps the section, the Partner
-  Report's opening leaves out the sentence that announces the table and the
-  Reference Report's opening sentence closes without the reference.
+  the surgical site infection rate table keeps the section, the Reference
+  Report's opening sentence closes without the reference.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
   the render. The two patient-selection switches of `Generate-PartnerData.R`,
   `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
   `<true|false>` value and stand true when the flag is given alone.
-- The report headers state the reporting period the build passed, its two
-  dates joined by an en dash, beside the instant the import finished; a build
-  that passed no period states none.
+- The report headers state the reporting period, its two dates joined by an en
+  dash, beside the instant the import finished: the Partner Report the one the
+  build passed, and the Reference Report the one its dataset was calculated
+  for, the same in every render of that dataset. A report without two such
+  dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the
@@ -360,12 +437,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   three that carry a translation of them.
 - The captions, notes and headings of the tables of both the Partner Report
   and the Reference Report, and the string layers the reports read for them,
-  now speak of infectious agents where they spoke of pathogens, and the
-  resistance table's name, heading, introductions and contrast against the
-  detection table where they spoke of organisms; the defined term
-  "recognized pathogen" stands, as it marks the contrast with the common
-  commensals. The remaining notes of that table and the methods sections'
-  texts still carry the older words.
+  now speak of infectious agents where they spoke of pathogens, as do the
+  Partner Report's introductions and comparison texts, and the resistance
+  table's name, heading, and introduction where they spoke of organisms; the
+  defined term "recognized pathogen" stands, as it marks the contrast with the
+  common commensals. The texts that print only for a dataset of an older
+  release and the methods text on the intervals still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.
@@ -387,12 +464,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   could not draw an interval for stays bare with a note that its uncertainty cannot be
   estimated from the data. The footnotes on the interval columns follow the stored flags —
   sparse data, degrees of freedom, few patients, no interval — the department's own figures and
-  the benchmark reference's independently of one another. Where a department's quartile
-  position is not shown, the Partner Report calls a rate an extreme deviation only where the
-  two intervals do not overlap, the point estimates differ more than tenfold, and the pooled
-  figure carries none of the engine's flags; a set or unreadable flag suppresses that verdict.
-  The old relative-width test stands only for datasets stored before the engine, which keep
-  their rendering, their raw-count rule and that test.
+  the benchmark reference's independently of one another. Where the reference gives no
+  quartiles, the Partner Report compares a rate with the pooled figure only where that carries
+  none of the engine's flags; a set or unreadable flag suppresses the comparison. The old
+  relative-width test stands only for datasets stored before the engine, which keep their
+  rendering, their raw-count rule and that test.
 - A stored department dataset calculated at another sparse-data threshold than the chosen
   reference no longer stops the render. The report shows the department's own figures, without
   the comparison, under a note that names both thresholds.
@@ -601,12 +677,87 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   them, rows on a further page stood without heads, or the heads alone at the foot of a page.
 - The note beneath the table of antibiotic resistance diagnostics names the rows as the table prints
   them. It showed the Markdown of their names: "3^rd^ gen. cephalosporin resistance".
-- The methods of both reports say that the overall Reference Report withholds a figure of exposure
-  that would tell how many patient-days the stays without its day count have, where these come from
-  fewer than 5 departments.
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
+- A table of either report in which no row shows a quartile prints none of the three columns, and the others
+  take their room. In a table of two measures, this holds for each of them. The note beneath the table then
+  names no departments that enter quartiles. Where the reference gives no quartile for any table that a report
+  is to show, the methods no longer explain them or say that few infections often leave them out. The columns
+  stood there with a dash in every row.
+- `Build-ReferenceReport.ps1` with `-BirthWeightFrom`, `-BirthWeightTo`, `-GestationWeeksFrom`, or
+  `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
+  calculation to the bounds. The import of a class's report therefore takes as long as the overall
+  report's, where it read the class's patients alone. The bounds of a published class or range give the
+  report that `-EditionSet` builds for them, with the same figures withheld, and its slug stands in the
+  file names. Any other bounds withhold nothing for the published reports' sake, so neither such a report
+  nor its dataset is for publication: the build, the data generation, and the report's own import warn, and
+  the file names contain `NOT-FOR-PUBLICATION`. So do those of a report rendered with `-DataFile` from the
+  dataset of a class that an earlier neoipcr calculated without withholding anything. Every report with
+  bounds takes the `class-range-edition` preset, since its dataset holds only the tables that this preset
+  leaves, also with `-DataFile`.
+- `Build-ReferenceReport.ps1` writes the archive of `-BackupDataset`, which holds the records of every
+  patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
+  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused, and so is one on Windows whose
+  path of this folder has two percent signs, between which `cmd` can put an environment variable's value. The
+  archive stood beside the reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
+  an empty password, or one of blanks alone, before the import, where they wrote the archive without one and
+  reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, a line
+  break, or a backslash at its end, since the archive then took another one than the password typed. A missing
+  7-Zip ends the run before the import too.
+- `Generate-ReferenceData.R` takes for `--backup-dataset` only the path of a new file that ends in `.7z`, and
+  otherwise ends before the import. It wrote no archive, and did not say so, where the path was empty; lost the
+  import's result where 7-Zip could not add to the file that stood there, or gave the archive another name; and
+  kept in the archive what such a file already held.
+- `Build-ReferenceReport.ps1` writes each dataset under a name that contains `NOT-FOR-PUBLICATION`, and gives
+  it the name of its report only once it has read that at least 5 departments contribute to it. A dataset that
+  a failed or cancelled build leaves behind had the name of a published one. The build names the files that it
+  leaves behind at its end, and in the field `leftBehind` of the report that `-JsonReport` writes.
+- `Build-ReferenceReport.ps1` and `Generate-ReferenceData.R` end before the import where one of their files
+  cannot be written: in a folder that cannot be made or takes no file, or in an output directory that lets no
+  file be renamed. They lost the import's result there. When the writing of a set breaks off,
+  `Generate-ReferenceData.R` removes its own files also in a folder with brackets in its name. It took the name
+  for a pattern, and could remove files of the same name in another folder.
+- The build scripts of all five reports stop at each of their refusals, also for a caller who runs them with
+  `-ErrorAction SilentlyContinue` or in a session that silences errors. They went on there, and built the
+  reports with other settings than those asked for, such as without the preset whose name was mistyped.
+- A build of any of the five reports that fails says the same whatever its caller's session does with errors:
+  what failed, the build's status, the files it wrote, and its warnings on files that it leaves behind. A
+  session that stops at errors lost what came after the first line of the error, and one that silences them
+  the error itself. In a session that stops at errors too, a build of several departments now goes on with the
+  next one after a failed one, and a failed build no longer stops the script that called it: that script has to
+  look at `$LASTEXITCODE`, which is 1 then. A refusal, such as of a file that does not exist, still stops it.
+- The builds of the Partner, Validation, and Patient Data Reports and of the Partner Certificate refuse an
+  `-OutputDir` that is a file or cannot be made, and the last one a `-SignatureImagePath` that is missing or no
+  file. They showed an error and went on. They refuse before they ask for the user's name and password.
+- `Build-PartnerCertificate.ps1` takes a relative `-SignatureImagePath` from the caller's location. It took it
+  from the folder of the certificate's sources.
+- A file that the caller of a build names on a drive of PowerShell's own reaches the report. R and Quarto were
+  given a path that they could not follow. `Build-ReferenceReport.ps1` refuses a missing file of validation
+  exceptions itself, before it starts R.
+- The build scripts of all five reports take a tilde at the start of `-OutputDir` for the home folder, and a
+  path on a drive of PowerShell's own for the folder it stands for. They made a folder named `~` in the
+  caller's location, so the records in a Validation Report or a Patient Data Report could land in a checkout.
+  From a location that is no folder, such as the registry, a relative path is refused.
+- The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
+  brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
+  title of the PDF or HTML file, as its citation does. The title was that of the overall report.
+- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
+  which only an import reads.
+- `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
+  such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
+  references differed there in their time alone.
+- The files of one build of the Partner Report, the Partner Certificate, or the Validation Report all begin with
+  the time at which the build started, in UTC and with its `Z`, as the build's JSON report does. The reports of
+  single departments had the local time of each render, without a zone.
+- `Build-ReferenceReport.ps1` names each dataset as it begins to calculate it. Up to ten calculations, each of
+  minutes, followed the import without a word.
+- The builds show the rules that a PDF breaks beneath Quarto's warning "PDF validation failed", where veraPDF
+  gives any. They showed the first line alone.
+- `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
+  and not only in that of the Partner Report. `-Verbose:$false` and `-Debug:$false` no longer count as asking for
+  them.
 
 ### Removed
 
@@ -617,6 +768,25 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
+  report without reference data. It stood only in the layout with a reference.
+- A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
+  that installs the package.
+- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
+  table with notes. The notes were not too wide, and nothing changes on the page.
+- The Patient Data Report renders again. Its sections on infections and on
+  surgical procedures called functions that neoipcr no longer exports, so the
+  render stopped at the first of them for every patient found, with an infection
+  or without. They now name each infectious agent by its concept name and take
+  the body-site group of a procedure from all three of its ICHI codes.
+- The reports' title tables now join a selected surveillance-end date range with an en dash,
+  the form the effective analysis period's row beside it already takes; the range printed with a
+  hyphen set off by spaces.
+- The Reference Report's surgery section opening now agrees with the patient count it reports: it
+  read "were operated on" for one patient too. The sentence moved from the content file into the
+  string layer, where a singular form stands for one patient operated on and every other count
+  reads in the plural. Where a figure is missing or NA the opening falls silent and the section
+  opens with its table or the table's note; the report never prints a sentence with holes in it.
 - Both reports say under every pooled figure of the reference when its data are sparse or its
   confidence interval rests on few degrees of freedom. The notes were missing under the shares of
   the infectious agents by type of infection in the Reference Report, under the share of infections
@@ -665,11 +835,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   in both reports' tables of infectious agents, and the reference's pooled rate and quartiles in
   the Partner Report's tables of secondary bloodstream infections and of microbiological testing.
 - Every HTML report that `Build-PartnerReport.ps1` and `Build-ReferenceReport.ps1` write holds its own
-  figures of birth weight and gestational age, and is a single file. The figures stood in files beside
+  figures of birth weight and gestational age in one file. The figures stood in files beside
   the report, named alike for every report in a folder, so that after a build of several departments, or
   a further build into the same folder, all HTML reports there showed the figures of the last one.
   Reports in languages without a source file of their own shared them with the English report too. PDF
-  and DOCX files always held their own figures.
+  and DOCX files always held their own figures. The single HTML file is not wholly self-contained: its
+  display-math formulas load MathJax from the web when the report is opened.
 - The Reference Report of a birth-weight class or a gestational-age range renders from a dataset that
   holds only the tables such a report prints. The report also calculated the tables it did not show,
   and stopped at the first one missing. Asked for a table that its dataset lacks, it now either says
@@ -727,9 +898,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   rate, the total of ventilatory support and its two kinds included.
 - The Partner Report no longer lays a low device-associated rate to little use of the device: the
   rate is one per 1000 device-days, which has the use in its denominator already. Where the
-  department used the device little, the text now says that a low rate may also be due to chance
-  where this means few device-days; where its use is ordinary, much, or unknown, it says nothing of
-  the kind.
+  department used the device little, the text now adds to the possible reasons that chance weighs
+  more where the low use means few device-days; where its use is ordinary, much, or unknown, it adds
+  nothing of the kind.
 - The Partner Report's text on primary sepsis/BSI names the catheter whose rate it compares with,
   and both together only where they stand alike. One stood for the other before: beside a low
   sepsis/BSI rate, a CVC-associated rate above the reference range and a PVC-associated one below it

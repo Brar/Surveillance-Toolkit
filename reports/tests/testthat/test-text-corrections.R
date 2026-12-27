@@ -97,7 +97,7 @@ test_that("every table caption is a title, in title case and without a period", 
     "Incidence Density Rates of Nosocomial Infections",
     "Infections in Which an Infectious Agent Has Been Identified, Including Secondary BSI Following the Infection",
     "Patients Exposed to Risk and Protective Factors and Their Days of Exposure",
-    "Records the NeoIPC Coordinating Centre Reconciled",
+    "Automatic Reconciliation of the Records for This Report",
     "Antibiotic Resistance Diagnostics",
     "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents",
     "Records Flagged by the Validation Rules",
@@ -181,6 +181,17 @@ test_that("a printed date gives the day, the month's name and the full year", {
     expect_identical(sR$months$december, "December")
     expect_length(names(sR$months), 12L)
     expect_identical(sR$date_format, "{day} {month} {year}")
+    # Every month number must reach its own name: a swapped pair in the
+    # formatter or a misspelled name in the string resources otherwise can
+    # leave all sampled months untouched.
+    for (month_number in seq_along(month.name)) {
+      expect_identical(
+        format_date_named(
+          as.Date(sprintf("2026-%02d-01", month_number)), sR),
+        paste("1", month.name[month_number], "2026"),
+        info = month.name[month_number]
+      )
+    }
     # A timestamp reads both of its halves in UTC: a morning instant tagged
     # to a zone east of UTC must not print the day before its UTC time, and
     # a missing instant prints NA rather than a joined "NA NA UTC".
@@ -253,38 +264,78 @@ test_that("the introduction speaks of the dataset and hyphenates the unit", {
   expect_no_match(introduction, "\\bPatient days\\b")
 })
 
-# The resistance table's display strings this change owns call what causes
-# an infection an infectious agent: the section's heading, the rate name and
-# the partner table's two introductions and contrast sentence. Other notes
-# of the table and the methods prose keep their older wording for a
-# coordinated rename with the translations of the whole family.
-test_that("the resistance table's own strings speak of infectious agents", {
+# What causes an infection is an infectious agent: in the resistance table's
+# heading and rate name, in every introduction of the Partner Report, and in
+# every string of the two layers that prints for a dataset of the current
+# release, but for the methods text on the intervals, which counts "pathogens
+# tested". The strings for a dataset of an older release keep the words of the
+# measures that they define, and "recognized pathogen" is a defined term.
+test_that("the headings, introductions, and strings speak of infectious agents", {
   config <- common_yaml()
   expect_identical(config$headings$organism_resistance,
                    "Resistance Rates by Infectious Agent")
   expect_identical(config$`tbl-organism-resistance-rate`$rate_name,
                    "Resistance rate by infectious agent")
-  partner <- yaml::read_yaml(
-    report_file("Partner-Report", "content", "_sR.yaml"))
-  block <- partner$`tbl-organism-resistance-rate`
-  # The cross-reference anchor "@tbl-organism-resistance-rate" is Quarto's
-  # and stands untranslated; it is the surrounding words that must name the
-  # infectious agent.
-  for (key in c("intro", "intro_engine", "abr_table_contrast")) {
-    expect_no_match(gsub("@tbl-organism-resistance-rate", "", block[[key]]),
-                    "[Oo]rganism|[Pp]athogen")
-    expect_match(block[[key]], "infectious agent")
-  }
-  expect_match(block$intro, "resistance rates by infectious agent")
-  expect_match(block$intro_engine, "resistance rates by infectious agent")
-  expect_match(block$abr_table_contrast,
-               "detections of each infectious agent")
+  files <- list.files(report_file("Partner-Report", "content"), "[.]Rmd$",
+                      full.names = TRUE)
+  expect_gt(length(files), 20L)
+  # Quarto's anchors and the names within inline R are no words of the text.
+  prose <- vapply(files, function(file) gsub(
+    "@tbl-[a-z-]+|`r [^`]*`", "", paste(readLines(file, warn = FALSE),
+                                        collapse = " ")), "")
+  older_words <- function(texts) grepl(
+    "organism|pathogen", gsub("recognized\\s+pathogens?", "", texts),
+    ignore.case = TRUE)
+  expect_identical(names(prose)[older_words(prose)], character(0))
+  strings <- unlist(c(config, yaml::read_yaml(
+    report_file("Partner-Report", "content", "_sR.yaml"))))
+  kept <- c("methods.ci_rates",
+            paste0("tbl-organism-resistance-rate.",
+                   c("n_footnote", "pooled_footnote", "rate_denominator",
+                     "rate_numerator", "rate_footnote")),
+            paste0("methods.", c("agent_per_infection", "resistant_pathogens",
+                                 "organism_resistance",
+                                 "infectious_agent_detection")))
+  expect_identical(setdiff(names(strings)[older_words(strings)], kept),
+                   character(0))
 })
 
-# The header states the reporting period the build passed beside the instant
-# of the import. The period arrives as the two dates the caller gave; a
-# build that passed none has no period to state.
-test_that("the header's reporting period joins the two dates the build passed", {
+# A positive culture whose infectious agent the released list cannot classify
+# is rare: the note on the kinds of primary sepsis/BSI counts such infections
+# where there were some, and gives the rule alone where there were none or the
+# dataset gives no count.
+test_that("the note on the kinds of sepsis/BSI counts only what there was", {
+  local((function() {
+    for (report in c("Partner-Report", "Reference-Report")) {
+      partner <- report == "Partner-Report"
+      data <- if (partner) fixture_calc_benchmark_dataset() else
+        fixture_calc_reference_dataset()
+      column <- if (partner) "n_agent_unclassified_own" else "n_agent_unclassified"
+      rows <- data$incidence_density_rate_table
+      expect_true("bsi_recognized" %in% rows$inf, info = report)
+      note_for <- function(count) {
+        rows[[column]][rows$inf == "bsi"] <- count
+        data$incidence_density_rate_table <- rows
+        install_render_setup(report, "none")
+        table <- render_case(report, "none",
+                             if (partner) "benchmark_data" else "reference_data",
+                             data, label = "tbl-incidence-density-rates")
+        notes <- unlist(table$`_footnotes`$footnotes)
+        unique(notes[startsWith(notes, "The 3 kinds of primary sepsis/BSI")])
+      }
+      texts <- sR$`tbl-incidence-density-rates`
+      expect_match(note_for(2L), "the last in 2 BSIs;", fixed = TRUE, info = report)
+      expect_identical(note_for(0L), texts$bsi_kinds_footnote_no_count, info = report)
+      expect_identical(note_for(NA_integer_), texts$bsi_kinds_footnote_no_count,
+                       info = report)
+    }
+  })())
+})
+
+# The header states the reporting period beside the instant of the import: the
+# two dates that a Partner Report's build passed, or that a Reference Report's
+# dataset stores. One date alone, or none, is no period.
+test_that("the header's reporting period joins its two dates", {
   local((function() {
     install_render_setup("Reference-Report", "all")
     expect_identical(
@@ -331,29 +382,34 @@ setup_assignment <- function(report, opening) {
   text
 }
 
-# The reference setup reads the caller's reporting period, which arrives as
-# text and may state none in any of its shapes: absent, empty, a zero-length
-# value, or missing. Each shape gives no period, and none may abort the build.
-test_that("the reference setup reads the period parameter in every shape a caller can pass", {
+# The Reference Report states the period that its dataset was calculated for.
+# The dates of the call bound no dataset that stores none, so they neither
+# stand in for its period nor complete a half of it.
+test_that("the reference setup states the period of its dataset, whatever the call names", {
   local((function() {
     install_render_setup("Reference-Report", "none")
-    run_reference <- function(from, to) {
+    run_reference <- function(from, to, stored = list()) {
       stmt <- setup_assignment("Reference-Report", "dR$reportingPeriod <-")
       env <- new.env(parent = environment())
       env$params <- list(reportingPeriodFrom = from, reportingPeriodTo = to)
+      env$reference_data <- list(metadata = list(dataset_options = stored))
       env$dR <- list()
       eval(parse(text = stmt), envir = env)
       env$dR$reportingPeriod
     }
-    expect_null(run_reference(NULL, NULL))
-    expect_null(run_reference("", ""))
-    expect_null(run_reference(character(0), character(0)))
-    expect_null(run_reference(NA_character_, NA_character_))
-    expect_identical(
-      run_reference("2026-01-05", "2026-06-30"),
-      paste(format_date_named(as.Date("2026-01-05"), sR),
-            format_date_named(as.Date("2026-06-30"), sR),
-            sep = "\u2013"))
+    stored <- list(surveillance_end_from = as.Date("2024-01-01"),
+                   surveillance_end_to = as.Date("2026-10-31"))
+    printed <- paste(format_date_named(stored$surveillance_end_from, sR),
+                     format_date_named(stored$surveillance_end_to, sR),
+                     sep = "\u2013")
+    for (from in list(NULL, "2026-01-05")) {
+      for (to in list(NULL, "2026-06-30")) {
+        expect_identical(run_reference(from, to, stored), printed)
+        expect_null(run_reference(from, to))
+        expect_null(run_reference(from, to, stored["surveillance_end_from"]))
+        expect_null(run_reference(from, to, stored["surveillance_end_to"]))
+      }
+    }
   })())
 })
 

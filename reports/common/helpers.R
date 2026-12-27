@@ -950,10 +950,6 @@ unused_validation_exceptions_markdown <- function(state, usage, sR) {
 get_dataset_options <- function(
     reportingPeriodFrom,
     reportingPeriodTo,
-    birthWeightFrom,
-    birthWeightTo,
-    gestationWeeksFrom,
-    gestationWeeksTo,
     reportingCountries,
     departmentFilter,
     testUnitFilter,
@@ -983,10 +979,6 @@ get_dataset_options <- function(
     include_event = "full",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
-    birth_weight_from = birthWeightFrom,
-    birth_weight_to = birthWeightTo,
-    gestational_age_from = gestationWeeksFrom,
-    gestational_age_to = gestationWeeksTo,
     country_filter = if (!is.null(reportingCountries))
       unlist(strsplit(reportingCountries, ",")),
     department_filter = if (!is.null(departmentFilter))
@@ -1098,6 +1090,33 @@ format_range_filter <- function(from, to, unit, all_label) {
   }
 }
 
+#' Give a knitted document its title
+#'
+#' @param text The knitted text, whose front matter, where it has one, names
+#'   no title
+#' @param title The title
+#' @param latex Whether the text becomes a PDF by way of LaTeX
+#' @return The text, as one string, with the title in its front matter
+with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
+  text <- paste(text, collapse = "\n")
+  titles <- list(title = title)
+  if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
+    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
+    # only a page's text turns into a dash again.
+    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
+                                   fixed = TRUE)
+  }
+  titles <- trimws(yaml::as.yaml(titles), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", titles, "\n---\n\n", text))
+  }
+  paste0("---\n", titles, substring(text, 4L))
+}
+
 #' The date as day, month name and four-digit year
 #'
 #' No report prints the locale's `%x`, whose two-digit year and ambiguous
@@ -1121,10 +1140,10 @@ format_date_named <- function(d, sR) {
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {
@@ -1177,7 +1196,7 @@ format_selected_surveillance_ends <- function(from, to, sR) {
     as.character(interpolate_translation(sR$headerList$surveillanceEndFrom,
                                          date = format_date_named(from, sR)))
   } else {
-    paste(format_date_named(from, sR), format_date_named(to, sR), sep = " - ")
+    paste(format_date_named(from, sR), format_date_named(to, sR), sep = "\u2013")
   }
 }
 
@@ -1534,6 +1553,20 @@ reconciliation_summary_rows <- function(summaries, sR) {
     dplyr::select("label", "records", tidyselect::all_of(count_cols))
 }
 
+#' Whether a reconciliation corrected any record of the datasets compared
+#'
+#' The sentence that announces the table of the reconciliations says that
+#' records were corrected, so it asks this first. Rows in the table are
+#' not enough: they can count only records that were reported and kept as
+#' stored, or show a dash for a count the dataset does not give.
+#' @param summaries List of the `reconciliationSummary` slots that the report
+#'   compares, `NULL` for a dataset without one
+#' @return TRUE where a dataset counts a repaired record
+reconciliation_corrected_records <- function(summaries) {
+  repaired <- unlist(lapply(summaries, `[[`, "n_repaired"))
+  any(repaired > 0L, na.rm = TRUE)
+}
+
 #' Format the reconciliation summaries of one or more datasets as a table
 #'
 #' The rows [reconciliation_summary_rows()] builds, as a gt table; when
@@ -1608,7 +1641,9 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
 }
 
 #' Format dataset metadata and counts into display-ready values (dR fields)
-#' @param metadata List with data_up_to, effective_analysis_period, countries, dataset_options
+#' @param metadata List with data_up_to, effective_analysis_period, countries,
+#'   dataset_options, and the effective_analysis_period_is_whole_range_import
+#'   record neoipcr stamps on an edition's dataset
 #' @param counts Named list of raw numeric values (n_departments, n_patients, etc.)
 #' @param sR String resources
 #' @return Named list of formatted display values
@@ -1648,7 +1683,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
       metadata$dataset_options$surveillance_end_to,
       sR
     ),
-    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
+    effectiveAnalysisPeriodFootnote = if (isTRUE(
+      metadata$effective_analysis_period_is_whole_range_import)) {
+      # neoipcr calculated this dataset from a whole-range import and
+      # records that its period is that import's span; the report presents
+      # one class or range of those patients, and the plain footnote would
+      # name the wrong ones. The stored bounds are no sign: an import
+      # narrowed at the source carries the very options an edition stores.
+      sR$headerList$effectiveAnalysisPeriodFootnoteEdition
+    } else {
+      sR$headerList$effectiveAnalysisPeriodFootnote
+    },
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {
@@ -2085,8 +2130,9 @@ contributors_measures_key <- function(sR, entry) {
 #' row: the table's shared count where its rows enter alike, each row's own
 #' count where they differ. A count of zero enters just as a positive one
 #' does, so the blank quartiles a table prints stand beside the reason.
-#' A table without the column, a dataset saved before the engine carried
-#' it, answers nothing.
+#' A table of which no row shows a quartile prints none of their columns and
+#' answers nothing, nor does one without the column, of a dataset saved before
+#' the engine carried it.
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table.
 #' @return NULL, or a list with the shared `count` or the rows' `counts`,
@@ -2100,12 +2146,9 @@ table_quartile_departments <- function(dataset, table) {
   # benchmark join suffixes the embedded reference's whole table `_ref`,
   # and quartiles are computed for the reference side only, so a benchmark
   # table carries this count under that suffix alone.
-  counts <- if ("quartile_departments" %in% names(tbl)) {
-    tbl[["quartile_departments"]]
-  } else {
-    tbl[["quartile_departments_ref"]]
-  }
-  if (is.null(counts)) {
+  suffix <- if ("quartile_departments" %in% names(tbl)) "" else "_ref"
+  counts <- tbl[[paste0("quartile_departments", suffix)]]
+  if (is.null(counts) || !shows_quartile(tbl, suffix)) {
     return(NULL)
   }
   entered <- unique(counts[!is.na(counts)])
@@ -2813,6 +2856,54 @@ infectious_agents_opening <- function(agents, infections, agents_text,
       sR$infectious_agents_recorded,
       agent_count = agents_text, infection_count = infections_text)
   }
+}
+
+#' Pick the surgery section's opening sentence so it agrees
+#'
+#' The sentence gives the departments that operate and the patients operated
+#' on among them, and its verb follows the patient count: one patient
+#' operated on stands singular. No form follows the departments count: the
+#' catalogue holds one entry for one English text, and this sentence is one
+#' text whatever the departments count. The setup reaches this only where the
+#' section shows its tables and the introduction texts print. Where any
+#' figure is missing or NA — an absent slot, a share whose denominator
+#' carried none, a ratio standing at NA — the helper answers the empty
+#' string: the report is public and a sentence with holes in it is
+#' unreadable, so the section opens with its table or the table's note
+#' instead.
+#' @param patients The raw count of operated patients, as the dataset stored it.
+#' @param parts A named list of the formatted figures by placeholder name,
+#'   as the dataset resources give them.
+#' @param sR String resources; `surgical_procedures_recorded` and its
+#'   singular form give them.
+#' @param table_reference The closing reference to the surgical procedure
+#'   rates table, as its `opening_cross_reference` string gives it where the
+#'   table prints; the empty string where it does not.
+#' @return The filled sentence as a glue object, closed with its own full
+#'   stop, or the empty string where a figure is missing or NA.
+surgical_section_opening <- function(patients, parts, sR,
+                                     table_reference = "") {
+  figures_present <- vapply(parts, function(part) {
+    length(part) == 1L && !is.na(part) && nzchar(part)
+  }, logical(1))
+  if (!all(figures_present)) {
+    return("")
+  }
+  form <- if (is_count_one(patients)) {
+    sR$surgical_procedures_recorded_patients_one
+  } else {
+    sR$surgical_procedures_recorded
+  }
+  interpolate_translation(
+    form,
+    department_count = parts$department_count,
+    department_total = parts$department_total,
+    department_share = parts$department_share,
+    patient_count = parts$patient_count,
+    patient_total = parts$patient_total,
+    patient_share = parts$patient_share,
+    operations_per_patient = parts$operations_per_patient,
+    table_reference = table_reference)
 }
 
 #' Escape text for insertion into LaTeX as literal text

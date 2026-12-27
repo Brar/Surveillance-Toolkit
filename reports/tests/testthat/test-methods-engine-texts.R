@@ -101,38 +101,6 @@ test_that("the Reference Report's shape checks tell the engine's tables", {
   })())
 })
 
-test_that("the contrast sentence names the measures the tables compute", {
-  local((function() {
-    leaked <- c("abr_rate_engine", "organism_rate_engine",
-                "abr_table_contrast", "table_note",
-                "benchmark_data", "infectious_agent_rows", "params")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    infectious_agent_rows <<- "groups"
-    params <<- modifyList(params,
-                          list(includeResistantPathogenInfectionRateTable =
-                                 TRUE))
-    benchmark_data <<- engine_tables()
-    setup_definition("Partner-Report", "table_note")
-    setup_definition("Partner-Report", "abr_rate_engine")
-    setup_definition("Partner-Report", "organism_rate_engine")
-    setup_definition("Partner-Report", "abr_table_contrast")
-    expect_match(collapse_ws(abr_table_contrast),
-                 "reports the infections per 1000 patient-days with a resistant")
-    expect_match(collapse_ws(abr_table_contrast),
-                 "counts the infections with a result for the infectious agent")
-    rm(list = c("abr_table_contrast", "abr_rate_engine",
-                "organism_rate_engine"), envir = globalenv())
-    benchmark_data <<- legacy_tables()
-    setup_definition("Partner-Report", "abr_rate_engine")
-    setup_definition("Partner-Report", "organism_rate_engine")
-    setup_definition("Partner-Report", "abr_table_contrast")
-    expect_match(collapse_ws(abr_table_contrast),
-                 "detections of each infectious agent")
-    expect_no_match(collapse_ws(abr_table_contrast), "1000 patient-days")
-  })())
-})
-
 # The methods files print their text through inline R over what the setup
 # left in the environment; `methods_text()` (in `helper-report-render.R`)
 # knits one file's own line and so reads the choice a render makes from it.
@@ -256,45 +224,15 @@ test_that("the Reference Report keeps the earlier texts on pre-engine data", {
   })())
 })
 
-# The resistance table's introduction and its closing sentence both speak of
-# the measure that table computes, so the setup computes them beside the
-# contrast sentence, from the same shape check, and the introduction file
-# only prints the results.
-test_that("the introduction to the resistance table names the measure its table computes", {
-  local((function() {
-    leaked <- c("organism_rate_engine", "organism_resistance_intro",
-                "organism_resistance_closing",
-                "benchmark_data", "infectious_agent_rows", "params")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    infectious_agent_rows <<- "groups"
-    benchmark_data <<- engine_tables()
-    setup_definition("Partner-Report", "organism_rate_engine")
-    setup_definition("Partner-Report", "organism_resistance_intro")
-    setup_definition("Partner-Report", "organism_resistance_closing")
-    expect_match(collapse_ws(organism_resistance_intro),
-                 "percentage of the infections with a result for it")
-    expect_no_match(collapse_ws(organism_resistance_intro),
-                    "proportion of detections")
-    # A row of the engine's table can be a group, never a species, so the
-    # closing sentence names the row's agent, not a species.
-    expect_match(collapse_ws(organism_resistance_closing),
-                 "targeting that agent", fixed = TRUE)
-    expect_no_match(collapse_ws(organism_resistance_closing), "species",
-                    fixed = TRUE)
-    rm(list = c("organism_resistance_intro", "organism_resistance_closing",
-                "organism_rate_engine"),
-       envir = globalenv())
-    benchmark_data <<- legacy_tables()
-    setup_definition("Partner-Report", "organism_rate_engine")
-    setup_definition("Partner-Report", "organism_resistance_intro")
-    setup_definition("Partner-Report", "organism_resistance_closing")
-    expect_match(collapse_ws(organism_resistance_intro),
-                 "proportion of detections that fall into a given")
-    expect_match(collapse_ws(organism_resistance_closing),
-                 "organism-specific resistance rate for a particular species",
-                 fixed = TRUE)
-  })())
+# The resistance table computes one measure for a dataset of the engine and
+# another for an older one. The methods text beneath the introduction defines
+# the measure at hand, so the introduction, which is one text for both, must not.
+test_that("the introduction to the resistance table defines no measure", {
+  introduction <- readLines(report_path(
+    "Partner-Report", "content/_tbl-intro-organism-resistance.Rmd"), warn = FALSE)
+  expect_match(introduction[[1]],
+               "^@tbl-organism-resistance-rate presents resistance rates by infectious agent\\.")
+  expect_no_match(introduction, "`r|detection|result|percentage|proportion|species")
 })
 
 # An inline R span is preserved verbatim by the translation pipeline, so the
@@ -313,13 +251,49 @@ test_that("the infectious-agent openings keep their words out of inline R", {
   }
 })
 
+# The three tables come from calculations of their own, so a dataset can hold
+# one of them in the engine's shape and another in the earlier one. Each
+# methods file therefore follows the flag of its own table alone, which shows
+# only where the flags differ.
+test_that("each methods file follows the shape of its own table", {
+  local((function() {
+    flags <- c(abr = "abr_rate_engine", organism = "organism_rate_engine",
+               detection = "detection_rate_engine")
+    engine <- c(abr = "infections per 1000 patient-days with at least one",
+                organism = "counts the infections with a result for the infectious agent",
+                detection = "positive share measures the proportion of the tested infections")
+    earlier <- c(abr = "rate at which detected pathogens fall",
+                 organism = "organism-level detections",
+                 detection = "proportion of infections in which at least one")
+    on.exit(rm(list = intersect(c(flags, "params"), ls(globalenv())),
+               envir = globalenv()))
+    for (report in c("Partner-Report", "Reference-Report")) {
+      install_render_setup(report, "none")
+      params <<- list(includeAntibioticResistanceTestRateTable = FALSE)
+      for (own in names(flags)) {
+        for (own_is_engine in c(TRUE, FALSE)) {
+          for (flag in flags) {
+            assign(flag, if (flag == flags[[own]]) own_is_engine else !own_is_engine,
+                   envir = globalenv())
+          }
+          text <- collapse_ws(methods_text(report, methods_files[[own]]))
+          printed <- if (own_is_engine) engine else earlier
+          other <- if (own_is_engine) earlier else engine
+          expect_match(text, printed[[own]], fixed = TRUE,
+                       info = paste(report, own, own_is_engine))
+          expect_no_match(text, other[[own]], fixed = TRUE,
+                          info = paste(report, own, own_is_engine))
+        }
+      }
+    }
+  })())
+})
+
 # The Reference Report's overview paragraph states the measures' denominators
-# for the whole report, and the Partner Report introduces its testing table
-# with the measures that table computes. On engine data both say otherwise:
-# the detection figures are positive shares over the tested infections, the
-# resistant-agent rate runs per 1000 patient-days, and the testing table
-# gives no agent-specific frequency at all. Each text therefore has an
-# `_engine` variant selected on the shape flags.
+# for the whole report. On engine data it says otherwise than on earlier data:
+# the detection figures are positive shares over the tested infections, and the
+# resistant-agent rate runs per 1000 patient-days. Each sentence therefore has
+# an `_engine` variant selected on the shape flags.
 test_that("the Reference introduction states the denominators the data's tables compute", {
   local((function() {
     shown <- c("incidence_table_prints", "device_table_prints",
@@ -392,6 +366,10 @@ test_that("the Reference introduction states the denominators the data's tables 
   })())
 })
 
+# The Partner Report introduces its testing table with the measures that
+# table computes. On engine data it says otherwise: the testing table gives
+# no agent-specific frequency at all. The text therefore has an `_engine`
+# variant selected on the shape flag.
 test_that("the Partner testing-table introduction names the measures its table holds", {
   local((function() {
     leaked <- c("detection_rate_engine")

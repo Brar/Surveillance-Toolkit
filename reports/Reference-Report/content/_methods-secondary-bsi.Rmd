@@ -1,1 +1,1 @@
-`r sR$methods$secondary_bsi`
+`r paste(if (secondary_bsi_rate_engine) sR$methods$secondary_bsi else sR$methods$secondary_bsi_stored, if (quartiles_shown) sR$methods$secondary_bsi_quartile_suppression)`

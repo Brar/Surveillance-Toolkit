@@ -73,6 +73,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
     schleiferi, Streptococcus massiliensis, and Parageobacillus thermoglucosidasius.
 - The printed antibiotics list follows WHO's AWaRe classification of 2025 — ticarcillin/clavulanic
   acid prints under Watch — and the colophon cites that edition with WHO's suggested citation.
+- The NeoIPC logo on the title page is vector artwork in the brand's exact colours, and the one on the
+  collection sheets is the original horizontal logo, where it was a reconstruction from the vertical
+  one.
 
 ### Fixed
 

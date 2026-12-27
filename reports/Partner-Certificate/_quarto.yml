@@ -3,7 +3,6 @@ project:
 profile:
   group:
     - [en, de, it]
-date-meta: now
 echo: false
 engine: knitr
 filters: ["../filters/pandoc-quotes.lua"]
@@ -55,4 +54,4 @@ format:
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
         \ModifyLayer[addvoffset=-.6ex]{plain.scrheadings.foot.above.line}
         \addtokomafont{pagefoot}{\footnotesize}
-        \ifoot*{\includegraphics[width=1.37cm]{../logos/eu-flag.png}}
+        \ifoot*{\includegraphics[height=1.01cm]{../logos/EU-Emblem.pdf}}
