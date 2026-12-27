@@ -110,8 +110,10 @@ format:
         \newcommand{\FooterText}{}
         \cfoot*{%
           \raggedright
-          \hspace{1.73cm}\parbox[b][1.01cm][s]{0.8\textwidth}{\advance\baselineskip 0pt plus 20pt\relax\FooterText}
+          \hspace{1.73cm}\parbox[b][1.01cm][c]{0.8\textwidth}{\FooterText}
         }
+        % The publisher's name in the citation divides between its two words.
+        \babelhyphenation{Universitäts-medizin}
         \usepackage{hyperref}
         \hypersetup{pdfcopyright={{[en]The report's own text is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence; as the third-party content it reproduces is licensed for non-commercial use, the report as a whole may be used only for non-commercial purposes.}}}
   docx:
