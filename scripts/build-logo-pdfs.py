@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Write the NeoIPC logo as PDF files for the reports, from the artwork in common/img.
+"""Write the reports' marks — the NeoIPC logo and the European Union emblem — as PDF files, from the
+artwork in common/img.
 
-LaTeX places no SVG without a converter at render time, so the reports read the logo as a PDF. They read it
-from reports/logos, because the reporting service ships that directory with the reports and nothing of
-common/img. The files are committed, and test_build_logo_pdfs.py holds them to the artwork, so a changed logo
-needs one run of this script:
+LaTeX places no SVG without a converter at render time, so the reports read these marks as PDF. They read
+them from reports/logos, because the reporting service ships that directory with the reports and nothing of
+common/img. The files are committed, and test_build_logo_pdfs.py holds them to the artwork, so a changed
+mark needs one run of this script:
 
     python scripts/build-logo-pdfs.py
 
-Each file is written by hand, object by object: a page that draws the paths in the brand's two colours, and
-nothing else. So it holds no date, no producer, and no font that a PDF/A document would inherit, and the same
-artwork gives the same bytes on every machine.
+Each file is written by hand, object by object: a page that draws the paths in the two colours of that
+artwork, and nothing else. So it holds no date, no producer, and no font that a PDF/A document would
+inherit, and the same artwork gives the same bytes on every machine.
 """
 
 from __future__ import annotations
@@ -28,8 +29,11 @@ TARGET = ROOT / "reports" / "logos"
 
 SVG = "{http://www.w3.org/2000/svg}"
 
-NOTICE = ("The NeoIPC logo is owned by Fondazione Penta ETS and is not covered by this repository's MIT licence. "
-          "Confirm any reuse with the NeoIPC/Penta team.")
+NEOIPC_NOTICE = ("The NeoIPC logo is owned by Fondazione Penta ETS and is not covered by this repository's "
+                 "MIT licence. Confirm any reuse with the NeoIPC/Penta team.")
+
+EU_EMBLEM_NOTICE = ("The European Union emblem is governed by the European Union's own conditions of use "
+                    "for its flag and emblem and is not covered by this repository's MIT licence.")
 
 # The elements of the artwork that say something about it and draw nothing.
 FURNITURE = {f"{SVG}title", f"{SVG}desc", f"{SVG}metadata", f"{SVG}style"}
@@ -43,11 +47,12 @@ ATTRIBUTES = {
 
 
 class Logo(NamedTuple):
-    """An artwork and the free space around it on the page, in the artwork's units.
+    """An artwork, the free space around it on the page in the artwork's units, and its rights notice.
 
     The space belongs to the logo's own page in the master and is part of how the reports place it: they
     give the width of the page, not that of the mark. An artwork whose view box holds the space already
-    needs none here.
+    needs none here. The notice stands in the file's own header, since the PDF circulates inside a report
+    far away from the repository that explains whose mark it is.
     """
 
     source: str
@@ -56,6 +61,7 @@ class Logo(NamedTuple):
     top: float = 0.0
     right: float = 0.0
     bottom: float = 0.0
+    notice: str = NEOIPC_NOTICE
 
 
 LOGOS = (
@@ -63,6 +69,8 @@ LOGOS = (
     # The master's page is 761.180 by 336.904 units.
     Logo("NeoIPC-Logo-Horizontal.svg", "NeoIPC-Logo-Horizontal.pdf",
          left=84.851, top=83.915, right=83.336, bottom=84.007),
+    # The page holds the whole description: 180 units high, 270 wide, so the file shows on any viewer.
+    Logo("EU-Emblem.svg", "EU-Emblem.pdf", notice=EU_EMBLEM_NOTICE),
 )
 
 OPERANDS = {"M": 2, "L": 2, "C": 6, "Z": 0}
@@ -147,7 +155,7 @@ def pdf(logo: Logo, artwork: Path = ARTWORK) -> bytes:
         " /Resources << >> /Contents 4 0 R >>",
         f"<< /Length {len(content)} >>\nstream\n{content}\nendstream",
     ]
-    text = f"%PDF-1.7\n% {NOTICE}\n"
+    text = f"%PDF-1.7\n% {logo.notice}\n"
     offsets = []
     for index, body in enumerate(objects, start=1):
         offsets.append(len(text))

@@ -224,26 +224,35 @@ fig-alt:
     # carries no curve, only the reference box plot and its marks in panel B.
     reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
   # Translators: the value sentences that follow the construction sentence of
-  # the case-mix figures' screen-reader text above, one per drawn part. Each
-  # stands only where the figure draws its part: the count where the figure
-  # prints, the quartiles and mean wherever that dataset's box plot prints,
-  # and the span wherever its curve prints. "This department" is the report's
+  # the case-mix figures' screen-reader text above, one per drawn part. The
+  # count sentence stands where the benchmark's box plot draws, the quartiles
+  # and mean sentences where the dataset's named box plot draws. The
+  # department's own count belongs to the caption and stands in no sentence
+  # here, and a drawn curve spans none either: its stored ends read wider or
+  # narrower than the figure's own claim. "This department" is the report's
   # department; "the reference data" is the network's reference dataset, a
   # Partner Report's benchmark and what the Reference Report draws. The count
-  # sentences agree with their number and carry a `_one` sibling, as the
-  # families in docs/count-dependent-strings.md do. Values are the figure's
-  # own stored numbers under its axis labels: birth weights in whole grams,
-  # gestational ages in completed weeks.
+  # is never one, these figures drawing from ten records, so the sentence
+  # needs no `_one` sibling. The value forms below state every number
+  # rounded to a whole unit first: birth weights in whole grams, gestational
+  # ages in whole weeks and days. `weeks_completed` reads a reference
+  # quartile or mean the engine holds only to its completed week, where that
+  # week joins fewer than three departments; it names no day, as the stored
+  # value says none. The `_day_one` sibling agrees in the days' count; a
+  # week-one form, a completed-week-one form, and grams need none, no
+  # infant's gestational age being one week and no figure's mean birth
+  # weight one gram.
   data:
-    count-department: "The figure shows {count} patients of this department."
-    count-department_one: "The figure shows {count} patient of this department."
-    count-reference: "The figure shows {count} patients of the reference data."
-    count-reference_one: "The figure shows {count} patient of the reference data."
+    count-reference: "The figure shows {count} patients in the reference data."
     values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
     values-reference: "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
-    curve-department: "The density curve of this department spans {from} to {to}."
-    curve-reference: "The density curve of the reference data spans {from} to {to}."
+    weeks-days: "{weeks} weeks {days} days"
+    weeks-days_day_one: "{weeks} weeks {days} day"
+    weeks: "{weeks} weeks"
+    weeks_completed: "{weeks} completed weeks"
+    grams: "{grams} grams"
 fig_sample_size: "(N = {count} patients)"
+fig_sample_size_one: "(N = {count} patient)"
 # Translators: the leading line of the notes that stand in a case-mix
 # figure; the condition, and for the reference note its reason, follow as
 # the figure's caption.
@@ -296,6 +305,13 @@ headerList:
   dataUpTo: "Data up to"
   reportingPeriod: "Reporting period"
   effectiveAnalysisPeriod: "Effective analysis period"
+  # The effective period a class or range edition carries: neoipcr states it
+  # as the whole dataset's span, so the footnote says whose span it is.
+  effectiveAnalysisPeriodFootnoteEdition: >-
+    The effective analysis period is the time span between the surveillance
+    end date of the earliest patient and the surveillance end date of the
+    latest patient in the whole dataset. This report presents one class or
+    range of the patients in that dataset.
   gestationalAgeFilter: "Gestational age filter"
   ignoresInclusionCriteria: "ignores the NeoIPC Surveillance inclusion criteria."
   includesTestDepartments: "includes test departments"
@@ -705,6 +721,11 @@ patient_days: "Patient-days"
 # translation unchanged; only the position of the percent sign is yours.
 percent_value: "{value}%"
 si: "Severe infection"
+# Says in words, for a reader who does not know DHIS2's statuses, that a
+# stay in the record was cancelled; it stands under the stay's own heading.
+# Translators: "stay" is a patient's time under surveillance at one
+# department, from admission to the end of that surveillance.
+stay_cancelled_notice: "This stay was cancelled."
 surgical_procedures: "Surgical Procedures"
 # The eight procedure groups the surgical-procedure tables list, keyed by the group code
 # `get_procedure_group()` returns. §13.9.2 defines the groups by body site in a fixed order; the tables
@@ -794,6 +815,20 @@ residual_above_genus_footnote: >-
 infectious_agents_source_note: >-
   The infectious agents' names and groups come from the NeoIPC list of infectious
   agents, whose sources and their terms are listed under {section}.
+# The same note where every dataset the tables read names one and the same
+# release of the list: which infectious agents a reporting group holds cannot be
+# looked up without knowing which release's groups the report followed. {release}
+# fills with the version number stored in the dataset's metadata, hyperlinked to
+# that release's page; the code beside these keys builds the link, and the number
+# and the address never translate.
+# Translators: keep {release} and {section} as written; {release} fills with a
+# version number like "0.2.0-alpha", hyperlinked as a whole. The word "release"
+# belongs to this sentence: give it the case and the article the version number
+# needs beside "come from", and place the number wherever the language wants it.
+infectious_agents_source_note_release: >-
+  The infectious agents' names and groups come from release {release} of the
+  NeoIPC list of infectious agents, which defines the groups; its sources and
+  their terms are listed under {section}.
 # The footnotes of the intervals and flags the analysis package stores beside
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator — the
@@ -890,7 +925,6 @@ tbl-abr-infection-rate:
     agent of this resistance category was detected. Because a single infection
     may involve resistant infectious agents from more than one infectious-agent
     group, the infectious-agent-level subtotals may sum to more than the Total.
-  no_data: "No infection data on resistant infectious agents available for these report settings."
   pooled_footnote: "{column}: The infection rate with resistant infectious agents calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infection rate with resistant infectious agents calculated across all departments: the infections per 1000 patient-days with at least one infectious agent recorded resistant in this category."
   rate_denominator: "Number of infections with a detected infectious agent"
@@ -1010,7 +1044,7 @@ tbl-organism-resistance-rate:
   n_footnote_engine: >-
     {column}: The infections with at least one infectious agent at or beneath
     the row recorded resistant in this category.
-  no_data: "No organism-specific resistance data available for these report settings."
+  no_data: "No infectious-agent resistance data available for these report settings."
   pooled_footnote: "{column}: The organism-specific resistance rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infectious-agent resistance rate calculated across all departments: the infections with a result for an infectious agent of the row in which at least one was recorded resistant in this category, as a percentage."
   rate_denominator: "Number of tested detections of the organism"
@@ -1102,7 +1136,6 @@ tbl-device-associated-incidence-density-rates:
   n_dev_ass_inf: "Number of device-associated infections"
   n_dev_days: "Device days"
   n_footnote: "{column}: The aggregated number of device-associated infections in all infants."
-  no_data: "No device-associated infection data available for these report settings."
   pooled_footnote: "{column}: The Device-Associated Incidence Density Rate calculated across all infants from all departments."
   tbl-cap: "Incidence Density Rates of Device-Associated Infections"
   cvc: "CVC-associated sepsis/BSI"
@@ -1143,7 +1176,6 @@ tbl-incidence-density-rates:
     the protocol does not use, is the rest. Together they make up NEC.
   nec_medical: "Medical NEC"
   nec_surgical: "Surgical NEC"
-  no_data: "No infection data available for these report settings."
   pooled_footnote: "{column}: The Incidence Density Rate calculated across all infants from all departments."
   si_footnote: "{endpoint} is a composite endpoint combining primary sepsis/BSI and pneumonia."
   tbl-cap: "Incidence Density Rates of Nosocomial Infections"
@@ -1376,7 +1408,6 @@ tbl-risk-density-rates:
   # sparse-data footnote.
   access_share_sparse_units: "days of therapy"
   kmc_day_footnote: "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
-  no_data: "No risk/protective factor data available for these report settings."
   exposure_density_rate: "Exposure Density Rate"
   pooled_footnote: "{column}: The Exposure Density Rate calculated across all infants from all departments in the reference data."
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
@@ -1394,7 +1425,6 @@ tbl-secondary-bsi-rates:
     Followed up: the share of the type's infections followed up for a secondary
     BSI; the infections not followed up are not in the rate.
   n_footnote: "{column}: The aggregated number of infections where a secondary BSI was recorded."
-  no_data: "No secondary BSI data available for these report settings."
   pooled_footnote: "{column}: The secondary BSI rate calculated across all infants from all departments."
   rate_denominator: "Number of infections with follow-up for secondary BSI"
   # The entity the rate's denominator counts, for the share form of the
@@ -1830,16 +1860,16 @@ methods:
     This section reports infectious-agent-specific resistance rates — for each
     infectious agent, the percentage of the infections in which it had a
     result for a resistance category in which it was recorded resistant in
-    that category. Unlike the resistant-pathogen infection rate, which counts
-    the infections per 1000 patient-days with a resistant infectious agent,
-    this metric counts the infections with a result for the infectious agent:
-    for example, the percentage of the infections in which Klebsiella
-    pneumoniae had a result for carbapenems in which it was recorded
+    that category. Unlike the infection rate with resistant infectious agents,
+    which counts the infections per 1000 patient-days with a resistant
+    infectious agent, this metric counts the infections with a result for the
+    infectious agent: for example, the percentage of the infections in which
+    Klebsiella pneumoniae had a result for carbapenems in which it was recorded
     carbapenem-resistant.
   infectious_agent_detection: >-
     The infectious agent detection rate measures the proportion of infections in
     which at least one infectious agent was identified. Higher detection rates
-    for sepsis/BSI may reflect thorough microbiological workup practices. Lower
+    for sepsis/BSI may reflect extensive microbiological workup. Lower
     detection rates for NEC are expected because the NEC surveillance definition
     is based on radiological and clinical criteria, and pathogens are only
     recorded when a secondary bloodstream infection occurs.
@@ -1848,14 +1878,14 @@ methods:
     which at least one infectious agent was identified. For a primary
     sepsis/BSI the share is over every episode, clinical sepsis included,
     because the form does not record whether a blood culture was taken.
-    Higher shares for sepsis/BSI may reflect thorough microbiological workup
-    practices. NEC has no row: its infectious agents are recorded only for a
+    Higher shares for sepsis/BSI may reflect extensive microbiological
+    workup. NEC has no row: its infectious agents are recorded only for a
     secondary bloodstream infection.
   resistance_test: >-
     The antimicrobial susceptibility testing (AST) rate measures the proportion
-    of eligible pathogens for which a resistance test result was recorded. Low
-    AST rates may indicate gaps in microbiological diagnostic capacity and can
-    limit the ability to detect resistant organisms.
+    of eligible infectious agents for which a resistance test result was
+    recorded. Low AST rates may reflect which microbiological diagnostics are
+    available and can limit the detection of resistant infectious agents.
   risk_density: >-
     Exposure density rates measure the number of days a risk or protective
     factor was present per 100 patient-days. A catheter day or a day of
@@ -1923,9 +1953,8 @@ sourceLabels:
 sourcesAttributions:
   intro: >-
     The classifications, names, and figures this report presents draw on the sources
-    named below. The report attributes every source it draws on and reproduces each
-    source's material under the terms that source sets; those terms stay the source's
-    own.
+    named below. The report reproduces each source's material under the terms that
+    source sets; those terms stay the source's own.
   infectiousAgentSources: Sources of the Infectious-Agent Classification
   antibioticSources: Sources of the Antibiotic Classification
   # Shown only in a translated edition. The citations and licence notices stand in

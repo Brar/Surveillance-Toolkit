@@ -48,3 +48,19 @@ Each lockup has a minimum size below which it is not legible, and generated shee
 one comfortably above it, at 42 mm. The minima are a brand requirement rather than a typographic
 judgement — check them before changing `LOGO_W` in `scripts/build-collection-sheets.py` or the width of a
 logo in a report.
+
+## The European Union emblem
+
+`EU-Emblem.svg` is drawn from the European Union's own description of its emblem, not converted from one
+of its bitmaps: a rectangle one and one-half times its height H, twelve upright five-pointed stars
+centred on the circle of radius H/3 about the centre, each star inscribed in a circle of radius H/18. The
+view box is 270 by 180 units, so H is 180, the stars' circle has radius 60 and each star radius 10 —
+whole numbers of the description — and the file alone, opened in any viewer, shows the emblem. The
+colours are the description's two, **`#003399`** and **`#ffcc00`**, applied through the classes `eu-blue`
+and `eu-yellow`, which a consumer must define as it must the brand's.
+
+The reports place the emblem as `EU-Emblem.pdf` in `reports/logos/`, 1.01 cm high — a hair above the
+centimetre, so no rounding in a PDF's numbers draws it below one — as they place the NeoIPC logos and for
+the same reason; `python scripts/build-logo-pdfs.py` writes it from this file, and a test fails while it
+differs. The PDF's own header carries the notice that the emblem is governed by the EU's own conditions
+of use for its flag and emblem, not by this repository's licence.

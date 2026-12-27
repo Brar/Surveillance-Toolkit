@@ -480,8 +480,9 @@ $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-Neo
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 # Snapshot whether the switches below were named at all, for the forwarding to the
 # children in the scriptblock below: there $PSBoundParameters is the scriptblock's
 # own empty dictionary, so mere presence cannot be asked from inside it.
@@ -500,10 +501,8 @@ $logLevel =
 # -Quiet silences everything below a warning. SilentlyContinue does not: it leaves
 # Write-Host lines on screen, this script's own as well as the module functions'. Ignore
 # silences the script's own, the build scriptblock below included; a module function's
-# lines need -InformationAction Ignore at the call, which the data step and the report call
-# take from $moduleInformationAction. The render this script runs itself, outside the
-# helpers, already writes a failed child's error lines to the error stream, which quiet
-# runs keep.
+# lines need -InformationAction Ignore at the call, which the data step, the render, and the
+# report call take from $moduleInformationAction.
 $moduleInformationAction = 'SilentlyContinue'
 if ($Quiet) {
     $VerbosePreference       = 'SilentlyContinue'
@@ -595,6 +594,15 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
     }
 
+    # The class or range compared with, which tells apart the files of one department's reports against
+    # several references. A stored comparison holds its own reference, and the report prints that one.
+    $editionTableFilePath = Join-Path $reportDirPath '..' 'common' 'reference-editions.R'
+    $referenceName = if ($isDataFileMode) { Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteDataFilePath -EditionTableFilePath $editionTableFilePath } else { 'none' }
+    if ($referenceName -eq 'none' -and $ReferenceDataFile) {
+        $referenceName = Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteRefFilePath -EditionTableFilePath $editionTableFilePath
+    }
+    $referenceSuffix = if ($referenceName -in 'none', 'overall') { '' } else { ".$referenceName" }
+
     # $outputDirPath already resolved before Set-Location
 
     # Step counts depend on $siteCodes which is resolved inside the try block
@@ -609,8 +617,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
 
         foreach ($siteCode in $siteCodes) {
-            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-            $jsonFileName = "${jsonTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}.json"
+            $jsonFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}${referenceSuffix}.json"
             $jsonOutFilePath = if ($outputDirPath) {
                 Join-Path $outputDirPath $jsonFileName
             } else {
@@ -698,9 +705,6 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
             foreach ($siteCode in $siteCodes) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."
 
-                # Build file name and paths
-                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-
                 # Build -P parameter list (only supported QMD params)
                 $qmdParams = @{}
 
@@ -770,7 +774,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # For each requested output format, render a report
                 foreach ($format in $renderFormats) {
                     # QUARTO requires the -o value to be filename-only (no path component). Use GetFileName just to be safe.
-                    $outFileName = [System.IO.Path]::GetFileName("${timestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}.${locale}.${format}")
+                    $outFileName = [System.IO.Path]::GetFileName("${scriptTimestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}${referenceSuffix}.${locale}.${format}")
 
                     # Prepare log entry for this run/format
                     $currentEntry = New-NeoIPCBuildStep -SiteCode $siteCode -OutputLocale $lang -OutputFormat $format -OutputFileName $outFileName -QmdFilePath $qmdFilePath -QmdParams $qmdParams
@@ -797,69 +801,17 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     Write-Progress -Activity 'Partner Report Build' -Status "Rendering $format for $siteCode ($lang)" -PercentComplete $pct
 
                     $target = "$outFileName for site $siteCode (lang: $lang, format: $format)"
-                    $currentMessages = New-Object System.Collections.Generic.List[string]
                     if ($PSCmdlet.ShouldProcess($target, "Render Partner Report")) {
-                        # Execute the render and collect messages
-                        $errorLine = ''
-                        $isError = $false
-
-                        # Debug: show full Quarto command as it will be executed (args with spaces quoted)
-                        $quartoArgsQuoted = $quartoArgs | ForEach-Object {
-                            if ($_ -match '\s') { '"' + ($_.ToString().Replace('"', '\"')) + '"' } else { $_.ToString() }
-                        }
-                        Write-Debug "Quarto command: quarto $($quartoArgsQuoted -join ' ')"
-
-                        & quarto @quartoArgs 2>&1 | ForEach-Object -Process {
-                            $s = "$_"
-                            if ($s -eq 'System.Management.Automation.RemoteException') { $s = '' }
-
-                            $currentMessages.Add($s) | Out-Null
-
-                            if ($isError) {
-                                if ($errorLine.Length -gt 0) { Write-Error -Message $errorLine; $errorLine = '' }
-                                Write-Error -Message $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Error') {
-                                # This wrapper classifies its own Quarto output
-                                # rather than going through Invoke-QuartoRender,
-                                # so it shares that function's classifier instead
-                                # of keeping a second copy of the patterns.
-                                $isError = $true
-                                $errorLine = $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
-                                $s | Write-Warning
-                            }
-                            elseif (Test-NeoIPCRenderAnnouncement -Line $s) {
-                                # The loader's line naming the neoipcr it
-                                # loaded, shown as in Invoke-QuartoRender.
-                                $s | Write-Host
-                            }
-                            else {
-                                $s | Write-Verbose
-                            }
-                        }
-
-                        # The last line can be the error: flush the pending line the way
-                        # the helpers do, or a failure's reason reaches neither stream.
-                        if ($isError -and $errorLine.Length -gt 0) { Write-Error -Message $errorLine }
-
-                        # Record exit status
-                        $currentEntry.exitCode = $LASTEXITCODE
-                        $currentEntry.messages += $currentMessages
-
-                        if (-not $isError -and $LASTEXITCODE -eq 0) {
-                            Write-Host "done." -ForegroundColor Green
-                            $currentEntry.status = 'success'
+                        $result = Invoke-QuartoRender -Arguments $quartoArgs -Description $target -InformationAction $moduleInformationAction
+                        $currentEntry = $currentEntry | Complete-NeoIPCBuildStep -Result $result
+                        if ($result.Status -eq 'Success') {
                             $outFilePath = if ($outputDirPath) { Join-Path $outputDirPath $outFileName } else { Join-Path $reportDirPath '_output' $outFileName }
                             $outputFiles += $outFilePath
                         }
-                        elseif ($LASTEXITCODE -ne 0 -or $isError) {
-                            $errMsg = "Quarto returned exit code $LASTEXITCODE for site $siteCode (lang: $lang, format: $format)."
+                        else {
+                            $errMsg = "Quarto returned exit code $($result.ExitCode) for site $siteCode (lang: $lang, format: $format)."
                             Write-Error $errMsg
                             $errors += $errMsg
-                            $currentEntry.status = 'error'
-                            if ($LASTEXITCODE -ne 0) { $currentEntry.messages += "Quarto exit code $LASTEXITCODE" }
                         }
                     }
                     else {

@@ -35,6 +35,7 @@ report_path <- function(...) {
 # discards debug lines as the stand-ins of `helper-report-common.R` and
 # `render_case` do.
 install_render_setup <- function(report, ci) {
+  before <- ls(globalenv())
   suppressMessages(library(gt))
   # The Partner Report's setup loads patchwork for the `/` composition that
   # ends its case-mix figure chunks; the harness loads it the same way, so
@@ -112,6 +113,13 @@ install_render_setup <- function(report, ci) {
   # where it has none.
   setup_def("copyright_holder", optional = TRUE)
   setup_def("citation_text", optional = TRUE)
+  # The Reference Report's three infectious-agent table chunks read the slots
+  # they try from the slot lists its `_setup.qmd` assigns; the Partner setup
+  # names none of these, so these reads install where the report's file
+  # assigns them and pass over where it does not.
+  setup_def("abr_rate_slots", optional = TRUE)
+  setup_def("infectious_agent_resistance_slots", optional = TRUE)
+  setup_def("agent_per_infection_slots", optional = TRUE)
   setup_def("ci_pattern_text_wrap")
   setup_def("ci_pattern_text_default")
   setup_def("ci_pattern_text")
@@ -124,6 +132,19 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
+  # The names one install puts in the global environment are that file's
+  # business and no other's: left standing, they let a later file read one
+  # report's string layer, locale or slot list for its own. Each install
+  # removes what it itself added, at the end of the file whose test called
+  # it, so nothing a test binds afterwards is touched and the second install
+  # of a file, adding nothing new, defers nothing.
+  added <- setdiff(ls(globalenv()), before)
+  if (length(added) > 0L) {
+    withr::defer({
+      present <- intersect(added, ls(globalenv()))
+      if (length(present) > 0L) rm(list = present, envir = globalenv())
+    }, envir = testthat::teardown_env())
+  }
   invisible(TRUE)
 }
 
@@ -257,12 +278,16 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   # report computes rather than a copy the harness keeps.
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
-    setup_definition(report, "not_comparable_tables")
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    setup_definition(report, "not_comparable_tables", src = src)
     # The surgery chunk reads whether its table prints from `_setup.qmd`
     # (the section's prose reads the derived `surgery_prose_names_table`
-    # there); the harness pulls that same reading so a surgery case built
-    # through it sees the state the render would.
-    setup_definition(report, "surgery_table_state")
+    # there), as does the chunk on infectious-agent detection, which the
+    # comparison texts name; the harness pulls the same readings so a case
+    # built through it sees the state the render would.
+    setup_definition(report, "surgery_table_state", src = src)
+    setup_definition(report, "detection_table_printed", src = src)
   }
   stem <- if (is.null(table)) label else table
   build_labelled_chunk(

@@ -364,20 +364,64 @@ include_shared <- function(file_name) {
   )
 }
 
+# The base of the address of a release page of the infectious-agent list: the
+# repository's releases carry the tag `infectious-agents-v` before the version.
+# The address is no translation string; this constant and the stored version
+# build it alone.
+infectious_agents_release_url_base <-
+  "https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v"
+
+# NEOIPC-PERMANENT(infectious-agents-release-from-metadata): a stored dataset
+# predates the metadata's release member and stores no release forever, so its
+# tables keep the sentence that names the list alone; no deployment can change
+# what a persisted dataset holds.
+
 #' The shared source note under each infectious-agent table
 #'
 #' Names the closing section in words so a reader finds the sources' terms wherever
 #' the list's content is reproduced. The section name is filled from the report's own
 #' heading string, so the note and the heading stay in step through translation.
 #'
+#' Where every dataset the tables read stores the same release of the list, the note
+#' names it too — which release a reporting group's names follow cannot otherwise be
+#' looked up. The name is the version stored in each dataset's metadata, hyperlinked
+#' to that release's page. A dataset that stores no release, and a report whose two
+#' datasets name different ones, leave no single answer for the note to give, and the
+#' sentence that names the list alone stands.
+#'
 #' @param gt_tbl The table the note goes under.
+#' @param dataset_metadata The metadata of the datasets the table is built from: the
+#'   Reference Report's three tables pass `list(reference_data$metadata)`, and the
+#'   Partner Report's three pass its own and the reference dataset's metadata,
+#'   `list(benchmark_data$metadata$own, benchmark_data$metadata$ref)`; the reference's
+#'   entry is NULL where no comparison was merged, and no dataset stands behind it.
 #' @return The table with the note added.
-add_infectious_agents_source_note <- function(gt_tbl) {
-  gt::tab_source_note(
-    gt_tbl,
-    source_note = interpolate_translation(
-      sR$infectious_agents_source_note,
-      section = sR$headings$sources_and_attributions))
+add_infectious_agents_source_note <- function(gt_tbl, dataset_metadata) {
+  dataset_metadata <- dataset_metadata[
+    !vapply(dataset_metadata, is.null, logical(1))]
+  versions <- vapply(dataset_metadata, function(metadata) {
+    version <- metadata$infectious_agent_tables$version
+    if (is.character(version) && length(version) == 1L &&
+        !is.na(version) && nzchar(version)) version else ""
+  }, character(1L))
+  if (length(versions) > 0L && !any(versions == "") &&
+      length(unique(versions)) == 1L) {
+    release <- paste0(
+      "[", versions[[1L]], "](",
+      infectious_agents_release_url_base, versions[[1L]], ")")
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = gt::md(interpolate_translation(
+        sR$infectious_agents_source_note_release,
+        release = release,
+        section = sR$headings$sources_and_attributions)))
+  } else {
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = interpolate_translation(
+        sR$infectious_agents_source_note,
+        section = sR$headings$sources_and_attributions))
+  }
 }
 
 #' The formula of a rate, as a table's footnote prints it
@@ -1046,6 +1090,33 @@ format_range_filter <- function(from, to, unit, all_label) {
   }
 }
 
+#' Give a knitted document its title
+#'
+#' @param text The knitted text, whose front matter, where it has one, names
+#'   no title
+#' @param title The title
+#' @param latex Whether the text becomes a PDF by way of LaTeX
+#' @return The text, as one string, with the title in its front matter
+with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
+  text <- paste(text, collapse = "\n")
+  titles <- list(title = title)
+  if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
+    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
+    # only a page's text turns into a dash again.
+    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
+                                   fixed = TRUE)
+  }
+  titles <- trimws(yaml::as.yaml(titles), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", titles, "\n---\n\n", text))
+  }
+  paste0("---\n", titles, substring(text, 4L))
+}
+
 #' The date as day, month name and four-digit year
 #'
 #' No report prints the locale's `%x`, whose two-digit year and ambiguous
@@ -1069,10 +1140,10 @@ format_date_named <- function(d, sR) {
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {
@@ -1570,7 +1641,9 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
 }
 
 #' Format dataset metadata and counts into display-ready values (dR fields)
-#' @param metadata List with data_up_to, effective_analysis_period, countries, dataset_options
+#' @param metadata List with data_up_to, effective_analysis_period, countries,
+#'   dataset_options, and the effective_analysis_period_is_whole_range_import
+#'   record neoipcr stamps on an edition's dataset
 #' @param counts Named list of raw numeric values (n_departments, n_patients, etc.)
 #' @param sR String resources
 #' @return Named list of formatted display values
@@ -1610,7 +1683,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
       metadata$dataset_options$surveillance_end_to,
       sR
     ),
-    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
+    effectiveAnalysisPeriodFootnote = if (isTRUE(
+      metadata$effective_analysis_period_is_whole_range_import)) {
+      # neoipcr calculated this dataset from a whole-range import and
+      # records that its period is that import's span; the report presents
+      # one class or range of those patients, and the plain footnote would
+      # name the wrong ones. The stored bounds are no sign: an import
+      # narrowed at the source carries the very options an edition stores.
+      sR$headerList$effectiveAnalysisPeriodFootnoteEdition
+    } else {
+      sR$headerList$effectiveAnalysisPeriodFootnote
+    },
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {

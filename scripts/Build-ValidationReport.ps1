@@ -290,11 +290,12 @@ $wd = Get-Location
 # Snapshot the common-parameter flags and resolve the level (and the Quarto flag
 # array) here in the script scope; inside the Invoke-WithNeoIPCAuth scriptblock
 # $PSBoundParameters is the scriptblock's own (empty) dictionary, so the
-# scriptblock reads the resolved array via closure. -Rules is snapshotted the
-# same way, by presence rather than value: `-Rules 0` is an array a Boolean
-# test reads as false, and it must reach the render so validate() rejects it.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# scriptblock reads the resolved array via closure. -Verbose and -Debug count by
+# value, since -Verbose:$false names the parameter, too, and -Rules by presence:
+# `-Rules 0` is an array a Boolean test reads as false, and it must reach the
+# render so validate() rejects it.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 $rulesSpecified   = $PSBoundParameters.ContainsKey('Rules')
 $logLevel =
     if ($Quiet) { 'quiet' }
@@ -425,7 +426,7 @@ try {
             $pct = [int](100 * $completedSteps / $totalSteps)
             Write-Progress -Activity 'Validation Report Build' -Status "Rendering report for $siteCode" -PercentComplete $pct
 
-            $outFileName = "$([datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture))_NeoIPC-Surveillance-Validation-Report_${siteCode}.${OutputLocale}.pdf"
+            $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Validation-Report_${siteCode}.${OutputLocale}.pdf"
             $currentEntry = New-NeoIPCBuildStep -SiteCode $siteCode -OutputLocale $OutputLocale -OutputFormat 'pdf' -OutputFileName $outFileName -QmdFilePath $qmdFileName
             $quartoArgs = @('render', $qmdFileName, '--profile', $language, '--to', 'pdf', '-P', "departmentFilter:$(Format-QmdParamValue -Name departmentFilter -Value $siteCode)", '-o', $outFileName)
             if ($outputDirExplicit) { $quartoArgs += @('--output-dir', $outputDirPath) }

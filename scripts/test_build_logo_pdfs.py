@@ -27,6 +27,15 @@ ARTWORK = """<svg version="1.1" viewBox="0 0 100 50" xmlns="http://www.w3.org/20
 """
 SQUARE = '<path class="brand-blue" d="M 10 5 L 20 5 C 20 6 20 7 20 15 Z"/>'
 
+# The two colours of each artwork, in the form the PDF colour operator writes them. They stand here as
+# text on purpose: read from the artwork, the comparison below would only check the script against
+# itself, and a wrong colour in the artwork would pass. An artwork in LOGOS with no entry here fails.
+ARTWORK_COLOURS = {
+    "NeoIPC-Logo-Horizontal.pdf": {"0 0.5137 0.7569", "1 0.5647 0.0824"},
+    "NeoIPC-Logo.pdf": {"0 0.5137 0.7569", "1 0.5647 0.0824"},
+    "EU-Emblem.pdf": {"0 0.2 0.6", "1 0.8 0"},
+}
+
 
 def built(tmp_path: Path, body: str, **space: float) -> str:
     (tmp_path / "artwork.svg").write_text(ARTWORK.format(body=body), encoding="utf-8")
@@ -44,19 +53,42 @@ def test_the_committed_file_is_what_the_artwork_gives(logo):
 @pytest.mark.parametrize(("target", "page"), [
     ("NeoIPC-Logo.pdf", "[0 0 710.028 616.284]"),
     ("NeoIPC-Logo-Horizontal.pdf", "[0 0 761.18 336.904]"),
+    # The whole units of the emblem's description, so that the file alone opens on any viewer as
+    # the emblem.
+    ("EU-Emblem.pdf", "[0 0 270 180]"),
 ])
-def test_a_logo_stands_on_the_page_of_the_master(target, page):
+def test_a_logo_stands_on_its_expected_page(target, page):
     text = (REPO / "reports" / "logos" / target).read_text(encoding="ascii")
     assert f"/MediaBox {page}" in text
 
 
 @pytest.mark.parametrize("logo", logos.LOGOS, ids=lambda logo: logo.target)
-def test_every_path_is_drawn_in_one_of_the_brand_colours(logo):
+def test_every_path_is_drawn_in_one_of_the_colours_of_its_own_artwork(logo):
     paths = (REPO / "common" / "img" / logo.source).read_text(encoding="utf-8").count("<path ")
     text = logos.pdf(logo).decode("ascii")
     colours = re.findall(r"^(.*) rg$", text, re.MULTILINE)
     assert len(colours) == paths == len(re.findall(r"^f$", text, re.MULTILINE))
-    assert set(colours) == {"0 0.5137 0.7569", "1 0.5647 0.0824"}
+    assert set(colours) == ARTWORK_COLOURS[logo.target]
+
+
+def test_the_emblem_bears_twelve_upright_stars():
+    svg = (REPO / "common" / "img" / "EU-Emblem.svg").read_text(encoding="utf-8")
+    d = re.search(r'<path class="eu-yellow" d="([^"]+)"', svg).group(1)
+    stars = [re.findall(r"-?[\d.]+", body) for body in d.split("M ")[1:]]
+    assert len(stars) == 12
+    for star in stars:
+        assert len(star) == 20
+        points = [float(value) for value in star]
+        # The star is upright: the tip of the first point stands on the vertical axis through the
+        # inner vertex opposite it, and above that vertex. A star turned along the circle breaks
+        # the first property, one turned upside down the second.
+        assert points[0] == points[10]
+        assert points[1] < points[11]
+
+
+@pytest.mark.parametrize("logo", logos.LOGOS, ids=lambda logo: logo.target)
+def test_a_logo_carries_the_notice_of_what_it_may_be_used_for(logo):
+    assert logo.notice.encode("ascii") in logos.pdf(logo)
 
 
 def test_the_cross_reference_table_finds_every_object(tmp_path):
