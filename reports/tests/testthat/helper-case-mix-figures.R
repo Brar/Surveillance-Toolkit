@@ -123,6 +123,20 @@ run_figure_case <- function(report, file, label, data_name, data_value,
     cap = case_mix_figure_option(region_lines, "fig-cap"))
 }
 
+# One reference dataset through the Reference Report's figure of birth weights
+# (`which` "bw") or gestational ages ("ga"), with the report's own definitions
+# that its chunk and options read.
+run_reference_figure <- function(which, dataset) {
+  run_figure_case(
+    "Reference-Report", sprintf("_fig-%s.qmd", which), paste0("fig-", which),
+    "reference_data", dataset,
+    setup_names = c(
+      "figure_record_count", "figure_bars", "case_mix_figure_panel",
+      "case_mix_figure_description",
+      if (which == "bw") c("breaks_bw", "labels_bw", "birth_weight_words") else
+        c("breaks_wk", "labels_wk", "gestational_age_words")))
+}
+
 # The figure helpers the Partner Report's figure chunks and their `!expr`
 # options call, read out of its own _setup.qmd: a test that runs a figure
 # chunk or evaluates one of its options installs these, as

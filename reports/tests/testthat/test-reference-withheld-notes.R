@@ -367,7 +367,7 @@ test_that("the opening on infectious agents reads each count that a mark withhol
 test_that("a case-mix figure is withheld with each of its pieces", {
   base <- withheld_base()
   for (figure in c("birth_weight_figure", "gestational_age_figure")) {
-    for (piece in c("density", "location_parameters", "scale")) {
+    for (piece in c("density", "frequency", "location_parameters", "scale")) {
       dataset <- withheld_marked_reference(
         base, list(list(table = figure, part = piece)))
       expect_true(withheld_figure(dataset, figure), info = piece)

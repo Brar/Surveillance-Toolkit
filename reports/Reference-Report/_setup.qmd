@@ -86,11 +86,11 @@ breaks_wk <- function(x) {
   # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5 days),
   # so the breaks are shifted by the 3.5 days off the week's first day:
   # "25 wk" then stands under the 25th completed week, not at its start.
-  # The reference figure draws no bars: its curve's points come from the
-  # scale's bounds and its marks stand on the records' days, in every stored
-  # format, so its labels hold on the completed weeks' middles for every
-  # dataset; only a figure with bars has a grid to follow, and that read is
-  # in the Partner Report's figure.
+  # The bars that this report draws stand at these middles, its curve's points
+  # come from the scale's bounds, and its marks stand on the records' days, so
+  # the labels hold there for every dataset. The bars of an older stored
+  # format, which stand on whole weeks, are drawn in the Partner Report alone,
+  # whose figure follows them.
   pretty(
     (x - 3.5) / 7,
     as.integer((as.integer((x[2] - 3.5) / 7) + 1 - as.integer((x[1] - 3.5) / 7)) / 2)
@@ -503,6 +503,7 @@ infectious_agent_counts_withheld <- withheld_table_whole(
 ref_counts <- list(
   n_departments = reference_data$n_departments,
   n_patients = reference_data$n_patients$total,
+  n_patients_without_birth_weight = reference_data$n_patients_without_birth_weight,
   n_enrollments = reference_data$n_enrollments$total,
   n_patient_days = reference_data$n_patient_days$total,
   n_patients_with_severe_infection = reference_data$n_patients_with_severe_infection,
@@ -1077,6 +1078,37 @@ figure_record_count <- function(figure) {
   sum(counts$n, na.rm = TRUE)
 }
 
+# The bars that a case-mix figure draws, or NULL where it draws none: the
+# reference's counts per bin, which the engine stores for the bins between the
+# two points at which its curve begins and ends.
+#
+# NEOIPC-PERMANENT(dataset-format): never remove this. Records serialized in
+# two earlier formats outlive every deployment. The later one stores no counts
+# per bin, and its curve stands alone. The earlier one stores the counts of
+# every bin, those at both ends included, which no report prints; its marks
+# carry no record count, which tells it from the present format.
+figure_bars <- function(figure) {
+  if (!("n" %in% names(figure$location_parameters)) ||
+      NROW(figure$frequency) == 0L) {
+    return(NULL)
+  }
+  figure$frequency
+}
+
+# The key of the sentences that name what a case-mix figure draws beside its
+# box plot, in the caption's panels and the screen-reader texts alike: bars and
+# a curve, a curve alone, or neither. Below the ten records its figure needs,
+# nothing draws.
+case_mix_figure_panel <- function(figure) {
+  if (figure_record_count(figure) < 10L || NROW(figure$density) <= 1L) {
+    "reference-no-curve"
+  } else if (is.null(figure_bars(figure))) {
+    "reference"
+  } else {
+    "reference-bars"
+  }
+}
+
 # The screen-reader description of a case-mix figure: the construction
 # sentence naming what draws, then the drawn dataset's quartiles and mean.
 # What this report draws is the reference data, which is what that sentence
@@ -1088,12 +1120,9 @@ figure_record_count <- function(figure) {
 # formatters, each rounded whole first.
 case_mix_figure_description <- function(figure, label, figure_key,
                                         round_values) {
-  n_records <- figure_record_count(figure)
-  draw_marks <- n_records >= 10L
-  draw_curve <- draw_marks && NROW(figure$density) > 1L
-  panel_key <- if (draw_curve) "reference" else "reference-no-curve"
-  sentences <- list(sR$`fig-alt`[[figure_key]][[panel_key]])
-  if (!draw_marks) {
+  sentences <- list(
+    sR$`fig-alt`[[figure_key]][[case_mix_figure_panel(figure)]])
+  if (figure_record_count(figure) < 10L) {
     return(chunk_option_text(sentences[[1]]))
   }
   data <- sR$`fig-alt`$data

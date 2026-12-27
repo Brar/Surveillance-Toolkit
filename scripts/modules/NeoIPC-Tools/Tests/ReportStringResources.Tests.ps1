@@ -360,6 +360,70 @@ for (count in c("cvc_days", "pvc_days", "inv_days", "niv_days", "ab_days",
         }
     }
 
+    Context 'the compulsory answers rule 75 asks for' {
+        BeforeAll {
+            # Each answer the report names, as neoipcr names it (the event type of the form and the
+            # column of the form's table), with the sentence of a finding.
+            $body = @'
+for (item in names(label_maps(sR)$compulsory_answers))
+  cat(item, "|", problem_text(75L, tibble::tibble(item = item), sR, warning_rule_ids = 75L), "\n", sep = "")
+'@
+            $sentences = @{}
+            foreach ($line in (Invoke-ValidationReportSnippet $body) -split "`n" -match '^[a-z]+_') {
+                $item, $sentence = $line -split '\|', 2
+                # Pandoc drops the backslash of an escaped character.
+                $sentences[$item] = $sentence -replace '\\(?=[^\w\s])'
+            }
+
+            # The data elements the forms make compulsory, each under neoipcr's name for the answer,
+            # with the name the form shows.
+            $metadata = Join-Path $repoRoot 'metadata' 'common'
+            $elements = @{}
+            foreach ($element in Import-Csv -LiteralPath (Join-Path $metadata 'dataElements.csv') -Encoding utf8) {
+                $elements[$element.id] = $element
+            }
+            $eventTypes = @{
+                ADMISSION = 'adm'; SURGERY = 'pro'; BSI = 'bsi'; NEC = 'nec'; HAP = 'hap'; SSI = 'ssi'
+                SURVEILLANCE_END = 'end'
+            }
+            $columns = @{ secondary_bsi = 'sec_bsi'; device_association = 'dev_ass' }
+            $compulsory = @{}
+            Import-Csv -LiteralPath (Join-Path $metadata 'programStageDataElements.csv') -Encoding utf8 |
+                Where-Object { $_.compulsory -eq 'True' } |
+                ForEach-Object {
+                    $element = $elements[$_.dataElement]
+                    if ($element.code -notmatch '^NEOIPC_(ADMISSION|SURGERY|BSI|NEC|HAP|SSI|SURVEILLANCE_END)_(.+)$') {
+                        throw "The code $($element.code) names no form."
+                    }
+                    $column = $Matches[2].ToLowerInvariant()
+                    $compulsory["$($eventTypes[$Matches[1]])_$($columns[$column] ?? $column)"] = $element.formName
+                }
+        }
+
+        It 'names each answer in its warning as the form does' {
+            $sentences.Count | Should -Be 15
+            foreach ($item in $sentences.Keys) {
+                $compulsory.Keys | Should -Contain $item
+                $sentences[$item] | Should -BeLikeExactly (
+                    "* Rule 75 (warning): The completed form leaves the field '$($compulsory[$item])' blank. *")
+            }
+        }
+
+        It 'leaves out no answer the metadata make compulsory but the day counts and those no analysis reads' {
+            # Rules 18 and 74 ask for the day counts. The others here are read by no figure of
+            # neoipcr's and by none of its rules that remove a record, so a blank changes nothing. An
+            # answer the metadata make compulsory fails this test until it is sorted.
+            $sortedElsewhere = @(
+                'patient_days', 'cvc_days', 'pvc_days', 'inv_days', 'niv_days', 'ab_days',
+                'human_milk_days', 'kangaroo_care_days', 'probiotic_days' | ForEach-Object { "end_$_" }
+                'bsi_dol', 'nec_dol', 'hap_dol', 'ssi_dol'
+                'pro_procedure_description', 'pro_asa_score', 'pro_duration', 'pro_endoscopic_procedure'
+                'hap_imaging_findings', 'hap_respiratory_support')
+            $compulsory.Keys | Where-Object { $_ -notin $sentences.Keys } | Sort-Object |
+                Should -Be ($sortedElsewhere | Sort-Object)
+        }
+    }
+
     It 'renders rule 66''s sentence, naming the tract-opening code' {
         $body = @'
 context <- tibble::tibble(wound_class = "1", procedure_code = "KMA.DB.BB")
@@ -595,11 +659,11 @@ cat(sR$problems[["54"]]$summary)
             'or 63 reports them instead.')
     }
 
-    It 'routes rules 63, 73, and 74 to their problem details' {
+    It 'routes rules 63 and 73 to 75 to their problem details' {
         $body = @'
-cat(vapply(c(63L, 73L, 74L), problem_primary_detail, integer(1)), sep = "|")
+cat(vapply(c(63L, 73L:75L), problem_primary_detail, integer(1)), sep = "|")
 '@
-        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39|42'
+        Invoke-ValidationReportSnippet $body | Should -BeExactly '30|39|42|43'
     }
 
     It 'includes the patient days detail wherever the substance entries detail appears' {
@@ -1421,8 +1485,8 @@ Describe 'The Validation Report''s rule sentences against the rules neoipcr defi
         # one side. The last five cases name rules by number whose sentences the resources must carry
         # whatever the installed neoipcr registers: the four surgical warnings, rules 66 to 69, rules
         # 63 and 73, the two department warnings, rules 64 and 65, the three attribution warnings,
-        # rules 70 to 72, and the blank day counts, rule 74, so that a resources file missing one of
-        # their sentences fails here.
+        # rules 70 to 72, and the blank answers, rules 74 and 75, so that a resources file missing one
+        # of their sentences fails here.
         $body = @'
 check <- function(sR, ids) tryCatch(
   {
@@ -1445,7 +1509,7 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
     check(one_sentence, ids), check(bare_text, ids), check(no_same_days, ids),
     check(sR, union(ids, 66L:69L)), check(sR, union(ids, c(63L, 73L))),
     check(sR, union(ids, c(64L, 65L))), check(sR, union(ids, 70L:72L)),
-    check(sR, union(ids, 74L)), sep = "\n")
+    check(sR, union(ids, 74L:75L)), sep = "\n")
 '@
         $lines = (Invoke-ReportSnippet -Report 'Validation-Report' -Body $body) -split "`n"
     }
@@ -1486,7 +1550,7 @@ cat(check(sR, ids), check(extra, ids), check(sR, c(ids, 16L)), check(blank, ids)
         $lines[10] | Should -BeExactly 'ok'
     }
 
-    It 'carries a sentence for the blank day counts, rule 74' {
+    It 'carries sentences for the blank answers, rules 74 and 75' {
         $lines[11] | Should -BeExactly 'ok'
     }
 }

@@ -459,6 +459,32 @@
         },
         {
           "dataElement": {
+            "id": "bIBORtrmPPh",
+            "code": "NEOIPC_HAP_DEVICE_ASSOCIATION",
+            "valueType": "INTEGER_ZERO_OR_POSITIVE",
+            "optionSet": {
+              "code": "NEOIPC_HAP_DEVICE_ASS"
+            },
+            "displayName": "NeoIPC HAP Device association",
+            "displayShortName": "NeoIPC HAP Device assoc.",
+            "displayFormName": "Device association"
+          }
+        },
+        {
+          "dataElement": {
+            "id": "Z2GhKrAdO2c",
+            "code": "NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT",
+            "valueType": "INTEGER",
+            "optionSet": {
+              "code": "NEOIPC_YES_NO_NOT_TESTED"
+            },
+            "displayName": "NeoIPC HAP Microbiological test result",
+            "displayShortName": "NeoIPC HAP Microbiological test result",
+            "displayFormName": "Culture/non-culture based microbiologic testing"
+          }
+        },
+        {
+          "dataElement": {
             "id": "J375l07wpEG",
             "code": "NEOIPC_HAP_BRADYCARDIA",
             "valueType": "BOOLEAN",
@@ -535,19 +561,6 @@
             "displayName": "NeoIPC HAP Tachypnoea",
             "displayShortName": "NeoIPC HAP Tachypnoea",
             "displayFormName": "Tachypnoea/Apnoeas"
-          }
-        },
-        {
-          "dataElement": {
-            "id": "Z2GhKrAdO2c",
-            "code": "NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT",
-            "valueType": "INTEGER",
-            "displayName": "NeoIPC HAP Microbiological test result",
-            "displayShortName": "NeoIPC HAP Microbiological test result",
-            "displayFormName": "Culture/non-culture based microbiologic testing",
-            "optionSet": {
-              "code": "NEOIPC_YES_NO_NOT_TESTED"
-            }
           }
         },
         {
@@ -757,19 +770,6 @@
             "displayName": "NeoIPC HAP Organism 2 name",
             "displayShortName": "NeoIPC HAP Org. 2 name",
             "displayFormName": "- Name"
-          }
-        },
-        {
-          "dataElement": {
-            "id": "bIBORtrmPPh",
-            "code": "NEOIPC_HAP_DEVICE_ASSOCIATION",
-            "valueType": "INTEGER_ZERO_OR_POSITIVE",
-            "displayName": "NeoIPC HAP Device association",
-            "displayShortName": "NeoIPC HAP Device assoc.",
-            "displayFormName": "Device association",
-            "optionSet": {
-              "code": "NEOIPC_HAP_DEVICE_ASS"
-            }
           }
         },
         {

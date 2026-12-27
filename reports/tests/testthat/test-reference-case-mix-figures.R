@@ -1,14 +1,15 @@
 # The Reference Report's case-mix figures against the reference figure pieces
-# as the engine's builders store them: no frequency piece to draw bars from, a
-# curve stored only between its trim points (so possibly no rows at all), marks
-# at their bins carrying the record count, the count of an older stored figure
-# falling back to its frequency table, and a gestational-age axis whose breaks
-# stand at the middle of the completed week for every dataset, the figure
-# drawing no bars in any stored format. A figure below the ten records that
-# marks and curve need prints a two-block note, whose caption carries the
-# condition and its reason. The screen-reader name says which parts stand
-# and the quartiles and mean of the dataset it draws; the patient count
-# stands in the caption alone.
+# as the engine's builders store them: bars and a curve stored only between the
+# reference's trim points (so possibly no rows at all), marks at their bins
+# carrying the record count, and a gestational-age axis whose breaks stand at
+# the middle of the completed week. Of the older stored formats, one holds no
+# bars, and its curve stands alone; an earlier one holds the counts of every
+# bin and no record count in its marks, so the count falls back to these counts
+# and no bar is drawn. A figure below the ten records that marks, bars, and
+# curve need prints a two-block note, whose caption carries the condition and
+# its reason. The screen-reader name says which parts stand and the quartiles
+# and mean of the dataset it draws; the patient count stands in the caption
+# alone.
 
 if (!requireNamespace("ggplot2", quietly = TRUE) ||
     !requireNamespace("patchwork", quietly = TRUE)) {
@@ -20,86 +21,134 @@ if (!requireNamespace("ggplot2", quietly = TRUE) ||
                      "case-mix figures these tests read"))
 }
 
-test_that("the birth-weight figure draws the trimmed curve at count per bin, without bars", {
-  install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  figure <- fixtures$reference$trimmed$birth_weight_figure
-  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                         "reference_data", fixtures$reference$trimmed,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw", "birth_weight_words"))
-  expect_false("GeomCol" %in% layer_geoms(res$A))
-  expect_identical(layer_geoms(res$A), "GeomLine")
-  built <- res$built$A
-  curve <- built_curve(built)
-  stored_x <- figure$density$birth_weight
-  spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
-  expect_equal(curve$y,
-               figure$density$density *
-                 figure$location_parameters$n * 50 / spacing,
-               tolerance = 1e-8)
-  expect_equal(coord_x_limits(res$A),
-               c(figure$scale$min, figure$scale$max))
-  # The stored figure itself, not the reader: the trimmed curve keeps its
-  # true height, so its values are the mass on each grid point and sum to
-  # the mass of the interval its grid covers — strictly below one, since
-  # the trim drops mass at both ends and even the full stored grid holds
-  # less than one. A curve summing to exactly one is an engine that
-  # renormalized the trimmed curve to unit area.
-  expect_lt(sum(figure$density$density), 1)
-  # A curve the reference does draw, a caption that counts from the marks.
-  expect_match(res$cap, "(N = 31", fixed = TRUE)
-  expect_false(grepl("histogram", res$cap))
-  expect_identical(res$alt, paste(
-    sR$`fig-alt`$`fig-bw`$reference,
-    interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2450), q2 = alt_birth_weight_words(2650),
-               q3 = alt_birth_weight_words(2850),
-               mean = alt_birth_weight_words(2650))))
-  expect_equal(res$cap, paste(
-    sR$`fig-cap`$`fig-bw`,
-    interpolate_translation(sR$fig_sample_size, count = format_integer(31L)),
-    interpolate_translation(sR$`fig-cap`$panels$reference),
+# The caption of a reference figure of `n` records with the panel sentence
+# `panel`.
+reference_caption <- function(which, n, panel) {
+  paste(
+    sR$`fig-cap`[[paste0("fig-", which)]],
+    interpolate_translation(sR$fig_sample_size, count = format_integer(n)),
+    panel,
     interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
                             quantile_25 = format_percent_value("25", sR),
                             quantile_50 = format_percent_value("50", sR),
-                            quantile_75 = format_percent_value("75", sR))))
+                            quantile_75 = format_percent_value("75", sR)))
+}
+
+# The curve's values as counts per bin of `width`: the stored mass per grid
+# point times the records and the bin over the points' spacing.
+expected_curve <- function(figure, width, n = figure$location_parameters$n) {
+  stored_x <- figure$density[[1L]]
+  spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
+  figure$density$density * n * width / spacing
+}
+
+test_that("the birth-weight figure draws the reference's bars beneath its curve", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- dataset$birth_weight_figure
+  res <- run_reference_figure("bw", dataset)
+  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
+  bars <- res$built$A$data[[1L]]
+  expect_equal(bars$x, figure$frequency$birth_weight_cat)
+  expect_equal(bars$y, figure$frequency$n)
+  # Each bar takes its bin's width, whatever bins beside it hold no patient.
+  expect_equal(bars$xmax - bars$xmin, rep(50, nrow(bars)))
+  # The bars leave out the reference's ends, whose patients the marks count.
+  expect_lt(sum(bars$y), figure$location_parameters$n)
+  expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 50),
+               tolerance = 1e-8)
+  expect_equal(coord_x_limits(res$A),
+               c(figure$scale$min, figure$scale$max))
+  # The stored figure itself, not the reader: the curve stands at a height over
+  # all the reference's records, so its values sum below one. A curve summing
+  # to exactly one is an engine that gave its span unit area.
+  expect_lt(sum(figure$density$density), 1)
+  expect_identical(res$alt, paste(
+    sR$`fig-alt`$`fig-bw`$`reference-bars`,
+    interp_alt("values-reference",
+               q1 = alt_birth_weight_words(2450),
+               q2 = alt_birth_weight_words(2650),
+               q3 = alt_birth_weight_words(2850),
+               mean = alt_birth_weight_words(2650))))
+  expect_equal(res$cap, reference_caption("bw", 31L, interpolate_translation(
+    sR$`fig-cap`$panels$`reference-bars`,
+    step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation))))
+  expect_match(res$cap, "histogram in 50", fixed = TRUE)
 })
 
-test_that("the gestational-age figure draws its trimmed curve at count per bin", {
+test_that("the gestational-age figure draws the reference's bars beneath its curve", {
   install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  figure <- fixtures$reference$trimmed$gestational_age_figure
-  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                          "reference_data", fixtures$reference$trimmed,
-                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                          "labels_wk", "gestational_age_words"))
-  expect_false("GeomCol" %in% layer_geoms(res$A))
-  built <- res$built$A
-  curve <- built_curve(built)
-  stored_x <- figure$density$gestational_age
-  spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
-  expect_equal(curve$y,
-               figure$density$density *
-                 figure$location_parameters$n * 7 / spacing,
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- dataset$gestational_age_figure
+  res <- run_reference_figure("ga", dataset)
+  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
+  bars <- res$built$A$data[[1L]]
+  expect_equal(bars$x, figure$frequency$gestational_age_cat)
+  expect_equal(bars$y, figure$frequency$n)
+  expect_equal(bars$xmax - bars$xmin, rep(7, nrow(bars)))
+  expect_lt(sum(bars$y), figure$location_parameters$n)
+  expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 7),
                tolerance = 1e-8)
-  expect_match(res$cap, "(N = 27", fixed = TRUE)
-  expect_false(grepl("histogram", res$cap))
   expect_identical(res$alt, paste(
-    sR$`fig-alt`$`fig-ga`$reference,
+    sR$`fig-alt`$`fig-ga`$`reference-bars`,
     interp_alt("values-reference",
                q1 = alt_gestational_age_words(239),
                q2 = alt_gestational_age_words(249),
                q3 = alt_gestational_age_words(259),
                mean = alt_gestational_age_words(245))))
-  expect_equal(res$cap, paste(
-    sR$`fig-cap`$`fig-ga`,
-    interpolate_translation(sR$fig_sample_size, count = format_integer(27L)),
-    interpolate_translation(sR$`fig-cap`$panels$reference),
-    interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
-                            quantile_25 = format_percent_value("25", sR),
-                            quantile_50 = format_percent_value("50", sR),
-                            quantile_75 = format_percent_value("75", sR))))
+  expect_equal(res$cap, reference_caption("ga", 27L, interpolate_translation(
+    sR$`fig-cap`$panels$`reference-bars`,
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+})
+
+# A range's report holds 4 weeks, and the engine leaves the outer 2 out of its
+# bars and curve however many patients they hold: here 35 of the 70, those of
+# the fullest week among them. So the texts call these weeks its lowest and
+# highest values, not sparse ones.
+test_that("the figure of a gestational-age range leaves out its lowest and highest week", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$range
+  figure <- dataset$gestational_age_figure
+  res <- run_reference_figure("ga", dataset)
+  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
+  bars <- res$built$A$data[[1L]]
+  # The middles of weeks 25 and 26.
+  expect_equal(bars$x, c(178.5, 185.5))
+  expect_equal(bars$y, c(15, 20))
+  expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 7),
+               tolerance = 1e-8)
+  expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
+    sR$`fig-cap`$panels$`reference-bars`,
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+  expect_match(res$cap, paste(
+    "Panel A leaves out the lowest and the highest values, whose patients",
+    "count in the boxplot and in N."), fixed = TRUE)
+  expect_match(res$alt, "without the lowest and the highest values;",
+               fixed = TRUE)
+})
+
+# NEOIPC-PERMANENT(dataset-format): a reference stored without counts per bin
+# exists in stored data and must keep drawing its curve — see the marker on
+# figure_bars() in reports/Reference-Report/_setup.qmd.
+test_that("a reference stored without bars draws its curve alone and says so", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  for (which in c("bw", "ga")) {
+    slot <- c(bw = "birth_weight_figure", ga = "gestational_age_figure")[[which]]
+    figure <- dataset[[slot]]
+    figure$frequency <- NULL
+    dataset[[slot]] <- figure
+    res <- run_reference_figure(which, dataset)
+    expect_identical(layer_geoms(res$A), "GeomLine", label = which)
+    expect_equal(built_curve(res$built$A)$y,
+                 expected_curve(figure, c(bw = 50, ga = 7)[[which]]),
+                 tolerance = 1e-8)
+    expect_equal(res$cap, reference_caption(
+      which, figure$location_parameters$n, sR$`fig-cap`$panels$reference))
+    expect_no_match(res$cap, "histogram", fixed = TRUE)
+    expect_true(startsWith(
+      res$alt, sR$`fig-alt`[[paste0("fig-", which)]]$reference), label = which)
+  }
 })
 
 test_that("the gestational-age breaks stand at the weeks' middles", {
@@ -122,19 +171,15 @@ test_that("the gestational-age breaks stand at the weeks' middles", {
   }
 })
 
-test_that("the current reference figure keeps its week labels at the weeks' middles", {
+test_that("the reference figure keeps its week labels beneath its bars", {
   install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  # The reference figure draws no bars: its curve comes from the scale's
-  # bounds and its marks stand on the records' days, in every stored format,
-  # so nothing on it sits half a week off the completed weeks' middles and
-  # the labels stay there whatever dataset the figure shows.
-  dataset <- fixtures$reference$trimmed
+  # The bars stand at the middles of their completed weeks, the curve on the
+  # scale's bounds, and the marks on the records' days, so the labels stand at
+  # the middles, each beneath its bar.
+  dataset <- case_mix_fixtures()$reference$trimmed
   fig <- dataset$gestational_age_figure
-  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                         "reference_data", dataset,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                         "labels_wk", "gestational_age_words"))
+  expect_true(all(fig$frequency$gestational_age_cat %% 7 == 3.5))
+  res <- run_reference_figure("ga", dataset)
   ga_limits <- c(min(fig$scale$min), max(fig$scale$max))
   x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
   expect_gt(length(x_breaks), 0L)
@@ -147,49 +192,35 @@ test_that("the current reference figure keeps its week labels at the weeks' midd
                             paste(x_breaks_b, collapse = " ")))
 })
 
-test_that("a reference figure with an empty curve draws its marks and no curve", {
+test_that("a birth-weight figure with neither bars nor a curve draws its marks", {
   install_render_setup("Reference-Report", "none")
   fixtures <- case_mix_fixtures()
   figure <- fixtures$reference$empty_curve$birth_weight_figure
-  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                          "reference_data", fixtures$reference$empty_curve,
-                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                          "labels_bw", "birth_weight_words"))
+  res <- run_reference_figure("bw", fixtures$reference$empty_curve)
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
-  expect_match(res$cap, "(N = 20", fixed = TRUE)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`reference-no-curve`,
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2550), q2 = alt_birth_weight_words(2800),
+               q1 = alt_birth_weight_words(2550),
+               q2 = alt_birth_weight_words(2800),
                q3 = alt_birth_weight_words(3000),
                mean = alt_birth_weight_words(2800))))
-  expect_equal(res$cap, paste(
-    sR$`fig-cap`$`fig-bw`,
-    interpolate_translation(sR$fig_sample_size, count = format_integer(20L)),
-    sR$`fig-cap`$panels$`reference-no-curve`,
-    interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
-                            quantile_25 = format_percent_value("25", sR),
-                            quantile_50 = format_percent_value("50", sR),
-                            quantile_75 = format_percent_value("75", sR))))
+  expect_equal(res$cap, reference_caption(
+    "bw", 20L, sR$`fig-cap`$panels$`reference-no-curve`))
   # The marks stand where neoipcr stored them, at their bins' centres.
   box_data <- built_b$data[[1]]
   expect_equal(unname(box_data$xlower), figure$location_parameters$q1)
   expect_equal(unname(box_data$xmiddle), figure$location_parameters$q2)
 })
 
-test_that("a gestational-age figure with an empty curve draws its marks and no curve", {
+test_that("a gestational-age figure with neither bars nor a curve draws its marks", {
   install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                          "reference_data", fixtures$reference$empty_curve,
-                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                          "labels_wk", "gestational_age_words"))
+  res <- run_reference_figure("ga", case_mix_fixtures()$reference$empty_curve)
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
-  expect_match(res$cap, "(N = 18", fixed = TRUE)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$`reference-no-curve`,
     interp_alt("values-reference",
@@ -197,91 +228,73 @@ test_that("a gestational-age figure with an empty curve draws its marks and no c
                q2 = alt_gestational_age_words(262.5),
                q3 = alt_gestational_age_words(290.5),
                mean = alt_gestational_age_words(262.5))))
-  expect_equal(res$cap, paste(
-    sR$`fig-cap`$`fig-ga`,
-    interpolate_translation(sR$fig_sample_size, count = format_integer(18L)),
-    sR$`fig-cap`$panels$`reference-no-curve`,
-    interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
-                            quantile_25 = format_percent_value("25", sR),
-                            quantile_50 = format_percent_value("50", sR),
-                            quantile_75 = format_percent_value("75", sR))))
+  expect_equal(res$cap, reference_caption(
+    "ga", 18L, sR$`fig-cap`$panels$`reference-no-curve`))
 })
 
 # NEOIPC-PERMANENT(dataset-format): a figure serialized before the record
 # count moved into the marks exists in stored data and must keep counting
-# from its frequency table — see the marker on figure_record_count() in
-# reports/Reference-Report/_setup.qmd.
-test_that("a figure stored before the count moved into the marks counts from its frequency", {
+# from its frequency table — see the markers on figure_record_count() and
+# figure_bars() in reports/Reference-Report/_setup.qmd.
+test_that("a figure stored before the count moved into the marks counts from its frequency and draws none of it", {
   install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  figure <- fixtures$reference$trimmed$birth_weight_figure
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- dataset$birth_weight_figure
   marks <- figure$location_parameters
   marks$n <- NULL
   # The stored shape this stands for: no n in the marks, the reference's
-  # counts per bin in the frequency table alone — the same 31 records.
+  # counts per bin in the frequency table alone — the same 31 records, those
+  # of the bins at both ends among them, which no report prints.
   bins <- seq(from = marks$q2 - 475, to = marks$q2 + 475, by = 50)
   figure$location_parameters <- marks
   figure$frequency <- tibble::tibble(
     birth_weight_cat = bins,
     n = c(rep(2L, 11), rep(1L, 9)))
-  dataset <- utils::modifyList(fixtures$reference$trimmed,
-                               list(birth_weight_figure = figure))
-  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                         "reference_data", dataset,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw", "birth_weight_words"))
-  expect_match(res$cap, "(N = 31", fixed = TRUE)
-  curve <- built_curve(res$built$A)
-  stored_x <- figure$density$birth_weight
-  spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
-  expect_equal(curve$y, figure$density$density * 31 * 50 / spacing,
+  dataset$birth_weight_figure <- figure
+  res <- run_reference_figure("bw", dataset)
+  expect_identical(layer_geoms(res$A), "GeomLine")
+  expect_equal(res$cap,
+               reference_caption("bw", 31L, sR$`fig-cap`$panels$reference))
+  expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 50, n = 31),
                tolerance = 1e-8)
 })
 
 test_that("a birth-weight figure of nine records prints the note, the tenth draws", {
   install_render_setup("Reference-Report", "none")
   fixtures <- case_mix_fixtures()
-  nine <- fixtures$reference$empty_curve
-  marks <- nine$birth_weight_figure$location_parameters
-  marks$n <- 9L
-  nine$birth_weight_figure$location_parameters <- marks
-  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                         "reference_data", nine,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw", "birth_weight_words"))
-  expect_null(res$A)
-  expect_null(res$B)
-  expect_match(res$text, "{#fig-bw}", fixed = TRUE)
-  expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
-  # The finding and its reason stand as two blocks: Quarto reads the
-  # figure's caption from a div of more than one paragraph, so a one-block
-  # note would leave the numbered figure without one.
-  expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
-               fixed = TRUE)
-  ten <- fixtures$reference$empty_curve
-  marks <- ten$birth_weight_figure$location_parameters
-  marks$n <- 10L
-  ten$birth_weight_figure$location_parameters <- marks
-  res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
-                         "reference_data", ten,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw", "birth_weight_words"))
+  # `dataset` as if its figure counted `n` records.
+  counting <- function(dataset, n) {
+    dataset$birth_weight_figure$location_parameters$n <- n
+    dataset
+  }
+  # A figure with bars and a curve, whose ninth record keeps them away, and one
+  # with neither.
+  for (state in c("trimmed", "empty_curve")) {
+    res <- run_reference_figure("bw", counting(fixtures$reference[[state]], 9L))
+    expect_null(res$A)
+    expect_null(res$B)
+    expect_match(res$text, "{#fig-bw}", fixed = TRUE)
+    expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
+    # The finding and its reason stand as two blocks: Quarto reads the
+    # figure's caption from a div of more than one paragraph, so a one-block
+    # note would leave the numbered figure without one.
+    expect_match(res$text, paste0(sR$fig_not_enough_data, "\n\n"),
+                 fixed = TRUE)
+  }
+  res <- run_reference_figure(
+    "bw", counting(fixtures$reference$empty_curve, 10L))
   expect_length(res$A$layers, 0L)
   expect_gte(nrow(res$built$B$data[[1]]), 1L)
   expect_match(res$cap, "(N = 10", fixed = TRUE)
+  res <- run_reference_figure("bw", counting(fixtures$reference$trimmed, 10L))
+  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
 })
 
 test_that("a gestational-age figure of nine records prints the note", {
   install_render_setup("Reference-Report", "none")
-  fixtures <- case_mix_fixtures()
-  dataset <- fixtures$reference$empty_curve
-  marks <- dataset$gestational_age_figure$location_parameters
-  marks$n <- 9L
-  dataset$gestational_age_figure$location_parameters <- marks
-  res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
-                         "reference_data", dataset,
-                         setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                         "labels_wk", "gestational_age_words"))
+  dataset <- case_mix_fixtures()$reference$empty_curve
+  dataset$gestational_age_figure$location_parameters$n <- 9L
+  res <- run_reference_figure("ga", dataset)
   expect_null(res$A)
   expect_null(res$B)
   expect_match(res$text, "{#fig-ga}", fixed = TRUE)
