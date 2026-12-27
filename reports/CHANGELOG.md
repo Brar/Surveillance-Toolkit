@@ -762,13 +762,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner Report, the Reference Report, and the Partner Certificate import patients, stays, and events at
   neoipcr's pseudonymized tier, without the id of a patient. Their figures are those of a full import, which
   adds identifiers alone and stays with the Validation Report and the Patient Data Report. The Partner Report
-  imports no name of its department or hospital either, and the certificate the records of its own department
-  alone. All three need neoipcr 0.0.0.9009 or later, and name it where an older one refuses such an import.
-- The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes names no patient and no department. Where
-  the build had a list of validation exceptions, it held the id of every patient and the departments of that
-  list. The figures can be calculated from it again, but neoipcr's `validate()` cannot run on it.
-- The Partner Certificate says that a department has no completed stay in the period asked for. It said that it
-  could not find the department.
+  imports no name of its department or hospital either. All three need neoipcr 0.0.0.9009 or later, and name it
+  where an older one refuses such an import.
+- The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes holds no id of a patient, no name or code
+  of a department, and no free text, but each patient's birth weight, gestational age, and exact dates. It held
+  the descriptions of the procedures and the signs of infection as they were typed, and where the build had a
+  list of validation exceptions, the id of every patient and the departments of that list. The figures can be
+  calculated from it again, but neoipcr's `validate()` cannot run on it.
+- The Partner Certificate says that a department has no completed stay in the period asked for, or that the
+  code may be wrong. It said that it could not find the department.
 
 ### Removed
 

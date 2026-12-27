@@ -123,12 +123,13 @@ partner_options <- function(exceptions = NULL, full = FALSE) {
       validationExceptionFile = exceptions))
 }
 
-# A list of exceptions that keeps `PAT_2` despite rule 57, in one department.
-exception_file <- function(department) {
+# A list of exceptions with one entry, by default one that keeps `PAT_2` despite
+# rule 57, in one department.
+exception_file <- function(department, entry = "PAT_2,,,", rule = 57L) {
   path <- tempfile(fileext = ".csv")
   writeBin(charToRaw(paste0(
     "RULE_ID,DEPARTMENT_CODE,NEOIPC_PATIENT_ID,ENROLMENT_DATE,EVENT_TYPE,EVENT_DATE\n",
-    "57,", department, ",PAT_2,,,\n")), path)
+    rule, ",", department, ",", entry, "\n")), path)
   path
 }
 
@@ -266,21 +267,100 @@ test_that("a list of exceptions takes effect as at the full tier, by its departm
   }
 })
 
-test_that("the import that the archive holds names no patient and no department", {
+# The marks that a dataset holds as the archive would write it.
+held_in <- function(data, marks) {
+  json <- as.character(jsonlite::serializeJSON(data))
+  marks[vapply(marks, grepl, logical(1), x = json, fixed = TRUE)]
+}
+
+# The function of the data step through which the import goes to the archive.
+archived <- local({
+  code <- source_code(report_path("Reference-Report", "Generate-ReferenceData.R"))
+  is_it <- vapply(code, function(e) is.call(e) && identical(e[[1L]], quote(`<-`)) &&
+                    identical(e[[2L]], quote(withoutFreeText)), logical(1))
+  eval(code[[which(is_it)]][[3L]], import_helpers)
+})
+
+test_that("the archive names no patient and no department", {
   file <- exception_file("DEPT_01")
   on.exit(unlink(file))
-  named_in <- function(raw) {
-    json <- as.character(jsonlite::serializeJSON(raw))
-    marks <- c("PAT_1", "PAT_2", "PAT_3", "DEPT_01", "DEPT_02", "TE_1", "ENR_1")
-    marks[vapply(marks, grepl, logical(1), x = json, fixed = TRUE)]
-  }
-  expect_identical(named_in(imported(reference_options(file), instance_with_rule_57())),
-                   character(0))
+  marks <- c("PAT_1", "PAT_2", "PAT_3", "DEPT_01", "DEPT_02", "TE_1", "ENR_1")
+  expect_identical(
+    held_in(archived(imported(reference_options(file), instance_with_rule_57())), marks),
+    character(0))
   # At the full tier, the list alone brings every patient's id into the
   # dataset, and with it the department that it names.
   expect_identical(
-    named_in(imported(reference_options(file, full = TRUE), instance_with_rule_57())),
+    held_in(imported(reference_options(file, full = TRUE), instance_with_rule_57()), marks),
     c("PAT_1", "PAT_2", "PAT_3", "DEPT_01"))
+})
+
+test_that("the archive holds nothing that someone typed, and gives the same figures", {
+  # The corpus of the validation's findings, with typed texts: the surgery form
+  # of PAT_VR009, whose code is none, which is rule 22, and the gestational age of
+  # PAT_VR001, which is rule 58 and removes the patient.
+  typed <- c(description = "typed as a description", signs = "typed as signs",
+             code = "typed as a code", age = "typed as an age")
+  instance <- function() changed_instance(new_validation_import_mock(), list(
+    events = function(events, query) lapply(events, function(event) {
+      if (identical(event$event, "EVV_018")) {
+        event$dataValues <- c(
+          Filter(function(v) !v$dataElement %in% c("ki0ykiLotTO", "VaJLazkIZ5E"),
+                 event$dataValues),
+          list(list(dataElement = "ki0ykiLotTO", value = typed[["description"]]),
+               list(dataElement = "pojfTuJ4RlC", value = typed[["signs"]]),
+               list(dataElement = "VaJLazkIZ5E", value = typed[["code"]])))
+      }
+      event
+    }),
+    trackedEntities = function(entities, query) lapply(entities, function(entity) {
+      if (identical(entity$trackedEntity, "TEV_001")) {
+        entity$attributes <- lapply(entity$attributes, function(a) {
+          if (identical(a$attribute, "qLGOhTzMVyY")) a$value <- typed[["age"]]
+          a
+        })
+      }
+      entity
+    })))
+  # With the exception, the form stays in its table; without it, the finding
+  # quotes the form of the patient whom the validation removed.
+  file <- exception_file("DEPT_04", "PAT_VR009,2024-02-15,pro,2024-02-17", rule = 22L)
+  on.exit(unlink(file))
+  kept <- imported(reference_options(file), instance())
+  removed <- imported(reference_options(), instance())
+  expect_identical(nrow(kept$surgeryData), 1L)
+  expect_identical(nrow(removed$surgeryData), 0L)
+  expect_identical(held_in(kept, typed), typed)
+  expect_identical(held_in(removed, typed), typed[c("description", "code", "age")])
+  for (raw in list(kept, removed)) {
+    expect_identical(unname(held_in(archived(raw), typed)), character(0))
+    # Every column of the records that can hold text, a list of texts among them,
+    # filled here or not. The first eight are emptied of what was typed; the
+    # last two hold codes, those of an option set and neoipcr's own. Another
+    # column has to be judged before it goes into the archive.
+    tables <- Filter(is.data.frame, unclass(raw))
+    texts <- unlist(lapply(names(tables), function(name) {
+      can <- vapply(tables[[name]], function(column)
+        is.character(column) || (is.list(column) &&
+          !all(vapply(column, function(cell) is.numeric(cell) || is.logical(cell), logical(1)))),
+        logical(1))
+      if (any(can)) paste0(name, "$", names(tables[[name]])[can])
+    }))
+    expect_setequal(texts, c(
+      "surgeryData$procedure_description", "surgeryData$infection_signs",
+      "surgeryData$main_procedure_code", "surgeryData$side_procedure_code_1",
+      "surgeryData$side_procedure_code_2", "patients$gest_age",
+      "editionClassValues$gest_age", "validationResults$context",
+      "substanceDays$substance_code", "reconciliationLog$action"))
+  }
+  figures <- function(raw) {
+    out <- suppressMessages(neoipcr::calculate_reference_data(raw))
+    out$metadata$calculated <- NULL
+    out
+  }
+  expect_equal(
+    figures(jsonlite::unserializeJSON(jsonlite::serializeJSON(archived(kept)))),
+    figures(kept))
 })
 
 # What the certificate's setup makes of its own data where these lack something:
