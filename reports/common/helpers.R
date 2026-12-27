@@ -407,7 +407,7 @@ add_infectious_agents_source_note <- function(gt_tbl, dataset_metadata) {
   if (length(versions) > 0L && !any(versions == "") &&
       length(unique(versions)) == 1L) {
     release <- paste0(
-      "[", sR$infectious_agents_release_word, " ", versions[[1L]], "](",
+      "[", versions[[1L]], "](",
       infectious_agents_release_url_base, versions[[1L]], ")")
     gt::tab_source_note(
       gt_tbl,

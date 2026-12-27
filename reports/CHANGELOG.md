@@ -39,10 +39,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   list's translation catalogue. The section stands in two halves, and each
   prints only where the edition prints a table that reads its sources: the
   infectious-agent half wherever one of the three infectious-agent tables
-  prints, and the antibiotic half where the antibiotic utilization or the risk
-  and protective factor table prints, with the ATC/DDD entry following the
-  utilization table alone and the two Access-share documents the risk table
-  alone; where neither half prints, the section leaves with its heading. The
+  prints, or wherever the incidence table prints its kinds of primary
+  sepsis/BSI — the catalogues behind the printed names following the three
+  tables and the NHSN list the half, so the incidence table alone owes only
+  that entry — and the antibiotic half where the antibiotic utilization or
+  the risk and protective factor table prints, with the ATC/DDD entry
+  following the utilization table alone and the two Access-share documents
+  the risk table wherever its dataset stores the Access share the footnote
+  reads; where neither half prints, the section leaves with its heading. The
   three infectious-agent tables of both reports say where the names they print
   come from; where the dataset behind the table stores its release of the list,
   the note names that release and links to the page that describes it, and
@@ -313,9 +317,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table wherever the marks carry no count — including in a figure that joins an older
   dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
   now says what each report draws: the distribution as a density curve, with the Partner
-  Report's department counts per bin as bars beneath it. The sentence names only the
-  figures that print: where one of the two is withheld or switched off, it names the
-  other alone, and where neither prints, the sentence leaves with them.
+  Report's department counts per bin as bars beneath it.
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that

@@ -1,13 +1,12 @@
 # The closing "Sources and Attributions" section as the whole render shows
-# it: the section's halves follow the tables that use their sources, the
-# section's heading leaves only where neither half prints, and the methods
-# text on the patient population names only the case-mix figures that print.
-# The chunk's own gates are proven in test-sources-attributions.R; these runs
-# drive the reports' full knit, so what is proven here is the wiring: the
-# flags each report's setup computes from its tables and parameters, the
-# headings standing and falling with them, and the cover's third-party note
-# leaving with the section it names. A withheld table or figure counts
-# as not printing, which only a marked dataset can show.
+# it: the section's halves follow the tables that use their sources, and the
+# section's heading leaves only where neither half prints. The chunk's own
+# gates are proven in test-sources-attributions.R; these runs drive the
+# reports' full knit, so what is proven here is the wiring: the flags each
+# report's setup computes from its tables and parameters, the headings
+# standing and falling with them, and the cover's third-party note leaving
+# with the section it names. A withheld table counts as not printing, which
+# only a marked dataset can show.
 
 # One string of the whole knitted text, whitespace collapsed, as
 # `helper-report-render.R` gives it for text assertions.
@@ -45,11 +44,15 @@ test_that("a full edition prints the section's two halves whole", {
 })
 
 test_that("agent tables withheld whole take the infectious-agent half with them", {
+  # The incidence table's kinds would hold the half on their own; switched
+  # off here, nothing of the half's computation stands, while the NHSN-only
+  # render in the tests below shows what the incidence table gives alone.
   dataset <- withheld_marked_reference(
     withheld_base(), lapply(agent_slot_names, function(slot) {
       list(table = slot)
     }))
-  text <- full_text(dataset)
+  text <- full_text(dataset, params = list(
+    includeIncidenceDensityTable = FALSE))
   expect_no_match(text, "### Sources of the Infectious-Agent Classification",
                   fixed = TRUE)
   expect_no_match(text, "MycoBank", fixed = TRUE)
@@ -62,7 +65,11 @@ test_that("agent tables withheld whole take the infectious-agent half with them"
 })
 
 test_that("a report with none of the sources' tables printed leaves the section out", {
+  # The incidence table's kinds rest on the NHSN list, so the list of
+  # switches that empties the section includes it: the test beside it shows
+  # the section standing on that table alone.
   text <- full_text(withheld_base()$ref, params = list(
+    includeIncidenceDensityTable = FALSE,
     includeAgentPerInfectionRateTable = FALSE,
     includeResistantPathogenInfectionRateTable = FALSE,
     includeOrganismResistanceRateTable = FALSE,
@@ -90,6 +97,7 @@ test_that("a report with none of the sources' tables printed leaves the section 
 test_that("the Partner Report leaves a half out with its switches off", {
   off <- knit_partner_report(
     withheld_base()$benchmark, as.list(c(
+      includeIncidenceDensityTable = FALSE,
       includeAgentPerInfectionRateTable = FALSE,
       includeResistantPathogenInfectionRateTable = FALSE,
       includeOrganismResistanceRateTable = FALSE)))
@@ -151,6 +159,7 @@ test_that("the Partner Report leaves the antibiotic half out with its switches o
 test_that("the Partner Report leaves the section out with both halves off", {
   off <- knit_partner_report(
     withheld_base()$benchmark, as.list(c(
+      includeIncidenceDensityTable = FALSE,
       includeAgentPerInfectionRateTable = FALSE,
       includeResistantPathogenInfectionRateTable = FALSE,
       includeOrganismResistanceRateTable = FALSE,
@@ -164,60 +173,178 @@ test_that("the Partner Report leaves the section out with both halves off", {
                   fixed = TRUE)
 })
 
-# ── The methods sentence on the case-mix figures ─────────────────
+# ── The gates a whole-render mutation must not survive ───────────
+#
+# Each test here drives one table or one dataset shape alone, so that each
+# flag its setup computes carries a witness of its own: dropping a term from
+# a flag's expression turns exactly the renders that term was computed for
+# red. The chunk's own reading of the flags stands in
+# test-sources-attributions.R; these runs prove what the setups compute from
+# the dataset and the parameters.
 
-test_that("the patient-population sentence names the figures that print", {
-  both <- full_text(withheld_base()$ref)
-  expect_match(both, "The figures show the distribution as a density curve",
-               fixed = TRUE)
-  # One figure withheld: the sentence names the other alone, and the withheld
-  # one leaves it entirely.
-  bw_held <- full_text(withheld_marked_reference(
-    withheld_base(), list(list(table = "birth_weight_figure",
-                              part = "density"))))
-  expect_match(bw_held, "The gestational-age figure shows the distribution",
-               fixed = TRUE)
-  expect_no_match(bw_held, "The figures show the distribution", fixed = TRUE)
-  expect_no_match(bw_held, "The birth-weight figure shows the distribution",
-                  fixed = TRUE)
-  ga_held <- full_text(withheld_marked_reference(
-    withheld_base(), list(list(table = "gestational_age_figure",
-                              part = "density"))))
-  expect_match(ga_held, "The birth-weight figure shows the distribution",
-               fixed = TRUE)
-  expect_no_match(ga_held, "The gestational-age figure shows the distribution",
-                  fixed = TRUE)
-})
+nhsn_entry <- "National Healthcare Safety Network (NHSN) Organism List (2024)"
+cover_note <- paste0("Third-party content is reproduced under its own terms, ",
+                     "listed under Sources and Attributions.")
 
-test_that("the patient-population sentence leaves with neither figure", {
+test_that("the incidence table's kinds pull the NHSN entry without the catalogues", {
+  # A report of a class or range, and any edition without the three
+  # infectious-agent tables, still prints the kinds of primary sepsis/BSI,
+  # whose recognized pathogens and common commensals are the NHSN list's
+  # classification: the half and its NHSN entry stand, while the catalogues
+  # behind names no edition here prints stay out.
   text <- full_text(withheld_base()$ref, params = list(
-    includeBirthWeightFigure = FALSE, includeGestationalAgeFigure = FALSE))
-  expect_no_match(text, "show the distribution as a density curve",
-                  fixed = TRUE)
-  # The rest of the methods text stands.
-  expect_match(text, "primary case-mix descriptors in neonatal surveillance",
+    includeAgentPerInfectionRateTable = FALSE,
+    includeResistantPathogenInfectionRateTable = FALSE,
+    includeOrganismResistanceRateTable = FALSE,
+    includeRiskDensityRateTable = FALSE,
+    includeAntibioticUtilisationTable = FALSE))
+  expect_match(text, "## Sources and Attributions", fixed = TRUE)
+  expect_match(text, "### Sources of the Infectious-Agent Classification",
                fixed = TRUE)
+  expect_match(text, nhsn_entry, fixed = TRUE)
+  expect_no_match(text, "MycoBank", fixed = TRUE)
+  expect_no_match(text, "### Sources of the Antibiotic Classification",
+                  fixed = TRUE)
+  # The cover's note names the section the report contains.
+  expect_match(text, cover_note, fixed = TRUE)
 })
 
-test_that("the Partner patient-population sentence names the figures that print", {
-  # The Partner Report never withholds its own figures, so its switches
-  # decide the sentence alone.
-  one <- knit_partner_report(
-    withheld_base()$benchmark, as.list(c(includeGestationalAgeFigure = FALSE)))
-  expect_null(one$message)
-  text <- collapse_ws(one$text)
-  expect_match(text, "The birth-weight figure shows the distribution",
+# One render per infectious-agent table with all the others' switches off:
+# each table stands in the half's computation on its own, and each of these
+# renders goes red when its table's term leaves that computation.
+alone_cases <- list(
+  list(label = "per-agent detection-rate", off = c(
+         includeResistantPathogenInfectionRateTable = FALSE,
+         includeOrganismResistanceRateTable = FALSE)),
+  list(label = "resistant-infectious-agent rate", off = c(
+         includeAgentPerInfectionRateTable = FALSE,
+         includeOrganismResistanceRateTable = FALSE)),
+  list(label = "infectious-agent resistance rate", off = c(
+         includeAgentPerInfectionRateTable = FALSE,
+         includeResistantPathogenInfectionRateTable = FALSE)))
+for (case in alone_cases) {
+  test_that(paste0("the ", case$label, " table alone keeps the half and the catalogues"), {
+    # The incidence table rides along printing its kinds; the point is the
+    # name catalogues, which only the printing table's term pulls in — with
+    # that term dropped, the catalogues leave and the table's own note
+    # points at entries that are gone.
+    text <- full_text(withheld_base()$ref, params = as.list(c(
+      case$off,
+      includeRiskDensityRateTable = FALSE,
+      includeAntibioticUtilisationTable = FALSE)))
+    expect_match(text, "### Sources of the Infectious-Agent Classification",
+                 fixed = TRUE)
+    expect_match(text, "MycoBank", fixed = TRUE)
+    expect_no_match(text, "### Sources of the Antibiotic Classification",
+                    fixed = TRUE)
+    expect_match(text, cover_note, fixed = TRUE)
+  })
+}
+
+test_that("a wholly withheld utilization table keeps the ATC entry out", {
+  # The flags read a table whose every figure is withheld as not printing;
+  # the utilization table's methods text may still name the ATC grouping,
+  # but the entry behind it stands only where the table prints figures.
+  dataset <- withheld_marked_reference(
+    withheld_base(), list(list(table = "antibiotic_utilization_table")))
+  text <- full_text(dataset)
+  expect_no_match(text, "WHO ATC/DDD index", fixed = TRUE)
+  expect_match(text, "WHO AWaRe classification of antibiotics", fixed = TRUE)
+  expect_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+})
+
+test_that("the section and its cover note stand on the infectious half alone", {
+  # The section's and the cover's conditions read both halves; dropping the
+  # infectious one from either would leave this render without the section
+  # its printed names still point at.
+  text <- full_text(withheld_base()$ref, params = list(
+    includeRiskDensityRateTable = FALSE,
+    includeAntibioticUtilisationTable = FALSE))
+  expect_match(text, "## Sources and Attributions", fixed = TRUE)
+  expect_match(text, cover_note, fixed = TRUE)
+  expect_match(text, "### Sources of the Infectious-Agent Classification",
                fixed = TRUE)
-  expect_no_match(text, "The figures show the distribution", fixed = TRUE)
-  expect_no_match(text, "The gestational-age figure shows the distribution",
+  expect_no_match(text, "### Sources of the Antibiotic Classification",
                   fixed = TRUE)
-  none <- knit_partner_report(
+})
+
+# The department's own figures print whatever the reference withholds, so
+# the Partner half follows its switches; the incidence kinds come from the
+# stored join. Switching the three agent tables off leaves the incidence
+# table's kinds as the only reason the half can stand.
+test_that("the Partner Report holds the NHSN entry on the incidence kinds alone", {
+  out <- knit_partner_report(
     withheld_base()$benchmark, as.list(c(
-      includeBirthWeightFigure = FALSE, includeGestationalAgeFigure = FALSE)))
-  expect_null(none$message)
-  text <- collapse_ws(none$text)
-  expect_no_match(text, "show the distribution as a density curve",
-                  fixed = TRUE)
-  expect_match(text, "primary case-mix descriptors in neonatal surveillance",
+      includeAgentPerInfectionRateTable = FALSE,
+      includeResistantPathogenInfectionRateTable = FALSE,
+      includeOrganismResistanceRateTable = FALSE)))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_match(text, "### Sources of the Infectious-Agent Classification",
                fixed = TRUE)
+  expect_match(text, nhsn_entry, fixed = TRUE)
+  expect_no_match(text, "MycoBank", fixed = TRUE)
+})
+
+# The Partner incidence table prints only where the department has a rate;
+# without patient-days its stored rows carry no rate and the chunk prints
+# nothing. Kinds stored under such rows owe the report no entry, as the
+# Reference Report's withheld and empty shapes already owe none.
+test_that("a department without patient-days keeps the incidence kinds out of the half", {
+  benchmark <- withheld_base()$benchmark
+  benchmark$incidence_density_rate_table$pooled_own <- NA_real_
+  out <- knit_partner_report(
+    benchmark, as.list(c(
+      includeAgentPerInfectionRateTable = FALSE,
+      includeResistantPathogenInfectionRateTable = FALSE,
+      includeOrganismResistanceRateTable = FALSE,
+      includeRiskDensityRateTable = FALSE,
+      includeAntibioticUtilisationTable = FALSE)))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, "## Sources and Attributions", fixed = TRUE)
+  expect_no_match(text, nhsn_entry, fixed = TRUE)
+})
+
+test_that("a stored risk table without the Access share row leaves its documents out", {
+  # A dataset stored before the Access share row prints no share footnote,
+  # so the programme of work and the resolution it cites stand down with it.
+  # The fixture is a reference as the release v0.0.0.9008 stored it, not a
+  # trimmed one (`helper-antibiotic-fixture.R`); six departments, since a
+  # smaller reference is not published and its setup prints no tables.
+  dataset <- antibiotic_shape_reference_stored()
+  dataset$n_departments <- 6L
+  text <- full_text(dataset)
+  expect_no_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+  expect_no_match(text, "resolution 79/2", fixed = TRUE)
+  expect_match(text, "WHO AWaRe classification of antibiotics", fixed = TRUE)
+  expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
+})
+
+test_that("the Partner Report's ATC entry follows its own switch under the Access share's off", {
+  # Exchanging the two switches in the Partner setup leaves the ATC entry
+  # with the risk table and the Access share documents with the utilization
+  # table; this render asks for the two answers apart.
+  off <- knit_partner_report(
+    withheld_base()$benchmark, as.list(c(includeRiskDensityRateTable = FALSE)))
+  expect_null(off$message)
+  text <- collapse_ws(off$text)
+  expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
+  expect_no_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+  expect_no_match(text, "resolution 79/2", fixed = TRUE)
+})
+
+test_that("the Partner Report leaves the Access share documents out with the earlier shape", {
+  # The fixture is the real merge result for a department earlier than the
+  # network (`helper-antibiotic-fixture.R`): its own antibiotic figures hold
+  # the earlier shape and the reference columns are refused, so this is what
+  # such a report reads, not a trimmed table. The utilization table of its
+  # own substance-days keeps the ATC entry; the share footnote and its two
+  # documents are nowhere in this shape.
+  out <- knit_partner_report(antibiotic_shape_benchmark_earlier())
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+  expect_no_match(text, "resolution 79/2", fixed = TRUE)
+  expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
 })

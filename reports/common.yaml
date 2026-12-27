@@ -797,17 +797,17 @@ infectious_agents_source_note: >-
 # The same note where every dataset the tables read names one and the same
 # release of the list: which infectious agents a reporting group holds cannot be
 # looked up without knowing which release's groups the report followed. {release}
-# fills with the word for release from the key below, the version number stored in
-# the dataset's metadata, and the address of that release's page; the code beside
-# these keys builds all three, and the number and the address never translate.
-# Translators: keep {release} and {section} as written; {release} fills with text
-# like "release 0.2.0-alpha", hyperlinked as a whole.
+# fills with the version number stored in the dataset's metadata, hyperlinked to
+# that release's page; the code beside these keys builds the link, and the number
+# and the address never translate.
+# Translators: keep {release} and {section} as written; {release} fills with a
+# version number like "0.2.0-alpha", hyperlinked as a whole. The word "release"
+# belongs to this sentence: give it the case and the article the version number
+# needs beside "come from", and place the number wherever the language wants it.
 infectious_agents_source_note_release: >-
-  The infectious agents' names and groups come from {release} of the NeoIPC list
-  of infectious agents, which defines the groups; its sources and their terms are
-  listed under {section}.
-# The word before the version number in {release} above.
-infectious_agents_release_word: release
+  The infectious agents' names and groups come from release {release} of the
+  NeoIPC list of infectious agents, which defines the groups; its sources and
+  their terms are listed under {section}.
 # The footnotes of the intervals and flags the analysis package stores beside
 # every figure (§13.1 of its API-DESIGN.md). A table chooses the rate form, the
 # share form (whose `{units}` names the counted entity of the denominator — the
@@ -1688,23 +1688,11 @@ methods:
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are
-    associated with increased vulnerability to healthcare-associated
-    infections.
-  patient_population_figures: >-
+    associated with increased vulnerability to healthcare-associated infections.
     The figures show the distribution as a density curve and the summary
     statistics (boxplot with quartiles and pooled arithmetic mean); the
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
-  patient_population_figures_birth_weight: >-
-    The birth-weight figure shows the distribution as a density curve and the
-    summary statistics (boxplot with quartiles and pooled arithmetic mean);
-    the Partner Report draws the department's counts per bin as bars beneath
-    its curve.
-  patient_population_figures_gestational_age: >-
-    The gestational-age figure shows the distribution as a density curve and
-    the summary statistics (boxplot with quartiles and pooled arithmetic
-    mean); the Partner Report draws the department's counts per bin as bars
-    beneath its curve.
   crude_rates: >-
     The rates of this edition are crude: they carry no adjustment for the
     differences in case mix between the departments they compare. The NeoIPC

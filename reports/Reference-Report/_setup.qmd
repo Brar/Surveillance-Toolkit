@@ -610,15 +610,25 @@ risk_table_prints <- table_prints_figures(
 
 # The closing sources section prints the half whose tables print: the
 # infectious-agent sources name the rows of the three tables that carry the
-# shared source note, and the antibiotic sources those of the risk and the
+# shared source note and the kinds of primary sepsis/BSI of the incidence
+# table, and the antibiotic sources those of the risk and the
 # antibiotic-utilization tables. The tables of infectious agents render from
 # the first of their slots the dataset carries, so each of these asks that
-# slot, read through `ia_stored_slot` from the lists above. Two entries cite
-# one table alone — the ATC index the utilization table and the Access share
-# targets the risk table — and stand on flags of their own.
+# slot, read through `ia_stored_slot` from the lists above. Within the
+# infectious-agent half the NHSN list follows the half, while the catalogues
+# behind the printed names and groups follow the three tables alone, on
+# `show_infectious_agent_name_sources`; the incidence table's kinds rest on
+# the NHSN list's common-commensal marks without printing a name. Two entries
+# cite one table alone — the ATC index the utilization table and the Access
+# share targets the risk table — and stand on flags of their own; of those
+# targets, a stored earlier-shape risk table prints no share row (at
+# `_tbl-risk-density-rates.qmd`), so its footnote and the two documents behind
+# it leave together.
 antibiotic_utilization_prints <- table_prints_figures(
   params$includeAntibioticUtilisationTable, reference_data,
   "antibiotic_utilization_table")
+access_share_prints <- "access_share" %in%
+  as.character(reference_data$usage_density_rate_table$factor)
 agent_per_infection_prints <- local({
   slot <- ia_stored_slot(reference_data, agent_per_infection_slots)
   !is.null(slot) && table_prints_figures(
@@ -634,29 +644,24 @@ infectious_agent_resistance_prints <- local({
   !is.null(slot) && table_prints_figures(
     params$includeOrganismResistanceRateTable, reference_data, slot)
 })
-show_infectious_agent_sources <- agent_per_infection_prints ||
+# The incidence table prints the three kinds of primary sepsis/BSI beside
+# the infection types, each row the dataset leaves standing; the recognized
+# pathogens and the common commensals are the list's classification, so the
+# two list-named kinds pull the NHSN list in even where none of the three
+# infectious-agent tables prints. The keys answer to the stored `inf` column
+# the table's chunk recodes, not to the display labels.
+incidence_bsi_kinds_prints <- incidence_table_prints && any(vapply(
+  c("bsi_recognized", "bsi_commensal"), function(kind) {
+    kind %in% as.character(
+      reference_data$incidence_density_rate_table$inf)
+  }, logical(1)))
+show_infectious_agent_name_sources <- agent_per_infection_prints ||
   resistant_prints || infectious_agent_resistance_prints
+show_infectious_agent_sources <- show_infectious_agent_name_sources ||
+  incidence_bsi_kinds_prints
 show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
 show_atc_source <- antibiotic_utilization_prints
-show_access_share_sources <- risk_table_prints
-
-# The methods text on the patient population closes with the sentence that
-# speaks of the two case-mix figures. A figure the dataset withholds prints no
-# distribution — the report prints its withheld-note in the figure's place —
-# so the sentence names only the figures that print, and leaves with neither.
-birth_weight_figure_prints <- params$includeBirthWeightFigure &&
-  !withheld_figure(reference_data, "birth_weight_figure")
-gestational_age_figure_prints <- params$includeGestationalAgeFigure &&
-  !withheld_figure(reference_data, "gestational_age_figure")
-patient_population_text <- paste(c(
-  sR$methods$patient_population,
-  if (birth_weight_figure_prints && gestational_age_figure_prints) {
-    sR$methods$patient_population_figures
-  } else if (birth_weight_figure_prints) {
-    sR$methods$patient_population_figures_birth_weight
-  } else if (gestational_age_figure_prints) {
-    sR$methods$patient_population_figures_gestational_age
-  }), collapse = " ")
+show_access_share_sources <- risk_table_prints && access_share_prints
 
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The

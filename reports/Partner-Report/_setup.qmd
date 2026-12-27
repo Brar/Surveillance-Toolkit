@@ -1462,30 +1462,6 @@ show_section_patient_population <- params$includeIntroductionTexts ||
   params$includeBirthWeightFigure ||
   params$includeGestationalAgeFigure
 
-# The closing sources section prints the half whose tables the department
-# asks for. The department's own figures print whatever the reference
-# withholds — an empty table still says so — so the switches alone decide
-# here, where the Reference Report asks whether its dataset lets a table
-# print figures. The entries that one table alone cites follow its switch.
-show_infectious_agent_sources <- show_section_infectious
-show_antibiotic_sources <- params$includeRiskDensityRateTable ||
-  params$includeAntibioticUtilisationTable
-show_atc_source <- params$includeAntibioticUtilisationTable
-show_access_share_sources <- params$includeRiskDensityRateTable
-
-# The methods text on the patient population names only the case-mix figures
-# that print. This report prints each figure it asks for — it keeps its own
-# counts whole where the reference withholds — so the switches decide.
-patient_population_text <- paste(c(
-  sR$methods$patient_population,
-  if (params$includeBirthWeightFigure && params$includeGestationalAgeFigure) {
-    sR$methods$patient_population_figures
-  } else if (params$includeBirthWeightFigure) {
-    sR$methods$patient_population_figures_birth_weight
-  } else if (params$includeGestationalAgeFigure) {
-    sR$methods$patient_population_figures_gestational_age
-  }), collapse = " ")
-
 # ── Conditional block helpers ────────────────────────────────────
 # Emit fenced div markers for R-controlled conditional content.
 # content-visible when flag is TRUE, content-hidden when FALSE.
@@ -1820,6 +1796,44 @@ if (!is.null(effects_caution)) logWarn(effects_caution)
 # (NEOIPC-PERMANENT(sparse-threshold-from-metadata): see the marker at
 # `sparse_threshold_from()` in reports/common/interval-flags.R).
 sparse_threshold <- sparse_threshold_from(benchmark_data)
+
+```
+
+```{r Sources section flags}
+#| include: false
+
+# The closing sources section prints the half whose tables the department
+# asks for. The department's own figures print whatever the reference
+# withholds — an empty table still says so — so the switches alone decide
+# here, where the Reference Report asks whether its dataset lets a table
+# print figures. The entries that one table alone cites follow its switch.
+# Within the infectious-agent half the NHSN list follows the half and the
+# catalogues behind the printed names follow the three tables on their own
+# flag: the incidence table's kinds of primary sepsis/BSI classify the
+# recognized pathogens and the common commensals by the list without
+# printing a name, and they pull the half in on the two conditions the
+# table's own chunk asks — the department has a rate to print, and the
+# stored rows carry the kinds, under the same keys the Reference Report's
+# table recodes. A department without patient-days prints no table and owes
+# no entry, as the Reference Report's withheld and empty shapes owe none.
+# The Access share targets also ask whether the stored risk table carries
+# the share row: an earlier shape prints no share footnote (at
+# `_tbl-risk-density-rates.qmd`), and the documents leave with it. The reads
+# of `benchmark_data` stand after the data chunk that assigns it, as
+# `sparse_threshold` beside them does.
+show_infectious_agent_name_sources <- show_section_infectious
+show_infectious_agent_sources <- show_section_infectious ||
+  (params$includeIncidenceDensityTable &&
+     any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own)) &&
+     any(c("bsi_recognized", "bsi_commensal") %in%
+           as.character(
+             benchmark_data$incidence_density_rate_table$inf)))
+show_antibiotic_sources <- params$includeRiskDensityRateTable ||
+  params$includeAntibioticUtilisationTable
+show_atc_source <- params$includeAntibioticUtilisationTable
+show_access_share_sources <- params$includeRiskDensityRateTable &&
+  ("access_share" %in%
+     as.character(benchmark_data$usage_density_rate_table$factor))
 
 ```
 

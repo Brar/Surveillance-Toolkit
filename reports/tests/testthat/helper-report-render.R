@@ -35,6 +35,7 @@ report_path <- function(...) {
 # discards debug lines as the stand-ins of `helper-report-common.R` and
 # `render_case` do.
 install_render_setup <- function(report, ci) {
+  before <- ls(globalenv())
   suppressMessages(library(gt))
   # The Partner Report's setup loads patchwork for the `/` composition that
   # ends its case-mix figure chunks; the harness loads it the same way, so
@@ -128,23 +129,19 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
-  # The methods text on the patient population names the case-mix figures
-  # that print; an installed render context asks for both figures, as every
-  # report's own defaults ask, and computes the text through the report's own
-  # setup so the default cannot drift from that computation. Where the report
-  # asks its dataset whether it withholds a figure, the context gives one
-  # that withholds nothing, as the withheld defaults above already do. A case
-  # that flips one of the two figure parameters recomputes the text through
-  # `setup_definition()` for the patient-population name, as the withheld
-  # defaults' cases recompute theirs.
-  params <<- modifyList(params, list(includeBirthWeightFigure = TRUE,
-                                      includeGestationalAgeFigure = TRUE))
-  if (identical(report, "Reference-Report") &&
-      !exists("reference_data", envir = globalenv()))
-    reference_data <<- list()
-  setup_def("birth_weight_figure_prints", optional = TRUE)
-  setup_def("gestational_age_figure_prints", optional = TRUE)
-  setup_def("patient_population_text")
+  # The names one install puts in the global environment are that file's
+  # business and no other's: left standing, they let a later file read one
+  # report's string layer, locale or slot list for its own. Each install
+  # removes what it itself added, at the end of the file whose test called
+  # it, so nothing a test binds afterwards is touched and the second install
+  # of a file, adding nothing new, defers nothing.
+  added <- setdiff(ls(globalenv()), before)
+  if (length(added) > 0L) {
+    withr::defer({
+      present <- intersect(added, ls(globalenv()))
+      if (length(present) > 0L) rm(list = present, envir = globalenv())
+    }, envir = testthat::teardown_env())
+  }
   invisible(TRUE)
 }
 

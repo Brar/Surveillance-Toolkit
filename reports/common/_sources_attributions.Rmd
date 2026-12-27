@@ -61,14 +61,16 @@ source_blocks <- function(ids) {
   }, character(1)), collapse = "")
 }
 
-# Every report that includes this section computes all four visibility flags
+# Every report that includes this section computes all five visibility flags
 # in its setup before this chunk runs: the two halves on
-# `show_infectious_agent_sources` and `show_antibiotic_sources`, the ATC index
-# on `show_atc_source`, and the two Access share targets on
-# `show_access_share_sources`. A flag of any other kind than one non-missing
-# logical — a string, a count — says nothing about its tables: read as unset
-# it prints an entry whose table left, read as set it prints a half no table
-# needs, so the chunk refuses the render and names the flag.
+# `show_infectious_agent_sources` and `show_antibiotic_sources`, the
+# catalogues behind the names and groups on
+# `show_infectious_agent_name_sources`, the ATC index on `show_atc_source`,
+# and the two Access share targets on `show_access_share_sources`. A flag of
+# any other kind than one non-missing logical — a string, a count — says
+# nothing about its tables: read as unset it prints an entry whose table
+# left, read as set it prints a half no table needs, so the chunk refuses the
+# render and names the flag.
 read_flag <- function(name) {
   if (!exists(name, inherits = TRUE)) return(NULL)
   get(name, inherits = TRUE)
@@ -90,7 +92,9 @@ flag_is_set <- function(name) {
   }
   TRUE
 }
-section_flags <- c("show_infectious_agent_sources", "show_antibiotic_sources",
+section_flags <- c("show_infectious_agent_sources",
+                   "show_infectious_agent_name_sources",
+                   "show_antibiotic_sources",
                    "show_atc_source", "show_access_share_sources")
 if (!all(vapply(section_flags, flag_is_set, logical(1)))) {
   rlang::abort(
@@ -106,10 +110,19 @@ if (show_infectious_agent_sources || show_antibiotic_sources) {
 
 if (show_infectious_agent_sources) {
   cat("### ", sR$sourcesAttributions$infectiousAgentSources, "\n\n", sep = "")
-  cat(source_blocks(c("nhsn", "lpsn", "lorn", "mycobank", "ictv", "ecdc",
-                      "bacdive")))
+  # The NHSN list stands and falls with the half itself: the incidence
+  # densities' kinds of primary sepsis/BSI classify the recognized pathogens
+  # and the common commensals by it wherever those kinds print, with none of
+  # the three infectious-agent tables beside them. The catalogues behind the
+  # names and the groups follow those tables alone, on their own flag.
+  cat(source_blocks("nhsn"))
+  if (show_infectious_agent_name_sources) {
+    cat(source_blocks(c("lpsn", "lorn", "mycobank", "ictv", "ecdc",
+                        "bacdive")))
+  }
   if (!identical(localeObj$language, "en") &&
-      !is.null(sR$sourcesAttributions$translationCatalogue)) {
+      !is.null(sR$sourcesAttributions$translationCatalogue) &&
+      show_infectious_agent_name_sources) {
     # The licence's own designation and its URI are not translated; the
     # resource carries the {licence} placeholder and this chunk fills it, so
     # the link stands in rendering code and never in a translatable string.

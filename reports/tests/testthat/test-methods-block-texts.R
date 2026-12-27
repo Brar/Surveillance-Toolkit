@@ -102,11 +102,6 @@ methods_printed_in <- list(
 test_that("the shared resources hold the decided wording of every methods text here", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "reference_data", "patient_population_text",
-                  "birth_weight_figure_prints", "gestational_age_figure_prints",
-                  "abr_rate_slots", "infectious_agent_resistance_slots",
-                  "agent_per_infection_slots")
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       for (key in names(expected_texts)) {
         expect_identical(sR$methods[[key]], expected_texts[[key]], info = key)
@@ -118,11 +113,6 @@ test_that("the shared resources hold the decided wording of every methods text h
 test_that("both reports print every methods text entire", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "reference_data", "patient_population_text",
-                  "birth_weight_figure_prints", "gestational_age_figure_prints",
-                  "abr_rate_slots", "infectious_agent_resistance_slots",
-                  "agent_per_infection_slots")
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       for (file in names(methods_printed_in)) {
         out <- collapse_ws(methods_text(report, file))
@@ -165,11 +155,7 @@ test_that("the text on the quartiles names the minimum of the dataset it stands 
   for (report in methods_files) {
     local((function() {
       partner <- report == "Partner-Report"
-      leaked <- c("sR", "reference_data", "benchmark_data", "has_reference",
-                  "patient_population_text", "birth_weight_figure_prints",
-                  "gestational_age_figure_prints", "abr_rate_slots",
-                  "infectious_agent_resistance_slots",
-                  "agent_per_infection_slots")
+      leaked <- c("reference_data", "benchmark_data", "has_reference")
       on.exit(rm(list = intersect(leaked, ls(globalenv())),
                  envir = globalenv()))
       install_render_setup(report, "none")
@@ -198,11 +184,6 @@ test_that("the text on the quartiles names the minimum of the dataset it stands 
 test_that("both reports' risk-factor methods name the AWaRe classification's 2025 edition", {
   for (report in methods_files) {
     local((function() {
-      leaked <- c("sR", "reference_data", "patient_population_text",
-                  "birth_weight_figure_prints", "gestational_age_figure_prints",
-                  "abr_rate_slots", "infectious_agent_resistance_slots",
-                  "agent_per_infection_slots")
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
       expect_match(

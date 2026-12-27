@@ -23,13 +23,14 @@
 # it to English; a non-English run keeps the English string resources because
 # the harness builds sR while the locale is still English and the chunk reads
 # sR, not the flag — the gate the run drives is the chunk's, not the
-# translation's. The `flags` are the four visibility flags the report's setup
+# translation's. The `flags` are the five visibility flags the report's setup
 # computes for the chunk before its chunk runs; the default stands for every
 # table printing, the state the tests of the whole section describe. Names
 # the chunk and the flags leave behind are removed again, as `render_case`
 # does.
 run_section_chunk <- function(report, language = "en", flags = list(
-    show_infectious_agent_sources = TRUE, show_antibiotic_sources = TRUE,
+    show_infectious_agent_sources = TRUE,
+    show_infectious_agent_name_sources = TRUE, show_antibiotic_sources = TRUE,
     show_atc_source = TRUE, show_access_share_sources = TRUE)) {
   before <- ls(globalenv())
   on.exit({
@@ -201,10 +202,11 @@ test_that("a source the section names that the directory does not carry fails th
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Reference-Report", "none")
-  # The section reads the four visibility flags the report's setup computes;
+  # The section reads the five visibility flags the report's setup computes;
   # this fixture drives the chunk directly, so it hands in the state of a
   # report that prints every table.
   assign("show_infectious_agent_sources", TRUE, envir = globalenv())
+  assign("show_infectious_agent_name_sources", TRUE, envir = globalenv())
   assign("show_antibiotic_sources", TRUE, envir = globalenv())
   assign("show_atc_source", TRUE, envir = globalenv())
   assign("show_access_share_sources", TRUE, envir = globalenv())
@@ -246,17 +248,25 @@ sources_directory <- yaml::read_yaml(sources_yaml_path)
 source_names <- stats::setNames(
   vapply(sources_directory$sources, function(s) s$name, character(1)),
   vapply(sources_directory$sources, function(s) s$id, character(1)))
-agent_half_ids <- c("nhsn", "lpsn", "lorn", "mycobank", "ictv", "ecdc",
-                    "bacdive")
+agent_name_half_ids <- c("lpsn", "lorn", "mycobank", "ictv", "ecdc", "bacdive")
+agent_half_ids <- c("nhsn", agent_name_half_ids)
 antibiotic_half_ids <- c("aware", "atc", "gpw13", "unga79_2")
+# The chunk's default state with the flags of one run merged in; every
+# unset-flag and malformed-flag test composes its list this way, so adding a
+# flag to the chunk never silently unsets one in the other tests.
+section_flags <- function(...) {
+  modifyList(list(show_infectious_agent_sources = TRUE,
+                  show_infectious_agent_name_sources = TRUE,
+                  show_antibiotic_sources = TRUE,
+                  show_atc_source = TRUE, show_access_share_sources = TRUE),
+             list(...))
+}
 
 test_that("the infectious-agent half stands and falls with its flag", {
   off <- run_section_chunk(
     "Reference-Report",
-    flags = list(show_infectious_agent_sources = FALSE,
-                 show_antibiotic_sources = TRUE,
-                 show_atc_source = TRUE,
-                 show_access_share_sources = TRUE))
+    flags = section_flags(show_infectious_agent_sources = FALSE,
+                          show_infectious_agent_name_sources = FALSE))
   expect_no_match(off, paste0("### ", agent_half_heading), fixed = TRUE,
                   label = "the half's heading leaves with the half")
   for (id in agent_half_ids) {
@@ -268,23 +278,42 @@ test_that("the infectious-agent half stands and falls with its flag", {
                label = "the antibiotic half stands on its own flag")
   on <- run_section_chunk(
     "Reference-Report",
-    flags = list(show_infectious_agent_sources = TRUE,
-                 show_antibiotic_sources = FALSE,
-                 show_atc_source = FALSE,
-                 show_access_share_sources = FALSE))
+    flags = section_flags(show_infectious_agent_sources = TRUE,
+                          show_antibiotic_sources = FALSE,
+                          show_atc_source = FALSE,
+                          show_access_share_sources = FALSE))
   for (id in agent_half_ids) {
     expect_match(on, source_names[[id]], fixed = TRUE,
                  label = paste0("source `", id, "` prints with the half on"))
   }
 })
 
+test_that("the NHSN entry follows the half and the catalogues the names", {
+  # The incidence densities classify the kinds of primary sepsis/BSI by the
+  # NHSN definitions alone: with no infectious-agent table printing, the half
+  # owes the NHSN entry and nothing else, and the catalogues behind the
+  # names no edition of this report prints stay out.
+  kinds_only <- run_section_chunk(
+    "Reference-Report",
+    flags = section_flags(show_infectious_agent_name_sources = FALSE))
+  expect_match(kinds_only, paste0("### ", agent_half_heading), fixed = TRUE,
+               label = "the half stands on the incidence table's kinds")
+  expect_match(kinds_only, source_names[["nhsn"]], fixed = TRUE,
+               label = "the NHSN entry prints with the half")
+  for (id in agent_name_half_ids) {
+    expect_no_match(kinds_only, source_names[[id]], fixed = TRUE,
+                    label = paste0("catalogue `", id,
+                                   "` leaves where no name prints"))
+  }
+})
+
 test_that("the antibiotic half stands and falls with its flag", {
   off <- run_section_chunk(
     "Reference-Report",
-    flags = list(show_infectious_agent_sources = TRUE,
-                 show_antibiotic_sources = FALSE,
-                 show_atc_source = FALSE,
-                 show_access_share_sources = FALSE))
+    flags = section_flags(show_infectious_agent_sources = TRUE,
+                          show_antibiotic_sources = FALSE,
+                          show_atc_source = FALSE,
+                          show_access_share_sources = FALSE))
   expect_no_match(off, paste0("### ", antibiotic_half_heading), fixed = TRUE,
                   label = "the half's heading leaves with the half")
   for (id in antibiotic_half_ids) {
@@ -300,10 +329,7 @@ test_that("the ATC entry follows the antibiotic table alone", {
   # of the two antibiotic tables it follows only that one.
   out <- run_section_chunk(
     "Reference-Report",
-    flags = list(show_infectious_agent_sources = TRUE,
-                 show_antibiotic_sources = TRUE,
-                 show_access_share_sources = TRUE,
-                 show_atc_source = FALSE))
+    flags = section_flags(show_atc_source = FALSE))
   expect_no_match(out, source_names[["atc"]], fixed = TRUE,
                   label = "the ATC entry leaves when no antibiotic table prints")
   expect_match(out, source_names[["aware"]], fixed = TRUE,
@@ -316,10 +342,7 @@ test_that("the Access share targets follow the risk table alone", {
   # table too, so only these two entries follow the risk table alone.
   out <- run_section_chunk(
     "Reference-Report",
-    flags = list(show_infectious_agent_sources = TRUE,
-                 show_antibiotic_sources = TRUE,
-                 show_atc_source = TRUE,
-                 show_access_share_sources = FALSE))
+    flags = section_flags(show_access_share_sources = FALSE))
   expect_no_match(out, source_names[["gpw13"]], fixed = TRUE,
                   label = "the programme-of-work entry follows the risk table")
   expect_no_match(out, source_names[["unga79_2"]], fixed = TRUE,
@@ -330,26 +353,19 @@ test_that("the Access share targets follow the risk table alone", {
                label = "the ATC entry stays")
 })
 
-test_that("the translated-names note stands with the infectious-agent half", {
+test_that("the translated-names note stands with the printed names", {
   note_resource <- sources_config$sourcesAttributions$translationCatalogue
   licence_link <- "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
   note <- gsub("{licence}", licence_link, note_resource, fixed = TRUE)
   off <- run_section_chunk(
     "Reference-Report", language = "de",
-    flags = list(show_infectious_agent_sources = FALSE,
-                 show_antibiotic_sources = TRUE,
-                 show_atc_source = TRUE,
-                 show_access_share_sources = TRUE))
+    flags = section_flags(show_infectious_agent_name_sources = FALSE))
   expect_false(grepl(note, off, fixed = TRUE),
-               label = "the note leaves with the half of the names it covers")
-  on <- run_section_chunk(
-    "Reference-Report", language = "de",
-    flags = list(show_infectious_agent_sources = TRUE,
-                 show_antibiotic_sources = TRUE,
-                 show_atc_source = TRUE,
-                 show_access_share_sources = TRUE))
+               label = paste0("the note leaves where the half prints no name, ",
+                              "as with the incidence table's kinds alone"))
+  on <- run_section_chunk("Reference-Report", language = "de")
   expect_true(grepl(note, on, fixed = TRUE),
-              label = "a translated edition with the half prints the note")
+              label = "a translated edition with the names prints the note")
 })
 
 test_that("the chunk refuses a report that computes no visibility flags", {
@@ -419,23 +435,20 @@ test_that("an unset entry flag refuses the render like a half flag", {
   # The ATC switch decides one entry of the antibiotic half; a setup that
   # stopped computing it would print the entry under a utilization table that
   # left, so the chunk refuses rather than default it to printing.
+  missing_atc <- section_flags()
+  missing_atc$show_atc_source <- NULL
   expect_error(
-    run_section_chunk(
-      "Reference-Report",
-      flags = list(show_infectious_agent_sources = TRUE,
-                   show_antibiotic_sources = TRUE)),
+    run_section_chunk("Reference-Report", flags = missing_atc),
     class = "neoipcr_sources_flags_unset")
 })
 
 test_that("an unset entry flag refuses the other half's entry too", {
   # The Access share entries are gated by the same rule as the ATC entry, and
   # both are read before any of the half's text is written.
+  missing_access <- section_flags()
+  missing_access$show_access_share_sources <- NULL
   expect_error(
-    run_section_chunk(
-      "Reference-Report",
-      flags = list(show_infectious_agent_sources = TRUE,
-                   show_antibiotic_sources = TRUE,
-                   show_atc_source = TRUE)),
+    run_section_chunk("Reference-Report", flags = missing_access),
     class = "neoipcr_sources_flags_unset")
 })
 
@@ -451,13 +464,14 @@ test_that("a malformed entry flag refuses even when its half is off", {
     class = "neoipcr_sources_flag_malformed")
 })
 
-# The four flags the shared chunk reads, each assigned exactly once at the
+# The five flags the shared chunk reads, each assigned exactly once at the
 # top level of a report's own _setup.qmd. The section's own tests set them by
 # hand, since `run_section_chunk()` does not run a report's setup; a setup
 # that lost one would only be caught by a render of the whole report. This
 # reads them where they are written, so the wiring that gives the shared
 # chunk its flags stands on its own.
 section_setup_flags <- c("show_infectious_agent_sources",
+                         "show_infectious_agent_name_sources",
                          "show_antibiotic_sources",
                          "show_atc_source",
                          "show_access_share_sources")
@@ -480,7 +494,7 @@ test_that("each report's setup assigns every flag the shared chunk reads", {
 })
 
 # The chunk that prints the section refuses a flag it cannot read, so a
-# report's setup must compute each of the four as one logical value. The four
+# report's setup must compute each of the five as one logical value. The five
 # assignments combine the values the setups call the prints — booleans over the
 # switches and the dataset — so those prints stand in here as inputs, and what
 # the run proves is that each setup's own assignments turn them into one
@@ -501,16 +515,25 @@ test_that("each report's setup computes the flags it hands the section", {
           is.symbol(x[[2]]) && as.character(x[[2]]) %in% section_setup_flags
       }, as.list(parse(src)))
       expect_identical(length(body), length(section_setup_flags),
-                       label = paste0(report, ": the flags are four assignments"))
+                       label = paste0(report, ": the flags are five assignments"))
       params <<- as.list(c(
         includeRiskDensityRateTable = TRUE,
-        includeAntibioticUtilisationTable = TRUE))
+        includeAntibioticUtilisationTable = TRUE,
+        includeIncidenceDensityTable = TRUE))
       risk_table_prints <- TRUE
       antibiotic_utilization_prints <- TRUE
       agent_per_infection_prints <- TRUE
       resistant_prints <- TRUE
       infectious_agent_resistance_prints <- TRUE
       show_section_infectious <- TRUE
+      # The two inputs the flags read besides the prints: the Access share
+      # shape of the stored utilization table and the incidence table's list
+      # kinds, as booleans over what the datasets hold. The Partner
+      # expressions read the stored tables directly, and a report rendered
+      # without a dataset stands for the empty shape.
+      access_share_prints <- TRUE
+      incidence_bsi_kinds_prints <- TRUE
+      benchmark_data <- NULL
       for (assignment in body) eval(assignment, envir = environment())
       for (flag in section_setup_flags) {
         value <- get(flag, envir = environment())
@@ -538,14 +561,14 @@ abr_with_quartile_cis <- function(tbl) {
 # same fill the tables' chunk performs, so the expectation and the installed
 # note are the words a reader must see under every table that prints
 # infectious-agent names. `release_note_expected` composes the naming variant
-# the same way, from the release word, the driven version, and the address of
-# the release that number names.
+# the same way, from the driven version and the address of the release that
+# number names.
 note_yaml <- yaml::read_yaml(common_yaml_path)
 note_expected <- gsub("{section}", note_yaml$headings$sources_and_attributions,
                       note_yaml$infectious_agents_source_note, fixed = TRUE)
 release_note_expected <- function(version) {
   gsub("{release}",
-       paste0("[", note_yaml$infectious_agents_release_word, " ", version,
+       paste0("[", version,
               "](https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v",
               version, ")"),
        gsub("{section}", note_yaml$headings$sources_and_attributions,
@@ -553,52 +576,63 @@ release_note_expected <- function(version) {
        fixed = TRUE)
 }
 # One test per table, so a missing note fails its own table's test alone.
+# Every case stores a release in its dataset's metadata, and every case
+# expects the note naming it: a table chunk that stopped handing its
+# dataset's metadata to the shared helper would print the sentence naming
+# the list alone and fail here, which no plain-note expectation could see.
+# The Partner cases name the reference's metadata NULL, the state where no
+# comparison was merged and the department's own release stands.
 note_cases <- list(
-  list(report = "Reference-Report", ci = "all", data = "reference_data",
-       slot = "infectious_agent_detection_rate_per_agent_table",
-       label = "tbl-agent-per-infection-rate",
-       fixture = fixture_agent_per_infection_typed()),
-  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
-       slot = "infectious_agent_detection_rate_per_agent_table",
-       label = "tbl-agent-per-infection-rate",
-       fixture = fixture_agent_per_infection_typed_own()),
-  list(report = "Reference-Report", ci = "none", data = "reference_data",
-       slot = "infectious_agent_resistance_rate_table",
-       label = "tbl-organism-resistance-rate",
-       fixture = fixture_resistance_ref()),
-  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
-       slot = "infectious_agent_resistance_rate_table",
-       label = "tbl-organism-resistance-rate",
-       fixture = fixture_resistance_own()),
-  list(report = "Reference-Report", ci = "all", data = "reference_data",
-       slot = "abr_infection_rate_table",
-       label = "tbl-abr-infection-rate",
-       fixture = abr_with_quartile_cis(fixture_abr_infection_rate_groups())),
-  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
-       slot = "abr_infection_rate_table",
-       label = "tbl-abr-infection-rate",
-       fixture = fixture_abr_own()),
   list(report = "Reference-Report", ci = "all", data = "reference_data",
        slot = "infectious_agent_detection_rate_per_agent_table",
        label = "tbl-agent-per-infection-rate",
        fixture = fixture_agent_per_infection_typed(),
        metadata = list(infectious_agent_tables =
-                         list(version = "9.9.9-release-test")),
-       expected = release_note_expected("9.9.9-release-test")))
+                         list(version = "9.9.9-release-test"))),
+  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
+       slot = "infectious_agent_detection_rate_per_agent_table",
+       label = "tbl-agent-per-infection-rate",
+       fixture = fixture_agent_per_infection_typed_own(),
+       metadata = list(own = list(infectious_agent_tables =
+                                    list(version = "9.9.9-release-test")),
+                       ref = NULL)),
+  list(report = "Reference-Report", ci = "none", data = "reference_data",
+       slot = "infectious_agent_resistance_rate_table",
+       label = "tbl-organism-resistance-rate",
+       fixture = fixture_resistance_ref(),
+       metadata = list(infectious_agent_tables =
+                         list(version = "9.9.9-release-test"))),
+  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
+       slot = "infectious_agent_resistance_rate_table",
+       label = "tbl-organism-resistance-rate",
+       fixture = fixture_resistance_own(),
+       metadata = list(own = list(infectious_agent_tables =
+                                    list(version = "9.9.9-release-test")),
+                       ref = NULL)),
+  list(report = "Reference-Report", ci = "all", data = "reference_data",
+       slot = "abr_infection_rate_table",
+       label = "tbl-abr-infection-rate",
+       fixture = abr_with_quartile_cis(fixture_abr_infection_rate_groups()),
+       metadata = list(infectious_agent_tables =
+                         list(version = "9.9.9-release-test"))),
+  list(report = "Partner-Report", ci = "all", data = "benchmark_data",
+       slot = "abr_infection_rate_table",
+       label = "tbl-abr-infection-rate",
+       fixture = fixture_abr_own(),
+       metadata = list(own = list(infectious_agent_tables =
+                                    list(version = "9.9.9-release-test")),
+                       ref = NULL)))
 for (case in note_cases) {
   test_that(paste0("the shared source note stands under the ", case$report,
                    " ", case$label), {
     data <- stats::setNames(list(case$fixture), case$slot)
-    # The Reference-Report case names the slot a stored dataset's metadata
-    # fills: the note it builds must name the release, so a chunk that stopped
-    # passing its dataset's metadata to the shared helper fails here alone.
-    if (!is.null(case$metadata)) data$metadata <- case$metadata
-    expected <- if (is.null(case$expected)) note_expected else case$expected
+    data$metadata <- case$metadata
     tbl <- render_case(case$report, case$ci, case$data, data,
                        label = case$label)
-    expect_true(expected %in% source_note_texts(tbl),
+    expect_true(release_note_expected("9.9.9-release-test") %in%
+                  source_note_texts(tbl),
                 label = paste0(case$report, "/`", case$slot,
-                               "`: the source note stands under the table"))
+                               "`: the source note names the stored release"))
   })
 }
 
