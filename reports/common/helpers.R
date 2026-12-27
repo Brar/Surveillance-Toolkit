@@ -973,10 +973,10 @@ get_dataset_options <- function(
     include_world_bank_class = "full",
     include_country = "full",
     include_department = "pseudo",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = if (!is.null(reportingCountries))
@@ -987,6 +987,41 @@ get_dataset_options <- function(
     include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
     include_invalid_patients = get_validation_exceptions(
       validationExceptionFile))
+}
+
+#' Import records at neoipcr's pseudonymized tier
+#'
+#' The import of the reports that print figures and name no record. A neoipcr
+#' before 0.0.0.9009 refuses it before its first request, and advises the full
+#' tier, which these reports never ask for; the refusal given here names the
+#' version instead. Every other error passes as it is, one of the same class
+#' included, which neoipcr also raises for data that a rule cannot judge.
+#' @param connection_options,dataset_options As `neoipcr::import_dhis2()` takes
+#'   them
+#' @return The imported dataset
+import_pseudonymized <- function(connection_options, dataset_options) {
+  withCallingHandlers(
+    neoipcr::import_dhis2(connection_options = connection_options,
+                          dataset_options = dataset_options),
+    neoipcr_validation_needs_facts = function(e) {
+      if (!neoipcr_takes_pseudonymized()) {
+        rlang::abort(c(
+          paste0("This report imports no identifier of a patient, which needs ",
+                 "neoipcr 0.0.0.9009 or later."),
+          x = paste0("The neoipcr loaded, ", utils::packageVersion("neoipcr"),
+                     ", refuses such an import."),
+          i = "Install release 0.0.0.9009 of neoipcr or a later one."),
+          call = NULL)
+      }
+    })
+}
+
+#' Whether the neoipcr loaded validates a pseudonymized import
+#'
+#' Told by a function that neoipcr exports from the same release on, since its
+#' version number does not tell: between two releases it stays the earlier one.
+neoipcr_takes_pseudonymized <- function() {
+  "filter_for_calculation" %in% getNamespaceExports("neoipcr")
 }
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.

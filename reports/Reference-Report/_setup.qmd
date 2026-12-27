@@ -286,7 +286,7 @@ if (!is.null(params$referenceDataFile)) {
     gestational_age_to = params$gestationWeeksTo)
   if (!is.null(reference_edition)) require_withholding_neoipcr()
   reference_data <- with_error_trace(
-    neoipcr::import_dhis2(
+    import_pseudonymized(
       connection_options = get_connection_options(
         scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
         port = params$dhis2Port, path = params$dhis2Path),

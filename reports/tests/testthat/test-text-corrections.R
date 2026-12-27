@@ -267,8 +267,7 @@ test_that("the introduction speaks of the dataset and hyphenates the unit", {
 # What causes an infection is an infectious agent: in the resistance table's
 # heading and rate name, in every introduction of the Partner Report, and in
 # every string of the two layers that prints for a dataset of the current
-# release, but for the methods text on the intervals, which counts "pathogens
-# tested". The strings for a dataset of an older release keep the words of the
+# release. The strings for a dataset of an older release keep the words of the
 # measures that they define, and "recognized pathogen" is a defined term.
 test_that("the headings, introductions, and strings speak of infectious agents", {
   config <- common_yaml()
@@ -289,8 +288,7 @@ test_that("the headings, introductions, and strings speak of infectious agents",
   expect_identical(names(prose)[older_words(prose)], character(0))
   strings <- unlist(c(config, yaml::read_yaml(
     report_file("Partner-Report", "content", "_sR.yaml"))))
-  kept <- c("methods.ci_rates",
-            paste0("tbl-organism-resistance-rate.",
+  kept <- c(paste0("tbl-organism-resistance-rate.",
                    c("n_footnote", "pooled_footnote", "rate_denominator",
                      "rate_numerator", "rate_footnote")),
             paste0("methods.", c("agent_per_infection", "resistant_pathogens",
