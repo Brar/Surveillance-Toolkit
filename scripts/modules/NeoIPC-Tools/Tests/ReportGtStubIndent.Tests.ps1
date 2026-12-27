@@ -8,11 +8,15 @@
 .DESCRIPTION
     gt indents a stub row in the LaTeX output with `\hspace*{Npt}` at the
     label's start, and the reports' own deeper levels ride on en spaces
-    (U+2002) before the label text; both stand on the first line only, so a
+    (U+2002) before the label text; the indent and the space gt writes after
+    it stand on the first line only, so a
     label long enough to wrap puts its continuation lines at the cell margin
     and the row's level reads away. The repository filter gives each such
     cell a hanging indent instead: the first line keeps what gt gave it, and
-    `\hangindent` holds every later line at the same width. A small render
+    `\hangindent` holds every later line where the first line's text begins:
+    gt's points and any en spaces, plus the space gt writes after the indent,
+    counted as one space of the cell's base font, which is read before any
+    style switch inside the cell. A small render
     holds the repair on the three prefixes — the points of
     `tab_stub_indent()`, the en spaces past its cap, and one label carrying
     both — and holds bare cells, captions, a note block, and a table outside
@@ -30,15 +34,20 @@ BeforeAll {
     $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
     $script:ReportsRoot = Join-Path $script:RepoRoot 'reports'
     $script:FilterPath = Join-Path $script:ReportsRoot 'filters' 'hang-gt-stub-indent.lua'
+    $script:FactsScript = Join-Path $PSScriptRoot 'pdf-page-facts.py'
     $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
     $script:EnSpace = [char]::ConvertFromUtf32(0x2002)
 
     # The longtable of a footnoted gt table as the reports' chunks hand it
     # on, with one row indented by `tab_stub_indent()` — the body row starts
-    # at the line start, the way gt writes one row per line.
+    # at the line start, the way gt writes one row per line. gt sets a
+    # width-given stub column with the ragged-right prefix
+    # `>{\raggedright\arraybackslash}` before it: a justified first line
+    # would stretch or shrink the space after `\hspace*`, which the tests
+    # compare against.
     $script:IndentedRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\caption{A caption} \\'
         '\toprule'
         ' & v \\ '
@@ -54,7 +63,7 @@ BeforeAll {
     # spaces ride before it, one per level, and gt hands them on as text.
     $script:EnSpaceRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -68,7 +77,7 @@ BeforeAll {
     # spaces before one label, so the hanging width is the sum of both.
     $script:BothPrefixRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -82,7 +91,7 @@ BeforeAll {
     # the shape of an italic rank row of the infectious-agent tables.
     $script:ItalicRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -95,7 +104,7 @@ BeforeAll {
     # A stub cell carrying two styles: gt nests one group inside the other.
     $script:NestedStyleRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -110,7 +119,7 @@ BeforeAll {
     # stands untouched.
     $script:MulticolumnRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -123,7 +132,7 @@ BeforeAll {
     # carries no level to hold on a wrap.
     $script:ZeroIndentRowLatex = @(
         '```{=latex}'
-        '\begin{longtable}{@{\extracolsep{\fill}}p{0.6\linewidth}|r}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
         '\toprule'
         ' & v \\ '
         '\midrule\endhead'
@@ -240,8 +249,8 @@ Describe 'The stub row indent filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'italic' -Body $script:ItalicRowLatex
 
-        $tex | Should -Match '\\hangindent=11\.25pt\s*\\hangafter=1\s*\{\\itshape \\hspace\*\{11\.25pt\} Alpha' `
-            -Because 'gt sets an italic row''s indent behind the style group''s opening, and the wrapped line must hang under it'
+        $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\{\\itshape \\hspace\*\{11\.25pt\} Alpha' `
+            -Because 'gt sets an italic row''s indent behind the style group''s opening, counts its space into the first line, and the wrapped line must hang under both'
     }
 
     It 'hangs the indent of a stub cell carrying two styles' {
@@ -254,8 +263,8 @@ Describe 'The stub row indent filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'nestedstyle' -Body $script:NestedStyleRowLatex
 
-        $tex | Should -Match '\\hangindent=11\.25pt\s*\\hangafter=1\s*\{\\itshape \{\\bfseries \\hspace\*\{11\.25pt\} Alpha' `
-            -Because 'gt nests one style group inside the other, and the hang rides before them all'
+        $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\{\\itshape \{\\bfseries \\hspace\*\{11\.25pt\} Alpha' `
+            -Because 'gt nests one style group inside the other, and the hang of the indent with its space rides before them all'
     }
 
     It 'leaves a stub cell wrapped for its alignment as it is' {
@@ -282,8 +291,77 @@ Describe 'The stub row indent filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'points' -Body $script:IndentedRowLatex
 
-        $tex | Should -Match '\\hangindent=11\.25pt\s*\\hangafter=1\s*\\hspace\*\{11\.25pt\} Alpha' `
-            -Because 'the first line keeps gt''s own indent and every later line must hang to the same width'
+        $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\\hspace\*\{11\.25pt\} Alpha' `
+            -Because 'the first line keeps gt''s indent with the space gt adds after it, so every later line must hang under both'
+    }
+
+    It 'hangs the wrapped line at the first line of the same label' {
+        if ($script:QuartoMissing) {
+            Set-ItResult -Skipped -Because 'Quarto is not installed; only the render shows the wrap'
+            return
+        }
+        if (-not (Get-Command python -ErrorAction SilentlyContinue) -or
+            ((@(& python -c 'import pymupdf' 2>$null | Out-String).Trim() -ne '') -or ($LASTEXITCODE -ne 0))) {
+            Set-ItResult -Skipped -Because 'PyMuPDF is not installed; the page facts cannot be read'
+            return
+        }
+
+        # gt puts its own space after `\hspace*{Npt}`, which the first line
+        # pays; the hang has to count it or the wrapped line stands that
+        # space short of the first line's text.  One cell, one label long
+        # enough to wrap.
+        $scratch = Join-Path $TestDrive 'pair'
+        New-Item -ItemType Directory -Path $scratch | Out-Null
+        $mdPath = Join-Path $scratch 'pair.md'
+        $frontMatter = @(
+            '---'
+            'title: "Small"'
+            'format: markdown'
+            'execute:'
+            '  enabled: false'
+            '---'
+        ) -join "`n"
+        $body = @(
+            '```{=latex}'
+            '\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.5\linewidth}@{}}'
+            '\hspace*{11.25pt} Alpha genus with a printed name long enough to force a wrap inside this cell \\'
+            '\end{longtable}'
+            '```'
+        ) -join "`n"
+        [System.IO.File]::WriteAllText($mdPath, $frontMatter + "`n`n" + $body + "`n", $script:Utf8NoBom)
+
+        $render = & quarto render $mdPath --to pdf --lua-filter $script:FilterPath 2>&1 | Out-String
+        $renderTail = ($render -split "`n" | Select-Object -Last 12) -join "`n"
+        $LASTEXITCODE | Should -Be 0 -Because "the small document must compile to a PDF; the last lines were:`n$renderTail"
+
+        $facts = & python $script:FactsScript (Join-Path $scratch 'pair.pdf') | Out-String
+        $LASTEXITCODE | Should -Be 0 -Because 'the page facts script must read the compiled PDF'
+        $lines = @(
+            foreach ($page in ($facts | ConvertFrom-Json).pages) {
+                foreach ($line in $page.lines) {
+                    [pscustomobject]@{ number = $page.number; text = $line.text; x0 = $line.x0; y0 = $line.y0 }
+                }
+            }
+        )
+        $firstLine = @($lines | Where-Object { $_.text -like 'Alpha genus*' })
+        $firstLine.Count | Should -Be 1 -Because 'the label must start its own line in the compiled page'
+        $continuation = @(
+            $lines | Where-Object {
+                $_.number -eq $firstLine[0].number -and $_.y0 -gt $firstLine[0].y0 -and $_.y0 -lt $firstLine[0].y0 + 20
+            } | Sort-Object y0
+        )
+        $continuation.Count | Should -BeGreaterOrEqual 1 `
+            -Because 'the label must be long enough to wrap in the compiled page, or the comparison is empty'
+        $offset = $continuation[0].x0 - $firstLine[0].x0
+        # In gt's ragged-right column no space of the first line is
+        # stretched, so with the space counted in the hang the two lines
+        # start at the same position and only the glyph bearings of the two
+        # first words remain between the ink starts; a missing space is a
+        # full space width away.  The bearing gap is bounded only by the two
+        # words, which the fixed fixture text pins here; other fonts would
+        # call for reading that gap again, not widening the bound blindly.
+        [Math]::Abs($offset) | Should -BeLessOrEqual 0.5 `
+            -Because 'the wrapped line begins under the first line, gt''s space after the indent counted into the hang, not left out of it'
     }
 
     It 'hangs the en spaces of the levels past the cap' {
@@ -310,8 +388,8 @@ Describe 'The stub row indent filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'both' -Body $script:BothPrefixRowLatex
 
-        $tex | Should -Match ('\\hangindent=\\dimexpr18\.75pt\+1em\\relax\s*\\hangafter=1\s*\\hspace\*\{18\.75pt\} \u2002\u2002Delta') `
-            -Because 'a label past the cap carries gt''s points and the en spaces, and the wrapped line must hang under both'
+        $tex | Should -Match ('\\hangindent=\\dimexpr18\.75pt\+\\fontdimen2\\font\+1em\\relax\s*\\hangafter=1\s*\\hspace\*\{18\.75pt\} \u2002\u2002Delta') `
+            -Because 'a label past the cap carries gt''s points with its space and the en spaces, and the wrapped line must hang under all of them'
     }
 
     It 'leaves a level-zero row without a hang' {
@@ -370,8 +448,8 @@ Describe 'The stub row indent filter' {
         New-Item -ItemType Directory -Path $scratch | Out-Null
         $tex = Invoke-LatexRender -Directory $scratch -Name 'nested' -Body $script:NestedNoteLatex
 
-        $tex | Should -Match '\\hangindent=11\.25pt\s*\\hangafter=1\s*\\hspace\*\{11\.25pt\} Alpha' `
-            -Because 'the row above the note is a stub row and keeps its hang'
+        $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\\hspace\*\{11\.25pt\} Alpha' `
+            -Because 'the row above the note is a stub row and keeps its hang over the indent with its space'
         ($tex -split "`n" | Where-Object {
             $_ -match 'An indented note line' -and $_ -match '\\hangindent'
         }).Count | Should -Be 0 `

@@ -8,10 +8,17 @@
 -- and the row's level reads away on the wrap.  This filter gives each
 -- indented stub cell a hanging indent instead: the first line keeps exactly
 -- what gt gave it, and `\hangindent` holds every later line at the same
--- width.  The hang rides before the group, where the cell's paragraph takes
--- it as its own; it follows the direction of a right-to-left paragraph
--- rather than a hard-coded side, and `hangafter=1` states the intent
--- outright rather than trusting the default.
+-- width.  gt's own space after the `\hspace*{Npt}` stands on the first line
+-- too, so the hang counts it: `\fontdimen2\font` is read at the assignment,
+-- where the cell's paragraph is built, before any style switch inside the
+-- cell — a styled first line pays its own font's space while the hang
+-- counts the base font's, and on Computer Modern the two differ by under
+-- 0.2 pt.  The reading beats the filter's compile-time guess, which could
+-- not know the cell's font at all.  The hang rides before the group,
+-- where the cell's paragraph takes it as its own; it follows the direction
+-- of a right-to-left paragraph rather than a hard-coded side, and
+-- `hangafter=1` states the intent outright rather than trusting the
+-- default.
 --
 -- Only the body of a longtable is the reports' gt output: an hspace behind
 -- another column's `&`, an indented line in a note block, and gt's float
@@ -76,6 +83,10 @@ local function hang_of(line)
   if start then
     local points = text:match("^\\hspace%*%{([0-9%.]+)pt%}")
     local pos = stop + 1
+    -- The skip is lenient: gt's writer puts exactly one space after the
+    -- brace, and its unstarred `cell_text` indent path puts none and never
+    -- matches this pattern; the `\fontdimen2\font` in the returned hang
+    -- counts that space as paid, which on gt's output it always is.
     if text:sub(pos, pos) == " " then
       pos = pos + 1
     end
@@ -88,10 +99,11 @@ local function hang_of(line)
       if tonumber(points) == 0 then
         return nil
       end
-      return "\\hangindent=" .. points .. "pt \\hangafter=1 "
+      return "\\hangindent=\\dimexpr" .. points .. "pt+\\fontdimen2\\font"
+        .. "\\relax \\hangafter=1 "
     end
-    return "\\hangindent=\\dimexpr" .. points .. "pt+" .. em_of(spaces)
-      .. "\\relax \\hangafter=1 "
+    return "\\hangindent=\\dimexpr" .. points .. "pt+\\fontdimen2\\font+"
+      .. em_of(spaces) .. "\\relax \\hangafter=1 "
   end
   if text:sub(1, #ENSPACE) == ENSPACE then
     local spaces = 0

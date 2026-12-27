@@ -286,6 +286,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   middle, with two lines at least on each side.  A note of a single line can
   still move alone to the next page's head or stand alone at a page's foot,
    since the block now divides between its notes.
+- A wrapped line of an indented table row label now begins under the first
+   line's text, not a space left of it.  gt indents a row label with a fixed
+   space and its LaTeX writer adds one further space after the indent, which
+   only the first line pays; the reports' hanging indent counted the indent
+   but not that space, so a label long enough to wrap hung its continuation
+   lines a space short of the first line's text, and the row's level read
+   away.  The hang now counts the space too, as one space of the cell's base
+   font.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
