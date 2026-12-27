@@ -1,6 +1,5 @@
 ---
 lang: it
-date-meta: now
 params:
   startYear: NULL
   endYear: NULL

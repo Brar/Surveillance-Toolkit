@@ -151,7 +151,7 @@ test_that("the builder carries the selection in every shape it arrives in", {
   expect_equal(
     build(surveillance_end_from = from, surveillance_end_to = to)$selectedSurveillanceEnds,
     paste(env$format_date_named(from, sR), env$format_date_named(to, sR),
-          sep = " - "))
+          sep = "\u2013"))
   expect_equal(
     build(surveillance_end_from = from)$selectedSurveillanceEnds,
     paste0("from ", env$format_date_named(from, sR)))
@@ -206,7 +206,7 @@ test_that("the Reference Report list shows the selection after the effective per
   value <- paste0(":   ", paste(
     strings_en$env$format_date_named(as.Date("2024-03-12"), sR),
     strings_en$env$format_date_named(as.Date("2024-09-05"), sR),
-    sep = " - "))
+    sep = "\u2013"))
   label_row <- which(out == strings_en$env$term_label(
     sR$headerList$selectedSurveillanceEnds, sR))
   period_row <- which(out == strings_en$env$term_label(
@@ -271,11 +271,11 @@ test_that("the Partner Report gt table shows the selection in both columns", {
   expect_identical(tbl$`_data`$own_value[row],
                    paste(env$format_date_named(as.Date("2024-03-12"), sR),
                          env$format_date_named(as.Date("2024-09-05"), sR),
-                         sep = " - "))
+                         sep = "\u2013"))
   expect_identical(tbl$`_data`$ref_value[row],
                    paste(env$format_date_named(as.Date("2024-01-01"), sR),
                          env$format_date_named(as.Date("2024-12-31"), sR),
-                         sep = " - "))
+                         sep = "\u2013"))
   # The Markdown formatting of the value columns belongs to the
   # countries row, addressed by name so that rows added above it
   # cannot move it.

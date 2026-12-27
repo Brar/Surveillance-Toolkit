@@ -128,6 +128,28 @@ rates_denominators_resistance_engine: >-
   Infection rates with resistant infectious agents are expressed per 1000
   patient-days.
 rates_denominators_surgery: Surgical procedure rates are expressed per patient.
+# Translators: the placeholder {department_count} stands for the departments
+# where surgical procedures were recorded, of {department_total} departments
+# in the dataset ({department_share} of them); {patient_count} are the
+# patients operated on at least once, of {patient_total} patients
+# ({patient_share} of them); {operations_per_patient} is the surgical
+# procedures per patient operated on. The totals are placeholders too, so a
+# language that agrees with the total rather than the reported count can take
+# its forms from this sentence. {table_reference} is filled with the reference
+# to the surgical procedure rates table where that table prints and with
+# nothing where it does not, so a translation carries the sentence whole to
+# either state and places the reference where its punctuation puts it: leave
+# the placeholder untranslated and whole.
+# The opening sentence of the surgery section, filled with the figures the
+# dataset resources formatted. The verb agrees with the patient count the
+# sentence gives: the code holds one singular form for one patient operated
+# on, and every other count stands plural, English taking the plural at
+# zero. The departments count has no form of its own: the catalogue holds one
+# entry for one English text, and a language whose partitive noun follows
+# that count has no entry to express it in — the row
+# docs/count-dependent-strings.md gives for this family says it.
+surgical_procedures_recorded: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) were operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
+surgical_procedures_recorded_patients_one: "In the period, {department_count} of the {department_total} departments in this dataset ({department_share}) recorded surgical procedures, and {patient_count} of {patient_total} patients ({patient_share}) was operated on at least once, with {operations_per_patient} operations per patient operated on{table_reference}."
 tbl-antibiotic-utilization:
   n_footnote: >-
     {column}: The aggregated number of days of therapy recorded in all infants.

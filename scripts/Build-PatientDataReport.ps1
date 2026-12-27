@@ -48,8 +48,8 @@
 
 .PARAMETER OutputDir
     Directory the report and the build report are written to. A relative path resolves against the caller's
-    current location, and the directory is created when it does not exist yet. Defaults to the report's
-    _output directory.
+    current location, a tilde at its start stands for the home folder, and the directory is created when it
+    does not exist yet. Defaults to the report's _output directory.
 
 .PARAMETER Dhis2Scheme
     http or https for the DHIS2 requests of the build, by default https. The choice reaches the report's R
@@ -78,11 +78,10 @@
     ./scripts/Build-PatientDataReport.ps1 'NEOIPC-000123' -DepartmentCode 'NEO_DE_01' -OutputFormat html
 
 .NOTES
-NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
-read a neoipcr checkout: the builder starts its R generators with R --vanilla, which skips
-the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
-the document and not the figures. Each render names in the build log which neoipcr it
-loaded.
+NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a JSON export is
+to read a neoipcr checkout: that branch runs its standalone generator with Rscript --vanilla,
+which skips the user's .Renviron. PDF and HTML run Quarto alone, and Quarto's R engine inherits the user's .Renviron. Each
+build step names in the build log which neoipcr it loaded.
 #>
 
 [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Render')]
@@ -153,31 +152,33 @@ param(
     [string]$Dhis2Path = $null
 )
 
+# Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
+# ErrorAction or session silences errors, and the build would go on with other settings than those asked
+# for. Thrown again, a refusal also stops a script that calls this one, unless its session silences errors.
+trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
+
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
-# One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
-# that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
-try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
-$auth = Resolve-NeoIPCAuth -Token $Token
+# One host for every part of the build, the department list and the report data alike.
+$Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
 
 $currentDir = Get-Location
 $reportDirPath = Resolve-Path -LiteralPath "$PSScriptRoot/../reports/Patient-Data-Report/"
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 if ($OutputDir) {
-    # Resolve a relative -OutputDir against the caller's location ($PWD), not .NET's
-    # [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-    # back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-    # PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-    $base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-    $outputDirPath = [System.IO.Path]::GetFullPath($OutputDir, $base)
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
+    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
     $outputDirExplicit = $true
 } else {
     $outputDirPath = Join-Path $reportDirPath '_output'
     $outputDirExplicit = $false
 }
+
+# After every refusal above, since it may ask for a user name and a password.
+$auth = Resolve-NeoIPCAuth -Token $Token
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the child processes two ways: the NEOIPC_LOG_LEVEL environment variable (read
@@ -186,8 +187,9 @@ if ($OutputDir) {
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 $logLevel =
     if ($Quiet) { 'quiet' }
     elseif ($debugRequested) { 'debug' }

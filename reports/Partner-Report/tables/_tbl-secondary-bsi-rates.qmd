@@ -334,6 +334,15 @@ if (!is.null(sec_bsi) &&
           c(
             sR$table_headers$rate)),
         id = "secondary_bsi_rate"
+      ) |>
+      tab_footnote(
+        footnote = rate_formula(
+          name = sR$`tbl-secondary-bsi-rates`$rate_name,
+          numerator = sR$`tbl-secondary-bsi-rates`$rate_numerator,
+          denominator = sR$`tbl-secondary-bsi-rates`$rate_denominator,
+          factor = format_integer(100)),
+        locations = cells_column_spanners(spanners = "secondary_bsi_rate"),
+        placement = "right"
       )
     # The reference dataset took part in the render but does not hold this
     # table: the note below gives the edition's reason where the dataset
@@ -539,6 +548,7 @@ if (!is.null(sec_bsi) &&
 
   # The engine's workings stand beside the figures and are never printed.
   tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
   tbl

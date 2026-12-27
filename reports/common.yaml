@@ -224,26 +224,35 @@ fig-alt:
     # carries no curve, only the reference box plot and its marks in panel B.
     reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
   # Translators: the value sentences that follow the construction sentence of
-  # the case-mix figures' screen-reader text above, one per drawn part. Each
-  # stands only where the figure draws its part: the count where the figure
-  # prints, the quartiles and mean wherever that dataset's box plot prints,
-  # and the span wherever its curve prints. "This department" is the report's
+  # the case-mix figures' screen-reader text above, one per drawn part. The
+  # count sentence stands where the benchmark's box plot draws, the quartiles
+  # and mean sentences where the dataset's named box plot draws. The
+  # department's own count belongs to the caption and stands in no sentence
+  # here, and a drawn curve spans none either: its stored ends read wider or
+  # narrower than the figure's own claim. "This department" is the report's
   # department; "the reference data" is the network's reference dataset, a
   # Partner Report's benchmark and what the Reference Report draws. The count
-  # sentences agree with their number and carry a `_one` sibling, as the
-  # families in docs/count-dependent-strings.md do. Values are the figure's
-  # own stored numbers under its axis labels: birth weights in whole grams,
-  # gestational ages in completed weeks.
+  # is never one, these figures drawing from ten records, so the sentence
+  # needs no `_one` sibling. The value forms below state every number
+  # rounded to a whole unit first: birth weights in whole grams, gestational
+  # ages in whole weeks and days. `weeks_completed` reads a reference
+  # quartile or mean the engine holds only to its completed week, where that
+  # week joins fewer than three departments; it names no day, as the stored
+  # value says none. The `_day_one` sibling agrees in the days' count; a
+  # week-one form, a completed-week-one form, and grams need none, no
+  # infant's gestational age being one week and no figure's mean birth
+  # weight one gram.
   data:
-    count-department: "The figure shows {count} patients of this department."
-    count-department_one: "The figure shows {count} patient of this department."
-    count-reference: "The figure shows {count} patients of the reference data."
-    count-reference_one: "The figure shows {count} patient of the reference data."
+    count-reference: "The figure shows {count} patients in the reference data."
     values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
     values-reference: "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
-    curve-department: "The density curve of this department spans {from} to {to}."
-    curve-reference: "The density curve of the reference data spans {from} to {to}."
+    weeks-days: "{weeks} weeks {days} days"
+    weeks-days_day_one: "{weeks} weeks {days} day"
+    weeks: "{weeks} weeks"
+    weeks_completed: "{weeks} completed weeks"
+    grams: "{grams} grams"
 fig_sample_size: "(N = {count} patients)"
+fig_sample_size_one: "(N = {count} patient)"
 # Translators: the leading line of the notes that stand in a case-mix
 # figure; the condition, and for the reference note its reason, follow as
 # the figure's caption.
@@ -895,7 +904,6 @@ tbl-abr-infection-rate:
     agent of this resistance category was detected. Because a single infection
     may involve resistant infectious agents from more than one infectious-agent
     group, the infectious-agent-level subtotals may sum to more than the Total.
-  no_data: "No infection data on resistant infectious agents available for these report settings."
   pooled_footnote: "{column}: The infection rate with resistant infectious agents calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infection rate with resistant infectious agents calculated across all departments: the infections per 1000 patient-days with at least one infectious agent recorded resistant in this category."
   rate_denominator: "Number of infections with a detected infectious agent"
@@ -1015,7 +1023,7 @@ tbl-organism-resistance-rate:
   n_footnote_engine: >-
     {column}: The infections with at least one infectious agent at or beneath
     the row recorded resistant in this category.
-  no_data: "No organism-specific resistance data available for these report settings."
+  no_data: "No infectious-agent resistance data available for these report settings."
   pooled_footnote: "{column}: The organism-specific resistance rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infectious-agent resistance rate calculated across all departments: the infections with a result for an infectious agent of the row in which at least one was recorded resistant in this category, as a percentage."
   rate_denominator: "Number of tested detections of the organism"
@@ -1107,7 +1115,6 @@ tbl-device-associated-incidence-density-rates:
   n_dev_ass_inf: "Number of device-associated infections"
   n_dev_days: "Device days"
   n_footnote: "{column}: The aggregated number of device-associated infections in all infants."
-  no_data: "No device-associated infection data available for these report settings."
   pooled_footnote: "{column}: The Device-Associated Incidence Density Rate calculated across all infants from all departments."
   tbl-cap: "Incidence Density Rates of Device-Associated Infections"
   cvc: "CVC-associated sepsis/BSI"
@@ -1148,7 +1155,6 @@ tbl-incidence-density-rates:
     the protocol does not use, is the rest. Together they make up NEC.
   nec_medical: "Medical NEC"
   nec_surgical: "Surgical NEC"
-  no_data: "No infection data available for these report settings."
   pooled_footnote: "{column}: The Incidence Density Rate calculated across all infants from all departments."
   si_footnote: "{endpoint} is a composite endpoint combining primary sepsis/BSI and pneumonia."
   tbl-cap: "Incidence Density Rates of Nosocomial Infections"
@@ -1229,58 +1235,58 @@ tbl-patients-exposed:
   tbl-cap: "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
   total_days: "Total days"
 tbl-reconciliation-summary:
-  tbl-cap: "Records the NeoIPC Coordinating Centre Reconciled"
+  tbl-cap: "Automatic Reconciliation of the Records for This Report"
   reconciliations:
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     admission_day_of_life: >-
       Day of life set to 1 on the admission form of an infant admitted from the
       delivery room or on the day of birth
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     form_day_of_life: >-
       Day of life of the infection and procedure forms recalculated from a
       repaired admission form
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     gestation_days_from_text: "Total gestation days recalculated from the gestational age"
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     implausible_gestation_days: >-
       Total gestation days outside 140 to 349 days removed where no gestational
       age is recorded in the required format
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     ssi_secondary_bsi_agents: >-
       Secondary-BSI infectious agents removed from a surgical site infection form
       whose secondary-BSI item is not Yes
     # Translators:
-    # A row label in the table of the records the NeoIPC coordinating centre reconciled, in the
-    # Partner and Reference Reports. It names what the coordinating centre repaired in the stored
-    # records, so that the reader can tell the rows apart.
+    # A row label in the table of the records reconciled automatically for a report, in the Partner
+    # and Reference Reports. It names what was repaired in the report's copy of the records, so that
+    # the reader can tell the rows apart.
     culture_negative_sepsis_agents: >-
       Infectious agents removed from a sepsis form recorded as culture-negative
   # Translators:
-  # The row label of a reconciliation the report has no label for, in the table of the records the
-  # NeoIPC coordinating centre reconciled, in the Partner and Reference Reports. `{reconciliation}`
+  # The row label of a reconciliation the report has no label for, in the table of the records
+  # reconciled automatically for a report, in the Partner and Reference Reports. `{reconciliation}`
   # is replaced by the reconciliation's number, a whole number. Keep it as written.
   unknown_label: "Reconciliation {reconciliation}"
   repaired: "Repaired"
   reported: "Reported"
   # Translators:
-  # A footnote on the column of reported records in the table of the records the NeoIPC coordinating
-  # centre reconciled, in the Partner and Reference Reports. `{column}` is replaced by that column's
-  # heading, as translated in the string "Reported". Keep it as written.
+  # A footnote on the column of reported records in the table of the records reconciled
+  # automatically for a report, in the Partner and Reference Reports. `{column}` is replaced by that
+  # column's heading, as translated in the string "Reported". Keep it as written.
   reported_footnote: >-
     {column}: Records the reconciliation concerns but kept as stored rather
     than repaired, since the repair would have left a form that does not meet
@@ -1370,11 +1376,17 @@ tbl-risk-density-rates:
     of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
     share concern antibiotic use in human health as a whole, not the care
     of high-risk neonates; the departments' quartiles are the reference.
+  # The same footnote where the table shows no quartiles for the Access share.
+  access_share_footnote_no_quartiles: >-
+    Access share: Access days of therapy among all days of therapy. No target
+    is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and
+    of the UN General Assembly (resolution 79/2, paragraph 64) for the Access
+    share concern antibiotic use in human health as a whole, not the care
+    of high-risk neonates.
   # The entity the Access share's denominator counts, for the share form of the
   # sparse-data footnote.
   access_share_sparse_units: "days of therapy"
   kmc_day_footnote: "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
-  no_data: "No risk/protective factor data available for these report settings."
   exposure_density_rate: "Exposure Density Rate"
   pooled_footnote: "{column}: The Exposure Density Rate calculated across all infants from all departments in the reference data."
   tbl-cap: "Factors Influencing the Infants' Risk of Developing an Infection or Acquiring Antibiotic-Resistant Infectious Agents"
@@ -1392,7 +1404,6 @@ tbl-secondary-bsi-rates:
     Followed up: the share of the type's infections followed up for a secondary
     BSI; the infections not followed up are not in the rate.
   n_footnote: "{column}: The aggregated number of infections where a secondary BSI was recorded."
-  no_data: "No secondary BSI data available for these report settings."
   pooled_footnote: "{column}: The secondary BSI rate calculated across all infants from all departments."
   rate_denominator: "Number of infections with follow-up for secondary BSI"
   # The entity the rate's denominator counts, for the share form of the
@@ -1685,56 +1696,17 @@ methods:
     Partner Report draws the department's counts per bin as bars beneath its
     curve.
   crude_rates: >-
-    The rates of this edition are crude: they carry no adjustment for the
-    differences in case mix between the departments they compare. The NeoIPC
-    Core Protocol's stratified comparison and its standardized infection rate
-    (version 1.2, pp. 43 and 46) are not yet implemented.
-  class_reports_protection: >-
-    The reports of the birth-weight classes and gestational-age ranges, the
-    overall report among them, protect this: no reader, a participating
-    department included with its own figures subtracted, can work out from the
-    edition's reports together a single department's events, days, or patients
-    in a class or range, or attribute a row's events there to one department.
-    Two limits belong to the edition: where only two departments contribute to
-    a span of birth weights or gestational ages, either can work out from the
-    case-mix figures how many of the other's infants fall in each bin of it,
-    and where one alone contributes, anyone can work out how many of its
-    infants do. In neither case can a reader tell, from the reports alone,
-    which department it is. The overall report protects only how its own rows
-    divide among the classes and ranges. It prints its rows in every case, a
-    row that every report of a division withholds included, flagged where the
-    figure is small, with two exceptions: the minimum cell of the SSI rate, and
-    a figure of exposure to a device or factor that would tell how many
-    patient-days the stays without its day count have, where these come from
-    fewer than five departments.
-  class_reports_read_back: >-
-    Where only one or two departments contribute to a case-mix figure, the
-    overall report's figures give that figure's counts per bin back, and a
-    report of a range gives its patient records back as the overall sum. The
-    edition accepts this, because no figure singles out the individual infant
-    closer than its bin.
-  class_reference_price: >-
-    Comparing a department with patients like its own comes at a price in
-    statistical power: with fewer departments and patients, its intervals
-    widen, more quartiles fail the display test, and more rows carry a flag or
-    are withheld.
-  classes_without_report: >-
-    The protocol's birth-weight classes below 500 g and of 1500 g or more hold
-    too few patients for a reference of their own, so no report is published
-    for them. A department in one of these classes compares with the overall
-    reference.
-  report_floor_departments: >-
-    No Reference Report is published unless at least five actively
-    participating departments contribute patient records with a stay ending in
-    the period to what it covers; where a report is not published, its
-    reference dataset is not uploaded either.
+    The rates of this report are crude: they carry no adjustment for
+    differences in case mix between departments.
   # Translators: the placeholder {scale} is the scale the days of therapy are
   # counted per in the table of antibiotic use (1000 in the days-of-therapy dataset);
   # keep it as written.
   antibiotic_utilization: >-
     Antibiotic utilization is reported per individual substance, the substances
     grouped by their ATC 4th level. Days of therapy are counted per {scale}
-    patient-days.
+    patient-days, and the patients receiving a substance or group are given as
+    a share of the patients given any antibiotic (NeoIPC Core Protocol version
+    1.2, p. 44).
     Antibiotic days are counted from the first dose to the last dose of a therapy
     inclusive. Each substance is counted separately; a patient receiving two
     antibiotics on the same day contributes one day to each substance's tally.
@@ -1761,25 +1733,58 @@ methods:
     therapy, the sum of individual substance rates can exceed the total
     antibiotic exposure rate.
   incidence_density: >-
-    Incidence density rates are calculated per 1,000 patient-days, allowing
-    comparison between departments with different patient volumes and lengths of
-    stay. The primary sepsis/BSI category includes both clinical sepsis and
-    laboratory-confirmed bloodstream infections.
+    Incidence density rates count the episodes of the infection type of the
+    row per 1000 patient-days, allowing comparison between departments with
+    different patient volumes and lengths of stay. The primary sepsis/BSI
+    category includes both clinical sepsis and laboratory-confirmed
+    bloodstream infections. The patient-days include days on which a new
+    infection normally does not count: days of life 1 to 3, days 1 and 2 of
+    a stay, and the 13 days after an infection of the same type. A
+    department with many short stays therefore tends to have lower rates,
+    even where its infants' risk is the same.
   device_associated: >-
     Device-associated infections are defined by a time-based association
-    according to the NeoIPC Core Protocol: a vascular catheter must have been in
-    place for at least three consecutive days, and ventilatory support for at
-    least four calendar days, before an infection on that day or the day before
-    qualifies as device-associated. This represents a temporal rather than a
+    according to the NeoIPC Core Protocol: an infection is associated with a
+    device if the device was in place on the day of infection (the infection
+    date) or on the day before, and on that day it was at least the device's
+    day 3, the day of placement counting as day 1 (version 1.2, p. 20). This
+    represents a temporal rather than a
     proven causal relationship. The denominator is device-days — only days on
-    which the device was present.
+    which the device was present, the device's first two days included, which
+    cannot carry an associated infection — and the rate is given per 1000
+    device-days. The rates of CVC-associated and PVC-associated sepsis/BSI
+    include clinical sepsis.
   secondary_bsi: >-
-    A secondary bloodstream infection is a BSI attributed to a site-specific
-    infection (pneumonia, NEC, or SSI) when the same organism is identified
-    within a 17-day window around the primary infection (3 days before through
-    13 days after). Catheter-associated infections are excluded. Secondary BSI
-    rates tend to have small event counts, which frequently leads to quartile
-    suppression.
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections that were followed up for one, and, beside it, the share of all
+    infections of the type that were followed up. A secondary
+    bloodstream infection is a laboratory-confirmed bloodstream infection
+    whose blood specimen was collected from 3 days before to 13 days after
+    the day of the primary infection; where an infectious agent was
+    identified at the primary site, it has to hold a matching one, and where
+    none was — always so for NEC — any laboratory-confirmed bloodstream
+    infection of that window counts. Catheter-associated infections are
+    excluded.
+  # The table of secondary bloodstream infections prints the Followed up
+  # column only where the engine measured the follow-up; the rate's own
+  # denominator is the infections followed up in both shapes.
+  secondary_bsi_stored: >-
+    For each infection type, the table gives the infections with a recorded
+    secondary BSI that names an infectious agent as a percentage of the
+    infections of the type that were followed up for one. A secondary
+    bloodstream infection is a
+    laboratory-confirmed bloodstream infection whose blood specimen was
+    collected from 3 days before to 13 days after the day of the primary
+    infection; where an infectious agent was identified at the primary site,
+    it has to hold a matching one, and where none was — always so for NEC —
+    any laboratory-confirmed bloodstream infection of that window counts.
+    Catheter-associated infections are excluded.
+  # Translators: this sentence follows either of the two texts above in a report
+  # that shows quartiles; a report without any leaves it out.
+  secondary_bsi_quartile_suppression: >-
+    Secondary BSI rates tend to have small event counts, which frequently leads
+    to quartile suppression.
   agent_per_infection: >-
     The agent-per-infection rate measures how frequently specific pathogens are
     detected relative to the number of infections in which any infectious agent
@@ -1824,16 +1829,16 @@ methods:
     This section reports infectious-agent-specific resistance rates — for each
     infectious agent, the percentage of the infections in which it had a
     result for a resistance category in which it was recorded resistant in
-    that category. Unlike the resistant-pathogen infection rate, which counts
-    the infections per 1000 patient-days with a resistant infectious agent,
-    this metric counts the infections with a result for the infectious agent:
-    for example, the percentage of the infections in which Klebsiella
-    pneumoniae had a result for carbapenems in which it was recorded
+    that category. Unlike the infection rate with resistant infectious agents,
+    which counts the infections per 1000 patient-days with a resistant
+    infectious agent, this metric counts the infections with a result for the
+    infectious agent: for example, the percentage of the infections in which
+    Klebsiella pneumoniae had a result for carbapenems in which it was recorded
     carbapenem-resistant.
   infectious_agent_detection: >-
     The infectious agent detection rate measures the proportion of infections in
     which at least one infectious agent was identified. Higher detection rates
-    for sepsis/BSI may reflect thorough microbiological workup practices. Lower
+    for sepsis/BSI may reflect extensive microbiological workup. Lower
     detection rates for NEC are expected because the NEC surveillance definition
     is based on radiological and clinical criteria, and pathogens are only
     recorded when a secondary bloodstream infection occurs.
@@ -1842,34 +1847,71 @@ methods:
     which at least one infectious agent was identified. For a primary
     sepsis/BSI the share is over every episode, clinical sepsis included,
     because the form does not record whether a blood culture was taken.
-    Higher shares for sepsis/BSI may reflect thorough microbiological workup
-    practices. NEC has no row: its infectious agents are recorded only for a
+    Higher shares for sepsis/BSI may reflect extensive microbiological
+    workup. NEC has no row: its infectious agents are recorded only for a
     secondary bloodstream infection.
   resistance_test: >-
     The antimicrobial susceptibility testing (AST) rate measures the proportion
-    of eligible pathogens for which a resistance test result was recorded. Low
-    AST rates may indicate gaps in microbiological diagnostic capacity and can
-    limit the ability to detect resistant organisms.
+    of eligible infectious agents for which a resistance test result was
+    recorded. Low AST rates may reflect which microbiological diagnostics are
+    available and can limit the detection of resistant infectious agents.
   risk_density: >-
-    Exposure density rates measure the number of days a risk or protective factor
-    was present per 100 patient-days. A catheter day requires the catheter to
-    be in place for at least 12 hours on that calendar day, and a ventilation
-    day requires more than 12 hours of the respective support.
-    A human milk day requires that the patient's enteral feeding exclusively
-    consists of human milk (including donor milk and fortified breast milk).
-    Probiotic days require an oral probiotic containing Lactobacillus spp. or
-    Bifidobacterium spp. A kangaroo care day is recorded when the patient
-    received intensive skin-to-skin contact for at least 2 hours on a given
-    calendar day. Antibiotic days are counted from the first dose to the last
-    dose of a therapy inclusive, including days where doses were skipped, but not
-    days after the last dose. Antibiotic exposure is recorded per individual
+    Exposure density rates measure the number of days a risk or protective
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
+    that the patient's enteral feeding exclusively consists of human milk
+    (including donor milk and fortified breast milk). Probiotic days require
+    an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
+    kangaroo care day is recorded when the patient received intensive
+    skin-to-skin contact for at least 2 hours on a given calendar day.
+    Antibiotic days are counted from the first dose to the last dose of a
+    therapy inclusive, including days where doses were skipped, but not days
+    after the last dose. Antibiotic exposure is recorded per individual
     substance. For reporting, substance-days are aggregated into the 2025 WHO
-    AWaRe categories (Access, Watch, and Reserve); combination therapy means a
+    AWaRe categories (Access, Watch, Reserve, and Not classified); the row of
+    each category counts its substance-days per 100 patient-days, and the
+    Access share gives the Access substance-days as a percentage of all
+    substance-days, the Not classified included; combination therapy means a
     single patient-day may contribute substance-days to multiple categories.
+  # The table of risk and protective factors prints the Not classified
+  # category and the Access share only in the days-of-therapy shape; the
+  # stored text names neither, as the stored table carries neither.
+  risk_density_stored: >-
+    Exposure density rates measure the number of days a risk or protective
+    factor was present per 100 patient-days. A catheter day or a day of
+    ventilatory support requires the device or the support for at least 12
+    hours on that calendar day. A human milk day requires
+    that the patient's enteral feeding exclusively consists of human milk
+    (including donor milk and fortified breast milk). Probiotic days require
+    an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A
+    kangaroo care day is recorded when the patient received intensive
+    skin-to-skin contact for at least 2 hours on a given calendar day.
+    Antibiotic days are counted from the first dose to the last dose of a
+    therapy inclusive, including days where doses were skipped, but not days
+    after the last dose. Antibiotic exposure is recorded per individual
+    substance. For reporting, substance-days are aggregated into the 2025 WHO
+    AWaRe categories (Access, Watch, and Reserve); the row of each category
+    counts its substance-days per 100 patient-days; combination therapy means
+    a single patient-day may contribute substance-days to multiple
+    categories.
   surgical_procedures: >-
     The table gives the share of patients with at least one surgical procedure
     of the group and the operations per patient operated on, by procedure
     group.
+  ssi_rate: >-
+    The table gives, per 100 surgical procedures of the row, the surgical site
+    infections attributed to a surgical procedure the row counts. An infection
+    is attributed by date to the most recent surgical procedure whose
+    follow-up window holds it; an infection already present at the time of
+    surgery leaves the rate together with its procedure, and its number
+    stands in a column of its own. The rate counts only infections recorded
+    during the stay of the procedure or a later stay in the same department.
+  patients_exposed: >-
+    For each factor, the table gives the share of all patients with at least
+    one day of the factor and the mean days of the factor per patient exposed
+    to it. Exposures are skewed, so a few long ones raise the mean above the
+    typical exposed patient's days.
 sourceLabels:
   # The only translatable word in the closing section's per-source entries. Each
   # source's citation, URL, licence designation, and terms live in
