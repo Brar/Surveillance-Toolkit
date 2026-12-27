@@ -15,13 +15,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
-- The Reference Report's title page carries the disclaimer the grant agreement
-  fixes in its Article 29.5: one sentence saying the report reflects only the
-  author’s view and that the Commission is not responsible for any use made of
-  the information the report contains. It closes the title page of the overall
-  report and of every class or range report, below the citation and below the
-  note on third-party content where that prints; the Partner Report and the
-  certificate print it nowhere.
+- The Reference Report's title page closes with the disclaimer that Article 29.5
+  of the grant agreement asks for: the report reflects only the author's view,
+  and the Commission is not responsible for any use that may be made of the
+  information it contains. The reports by birth weight and gestational age carry
+  it too, and no other report does.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
@@ -278,10 +276,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Changed
 
 - The Reference Report's whole list of report details stands on the first
-  page even in its longest report: the filter lines, the licence, the
-  copyright holder, the citation and the disclaimer had stood on the second.
-  The empty space below the title-page logo is smaller, with some lines to
-  spare for a longer translation.
+  page, the longest report's included, since the empty space below the
+  title-page logo is smaller.
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the
   whole dataset, of which the report presents one class or range. It gave the
@@ -448,11 +444,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   `<true|false>` value and stand true when the flag is given alone.
 - The Partner Report's header states the reporting period the build passed, its
   two dates joined by an en dash, beside the instant the import finished; a
-  report without two such dates states none. The Reference Report states no
-  reporting period of its own: its header already sets out the dataset's span
-  as the selected surveillance end dates, which read the very two dates the
-  line had printed, and beside them the effective analysis period, which the
-  dataset states in its own right.
+  report without two such dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the

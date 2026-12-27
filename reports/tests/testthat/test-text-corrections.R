@@ -353,10 +353,8 @@ test_that("the header's reporting period joins its two dates", {
 })
 
 # The Partner header prints the period the setup answered: in its own title
-# block and again in the comparison branch. The Reference Report has no
-# reporting-period line of its own: its dataset's span stands in the header
-# as the selected surveillance end dates, which read the very two dates the
-# line printed, so a line beside them would say the same.
+# block and again in the comparison branch. The Reference Report has no such
+# line: its selected surveillance end dates give the same bounds.
 test_that("the Partner header prints the reporting period, the Reference header not", {
   reference <- readLines(report_file("Reference-Report", "_header.qmd"),
                          warn = FALSE)

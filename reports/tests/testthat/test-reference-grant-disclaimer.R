@@ -154,14 +154,16 @@ test_that("the Partner Report prints the sentence nowhere", {
   partner <- knit_partner_report(fixture_calc_benchmark_dataset())
   expect_null(partner$message)
   expect_identical(printed_times(partner, grant_disclaimer_sentence), 0L)
-  partner_strings <- local((function() {
-    old <- setwd(report_path("Partner-Report"))
-    on.exit(setwd(old))
-    env <- new.env(parent = parent.env(globalenv()))
-    env$logDebug <- function(...) invisible(NULL)
-    env$localeObj <- list(language = "en")
-    source("../common/helpers.R", local = env)
-    env$get_string_resources(env$localeObj)
-  })())
-  expect_null(partner_strings$headerList$grantDisclaimer)
+})
+
+test_that("the sentence is a string of the Reference Report alone", {
+  own <- list.files(report_path(), "^_sR[.]yaml$", recursive = TRUE)
+  own <- own[basename(dirname(own)) == "content"]
+  files <- c(own, "common.yaml", "common-basics.yaml")
+  holds <- vapply(files, function(file) {
+    strings <- unlist(yaml::read_yaml(report_path(file)))
+    any(grepl("the Commission is not responsible", strings, fixed = TRUE))
+  }, logical(1))
+  expect_gt(length(own), 4L)
+  expect_identical(files[holds], "Reference-Report/content/_sR.yaml")
 })
