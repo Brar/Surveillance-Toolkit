@@ -877,7 +877,7 @@ mailto_encode <- function(x)
 #' The Validation Report's hint on requesting a validation exception
 #'
 #' The sentence, with its link to the NeoIPC support team, which opens an
-#' e-mail asking for what the team needs to assess the request and to write
+#' email asking for what the team needs to assess the request and to write
 #' the exception record: the department, the patient, the enrolment, the
 #' form, and the rule.
 #' @param sR String resources
