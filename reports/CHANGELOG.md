@@ -338,8 +338,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   where it said intravenous. Its messages on a manually entered name that cannot be assigned and their
   explanation speak of an infectious agent, where they said pathogen, and of a secondary bloodstream
   infection, where one said secondary sepsis. So do the message on a secondary bloodstream infection item
-  that disagrees with what was recorded, and its explanation, where they said organisms; only the names
-  of the forms' fields keep that word.
+  that disagrees with what was recorded, and its explanation, where they said organisms. The explanation
+  now quotes the names of the forms' fields, which keep that word, and asks to clear only the infectious
+  agents of the secondary bloodstream infection.
 - The Partner Report's introductions say what a table or figure is for and when to look closer, and
   leave to the methods text that follows what a figure is and how it is counted; both said much of it.
   The introduction to the secondary bloodstream infections thus no longer gives the protocol's
@@ -1140,7 +1141,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   device-associated sepsis or pneumonia on an enrolment without days of that device; a cumulative count
   above the patient days; inconsistent antibiotic substance entries, each naming the substance, or its
   stored code where the option set carries no name for it; a secondary bloodstream infection item that
-  disagrees with the infectious agents recorded with it; and a multiple birth recorded with fewer than two
+  disagrees with the organisms recorded with it; and a multiple birth recorded with fewer than two
   infants. Each has its sentence, summary and explanation, and a new solution shows how to change the
   data in a patient record's profile. A sentence that shows a coded value (an admission type, a device,
   a count, the secondary-BSI item) shows its localized label, from label maps in the string resources

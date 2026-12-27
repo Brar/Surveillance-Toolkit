@@ -1,10 +1,10 @@
 ### The Secondary Bloodstream Infection Item Disagrees With the Infectious Agents Recorded {#sec-problem-details-31}
 
-On the pneumonia, necrotizing enterocolitis and surgical site infection forms, the secondary bloodstream infection item says whether the patient developed a bloodstream infection secondary to that infection: 'Yes', 'No', or 'No follow-up' when the department does not follow its patients for secondary bloodstream infections.
-When the item is 'Yes', at least one infectious agent isolated from the blood is recorded in the fields for the infectious agents of the secondary bloodstream infection; under any other answer none is recorded there.
-This message appears in the validation report when the item is 'Yes' and no infectious agent is recorded, or when the item is 'No', 'No follow-up' or unanswered and infectious agents are recorded anyway on a pneumonia or necrotizing enterocolitis form.
+On the pneumonia, necrotizing enterocolitis, and surgical site infection forms, the secondary bloodstream infection item says whether the patient developed a bloodstream infection secondary to that infection: 'Yes', 'No', or 'No follow-up' when the department does not follow its patients for secondary bloodstream infections.
+When the item is 'Yes', at least one infectious agent isolated from the blood is recorded in the fields 'Organism 1' to 'Organism 3' of the form's section 'Secondary bloodstream infection (BSI)'; under any other answer none is recorded there.
+This message appears in the validation report when the item is 'Yes' and no infectious agent is recorded, or when the item is 'No', 'No follow-up', or unanswered and infectious agents are recorded anyway on a pneumonia or necrotizing enterocolitis form.
 
 The second case arises on a record written by a tool or an older client that did not apply today's checks: the form clears the infectious agents as soon as the item changes, but on a completed form they stay visible until it is reopened for editing.
 
 Please open the form (see @sec-solution-15) and note the infectious agents that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.
-Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the infectious agents, or to the correct answer, and clear the fields for the infectious agents.
+Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the infectious agents of the secondary bloodstream infection, or to the correct answer, and clear the fields for those infectious agents.

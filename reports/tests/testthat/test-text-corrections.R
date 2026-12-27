@@ -311,10 +311,11 @@ test_that("the Validation Report speaks of infectious agents, but for a field's 
             collapse = " "), ""),
     unlist(yaml::read_yaml(
       report_file("Validation-Report", "content", "_sR.yaml"))))
-  quoted <- "'Organism(s) identified from...'"
-  expect_true(any(grepl(quoted, texts, fixed = TRUE)))
-  own_words <- gsub("{organisms}", "", gsub(quoted, "", texts, fixed = TRUE),
-                    fixed = TRUE)
+  own_words <- gsub("{organisms}", "", texts, fixed = TRUE)
+  for (quoted in c("'Organism(s) identified from...'", "'Organism 1'", "'Organism 3'")) {
+    expect_true(any(grepl(quoted, texts, fixed = TRUE)), info = quoted)
+    own_words <- gsub(quoted, "", own_words, fixed = TRUE)
+  }
   expect_identical(
     names(texts)[grepl("organism|pathogen", own_words, ignore.case = TRUE)],
     character(0))
