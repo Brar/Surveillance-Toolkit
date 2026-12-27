@@ -35,9 +35,13 @@ format:
     monofont: "Noto Sans"
     fontsize: 12pt
     papersize: a4paper
+    # The bottom margin keeps the emblem in the footer clear of the strip along the
+    # paper's edge that office printers leave blank. The signature, the signatory's
+    # name, and the date stand in _content.qmd at their distance to the footer, so
+    # they move with it.
     geometry:
       - top=15mm
-      - bottom=20mm
+      - bottom=25mm
       - left=25mm
       - right=25mm
       - heightrounded

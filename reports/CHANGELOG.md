@@ -799,6 +799,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   code may be wrong. It said that it could not find the department.
 - The signatory's name and the date print over the signature on the Partner Certificate, so that an image
   without a transparent background hides neither.
+- The footer of the Partner Certificate stands half a centimetre higher, and the signature, the name, and the
+  date with it. An office printer, which leaves the paper's edge blank, could cut off a strip of the EU emblem.
 
 ### Removed
 

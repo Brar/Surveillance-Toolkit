@@ -36,12 +36,13 @@ cat(
     patient_count = paste0('**', format(data$nPatients), '**')
   ),
   "",
-  paste0("\\vspace*{", sR$signature_offset, "\\baselineskip}"),
-  "\\begin{textblock*}{10cm}(12cm,26cm)",
+  # The offset of each language is measured for a footer 5 mm further down.
+  paste0("\\vspace*{\\dimexpr ", sR$signature_offset, "\\baselineskip-5mm\\relax}"),
+  "\\begin{textblock*}{10cm}(12cm,25.5cm)",
   paste0(data$signatory,"\\\\"),
   paste0(sR$content[6],"\\\\"),
   "\\end{textblock*}",
-  "\\begin{textblock*}{10cm}(2.5cm,26cm)",
+  "\\begin{textblock*}{10cm}(2.5cm,25.5cm)",
   paste(sR$content[7], format_date_named(Sys.Date(), sR)),
   "\\end{textblock*}",
   # A double quote in the alt text would close `fig-alt="` early and make Pandoc
