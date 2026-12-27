@@ -211,7 +211,7 @@ solution_info <-tibble::tribble(
   10L,  3L, # Opening an Enrolment in the Tracked Entity Instance Dashboard
   17L,  4L, # Changing the Data in a Patient Record's Profile
    2L,  5L, # Deleting a Patient Record
-   3L,  6L, # Adding an Enrollment to a Patient Record
+   3L,  6L, # Adding an Enrolment to a Patient Record
    4L,  7L, # Completing an Enrolment
    5L,  8L, # Reopening a Closed Enrolment to Make Changes
   13L,  9L, # Deleting an Enrolment

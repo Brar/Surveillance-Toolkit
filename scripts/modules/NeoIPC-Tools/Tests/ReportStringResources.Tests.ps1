@@ -29,7 +29,7 @@
       solutions. Where Pandoc is installed, a test also has Pandoc read a finding's Markdown.
     - The Validation Report's validation-exception list (reports/common/helpers.R): how its state is
       derived from the parameters, given a stand-in for neoipcr's reader; the upload time it reads; the
-      header entry for each state; the hint on requesting an exception with its e-mail link; and the
+      header entry for each state; the hint on requesting an exception with its email link; and the
       administrators' appendix of the list's unused records, which Pandoc reads where it is installed.
     - The address the Validation Report's patient links start from (get_tracker_capture_base() in
       reports/common/helpers.R): which public addresses it takes and what base each yields, which it
@@ -1122,9 +1122,9 @@ cat(validation_exception_overview("applied", NULL, summary, sR))
         Invoke-ValidationReportSnippet $body | Should -BeExactly 'Applied; no record exempted'
     }
 
-    It 'links the hint on requesting an exception to an e-mail asking for the department, the patient, the enrolment, the form, and the rule' {
+    It 'links the hint on requesting an exception to an email asking for the department, the patient, the enrolment, the form, and the rule' {
         $text = Invoke-ValidationReportSnippet 'cat(exception_request_hint(sR, "support@example.org"))'
-        $text | Should -MatchExactly ('\[support e-mail address\]\(mailto:support@example\.org\?' +
+        $text | Should -MatchExactly ('\[support email address\]\(mailto:support@example\.org\?' +
             'subject=Request%20for%20a%20validation%20exception&body=Dear%20')
         # Reserved characters are encoded, and every line break as RFC 6068 requires.
         $text | Should -MatchExactly 'team%2C%0D%0APlease%20consider'
@@ -1136,7 +1136,7 @@ cat(validation_exception_overview("applied", NULL, summary, sR))
         $text | Should -Match 'as long as the patient''s NeoIPC-ID and the dates'
     }
 
-    It 'encodes a percent sign in an e-mail field that already reads as an escape' {
+    It 'encodes a percent sign in an email field that already reads as an escape' {
         Invoke-ValidationReportSnippet 'cat(mailto_encode("50%20 off\nnext"))' |
             Should -BeExactly '50%2520%20off%0D%0Anext'
     }

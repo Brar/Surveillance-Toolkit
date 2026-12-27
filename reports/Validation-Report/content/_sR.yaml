@@ -22,8 +22,8 @@ bsi_problem_header_prefix: Primary Sepsis/BSI event with the infection date
 end_problem_header_prefix: Surveillance-End event with the surveillance end date
 enrolment_problem_header_prefix: Enrolment with the admission date
 # Translators:
-# `{support_link}` is replaced by a link whose text is the translation of "support e-mail address"
-# and which opens an e-mail to the NeoIPC support team. Keep it as written, where your sentence
+# `{support_link}` is replaced by a link whose text is the translation of "support email address"
+# and which opens an email to the NeoIPC support team. Keep it as written, where your sentence
 # needs that phrase. "Rule number" refers to the number each problem in the list starts with.
 exception_request_hint: >-
   If a problem listed below describes data that are correct as recorded, you
@@ -35,8 +35,8 @@ exception_request_hint: >-
   later reports, as long as the patient's NeoIPC-ID and the dates of the
   enrolment and of the form stay the same.
 # Translators:
-# The body of the e-mail the support link of the hint on requesting an exception opens in the
-# reader's e-mail program, as it is typed here: keep its line breaks. The reader fills in what each
+# The body of the email the support link of the hint on requesting an exception opens in the
+# reader's email program, as it is typed here: keep its line breaks. The reader fills in what each
 # line ending in a colon asks for.
 exception_request_hint_email_body: |
   Dear NeoIPC Surveillance support team,
@@ -77,8 +77,8 @@ patient_problem_dashboard_link_description: >-
   Management Platform
 patient_problem_header_prefix: Patient with the NeoIPC-ID
 # Translators:
-# `{support_link}` is replaced by a link whose text is the translation of "support e-mail address"
-# and which opens an e-mail to the NeoIPC support team. Keep it as written, where your sentence
+# `{support_link}` is replaced by a link whose text is the translation of "support email address"
+# and which opens an email to the NeoIPC support team. Keep it as written, where your sentence
 # needs that phrase.
 patient_problem_multiple_hint: >-
   We have detected more than one problem in this patient record. It can
@@ -87,7 +87,7 @@ patient_problem_multiple_hint: >-
   may cause a new one. If you are unsure how to proceed, please get in touch
   with us via our {support_link} and we will be happy to help you.
 # Translators:
-# The body of the e-mail the support link opens in the reader's e-mail program, as it is typed here:
+# The body of the email the support link opens in the reader's email program, as it is typed here:
 # keep its line breaks and type your language's own quotation marks. `{patient_id}` is replaced by
 # the patient's NeoIPC ID as the department recorded it. Keep it as written.
 patient_problem_multiple_hint_email_body: |
@@ -146,7 +146,7 @@ see_problem_details: "See {reference}."
 # after "from" or "to", and in the heading of a form after the label of its date. Write it as a
 # phrase that reads in those places rather than as a label.
 missing_value: not available
-support_email_address_link_text: support e-mail address
+support_email_address_link_text: support email address
 
 # The appendix an administrator can add, listing the exception records of the report's departments
 # that matched no record or exempted nothing.
