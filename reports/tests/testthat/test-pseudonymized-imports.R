@@ -345,7 +345,10 @@ test_that("the archive holds nothing that someone typed, and gives the same figu
   expect_identical(nrow(removed$surgeryData), 0L)
   expect_identical(held_in(kept, typed), typed)
   expect_identical(held_in(removed, typed), typed[c("description", "code", "age")])
-  # The stems of a procedure's code stay, and so does a substance of the option set.
+  # The stems of a procedure's code stay, and so do a substance of the option set
+  # and a gestational age in its form, which no figure would miss.
+  expect_match(kept$patients$gest_age, "^[2-4][0-9][+][0-6]$")
+  expect_identical(archived(kept)$patients$gest_age, kept$patients$gest_age)
   expect_identical(
     unlist(archived(kept)$surgeryData[c("main_procedure_code", "side_procedure_code_1",
                                         "side_procedure_code_2")], use.names = FALSE),
