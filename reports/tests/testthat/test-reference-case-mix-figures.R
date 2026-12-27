@@ -22,12 +22,13 @@ if (!requireNamespace("ggplot2", quietly = TRUE) ||
 }
 
 # The caption of a reference figure of `n` records with the panel sentence
-# `panel`.
-reference_caption <- function(which, n, panel) {
+# `panel` and, where the figure leaves anything out, the sentence `trim`
+# naming which end it does so at.
+reference_caption <- function(which, n, panel, trim = NULL) {
   paste(
     sR$`fig-cap`[[paste0("fig-", which)]],
     interpolate_translation(sR$fig_sample_size, count = format_integer(n)),
-    panel,
+    if (is.null(trim)) panel else paste(panel, trim),
     interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
                             quantile_25 = format_percent_value("25", sR),
                             quantile_50 = format_percent_value("50", sR),
@@ -40,6 +41,66 @@ expected_curve <- function(figure, width, n = figure$location_parameters$n) {
   stored_x <- figure$density[[1L]]
   spacing <- (max(stored_x) - min(stored_x)) / (length(stored_x) - 1)
   figure$density$density * n * width / spacing
+}
+
+# The case-mix figure of a range as the engine stores it when the end that
+# the report's own bounds cut keeps its outermost bin: `n_low` and `n_high`
+# are the counts of the outermost bins at the low and the high end, and an
+# `NA` at one end leaves that end cut as stored. At a kept end the bars gain
+# their bin and the curve grid runs to the axis end, its added points
+# standing at the density of the stored edge — values the fixture patch
+# sets, since these cases read the caption, the description, and the panel's
+# drawn bins and curve, not the heights. Bins a wider span newly covers but the stored
+# records never filled carry one record each.
+patch_kept_ends <- function(figure, n_low = NA_real_, n_high = NA_real_) {
+  xcol <- names(figure$density)[1L]
+  catcol <- paste0(xcol, "_cat")
+  step <- if (xcol == "birth_weight") 50 else 7
+  axis_min <- min(unlist(figure$scale$min))
+  axis_max <- max(unlist(figure$scale$max))
+  dens <- figure$density
+  grid <- dens[[xcol]]
+  gap <- (max(grid) - min(grid)) / (length(grid) - 1L)
+  # The bin centres of the full span: the first and the last leave the axis
+  # half a bin, as the stored ones do.
+  phase <- figure$frequency[[catcol]][1L] %% step
+  first_cat <- axis_min + step / 2 + ((phase - axis_min - step / 2) %% step)
+  last_cat <- axis_max - step / 2 - ((axis_max - step / 2 - phase) %% step)
+  cats <- seq(first_cat, last_cat, by = step)
+  n <- rep(1L, length(cats))
+  n[match(figure$frequency[[catcol]], cats)] <- figure$frequency$n
+  if (!is.na(n_low)) n[1L] <- as.integer(n_low)
+  if (!is.na(n_high)) n[length(cats)] <- as.integer(n_high)
+  if (is.na(n_low)) {
+    keep <- cats >= min(figure$frequency[[catcol]])
+    cats <- cats[keep]
+    n <- n[keep]
+  }
+  if (is.na(n_high)) {
+    keep <- cats <= max(figure$frequency[[catcol]])
+    cats <- cats[keep]
+    n <- n[keep]
+  }
+  bars <- tibble::tibble(n = as.integer(n))
+  bars[[catcol]] <- cats
+  figure$frequency <- bars[, c(catcol, "n")]
+  x_new <- grid
+  d_new <- dens$density
+  if (!is.na(n_low) && min(grid) > axis_min) {
+    k <- max(1L, round((min(grid) - axis_min) / gap))
+    x_new <- c(seq(axis_min, to = min(grid), length.out = k + 1L)[-(k + 1L)],
+               x_new)
+    d_new <- c(rep(d_new[1L], k), d_new)
+  }
+  if (!is.na(n_high) && max(grid) < axis_max) {
+    k <- max(1L, round((axis_max - max(grid)) / gap))
+    x_new <- c(x_new, seq(max(grid), to = axis_max, length.out = k + 1L)[-1L])
+    d_new <- c(d_new, rep(d_new[length(d_new)], k))
+  }
+  curve <- tibble::tibble(density = d_new)
+  curve[[xcol]] <- x_new
+  figure$density <- curve[, c(xcol, "density")]
+  figure
 }
 
 test_that("the birth-weight figure draws the reference's bars beneath its curve", {
@@ -65,6 +126,7 @@ test_that("the birth-weight figure draws the reference's bars beneath its curve"
   expect_lt(sum(figure$density$density), 1)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`reference-bars`,
+    sR$`fig-alt`$trims$both,
     interp_alt("values-reference",
                q1 = alt_birth_weight_words(2450),
                q2 = alt_birth_weight_words(2650),
@@ -72,7 +134,8 @@ test_that("the birth-weight figure draws the reference's bars beneath its curve"
                mean = alt_birth_weight_words(2650))))
   expect_equal(res$cap, reference_caption("bw", 31L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
-    step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation))))
+    step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)),
+    sR$`fig-cap`$panels$`reference-bars-trims`$both))
   expect_match(res$cap, "histogram in 50", fixed = TRUE)
 })
 
@@ -91,6 +154,7 @@ test_that("the gestational-age figure draws the reference's bars beneath its cur
                tolerance = 1e-8)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$`reference-bars`,
+    sR$`fig-alt`$trims$both,
     interp_alt("values-reference",
                q1 = alt_gestational_age_words(239),
                q2 = alt_gestational_age_words(249),
@@ -98,7 +162,8 @@ test_that("the gestational-age figure draws the reference's bars beneath its cur
                mean = alt_gestational_age_words(245))))
   expect_equal(res$cap, reference_caption("ga", 27L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
-    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)),
+    sR$`fig-cap`$panels$`reference-bars-trims`$both))
 })
 
 # A range's report holds 4 weeks, and the engine leaves the outer 2 out of its
@@ -119,12 +184,120 @@ test_that("the figure of a gestational-age range leaves out its lowest and highe
                tolerance = 1e-8)
   expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
-    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)),
+    sR$`fig-cap`$panels$`reference-bars-trims`$both))
   expect_match(res$cap, paste(
     "Panel A leaves out the lowest and the highest values, whose patients",
     "count in the boxplot and in N."), fixed = TRUE)
-  expect_match(res$alt, "without the lowest and the highest values;",
-               fixed = TRUE)
+  expect_match(res$alt, paste(
+    "Panel A leaves out the lowest and the highest values, whose patients",
+    "count in the box plot."), fixed = TRUE)
+})
+
+# These cases store each figure as the engine would with the outermost bin
+# kept at an end its own bounds cut, wherever that bin's records come from
+# enough departments, and left out as before where they do not. No installed
+# engine stores the kept end yet, so these cases patch the committed range
+# fixture. Each figure then leaves out both ends, the lowest alone, the
+# highest alone, or nothing, and the caption and the screen-reader sentence
+# name what this figure leaves out, end by end.
+
+test_that("the range figure stored with every bin leaves nothing out and says so", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$range
+  # The range's 70 records: 2, 3, 4, and 5 of them in each of 5 departments
+  # in weeks 24 to 27, so the kept bins hold 10, 15, 20, and 25.
+  figure <- patch_kept_ends(dataset$gestational_age_figure,
+                            n_low = 10, n_high = 25)
+  dataset$gestational_age_figure <- figure
+  res <- run_reference_figure("ga", dataset)
+  bars <- res$built$A$data[[1L]]
+  expect_equal(bars$x, c(171.5, 178.5, 185.5, 192.5))
+  expect_equal(bars$y, c(10, 15, 20, 25))
+  expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
+    sR$`fig-cap`$panels$`reference-bars`,
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
+  expect_no_match(res$alt, "leaves out", fixed = TRUE)
+})
+
+test_that("the birth-weight figure stored to the axis ends leaves nothing out and says so", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- patch_kept_ends(dataset$birth_weight_figure,
+                            n_low = 1, n_high = 1)
+  dataset$birth_weight_figure <- figure
+  res <- run_reference_figure("bw", dataset)
+  bars <- res$built$A$data[[1L]]
+  expect_equal(range(bars$x), c(900, 4500))
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
+  expect_no_match(res$alt, "leaves out", fixed = TRUE)
+})
+
+test_that("the range figure kept open at the high end names only the lowest values", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$range
+  figure <- patch_kept_ends(dataset$gestational_age_figure, n_high = 25)
+  dataset$gestational_age_figure <- figure
+  res <- run_reference_figure("ga", dataset)
+  bars <- res$built$A$data[[1L]]
+  expect_equal(bars$x, c(178.5, 185.5, 192.5))
+  expect_equal(bars$y, c(15, 20, 25))
+  expect_match(res$cap, paste(
+    "Panel A leaves out the lowest values, whose patients count in the",
+    "boxplot and in N."), fixed = TRUE)
+  expect_no_match(res$cap, "and the highest", fixed = TRUE)
+  expect_match(res$alt, paste(
+    "Panel A leaves out the lowest values, whose patients count in the",
+    "box plot."), fixed = TRUE)
+})
+
+test_that("the range figure kept open at the low end names only the highest values", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$range
+  figure <- patch_kept_ends(dataset$gestational_age_figure, n_low = 10)
+  dataset$gestational_age_figure <- figure
+  res <- run_reference_figure("ga", dataset)
+  bars <- res$built$A$data[[1L]]
+  expect_equal(bars$x, c(171.5, 178.5, 185.5))
+  expect_equal(bars$y, c(10, 15, 20))
+  expect_match(res$cap, paste(
+    "Panel A leaves out the highest values, whose patients count in the",
+    "boxplot and in N."), fixed = TRUE)
+  expect_no_match(res$cap, "lowest and", fixed = TRUE)
+  expect_match(res$alt, paste(
+    "Panel A leaves out the highest values, whose patients count in the",
+    "box plot."), fixed = TRUE)
+})
+
+test_that("the birth-weight figure kept open at the high end names only the lowest values", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- patch_kept_ends(dataset$birth_weight_figure, n_high = 1)
+  dataset$birth_weight_figure <- figure
+  res <- run_reference_figure("bw", dataset)
+  expect_equal(max(res$built$A$data[[2L]]$x), 4525)
+  expect_match(res$cap, paste(
+    "Panel A leaves out the lowest values, whose patients count in the",
+    "boxplot and in N."), fixed = TRUE)
+  expect_match(res$alt, paste(
+    "Panel A leaves out the lowest values, whose patients count in the",
+    "box plot."), fixed = TRUE)
+})
+
+test_that("the birth-weight figure kept open at the low end names only the highest values", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  figure <- patch_kept_ends(dataset$birth_weight_figure, n_low = 1)
+  dataset$birth_weight_figure <- figure
+  res <- run_reference_figure("bw", dataset)
+  expect_equal(min(res$built$A$data[[2L]]$x), 875)
+  expect_match(res$cap, paste(
+    "Panel A leaves out the highest values, whose patients count in the",
+    "boxplot and in N."), fixed = TRUE)
+  expect_match(res$alt, paste(
+    "Panel A leaves out the highest values, whose patients count in the",
+    "box plot."), fixed = TRUE)
 })
 
 # NEOIPC-PERMANENT(dataset-format): a reference stored without counts per bin

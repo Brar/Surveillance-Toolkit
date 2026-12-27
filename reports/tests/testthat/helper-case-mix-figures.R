@@ -132,7 +132,7 @@ run_reference_figure <- function(which, dataset) {
     "reference_data", dataset,
     setup_names = c(
       "figure_record_count", "figure_bars", "case_mix_figure_panel",
-      "case_mix_figure_description",
+      "case_mix_figure_trim", "case_mix_figure_description",
       if (which == "bw") c("breaks_bw", "labels_bw", "birth_weight_words") else
         c("breaks_wk", "labels_wk", "gestational_age_words")))
 }
