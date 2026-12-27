@@ -154,16 +154,24 @@ test_that("a report that imports in its render asks for what its data step asks 
 })
 
 test_that("a neoipcr that refuses the pseudonymized import is named with the version needed", {
-  # neoipcr 0.0.0.9008 raises this class before its first request, and advises
-  # the full tier.
+  said <- "Import both with \"full\"."
   testthat::local_mocked_bindings(
     import_dhis2 = function(connection_options, dataset_options)
-      rlang::abort("Import both with \"full\".", class = "neoipcr_validation_needs_facts"),
+      rlang::abort(said, class = "neoipcr_validation_needs_facts"),
     .package = "neoipcr")
-  refusal <- expect_error(
-    import_helpers$import_pseudonymized(NULL, reference_options()),
-    "needs neoipcr 0.0.0.9009 or later", fixed = TRUE)
+  import <- function() import_helpers$import_pseudonymized(NULL, reference_options())
+  # neoipcr 0.0.0.9008 raises this class before its first request, and advises
+  # the full tier.
+  takes <- import_helpers$neoipcr_takes_pseudonymized
+  on.exit(import_helpers$neoipcr_takes_pseudonymized <- takes, add = TRUE)
+  import_helpers$neoipcr_takes_pseudonymized <- function() FALSE
+  refusal <- expect_error(import(), "needs neoipcr 0.0.0.9009 or later", fixed = TRUE)
   expect_no_match(conditionMessage(refusal), "full", fixed = TRUE)
+  # A later one raises it for data that a rule cannot judge, which is no
+  # question of the version.
+  import_helpers$neoipcr_takes_pseudonymized <- takes
+  said <- "The age of an open enrolment is measured against a date."
+  expect_error(import(), said, fixed = TRUE, class = "neoipcr_validation_needs_facts")
 })
 
 # Runs an import, the package's own, over a stand-in for the instance.
@@ -171,7 +179,7 @@ over_instance <- function(instance, code) {
   httr2::local_mocked_responses(instance$mock)
   withr::local_envvar(NEOIPC_DHIS2_SESSION_ID = "test-session")
   said <- logger::log_threshold(namespace = "neoipcr")
-  on.exit(logger::log_threshold(said, namespace = "neoipcr"))
+  on.exit(logger::log_threshold(said, namespace = "neoipcr"), add = TRUE)
   logger::log_threshold(logger::ERROR, namespace = "neoipcr")
   code
 }
