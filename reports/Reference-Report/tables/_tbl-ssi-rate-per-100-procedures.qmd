@@ -41,7 +41,8 @@ if (!is.null(tbl_data)) {
   # and remainders. The engine's stored row order is §13.10.2's, so the
   # table keeps the rows as stored and only drops what the parameter keeps
   # out.
-  keep <- if (isTRUE(params$includeSsiRateGroupsAndStrata)) {
+  ssi_with_groups <- isTRUE(params$includeSsiRateGroupsAndStrata)
+  keep <- if (ssi_with_groups) {
     rep(TRUE, nrow(tbl_data))
   } else {
     tbl_data$row_kind %in% c("overall", "depth")
@@ -166,12 +167,15 @@ if (!is.null(tbl_data)) {
       placement = "right") |>
     tab_footnote(
       footnote = interpolate_translation(
-        ssi_s$n_footnote, column = ssi_s$ssis),
+        if (ssi_with_groups) ssi_s$n_footnote_groups else ssi_s$n_footnote,
+        column = ssi_s$ssis),
       locations = cells_column_labels(columns = ssi_s$ssis),
       placement = "right") |>
     tab_footnote(
       footnote = interpolate_translation(
-        ssi_s$procedures_footnote, column = ssi_s$procedures),
+        if (ssi_with_groups) ssi_s$procedures_footnote_groups
+        else ssi_s$procedures_footnote,
+        column = ssi_s$procedures),
       locations = cells_column_labels(columns = ssi_s$procedures),
       placement = "right") |>
     tab_footnote(
@@ -256,8 +260,12 @@ if (!is.null(tbl_data)) {
   }
 
   # The remainder of a group — its procedures in none of the strata,
-  # §13.10.2 item 4 — says what stands in the row.
+  # §13.10.2 item 4 — says what stands in the row. It stands indented beneath
+  # its group, as the strata do.
   remainder_rows <- rows_data$row_kind == "remainder"
+  gt_tbl <- gt_tbl |>
+    gt::tab_stub_indent(
+      rows = rows_data$row_kind %in% c("stratum", "remainder"), indent = 2)
   if (any(remainder_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -278,8 +286,10 @@ if (!is.null(tbl_data)) {
           ssi_s$present)),
       sR, pooled_ci = include_pooled_ci)
 
-  # The reference's contributors beneath the table, which prints no quartiles.
-  contrib <- contributors_note(reference_data, "ssi_rate_table", sR)
+  # The reference's contributors beneath the table, which prints no quartiles
+  # and has its pooled figures under the heading "Rate".
+  contrib <- contributors_note(reference_data, "ssi_rate_table", sR,
+                               column = sR$table_headers$rate)
   if (length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)

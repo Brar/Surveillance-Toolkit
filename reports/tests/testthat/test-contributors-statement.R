@@ -109,11 +109,19 @@ test_that("the contributors' statement words the table's entry and leaves out wh
       character(0))
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR),
-      interpolate_translation(cS$pooledPatients,
+      interpolate_translation(cS$pooledPatients, column = "Pooled",
                               departments = "6", patients = "210"))
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", TRUE, sR),
-      interpolate_translation(cS$pooledOnly, departments = "6"))
+      interpolate_translation(cS$pooledOnly, column = "Pooled",
+                              departments = "6"))
+    # A table whose pooled figures stand under another heading names that one.
+    for (withheld in c(FALSE, TRUE)) {
+      expect_match(
+        contributors_statement(contrib, "usage_density_rate_table", withheld,
+                               sR, column = "Rate"),
+        "^Rate: 6 departments", info = withheld)
+    }
     days <- list(rule = "days", units = "patient-days", departments = 5L)
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR,
@@ -286,7 +294,8 @@ test_that("a missing patient count leaves the statement departments-only", {
     cS <- sR$contributors
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR),
-      interpolate_translation(cS$pooledOnly, departments = "6"))
+      interpolate_translation(cS$pooledOnly, column = "Pooled",
+                              departments = "6"))
   })())
 })
 
@@ -480,7 +489,7 @@ test_that("the statement names each row where the rows enter differently", {
           measure = "the mean days", rule = "days", units = "device-days",
           labels = c("CVC", "PVC"),
           counts = c(NA_integer_, NA_integer_)))),
-      interpolate_translation(cS$pooledPatients,
+      interpolate_translation(cS$pooledPatients, column = "Pooled",
                               departments = "6", patients = "210"))
   })())
 })
@@ -788,9 +797,9 @@ test_that("the exposure rates' statement names any ventilatory support in full",
 })
 
 # The table of surgical site infections prints no quartiles, so its statement
-# gives the pooled figure's contributors alone.
+# gives the pooled figure's contributors alone, under that column's heading.
 test_that("the table of surgical site infections states its contributors", {
-  statement <- "Pooled: 15 departments, 60 patients."
+  statement <- "Rate: 15 departments, 60 patients."
   local((function() {
     install_render_setup("Reference-Report", "all")
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",

@@ -1937,10 +1937,14 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #'   block, which words the rule and needs no `units` — the surgery share's
 #'   `inclusionSurgeryShare` among them. The list then carries the
 #'   statement's Quartiles half.
+#' @param column The heading of the column of pooled figures, with which a
+#'   statement without a Quartiles half opens. With that half, it opens with
+#'   "Pooled", the heading of every table that shows quartiles.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_statement <- function(contrib, table, patients_withheld, sR,
                                    abr = NULL, row = NULL,
-                                   inclusion = NULL, measures = NULL) {
+                                   inclusion = NULL, measures = NULL,
+                                   column = sR$table_headers$pooled) {
   if (is.null(contrib)) {
     return(character(0))
   }
@@ -1967,7 +1971,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
       is.na(entry$n_patients)) {
     return(interpolate_translation(
       contributors_pooled_only_key(sR, entry),
-      departments = departments))
+      column = column, departments = departments))
   }
   patients <- format_integer(entry$n_patients)
   if (!is.null(measures)) {
@@ -1975,7 +1979,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
     if (length(clauses) == 0L) {
       return(interpolate_translation(
         contributors_pooled_patients_key(sR, entry),
-        departments = departments, patients = patients))
+        column = column, departments = departments, patients = patients))
     }
     return(interpolate_translation(
       contributors_measures_key(sR, entry),
@@ -1986,7 +1990,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
   if (is.null(inclusion)) {
     return(interpolate_translation(
       contributors_pooled_patients_key(sR, entry),
-      departments = departments, patients = patients))
+      column = column, departments = departments, patients = patients))
   }
   scope <- if (is.null(inclusion$scope)) "plain" else inclusion$scope
   scope <- rlang::arg_match(scope, c("plain", "row", "share"))
@@ -2003,7 +2007,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
     if (!nzchar(counts)) {
       return(interpolate_translation(
         contributors_pooled_patients_key(sR, entry),
-        departments = departments, patients = patients))
+        column = column, departments = departments, patients = patients))
     }
     return(interpolate_translation(
       contributors_per_row_key(sR, scope, entry),
@@ -2421,11 +2425,14 @@ contributors_entry <- function(dataset) {
 #'   `contributors_inclusion()` takes it.
 #' @param row_groups The headings the rows stand under, with `row_labels`, as
 #'   `contributors_inclusion()` takes them.
+#' @param column The heading of the column of pooled figures, as
+#'   `contributors_statement()` takes it.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_note <- function(dataset, table, sR, rule = NULL,
                               units = NULL, abr = NULL, row = NULL,
                               row_labels = NULL, measures = NULL,
-                              scope = "plain", row_groups = NULL) {
+                              scope = "plain", row_groups = NULL,
+                              column = sR$table_headers$pooled) {
   contrib <- contributors_entry(dataset)
   if (is.null(contrib)) {
     return(character(0))
@@ -2438,7 +2445,8 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
   }
   contributors_statement(
     contrib, table, FALSE,
-    sR, abr = abr, row = row, inclusion = inclusion, measures = measures)
+    sR, abr = abr, row = row, inclusion = inclusion, measures = measures,
+    column = column)
 }
 
 #' Whether a standing opening count can fill a printed figure

@@ -287,6 +287,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
+- The text above the table of surgical site infections and the notes beneath it say what each row gives: the
+  infections of its type, per 100 of the same surgical procedures. The procedures "of the row" are named only
+  where the table prints the procedure groups, whose strata now stand indented beneath them. The note on the
+  contributing departments and patients opens with "Rate", the heading of the figures that it explains.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.

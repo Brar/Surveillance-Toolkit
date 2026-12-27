@@ -926,8 +926,12 @@ tbl-ssi-rate-per-100-procedures:
   # Translators: in the footnotes beginning {column}, {column} is replaced by
   # the column's own heading from this table, already translated; keep it as
   # written.
-  n_footnote: "{column}: The surgical site infections attributed to your department's procedures of this row."
-  procedures_footnote: "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
+  n_footnote: "{column}: The surgical site infections of the row's type that are attributed to one of your department's surgical procedures."
+  procedures_footnote: "{column}: Your department's surgical procedures, the same for every type of SSI; the rate stands per 100 of them."
+  # The same two notes in the view with the procedure groups and their strata,
+  # each of whose rows counts procedures of its own.
+  n_footnote_groups: "{column}: The surgical site infections attributed to your department's procedures of this row."
+  procedures_footnote_groups: "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
   rate_footnote: "{column}: The Surgical Site Infection Rate for your department."
 
 tbl-surgical-procedure-rates:

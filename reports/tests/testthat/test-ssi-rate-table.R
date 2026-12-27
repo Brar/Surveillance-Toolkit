@@ -117,6 +117,54 @@ test_that("the Reference SSI parameter prints the groups and the stratum in
   expect_true(all(c("3", "4") %in% names(rate_fn)))
 })
 
+test_that("the notes on the counts speak of a row's own procedures only where
+           the table prints the procedure groups", {
+  sides <- list(
+    list(report = "Reference-Report", name = "reference_data",
+         table = fixture_ssi_rate_reference(), whose = "a surgical procedure"),
+    list(report = "Partner-Report", name = "benchmark_data",
+         table = fixture_ssi_rate_benchmark(),
+         whose = "one of your department's surgical procedures"))
+  for (side in sides) {
+    notes <- lapply(c(default = FALSE, groups = TRUE), function(groups) {
+      column_footnotes(render_case(
+        side$report, "all", side$name, list(ssi_rate_table = side$table),
+        "tbl-ssi-rate-per-100-procedures",
+        extras = list(includeSsiRateGroupsAndStrata = groups)))
+    })
+    expect_length(grep("of this row", notes$default, fixed = TRUE), 0L)
+    expect_length(grep(
+      paste0("SSIs: The surgical site infections of the row's type that are ",
+             "attributed to ", side$whose, "."),
+      notes$default, fixed = TRUE), 1L)
+    expect_length(grep(
+      "surgical procedures, the same for every type of SSI; the rate stands",
+      notes$default, fixed = TRUE), 1L)
+    expect_length(grep("of this row", notes$groups, fixed = TRUE), 2L)
+    expect_length(grep("type", notes$groups, fixed = TRUE), 0L)
+  }
+})
+
+test_that("the strata and the remainder of a procedure group stand indented
+           beneath it", {
+  tables <- list(
+    render_case("Reference-Report", "all", "reference_data", list(
+      ssi_rate_table = fixture_ssi_rate_reference_pooled()),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = TRUE)),
+    render_case("Partner-Report", "all", "benchmark_data", list(
+      ssi_rate_table = fixture_ssi_rate_benchmark()),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = TRUE)))
+  beneath <- c("Clean", "Clean with an implant", "Clean-contaminated",
+               "Contaminated or dirty", "Remaining procedures")
+  for (tbl in tables) {
+    label <- as.character(tbl$`_data`$ssi_row)
+    expect_true(any(label %in% beneath))
+    expect_identical(!is.na(tbl$`_stub_df`$indent), label %in% beneath)
+  }
+})
+
 test_that("the Reference SSI table of the pooled import prints the pooled
            row naming its members, under §13.10.2 item 3", {
   tbl <- render_case("Reference-Report", "all", "reference_data", list(

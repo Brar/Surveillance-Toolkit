@@ -39,7 +39,8 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # By default rows 1 and 2 of §13.10.2 — the overall row and its three
   # depths; the parameter adds rows 3 and 4, the groups with their strata
   # and remainders, in the engine's stored order.
-  keep <- if (isTRUE(params$includeSsiRateGroupsAndStrata)) {
+  ssi_with_groups <- isTRUE(params$includeSsiRateGroupsAndStrata)
+  keep <- if (ssi_with_groups) {
     rep(TRUE, nrow(tbl_data))
   } else {
     tbl_data$row_kind %in% c("overall", "depth")
@@ -256,12 +257,15 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
       placement = "right") |>
     tab_footnote(
       footnote = interpolate_translation(
-        ssi_s$n_footnote, column = ssi_s$ssis),
+        if (ssi_with_groups) ssi_s$n_footnote_groups else ssi_s$n_footnote,
+        column = ssi_s$ssis),
       locations = cells_column_labels(columns = ssi_s$ssis),
       placement = "right") |>
     tab_footnote(
       footnote = interpolate_translation(
-        ssi_s$procedures_footnote, column = ssi_s$procedures),
+        if (ssi_with_groups) ssi_s$procedures_footnote_groups
+        else ssi_s$procedures_footnote,
+        column = ssi_s$procedures),
       locations = cells_column_labels(columns = ssi_s$procedures),
       placement = "right") |>
     tab_footnote(
@@ -369,8 +373,12 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   }
 
   # The remainder of a group — its procedures in none of the strata,
-  # §13.10.2 item 4 — says what stands in the row.
+  # §13.10.2 item 4 — says what stands in the row. It stands indented beneath
+  # its group, as the strata do.
   remainder_rows <- rows_data$row_kind == "remainder"
+  gt_tbl <- gt_tbl |>
+    gt::tab_stub_indent(
+      rows = rows_data$row_kind %in% c("stratum", "remainder"), indent = 2)
   if (any(remainder_rows)) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
@@ -443,8 +451,9 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   gt_tbl <- hide_engine_columns(gt_tbl, suffixes = c("_own", "_ref"))
 
   # The contributors of the reference the benchmark joined from, whose rate
-  # the table prints without quartiles.
-  contrib <- contributors_note(benchmark_data, "ssi_rate_table", sR)
+  # the table prints without quartiles and under the heading "Rate".
+  contrib <- contributors_note(benchmark_data, "ssi_rate_table", sR,
+                               column = sR$table_headers$rate)
   if (ssi_ref && length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)

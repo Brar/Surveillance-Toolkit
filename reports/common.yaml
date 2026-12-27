@@ -390,16 +390,17 @@ headerList:
 contributors:
   # Translators:
   # The statement beneath each table naming how many departments and patients
-  # contribute to its pooled figures. `{departments}` and `{patients}` are
-  # replaced by whole numbers.
+  # contribute to its pooled figures. `{column}` is replaced by the heading of
+  # the column that holds these figures, already translated ("Pooled", or
+  # "Rate"), `{departments}` and `{patients}` by whole numbers.
   # Folded at every ": " before a placeholder: po4a's YAML module reads a
   # line whose colon-space is followed by `{` as an inline dictionary and
   # aborts on it, even inside a quoted string.
   pooledOnly: >-
-    Pooled:
+    {column}:
     {departments} departments.
   pooledPatients: >-
-    Pooled:
+    {column}:
     {departments} departments, {patients} patients.
   # Translators:
   # As `pooledPatients`, followed by how many departments enter the table's
@@ -436,16 +437,16 @@ contributors:
   # needs. R reads the stored counts and picks the key whose names mark the
   # counts that are one, in the order the counts stand in the sentence.
   pooledOnly_departments_one: >-
-    Pooled:
+    {column}:
     {departments} department.
   pooledPatients_departments_one: >-
-    Pooled:
+    {column}:
     {departments} department, {patients} patients.
   pooledPatients_patients_one: >-
-    Pooled:
+    {column}:
     {departments} departments, {patients} patient.
   pooledPatients_departments_one_patients_one: >-
-    Pooled:
+    {column}:
     {departments} department, {patients} patient.
   pooledPatientsQuartiles_departments_one: >-
     Pooled:
@@ -1498,8 +1499,12 @@ tbl-ssi-rate-per-100-procedures:
   # Translators: the placeholder {column} in these footnotes is replaced by
   # the column's own heading from this table, already translated; keep it as
   # written.
-  n_footnote: "{column}: The surgical site infections attributed to the procedures of this row."
-  procedures_footnote: "{column}: The surgical procedures of this row; the rate stands per 100 of them."
+  n_footnote: "{column}: The surgical site infections of the row's type that are attributed to a surgical procedure."
+  procedures_footnote: "{column}: The surgical procedures, the same for every type of SSI; the rate stands per 100 of them."
+  # The same two notes in the view with the procedure groups and their strata,
+  # each of whose rows counts procedures of its own.
+  n_footnote_groups: "{column}: The surgical site infections attributed to the procedures of this row."
+  procedures_footnote_groups: "{column}: The surgical procedures of this row; the rate stands per 100 of them."
   present_footnote: "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
   # The reference's rate, pooled across departments — in the Reference
   # Report's own table and in the Partner Report's reference column; the
@@ -1940,13 +1945,22 @@ methods:
     of the group and the operations per patient operated on, by procedure
     group.
   ssi_rate: >-
-    The table gives, per 100 surgical procedures of the row, the surgical site
-    infections attributed to a surgical procedure the row counts. An infection
-    is attributed by date to the most recent surgical procedure whose
-    follow-up window holds it; an infection already present at the time of
-    surgery leaves the rate together with its procedure, and its number
-    stands in a column of its own. The rate counts only infections recorded
-    during the stay of the procedure or a later stay in the same department.
+    The table gives the surgical site infections (SSIs) per 100 surgical
+    procedures, for all SSIs together and for each type: superficial
+    incisional, deep incisional, and organ/space. Each of these rows counts
+    the same surgical procedures.
+  # Translators: this sentence follows the text above in a report whose table
+  # has rows of the procedure groups beneath those of the types of SSI ("them").
+  ssi_rate_groups: >-
+    Below them, the row of a procedure group gives all SSIs of that group per
+    100 of its procedures.
+  # Translators: this text follows the ones above in every report.
+  ssi_rate_attribution: >-
+    An SSI is attributed by date to the most recent surgical procedure whose
+    follow-up window holds it; an SSI already present at the time of surgery
+    leaves the rate together with its procedure, and its number stands in a
+    column of its own. The rate counts only infections recorded during the
+    stay of the procedure or a later stay in the same department.
   patients_exposed: >-
     For each factor, the table gives the share of all patients with at least
     one day of the factor and the mean days of the factor per patient exposed

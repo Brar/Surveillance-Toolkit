@@ -187,14 +187,19 @@ expected_texts <- list(
     "substance is counted separately; a patient receiving two antibiotics",
     "on the same day contributes one day to each substance's tally."),
   ssi_rate = paste(
-    "The table gives, per 100 surgical procedures of the row, the surgical",
-    "site infections attributed to a surgical procedure the row counts. An",
-    "infection is attributed by date to the most recent surgical procedure",
-    "whose follow-up window holds it; an infection already present at the",
-    "time of surgery leaves the rate together with its procedure, and its",
-    "number stands in a column of its own. The rate counts only infections",
-    "recorded during the stay of the procedure or a later stay in the same",
-    "department."),
+    "The table gives the surgical site infections (SSIs) per 100 surgical",
+    "procedures, for all SSIs together and for each type: superficial",
+    "incisional, deep incisional, and organ/space. Each of these rows counts",
+    "the same surgical procedures."),
+  ssi_rate_groups = paste(
+    "Below them, the row of a procedure group gives all SSIs of that group",
+    "per 100 of its procedures."),
+  ssi_rate_attribution = paste(
+    "An SSI is attributed by date to the most recent surgical procedure whose",
+    "follow-up window holds it; an SSI already present at the time of surgery",
+    "leaves the rate together with its procedure, and its number stands in a",
+    "column of its own. The rate counts only infections recorded during the",
+    "stay of the procedure or a later stay in the same department."),
   patients_exposed = paste(
     "For each factor, the table gives the share of all patients with at",
     "least one day of the factor and the mean days of the factor per",
@@ -204,14 +209,15 @@ expected_texts <- list(
 
 # Which methods file prints each unbranched text; the risk-density and
 # secondary-BSI files branch on their shape and stand in their own test, and
-# so do the interval texts of `_methods.Rmd`, which branch on the CI flags,
-# the reference, and the shape of the data — they stand in the tests below.
+# so do the SSI file, which has a sentence for the view with the procedure
+# groups, and the interval texts of `_methods.Rmd`, which branch on the CI
+# flags, the reference, and the shape of the data — they stand in the tests
+# below.
 methods_printed_in <- list(
   "_methods-patient-population.Rmd" = "crude_rates",
   "_methods-surgical-procedures.Rmd" = "surgical_procedures",
   "_methods-incidence-density.Rmd" = "incidence_density",
   "_methods-device-associated.Rmd" = "device_associated",
-  "_methods-ssi-rate.Rmd" = "ssi_rate",
   "_methods-patients-exposed.Rmd" = "patients_exposed"
 )
 
@@ -242,6 +248,27 @@ test_that("both reports print every methods text entire", {
       surgery <- collapse_ws(
         methods_text(report, "_methods-surgical-procedures.Rmd"))
       expect_no_match(surgery, "calculated per 100 patients", fixed = TRUE)
+    })())
+  }
+})
+
+test_that("the SSI text speaks of the procedure groups only where the table prints them", {
+  for (report in methods_files) {
+    local((function() {
+      install_render_setup(report, "none")
+      printed <- function(value) {
+        params <<- list(includeSsiRateGroupsAndStrata = value)
+        trimws(collapse_ws(methods_text(report, "_methods-ssi-rate.Rmd")))
+      }
+      expect_identical(
+        printed(FALSE),
+        paste(expected_texts$ssi_rate, expected_texts$ssi_rate_attribution),
+        info = report)
+      expect_identical(
+        printed(TRUE),
+        paste(expected_texts$ssi_rate, expected_texts$ssi_rate_groups,
+              expected_texts$ssi_rate_attribution),
+        info = report)
     })())
   }
 })
