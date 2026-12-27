@@ -120,10 +120,10 @@ getDatasetOptions <- function(
     include_country = "full",
     include_department = "pseudo",
     include_world_bank_class = "full",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = reportingCountries,
@@ -443,7 +443,7 @@ datasetOptions <- getDatasetOptions(
 )
 
 logVerbose("Importing DHIS2 data...")
-rawData <- neoipcr::import_dhis2(
+rawData <- import_pseudonymized(
   connection_options = connectionOptions,
   dataset_options = datasetOptions
 )

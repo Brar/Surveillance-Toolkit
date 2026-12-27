@@ -129,27 +129,27 @@ if (is.null(data$startYear) || is.null(data$endYear) || is.null(data$hospitalNam
     scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
     port = params$dhis2Port, path = params$dhis2Path)
 
-  # Import date from our DHIS2 server
-  ds <- with_error_trace(neoipcr::import_dhis2(
-    connection_options = connection_options,
-    dataset_options = neoipcr::dhis2_dataset_options(
-      surveillance_end_from = startFrom,
-      surveillance_end_to = endTo,
-      include_hospital = "full",
-      include_department = "full",
-      include_patient = "full",
-      patient_columns = c("id", "sex", "birth_weight", "gestational_age",
-                           "delivery_mode", "siblings"),
-      include_enrollment = "full",
-      include_event = "full"
-      )))
+  # The certified department's records alone, and of its patients no more than
+  # the keys that count them.
+  ds <- with_error_trace(tryCatch(
+    import_pseudonymized(
+      connection_options = connection_options,
+      dataset_options = neoipcr::dhis2_dataset_options(
+        department_filter = data$departmentCode,
+        surveillance_end_from = startFrom,
+        surveillance_end_to = endTo,
+        include_hospital = "full",
+        include_department = "full",
+        include_patient = "pseudo",
+        include_enrollment = "pseudo",
+        include_event = "pseudo"
+        )),
+    neoipcr_empty_department_filter = function(e)
+      rlang::abort(paste0("Could not find a department with the code '",
+                          data$departmentCode, "'."))))
 
   department <- ds$metadata$departments |>
-    dplyr::filter(code == data$departmentCode) |>
     dplyr::select(department_key, hospital_key)
-
-  if (nrow(department) < 1)
-    rlang::abort(paste0("Could not find a department with the code '", data$departmentCode, "'."))
 
   if (is.null(data$nPatients))
     data$nPatients <- ds$enrollments |>

@@ -1,0 +1,317 @@
+# The Partner Report, the Reference Report, and the Partner Certificate print
+# figures and name no record, so each imports at neoipcr's pseudonymized tier.
+# The full tier adds only identifiers and belongs to the Validation Report and
+# the Patient Data Report, which name records.
+#
+# The tests read the import options out of the reports' own sources and hand
+# them to `neoipcr::import_dhis2()` itself, over the instance that
+# helper-dhis2-mock.R stands in. Its three completed stays are those of `PAT_1`
+# and `PAT_2` in `DEPT_01` and of `PAT_3` in `DEPT_02`, all of January 2024.
+
+suppressPackageStartupMessages(library(neoipcr))
+
+# The parsed code of one source of a report.
+source_code <- function(path) {
+  if (grepl("[.][qR]md$", path)) {
+    path <- knitr::purl(path, quiet = TRUE, output = tempfile(fileext = ".R"))
+    on.exit(unlink(path))
+  }
+  as.list(parse(path, keep.source = FALSE))
+}
+
+# Every call of a function of neoipcr's in one source, wherever it stands.
+calls_in <- function(path, name) {
+  found <- list()
+  walk <- function(e) {
+    if (is.call(e)) {
+      fn <- e[[1L]]
+      if (is.call(fn) && identical(fn[[1L]], quote(`::`))) fn <- fn[[3L]]
+      if (identical(fn, as.name(name))) found[[length(found) + 1L]] <<- e
+    }
+    if (is.recursive(e)) {
+      for (i in seq_along(e)) {
+        if (!rlang::is_missing(e[[i]])) walk(e[[i]])
+      }
+    }
+  }
+  for (e in source_code(path)) walk(e)
+  found
+}
+
+record_tiers <- c("include_patient", "include_enrollment", "include_event")
+
+# Every source of the reports with its calls of one function of neoipcr's.
+sources_calling <- function(name) {
+  root <- report_path()
+  sources <- list.files(root, "[.](R|qmd|Rmd)$", recursive = TRUE)
+  sources <- sources[!startsWith(sources, "tests/")]
+  sources <- Filter(function(source) {
+    any(grepl(paste0(name, "("), fixed = TRUE,
+              readLines(file.path(root, source), warn = FALSE)))
+  }, sources)
+  calls <- lapply(stats::setNames(nm = sources), function(source)
+    calls_in(file.path(root, source), name))
+  calls[lengths(calls) > 0L]
+}
+
+test_that("no report asks for the full tier but the two that name records", {
+  asked <- lapply(sources_calling("dhis2_dataset_options"), function(calls)
+    unlist(lapply(calls, function(call) as.list(call)[record_tiers])))
+  names_records <- grepl("^(Patient-Data|Validation)-Report/", names(asked))
+  expect_setequal(names(asked)[!names_records],
+                  c("common/helpers.R",
+                    "Partner-Certificate/_setup.qmd",
+                    "Partner-Report/_setup.qmd",
+                    "Partner-Report/Generate-PartnerData.R",
+                    "Reference-Report/Generate-ReferenceData.R"))
+  tiers <- stats::setNames(rep("pseudo", 3L), record_tiers)
+  for (source in names(asked)[!names_records]) {
+    expect_identical(asked[[source]], tiers, label = source)
+  }
+  tiers[] <- "full"
+  for (source in names(asked)[names_records]) {
+    expect_identical(asked[[source]], tiers, label = source)
+  }
+  # The others import through the one function that names the neoipcr they need.
+  importing <- names(sources_calling("import_dhis2"))
+  expect_identical(importing[!grepl("^(Patient-Data|Validation)-Report/", importing)],
+                   "common/helpers.R")
+})
+
+# The helpers as a data step has them, without the reports' logger.
+import_helpers <- local((function() {
+  old <- setwd(report_path("Reference-Report"))
+  on.exit(setwd(old))
+  env <- new.env(parent = parent.env(globalenv()))
+  env$logDebug <- function(...) invisible(NULL)
+  env$logWarn <- function(...) invisible(NULL)
+  source("../common/parse-args.R", local = env)
+  source("../common/helpers.R", local = env)
+  env
+})())
+
+# The options that one source asks for, or, for a comparison, the same at the
+# full tier. `at_hand` is what the source has at hand where they stand.
+source_options <- function(path, at_hand, full = FALSE) {
+  calls <- calls_in(path, "dhis2_dataset_options")
+  expect_length(calls, 1L)
+  if (full) calls[[1L]][record_tiers] <- "full"
+  eval(calls[[1L]], list2env(at_hand, parent = import_helpers))
+}
+
+period <- list(from = as.Date("2023-01-01"), to = as.Date("2026-12-31"))
+
+reference_options <- function(exceptions = NULL, full = FALSE) {
+  source_options(
+    report_path("Reference-Report", "Generate-ReferenceData.R"), full = full,
+    at_hand = list(
+      surveillance_end_from = period$from, surveillance_end_to = period$to,
+      reportingCountries = NULL, departmentFilter = NULL,
+      includeTestUnits = FALSE, includeNonCorePatients = FALSE,
+      validationExceptionFile = exceptions))
+}
+
+partner_options <- function(exceptions = NULL, full = FALSE) {
+  source_options(
+    report_path("Partner-Report", "Generate-PartnerData.R"), full = full,
+    at_hand = list(
+      unitCodes = "DEPT_01",
+      reportingPeriodFrom = period$from, reportingPeriodTo = period$to,
+      birthWeightFrom = NULL, birthWeightTo = NULL,
+      gestationWeeksFrom = NULL, gestationWeeksTo = NULL,
+      includeNonCorePatients = FALSE, includeTestData = FALSE,
+      validationExceptionFile = exceptions))
+}
+
+# A list of exceptions that keeps `PAT_2` despite rule 57, in one department.
+exception_file <- function(department) {
+  path <- tempfile(fileext = ".csv")
+  writeBin(charToRaw(paste0(
+    "RULE_ID,DEPARTMENT_CODE,NEOIPC_PATIENT_ID,ENROLMENT_DATE,EVENT_TYPE,EVENT_DATE\n",
+    "57,", department, ",PAT_2,,,\n")), path)
+  path
+}
+
+test_that("a report that imports in its render asks for what its data step asks for", {
+  file <- exception_file("DEPT_01")
+  on.exit(unlink(file))
+  expect_equal(
+    source_options(report_path("common", "helpers.R"), list(
+      surveillance_end_from = period$from, surveillance_end_to = period$to,
+      reportingCountries = NULL, departmentFilter = NULL,
+      testUnitFilter = TRUE, defaultPatientFilter = TRUE,
+      validationExceptionFile = file)),
+    reference_options(file))
+  expect_equal(
+    source_options(report_path("Partner-Report", "_setup.qmd"), list(
+      params = list(includeTestData = FALSE),
+      typedParams = list(
+        unitCodes = "DEPT_01",
+        reportingPeriodFrom = period$from, reportingPeriodTo = period$to,
+        includeNonCorePatients = FALSE,
+        includeInvalidPatients = neoipcr::read_validation_exceptions(file)))),
+    partner_options(file))
+})
+
+test_that("a neoipcr that refuses the pseudonymized import is named with the version needed", {
+  # neoipcr 0.0.0.9008 raises this class before its first request, and advises
+  # the full tier.
+  testthat::local_mocked_bindings(
+    import_dhis2 = function(connection_options, dataset_options)
+      rlang::abort("Import both with \"full\".", class = "neoipcr_validation_needs_facts"),
+    .package = "neoipcr")
+  refusal <- expect_error(
+    import_helpers$import_pseudonymized(NULL, reference_options()),
+    "needs neoipcr 0.0.0.9009 or later", fixed = TRUE)
+  expect_no_match(conditionMessage(refusal), "full", fixed = TRUE)
+})
+
+# Runs an import, the package's own, over a stand-in for the instance.
+over_instance <- function(instance, code) {
+  httr2::local_mocked_responses(instance$mock)
+  withr::local_envvar(NEOIPC_DHIS2_SESSION_ID = "test-session")
+  said <- logger::log_threshold(namespace = "neoipcr")
+  on.exit(logger::log_threshold(said, namespace = "neoipcr"))
+  logger::log_threshold(logger::ERROR, namespace = "neoipcr")
+  code
+}
+
+imported <- function(options, instance = new_report_import_mock()) {
+  over_instance(instance, import_helpers$import_pseudonymized(
+    neoipcr::dhis2_connection_options(hostname = "dhis2.example.org"), options))
+}
+
+# The instance whose patients lack some attributes, each patient those that
+# `lacking` gives for the patient's id.
+instance_without <- function(lacking) {
+  body <- jsonlite::fromJSON(dhis2_fixture_text("tracker-tracked-entities.json"),
+                             simplifyVector = FALSE)
+  taken <- 0L
+  body$trackedEntities <- lapply(body$trackedEntities, function(entity) {
+    of <- vapply(entity$attributes, function(a) a$attribute, character(1))
+    id <- entity$attributes[[match("yQwpowV0o08", of)]]$value
+    out <- of %in% lacking(id)
+    taken <<- taken + sum(out)
+    entity$attributes <- entity$attributes[!out]
+    entity
+  })
+  expect_gt(taken, 0L)
+  body <- as.character(jsonlite::toJSON(body, auto_unbox = TRUE, null = "null"))
+  whole <- new_report_import_mock()
+  list(urls = whole$urls, mock = function(req) {
+    answer <- whole$mock(req)
+    if (grepl("/tracker/trackedEntities", req$url, fixed = TRUE))
+      mock_json_response(req$url, body) else answer
+  })
+}
+
+# The instance with a record that the validation removes: `PAT_2` has neither a
+# birth weight nor a gestational age, which is rule 57.
+instance_with_rule_57 <- function() {
+  instance_without(function(id)
+    if (id == "PAT_2") c("ZbL9VmLRB6D", "qLGOhTzMVyY", "Qyu9KOWyazL"))
+}
+
+test_that("a pseudonymized import gives the figures of a full one", {
+  # The dataset without what the tier itself changes in its metadata: the
+  # options, and the names of the organisation units.
+  figures <- function(calculate, options) {
+    out <- suppressMessages(calculate(imported(options)))
+    out$metadata[c("calculated", "dataset_options", "departments", "hospitals")] <- NULL
+    out
+  }
+  reference <- figures(neoipcr::calculate_reference_data, reference_options())
+  expect_identical(reference$n_patients$total, 3L)
+  expect_equal(reference, figures(neoipcr::calculate_reference_data,
+                                  reference_options(full = TRUE)))
+  partner <- figures(neoipcr::calculate_department_data, partner_options())
+  expect_identical(partner$n_patients$total, 2L)
+  expect_equal(partner, figures(neoipcr::calculate_department_data,
+                                partner_options(full = TRUE)))
+})
+
+test_that("a list of exceptions takes effect as at the full tier, by its department", {
+  # Without the list, the validation removes PAT_2; with it, the patient stays;
+  # and a list that names the patient in another department exempts nothing.
+  for (case in c("none", "right", "wrong")) {
+    file <- switch(case, none = NULL, right = exception_file("DEPT_01"),
+                   wrong = exception_file("DEPT_02"))
+    for (report in c("reference", "partner")) {
+      at <- paste(report, case)
+      options <- switch(report, reference = reference_options, partner = partner_options)
+      pseudo <- imported(options(file), instance_with_rule_57())
+      full <- imported(options(file, full = TRUE), instance_with_rule_57())
+      expect_identical(
+        nrow(pseudo$patients),
+        switch(report, reference = 2L, partner = 1L) + as.integer(case == "right"),
+        label = at)
+      expect_identical(nrow(full$patients), nrow(pseudo$patients), label = at)
+      expect_equal(pseudo$validationSummary, full$validationSummary, label = at)
+    }
+    if (!is.null(file)) unlink(file)
+  }
+})
+
+test_that("the import that the archive holds names no patient and no department", {
+  file <- exception_file("DEPT_01")
+  on.exit(unlink(file))
+  named_in <- function(raw) {
+    json <- as.character(jsonlite::serializeJSON(raw))
+    marks <- c("PAT_1", "PAT_2", "PAT_3", "DEPT_01", "DEPT_02", "TE_1", "ENR_1")
+    marks[vapply(marks, grepl, logical(1), x = json, fixed = TRUE)]
+  }
+  expect_identical(named_in(imported(reference_options(file), instance_with_rule_57())),
+                   character(0))
+  # At the full tier, the list alone brings every patient's id into the
+  # dataset, and with it the department that it names.
+  expect_identical(
+    named_in(imported(reference_options(file, full = TRUE), instance_with_rule_57())),
+    c("PAT_1", "PAT_2", "PAT_3", "DEPT_01"))
+})
+
+# What the certificate's setup makes of its own data where these lack something:
+# its fetch branch, over the stand-in for the instance.
+certificate_data <- function(data, instance) {
+  code <- source_code(report_path("Partner-Certificate", "_setup.qmd"))
+  env <- list2env(list(data = data, params = list(dhis2Hostname = "dhis2.example.org"),
+                       with_error_trace = function(expr) expr),
+                  parent = import_helpers)
+  read <- 0L
+  for (e in code) {
+    if (!is.call(e)) next
+    helper <- identical(e[[1L]], quote(`<-`)) && as.character(e[[2L]])[[1L]] %in%
+      c("events_carry_stay_department", "stay_end_form_years")
+    fetch <- identical(e[[1L]], quote(`if`)) &&
+      grepl("is.null(data$nPatients)", paste(deparse(e[[2L]]), collapse = " "), fixed = TRUE)
+    if (helper || fetch) {
+      read <- read + 1L
+      over_instance(instance, eval(e, env))
+    }
+  }
+  expect_identical(read, 3L)
+  env$data
+}
+
+# The certificate selects no attribute of a patient, and the validation pass
+# then reads each one. The stand-in's metadata lack the options of the sex, so
+# its patients go without it here.
+certificate_instance <- function() instance_without(function(id) "E5OMg8BC8be")
+
+test_that("the certificate reads its own department's records alone", {
+  instance <- certificate_instance()
+  data <- certificate_data(list(departmentCode = "DEPT_01"), instance)
+  expect_identical(data$nPatients, 2L)
+  expect_equal(data[c("startYear", "endYear")], list(startYear = 2024, endYear = 2024))
+  expect_type(data$hospitalName, "character")
+  expect_length(data$hospitalName, 1L)
+  patients <- grep("/tracker/trackedEntities", instance$urls(), value = TRUE, fixed = TRUE)
+  expect_length(patients, 1L)
+  expect_match(patients, "OU_DEPT_1", fixed = TRUE)
+  expect_no_match(patients, "OU_DEPT_2|ACCESSIBLE")
+})
+
+test_that("the certificate names a department's code that the instance does not have", {
+  expect_error(
+    certificate_data(list(departmentCode = "DEPT_99"), certificate_instance()),
+    "Could not find a department with the code 'DEPT_99'.", fixed = TRUE)
+})

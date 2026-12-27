@@ -151,9 +151,12 @@
 
 .PARAMETER BackupDataset
     Additionally write a password-protected archive of the acquired dataset, for off-site keeping. It holds
-    the records of every patient of the import, also in the build of a single class or range, so it is never
-    published, and it goes into the folder of -BackupDir or, without one, of -UnwithheldTwinDir; a build with
-    neither is refused. The build report names it in its backup field, not among its outputs. The build asks
+    the records of every patient of the import, also in the build of a single class or range. They carry no
+    id of a patient and no name or code of a department, but they are still one patient's records each, with
+    the country beside them, so the archive is never published. It goes into the folder of -BackupDir or,
+    without one, of -UnwithheldTwinDir; a build with neither is refused. The figures can be calculated from
+    it again, but neoipcr's validate() cannot run on it, since it reads what the import leaves out. The build
+    report names the archive in its backup field, not among its outputs. The build asks
     for the backup password at a hidden prompt, clears any value the environment already carried before
     asking, and hands what it read to the data child in the NEOIPC_BACKUP_PASSWORD environment variable; an
     ambient value of that variable is not used. An empty password, or one of blanks alone, ends the build

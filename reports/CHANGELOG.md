@@ -762,9 +762,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
   and not only in that of the Partner Report. `-Verbose:$false` and `-Debug:$false` no longer count as asking for
   them.
+- The Partner Report, the Reference Report, and the Partner Certificate import patients, stays, and events at
+  neoipcr's pseudonymized tier, without the id of a patient. Their figures are those of a full import, which
+  adds identifiers alone and stays with the Validation Report and the Patient Data Report. The Partner Report
+  imports no name of its department or hospital either, and the certificate the records of its own department
+  alone. All three need neoipcr 0.0.0.9009 or later, and name it where an older one refuses such an import.
+- The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes names no patient and no department. Where
+  the build had a list of validation exceptions, it held the id of every patient and the departments of that
+  list. The figures can be calculated from it again, but neoipcr's `validate()` cannot run on it.
 
 ### Removed
 
+- `reports/common/getDataset.R`, a script that wrote a full import, with the patients' ids, to a JSON file. No
+  report used it, and it failed before its import unless it was told to skip the validation.
 - The `sparseDataThreshold` parameter of both reports, their language wrappers, and both build
   scripts: a threshold is set where the figures are calculated (neoipcr's
   `calculate_reference_data()`, `calculate_department_data()`, and `get_benchmark_data()`), not
