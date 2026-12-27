@@ -1702,8 +1702,8 @@ methods:
   # and none of the workings the interval engine writes beside its figures.
   ci_rates_stored: >-
     Confidence intervals are 95% intervals that treat every event as
-    independent (exact Poisson intervals for rates, Wilson score intervals for
-    shares).
+    independent (exact Poisson or Wilson score intervals, depending on the
+    figure).
   ci_quartiles: >-
     The confidence interval of a quartile runs between the rates of two
     departments, chosen by their rank (order-statistic interval).

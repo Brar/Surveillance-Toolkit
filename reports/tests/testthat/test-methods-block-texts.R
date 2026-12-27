@@ -83,8 +83,8 @@ expected_texts <- list(
     "about this clustering, and its interval may be too narrow."),
   ci_rates_stored = paste(
     "Confidence intervals are 95% intervals that treat every event as",
-    "independent (exact Poisson intervals for rates, Wilson score intervals",
-    "for shares)."),
+    "independent (exact Poisson or Wilson score intervals, depending on the",
+    "figure)."),
   ci_quartiles_stored = paste(
     "The confidence intervals of the quartiles come from a parametric",
     "bootstrap of the departments' rates."),
