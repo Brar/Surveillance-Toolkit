@@ -124,11 +124,12 @@ if (abx_prints) {
   # 0, and an open upper limit as open. A limit a row lacks without an open
   # flag — the older shape — leaves no text, and that cell stands with the
   # bare figure.
-  # The marks come from gt's own formatter: `fmt_number()` puts the locale's
-  # marks on the figures these texts stand beside and follows the locale
-  # behind any explicit sep_mark, so the resource's group mark would not be
-  # the mark the reader sees between the limits.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  # The marks between the limits are those of the figures these texts stand
+  # beside: `fmt_number()` follows the locale behind any explicit sep_mark
+  # wherever a locale stands, and an English report gives gt no locale at
+  # all, so there the resource's group mark the tables print holds between
+  # the limits too.
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)

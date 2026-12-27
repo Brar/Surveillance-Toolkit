@@ -255,8 +255,10 @@ beside_upper_limits <- function(names, metrics, state_map, sR, locale,
       share = sR$outlier$surgery_share_above_pooled_group,
       operations = sR$outlier$surgery_operations_above_pooled_group),
     .open = "{", .close = "}", name = names,
-    figure = format_ci_number(figures$own[at], locale = locale),
-    limit = format_ci_number(figures$upper[at], locale = locale)))
+    figure = format_ci_number(figures$own[at], locale = locale,
+                              sep_mark = sR$digit_group_separator),
+    limit = format_ci_number(figures$upper[at], locale = locale,
+                             sep_mark = sR$digit_group_separator)))
 }
 
 # The display label of a resistance category key, as the resistance tables

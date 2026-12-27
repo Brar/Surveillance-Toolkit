@@ -11,9 +11,19 @@
 # department's data and for the reference data alike, instead of failing the
 # render.
 validation_strings <- sR$`tbl-validation-summary`
+# Each side's metadata travels on its summary: the stamp the stored dataset
+# carries is the only witness to whether a rule its summary does not list
+# ran on it and found nothing, and `format_validation_summary_table()`
+# reads the attribute to decide the cell.
+own_summary <- benchmark_data$validationSummary$own
+if (!is.null(own_summary))
+  attr(own_summary, "neoipcr_metadata") <- benchmark_data$metadata$own
+ref_summary <- benchmark_data$validationSummary$ref
+if (!is.null(ref_summary))
+  attr(ref_summary, "neoipcr_metadata") <- benchmark_data$metadata$ref
 validation_shown <- compared_summaries(
-  own = benchmark_data$validationSummary$own,
-  ref = benchmark_data$validationSummary$ref,
+  own = own_summary,
+  ref = ref_summary,
   has_reference = "ref" %in% benchmark_data$dataset_names,
   own_notes = c(
     absent = validation_strings$own_not_available,
@@ -35,7 +45,10 @@ if (length(validation_shown$summaries) == 0L) {
 } else {
   tbl <- format_validation_summary_table(
     validation_shown$summaries, sR, font_size = summary_table_font_size)
-  if (is.null(tbl)) no_data_table(validation_shown$zero_note) else tbl
+  if (is.null(tbl))
+    no_data_table(validation_shown$zero_note)
+  else
+    gt_explain_abbreviations(tbl, sR)
 }
 ```
 

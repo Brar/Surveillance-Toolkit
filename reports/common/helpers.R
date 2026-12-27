@@ -180,9 +180,17 @@ get_string_resources <- function(x) {
 #' locale. Where gt is not installed or does not know the locale, the read
 #' stops with an error: no list of languages stands in for the formatter
 #' whose output this must equal.
-#' @param gt_locale The locale string the setups hand to options(gt.locale).
+#' @param gt_locale The locale string the setups hand to options(gt.locale),
+#'   or NULL where the report's language gives gt no locale and its tables
+#'   print the string layer's own marks.
 #' @return The decimal mark gt's formatter prints.
 table_decimal_mark <- function(gt_locale) {
+  if (is.null(gt_locale)) {
+    # Such a report's tables print the string layer's marks; the dot is what
+    # gt prints for 0.5 with no locale at all, so the prose needs no
+    # formatter to know it.
+    return(".")
+  }
   if (!requireNamespace("gt", quietly = TRUE)) {
     rlang::abort(paste0("gt is not installed, and the report's decimal mark ",
                         "is the one gt prints for the report locale."))
@@ -746,6 +754,91 @@ record_kind_labels <- function(sR) {
 term_label <- function(term, sR)
   as.character(interpolate_translation(sR$term_label, term = escape_markdown_translation(term)))
 
+# The abbreviations a report's tables explain, each paired with the glossary
+# term holding its expansion. HAP is not among them because these two reports
+# print it nowhere, and the resistance descriptors the interpretation texts
+# use (3GCR, CARBR, COLR, MRSA, VRE, ESBL and the like) name categories no
+# table footnote of these reports expands.
+abbreviation_expansion <- list(
+  bsi = "bloodstream_infection",
+  cvc = "central_venous_catheter",
+  inv = "invasive_ventilation",
+  niv = "non_invasive_ventilation",
+  nec = "necrotizing_enterocolitis",
+  pvc = "peripheral_venous_catheter",
+  ssi = "surgical_site_infection"
+)
+
+# The abbreviations the render has explained so far. helpers.R is sourced
+# once at the start of every render, so this environment is empty when a
+# render begins and fills as the tables print.
+abbreviations_explained <- new.env(parent = emptyenv())
+
+#' Explains the abbreviations a table prints in the table's own footnotes
+#'
+#' The first table a render prints explains the abbreviations it shows, in
+#' the order of the alphabet; every later table that meets one of them stays
+#' quiet, as the reader has the explanation above. A table switched off
+#' before it prints marks nothing, so a later table takes its explanation
+#' over. The search reads the translated abbreviation as one word: letters and
+#' digits from any script bind it to the word (the Ukrainian "показник BSI"
+#' counts, Greek "λόγοςBSI" does not), while a hyphen or a slash opens an edge
+#' ("CVC-associated", "sepsis/BSI"); a letter glued in front makes another
+#' abbreviation ("LCBSI" is no "BSI"). Only the plural's "s" glued behind is
+#' the abbreviation itself ("SSIs" explains SSI, "SSIx" is another word), in
+#' every language: no catalogue carries plural forms of the abbreviations.
+#' CI prints as it stands and is explained nowhere.
+#' @param tbl A built gt table, drawn as it stands, or the empty result of a
+#'   withheld table, which is returned unchanged
+#' @param sR String resources
+#' @param extra Strings the table carries that gt does not record: a caption
+#'   Quarto attaches as the chunk's `tbl-cap` option
+#' @return tbl, with the abbreviations footnote added if it explains a new
+#'   abbreviation
+gt_explain_abbreviations <- function(tbl, sR, extra = character(0)) {
+  # A withheld table prints nothing, its caption with it, so it explains
+  # nothing and consumes no explanation: a later table that shows the
+  # abbreviation still owes the reader the note.
+  if (is.null(tbl)) return(tbl)
+  boxhead <- tbl$`_boxhead`
+  stub <- tbl$`_stub_df`
+  printed <- c(
+    unlist(boxhead$column_label[boxhead$type != "hidden"]),
+    unlist(lapply(tbl$`_spanners`$spanner_label, as.character)),
+    as.character(stub$row_id),
+    as.character(stub$group_label),
+    as.character(tbl$`_stubhead`$label),
+    unlist(tbl$`_footnotes`$footnotes),
+    unlist(tbl$`_source_notes`),
+    as.character(extra))
+  printed <- printed[!is.na(printed)]
+  fresh <- character(0)
+  for (key in names(abbreviation_expansion)) {
+    if (isTRUE(abbreviations_explained[[key]])) next
+    forms <- unique(as.character(c(sR[[key]], sR[[paste0(key, "_sc")]])))
+    forms <- forms[nzchar(forms)]
+    if (length(forms) == 0) next
+    forms <- stringr::str_escape(forms)
+    pattern <- paste0("(?<![\\p{L}\\p{N}])(", paste(forms, collapse = "|"),
+                      ")(?:s)?(?![\\p{L}\\p{N}])")
+    if (any(grepl(pattern, printed, perl = TRUE))) fresh <- c(fresh, key)
+  }
+  if (length(fresh) == 0) return(tbl)
+  fresh <- fresh[order(as.character(vapply(fresh, function(key) sR[[key]],
+                                          character(1))), method = "radix")]
+  entries <- vapply(fresh, function(key) as.character(interpolate_translation(
+    sR$abbreviation_entry, abbr = as.character(sR[[key]]),
+    term = as.character(sR[[abbreviation_expansion[[key]]]]))), character(1))
+  for (key in fresh) abbreviations_explained[[key]] <- TRUE
+  # The note carries no location, which is what places it before the marked
+  # footnotes of the table: the AMA order of a table's notes is abbreviation
+  # note, footnotes, source notes. The "; " between entries stands in code
+  # because an entry is itself "abbreviation, expansion" and the catalogue's
+  # list separator is a bare comma.
+  gt::tab_footnote(tbl, footnote = as.character(interpolate_translation(
+    sR$abbreviation_footnote, entries = paste(entries, collapse = "; "))))
+}
+
 #' Escapes a list marker at the start of a line of the report's Markdown
 #'
 #' A translated template is the report's Markdown and is not escaped, so a
@@ -1269,6 +1362,67 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
   list(summaries = summaries, notes = notes, zero_note = zero_note)
 }
 
+# NEOIPC-PERMANENT(dataset-format): the rules by the first release of
+# neoipcr that holds them, counted from 0.0.0.9009, the first release whose
+# stored datasets carry the stamp. A later release that registers rules
+# gains its own entry, and the id test in test-validation-summary-blanks.R
+# checks this map against the pinned package's `validation_rule_ids()`, so
+# a pin that moves to new rules catches the missing entry. Rule 16 stood in
+# no releasing registry.
+validation_rule_releases <- list("0.0.0.9009" = c(1:15, 17:75))
+
+#' Fill the rules a stored dataset must have run but does not list with zero
+#'
+#' The joined table leaves a rule one dataset's summary does not list empty
+#' on that side. Only that dataset's own stamp tells whether the rule
+#' existed when it was calculated: the cell prints 0 where the stamp stands
+#' at or after the release `validation_rule_releases` first holds the rule —
+#' the rule ran and found nothing — and stays blank where the stamp is
+#' older, missing, or unparseable and where the map does not name the rule,
+#' since the rule may not have existed in that build. Rule 45 is the
+#' exception neoipcr's own import makes: the pass leaves it out where the
+#' dataset's options set `include_ineligible_patients` (neoipcr
+#' `R/import-dhis2.R`, `.eligibility_rules`), so such a side keeps its blank
+#' whatever its stamp. Each side's metadata travels on its summary as the
+#' `neoipcr_metadata` attribute; a summary without it reads as a dataset of
+#' no known stamp. The totals rows are complete on both sides and stay
+#' untouched.
+#' @param joined The per-rule counts joined across the summaries, the
+#'   per-side count columns named by their index in `summaries`.
+#' @param summaries The summaries behind `joined`, in the same order.
+#' @param count_cols The joined's per-side count columns.
+#' @return `joined`, with the proven rules' empty cells filled with 0.
+fill_known_rule_zero_counts <- function(joined, summaries, count_cols) {
+  rule_ids <- unique(joined$rule_id)
+  rule_ids <- rule_ids[!is.na(rule_ids)]
+  first_release <- function(rule_id) {
+    hits <- vapply(validation_rule_releases, function(rules) rule_id %in% rules,
+                   logical(1))
+    if (!any(hits)) return(NULL)
+    package_version(names(validation_rule_releases)[which(hits)[1]])
+  }
+  for (i in seq_along(summaries)) {
+    metadata <- attr(summaries[[i]], "neoipcr_metadata")
+    stamp <- dataset_neoipcr_version(metadata)
+    if (is.null(stamp))
+      next
+    skip_rule_45 <- isTRUE(
+      metadata$dataset_options$include_ineligible_patients)
+    proven <- rule_ids[vapply(rule_ids, function(rule_id) {
+      release <- first_release(rule_id)
+      !is.null(release) && stamp >= release && !(skip_rule_45 && rule_id == 45L)
+    }, logical(1))]
+    side_cols <- intersect(paste0(c("removed_", "exempted_", "warned_"), i),
+                           count_cols)
+    for (col in side_cols) {
+      fill_rows <- !is.na(joined$rule_id) & joined$rule_id %in% proven &
+        is.na(joined[[col]])
+      joined[[col]][fill_rows] <- 0L
+    }
+  }
+  joined
+}
+
 #' Format the validation summaries of one or more datasets as a table
 #'
 #' One row per rule that flagged a record, in rule order, with the kind of
@@ -1277,14 +1431,18 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
 #' tibbles as neoipcr's `import_dhis2()` documents them (`rule_id`,
 #' `record_kind`, `n_removed`, `n_exempted`, `n_warned`, the totals rows
 #' carrying `NA` for the rule); when the list is named, each name labels a
-#' column group over its dataset's counts, and a rule one dataset never met
-#' shows no count for it. A summary without `n_warned` gets no column of
-#' warnings, and a footnote of its own on its removed records, which include
-#' the warnings' records.
+#' column group over its dataset's counts. Where a stored summary does not
+#' list a rule another's rows show, the cell prints 0 or stays blank by the
+#' rule's own provenance — see [fill_known_rule_zero_counts()], which the
+#' table applies and which reads each summary's `neoipcr_metadata` attribute,
+#' the dataset metadata the caller carries on it. A summary without `n_warned`
+#' gets no column of warnings, and a footnote of its own on its removed
+#' records, which include the warnings' records.
 #' `NULL` when no summary removed, exempted, or warned of anything, so the
 #' caller can say so instead of printing a table of zeros.
 #' @param summaries List of validation-summary tibbles, named to label each
-#'   dataset's column group
+#'   dataset's column group; each may carry the `neoipcr_metadata` attribute,
+#'   the dataset metadata as the dataset stored it.
 #' @param sR String resources
 #' @param font_size The table's font size, as `compute_col_widths()` gives the
 #'   report's other tables; NULL keeps gt's default
@@ -1316,6 +1474,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
   })
   joined <- purrr::reduce(counts, dplyr::full_join, by = c("rule_id", "record_kind"))
   count_cols <- setdiff(names(joined), c("rule_id", "record_kind"))
+  if (length(summaries) > 1L)
+    joined <- fill_known_rule_zero_counts(joined, summaries, count_cols)
   if (!any(unlist(joined[count_cols]) > 0, na.rm = TRUE))
     return(NULL)
 
@@ -2794,6 +2954,21 @@ severe_infections_clause <- function(count, count_text, sR) {
   }
 }
 
+#' Read the neoipcr version a stored dataset carries
+#'
+#' The stamp a dataset's metadata stores names the release that calculated
+#' it, and it came in with 0.0.0.9009: a missing, `NA`, or unparseable stamp
+#' proves nothing newer and reads as NULL. Both readers of a stored stamp,
+#' [dataset_agents_invariant_holds()] and [fill_known_rule_zero_counts()],
+#' share this one.
+#' @param metadata The dataset's metadata, as the dataset stored it.
+#' @return The stamp's `package_version`, or NULL where none can be read.
+dataset_neoipcr_version <- function(metadata) {
+  stamp <- if (is.list(metadata)) metadata$neoipcr_version else NULL
+  if (length(stamp) != 1L || is.na(stamp)) return(NULL)
+  tryCatch(package_version(as.character(stamp)), error = function(e) NULL)
+}
+
 #' Read whether the dataset's counts carry the agents invariant
 #'
 #' neoipcr 0.0.0.9009 and later count an infection as one with an infectious
@@ -2819,10 +2994,7 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' @return TRUE where `neoipcr_version` stands 0.0.0.9009 or later, FALSE
 #'   for an older, a missing, or an unparseable stamp.
 dataset_agents_invariant_holds <- function(metadata) {
-  stamp <- if (is.list(metadata)) metadata$neoipcr_version else NULL
-  if (length(stamp) != 1L || is.na(stamp)) return(FALSE)
-  version <- tryCatch(package_version(as.character(stamp)),
-                      error = function(e) NULL)
+  version <- dataset_neoipcr_version(metadata)
   !is.null(version) && version >= package_version("0.0.0.9009")
 }
 

@@ -66,10 +66,10 @@ test_that("the birth-weight figure draws the reference's bars beneath its curve"
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`reference-bars`,
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2450),
-               q2 = alt_birth_weight_words(2650),
-               q3 = alt_birth_weight_words(2850),
-               mean = alt_birth_weight_words(2650))))
+               q1 = alt_birth_weight_words(2450, reference = TRUE),
+               q2 = alt_birth_weight_words(2650, reference = TRUE),
+               q3 = alt_birth_weight_words(2850, reference = TRUE),
+               mean = alt_birth_weight_words(2650, reference = TRUE))))
   expect_equal(res$cap, reference_caption("bw", 31L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
     step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation))))
@@ -203,10 +203,10 @@ test_that("a birth-weight figure with neither bars nor a curve draws its marks",
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`reference-no-curve`,
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2550),
-               q2 = alt_birth_weight_words(2800),
-               q3 = alt_birth_weight_words(3000),
-               mean = alt_birth_weight_words(2800))))
+               q1 = alt_birth_weight_words(2550, reference = TRUE),
+               q2 = alt_birth_weight_words(2800, reference = TRUE),
+               q3 = alt_birth_weight_words(3000, reference = TRUE),
+               mean = alt_birth_weight_words(2800, reference = TRUE))))
   expect_equal(res$cap, reference_caption(
     "bw", 20L, sR$`fig-cap`$panels$`reference-no-curve`))
   # The marks stand where neoipcr stored them, at their bins' centres.

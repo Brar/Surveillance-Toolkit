@@ -22,7 +22,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description names the quartiles and mean of each dataset it draws: a
   gestational age as whole weeks and days, or as completed weeks alone where
   the data hold that mark only to its week, and a birth weight as whole
-  grams. Where a reference is joined, the
+  grams. A birth weight of the reference at a multiple of 50 grams reads
+  "about", as it may stand for the centre of a stored bin and nothing in the
+  number tells that centre from an exact weight; a department's weights, and
+  every weight beside such a multiple, stay exact. Where a reference is joined, the
   description names its patient count besides, since no caption gives that
   one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
@@ -270,6 +273,37 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The reports' tables now explain their abbreviations where they first print
+  them, in place of the one static note at the exposed-patients table. The
+  first table a render prints that shows BSI, CVC, INV, NEC, NIV, PVC, or SSI
+  adds an abbreviations footnote to itself, in the order of the alphabet, and
+  every later table stays quiet about an abbreviation already explained; a
+  table switched off marks nothing, so a later table takes its explanation
+  over. An s directly behind the abbreviation is the abbreviation's own
+  plural: a table that prints only "SSIs", as the SSI rate table's own
+  strings do, explains SSI itself when it is the first table to print it.
+  The expansions join the glossary. CI, printed as it stands, is explained
+  nowhere; the static note had expanded it whatever the table printed.
+- In the Partner Report's validation summary table, a rule one stored
+  dataset's summary does not list now prints 0 for that dataset where the
+  version stored in its metadata stands at or after the release of neoipcr
+  that first held the rule — the rule ran on it and found nothing — and
+  stays blank where the stored version is older, missing, or unreadable,
+  where the rule stands in no released registry, and for rule 45 on a
+  dataset that kept its ineligible patients. Every dataset calculated so
+  far carries a version from before the first released one that can prove
+  a rule, so current renders keep their blanks until neoipcr 0.0.0.9009 is
+  out.
+- The Partner Report's opening list prints the standing not-available
+  wording as the mean surveillance time per admission where the admissions
+  count prints exactly zero, where it printed NA: a mean over no admissions
+  is neither zero nor a dash. The entry stands where a count behind the mean
+  cannot be read and prints it as it stands, like every other count in the
+  list.
+- The department's own column of the Partner Report's surgical-procedure
+  table is headed "Rate", and the operations share likewise: it holds that
+  department's own figures, not a pooling of several. The column beside it,
+  which holds the pooled comparison, keeps "Pooled".
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the
   whole dataset, of which the report presents one class or range. It gave the
@@ -283,6 +317,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
+- The English reports print their figures and interval limits with the thin
+  group mark from five digits and no mark at four, the way their text already
+  formats the same numbers; the tables followed gt's English locale, which
+  grouped from 1,000 with a comma. An English report now gives gt no locale
+  at all, so the tables' own mark and grouping rule hold, and the limits of a
+  merged interval take the same mark the table gives the figure beside them.
+  Every other language keeps the marks and grouping gt knows for its locale.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained

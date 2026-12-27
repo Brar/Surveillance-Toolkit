@@ -40,7 +40,7 @@ if (length(reconciliation_shown$summaries) == 0L) {
   if (is.null(tbl))
     no_data_table(reconciliation_shown$zero_note)
   else
-    tbl
+    gt_explain_abbreviations(tbl, sR)
 }
 ```
 

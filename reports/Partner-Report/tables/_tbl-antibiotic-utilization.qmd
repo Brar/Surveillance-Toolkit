@@ -163,11 +163,12 @@ if (abx_prints) {
   # single set keeps its full widths.
   half <- if (new_shape) 0.5 else 1
 
-  # The interval texts take both marks from gt's own formatter: `fmt_number()`
-  # puts the locale's marks on the figure beside a merged text and follows the
-  # locale behind the explicit sep_mark the chunk hands it, so the resource's
-  # group mark would not be the mark the reader sees between the limits.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  # The interval texts take both marks of the figure beside a merged text:
+  # `fmt_number()` follows the locale behind the explicit sep_mark the chunk
+  # hands it wherever a locale stands, and an English report gives gt no
+  # locale at all, so there the resource's group mark the tables print is
+  # what the reader sees between the limits too.
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
   own_fig <- if ("pooled_own" %in% names(tbl_data))
     tbl_data$pooled_own else tbl_data$rate
 

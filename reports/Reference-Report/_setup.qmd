@@ -52,8 +52,10 @@ labels_wk <- function(x) {
 # in this report's own copy of the Partner Report's pair: a gestational age
 # stored at its week's middle read as completed weeks and no day, every
 # other one to whole days first and then into whole weeks and the days left;
-# a birth weight spelled out where the axis abbreviates. The Partner
-# Report's comment gives the reasoning.
+# a birth weight spelled out where the axis abbreviates, and — as every
+# value this report states is the reference's — read "about" at a multiple
+# of 50 grams, where it may stand on a stored bin's centre. The Partner
+# Report's comment gives the reasoning, the reference side among it.
 gestational_age_words <- function(x) {
   # The week-middle test reads the stored value before rounding, as the
   # Partner Report's copy explains.
@@ -79,8 +81,13 @@ gestational_age_words <- function(x) {
 }
 
 birth_weight_words <- function(x) {
-  interpolate_translation(sR$`fig-alt`$data$grams,
-                          grams = format_integer(x))
+  if (!is.na(x) && x %% 50 == 0) {
+    interpolate_translation(sR$`fig-alt`$data$about_grams,
+                            grams = format_integer(x))
+  } else {
+    interpolate_translation(sR$`fig-alt`$data$grams,
+                            grams = format_integer(x))
+  }
 }
 breaks_wk <- function(x) {
   # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5 days),
@@ -153,6 +160,13 @@ if(is.null(localeObj$territory)){
 } else {
   locale_gt <- paste0(localeObj$language, "-", localeObj$territory)
   locale_stringi <- paste0(localeObj$language, "_", localeObj$territory)
+}
+# English prints the string layer's own marks and the tables' grouping rule.
+# gt follows its locale behind any explicit sep_mark and min_sep_threshold,
+# whether the locale comes from the call or from its option, so an English
+# report gives gt neither and the calls' own marks hold.
+if (identical(localeObj$language, "en")) {
+  locale_gt <- NULL
 }
 options(`gt.locale` = locale_gt)
 

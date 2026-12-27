@@ -171,7 +171,7 @@ if (detection_table_printed) {
   # The interval texts the merged cells print: the department's own intervals
   # never open a side, the reference's quartiles print an open lower limit as
   # the minimum of this measure, 0, and an open upper as open.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
   tbl_data <- tbl_data |>
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_own_ci_text(sR, fmt_ci, "tested_own_ci_text",
@@ -629,7 +629,9 @@ if (detection_table_printed) {
     leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
-  tbl
+  gt_explain_abbreviations(
+    tbl, sR,
+    extra = as.character(sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`))
 } else {
   no_data_table()
 }

@@ -150,8 +150,8 @@ test_that("a joined reference mark stored at a week's middle reads as completed 
   dataset <- fixtures$benchmark$ref_empty_curve
   fig <- dataset$gestational_age_figure
   marks <- fig$location_parameters
-  # Where a reference week holds records of fewer than three departments,
-  # the engine stores the middle of the completed week instead of the
+  # Where a reference week's records do not span three departments, the
+  # engine stores the middle of the completed week instead of the
   # quartile: 7 × week + 3.5. A week's middle stands for every day of its
   # week alike: 199.5 is where the engine puts a record at 28 weeks 0 days
   # and one at 28 weeks 6 days. It names no day; read through the days, the
@@ -217,10 +217,11 @@ test_that("a one-record department captions its figure as one patient and
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`bars-and-bnch`,
     interp_alt("count-reference", count = format_integer(31L)),
-    interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2450), q2 = alt_birth_weight_words(2650),
-               q3 = alt_birth_weight_words(2850),
-               mean = alt_birth_weight_words(2650))))
+     interp_alt("values-reference",
+                q1 = alt_birth_weight_words(2450, reference = TRUE),
+                q2 = alt_birth_weight_words(2650, reference = TRUE),
+                q3 = alt_birth_weight_words(2850, reference = TRUE),
+                mean = alt_birth_weight_words(2650, reference = TRUE))))
   expect_match(res$cap, "(N = 1 patient)", fixed = TRUE)
 })
 
@@ -266,7 +267,7 @@ test_that("a gestational-age mark at a week's middle reads as completed weeks", 
   fig <- dataset$gestational_age_figure
   marks <- fig$location_parameters
   # 7 × week + 3.5: what the engine stores for a quartile or mean whose
-  # week joins fewer than three departments. Read through the days, the
+  # records do not span three departments. Read through the days, the
   # middle claims a day nobody recorded. The whole-day mean beside them
   # keeps its days.
   marks$q1 <- 199.5

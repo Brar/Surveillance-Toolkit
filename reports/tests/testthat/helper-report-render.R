@@ -61,7 +61,10 @@ install_render_setup <- function(report, ci) {
   if (identical(report, "Reference-Report"))
     source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
-  locale_gt <<- "en"
+  # What the English setups do: gt gets no locale, neither in a call nor in
+  # its option, so the tables' own marks hold here as they hold in a report.
+  locale_gt <<- NULL
+  options(`gt.locale` = NULL)
   ci_config <<- ci
   include_rate_ci <<- ci %in% c("all", "rate")
   include_pooled_ci <<- ci %in% c("all", "pooled")

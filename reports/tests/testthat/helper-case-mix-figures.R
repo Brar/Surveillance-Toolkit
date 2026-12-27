@@ -154,8 +154,9 @@ install_case_mix_figure_definitions <- function() {
 # a gestational age stored at its week's middle as completed weeks alone,
 # every other one rounded to whole days first and then divided into whole
 # weeks and the days left, as its formatter does; a birth weight as
-# spelled-out grams. These build the description's value strings from the
-# catalogue's value keys.
+# spelled-out grams, a reference's at a multiple of 50 of them about. These
+# build the description's value strings from the catalogue's value keys.
+# Where a test states a reference side's values, it passes `reference`.
 alt_gestational_age_words <- function(days) {
   if (days %% 7 == 3.5) {
     return(interp_alt("weeks_completed",
@@ -169,8 +170,10 @@ alt_gestational_age_words <- function(days) {
     weeks = format_integer(days %/% 7L), days = format_integer(rest))
 }
 
-alt_birth_weight_words <- function(grams) {
-  interp_alt("grams", grams = format_integer(round(grams)))
+alt_birth_weight_words <- function(grams, reference = FALSE) {
+  grams <- round(grams)
+  interp_alt(if (reference && !is.na(grams) && grams %% 50 == 0) "about_grams" else "grams",
+             grams = format_integer(grams))
 }
 
 # One value sentence of a case-mix description, by its catalogue key.
