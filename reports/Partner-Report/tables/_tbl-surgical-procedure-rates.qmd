@@ -470,9 +470,16 @@ if (surgery_table_state$printed) {
   # put together from the loop's variables is one it cannot read.
   surgery_outlier_texts <- character(0)
   for (measure in c("share", "operations")) {
-    outliers <- get_outliers(classify_measure(measure))
+    states <- classify_measure(measure)
+    outliers <- get_outliers(states)
     for (direction in names(outliers)) {
       if (length(outliers[[direction]]) == 0L) next
+      groups <- localize_procedure_groups(outliers[[direction]], sR)
+      # The sentence names the pooled interval, which the table prints only
+      # where a setting asks for it.
+      if (direction == "above_pooled")
+        groups <- beside_upper_limits(groups, outliers[[direction]], states,
+                                      sR, locale_gt, form = measure)
       surgery_outlier_texts <- c(surgery_outlier_texts, as.character(
         interpolate_translation(
           switch(paste0(measure, "_", direction),
@@ -487,8 +494,7 @@ if (surgery_table_state$printed) {
             operations_below_pooled =
               sR$outlier$surgery_operations_below_pooled),
           .open = "{", .close = "}",
-          groups = join_group_names(
-            localize_procedure_groups(outliers[[direction]], sR), sR))))
+          groups = join_group_names(groups, sR))))
     }
   }
 
@@ -593,22 +599,21 @@ if (surgery_table_state$printed) {
   # table prints no pooled reference figure to speak of, and a benchmark
   # stored without the entry prints no note.
   if (has_reference) {
-    share_shown <- any(!is.na(tbl_data$q1))
-    operations_shown <- any(!is.na(surgery_data$q1_operations_ref))
     contrib <- contributors_note(
       benchmark_data, "surgery_rate_table", sR,
       measures = list(
         list(rule = "inclusionSurgeryShare",
-             counts = if (share_shown)
+             counts = if (shows_quartile(tbl_data))
                ref_quartile_departments_share else NA_real_),
         list(measure = sR$contributors$measureSurgeryOperations,
              rule = "count",
              units = sR$contributors$unitsPatientsOperatedInGroup,
              labels = tbl_data$pro_cat,
-             counts = if (operations_shown)
+             counts = if (operations_quartiles_shown)
                ref_quartile_departments_operations
              else rep(NA_real_, nrow(tbl_data)))))
-    tbl <- open_limit_note(tbl, sR)
+    tbl <- leave_out_empty_quartiles(tbl, sR, list(paste0("q", 1:3))) |>
+      open_limit_note(sR)
     if (length(contrib))
       tbl <- tbl |> gt::tab_source_note(source_note = contrib)
   }

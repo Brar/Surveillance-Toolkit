@@ -372,9 +372,9 @@ function Get-AllRCodeReferences {
 
         for ($i = 0; $i -lt $lines.Count; $i++) {
             $line = $lines[$i]
-            # A comment line stays in the reference map so it still counts as a liveness reference — that is how
-            # the dead-key check behaves today, and this change must not alter it — but it names no key the code
-            # reads, so it is flagged and the missing-key check ignores a flagged reference.
+            # A key that a comment names counts as alive for the dead-key check, so a comment line stays in the
+            # reference map. The code reads no key there, so the reference is flagged, and the missing-key check
+            # ignores a flagged one.
             $isCommentLine = $line.TrimStart().StartsWith('#')
             $chainMatches = [regex]::Matches($line, $chainPattern)
 

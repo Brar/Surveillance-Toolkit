@@ -17,6 +17,7 @@ execute:
 filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-gt-footnote-display-math.lua"
+  - "../filters/fix-gt-footnote-width.lua"
   - "../filters/date-meta-now.lua"
 format:
   html:
@@ -83,13 +84,13 @@ format:
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
         \ModifyLayer[addvoffset=-.6ex]{plain.scrheadings.foot.above.line}
-        \ihead{\includegraphics[width=4cm]{../logos/LOGO_NEOIPC_2.png}}
-        \ifoot*{\includegraphics[width=1.37cm]{../logos/eu-flag-hr.jpg}}
+        \ihead{\includegraphics[width=4cm]{../logos/NeoIPC-Logo-Horizontal.pdf}}
+        \ifoot*{\includegraphics[height=1.01cm]{../logos/EU-Emblem.pdf}}
         \ofoot*{\pagemark}
         \newcommand{\FooterText}{}
         \cfoot*{%
           \raggedright
-          \hspace{1.6cm}\parbox{0.8\textwidth}{\FooterText}
+          \hspace{1.73cm}\parbox[b][1.01cm][s]{0.8\textwidth}{\advance\baselineskip 0pt plus 20pt\relax\FooterText}
         }
     number-sections: true
   docx:

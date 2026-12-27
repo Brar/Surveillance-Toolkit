@@ -1,10 +1,11 @@
 ```{r}
 #| output: asis
 cat(sR$methods$pooled_rate, "\n")
-cat("\n", quartiles_text(reference_data, sR), "\n")
+if (quartiles_shown) cat("\n", quartiles_text(reference_data, sR), "\n")
 
 if (include_pooled_ci) cat("\n", sR$methods$ci_rates, "\n")
-if (include_quartile_ci) cat("\n", sR$methods$ci_quartile_bootstrap, "\n")
+if (quartiles_shown && include_quartile_ci)
+  cat("\n", sR$methods$ci_quartile_bootstrap, "\n")
 ```
 
 `r sR$methods$sparse_data`

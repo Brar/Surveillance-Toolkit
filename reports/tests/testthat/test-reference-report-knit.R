@@ -22,25 +22,7 @@ test_that("the Reference Report calculates no table that its parameters hide", {
     character(0))
 })
 
-# Each table under the parameter that shows it, and its caption, as the string
-# resources give both.
-report_tables <- c(
-  "tbl-incidence-density-rates" = "includeIncidenceDensityTable",
-  "tbl-device-associated-incidence-density-rates" =
-    "includeDeviceAssociatedIncidenceDensityTable",
-  "tbl-secondary-bsi-rates" = "includeSecondaryBsiRateTable",
-  "tbl-agent-per-infection-rate" = "includeAgentPerInfectionRateTable",
-  "tbl-abr-infection-rate" = "includeResistantPathogenInfectionRateTable",
-  "tbl-organism-resistance-rate" = "includeOrganismResistanceRateTable",
-  "tbl-infectious-agent-detection-rate" =
-    "includeInfectiousAgentDetectionRateTable",
-  "tbl-resistance-test-rate" = "includeAntibioticResistanceTestRateTable",
-  "tbl-risk-density-rates" = "includeRiskDensityRateTable",
-  "tbl-patients-exposed" = "includeRiskDensityRateTable",
-  "tbl-antibiotic-utilization" = "includeAntibioticUtilisationTable",
-  "tbl-surgical-procedure-rates" = "includeSurgicalProcedureRateTable",
-  "tbl-ssi-rate-per-100-procedures" = "includeSsiRateTable")
-
+# The caption of each table, as the string resources give it.
 report_captions <- local({
   strings <- yaml::read_yaml(report_path("common.yaml"))
   captions <- vapply(names(report_tables), function(label) {
@@ -179,7 +161,7 @@ test_that("a table without data prints its sentence, not the sentence's markup",
   expect_no_match(report$text, "\n## [^[:alnum:]]")
   expect_no_match(report$text, "\n## No ")
   for (sentence in c(
-    "No organism-specific resistance data available for these report settings.",
+    "No infectious-agent resistance data available for these report settings.",
     "No surgical procedure data available for this report.",
     "No surgical site infection data available for these report settings.")) {
     expect_match(report$text, paste0("\n", sentence, "\n"), fixed = TRUE)
