@@ -481,7 +481,7 @@ third_part_heading <- paste0("### ",
   sources_config$sourcesAttributions$otherClassificationSources)
 ichi_note <- "Cited for the footnote of the table of surgical procedures, which names one of its codes."
 world_bank_note <- paste(
-  "Where a report gives the names of the groups in another language than",
+  "Where a report gives the names of the groups in a language other than",
   "English, the translation is not the World Bank's.")
 
 test_that("the third part stands on the ICHI flag alone", {
