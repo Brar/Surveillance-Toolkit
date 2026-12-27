@@ -253,6 +253,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- Beside the effective analysis period in the report of a birth-weight class or
+  a gestational-age range, the footnote says that the period is the one of the
+  whole dataset, of which the report presents one class or range. It gave the
+  period as that of the patients in the report. A Partner Report against such a
+  reference gives each of its two columns the footnote that is true of it.
 - The EU emblem in the footer of the Reference Report, the Partner Report, and
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
