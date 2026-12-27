@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 13:29+0100\n"
+"POT-Creation-Date: 2026-12-27 18:27+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -5593,6 +5593,12 @@ msgstr ""
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The effective analysis period is the time span between the surveillance end date of the earliest included patient and the surveillance end date of the latest included patient in the dataset."
+msgstr ""
+
+#. type: Hash Value: headerList grantDisclaimer
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report reflects only the author’s view; the Commission is not responsible for any use that may be made of the information it contains."
 msgstr ""
 
 #. type: Hash Value: headerList mixedWbClassAddendum

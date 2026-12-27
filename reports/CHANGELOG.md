@@ -280,9 +280,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Reference Report's whole list of report details stands on the first
   page even in its longest report: the filter lines, the licence, the
   copyright holder, the citation and the disclaimer had stood on the second.
-  The empty space below the title-page logo is smaller, and a render over
-  eleven countries with a citation leaves the list about three lines of room
-  to spare above the page foot for a longer translation.
+  The empty space below the title-page logo is smaller, with some lines to
+  spare for a longer translation.
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the
   whole dataset, of which the report presents one class or range. It gave the
@@ -815,9 +814,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   figure a transparency group twice. LaTeX's graphics driver wrapped every
   PDF it includes in a group of its own, and the figures from Cairo bring one
   of their own, so the object of each case-mix figure carried the `/Group` key
-  twice, which a PDF dictionary may not have. The driver's group-on reading is
-  now redirected to its group-free default: the figures keep their own group,
-  and the logos, which never had one, lose the group the driver had added.
+  twice, which a PDF dictionary may not have. The reports turn the driver's
+  group off, so that each figure keeps its own.
 - The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
