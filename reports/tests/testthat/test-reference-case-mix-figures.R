@@ -7,8 +7,8 @@
 # drawing no bars in any stored format. A figure below the ten records that
 # marks and curve need prints a two-block note, whose caption carries the
 # condition and its reason. The screen-reader name says which parts stand
-# and, of the drawn dataset, its patient count, quartiles, mean, and — where
-# the curve draws — its span.
+# and the quartiles and mean of the dataset it draws; the patient count
+# stands in the caption alone.
 
 if (!requireNamespace("ggplot2", quietly = TRUE) ||
     !requireNamespace("patchwork", quietly = TRUE)) {
@@ -27,7 +27,7 @@ test_that("the birth-weight figure draws the trimmed curve at count per bin, wit
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                          "reference_data", fixtures$reference$trimmed,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw"))
+                                         "labels_bw", "birth_weight_words"))
   expect_false("GeomCol" %in% layer_geoms(res$A))
   expect_identical(layer_geoms(res$A), "GeomLine")
   built <- res$built$A
@@ -52,12 +52,10 @@ test_that("the birth-weight figure draws the trimmed curve at count per bin, wit
   expect_false(grepl("histogram", res$cap))
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$reference,
-    interp_alt("count-reference", count = format_integer(31L)),
     interp_alt("values-reference",
-               q1 = gram_label(2450), q2 = gram_label(2650),
-               q3 = gram_label(2850), mean = gram_label(2650)),
-    interp_alt("curve-reference",
-               from = gram_label(2475), to = gram_label(3025))))
+               q1 = alt_birth_weight_words(2450), q2 = alt_birth_weight_words(2650),
+               q3 = alt_birth_weight_words(2850),
+               mean = alt_birth_weight_words(2650))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-bw`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(31L)),
@@ -75,7 +73,7 @@ test_that("the gestational-age figure draws its trimmed curve at count per bin",
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
                           "reference_data", fixtures$reference$trimmed,
                           setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                          "labels_wk"))
+                                          "labels_wk", "gestational_age_words"))
   expect_false("GeomCol" %in% layer_geoms(res$A))
   built <- res$built$A
   curve <- built_curve(built)
@@ -89,12 +87,11 @@ test_that("the gestational-age figure draws its trimmed curve at count per bin",
   expect_false(grepl("histogram", res$cap))
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$reference,
-    interp_alt("count-reference", count = format_integer(27L)),
     interp_alt("values-reference",
-               q1 = week_label(34), q2 = week_label(35),
-               q3 = week_label(37), mean = week_label(35)),
-    interp_alt("curve-reference",
-               from = week_label(34), to = week_label(36))))
+               q1 = alt_gestational_age_words(239),
+               q2 = alt_gestational_age_words(249),
+               q3 = alt_gestational_age_words(259),
+               mean = alt_gestational_age_words(245))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-ga`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(27L)),
@@ -137,7 +134,7 @@ test_that("the current reference figure keeps its week labels at the weeks' midd
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
                          "reference_data", dataset,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                         "labels_wk"))
+                                         "labels_wk", "gestational_age_words"))
   ga_limits <- c(min(fig$scale$min), max(fig$scale$max))
   x_breaks <- res$A$scales$get_scales("x")$breaks(ga_limits)
   expect_gt(length(x_breaks), 0L)
@@ -157,17 +154,17 @@ test_that("a reference figure with an empty curve draws its marks and no curve",
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                           "reference_data", fixtures$reference$empty_curve,
                           setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                          "labels_bw"))
+                                          "labels_bw", "birth_weight_words"))
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
   expect_match(res$cap, "(N = 20", fixed = TRUE)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-bw`$`reference-no-curve`,
-    interp_alt("count-reference", count = format_integer(20L)),
     interp_alt("values-reference",
-               q1 = gram_label(2550), q2 = gram_label(2800),
-               q3 = gram_label(3000), mean = gram_label(2800))))
+               q1 = alt_birth_weight_words(2550), q2 = alt_birth_weight_words(2800),
+               q3 = alt_birth_weight_words(3000),
+               mean = alt_birth_weight_words(2800))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-bw`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(20L)),
@@ -188,17 +185,18 @@ test_that("a gestational-age figure with an empty curve draws its marks and no c
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
                           "reference_data", fixtures$reference$empty_curve,
                           setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                          "labels_wk"))
+                                          "labels_wk", "gestational_age_words"))
   expect_length(res$A$layers, 0L)
   built_b <- res$built$B
   expect_gte(nrow(built_b$data[[1]]), 1L)
   expect_match(res$cap, "(N = 18", fixed = TRUE)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$`reference-no-curve`,
-    interp_alt("count-reference", count = format_integer(18L)),
     interp_alt("values-reference",
-               q1 = week_label(33), q2 = week_label(37),
-               q3 = week_label(41), mean = week_label(37))))
+               q1 = alt_gestational_age_words(234.5),
+               q2 = alt_gestational_age_words(262.5),
+               q3 = alt_gestational_age_words(290.5),
+               mean = alt_gestational_age_words(262.5))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-ga`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(18L)),
@@ -231,7 +229,7 @@ test_that("a figure stored before the count moved into the marks counts from its
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                          "reference_data", dataset,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw"))
+                                         "labels_bw", "birth_weight_words"))
   expect_match(res$cap, "(N = 31", fixed = TRUE)
   curve <- built_curve(res$built$A)
   stored_x <- figure$density$birth_weight
@@ -250,7 +248,7 @@ test_that("a birth-weight figure of nine records prints the note, the tenth draw
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                          "reference_data", nine,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw"))
+                                         "labels_bw", "birth_weight_words"))
   expect_null(res$A)
   expect_null(res$B)
   expect_match(res$text, "{#fig-bw}", fixed = TRUE)
@@ -267,7 +265,7 @@ test_that("a birth-weight figure of nine records prints the note, the tenth draw
   res <- run_figure_case("Reference-Report", "_fig-bw.qmd", "fig-bw",
                          "reference_data", ten,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_bw",
-                                         "labels_bw"))
+                                         "labels_bw", "birth_weight_words"))
   expect_length(res$A$layers, 0L)
   expect_gte(nrow(res$built$B$data[[1]]), 1L)
   expect_match(res$cap, "(N = 10", fixed = TRUE)
@@ -283,7 +281,7 @@ test_that("a gestational-age figure of nine records prints the note", {
   res <- run_figure_case("Reference-Report", "_fig-ga.qmd", "fig-ga",
                          "reference_data", dataset,
                          setup_names = c("figure_record_count", "case_mix_figure_description", "breaks_wk",
-                                         "labels_wk"))
+                                         "labels_wk", "gestational_age_words"))
   expect_null(res$A)
   expect_null(res$B)
   expect_match(res$text, "{#fig-ga}", fixed = TRUE)

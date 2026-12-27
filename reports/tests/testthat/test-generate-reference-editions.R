@@ -363,6 +363,12 @@ test_that("an unwithheld twin is written beside its edition, on the same
   expect_length(readLines(marker, warn = FALSE), 1L)
   expect_match(paste(run$output, collapse = "\n"),
                "Never publish or upload it", fixed = TRUE)
+  # The build shows these lines, and knows them by how they begin.
+  expect_identical(
+    grep("Calculating", run$output, value = TRUE),
+    paste("INFO [reference-report] Calculating dataset",
+          c("1 of 4: overall", "2 of 4: 500-999-g",
+            "3 of 4: overall, unwithheld", "4 of 4: 500-999-g, unwithheld")))
   for (slug in slugs) {
     twin <- read_serialized_dataset(
       file.path(audit, paste0(slug, ".UNWITHHELD.json")))
@@ -540,6 +546,16 @@ test_that("an archive in the home folder stands where its path was checked", {
                          "--backup-dataset=~/a.7z"))
   expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
   expect_setequal(list.files(run_dir), c("a.7z", "a.json"))
+})
+
+test_that("an archive whose name begins with a dash is no option of 7-Zip", {
+  local_seven_zip()
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password")
+  withr::defer(unlink("./-a.7z"))
+  run <- run_generator(c("--file", withr::local_tempfile(fileext = ".json"),
+                         "--backup-dataset=-a.7z"))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_true("./-a.7z" %in% readLines("./-a.7z"))
 })
 
 test_that("a path that 7-Zip would not take for a new archive ends the run

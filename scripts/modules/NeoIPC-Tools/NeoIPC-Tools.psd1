@@ -62,8 +62,11 @@
         'Test-QuartoInstallation'
         'Split-NeoIPCLocale'
         'Resolve-NeoIPCLocaleQmd'
+        'Resolve-NeoIPCReportFolder'
+        'Initialize-NeoIPCReportFolder'
         # ReportEdition
         'Get-NeoIPCReportPreset'
+        'Get-NeoIPCComparedReferenceName'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
         'Get-NeoIPCReferenceDatasetEdition'
         'Get-NeoIPCReferenceEditionPresetConflict'

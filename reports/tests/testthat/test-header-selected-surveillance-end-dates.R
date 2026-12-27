@@ -173,7 +173,7 @@ test_that("the builder carries the selection in every shape it arrives in", {
                "All surveillance end dates")
 })
 
-test_that("the builder gives every dataset the plain footnote, bound included", {
+test_that("the builder gives a dataset without the whole-range record the plain footnote, bound included", {
   env <- strings_en$env
   sR <- strings_en$sR
   sR$decimal_mark <- env$table_decimal_mark("en")
@@ -409,6 +409,8 @@ test_that("the Partner comparative table gives the recorded reference its own fo
                        sR$headerList$effectiveAnalysisPeriodFootnote)
   expect_identical(as.character(fn$colname[[edition_row]]), "ref_value")
   expect_identical(as.character(fn$colname[[plain_row]]), "own_value")
+  period_row <- which(tbl$`_data`$parameter == sR$headerList$effectiveAnalysisPeriod)
+  expect_equal(fn$rownum, rep(period_row, 2L))
 })
 
 test_that("the Partner Report list form shows the selection under the effective period", {
