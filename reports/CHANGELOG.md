@@ -194,6 +194,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   (rule 74), such as the CVC days or the antibiotic days. A new problem detail says why a blank does
   not mean 0 and how to complete the form, and the note on warnings now covers a missing value that
   only some of the analyses need.
+- The Validation Report warns of each other compulsory answer that a completed form leaves blank and
+  that the analyses use (rule 75), such as the main procedure code or the wound class of a surgical
+  procedure, the device association of a sepsis or pneumonia, or the type of a surgical site infection.
+  It names the field as the form does, and a new problem detail says what the analyses do with a blank
+  and how to complete the form.
 - The reports say what a reference dataset leaves out. A withheld reference figure of the
   Partner Report's tables prints as an em dash footnoted as withheld, and a withheld quartile
   keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on
