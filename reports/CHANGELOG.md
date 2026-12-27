@@ -244,6 +244,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   a heading of its own, in the same order; stays of the same admission date
   carry a number, and a cancelled stay says that it was cancelled. An
   antibiotic substance stored without its number of days is named, too.
+- The same report now prints the free-text notes stored on a person's stays
+  and forms, never naming who entered one, and it prints a form in which
+  nothing was entered as one without values. Every infection, procedure,
+  and audit-trail row names the stay it belongs to, and stays of one admission
+  date number in the order in which their records were created. The JSON copy carries
+  the notes likewise, without whoever entered them. A build that generated the
+  copy of a record holding notes prints one advisory line: notes are staff
+  free text and can name other people, whose rights limit what the handed-out
+  copy may contain (Article 15, paragraph 4 of the GDPR).
 - Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
   that locale from the English profile's title: it writes the title into a metadata file for the
   render, asks before the write under `-Confirm`, and skips the locale with its reason recorded

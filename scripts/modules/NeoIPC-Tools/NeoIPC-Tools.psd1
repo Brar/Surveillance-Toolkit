@@ -48,6 +48,7 @@
         # QuartoHelpers
         'Get-NeoIPCRenderLogLevel',
         'Test-NeoIPCRenderAnnouncement'
+        'Test-NeoIPCRecordNotesAnnouncement'
         'Test-NeoIPCRenderWarningHead'
         'Resolve-NeoIPCReportHostname'
         'Invoke-WithNeoIPCAuth'

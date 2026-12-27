@@ -135,45 +135,81 @@ pk <- patient$patient_key
 department <- ds$metadata$departments |>
   dplyr::filter(department_key == patient$department_key)
 
-result <- list(
-  patient = patient,
-  enrollment = ds$enrollments |> dplyr::filter(patient_key == pk),
-  events = ds$events |> dplyr::filter(patient_key == pk),
-  admission = ds$admissionData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  surveillanceEnd = ds$surveillanceEndData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  sepsis = ds$sepsisData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  nec = ds$necData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  pneumonia = ds$pneumoniaData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  ssi = ds$ssiData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  surgery = ds$surgeryData |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  substanceDays = ds$substanceDays |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  infectiousAgentFindings = ds$infectiousAgentFindings |>
-    dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
-      by = "event_key"),
-  department = department,
-  # Under the full department tier the hospital key sits on the department,
-  # not on the patient. A department without a hospital exports an empty
-  # `hospital`.
-  hospital = ds$metadata$hospitals |>
-    dplyr::semi_join(department, dplyr::join_by(hospital_key),
-                     na_matches = "never")
+# The patient's note tables for the copy. A note is staff free text and can
+# name other people, whose rights limit what the copy may contain; the
+# author columns are pseudonymized keys, but keys still, so the copy carries
+# neither. An import carries a notes table only for the note kinds it asked
+# for, and a copy of a dataset without one holds no notes.
+patient_note_tables <- function(ds, pk) {
+  tables <- list()
+  if ("enrollment_notes" %in% names(ds)) {
+    tables$enrollmentNotes <- ds$enrollment_notes |>
+      dplyr::semi_join(
+        ds$enrollments |> dplyr::filter(patient_key == pk),
+        by = "enrollment_key") |>
+      dplyr::select(-dplyr::any_of(c("storedBy", "createdBy")))
+  }
+  if ("eventNotes" %in% names(ds)) {
+    tables$eventNotes <- ds$eventNotes |>
+      dplyr::semi_join(
+        ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key") |>
+      dplyr::select(-dplyr::any_of(c("storedBy", "createdBy")))
+  }
+  tables
+}
+
+result <- c(
+  list(
+    patient = patient,
+    enrollment = ds$enrollments |> dplyr::filter(patient_key == pk),
+    events = ds$events |> dplyr::filter(patient_key == pk),
+    admission = ds$admissionData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    surveillanceEnd = ds$surveillanceEndData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    sepsis = ds$sepsisData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    nec = ds$necData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    pneumonia = ds$pneumoniaData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    ssi = ds$ssiData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    surgery = ds$surgeryData |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    substanceDays = ds$substanceDays |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    infectiousAgentFindings = ds$infectiousAgentFindings |>
+      dplyr::semi_join(ds$events |> dplyr::filter(patient_key == pk),
+        by = "event_key"),
+    department = department,
+    # Under the full department tier the hospital key sits on the department,
+    # not on the patient. A department without a hospital exports an empty
+    # `hospital`.
+    hospital = ds$metadata$hospitals |>
+      dplyr::semi_join(department, dplyr::join_by(hospital_key),
+                       na_matches = "never")
+  ),
+  patient_note_tables(ds, pk)
 )
+
+# The wrapper Build-PatientDataReport.ps1 recognizes a note-bearing record
+# through Test-NeoIPCRecordNotesAnnouncement, which matches this sentence
+# verbatim. The report's `_setup.qmd` announces the same sentence, and the
+# unit tests pin the two together.
+n_record_notes <- sum(vapply(patient_note_tables(ds, pk), nrow, integer(1)))
+if (n_record_notes > 0) {
+  logInfo("The record holds {n_record_notes} free-text note(s).")
+}
 
 out <- jsonlite::toJSON(result, pretty = TRUE, auto_unbox = TRUE,
   Date = "ISO8601", POSIXt = "ISO8601", null = "null", na = "null")

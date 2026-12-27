@@ -268,6 +268,128 @@ Describe 'Test-NeoIPCRenderAnnouncement' {
     }
 }
 
+Describe 'Test-NeoIPCRecordNotesAnnouncement' {
+    # The Patient Data Report announces a note-bearing record on stderr as one
+    # INFO line, and Build-PatientDataReport.ps1 reads that line back from the
+    # child's captured messages to print its own advisory. The patient's
+    # record, not some other report's, is what the advisory warns about, so
+    # the line is recognized under the report's own namespace only; the
+    # sentence itself is pinned in the report's tests, where it is emitted.
+    It 'names the announcement as expected' -TestCases @(
+        @{ Line = 'INFO [patient-data-report] The record holds 2 free-text note(s).'; Expected = $true }
+        @{ Line = 'INFO [patient-data-report] The record holds 1 free-text note(s).'; Expected = $true }
+        @{ Line = 'WARN [patient-data-report] The record holds 2 free-text note(s).'; Expected = $false }
+        @{ Line = 'INFO [reference-report] The record holds 2 free-text note(s).'; Expected = $false }
+        @{ Line = 'The record holds 2 free-text note(s).'; Expected = $false }
+        @{ Line = 'INFO [patient-data-report] Notes reviewed and cleared'; Expected = $false }
+        @{ Line = ''; Expected = $false }
+    ) {
+        Test-NeoIPCRecordNotesAnnouncement -Line $Line | Should -Be $Expected
+    }
+
+    # Quarto colours the render's whole stderr, the INFO line included.
+    It 'names the announcement behind a colour sequence' {
+        Test-NeoIPCRecordNotesAnnouncement -Line "$([char]27)[31mINFO [patient-data-report] The record holds 2 free-text note(s)." | Should -BeTrue
+    }
+
+    # A help block in the wrong shape is lost silently, leaving Get-Help a
+    # synthesized syntax line, so the parser's own view of the function is
+    # what the test reads.
+    It 'keeps its help where the parser finds it' {
+        $file = Join-Path $PSScriptRoot '..' 'Public' 'ReportHelpers.ps1'
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null)
+        $function = $ast.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-NeoIPCRecordNotesAnnouncement' }, $true)
+        $function.GetHelpContent() | Should -Not -BeNullOrEmpty
+    }
+}
+
+Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and child build mocked, advises on a record that holds notes' {
+    BeforeAll {
+        $script:PatientDataReportScript = Join-Path $PSScriptRoot '..' '..' '..' 'Build-PatientDataReport.ps1'
+        # A note is staff free text and can name other people, whose rights
+        # limit what the copy may contain; whoever hands the copy out has to
+        # read the notes first (Article 15, paragraph 4). The script prints
+        # this one line when the build reported notes.
+        $script:NotesAdvisory = '[NOTE] This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
+        # Global stubs let the child commands resolve wherever the tests run
+        # and shadow the real executables, so no case can run the real
+        # toolchain by accident; each case mocks the behaviour.
+        function global:quarto { param([Parameter(ValueFromRemainingArguments)] $Arguments) }
+        function global:Rscript { param([Parameter(ValueFromRemainingArguments)] $Arguments) }
+    }
+    AfterAll {
+        Remove-Item -Path 'Function:\quarto', 'Function:\Rscript' -ErrorAction SilentlyContinue
+    }
+    BeforeEach {
+        Mock Import-Module { }
+        Mock Resolve-NeoIPCAuth { @{ AuthType = 'None' } }
+    }
+
+    It 'advises after a render of a record that holds notes' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('Loading neoipcr from source: /src/neoipcr',
+                             'INFO [patient-data-report] The record holds 2 free-text note(s).',
+                             'Output created: report.pdf')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputDir (Join-Path $TestDrive 'out-notes') -WarningAction SilentlyContinue 6>&1 |
+            ForEach-Object { "$_" })
+        $lines | Should -Contain $script:NotesAdvisory
+    }
+
+    It 'advises after a JSON build whose data step reports notes' {
+        Mock Invoke-Rscript {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('Loading neoipcr from source: /src/neoipcr',
+                             'INFO [patient-data-report] The record holds 1 free-text note(s).')
+                ErrorLines = @()
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -OutputFormat json `
+            -OutputDir (Join-Path $TestDrive 'out-notes-json') -WarningAction SilentlyContinue 6>&1 |
+            ForEach-Object { "$_" })
+        $lines | Should -Contain $script:NotesAdvisory
+    }
+
+    It 'advises nothing for a record without notes' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('Loading neoipcr from source: /src/neoipcr',
+                             'Output created: report.pdf')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputDir (Join-Path $TestDrive 'out-clean') -WarningAction SilentlyContinue 6>&1 |
+            ForEach-Object { "$_" })
+        $lines | Should -Not -Contain $script:NotesAdvisory
+    }
+
+    # -Quiet silences everything below a warning by its documented meaning;
+    # the advisory is information, so it goes with the rest — a script running
+    # the build reads the record itself.
+    It 'silences the advisory under -Quiet' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('INFO [patient-data-report] The record holds 2 free-text note(s).')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -Quiet `
+            -OutputDir (Join-Path $TestDrive 'out-quiet') -WarningAction SilentlyContinue 6>&1 |
+            ForEach-Object { "$_" })
+        $lines | Should -Not -Contain $script:NotesAdvisory
+    }
+}
+
 Describe 'Invoke-QuartoRender' {
     BeforeAll {
         # The helper runs the `quarto` executable. A global stub stands in for it

@@ -13,6 +13,11 @@
     Scope is deliberately one patient: this exists to answer a data-subject access request, so the report
     covers exactly the records of the identified patient and nothing else.
 
+    A record can hold free-text notes on its stays and forms. Notes are staff text and can name other
+    people, whose rights limit what the copy may contain (Article 15, paragraph 4), so a build whose child
+    reports notes on the record prints one advisory line to whoever hands the copy out, asking them to read
+    every note first. -Quiet silences it with the rest of the information, and -WhatIf never reaches it.
+
 .PARAMETER PatientId
     The NeoIPC patient identifier whose records the report covers.
 
@@ -303,6 +308,17 @@ try {
                 $outputFiles += (Join-Path $outputDirPath $outFileName)
             }
         }
+    }
+
+    # A child that found notes on the record announced them on stderr, and the
+    # reader of the copy has to be told: notes are staff free text and can name
+    # other people, whose rights limit what the copy may contain. Both branches
+    # announce one line, so both get the same advisory. Under -WhatIf no child
+    # ran and there is no result to read.
+    $childResult = if ($OutputFormat -eq 'json') { $rResult } else { $result }
+    if ($childResult -and $childResult.Status -eq 'Success' -and
+        @($childResult.Messages | Where-Object { Test-NeoIPCRecordNotesAnnouncement -Line $_ }).Count -gt 0) {
+        Write-Host '[NOTE] This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
     }
 
     $buildCompleted = $true

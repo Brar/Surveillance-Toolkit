@@ -37,14 +37,31 @@ field:
   resistance: "Resistance"
   sex: "Sex"
   source: "Source"
+  # Names the surveillance stay (the admission to the department) a form, an
+  # operation, or an audit entry belongs to, wherever the copy must tell the
+  # stays of one admission date apart.
+  # Translators: a column and a line label; the stay of a patient under
+  # surveillance, not a hotel or conference stay.
+  stay: "Stay"
   surveillance_end_date: "Surveillance end date"
   surveillance_end_reason: "Reason"
   updated_at: "Last modified"
 generated_on: "Generated on {date}"
 gestational_age_format: "{weeks}+{days}"
 no_audit_data: "No audit trail data available."
+# Says of an infection form that names no infectious agent and holds no other
+# value that the copy has nothing further to show from it.
+# Translators: stands under an infection form that records nothing beyond
+# its date and stay.
+no_form_values: "Nothing further is recorded on this form."
 no_infections: "No infections recorded for this patient."
 no_procedures: "No surgical procedures recorded for this patient."
+# Heads the free-text notes a department stored on a stay or a form; each
+# note prints under this heading with the moment it was stored, never its
+# author.
+# Translators: a heading over a list of notes left by staff in the
+# surveillance application.
+notes: "Notes"
 not_available: "N/A"
 pathogen_source:
   blood: "Blood"
@@ -75,6 +92,11 @@ sex:
   female: "Female"
   male: "Male"
   undetermined: "Undetermined"
+# Names the substance of an antibiotic day count that was stored without one,
+# as the label before the count: "Substance not recorded: 7 days".
+# Translators: the day count follows after a colon; the department stored the
+# number of days but left the substance blank.
+substance_not_recorded: "Substance not recorded"
 subtitle: "NeoIPC Surveillance — GDPR Art. 15(3) Data Export"
 surveillance_end_reason:
   discharge_or_transfer: "Discharge/Transfer"

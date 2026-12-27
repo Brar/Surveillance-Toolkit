@@ -88,6 +88,40 @@ function Test-NeoIPCRenderAnnouncement {
 
 <#
 .SYNOPSIS
+Whether an output line announces a Patient Data Report record that holds notes.
+
+.DESCRIPTION
+Build-PatientDataReport.ps1 tests every line of a successful child build against this
+classifier and, on a match, advises whoever hands the copy out that notes are free text
+and can name other people. The report's `_setup.qmd` and its standalone generator
+Generate-PatientData.R log the count through logInfo, which prefixes the level and the
+report's namespace, so the line reads:
+
+    INFO [patient-data-report] The record holds 3 free-text note(s).
+
+.PARAMETER Line
+One line of the child build's output, ANSI colour sequences included.
+#>
+function Test-NeoIPCRecordNotesAnnouncement {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory, ValueFromPipeline)]
+        [AllowEmptyString()]
+        [string]$Line
+    )
+
+    process {
+        # \e is .NET's escape-character class, so the pattern needs no literal ESC.
+        $ansi = '^(\e\[[0-9;]*m)*'
+        # The namespace keeps the advisory on this report: another report announcing the
+        # same sentence of its own record must not raise it on a Patient Data Report build.
+        $Line -match "${ansi}INFO \[patient-data-report\] The record holds \d+ free-text note\(s\)\."
+    }
+}
+
+<#
+.SYNOPSIS
 Whether a render output line is the head of a Quarto warning of several lines.
 
 .DESCRIPTION
