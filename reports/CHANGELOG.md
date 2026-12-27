@@ -255,6 +255,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   and a pooled interval resting on few degrees of freedom is marked on the share. The
   Partner Report notes both its own share and the reference's, and where no interval
   prints, the notes keep their short forms.
+- The Reference Report's overview list gives the number of patient records without a recorded
+  birth weight, which belong to no birth-weight class. The reports of the birth-weight classes
+  and gestational-age ranges do not give it, and a dataset stored without this count prints no
+  entry for it.
 
 ### Changed
 

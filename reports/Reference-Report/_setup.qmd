@@ -501,6 +501,7 @@ infectious_agent_counts_withheld <- withheld_table_whole(
 ref_counts <- list(
   n_departments = reference_data$n_departments,
   n_patients = reference_data$n_patients$total,
+  n_patients_without_birth_weight = reference_data$n_patients_without_birth_weight,
   n_enrollments = reference_data$n_enrollments$total,
   n_patient_days = reference_data$n_patient_days$total,
   n_patients_with_severe_infection = reference_data$n_patients_with_severe_infection,

@@ -1018,6 +1018,66 @@ test_that("the introduction list prints no quartiles of the departments, though 
   })())
 })
 
+test_that("the overview gives the patient records without a birth weight where the dataset counts them", {
+  local((function() {
+    leaked <- c("dR", "sR", "ref_counts", "reference_data", "ia_agent_table")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    install_render_setup("Reference-Report", "none")
+    sR$decimal_mark <<- table_decimal_mark(locale_gt)
+    # The list as a render builds it, from the dataset's own slot through the
+    # setup's counts; the harness's markup and the line breaks are dropped.
+    overview <- function(...) {
+      reference_data <<- list(
+        n_departments = 20L,
+        n_patients = tibble::tibble(total = 21070L),
+        ...,
+        n_enrollments = tibble::tibble(total = 22070L),
+        n_patient_days = tibble::tibble(total = 42013L),
+        incidence_density_rate_table = tibble::tibble(inf = "si", n = 4L),
+        n_surgical_patients = tibble::tibble(total = 0L),
+        n_surgical_procedures = tibble::tibble(total = 0L))
+      setup_definition("Reference-Report", "ia_agent_table")
+      setup_definition("Reference-Report", "ref_counts")
+      dR <<- format_dataset_resources(list(), ref_counts, sR)
+      lines <- strsplit(
+        methods_text("Reference-Report", "_introduction-list.qmd"), "\n")[[1]]
+      lines <- lines[!grepl("^```", lines)]
+      trimws(collapse_ws(gsub("^## ", "", lines)))
+    }
+    label <- "Number of patient records without a recorded birth weight:"
+    # The report's digit groups, which a number has from 10,000 on.
+    grouped <- function(...) {
+      collapse_ws(paste(..., sep = sR$digit_group_separator))
+    }
+    patients <- grouped("21", "070")
+    # A 0 says that every birth weight was recorded, so it prints like any
+    # other count, right after the patient records it is a part of.
+    counts <- stats::setNames(c(0L, 31L, 10431L),
+                              c("0", "31", grouped("10", "431")))
+    for (printed in names(counts)) {
+      expect_match(
+        overview(n_patients_without_birth_weight = counts[[printed]]),
+        paste0(term_label(sR$headerList$numberOfPatients, sR), " : ", patients,
+               " ", label, " : ", printed, " ",
+               term_label(sR$headerList$numberOfAdmissions, sR)),
+        fixed = TRUE)
+    }
+    # A dataset over a birth-weight class or gestational-age range has no such
+    # count, and neither has one stored before the count existed; one whose
+    # birth-weight figure is withheld holds it without a value. The list then
+    # has no entry for it, rather than one without a value.
+    for (out in c(overview(),
+                  overview(n_patients_without_birth_weight = NA_integer_))) {
+      expect_no_match(out, "birth weight", fixed = TRUE)
+      expect_match(
+        out,
+        paste0(term_label(sR$headerList$numberOfPatients, sR), " : ", patients,
+               " ", term_label(sR$headerList$numberOfAdmissions, sR)),
+        fixed = TRUE)
+    }
+  })())
+})
+
 # The operations-per-patient ratio follows the same rule as the mean
 # surveillance time's: an operated-patient count of zero turns the division
 # into "Inf" or "NaN" — strings the list's printability guard lets through as

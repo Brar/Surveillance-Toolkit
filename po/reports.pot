@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 09:30+0100\n"
+"POT-Creation-Date: 2026-12-27 09:31+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -5575,6 +5575,12 @@ msgstr ""
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "This report aggregates data from neonatal departments in several countries. While ideally a single-country report would be preferable, aggregating data across multiple countries is pragmatically necessary when sufficient participation from a single country is not available. This means that, while it reflects a broad spectrum of care structures, it is only suitable as a benchmark to a somewhat limited extent due to the sometimes very different healthcare systems and the resources available there. The aim of NeoIPC Surveillance is therefore always to provide departments with a relevant national or regional report, provided that a sufficient number of departments in the respective region participate in the system."
+msgstr ""
+
+#. type: Hash Value: headerList numberOfPatientsWithoutBirthWeight
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Number of patient records without a recorded birth weight"
 msgstr ""
 
 #. type: Hash Value: headerList singleCountryDatasetHint
