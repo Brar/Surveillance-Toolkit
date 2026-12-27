@@ -1480,7 +1480,7 @@ msgstr ""
 #. type: Hash Value: methods ci_rates_stored
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Confidence intervals are 95% intervals that treat every event as independent (exact Poisson intervals for rates, Wilson score intervals for shares)."
+msgid "Confidence intervals are 95% intervals that treat every event as independent (exact Poisson or Wilson score intervals, depending on the figure)."
 msgstr ""
 
 #. type: Hash Value: methods crude_rates
