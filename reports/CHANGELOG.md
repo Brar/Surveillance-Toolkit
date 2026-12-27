@@ -1022,9 +1022,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   count that is not one leaves that figure out as a missing count does; the introduction lists,
   which compare the printed figures as text rather than divide them, keep reading a formatted
   figure.
-- The Partner Report's comparison beneath the table of antibiotic use no longer prints where the department
-  used no antibiotics. In the place of the table it stated that there are no figures, and still listed every
-  group that the reference uses.
+- Where a department used no antibiotics, the Partner Report's comparison beneath the table of antibiotic use
+  goes with the table. Switched on, it stood alone and listed the reference's groups as below its 25th
+  percentile.
 
 ## [0.3.0-alpha] - 2026-10-09
 
