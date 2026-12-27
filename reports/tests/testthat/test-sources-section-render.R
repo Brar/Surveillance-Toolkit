@@ -268,10 +268,87 @@ test_that("the section and its cover note stand on the infectious half alone", {
                   fixed = TRUE)
 })
 
-# The department's own figures print whatever the reference withholds, so
-# the Partner half follows its switches; the incidence kinds come from the
-# stored join. Switching the three agent tables off leaves the incidence
-# table's kinds as the only reason the half can stand.
+# The same for the Partner Report, whose setup computes the flag from the
+# department's own counts. Two of the three tables are off by default there,
+# so each case switches its own table on.
+partner_agent_switches <- c("includeAgentPerInfectionRateTable",
+                            "includeResistantPathogenInfectionRateTable",
+                            "includeOrganismResistanceRateTable")
+for (case in alone_cases) {
+  test_that(paste0("the Partner Report's ", case$label, " table alone keeps the catalogues"), {
+    out <- knit_partner_report(
+      withheld_base()$benchmark, as.list(c(
+        stats::setNames(!partner_agent_switches %in% names(case$off),
+                        partner_agent_switches),
+        includeIncidenceDensityTable = FALSE,
+        includeRiskDensityRateTable = FALSE,
+        includeAntibioticUtilisationTable = FALSE)))
+    expect_null(out$message)
+    text <- collapse_ws(out$text)
+    expect_match(text, "### Sources of the Infectious-Agent Classification",
+                 fixed = TRUE)
+    expect_match(text, "MycoBank", fixed = TRUE)
+  })
+}
+
+# A department's own figures print whatever the reference withholds, and a
+# table in which the department has nothing to count prints that there are no
+# data in its place. The next three tests take the counts away with the
+# tables' switches on.
+with_own_counts_at_zero <- function(slots, count = "n_own") {
+  benchmark <- withheld_base()$benchmark
+  for (slot in intersect(slots, names(benchmark))) {
+    benchmark[[slot]][[count]][] <- 0L
+  }
+  benchmark
+}
+agent_slots <- c("infectious_agent_detection_rate_per_agent_ontology_table",
+                 "infectious_agent_detection_rate_per_agent_table",
+                 "abr_infection_rate_ontology_table",
+                 "abr_infection_rate_table",
+                 "infectious_agent_resistance_rate_ontology_table",
+                 "infectious_agent_resistance_rate_table")
+
+test_that("a department without an infectious agent leaves the catalogues out", {
+  out <- knit_partner_report(
+    with_own_counts_at_zero(agent_slots),
+    as.list(stats::setNames(rep(TRUE, 3L), partner_agent_switches)))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_match(text, "No data.", fixed = TRUE)
+  expect_no_match(text, "MycoBank", fixed = TRUE)
+  expect_no_match(text, "ECDC HAI-Net ICU protocol", fixed = TRUE)
+  # The incidence table's kinds of primary sepsis/BSI hold the half and its
+  # one entry; the antibiotic half is untouched.
+  expect_match(text, nhsn_entry, fixed = TRUE)
+  expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
+})
+
+test_that("a department without antibiotics leaves the ATC entry out", {
+  out <- knit_partner_report(
+    with_own_counts_at_zero("antibiotic_utilization_table"))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, "WHO ATC/DDD index", fixed = TRUE)
+  # The table of risk and protective factors still prints the categories of
+  # the AWaRe classification, as shares of 0.
+  expect_match(text, "WHO AWaRe classification of antibiotics", fixed = TRUE)
+  expect_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+})
+
+test_that("a department without a day of any factor leaves the Access share documents out", {
+  out <- knit_partner_report(
+    with_own_counts_at_zero("usage_density_rate_table", count = "days_own"))
+  expect_null(out$message)
+  text <- collapse_ws(out$text)
+  expect_no_match(text, "Thirteenth General Programme of Work", fixed = TRUE)
+  expect_no_match(text, "resolution 79/2", fixed = TRUE)
+  expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
+})
+
+# Switching the three tables of infectious agents off leaves the incidence
+# table's kinds, which come from the stored join, as the only reason the half
+# can stand.
 test_that("the Partner Report holds the NHSN entry on the incidence kinds alone", {
   out <- knit_partner_report(
     withheld_base()$benchmark, as.list(c(

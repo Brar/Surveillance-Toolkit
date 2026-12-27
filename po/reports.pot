@@ -1810,7 +1810,7 @@ msgstr ""
 #. type: Hash Value: sourcesAttributions intro
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The classifications, names, and figures this report presents draw on the sources named below. The report attributes every source it draws on and reproduces each source's material under the terms that source sets; those terms stay the source's own."
+msgid "The classifications, names, and figures this report presents draw on the sources named below. The report reproduces each source's material under the terms that source sets; those terms stay the source's own."
 msgstr ""
 
 #. type: Hash Value: sourcesAttributions translationCatalogue

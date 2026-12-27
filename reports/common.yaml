@@ -1943,9 +1943,8 @@ sourceLabels:
 sourcesAttributions:
   intro: >-
     The classifications, names, and figures this report presents draw on the sources
-    named below. The report attributes every source it draws on and reproduces each
-    source's material under the terms that source sets; those terms stay the source's
-    own.
+    named below. The report reproduces each source's material under the terms that
+    source sets; those terms stay the source's own.
   infectiousAgentSources: Sources of the Infectious-Agent Classification
   antibioticSources: Sources of the Antibiotic Classification
   # Shown only in a translated edition. The citations and licence notices stand in
