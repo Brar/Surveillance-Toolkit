@@ -35,9 +35,13 @@ end
 -- a label past `tab_stub_indent()`'s five levels, one per level.
 local ENSPACE = "\226\128\130"
 
--- The group openings gt writes around a stub cell for each `cell_text`
--- weight and style, innermost last; gt stacks the groups, one per style.
-local SHAPE_OPENINGS = { "{\\itshape ", "{\\bfseries " }
+-- The group openings gt writes around a stub cell for its `cell_text`
+-- weight and style, innermost last: a styled cell gets one group, and a
+-- cell where style and weight both apply declares both in that one
+-- group's opening. The consolidated opening stands first in the list,
+-- since the step-in takes the openings in this order and its single-style
+-- prefix would otherwise consume the group.
+local SHAPE_OPENINGS = { "{\\itshape \\bfseries ", "{\\itshape ", "{\\bfseries " }
 
 --- The label of a stub line with gt's style groups stepped into: an
 --- unstyled line's own start, or what stands inside its openings.

@@ -807,6 +807,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   itself. The indent stood on the first line alone, so the continuation of a long infectious-agent
   name began at the cell margin and the row's level in the tree read away on the wrap; the wrapped
   line now hangs to the same width the first line was printed at.
+- A wrapped row label set in both italics and bold keeps that hang too. gt
+  consolidates the two styles of one cell into a single group, and the hanging
+  indent filter stepped behind a single-style group's opening only, so a label
+  of that shape got no hang and its wrapped line began a gt space short of the
+  first line's text — the shape of an order's or genus's label, which the
+  reports set bold and whose rank sets italic.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection

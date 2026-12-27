@@ -101,7 +101,10 @@ BeforeAll {
         '```'
     ) -join "`n"
 
-    # A stub cell carrying two styles: gt nests one group inside the other.
+    # A stub cell whose style group is nested inside a second one. gt 1.x
+    # writes both declarations in one group (see ConsolidatedStyleRowLatex
+    # below); this nested form is the defensive shape the filter's step-in
+    # takes group by group.
     $script:NestedStyleRowLatex = @(
         '```{=latex}'
         '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
@@ -109,6 +112,20 @@ BeforeAll {
         ' & v \\ '
         '\midrule\endhead'
         '{\itshape {\bfseries \hspace*{11.25pt} Alpha genus with a long printed name}} & 1 \\'
+        '\end{longtable}'
+        '```'
+    ) -join "`n"
+
+    # A stub cell carrying both styles at once: gt 1.4.0 consolidates them
+    # into one group whose opening declares both, the shape of a bold order
+    # or genus row that its rank also sets italic.
+    $script:ConsolidatedStyleRowLatex = @(
+        '```{=latex}'
+        '\begin{longtable}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{0.6\linewidth}|r}'
+        '\toprule'
+        ' & v \\ '
+        '\midrule\endhead'
+        '{\itshape \bfseries \hspace*{11.25pt} Alpha genus with a long printed name} & 1 \\'
         '\end{longtable}'
         '```'
     ) -join "`n"
@@ -264,7 +281,21 @@ Describe 'The stub row indent filter' {
         $tex = Invoke-LatexRender -Directory $scratch -Name 'nestedstyle' -Body $script:NestedStyleRowLatex
 
         $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\{\\itshape \{\\bfseries \\hspace\*\{11\.25pt\} Alpha' `
-            -Because 'gt nests one style group inside the other, and the hang of the indent with its space rides before them all'
+            -Because 'the hang of the indent with its space rides before every opening of a nested style group'
+    }
+
+    It 'hangs the indent of a stub cell whose two styles gt consolidated into one group' {
+        if ($script:QuartoMissing) {
+            Set-ItResult -Skipped -Because 'Quarto is not installed; only the render shows the wrap'
+            return
+        }
+
+        $scratch = Join-Path $TestDrive 'consolidated'
+        New-Item -ItemType Directory -Path $scratch | Out-Null
+        $tex = Invoke-LatexRender -Directory $scratch -Name 'consolidated' -Body $script:ConsolidatedStyleRowLatex
+
+        $tex | Should -Match '\\hangindent=\\dimexpr11\.25pt\+\\fontdimen2\\font\\relax\s*\\hangafter=1\s*\{\\itshape \\bfseries \\hspace\*\{11\.25pt\} Alpha' `
+            -Because 'gt writes both styles of one stub cell in a single consolidated group, and the hang of the indent with its space rides before that group'
     }
 
     It 'leaves a stub cell wrapped for its alignment as it is' {
