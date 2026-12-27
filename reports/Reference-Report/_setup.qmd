@@ -22,6 +22,7 @@ source("../common/interval-flags.R")
 source("../common/withheld.R")
 source("../common/antibiotic-table-shape.R")
 source("../common/legacy-dataset.R")
+source("../common/reference-editions.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -45,6 +46,41 @@ labels_wk <- function(x) {
       ),
     sR$week_abbreviation,
     sep = sR$unit_separator)
+}
+
+# One value of a case-mix figure as the screen-reader description states it,
+# in this report's own copy of the Partner Report's pair: a gestational age
+# stored at its week's middle read as completed weeks and no day, every
+# other one to whole days first and then into whole weeks and the days left;
+# a birth weight spelled out where the axis abbreviates. The Partner
+# Report's comment gives the reasoning.
+gestational_age_words <- function(x) {
+  # The week-middle test reads the stored value before rounding, as the
+  # Partner Report's copy explains.
+  if (x %% 7 == 3.5) {
+    interpolate_translation(sR$`fig-alt`$data$`weeks_completed`,
+                            weeks = format_integer((x - 3.5) %/% 7))
+  } else {
+    days <- round(x)
+    rest <- days %% 7
+    weeks <- format_integer(days %/% 7)
+    # Each branch passes its own template's placeholders alone, as the
+    # Partner Report's copy gives.
+    if (rest == 0) {
+      interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
+    } else if (rest == 1) {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
+                              weeks = weeks, days = format_integer(rest))
+    } else {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
+                              weeks = weeks, days = format_integer(rest))
+    }
+  }
+}
+
+birth_weight_words <- function(x) {
+  interpolate_translation(sR$`fig-alt`$data$grams,
+                          grams = format_integer(x))
 }
 breaks_wk <- function(x) {
   # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5 days),
@@ -240,7 +276,15 @@ if (!is.null(params$referenceDataFile)) {
     readChar(
         params$referenceDataFile,
         file.info(params$referenceDataFile)$size)))
+  refuse_unwithheld_dataset(reference_data)
 } else {
+  # The bounds of a class or range narrow the calculation and not the import.
+  reference_edition <- reference_edition_from_bounds(
+    birth_weight_from = params$birthWeightFrom,
+    birth_weight_to = params$birthWeightTo,
+    gestational_age_from = params$gestationWeeksFrom,
+    gestational_age_to = params$gestationWeeksTo)
+  if (!is.null(reference_edition)) require_withholding_neoipcr()
   reference_data <- with_error_trace(
     neoipcr::import_dhis2(
       connection_options = get_connection_options(
@@ -249,16 +293,15 @@ if (!is.null(params$referenceDataFile)) {
       dataset_options = get_dataset_options(
         reportingPeriodFrom = params$reportingPeriodFrom,
         reportingPeriodTo = params$reportingPeriodTo,
-        birthWeightFrom = params$birthWeightFrom,
-        birthWeightTo = params$birthWeightTo,
-        gestationWeeksFrom = params$gestationWeeksFrom,
-        gestationWeeksTo = params$gestationWeeksTo,
         reportingCountries = params$reportingCountries,
         departmentFilter = params$departmentFilter,
         testUnitFilter = params$testUnitFilter,
         defaultPatientFilter = params$defaultPatientFilter,
         validationExceptionFile = params$validationExceptionFile)) |>
-      neoipcr::calculate_reference_data())
+      neoipcr::calculate_reference_data(edition = reference_edition))
+}
+if (reference_edition_slug_of(reference_data) == "other") {
+  rlang::warn(unpublished_edition_caution())
 }
 
 # The threshold the sparse footnotes name is the one the calculation stored
@@ -395,6 +438,11 @@ secondary_bsi_rate_engine <- local({
   sb <- reference_data$secondary_bsi_rate_table
   !is.null(sb) && "followup_pooled" %in% names(sb)
 })
+
+# Whether the dataset gives a quartile for any table that the report's
+# parameters show; the methods texts that speak of quartiles print only then.
+quartiles_shown <- report_shows_quartiles(reference_data, params,
+                                          rows = infectious_agent_rows)
 ```
 
 ```{r Department minimum check}
@@ -413,10 +461,9 @@ if (withheld_is_withheld(reference_data, "n_departments", part = "n")) {
     "to read."))
 } else if (reference_data$n_departments < 5L) {
   rlang::warn(sprintf(
-    paste0("Reference data contains only %d department(s). ",
-           "Publishing reference reports based on fewer than 5 departments ",
-           "is not recommended due to organizational data protection ",
-           "concerns."),
+    paste0("Reference data contains only %d department(s). No Reference ",
+           "Report is published from fewer than 5: do not publish this one ",
+           "or its dataset."),
     reference_data$n_departments))
 }
 ```
@@ -501,20 +548,13 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
-# The reporting period the build passed, stated beside the instant the import
-# finished; a build that passed none has no period to state. The dates arrive
-# as the caller's text and state none by standing absent, empty, zero-length
-# or missing; only a single value that says something is a date.
+# The reporting period, stated beside the instant the import finished: the one
+# that the dataset was calculated for, so that every render of a dataset states
+# the same. Dates of the call bound no dataset that stores none, so they never
+# stand in.
 dR$reportingPeriod <- format_reporting_period(
-  if (length(params$reportingPeriodFrom) == 1L &&
-      !is.na(params$reportingPeriodFrom) &&
-      nzchar(params$reportingPeriodFrom))
-    lubridate::as_date(params$reportingPeriodFrom) else NULL,
-  if (length(params$reportingPeriodTo) == 1L &&
-      !is.na(params$reportingPeriodTo) &&
-      nzchar(params$reportingPeriodTo))
-    lubridate::as_date(params$reportingPeriodTo) else NULL,
-  sR)
+  reference_data$metadata$dataset_options$surveillance_end_from,
+  reference_data$metadata$dataset_options$surveillance_end_to, sR)
 
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:
@@ -875,10 +915,11 @@ citation_publisher <- "NeoIPC Surveillance Network"
 # after the DOI. The title is the report's, which the build hands in (no documented
 # route reaches a Quarto profile's merged metadata from here), with the edition's
 # narrowed ranges after it in the header's own words; the overall edition carries
-# the edition label the build gave it. AMA's year is that of publication, and an
-# edition publishes for the year its analysis period ends in, so the citation's year
-# is the period's end year, falling back to the current date when the dataset names
-# no period end. The DOI and the edition label ride only when the render was given
+# the edition label the build gave it. AMA's year is that of publication, which the
+# dataset does not know and the day of the render does not give, since a stored
+# dataset renders again later: the build names it. Without it, the citation prints the
+# year in which the analysis period ends, or the current one when the dataset names no
+# period end. The DOI and the edition label ride only when the render was given
 # one. Without a title from the build, the citation is left out.
 citation_text <- NULL
 # A Quarto -P value is YAML-parsed from the text after the first ':' or '=', so a title
@@ -916,8 +957,8 @@ if (!is.null(citation_title)) {
     if (bw_narrowed) dR$birthweightFilter,
     if (ga_narrowed) dR$gestationalAgeFilter)
   # The narrowed editions carry their narrowed ranges after the title; the
-  # overall edition carries the edition label the build gave it ("December
-  # 2026"), and without one the title stands alone.
+  # overall edition carries the edition label the build gave it ("January
+  # 2027"), and without one the title stands alone.
   cite_title <- if (length(range_terms) > 0L) {
     paste0(citation_title, ": ", paste(range_terms, collapse = sR$headerList$and))
   } else if (!is.null(citation_edition)) {
@@ -925,12 +966,36 @@ if (!is.null(citation_title)) {
   } else {
     citation_title
   }
-  eap <- reference_data$metadata$effective_analysis_period
-  year <- if (!is.null(eap$to)) format(eap$to, "%Y") else format(Sys.Date(), "%Y")
+  period_end <- reference_data$metadata$effective_analysis_period$to
+  year <- params$citationYear
+  if (is.null(year)) {
+    year <- format(if (is.null(period_end)) Sys.Date() else period_end, "%Y")
+  } else if (!rlang::is_integerish(year, n = 1L, finite = TRUE) ||
+             (!is.null(period_end) && year < as.integer(format(period_end, "%Y")))) {
+    # A report cannot appear before the period it reports on has ended.
+    rlang::abort(
+      paste0("The render parameter `citationYear` must be the year of publication, a whole ",
+             "number not before the year in which the analysis period ends",
+             if (!is.null(period_end)) paste0(" (", format(period_end), ")"),
+             ". It holds: ", paste(utils::capture.output(str(year)), collapse = " ")),
+      class = "neoipcr_citation_year_refused")
+  }
   doi_clause <- if (!is.null(citation_doi)) paste0(" doi:", citation_doi) else ""
   citation_text <- paste0(
     citation_author, ". *", cite_title, "*. ",
     citation_publisher, "; ", year, ".", doi_clause)
+}
+```
+
+```{r Title of a class or range}
+#| include: false
+
+# The reports of the classes and ranges lie beside the overall one, so the cover and
+# the file's own title name the class or range as the citation does. Quarto prefers a
+# title in the knitted front matter to that of the profile, but knitr evaluates the
+# front matter before the dataset is read: the title is put there at the end.
+if (!is.null(citation_text) && length(range_terms) > 0L) {
+  knitr::knit_hooks$set(document = function(text) with_document_title(text, cite_title))
 }
 ```
 
@@ -956,16 +1021,15 @@ figure_record_count <- function(figure) {
 }
 
 # The screen-reader description of a case-mix figure: the construction
-# sentence naming what draws, then the drawn dataset's patient count,
-# quartiles, mean, and curve span. What this report draws is the reference
-# data, which is what those sentences name. Below the ten records its figure
-# needs, a note stands in its place, and a note states no values. The numbers
-# are the figure's own stored numbers read under its axis labels: gestational
-# ages in completed weeks, birth weights rounded to whole grams first, since
-# the ends of a trimmed density and a mean are seldom whole while the axis
-# only ever shows its whole breaks. The count of a drawn figure is never one,
-# so this report never reads the count sentences' `_one` siblings.
-case_mix_figure_description <- function(figure, label, x_column, figure_key,
+# sentence naming what draws, then the drawn dataset's quartiles and mean.
+# What this report draws is the reference data, which is what that sentence
+# names; the patient count belongs to the caption and stands in no sentence,
+# and a drawn curve spans none either: the stored ends of a trimmed density
+# read narrower than the figure's own claim. Below the ten records its
+# figure needs, a note stands in its place, and a note states no values. The
+# numbers are the figure's own stored numbers read under its value
+# formatters, each rounded whole first.
+case_mix_figure_description <- function(figure, label, figure_key,
                                         round_values) {
   n_records <- figure_record_count(figure)
   draw_marks <- n_records >= 10L
@@ -984,21 +1048,11 @@ case_mix_figure_description <- function(figure, label, x_column, figure_key,
     sentences,
     list(
       interpolate_translation(
-        data[["count-reference"]], count = format_integer(n_records)),
-      interpolate_translation(
         data[["values-reference"]],
         q1 = value(row$q1),
         q2 = value(row$q2),
         q3 = value(row$q3),
         mean = value(row$mean))))
-  if (draw_curve) {
-    sentences <- c(
-      sentences,
-      list(interpolate_translation(
-        data[["curve-reference"]],
-        from = value(min(figure$density[[x_column]])),
-        to = value(max(figure$density[[x_column]])))))
-  }
   chunk_option_text(paste(sentences, collapse = " "))
 }
 

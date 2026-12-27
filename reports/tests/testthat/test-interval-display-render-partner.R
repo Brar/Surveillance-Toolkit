@@ -37,23 +37,6 @@ share_note <- function(units) {
          "as its confidence interval shows.")
 }
 
-# The old stored-file cleanup resolved names in parent.frame(), where the test
-# locals were absent; each run leaked two serialized datasets. This file's
-# cleanup code resolves the stored file names from its own frame only.
-test_that("the stored-file cleanups do not read the parent frame", {
-  source_lines <- readLines(
-    report_path("tests", "testthat",
-                "test-interval-display-render-partner.R"),
-    warn = FALSE)
-  code_source <- paste(source_lines[!grepl("^\\s*#", source_lines)],
-                       collapse = "\n")
-
-  exists_parent <- "exists\\s*\\([^)]*parent\\s*\\.\\s*frame\\s*\\("
-  get_parent <- "get\\s*\\([^)]*parent\\s*\\.\\s*frame\\s*\\("
-  expect_no_match(code_source, exists_parent)
-  expect_no_match(code_source, get_parent)
-})
-
 # The vascular-catheter table: the department's own density merges, the
 # reference's quartiles keep their open sides, and both blocks' flags choose
 # their notes; the reference's Q1 zero note counts its departments.

@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-26 14:28+0100\n"
+"POT-Creation-Date: 2026-12-26 22:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -805,40 +805,16 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patients of this department."
-msgstr ""
-
-#. type: Hash Value: fig-alt data count-department_one
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The figure shows {count} patient of this department."
-msgstr ""
-
 #. type: Hash Value: fig-alt data count-reference
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patients of the reference data."
+msgid "The figure shows {count} patients in the reference data."
 msgstr ""
 
-#. type: Hash Value: fig-alt data count-reference_one
+#. type: Hash Value: fig-alt data grams
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The figure shows {count} patient of the reference data."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-department
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of this department spans {from} to {to}."
-msgstr ""
-
-#. type: Hash Value: fig-alt data curve-reference
-#: reports/common.yaml:1
-#, no-wrap
-msgid "The density curve of the reference data spans {from} to {to}."
+msgid "{grams} grams"
 msgstr ""
 
 #. type: Hash Value: fig-alt data values-department
@@ -851,6 +827,30 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "For the reference data, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} days"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks-days_day_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} weeks {days} day"
+msgstr ""
+
+#. type: Hash Value: fig-alt data weeks_completed
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{weeks} completed weeks"
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw bars-and-bnch
@@ -1037,6 +1037,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "(N = {count} patients)"
+msgstr ""
+
+#. type: Hash Value: fig_sample_size_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "(N = {count} patient)"
 msgstr ""
 
 #. type: Hash Value: fig_ten_records_needed
@@ -1468,13 +1474,13 @@ msgstr ""
 #. type: Hash Value: methods infectious_agent_detection
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The infectious agent detection rate measures the proportion of infections in which at least one infectious agent was identified. Higher detection rates for sepsis/BSI may reflect thorough microbiological workup practices. Lower detection rates for NEC are expected because the NEC surveillance definition is based on radiological and clinical criteria, and pathogens are only recorded when a secondary bloodstream infection occurs."
+msgid "The infectious agent detection rate measures the proportion of infections in which at least one infectious agent was identified. Higher detection rates for sepsis/BSI may reflect extensive microbiological workup. Lower detection rates for NEC are expected because the NEC surveillance definition is based on radiological and clinical criteria, and pathogens are only recorded when a secondary bloodstream infection occurs."
 msgstr ""
 
 #. type: Hash Value: methods infectious_agent_detection_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The positive share measures the proportion of the tested infections in which at least one infectious agent was identified. For a primary sepsis/BSI the share is over every episode, clinical sepsis included, because the form does not record whether a blood culture was taken. Higher shares for sepsis/BSI may reflect thorough microbiological workup practices. NEC has no row: its infectious agents are recorded only for a secondary bloodstream infection."
+msgid "The positive share measures the proportion of the tested infections in which at least one infectious agent was identified. For a primary sepsis/BSI the share is over every episode, clinical sepsis included, because the form does not record whether a blood culture was taken. Higher shares for sepsis/BSI may reflect extensive microbiological workup. NEC has no row: its infectious agents are recorded only for a secondary bloodstream infection."
 msgstr ""
 
 #. type: Hash Value: methods no_interval_rule
@@ -1492,7 +1498,7 @@ msgstr ""
 #. type: Hash Value: methods organism_resistance_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "This section reports infectious-agent-specific resistance rates — for each infectious agent, the percentage of the infections in which it had a result for a resistance category in which it was recorded resistant in that category. Unlike the resistant-pathogen infection rate, which counts the infections per 1000 patient-days with a resistant infectious agent, this metric counts the infections with a result for the infectious agent: for example, the percentage of the infections in which Klebsiella pneumoniae had a result for carbapenems in which it was recorded carbapenem-resistant."
+msgid "This section reports infectious-agent-specific resistance rates — for each infectious agent, the percentage of the infections in which it had a result for a resistance category in which it was recorded resistant in that category. Unlike the infection rate with resistant infectious agents, which counts the infections per 1000 patient-days with a resistant infectious agent, this metric counts the infections with a result for the infectious agent: for example, the percentage of the infections in which Klebsiella pneumoniae had a result for carbapenems in which it was recorded carbapenem-resistant."
 msgstr ""
 
 #. type: Hash Value: methods patient_population
@@ -1528,7 +1534,7 @@ msgstr ""
 #. type: Hash Value: methods resistance_test
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The antimicrobial susceptibility testing (AST) rate measures the proportion of eligible pathogens for which a resistance test result was recorded. Low AST rates may indicate gaps in microbiological diagnostic capacity and can limit the ability to detect resistant organisms."
+msgid "The antimicrobial susceptibility testing (AST) rate measures the proportion of eligible infectious agents for which a resistance test result was recorded. Low AST rates may reflect which microbiological diagnostics are available and can limit the detection of resistant infectious agents."
 msgstr ""
 
 #. type: Hash Value: methods resistant_pathogens
@@ -1570,13 +1576,19 @@ msgstr ""
 #. type: Hash Value: methods secondary_bsi
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections that were followed up for one, and, beside it, the share of all infections of the type that were followed up. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
+msgstr ""
+
+#. type: Hash Value: methods secondary_bsi_quartile_suppression
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
 msgstr ""
 
 #. type: Hash Value: methods secondary_bsi_stored
 #: reports/common.yaml:1
 #, no-wrap
-msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded. Secondary BSI rates tend to have small event counts, which frequently leads to quartile suppression."
+msgid "For each infection type, the table gives the infections with a recorded secondary BSI that names an infectious agent as a percentage of the infections of the type that were followed up for one. A secondary bloodstream infection is a laboratory-confirmed bloodstream infection whose blood specimen was collected from 3 days before to 13 days after the day of the primary infection; where an infectious agent was identified at the primary site, it has to hold a matching one, and where none was — always so for NEC — any laboratory-confirmed bloodstream infection of that window counts. Catheter-associated infections are excluded."
 msgstr ""
 
 #. type: Hash Value: methods sparse_data
@@ -1901,12 +1913,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The infections in which an infectious agent at or beneath the row was recorded resistant in this category. The Total counts the infections with at least one infectious agent of this category recorded resistant."
-msgstr ""
-
-#. type: Hash Value: tbl-abr-infection-rate no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data on resistant infectious agents available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-abr-infection-rate pooled_footnote
@@ -2251,12 +2257,6 @@ msgstr ""
 msgid "NIV-associated pneumonia"
 msgstr ""
 
-#. type: Hash Value: tbl-device-associated-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No device-associated infection data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-device-associated-incidence-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2351,12 +2351,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Surgical NEC"
-msgstr ""
-
-#. type: Hash Value: tbl-incidence-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infection data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-incidence-density-rates pooled_footnote
@@ -2500,7 +2494,7 @@ msgstr ""
 #. type: Hash Value: tbl-organism-resistance-rate no_data
 #: reports/common.yaml:1
 #, no-wrap
-msgid "No organism-specific resistance data available for these report settings."
+msgid "No infectious-agent resistance data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-organism-resistance-rate pooled_footnote
@@ -2851,6 +2845,12 @@ msgstr ""
 msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates; the departments' quartiles are the reference."
 msgstr ""
 
+#. type: Hash Value: tbl-risk-density-rates access_share_footnote_no_quartiles
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Access share: Access days of therapy among all days of therapy. No target is shown, since the targets of WHO (GPW 13 impact framework, target 4b) and of the UN General Assembly (resolution 79/2, paragraph 64) for the Access share concern antibiotic use in human health as a whole, not the care of high-risk neonates."
+msgstr ""
+
 #. type: Hash Value: tbl-risk-density-rates any
 #: reports/common.yaml:1
 #, no-wrap
@@ -2905,12 +2905,6 @@ msgstr ""
 msgid "A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day."
 msgstr ""
 
-#. type: Hash Value: tbl-risk-density-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No risk/protective factor data available for these report settings."
-msgstr ""
-
 #. type: Hash Value: tbl-risk-density-rates pooled_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2951,12 +2945,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The aggregated number of infections where a secondary BSI was recorded."
-msgstr ""
-
-#. type: Hash Value: tbl-secondary-bsi-rates no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No secondary BSI data available for these report settings."
 msgstr ""
 
 #. type: Hash Value: tbl-secondary-bsi-rates pooled_footnote
@@ -3727,6 +3715,12 @@ msgstr ""
 msgid "The reference dataset's severe-infection figures were calculated under other rate definitions than the department's data, so they cannot be compared here"
 msgstr ""
 
+#. type: Hash Value: outlier above_pooled_entry
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name}: {figure}, upper limit {limit}"
+msgstr ""
+
 #. type: Hash Value: outlier abr_gram_negative_3gcr_and_car_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -3820,25 +3814,25 @@ msgstr ""
 #. type: Hash Value: outlier agent_enterobacterales_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated Enterobacterales detection rates may suggest environmental or hygiene-related transmission patterns. Collective elevation across Gram-negative organisms may warrant environmental surveillance and review of hand hygiene and surface disinfection practices."
+msgid "Elevated Enterobacterales detection rates may suggest environmental or hygiene-related transmission patterns. Collective elevation across Gram-negative infectious agents may warrant environmental surveillance and review of hand hygiene and surface disinfection practices."
 msgstr ""
 
 #. type: Hash Value: outlier agent_enterobacterales_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low Enterobacterales detection rates relative to the reference may reflect differences in patient population, antibiotic exposure patterns, or microbiological sampling practices."
+msgid "Low Enterobacterales detection rates relative to the reference may reflect fewer Enterobacterales infections, more infections with other infectious agents, case mix, antibiotic exposure, microbiological sampling practices, or chance."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cns_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Elevated coagulase-negative staphylococci detection rates may reflect higher contamination rates, more liberal blood culture criteria, or a genuine increase in coagulase-negative staphylococcal infections. These organisms are common skin commensals and elevated rates may warrant review of blood culture collection practices."
+msgid "Elevated coagulase-negative staphylococci detection rates may reflect higher contamination rates, more liberal blood culture criteria, or a genuine increase in coagulase-negative staphylococcal infections. These infectious agents are common skin commensals and elevated rates may warrant review of blood culture collection practices."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cns_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Low coagulase-negative staphylococci detection rates may reflect strict blood culture criteria or effective contamination prevention practices. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
+msgid "Low coagulase-negative staphylococci detection rates may reflect lower contamination rates, stricter blood culture criteria, fewer coagulase-negative staphylococcal infections, more infections with other infectious agents, case mix, or chance. Coagulase-negative staphylococci are common skin commensals, and detection rates are influenced by both true infection and contamination."
 msgstr ""
 
 #. type: Hash Value: outlier agent_staphylococci_cops_high
@@ -3905,12 +3899,6 @@ msgstr ""
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The reference gives no quartiles for these rates, because too few departments have enough infections of these types or because secondary bloodstream infections after them are too rare. A comparison with the pooled rates calls for caution."
-msgstr ""
-
-#. type: Hash Value: outlier composed action_few_device_days
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Where this means few device-days, a low rate may also be due to chance."
 msgstr ""
 
 #. type: Hash Value: outlier composed action_none_recorded
@@ -4015,6 +4003,42 @@ msgstr ""
 msgid "{metric_label} (including the {component_labels})"
 msgstr ""
 
+#. type: Hash Value: outlier composed low_rate
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Possible reasons are {reasons}, case mix, and chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_detection
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The figures on infectious-agent detection{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_detection_pneumonia
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "The figures on infectious-agent detection for pneumonia{ref_detection_table} may help show whether differences in diagnostic practices contribute."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_diagnostics
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Possible reasons are {reasons}, case mix, diagnostic practices, and chance."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_rate_few_device_days
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Chance weighs more where the low use means few device-days."
+msgstr ""
+
+#. type: Hash Value: outlier composed low_reasons_prevention
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "prevention"
+msgstr ""
+
 #. type: Hash Value: outlier composed opening_above
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4060,7 +4084,7 @@ msgstr ""
 #. type: Hash Value: outlier framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The following metrics are more than ten times the pooled rate of the reference population. The reference gives no quartiles for them:"
+msgid "The following metrics are above the confidence interval of the pooled rate of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier framing_above_q3
@@ -4084,7 +4108,7 @@ msgstr ""
 #. type: Hash Value: outlier generic_summary
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The values for {metric_names} are notably different from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
+msgid "The values for {metric_names} differ from the reference population and should be reviewed in the context of your department's clinical setting and case mix."
 msgstr ""
 
 #. type: Hash Value: outlier heading
@@ -4108,7 +4132,7 @@ msgstr ""
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "High human milk feeding may reflect an established feeding strategy associated with lower infection and NEC risk."
+msgid "High human milk feeding may reflect lactation support, donor milk availability, or feeding pathways."
 msgstr ""
 
 #. type: Hash Value: outlier intestinal_microbiome_interpretation_hm_high_pro_low
@@ -4165,16 +4189,16 @@ msgstr ""
 msgid "The elevation may be concentrated in non-device-associated infections. Blood culture practices and clinical sepsis diagnostic criteria may warrant review."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_bsi action_low
+#. type: Hash Value: outlier pairing_bsi low_reasons_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective prevention rather than differences in diagnostic practices."
+msgid "a low rate of non-device-associated sepsis/BSI"
 msgstr ""
 
-#. type: Hash Value: outlier pairing_bsi action_low_narrowed
+#. type: Hash Value: outlier pairing_bsi low_reasons_narrowed_little_use
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This pattern may reflect a low rate of non-device-associated sepsis/BSI. Infectious-agent detection rates{ref_detection_table} may help confirm adequate diagnostic workup."
+msgid "a low rate of non-device-associated sepsis/BSI, little use of vascular catheters"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_bsi metric_label
@@ -4201,10 +4225,10 @@ msgstr ""
 msgid "A focused review of central line insertion and maintenance practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_cvc action_low
+#. type: Hash Value: outlier pairing_dev_ass_cvc low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective central line care rather than differences in diagnostic practices."
+msgid "central line care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_cvc metric_label
@@ -4231,10 +4255,10 @@ msgstr ""
 msgid "A focused review of invasive ventilation care practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_inv action_low
+#. type: Hash Value: outlier pairing_dev_ass_inv low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective invasive ventilation care rather than differences in diagnostic practices."
+msgid "invasive ventilation care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_inv metric_label
@@ -4261,10 +4285,10 @@ msgstr ""
 msgid "A focused review of non-invasive ventilation care practices may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_niv action_low
+#. type: Hash Value: outlier pairing_dev_ass_niv low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective non-invasive ventilation care practices."
+msgid "non-invasive ventilation care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_niv metric_label
@@ -4291,10 +4315,10 @@ msgstr ""
 msgid "A focused review of peripheral line management practices may be warranted."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_pvc action_low
+#. type: Hash Value: outlier pairing_dev_ass_pvc low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective peripheral line management practices."
+msgid "peripheral line care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_pvc metric_label
@@ -4321,10 +4345,10 @@ msgstr ""
 msgid "A focused review of respiratory care practices and pneumonia prevention measures may be warranted rather than utilization patterns."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_dev_ass_vs action_low
+#. type: Hash Value: outlier pairing_dev_ass_vs low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection rates{ref_detection_table} may help confirm this reflects effective ventilatory care rather than differences in diagnostic practices."
+msgid "ventilatory care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_dev_ass_vs metric_label
@@ -4351,16 +4375,22 @@ msgstr ""
 msgid "The elevation may be concentrated in pneumonia not associated with ventilatory support. Pneumonia diagnostic criteria and infectious-agent detection{ref_detection_table} may warrant review."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_hap action_low
+#. type: Hash Value: outlier pairing_hap low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Infectious-agent detection for pneumonia{ref_detection_table} may help confirm this reflects effective respiratory care rather than differences in diagnostic practices."
+msgid "respiratory care"
 msgstr ""
 
-#. type: Hash Value: outlier pairing_hap action_low_narrowed
+#. type: Hash Value: outlier pairing_hap low_reasons_narrowed
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Pneumonia diagnostic criteria and case ascertainment practices may warrant review."
+msgid "a low rate of pneumonia not associated with ventilatory support"
+msgstr ""
+
+#. type: Hash Value: outlier pairing_hap low_reasons_narrowed_little_use
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "a low rate of pneumonia not associated with ventilatory support, little use of that support"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_hap metric_label
@@ -4387,10 +4417,10 @@ msgstr ""
 msgid "Feeding protocols, probiotic administration practices, and antibiotic stewardship may be relevant considerations."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_nec action_low
+#. type: Hash Value: outlier pairing_nec low_reasons
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "This may reflect effective feeding and protective care practices or case mix differences."
+msgid "feeding, protective care"
 msgstr ""
 
 #. type: Hash Value: outlier pairing_nec metric_label
@@ -4417,10 +4447,10 @@ msgstr ""
 msgid "The component rates (primary sepsis/BSI and pneumonia) and the device-associated infection rates{ref_dev_ass_table} may help identify where the elevation is concentrated."
 msgstr ""
 
-#. type: Hash Value: outlier pairing_severe_infection action_low
+#. type: Hash Value: outlier pairing_severe_infection low_detail
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Diagnostic completeness{ref_detection_table} may help confirm this is supported by thorough microbiological workup."
+msgid "The component rates (primary sepsis/BSI and pneumonia) may help identify where the low rate comes from."
 msgstr ""
 
 #. type: Hash Value: outlier pairing_severe_infection metric_label
@@ -4456,7 +4486,7 @@ msgstr ""
 #. type: Hash Value: outlier share_framing_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is more than ten times the pooled share of the reference population. The reference gives no quartiles for them:"
+msgid "For each of the following groups, the share of the patients given any antibiotic who were given one of the group is above the confidence interval of the pooled share of the reference population. The reference gives no quartiles for them:"
 msgstr ""
 
 #. type: Hash Value: outlier share_framing_above_q3
@@ -4486,7 +4516,13 @@ msgstr ""
 #. type: Hash Value: outlier surgery_operations_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Operations per patient operated on are more than ten times the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgid "Operations per patient operated on are above the confidence interval of the pooled number of the reference population in {groups}, where the reference gives no quartiles. This may reflect complex cases or staged and repeated procedures."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_operations_above_pooled_group
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name} ({figure}, upper limit {limit})"
 msgstr ""
 
 #. type: Hash Value: outlier surgery_operations_below
@@ -4510,7 +4546,13 @@ msgstr ""
 #. type: Hash Value: outlier surgery_share_above_pooled
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The share of patients operated on is more than ten times the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgid "The share of patients operated on is above the confidence interval of the pooled share of the reference population in {groups}, where the reference gives no quartiles. This may reflect a higher-acuity case mix or a surgical referral centre profile."
+msgstr ""
+
+#. type: Hash Value: outlier surgery_share_above_pooled_group
+#: reports/Partner-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "{name} ({figure}%, upper limit {limit}%)"
 msgstr ""
 
 #. type: Hash Value: outlier surgery_share_below
@@ -4546,7 +4588,7 @@ msgstr ""
 #. type: Hash Value: outlier vascular_catheter_interpretation_pvc_high_cvc_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "PVC utilization is above the reference range while CVC utilization is below it. This pattern may suggest a peripheral-access preference that reduces central-line exposure."
+msgid "PVC utilization is above the reference range while CVC utilization is below it. This may suggest greater reliance on peripheral access, which is associated with different complication profiles."
 msgstr ""
 
 #. type: Hash Value: outlier ventilatory_support_interpretation_all_above
@@ -4576,7 +4618,7 @@ msgstr ""
 #. type: Hash Value: outlier ventilatory_support_interpretation_niv_high_inv_low
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "Non-invasive ventilation is above the reference range while invasive ventilation is below it. This pattern may be consistent with a non-invasive-first strategy that reduces the need for intubation."
+msgid "Non-invasive ventilation is above the reference range while invasive ventilation is below it. This pattern may suggest a lower threshold for initiating non-invasive support or differences in escalation and weaning practices."
 msgstr ""
 
 #. type: Hash Value: outlier ventilatory_support_interpretation_niv_high_inv_mid
@@ -4789,42 +4831,6 @@ msgstr ""
 msgid "{column}: The share of your department's tested infections of the type whose test recorded an infectious agent, as a percentage."
 msgstr ""
 
-#. type: Hash Value: tbl-organism-resistance-rate abr_table_contrast
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "While {reference} reports the rate of infections involving resistant infectious agents, this table uses the detections of each infectious agent as the denominator."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate abr_table_contrast_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "While {reference} reports the infections per 1000 patient-days with a resistant infectious agent, this table counts the infections with a result for the infectious agent of the row."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate closing
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "This distinction is clinically important: a high organism-specific resistance rate for a particular species may indicate local selective pressure, clonal spread, or gaps in antimicrobial stewardship targeting that organism."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate closing_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "This distinction is clinically important: a high infectious-agent-specific resistance rate may indicate local selective pressure, clonal spread, or gaps in antimicrobial stewardship targeting that agent."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate intro
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent, showing, for each detected infectious agent, the proportion of detections that fall into a given resistance category."
-msgstr ""
-
-#. type: Hash Value: tbl-organism-resistance-rate intro_engine
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent, showing, for each infectious agent, the percentage of the infections with a result for it in which it was recorded resistant in a given resistance category."
-msgstr ""
-
 #. type: Hash Value: tbl-organism-resistance-rate n_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4921,12 +4927,6 @@ msgstr ""
 msgid "{column}: The operations per patient your department operated on in the row's group."
 msgstr ""
 
-#. type: Hash Value: tbl-surgical-procedure-rates section_announcement
-#: reports/Partner-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "The following subsection presents the share of patients operated on and the operations per patient operated on, by procedure group."
-msgstr ""
-
 #. type: Hash Value: tbl-surgical-procedure-rates share_rate_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
@@ -4972,7 +4972,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_patient-population.Rmd:1
 #, markdown-text, no-wrap
-msgid "The NeoIPC surveillance system focuses on high-risk neonates to ensure sustainable continuous monitoring. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
+msgid "The NeoIPC Surveillance focuses on high-risk neonates, so that it can be sustained continuously. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5008,13 +5008,13 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_surgery.Rmd:1
 #, markdown-text, no-wrap
-msgid "Surgical interventions in neonates carry inherent infection risks. `r if (surgery_prose_names_table) sR[[\"tbl-surgical-procedure-rates\"]]$section_announcement else \"\"`\n"
+msgid "Surgical interventions in neonates carry inherent infection risks.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_diagnostics.Rmd:1
 #, markdown-text, no-wrap
-msgid "Reliable interpretation of infectious agent and resistance data depends on the completeness and quality of microbiological diagnostics. The following subsections provide indicators to help assess whether observed pathogen and resistance patterns reflect true epidemiology or are shaped by diagnostic practices.\n"
+msgid "Reliable interpretation of infectious agent and resistance data depends on the completeness and quality of microbiological diagnostics. The following subsections provide indicators to help assess whether the observed patterns of infectious agents and resistance reflect true epidemiology or are shaped by diagnostic practices.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5026,43 +5026,43 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_fig-intro-birth-weight.Rmd:1
 #, markdown-text, no-wrap
-msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes, as lower birth weight is associated with increased vulnerability to healthcare-associated infections. @fig-bw shows both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of birth weights in your department, allowing you to compare your patients with the reference data when available.\n"
+msgid "Birth weight distribution is a key indicator of your department's patient population characteristics. Understanding the weight distribution of admitted neonates helps contextualize infection rates and other outcomes. @fig-bw shows the birth weights in your department, allowing you to compare your patients with the reference data when available.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_fig-intro-gestational-age.Rmd:1
 #, markdown-text, no-wrap
-msgid "Gestational age distribution provides essential context for interpreting clinical outcomes in your neonatal department. Extremely premature infants face substantially higher risks of complications and infections compared to more mature neonates. @fig-ga illustrates both the frequency distribution (histogram with density curve) and summary statistics (boxplot with quartiles) of gestational ages at birth, allowing you to assess how your patient population's maturity profile compares to reference data when available.\n"
+msgid "Gestational age distribution provides essential context for interpreting clinical outcomes in your neonatal department. @fig-ga shows the gestational ages at birth, allowing you to assess how your patient population's maturity profile compares to reference data when available.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-incidence-density.Rmd:1
 #, markdown-text, no-wrap
-msgid "@tbl-incidence-density-rates presents the incidence density rates for the most important healthcare-associated infections (HAI) in your neonatal department. Incidence density rates are calculated per 1,000 patient days, allowing for meaningful comparison between departments with different patient volumes and lengths of stay. The primary sepsis/BSI category includes both clinical sepsis and laboratory-confirmed bloodstream infections (LCBSI). Regular monitoring of these rates enables you to identify trends, evaluate the effectiveness of infection prevention measures, and compare your performance against reference data from other participating departments.\n"
+msgid "@tbl-incidence-density-rates presents the incidence density rates for the most important healthcare-associated infections (HAI) in your neonatal department. Regular monitoring of these rates enables you to identify trends, evaluate the effectiveness of infection prevention measures, and compare your rates with reference data from other participating departments.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-device-associated.Rmd:1
 #, markdown-text, no-wrap
-msgid "Device-associated infections represent a significant burden in neonatal intensive care. @tbl-device-associated-incidence-density-rates shows infection rates associated with central venous catheters (CVC), peripheral venous catheters (PVC), invasive ventilation (INV), and non-invasive ventilatory support (NIV). By tracking device-associated infection rates separately, you can assess the safety of device utilization in your department and identify specific areas where targeted interventions may reduce infection risk. Lower rates may indicate successful implementation of device care bundles and infection prevention protocols.\n"
+msgid "Device-associated infections represent a significant burden in neonatal intensive care. @tbl-device-associated-incidence-density-rates shows infection rates associated with central venous catheters (CVC), peripheral venous catheters (PVC), invasive ventilation (INV), and non-invasive ventilatory support (NIV). By tracking device-associated infection rates separately, you can assess the safety of device utilization in your department and identify specific areas where targeted interventions may reduce infection risk.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-agent-per-infection.Rmd:1
 #, markdown-text, no-wrap
-msgid "Understanding which pathogens cause infections in your department is essential for targeted prevention strategies and empirical treatment decisions. @tbl-agent-per-infection-rate presents the detection rates of infectious agents per infection type, highlighting the microbial epidemiology of healthcare-associated infections in your neonatal population. Patterns in pathogen distribution can inform antimicrobial stewardship efforts and help identify potential sources of transmission requiring specific control measures.\n"
+msgid "Understanding which infectious agents cause infections in your department is essential for targeted prevention strategies and empirical treatment decisions. @tbl-agent-per-infection-rate presents the detection rates of infectious agents per infection type, highlighting the microbial epidemiology of healthcare-associated infections in your neonatal population. Patterns in the distribution of infectious agents can inform antimicrobial stewardship efforts and help identify potential sources of transmission requiring specific control measures.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-abr-infection.Rmd:1
 #, markdown-text, no-wrap
-msgid "Antimicrobial resistance poses a critical threat to vulnerable neonatal patients. @tbl-abr-infection-rate displays infection rates caused by resistant infectious agents such as MRSA, VRE, and third-generation cephalosporin-resistant agents. This section reports *detected* resistant infectious agents in infections.`r ast_table_note` Monitoring these rates is crucial for assessing the burden of drug-resistant infections in your department and evaluating the effectiveness of antimicrobial stewardship programs. Elevated rates may signal the need for enhanced infection control measures, antibiotic prescribing review, or environmental screening protocols.\n"
+msgid "Antimicrobial resistance poses a critical threat to vulnerable neonatal patients. @tbl-abr-infection-rate displays infection rates caused by resistant infectious agents such as MRSA, VRE, and third-generation cephalosporin-resistant agents. This section reports *detected* resistant infectious agents in infections.`r ast_table_note` Monitoring these rates is crucial for assessing the burden of drug-resistant infections in your department and evaluating the effectiveness of antimicrobial stewardship programs. Elevated rates are a reason to look at infection control measures, antibiotic prescribing, and environmental screening.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-organism-resistance.Rmd:1
 #, markdown-text, no-wrap
-msgid "`r organism_resistance_intro` `r abr_table_contrast` `r organism_resistance_closing`\n"
+msgid "@tbl-organism-resistance-rate presents resistance rates by infectious agent. A high resistance rate of an infectious agent may reflect selective pressure from local antibiotic use or clonal spread.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5074,7 +5074,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-resistance-test.Rmd:1
 #, markdown-text, no-wrap
-msgid "Antimicrobial susceptibility testing (AST) is fundamental to both individual patient management and population-level surveillance. @tbl-resistance-test-rate presents the rate at which pathogens isolated from infections undergo testing for certain relevant antimicrobial resistances. This section assesses testing *completeness*.`r abr_table_note` High testing rates ensure reliable data for antimicrobial stewardship programs and enable accurate assessment of resistance trends. Lower rates may indicate gaps in microbiological diagnostic capacity or protocols that could limit your ability to detect and respond to emerging resistance patterns.\n"
+msgid "Antimicrobial susceptibility testing (AST) is fundamental to both individual patient management and population-level surveillance. @tbl-resistance-test-rate presents the rate at which infectious agents isolated from infections undergo testing for certain relevant antimicrobial resistances. This section assesses testing *completeness*.`r abr_table_note` High testing rates ensure reliable data for antimicrobial stewardship programs and enable accurate assessment of resistance trends.\n"
 msgstr ""
 
 #. type: Plain text
@@ -5098,7 +5098,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_tbl-intro-secondary-bsi.Rmd:1
 #, markdown-text, no-wrap
-msgid "A secondary bloodstream infection is a BSI that is seeded from a site-specific infection (pneumonia, NEC, or SSI) at another body site, except for catheter-associated infections. @tbl-secondary-bsi-rates shows the rate at which a secondary BSI is attributed to different primary infection types based on the NeoIPC criteria (an infectious agent from a blood specimen collected in the 17-day period around the infection date, matching one from the primary infection site where one was identified there, and otherwise meeting a definition of a laboratory-confirmed bloodstream infection). High rates of secondary BSI may indicate delayed diagnosis, inadequate source control, or particularly virulent infectious agents, and warrant careful review of clinical protocols and infection management strategies.\n"
+msgid "A secondary bloodstream infection is a BSI that is seeded from a site-specific infection (pneumonia, NEC, or SSI) at another body site. @tbl-secondary-bsi-rates shows how often one follows each of these infections. High rates of secondary BSI are a reason to look at the timing of diagnosis, at source control, and at the infectious agents involved.\n"
 msgstr ""
 
 #. type: Hash Value: admission_type after_day_of_birth
@@ -5167,18 +5167,6 @@ msgstr ""
 msgid "Birth weight (g)"
 msgstr ""
 
-#. type: Hash Value: field created_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Created by"
-msgstr ""
-
-#. type: Hash Value: field date_of_birth
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Date of birth"
-msgstr ""
-
 #. type: Hash Value: field day_of_life
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5215,12 +5203,6 @@ msgstr ""
 msgid "Hospital"
 msgstr ""
 
-#. type: Hash Value: field infection_type
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Infection type"
-msgstr ""
-
 #. type: Hash Value: field pathogen_name
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5233,12 +5215,6 @@ msgstr ""
 msgid "Patient ID"
 msgstr ""
 
-#. type: Hash Value: field procedure_category
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Category"
-msgstr ""
-
 #. type: Hash Value: field procedure_code
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5249,6 +5225,12 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Procedure date"
+msgstr ""
+
+#. type: Hash Value: field procedure_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Procedure group"
 msgstr ""
 
 #. type: Hash Value: field resistance
@@ -5269,12 +5251,6 @@ msgstr ""
 msgid "Source"
 msgstr ""
 
-#. type: Hash Value: field substance
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Substance"
-msgstr ""
-
 #. type: Hash Value: field surveillance_end_date
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5291,12 +5267,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Last modified"
-msgstr ""
-
-#. type: Hash Value: field updated_by
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Modified by"
 msgstr ""
 
 #. type: Hash Value: generated_on
@@ -5377,6 +5347,24 @@ msgstr ""
 msgid "No patient with ID '{patient_id}' was found in department '{department_code}'."
 msgstr ""
 
+#. type: Hash Value: procedure_group no_code
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure code"
+msgstr ""
+
+#. type: Hash Value: procedure_group no_group
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "No procedure group"
+msgstr ""
+
+#. type: Hash Value: procedure_group not_surgery
+#: reports/Patient-Data-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "Not a surgical procedure"
+msgstr ""
+
 #. type: Hash Value: section audit_trail
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
@@ -5393,12 +5381,6 @@ msgstr ""
 #: reports/Patient-Data-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "Infections"
-msgstr ""
-
-#. type: Hash Value: section pathogens
-#: reports/Patient-Data-Report/content/_sR.yaml:1
-#, no-wrap
-msgid "Pathogens"
 msgstr ""
 
 #. type: Hash Value: section secondary_bsi
@@ -5856,13 +5838,7 @@ msgid "Epidemiology of the infectious agents causing nosocomial infections in ne
 msgstr ""
 
 #. type: Plain text
-#: reports/Reference-Report/content/_infectious_agents.Rmd:4
-#, markdown-text, no-wrap
-msgid "<!-- When comparing the information on infectious agents presented in @tbl-agent-per-infection-rate and information on drug resistance in @tbl-abr-infection-rate, please also have a look at the infectious agent detection rates presented in @tbl-infectious-agent-detection-rate and the antibiotic resistance test rates in @tbl-resistance-test-rate. -->\n"
-msgstr ""
-
-#. type: Plain text
-#: reports/Reference-Report/content/_infectious_agents.Rmd:5
+#: reports/Reference-Report/content/_infectious_agents.Rmd:3
 #, markdown-text, no-wrap
 msgid "`r infectious_agents_recorded` `r dR$agentTypeClauses`\n"
 msgstr ""

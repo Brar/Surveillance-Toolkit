@@ -6,8 +6,9 @@
 # secondary-BSI texts follow the shape of their own table, so each holds a
 # stored variant naming neither the Not classified category nor the Access
 # share nor the Followed up column of a table stored before the
-# days-of-therapy shape; both reports compute the two shape checks in their
-# `_setup.qmd`, before the files printing the texts are included. Two further
+# days-of-therapy shape. Three texts speak of quartiles and print only in a
+# report that shows one. Both reports compute the two shape checks and that one
+# in their `_setup.qmd`, before the files printing the texts are included. Two further
 # prose decisions stand in content files: the validation summary's one
 # sentence on the corrections of stored values, and the Reference Report's
 # introduction naming what a patient record represents. These tests pin each
@@ -108,9 +109,10 @@ expected_texts <- list(
     "infectious agent was identified at the primary site, it has to hold a",
     "matching one, and where none was — always so for NEC — any",
     "laboratory-confirmed bloodstream infection of that window counts.",
-    "Catheter-associated infections are excluded. Secondary BSI rates tend",
-    "to have small event counts, which frequently leads to quartile",
-    "suppression."),
+    "Catheter-associated infections are excluded."),
+  secondary_bsi_quartile_suppression = paste(
+    "Secondary BSI rates tend to have small event counts, which frequently",
+    "leads to quartile suppression."),
   secondary_bsi_stored = paste(
     "For each infection type, the table gives the infections with a",
     "recorded secondary BSI that names an infectious agent as a percentage",
@@ -121,9 +123,7 @@ expected_texts <- list(
     "infection; where an infectious agent was identified at the primary",
     "site, it has to hold a matching one, and where none was — always so",
     "for NEC — any laboratory-confirmed bloodstream infection of that",
-    "window counts. Catheter-associated infections are excluded. Secondary",
-    "BSI rates tend to have small event counts, which frequently leads to",
-    "quartile suppression."),
+    "window counts. Catheter-associated infections are excluded."),
   risk_density = paste(
     "Exposure density rates measure the number of days a risk or protective",
     "factor was present per 100 patient-days. A catheter day or a day of",
@@ -267,12 +267,13 @@ test_that("the risk-density and secondary-BSI texts follow their table's shape",
       local((function() {
         data_name <- shape_data_name(report)
         leaked <- c("sR", "risk_density_rate_engine",
-                    "secondary_bsi_rate_engine", data_name)
+                    "secondary_bsi_rate_engine", "quartiles_shown", data_name)
         on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
         install_render_setup(report, "none")
         assign(data_name, shape_data(report, engine), envir = globalenv())
         setup_definition(report, "risk_density_rate_engine")
         setup_definition(report, "secondary_bsi_rate_engine")
+        quartiles_shown <<- FALSE
         rd <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
         sb <- collapse_ws(methods_text(report, "_methods-secondary-bsi.Rmd"))
         engine_rd <- expected_texts$risk_density
@@ -308,12 +309,14 @@ test_that("the risk-density and secondary-BSI texts follow their table's shape",
   }
 })
 
-test_that("the text on the quartiles names the minimum of the dataset it stands beside", {
+test_that("the text on the quartiles names the minimum of the dataset it stands beside,
+           and no methods text speaks of them in a report without quartiles", {
   # NEOIPC-PERMANENT(dataset-format): a dataset stored by an earlier release
   # prints quartiles of 5 departments or more; see `quartiles_text()` in
   # reports/common/interval-flags.R.
   present <- "displayed only where at least 15 departments enter"
   earlier <- "displayed only when at least five departments contribute"
+  intervals <- "Confidence intervals for reference quartiles"
   rows <- function(q1, departments = NULL) {
     table <- data.frame(pooled = c(3, 4), q1 = q1)
     table$quartile_departments <- departments
@@ -323,37 +326,71 @@ test_that("the text on the quartiles names the minimum of the dataset it stands 
     list(table = rows(c(1, 2), c(15L, 20L)), text = present),
     # A row that prints no quartile says nothing.
     list(table = rows(c(NA, 2), c(5L, 20L)), text = present),
-    list(table = rows(c(NA, NA), c(5L, 7L)), text = present),
     list(table = rows(c(1, 2), c(14L, 20L)), text = earlier),
     # The earliest datasets do not say how many departments enter.
-    list(table = rows(c(NA, 2)), text = earlier))
+    list(table = rows(c(NA, 2)), text = earlier),
+    list(table = rows(c(NA, NA), c(5L, 7L)), text = "none"),
+    # Beside a department calculated today, the join leaves the figures of a
+    # reference of an earlier release empty.
+    list(table = rows(c(NA_real_, NA_real_), c(NA_integer_, NA_integer_)),
+         text = "none"),
+    list(table = rows(c(1, 2), c(15L, 20L)), shown = FALSE, text = "none"))
   # The overview's counts of an earlier release hold quartiles that no report
   # prints.
   counts <- data.frame(total = 60L, q1 = 4)
   for (report in methods_files) {
     local((function() {
       partner <- report == "Partner-Report"
-      leaked <- c("sR", "reference_data", "benchmark_data", "has_reference")
+      leaked <- c("sR", "reference_data", "benchmark_data", "has_reference",
+                  "quartiles_shown", "secondary_bsi_rate_engine")
       on.exit(rm(list = intersect(leaked, ls(globalenv())),
                  envir = globalenv()))
-      install_render_setup(report, "none")
+      install_render_setup(report, "all")
+      setup_definition(report, "infectious_agent_rows")
+      setup_code <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                                output = withr::local_tempfile(fileext = ".R"))
       for (case in cases) {
+        params <<- list(includeIncidenceDensityTable = !isFALSE(case$shown),
+                        includeSsiRateTable = TRUE)
         table <- case$table
         if (partner) {
           names(table) <- paste0(names(table), "_ref")
           table$pooled_own <- 1
           has_reference <<- TRUE
           benchmark_data <<- list(dataset_names = c("own", "ref"),
-                                  surgery_rate_table = table)
+                                  incidence_density_rate_table = table)
         } else {
           reference_data <<- list(n_patients = counts,
-                                  surgery_rate_table = table)
+                                  incidence_density_rate_table = table)
         }
+        setup_definition(report, "quartiles_shown", src = setup_code)
         out <- collapse_ws(methods_text(report, "_methods.Rmd"))
+        expect_identical(grepl(intervals, out, fixed = TRUE),
+                         case$text != "none", info = report)
         for (text in c(present, earlier)) {
           expect_identical(grepl(text, out, fixed = TRUE), text == case$text,
                            info = paste(report, text))
         }
+        for (form in c("secondary_bsi", "secondary_bsi_stored")) {
+          secondary_bsi_rate_engine <<- form == "secondary_bsi"
+          expect_identical(
+            trimws(collapse_ws(
+              methods_text(report, "_methods-secondary-bsi.Rmd"))),
+            paste(c(expected_texts[[form]],
+                    if (case$text != "none")
+                      expected_texts$secondary_bsi_quartile_suppression),
+                  collapse = " "),
+            info = paste(report, form))
+        }
+      }
+      # A department on its own has no reference to give quartiles.
+      if (partner) {
+        params$includeIncidenceDensityTable <<- TRUE
+        benchmark_data <<- list(
+          dataset_names = "own",
+          incidence_density_rate_table = data.frame(pooled_own = 1))
+        setup_definition(report, "quartiles_shown", src = setup_code)
+        expect_false(quartiles_shown)
       }
     })())
   }
@@ -574,12 +611,13 @@ test_that("touched methods texts write their thousands without a comma", {
     local((function() {
       data_name <- shape_data_name(report)
       leaked <- c("sR", "risk_density_rate_engine",
-                  "secondary_bsi_rate_engine", data_name)
+                  "secondary_bsi_rate_engine", "quartiles_shown", data_name)
       on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       assign(data_name, shape_data(report, TRUE), envir = globalenv())
       setup_definition(report, "risk_density_rate_engine")
       setup_definition(report, "secondary_bsi_rate_engine")
+      quartiles_shown <<- TRUE
       for (file in c("_methods-incidence-density.Rmd",
                      "_methods-device-associated.Rmd",
                      "_methods-secondary-bsi.Rmd",

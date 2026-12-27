@@ -60,11 +60,8 @@ load_neoipcr <- function() {
     # Announced before the load: the folder is known here, and a failing load_all never names it.
     cat(sprintf("Loading neoipcr from source: %s\n", resolved), file = stderr())
     if (!requireNamespace("pkgload", quietly = TRUE)) {
-      # The render must not install a dependency: a report build would silently reach the
-      # network and mutate the machine. pkgload belongs to the development setup, where the
-      # developer can choose when and where it is installed. The refusal stays base R —
-      # r-code.md asks for rlang::abort, but this one fires when the development setup's
-      # packages are missing and must not need a package to be read.
+      # A render installs nothing: the developer decides when and where a package goes. Base R's
+      # stop(), since a machine that lacks pkgload may lack rlang as well.
       stop(paste0(
         "Loading neoipcr from local source needs pkgload, but it is not installed. ",
         'Install it with install.packages("pkgload"), or unset NEOIPCR_DEV_PATH to ',
