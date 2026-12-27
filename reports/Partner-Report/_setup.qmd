@@ -2030,19 +2030,16 @@ surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
   surgery_table_state$printed
 
 # The entry for WHO's International Classification of Health Interventions
-# (ICHI) stands where the surgical-procedure rate table's footnote names one
-# of its codes, which is exactly where this prose may name the table; the
-# income groups stand where a title-page list groups country rows by the
-# class column — `format_countries()`'s reads, the rows first — the
-# department's own list and the comparison's reference list. The box on the
-# composition of the dataset names classes drawn from those two lists.
+# (ICHI) stands where the footnote of the table of surgical procedures names
+# one of its codes, which is where this prose may name the table. The entry for
+# the World Bank stands where a list on the title page names an income group:
+# the department's own countries, or the reference's. The box on the
+# composition of the dataset takes its groups from these two lists.
 show_ichi_source <- surgery_prose_names_table
-show_world_bank_source <- ("wb_class" %in%
-    names(benchmark_data$metadata$own$countries) &&
-    nrow(benchmark_data$metadata$own$countries) > 0) ||
+show_world_bank_source <-
+  names_an_income_group(benchmark_data$metadata$own$countries) ||
   ("ref" %in% benchmark_data$dataset_names &&
-     "wb_class" %in% names(benchmark_data$metadata$ref$countries) &&
-     nrow(benchmark_data$metadata$ref$countries) > 0)
+     names_an_income_group(benchmark_data$metadata$ref$countries))
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the department's own shape: the days-of-therapy shape counts days of

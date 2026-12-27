@@ -479,8 +479,10 @@ test_that("a malformed entry flag refuses even when its half is off", {
 # every flag reach these too.
 third_part_heading <- paste0("### ",
   sources_config$sourcesAttributions$otherClassificationSources)
-ichi_note <- "Cited for the footnote of the surgical-procedure rate table, which names one of its codes."
-world_bank_note <- "The reports in languages other than English give the names of the groups in translation."
+ichi_note <- "Cited for the footnote of the table of surgical procedures, which names one of its codes."
+world_bank_note <- paste(
+  "Where a report gives the names of the groups in another language than",
+  "English, the translation is not the World Bank's.")
 
 test_that("the third part stands on the ICHI flag alone", {
   out <- run_section_chunk(

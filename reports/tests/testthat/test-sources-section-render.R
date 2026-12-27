@@ -46,6 +46,19 @@ strip_own_wb_class <- function(dataset) {
   dataset$metadata$own$countries <- dataset$metadata$own$countries[, "name", drop = FALSE]
   dataset
 }
+strip_ref_wb_class <- function(dataset) {
+  dataset$metadata$ref$countries <- dataset$metadata$ref$countries[, "name", drop = FALSE]
+  dataset
+}
+
+# The switches that take the section's first two parts out of either report.
+halves_off <- list(
+  includeIncidenceDensityTable = FALSE,
+  includeAgentPerInfectionRateTable = FALSE,
+  includeResistantPathogenInfectionRateTable = FALSE,
+  includeOrganismResistanceRateTable = FALSE,
+  includeRiskDensityRateTable = FALSE,
+  includeAntibioticUtilisationTable = FALSE)
 
 agent_slot_names <- c("infectious_agent_detection_rate_per_agent_table",
                       "abr_infection_rate_table",
@@ -552,26 +565,38 @@ test_that("a dataset with empty countries keeps the World Bank entry out", {
   expect_match(text, ichi_name, fixed = TRUE)
 })
 
-test_that("the section and its cover note stand on the third part alone", {
-  # Every switch-backed table off, the surgery table printing and the
-  # classes on the countries: the two halves leave, and the section, its
-  # heading, and the cover's note stand on the third part alone.
-  text <- full_text(withheld_base()$ref, params = list(
-    includeIncidenceDensityTable = FALSE,
-    includeAgentPerInfectionRateTable = FALSE,
-    includeResistantPathogenInfectionRateTable = FALSE,
-    includeOrganismResistanceRateTable = FALSE,
-    includeRiskDensityRateTable = FALSE,
-    includeAntibioticUtilisationTable = FALSE))
-  expect_match(text, "## Sources and Attributions", fixed = TRUE)
-  expect_match(text, cover_note, fixed = TRUE)
-  expect_match(text, third_part_heading, fixed = TRUE)
+test_that("a dataset whose countries have no known class keeps the World Bank entry out", {
+  # A metadata import without the class groups leaves the column with missing
+  # values alone, and the title page then says "Not available." in place of a
+  # group's name.
+  dataset <- withheld_base()$ref
+  dataset$metadata$countries$wb_class <- NA_character_
+  text <- full_text(dataset)
+  expect_no_match(text, world_bank_name, fixed = TRUE)
   expect_match(text, ichi_name, fixed = TRUE)
-  expect_match(text, world_bank_name, fixed = TRUE)
-  expect_no_match(text, "### Sources of the Infectious-Agent Classification",
-                  fixed = TRUE)
-  expect_no_match(text, "### Sources of the Antibiotic Classification",
-                  fixed = TRUE)
+})
+
+test_that("the section and its cover note stand on either entry of the third part alone", {
+  # Every switch-backed table off but the one of the entry in question: the two
+  # halves leave, and the section, its heading, and the cover's note stand on
+  # the one entry.
+  only_ichi <- full_text(strip_wb_class(withheld_base()$ref), params = halves_off)
+  only_world_bank <- full_text(
+    withheld_base()$ref,
+    params = c(halves_off, includeSurgicalProcedureRateTable = FALSE))
+  for (text in c(only_ichi, only_world_bank)) {
+    expect_match(text, "## Sources and Attributions", fixed = TRUE)
+    expect_match(text, cover_note, fixed = TRUE)
+    expect_match(text, third_part_heading, fixed = TRUE)
+    expect_no_match(text, "### Sources of the Infectious-Agent Classification",
+                    fixed = TRUE)
+    expect_no_match(text, "### Sources of the Antibiotic Classification",
+                    fixed = TRUE)
+  }
+  expect_match(only_ichi, ichi_name, fixed = TRUE)
+  expect_no_match(only_ichi, world_bank_name, fixed = TRUE)
+  expect_match(only_world_bank, world_bank_name, fixed = TRUE)
+  expect_no_match(only_world_bank, ichi_name, fixed = TRUE)
 })
 
 test_that("the Partner Report prints the third part by default", {
@@ -605,12 +630,31 @@ test_that("the Partner Report keeps the World Bank entry out with the classes go
   expect_match(text, ichi_name, fixed = TRUE)
 })
 
-test_that("the Partner Report's World Bank entry stands on the reference's classes alone", {
-  # The comparison beneath the tables groups by the reference's classes
-  # too, so the department's own countries standing without theirs leaves
-  # the entry on.
-  out <- knit_partner_report(strip_own_wb_class(withheld_base()$benchmark))
-  expect_null(out$message)
-  text <- collapse_ws(out$text)
-  expect_match(text, world_bank_name, fixed = TRUE)
+test_that("the Partner Report's World Bank entry stands on one side's classes alone", {
+  # The title page groups the department's own countries and the reference's,
+  # so either list that names a group keeps the entry.
+  for (strip in list(strip_own_wb_class, strip_ref_wb_class)) {
+    out <- knit_partner_report(strip(withheld_base()$benchmark))
+    expect_null(out$message)
+    expect_match(collapse_ws(out$text), world_bank_name, fixed = TRUE)
+  }
+})
+
+test_that("the Partner Report's section stands on either entry of the third part alone", {
+  texts <- list(
+    ichi = list(strip_wb_class(withheld_base()$benchmark), halves_off),
+    world_bank = list(
+      withheld_base()$benchmark,
+      c(halves_off, includeSurgicalProcedureRateTable = FALSE)))
+  for (entry in names(texts)) {
+    out <- knit_partner_report(texts[[entry]][[1L]], texts[[entry]][[2L]])
+    expect_null(out$message)
+    text <- collapse_ws(out$text)
+    expect_match(text, "## Sources and Attributions", fixed = TRUE, info = entry)
+    expect_match(text, third_part_heading, fixed = TRUE, info = entry)
+    expect_identical(grepl(ichi_name, text, fixed = TRUE), entry == "ichi",
+                     info = entry)
+    expect_identical(grepl(world_bank_name, text, fixed = TRUE),
+                     entry == "world_bank", info = entry)
+  }
 })

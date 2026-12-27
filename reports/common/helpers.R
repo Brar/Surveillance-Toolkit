@@ -459,6 +459,14 @@ world_bank_class_keys <- c(
   LM = "lower_middle_income",
   L = "low_income")
 
+# Whether format_countries() names an income group for a list of countries:
+# where one of them has a class that the reports know. A list without the class
+# column, or whose classes are all missing, names none.
+names_an_income_group <- function(countries) {
+  any(gsub("\\s+", "", countries[["wb_class"]]) %in%
+        names(world_bank_class_keys))
+}
+
 get_localised_world_bank_class_names <- function(x) {
   x |>
     purrr::map_chr(

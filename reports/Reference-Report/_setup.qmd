@@ -715,15 +715,13 @@ show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
 show_atc_source <- antibiotic_utilization_prints
 show_access_share_sources <- risk_table_prints && access_share_prints
 # The entry for WHO's International Classification of Health Interventions
-# (ICHI) stands where the surgical-procedure rate table's footnote names one
-# of its codes, which is exactly where that prose may name the table; the
-# income groups stand where the title page groups country rows by the class
-# column — `format_countries()`'s reads, the rows first — and the
-# mixed-classes addendum's box is a subset of that list.
+# (ICHI) stands where the footnote of the table of surgical procedures names
+# one of its codes, which is where the section's prose may name the table. The
+# entry for the World Bank stands where the title page names an income group
+# beside the countries, from which the box on mixed groups takes its own.
 show_ichi_source <- surgery_prose_names_table
-show_world_bank_source <- "wb_class" %in%
-  names(reference_data$metadata$countries) &&
-  nrow(reference_data$metadata$countries) > 0
+show_world_bank_source <-
+  names_an_income_group(reference_data$metadata$countries)
 
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The
