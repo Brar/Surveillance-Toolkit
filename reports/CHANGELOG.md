@@ -263,11 +263,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement beside it stands as high as
   the emblem.
-- Where a Partner or Reference Report table takes a landscape page in the PDF,
-  the section heading and the texts that open its section now stand on that
-  page with the table, instead of the last page of portrait text before it. A
-  table that fits the portrait page, and the sentence in the place of a
-  withheld table, keep their heading and texts portrait as before.
+- In the PDF, the infectious-agent table of the Partner and Reference Reports
+  now takes a landscape page of its own that opens with the table's caption
+  and holds its notes with it, while the section heading and the texts
+  opening the section stand in the portrait flow before it. The antibiotic
+  use table, which runs over several landscape pages in any case, still opens
+  its landscape page with its heading. A table that fits the portrait page,
+  and the sentence in the place of a withheld table, keep their heading and
+  texts portrait as before.
 - The landscape page of the Partner and Reference Reports is landscape in its
   own right: the header stands at the top and the footer, with its emblem,
   funding statement, rule, and page number, at the bottom, all upright. Before,

@@ -32,6 +32,12 @@ include_localised("_methods-agent-per-infection.Rmd")
 
 ```{r}
 #| output: asis
+#| eval: !expr 'isTRUE(params$includeAgentPerInfectionRateTable) && ia_landscape_calls("ia_landscape")'
+cat(ia_landscape_open())
+```
+
+```{r}
+#| output: asis
 #| label: tbl-agent-per-infection-rate
 #| tbl-cap: !expr 'if (ia_engine) sR$`tbl-agent-per-infection-rate`$tbl_cap_engine else sR$`tbl-agent-per-infection-rate`$`tbl-cap`'
 #| tbl-cap-location: top

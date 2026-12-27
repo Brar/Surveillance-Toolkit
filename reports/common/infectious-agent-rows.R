@@ -185,8 +185,9 @@ ia_italic_ranks <- c(
 # running over the text block as their sum past 100 per cent does. Two parts
 # of this stand here: the factor scaling a wide table's column widths to that
 # width in the ratios the portrait page gave them, and the two fences that
-# place a section — its heading, its opening texts, and the wide table — on
-# landscape pages of their own, which two macros of the PDF preamble set up.
+# take whatever stands between them — the agent table with its notes, or the
+# antibiotic table with the heading riding along — onto landscape pages of
+# their own, which two macros of the PDF preamble set up.
 # A page that is landscape itself keeps the running header and footer upright
 # with it, which a page the viewer turns does not. The report files hand
 # `cat()` the fences and read them from a guarded chunk of their own, so a
