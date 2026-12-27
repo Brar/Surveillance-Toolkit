@@ -90,10 +90,11 @@ expected_patient_rules <- function() {
       "PAT_VR011",               # rule 50: the device association without days
       "PAT_VR012", "PAT_VR012",  # rule 52, and rule 21 with its open slot
       "PAT_VR013",               # rule 64: the event in another department
-      "PAT_VR014", "PAT_VR014", "PAT_VR014"),
+      "PAT_VR014", "PAT_VR014", "PAT_VR014",
       # rules 73, 25, 26: the enrolment with no events at all
+      "PAT_VR015"),              # rule 75: the sepsis form with a blank answer
     rule_id = c(1L, 3L, 18L, 5L, 20L, 22L, 49L, 50L, 52L, 21L, 64L, 73L,
-                25L, 26L),
+                25L, 26L, 75L),
     # The finding text as the report prints it, up to the reference to the
     # detailed information (which the test above holds separately). The
     # renderer escapes every punctuation character of a value it interpolates,
@@ -113,7 +114,8 @@ expected_patient_rules <- function() {
       "* Rule 64 (warning): The event is recorded under a department other than the one its stay stands under. The analyses count an infection and its days for the department of the stay wherever the record was recorded, so what the message reports is a record the team wants to look at, not one the analyses misread, and it asks which side of the pair carries the wrong department.",
       "* Rule 73 (warning): The patient record holds no birth weight although a gestational age is recorded. Without a birth weight the patient falls outside the reports that group by birth weight.",
       "* Rule 25: The patient record has a completed enrolment but no surveillance end form.",
-      "* Rule 26: The patient record has a completed enrolment but no admission form."),
+      "* Rule 26: The patient record has a completed enrolment but no admission form.",
+      "* Rule 75 (warning): The completed form leaves the field 'Vascular catheter association' blank."),
     stringsAsFactors = FALSE)
 }
 
@@ -184,10 +186,10 @@ test_that("the listing carries each patient's findings as its rule sentences", {
       expect_true(grepl(sentence, block[[1]], fixed = TRUE),
                   info = sentence)
   }
-  # The corpus's two warning rules render as warnings and the error rules
+  # The corpus's three warning rules render as warnings and the error rules
   # carry no severity word: the warning kinds are part of the corpus's own
   # design, so their loss would be the corpus or the render drifting.
-  expect_equal(bulleted_warning_rules(out$problems_listing), c(64L, 73L))
+  expect_equal(bulleted_warning_rules(out$problems_listing), c(64L, 73L, 75L))
   for (patient_id in paste0("PAT_VR00", 1:4))
     expect_length(blocks[grepl(listing_needle(patient_id), blocks,
                                fixed = TRUE)], 0L)

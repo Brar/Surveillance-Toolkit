@@ -1341,11 +1341,15 @@ test_that("no report tells an agent of the withheld infections alone from one ne
   }
   references <- lapply(list(found_alone, never_found),
                        withheld_marked_reference, marks = overall_rate)
-  # The case is one only where the calculation did take rows out.
-  expect_identical(nrow(references[[1]][[agent_slots[[1]]]]),
-                   nrow(references[[2]][[agent_slots[[1]]]]))
-  expect_true(any(!is.na(references[[1]]$withheld$key_column) &
-                    references[[1]]$withheld$part == "row_removed"))
+  # The case is one only where the calculation did take rows out. The record
+  # of the removal does not show that: it stands on both references alike.
+  for (slot in agent_slots) {
+    expect_lt(nrow(references[[1]][[slot]]), nrow(found_alone$ref[[slot]]))
+    expect_identical(nrow(references[[1]][[slot]]),
+                     nrow(references[[2]][[slot]]))
+  }
+  expect_true("row_removed" %in% references[[1]]$withheld$part)
+  expect_identical(references[[1]]$withheld, references[[2]]$withheld)
 
   printed <- function(report, data_name, data, rows) {
     tbl <- render_case(report, "all", data_name, data,
