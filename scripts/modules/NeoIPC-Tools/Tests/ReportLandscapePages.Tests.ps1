@@ -112,7 +112,7 @@ BeforeAll {
         return '---' + "`n" + (ConvertTo-Yaml $front) + '---'
     }
 
-    function script:Render-SmallDocument {
+    function script:Build-SmallDocument {
         param([string]$Directory)
 
         $mdPath = Join-Path $Directory 'landscape.md'
@@ -149,7 +149,7 @@ Describe 'The landscape pages of a report render' {
             $script:SkipReason = 'PyMuPDF is not installed; the page facts cannot be read'
         }
         else {
-            $script:Facts = Render-SmallDocument -Directory $TestDrive
+            $script:Facts = Build-SmallDocument -Directory $TestDrive
             $script:Landscape = @($script:Facts.pages | Where-Object { $_.width -gt $_.height })
             $script:PortraitAfter = $script:Facts.pages |
                 Where-Object { $_.number -gt ($script:Landscape | Measure-Object -Property number -Maximum).Maximum } |
