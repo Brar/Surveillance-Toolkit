@@ -20,6 +20,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   and the Commission is not responsible for any use that may be made of the
   information it contains. The reports by birth weight and gestational age carry
   it too, and no other report does.
+- The closing section "Sources and Attributions" of the Partner and Reference
+  Reports has a third part, "Sources of Other Classifications". It names the
+  International Classification of Health Interventions (ICHI) of the World
+  Health Organization, where the footnote of the table of surgical procedures
+  gives one of its codes, and the World Bank's country and lending groups,
+  where the title page groups the countries by them.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the

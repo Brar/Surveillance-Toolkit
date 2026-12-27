@@ -1966,6 +1966,7 @@ sourcesAttributions:
     source sets; those terms stay the source's own.
   infectiousAgentSources: Sources of the Infectious-Agent Classification
   antibioticSources: Sources of the Antibiotic Classification
+  otherClassificationSources: Sources of Other Classifications
   # Shown only in a translated edition. The citations and licence notices stand in
   # their original wording; what a reader reads here was translated from English.
   # Translators: the {licence} placeholder is filled with the licence's own
