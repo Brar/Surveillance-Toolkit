@@ -279,8 +279,8 @@ certificate_data <- function(data, instance) {
   read <- 0L
   for (e in code) {
     if (!is.call(e)) next
-    helper <- identical(e[[1L]], quote(`<-`)) && as.character(e[[2L]])[[1L]] %in%
-      c("events_carry_stay_department", "stay_end_form_years")
+    helper <- identical(e[[1L]], quote(`<-`)) &&
+      identical(as.character(e[[2L]]), "stay_end_form_years")
     fetch <- identical(e[[1L]], quote(`if`)) &&
       grepl("is.null(data$nPatients)", paste(deparse(e[[2L]]), collapse = " "), fixed = TRUE)
     if (helper || fetch) {
@@ -288,7 +288,7 @@ certificate_data <- function(data, instance) {
       over_instance(instance, eval(e, env))
     }
   }
-  expect_identical(read, 3L)
+  expect_identical(read, 2L)
   env$data
 }
 
