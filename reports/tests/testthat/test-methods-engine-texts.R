@@ -404,7 +404,7 @@ test_that("the Partner testing-table introduction names the measures its table h
   })())
 })
 
-test_that("the per-agent methods paragraph names the engine's row and Total denominators", {
+test_that("the per-agent methods paragraph says what a row of the engine's table gives", {
   for (report in c("Partner-Report", "Reference-Report")) {
     local((function() {
       leaked <- c("agent_per_infection_engine")
@@ -416,14 +416,16 @@ test_that("the per-agent methods paragraph names the engine's row and Total deno
       engine_out <- methods_text(report, "_methods-agent-per-infection.Rmd")
       expect_match(collapse_ws(out),
                    "relative to the number of infections in which any infectious agent was identified")
-      expect_match(collapse_ws(engine_out),
-                   "other than Unidentifiable, Not listed, or a code the released list lacks")
-      expect_match(collapse_ws(engine_out),
-                   "every microbiologically confirmed infection")
-      # A row other than the Total is a share and cannot pass 100%; only
-      # the Total, agents per 100 confirmed infections, can.
-      expect_match(collapse_ws(engine_out),
-                   "Only the Total can exceed 100%, where infections are polymicrobial")
+      # The Total gives infectious agents per 100 infections, so the sentence
+      # on the shares leaves it out.
+      expect_match(
+        collapse_ws(engine_out),
+        paste("Each row below the Total gives the share of infections with an",
+              "infectious agent of that row, among all infections with an",
+              "identified infectious agent. The rows do not add up to 100%,",
+              "since an infection can have several infectious agents, and each",
+              "counts in every group it belongs to."),
+        fixed = TRUE)
       expect_no_match(collapse_ws(engine_out),
                       "Values above 100% are expected")
       expect_no_match(collapse_ws(engine_out),
@@ -1320,24 +1322,46 @@ test_that("the infectious-agent files render the fallback in each slot", {
 })
 
 # The engine's per-agent table counts the rows over the confirmed infections
-# with a listed infectious agent — the Total alone is over every confirmed
-# infection, as its own note of the agents that count there only says. The
-# formula's denominator, the type columns' note, and the Partner column's
-# note all name the two denominators apart.
-test_that("the per-agent table's texts keep the rows' denominator apart from the Total's", {
-  local((function() {
-    leaked <- c("params")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    section <- sR$`tbl-agent-per-infection-rate`
-    for (key in c("rate_denominator_engine", "type_share_footnote",
-                  "rate_footnote_engine")) {
-      text <- collapse_ws(section[[key]])
-      expect_match(text,
-                   "other than Unidentifiable, Not listed, or a code")
-      expect_match(text, "Total")
-    }
-  })())
+# with a listed infectious agent; the Total alone gives infectious agents, over
+# every confirmed infection. So a note on the rate says which infections are
+# "identified" ones, and a note on the Total's own name says what it gives.
+test_that("the per-agent table's notes explain the rate, the Total, and the columns", {
+  cases <- list(
+    list(report = "Partner-Report", name = "benchmark_data",
+         data = fixture_calc_benchmark_dataset(),
+         columns = c(
+           "N: The infections in your department with an infectious agent of the row; in the Total, the number of infectious agents.",
+           "Rate: The Agent-per-Infection Rate for your department.")),
+    list(report = "Reference-Report", name = "reference_data",
+         data = fixture_reference_dataset(),
+         columns = "N: The infections with an infectious agent of the row; in the Total, the number of infectious agents."))
+  for (case in cases) {
+    tbl <- render_case(case$report, "all", case$name, case$data,
+                       "tbl-agent-per-infection-rate")
+    notes <- tbl$`_footnotes`
+    text <- vapply(
+      notes$footnotes, function(note) collapse_ws(as.character(note)), "")
+    at_rate <- notes$locname == "columns_groups" &
+      notes$grpname %in% "infectious_agent_detection_rate"
+    expect_identical(sum(at_rate), 2L, info = case$report)
+    expect_true(any(grepl(
+      "\\text{Infections with an identified infectious agent}",
+      text[at_rate], fixed = TRUE)), info = case$report)
+    expect_true(
+      "Identified: Named in the NeoIPC list of infectious agents, so not “Unidentifiable” or “Not listed”."
+        %in% text[at_rate], info = case$report)
+    expect_true(
+      "By infection type: The Agent-per-Infection Rate for each infection type alone."
+        %in% text[notes$locname == "columns_groups" & !at_rate],
+      info = case$report)
+    at_total <- notes$locname == "stub"
+    expect_identical(as.integer(notes$rownum[at_total]), 1L, info = case$report)
+    expect_identical(
+      unname(text[at_total]),
+      "Total: The number of infectious agents per 100 microbiologically confirmed infections, so it can exceed 100.",
+      info = case$report)
+    expect_in(case$columns, text[notes$locname == "columns_columns"])
+  }
 })
 
 # The antibiotic utilization methods text states the use rate's scale, so the

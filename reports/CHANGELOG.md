@@ -287,6 +287,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
+- The table of the infectious agents found in infections explains itself in plain words: what a row's share
+  counts among which infections, why the rows do not add up to 100%, and what the Total gives. The formula of
+  its rate stands without the exceptions that filled it, and a note says what an identified infectious agent
+  is. A dataset stored in the older form keeps its texts, since its rows count infectious agents and not
+  infections.
 - The text above the table of surgical site infections and the notes beneath it say what each row gives: the
   infections of its type, per 100 of the same surgical procedures. The procedures "of the row" are named only
   where the table prints the procedure groups, whose strata now stand indented beneath them. The note on the

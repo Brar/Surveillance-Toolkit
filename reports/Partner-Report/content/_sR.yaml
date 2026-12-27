@@ -838,17 +838,10 @@ tbl-organism-resistance-rate:
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with this infectious agent detected in your department's infants."
   n_footnote_engine: >-
-    {column}: The microbiologically confirmed infections in your
-    department's infants in which an infectious agent at or beneath the row
-    was found. The Total counts the infectious agents in all
-    microbiologically confirmed infections.
+    {column}: The infections in your department with an infectious agent of
+    the row; in the Total, the number of infectious agents.
   rate_footnote: "{column}: The percentage of infections in your department where this infectious agent was detected."
-  rate_footnote_engine: >-
-    {column}: The percentage of your department's microbiologically confirmed
-    infections with an infectious agent other than Unidentifiable, Not
-    listed, or a code the released list lacks in which an infectious agent at
-    or beneath the row was found. The Total gives the infectious agents per
-    100 microbiologically confirmed infections.
+  rate_footnote_engine: "{column}: The Agent-per-Infection Rate for your department."
 
 tbl-device-associated-incidence-density-rates:
   n_footnote: "{column}: The aggregated number of device-associated infections in your department's infants."

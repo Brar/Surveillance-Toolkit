@@ -223,8 +223,8 @@ formula_parts <- list(
   "tbl-infectious-agent-detection-rate" =
     c("Number of tested infections with agent", "Number of tested infections"),
   "tbl-agent-per-infection-rate" =
-    c("Number of microbiologically confirmed infections with an infectious agent at or",
-      "Number of microbiologically confirmed infections with an infectious agent other than"),
+    c("Infections with an infectious agent of the row",
+      "Infections with an identified infectious agent"),
   "tbl-abr-infection-rate" =
     c("Infections with at least one infectious agent recorded resistant", "Patient-days"),
   "tbl-organism-resistance-rate" =

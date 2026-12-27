@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 20:47+0100\n"
+"POT-Creation-Date: 2026-12-27 20:48+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1444,7 +1444,7 @@ msgstr ""
 #. type: Hash Value: methods agent_per_infection_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The agent-per-infection rate measures how frequently specific infectious agents are found relative to the number of microbiologically confirmed infections with an infectious agent other than Unidentifiable, Not listed, or a code the released list lacks; the Total counts the infectious agents in every microbiologically confirmed infection. Only the Total can exceed 100%, where infections are polymicrobial. Diagnostic challenges specific to neonates — including low blood volume reducing culture sensitivity and elevated contamination risk — may influence detection patterns."
+msgid "The table shows which infectious agents were found in the infections. Each row below the Total gives the share of infections with an infectious agent of that row, among all infections with an identified infectious agent. The rows do not add up to 100%, since an infection can have several infectious agents, and each counts in every group it belongs to. Diagnostic challenges specific to neonates — including low blood volume reducing culture sensitivity and elevated contamination risk — may influence detection patterns."
 msgstr ""
 
 #. type: Hash Value: methods antibiotic_utilization
@@ -2053,6 +2053,12 @@ msgstr ""
 msgid "A row leaves out the departments that found infectious agents of the row to which its resistance category applies, but tested none of them for this resistance."
 msgstr ""
 
+#. type: Hash Value: tbl-agent-per-infection-rate identified_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Identified: Named in the NeoIPC list of infectious agents, so not “Unidentifiable” or “Not listed”."
+msgstr ""
+
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2062,13 +2068,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: The microbiologically confirmed infections in which an infectious agent at or beneath the row was found. The Total counts the infectious agents in all microbiologically confirmed infections."
-msgstr ""
-
-#. type: Hash Value: tbl-agent-per-infection-rate no_data
-#: reports/common.yaml:1
-#, no-wrap
-msgid "No infectious agent data available for these report settings."
+msgid "{column}: The infections with an infectious agent of the row; in the Total, the number of infectious agents."
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate pooled_footnote
@@ -2086,7 +2086,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate rate_denominator_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Number of microbiologically confirmed infections with an infectious agent other than Unidentifiable, Not listed, or a code the released list lacks (the Total: number of microbiologically confirmed infections)"
+msgid "Infections with an identified infectious agent"
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate rate_name
@@ -2104,7 +2104,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate rate_numerator_engine
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Number of microbiologically confirmed infections with an infectious agent at or beneath the row (the Total: number of infectious agents)"
+msgid "Infections with an infectious agent of the row"
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate sparse_units_engine
@@ -2125,6 +2125,12 @@ msgstr ""
 msgid "Infectious Agents Detected in Microbiologically Confirmed Nosocomial Infections"
 msgstr ""
 
+#. type: Hash Value: tbl-agent-per-infection-rate total_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{row}: The number of infectious agents per 100 microbiologically confirmed infections, so it can exceed 100."
+msgstr ""
+
 #. type: Hash Value: tbl-agent-per-infection-rate total_only_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2140,7 +2146,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate type_share_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Each column gives the share of that type's microbiologically confirmed infections with an infectious agent other than Unidentifiable, Not listed, or a code the released list lacks in which an infectious agent at or beneath the row was found. The Total's share is over every microbiologically confirmed infection of that type."
+msgid "{column}: The Agent-per-Infection Rate for each infection type alone."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization abbreviations
@@ -4810,7 +4816,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate n_footnote_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The microbiologically confirmed infections in your department's infants in which an infectious agent at or beneath the row was found. The Total counts the infectious agents in all microbiologically confirmed infections."
+msgid "{column}: The infections in your department with an infectious agent of the row; in the Total, the number of infectious agents."
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate rate_footnote
@@ -4822,7 +4828,7 @@ msgstr ""
 #. type: Hash Value: tbl-agent-per-infection-rate rate_footnote_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The percentage of your department's microbiologically confirmed infections with an infectious agent other than Unidentifiable, Not listed, or a code the released list lacks in which an infectious agent at or beneath the row was found. The Total gives the infectious agents per 100 microbiologically confirmed infections."
+msgid "{column}: The Agent-per-Infection Rate for your department."
 msgstr ""
 
 #. type: Hash Value: tbl-antibiotic-utilization n_footnote

@@ -473,7 +473,9 @@ if (!is.null(tbl_data) &&
         level = if (has_reference) 2 else 1
       ) |>
       tab_footnote(
-        footnote = sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+          column = sR$`tbl-agent-per-infection-rate`$type_columns_label),
         locations = cells_column_spanners(spanners = "agent_type_shares"),
         placement = "right"
       )
@@ -496,6 +498,17 @@ if (!is.null(tbl_data) &&
     )
 
   if (ia_engine) {
+    tbl <- tbl |>
+      tab_footnote(
+        footnote = sR$`tbl-agent-per-infection-rate`$identified_footnote,
+        locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
+        placement = "right") |>
+      tab_footnote(
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$total_footnote, row = sR$total),
+        locations = cells_stub(rows = tbl_data$level == 0),
+        placement = "right")
+
     # A share is flagged where its denominator is sparse; the Total, a count
     # and not a share, is flagged on its own count. The denominators are not
     # printed, so the footnote marks the share itself. The stored flag

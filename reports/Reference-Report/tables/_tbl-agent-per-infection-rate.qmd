@@ -345,6 +345,19 @@ gt_tbl <- gt_tbl |>
     locations = cells_column_labels(columns = sR$table_headers$pooled),
     placement = "right")
 
+if (ia_engine) {
+  gt_tbl <- gt_tbl |>
+    tab_footnote(
+      footnote = sR$`tbl-agent-per-infection-rate`$identified_footnote,
+      locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
+      placement = "right") |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-agent-per-infection-rate`$total_footnote, row = sR$total),
+      locations = cells_stub(rows = tbl_data$level == 0),
+      placement = "right")
+}
+
 if (length(ia_types) > 0) {
   gt_tbl <- gt_tbl |>
     tab_spanner(
@@ -354,7 +367,9 @@ if (length(ia_types) > 0) {
       level = 2
     ) |>
     tab_footnote(
-      footnote = sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+      footnote = interpolate_translation(
+        sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+        column = sR$`tbl-agent-per-infection-rate`$type_columns_label),
       locations = cells_column_spanners(spanners = "agent_type_shares"),
       placement = "right"
     )

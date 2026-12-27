@@ -1113,25 +1113,31 @@ tbl-organism-resistance-rate:
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infectious agents in all infections."
   n_footnote_engine: >-
-    {column}: The microbiologically confirmed infections in which an
-    infectious agent at or beneath the row was found. The Total counts the
-    infectious agents in all microbiologically confirmed infections.
-  no_data: "No infectious agent data available for these report settings."
+    {column}: The infections with an infectious agent of the row; in the
+    Total, the number of infectious agents.
+  # Translators: the note on the word "identified" in the text above the table
+  # and in the denominator of the rate's formula, `rate_denominator_engine`:
+  # begin it with that word as you translate it there. "Unidentifiable" and
+  # "Not listed" are the entries of the infectious-agent list for an
+  # infectious agent without a name in it.
+  identified_footnote: >-
+    Identified: Named in the NeoIPC list of infectious agents, so not
+    “Unidentifiable” or “Not listed”.
+  # Translators: the placeholder {row} is replaced by the name of the table's
+  # first row, "Total", already translated.
+  total_footnote: >-
+    {row}: The number of infectious agents per 100 microbiologically confirmed
+    infections, so it can exceed 100.
   pooled_footnote: "{column}: The Agent-per-Infection Rate calculated across all infants from all departments."
   rate_denominator: "Number of infections where an infectious agent was detected"
-  rate_denominator_engine: >-
-    Number of microbiologically confirmed infections with an infectious agent
-    other than Unidentifiable, Not listed, or a code the released list lacks
-    (the Total: number of microbiologically confirmed infections)
+  rate_denominator_engine: "Infections with an identified infectious agent"
   # The entity the engine's rate denominates on, for the share form of the
   # sparse-data footnote. The older dataset counts agents per infection — a
   # ratio — and keeps the rate form there.
   sparse_units_engine: "microbiologically confirmed infections"
   rate_name: "Agent-per-Infection Rate"
   rate_numerator: "Number of infectious agents that were detected in infections"
-  rate_numerator_engine: >-
-    Number of microbiologically confirmed infections with an infectious agent at or
-    beneath the row (the Total: number of infectious agents)
+  rate_numerator_engine: "Infections with an infectious agent of the row"
   tbl-cap: "Infectious Agents Detected in Nosocomial Infections"
   tbl_cap_engine: >-
     Infectious Agents Detected in Microbiologically Confirmed Nosocomial
@@ -1141,12 +1147,9 @@ tbl-agent-per-infection-rate:
     under a code the released infectious-agent list lacks; they count in the
     Total only.
   type_columns_label: "By infection type"
-  type_share_footnote: >-
-    Each column gives the share of that type's microbiologically confirmed
-    infections with an infectious agent other than Unidentifiable, Not
-    listed, or a code the released list lacks in which an infectious agent at
-    or beneath the row was found. The Total's share is over every
-    microbiologically confirmed infection of that type.
+  # Translators: the placeholder {column} is replaced by the heading of these
+  # columns, `type_columns_label` above, already translated.
+  type_share_footnote: "{column}: The Agent-per-Infection Rate for each infection type alone."
 tbl-device-associated-incidence-density-rates:
   dev_ass_incidence_density_rate: "Device-Associated Incidence Density Rate"
   grp_vc: "Vascular catheter-associated sepsis / bloodstream infection"
@@ -1837,15 +1840,17 @@ methods:
     infections. Diagnostic challenges specific to neonates — including low blood
     volume reducing culture sensitivity and elevated contamination risk — may
     influence detection patterns.
+  # Translators: "Total" is the name of the table's first row, and "identified"
+  # is explained in a note beneath the table.
   agent_per_infection_engine: >-
-    The agent-per-infection rate measures how frequently specific infectious
-    agents are found relative to the number of microbiologically confirmed
-    infections with an infectious agent other than Unidentifiable, Not listed,
-    or a code the released list lacks; the Total counts the infectious agents
-    in every microbiologically confirmed infection. Only the Total can exceed
-    100%, where infections are polymicrobial. Diagnostic challenges specific
-    to neonates — including low blood volume reducing culture sensitivity and
-    elevated contamination risk — may influence detection patterns.
+    The table shows which infectious agents were found in the infections. Each
+    row below the Total gives the share of infections with an infectious agent
+    of that row, among all infections with an identified infectious agent. The
+    rows do not add up to 100%, since an infection can have several infectious
+    agents, and each counts in every group it belongs to. Diagnostic
+    challenges specific to neonates — including low blood volume reducing
+    culture sensitivity and elevated contamination risk — may influence
+    detection patterns.
   resistant_pathogens: >-
     This section reports the rate at which detected pathogens fall into specific
     resistance categories. An empty table indicates that no resistant organisms were
