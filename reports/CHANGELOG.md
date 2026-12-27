@@ -442,7 +442,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table's name, heading, and introduction where they spoke of organisms; the
   defined term "recognized pathogen" stands, as it marks the contrast with the
   common commensals. The texts that print only for a dataset of an older
-  release and the methods text on the intervals still carry the older words.
+  release still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.
@@ -741,6 +741,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The methods of both reports describe the confidence intervals that the figures beside them have, which
+  allow for events that cluster in the same patients and departments; for a dataset that an earlier release
+  stored, they name that release's methods. The Partner Report adds whether the department's own intervals
+  take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
 - A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,

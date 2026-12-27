@@ -165,6 +165,15 @@ reference_period <- function(dataset) {
   paste(vapply(limits, format, character(1)), collapse = " to ")
 }
 
+# Whether the metadata of a joined benchmark names the reference whose design
+# effects the department's own figures took, where NULL or NA means they took
+# none. The one place that condition is read, by the caution below and by the
+# choice of the text on the department's own intervals.
+network_effects_named <- function(benchmark) {
+  effects <- benchmark$metadata$own$network_effects
+  !(is.null(effects) || is.na(effects))
+}
+
 # What whoever builds a Partner Report should know where the figures of its
 # department took no design effects of the network, or NULL where they did or
 # where the report compares with no reference. `benchmark` is what
@@ -173,9 +182,8 @@ reference_period <- function(dataset) {
 # NEOIPC-PERMANENT(dataset-format): a dataset stored before the metadata named
 # it took none, and reads so here.
 network_effects_caution <- function(benchmark) {
-  effects <- benchmark$metadata$own$network_effects
   if (!"ref" %in% benchmark$dataset_names ||
-      !(is.null(effects) || is.na(effects))) {
+      network_effects_named(benchmark)) {
     return(NULL)
   }
   paste0(
@@ -186,6 +194,44 @@ network_effects_caution <- function(benchmark) {
       " The reference of a birth-weight class or gestational-age range holds ",
       "none; the calculation takes them from the overall reference, where it ",
       "is given that beside it."))
+}
+
+# Whether the interval engine calculated the figures of `dataset` — the
+# method its texts then name — or an earlier release stored them. Only the
+# engine writes a flag column beside every interval, in every kind of
+# dataset: `no_interval` on the overall figures, `no_interval_own` beside a
+# department's own, `no_interval_ref` beside a reference's; a figure that
+# carries a measure or a test keeps the word and the side in its flag, as
+# in `no_interval_share_own` or `tested_no_interval_own`. A dataset stored
+# by an earlier release holds the limits of its exact Poisson, Wilson, and
+# bootstrap intervals and none of these flags. The flags, not the design
+# effect, are the sign that holds for every report: a class or range takes
+# the overall reference's design effect and stores none of its own.
+# `reports/Partner-Report/metric-states.R` tells the two shapes apart by the
+# reference side's flags. `side` is "own" for the Partner Report, whose texts
+# describe the department's own intervals and whose data calculated today
+# always carries their flags, and "reference" for the Reference Report; a
+# stored Partner join carries the reference side's flags from its stored
+# reference and must still read as stored.
+# NEOIPC-PERMANENT(dataset-format): a stored dataset outlives every release,
+# and a rename of one of these columns, or a call that stops naming the
+# department's dataset `own`, reads a new dataset as a stored one.
+interval_engine_workings <- function(dataset, side) {
+  flag <- if (side == "own") "no_interval.*_own$" else "no_interval"
+  any(vapply(dataset, function(member) {
+    is.data.frame(member) && any(grepl(flag, names(member)))
+  }, logical(1)))
+}
+
+# Whether any table of a joined benchmark holds a pooled figure of the
+# reference. The figures decide: a join that refuses every table of its
+# reference, as of one stored under other rate definitions, still names the
+# reference and leaves the columns of its figures empty.
+holds_reference_figures <- function(benchmark) {
+  any(vapply(benchmark, function(member) {
+    is.data.frame(member) &&
+      !all(is.na(member[grepl("^pooled.*_ref$", names(member))]))
+  }, logical(1)))
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the

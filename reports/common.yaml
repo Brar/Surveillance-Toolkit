@@ -1687,27 +1687,33 @@ methods:
     quartiles are suppressed to avoid presenting unreliable distributional
     estimates.
   ci_rates: >-
-    Confidence intervals for rates use exact Poisson methods when the denominator
-    is an exposure measure (such as patient-days or device-days) and Wilson score
-    intervals when the denominator is a count of discrete entities (such as the
-    number of infections or pathogens tested). Both methods provide reliable
-    coverage for small counts including zero.
-  ci_quartile_bootstrap: >-
-    Confidence intervals for reference quartiles are computed using a parametric
-    bootstrap that propagates both within-department sampling uncertainty and
-    cross-department distributional uncertainty. Department-level rates are
-    resampled 2,000 times using non-informative prior distributions, and quartiles
-    are recalculated for each iteration. The reported bounds represent the 2.5th
-    and 97.5th percentiles of the bootstrap distribution.
+    Confidence intervals are 95% intervals. They allow for events and days that
+    cluster in the same patients and, in pooled figures, in the same departments
+    (gamma intervals for rates and ratios, Clopper-Pearson intervals for shares,
+    on counts divided by a design effect).
+  ci_rates_own_network: >-
+    Where a department's own patients say too little about this clustering, its
+    intervals take the clustering found in the whole network.
+  ci_rates_own_alone: >-
+    Where few of the department's patients carry a figure, they say little
+    about this clustering, and its interval may be too narrow.
+  # The two rate texts and the two quartile texts below stand for a dataset
+  # stored by an earlier release, whose intervals hold a release's own method
+  # and none of the workings the interval engine writes beside its figures.
+  ci_rates_stored: >-
+    Confidence intervals are 95% intervals that treat every event as
+    independent (exact Poisson or Wilson score intervals, depending on the
+    figure).
+  ci_quartiles: >-
+    The confidence interval of a quartile runs between the rates of two
+    departments, chosen by their rank (order-statistic interval).
+  ci_quartiles_stored: >-
+    The confidence intervals of the quartiles come from a parametric bootstrap
+    of the departments' rates.
   sparse_data: >-
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
     flagged accordingly.
-  no_interval_rule: >-
-    Where the uncertainty of a figure cannot be estimated from the data, the
-    figure prints without a confidence interval and its row carries a note
-    that says so. Where a table prints no interval, the flags on small counts
-    call the figure uncertain without reference to an interval.
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are

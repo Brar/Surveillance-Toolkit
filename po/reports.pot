@@ -1447,16 +1447,40 @@ msgstr ""
 msgid "Antibiotic utilization is reported per individual substance, the substances grouped by their ATC 4th level. The exposure density rate measures substance-days per 100 patient-days. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive. Each substance is counted separately; a patient receiving two antibiotics on the same day contributes one day to each substance's tally. Because of combination therapy, the sum of individual substance rates can exceed the total antibiotic exposure rate."
 msgstr ""
 
-#. type: Hash Value: methods ci_quartile_bootstrap
+#. type: Hash Value: methods ci_quartiles
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Confidence intervals for reference quartiles are computed using a parametric bootstrap that propagates both within-department sampling uncertainty and cross-department distributional uncertainty. Department-level rates are resampled 2,000 times using non-informative prior distributions, and quartiles are recalculated for each iteration. The reported bounds represent the 2.5th and 97.5th percentiles of the bootstrap distribution."
+msgid "The confidence interval of a quartile runs between the rates of two departments, chosen by their rank (order-statistic interval)."
+msgstr ""
+
+#. type: Hash Value: methods ci_quartiles_stored
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The confidence intervals of the quartiles come from a parametric bootstrap of the departments' rates."
 msgstr ""
 
 #. type: Hash Value: methods ci_rates
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Confidence intervals for rates use exact Poisson methods when the denominator is an exposure measure (such as patient-days or device-days) and Wilson score intervals when the denominator is a count of discrete entities (such as the number of infections or pathogens tested). Both methods provide reliable coverage for small counts including zero."
+msgid "Confidence intervals are 95% intervals. They allow for events and days that cluster in the same patients and, in pooled figures, in the same departments (gamma intervals for rates and ratios, Clopper-Pearson intervals for shares, on counts divided by a design effect)."
+msgstr ""
+
+#. type: Hash Value: methods ci_rates_own_alone
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Where few of the department's patients carry a figure, they say little about this clustering, and its interval may be too narrow."
+msgstr ""
+
+#. type: Hash Value: methods ci_rates_own_network
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Where a department's own patients say too little about this clustering, its intervals take the clustering found in the whole network."
+msgstr ""
+
+#. type: Hash Value: methods ci_rates_stored
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Confidence intervals are 95% intervals that treat every event as independent (exact Poisson or Wilson score intervals, depending on the figure)."
 msgstr ""
 
 #. type: Hash Value: methods crude_rates
@@ -1493,12 +1517,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "The positive share measures the proportion of the tested infections in which at least one infectious agent was identified. For a primary sepsis/BSI the share is over every episode, clinical sepsis included, because the form does not record whether a blood culture was taken. Higher shares for sepsis/BSI may reflect extensive microbiological workup. NEC has no row: its infectious agents are recorded only for a secondary bloodstream infection."
-msgstr ""
-
-#. type: Hash Value: methods no_interval_rule
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Where the uncertainty of a figure cannot be estimated from the data, the figure prints without a confidence interval and its row carries a note that says so. Where a table prints no interval, the flags on small counts call the figure uncertain without reference to an interval."
 msgstr ""
 
 #. type: Hash Value: methods organism_resistance
