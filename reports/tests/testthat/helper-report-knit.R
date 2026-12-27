@@ -11,6 +11,24 @@
 # setup attaches packages and assigns into the global environment, where gt
 # reads the variables of a table's column widths.
 
+# Each table of both reports under the parameter that shows it.
+report_tables <- c(
+  "tbl-incidence-density-rates" = "includeIncidenceDensityTable",
+  "tbl-device-associated-incidence-density-rates" =
+    "includeDeviceAssociatedIncidenceDensityTable",
+  "tbl-secondary-bsi-rates" = "includeSecondaryBsiRateTable",
+  "tbl-agent-per-infection-rate" = "includeAgentPerInfectionRateTable",
+  "tbl-abr-infection-rate" = "includeResistantPathogenInfectionRateTable",
+  "tbl-organism-resistance-rate" = "includeOrganismResistanceRateTable",
+  "tbl-infectious-agent-detection-rate" =
+    "includeInfectiousAgentDetectionRateTable",
+  "tbl-resistance-test-rate" = "includeAntibioticResistanceTestRateTable",
+  "tbl-risk-density-rates" = "includeRiskDensityRateTable",
+  "tbl-patients-exposed" = "includeRiskDensityRateTable",
+  "tbl-antibiotic-utilization" = "includeAntibioticUtilisationTable",
+  "tbl-surgical-procedure-rates" = "includeSurgicalProcedureRateTable",
+  "tbl-ssi-rate-per-100-procedures" = "includeSsiRateTable")
+
 # `params` changes the report's defaults; `preset` names one of its
 # `presets.json` and is laid under them. `to` is the format of Pandoc that the
 # report is knitted for, as "latex" for the PDF. The answer holds the knitted

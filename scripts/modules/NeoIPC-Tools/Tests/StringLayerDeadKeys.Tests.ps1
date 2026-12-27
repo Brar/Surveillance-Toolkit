@@ -27,8 +27,7 @@
     The checker prints a machine-readable summary (#dead-keys:, #unverified-keys:) that these tests read;
     the human "DEAD KEYS (…)" block stays for the CI log.
 
-
-.SEE ALSO
+.LINK
     scripts/Test-StringResourceLayers.ps1
 #>
 

@@ -171,7 +171,7 @@ if (!is.null(iad_table) &&
 
   # Reset to the default CI pattern in case an earlier sibling table mutated
   # the shared `ci_pattern_text` to inline.
-  ci_pattern_text <- ci_pattern_text_default
+  ci_pattern_text <- interval_pattern(tbl_data, "_ref")
 
   # The interval texts the merged cells print: the department's own intervals
   # never open a side, the reference's quartiles print an open lower limit as
@@ -292,7 +292,8 @@ if (!is.null(iad_table) &&
   # A table whose stored data predates the engine has no Tested column.
   tested <- share_col_widths(
     cw, own = "tested_pooled_own" %in% names(tbl_data),
-    reference = "tested_pooled_ref" %in% names(tbl_data))
+    reference = "tested_pooled_ref" %in% names(tbl_data),
+    quartiles = shows_quartile(tbl_data, "_ref"))
 
   if (has_reference) {
     tbl <- tbl |>
@@ -630,6 +631,7 @@ if (!is.null(iad_table) &&
   # tested share's under their own prefix.
   tbl <- hide_engine_columns(
     tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref")) |>
+    leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
   tbl

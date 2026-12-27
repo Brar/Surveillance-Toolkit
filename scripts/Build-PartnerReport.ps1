@@ -34,8 +34,8 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER OutputDir
     Directory the reports, data files, and build report are written to. A relative path resolves against the
-    caller's current location, and the directory is created when it does not exist yet. Defaults to the
-    report's _output directory.
+    caller's current location, a tilde at its start stands for the home folder, and the directory is created
+    when it does not exist yet. Defaults to the report's _output directory.
 
 .PARAMETER ReferenceDataFile
     Path to the reference data JSON passed to data generation and to the report as the reference data set the
@@ -357,10 +357,17 @@ param(
     [switch]$Quiet
 )
 
+# Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
+# ErrorAction or session silences errors, and the build would go on with other settings than those asked
+# for. Thrown again, a refusal also stops a script that calls this one, unless its session silences errors.
+trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
+
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
-# One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
-# that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
-try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+# One host for every part of the build, the department list and the report data alike.
+$Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
 
 # "all" and "none" are the whole setting, not components: naming one beside
 # another value asks for every interval and a part of it at once. The render
@@ -409,12 +416,12 @@ $reportDirPath = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' 'report
 # then make it relative to partnerReportDir for Quarto
 $resolvedReferenceDataFilePath = $null
 if ($ReferenceDataFile) {
-    # Resolve absolute path from current directory
-    $absoluteRefFilePath = Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue
+    # Resolve absolute path from current directory. The provider's path, here and below, since R and Quarto do not
+    # know a drive that the caller made with New-PSDrive.
+    $absoluteRefFilePath = (Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteRefFilePath) {
         throw "Reference data file not found: $ReferenceDataFile"
     }
-    $absoluteRefFilePath = $absoluteRefFilePath.Path
 
     # Convert to path relative to partnerReportDir for Quarto
     $resolvedReferenceDataFilePath = Resolve-Path -LiteralPath $absoluteRefFilePath -Relative -RelativeBasePath $reportDirPath
@@ -428,7 +435,7 @@ if ($OverallReferenceDataFile) {
     if (-not $ReferenceDataFile) {
         throw '-OverallReferenceDataFile lends its design effects to a comparison with the reference of a class or range, which -ReferenceDataFile names.'
     }
-    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).Path
+    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteOverallRefFilePath) {
         throw "Overall reference data file not found: $OverallReferenceDataFile"
     }
@@ -438,36 +445,28 @@ if ($OverallReferenceDataFile) {
 # Resolve DataFile if provided
 $resolvedDataFilePath = $null
 if ($DataFile) {
-    $absoluteDataFilePath = Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue
+    $absoluteDataFilePath = (Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteDataFilePath) {
         throw "Data file not found: $DataFile"
     }
-    $absoluteDataFilePath = $absoluteDataFilePath.Path
     $resolvedDataFilePath = Resolve-Path -LiteralPath $absoluteDataFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 $outputDirPath = $null
 if ($OutputDir) {
-    # Resolve a relative -OutputDir against the caller's location ($PWD), not .NET's
-    # [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-    # back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-    # PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-    $base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-    $outputDirPath = [System.IO.Path]::GetFullPath($OutputDir, $base)
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
+    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
 }
 
 # Resolve ValidationExceptionFile BEFORE changing directory (relative to caller's CWD)
 $resolvedValidationExceptionFilePath = $null
 if ($ValidationExceptionFile) {
-    $absolutePath = Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue
+    $absolutePath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absolutePath) {
         throw "Validation exception file not found: $ValidationExceptionFile"
     }
-    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath.Path -Relative -RelativeBasePath $reportDirPath
+    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # In DataFile mode no DHIS2 auth is needed, but we still scope LC_ALL.
