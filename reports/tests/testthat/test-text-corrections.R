@@ -298,6 +298,28 @@ test_that("the headings, introductions, and strings speak of infectious agents",
                    character(0))
 })
 
+# The Validation Report's reader has the forms beside it, whose fields for the
+# infectious agents are named Organism: the report keeps that word only where
+# it quotes such a field, so that the reader finds it.
+test_that("the Validation Report speaks of infectious agents, but for a field's name", {
+  files <- list.files(report_file("Validation-Report", "en"), "[.]Rmd$",
+                      full.names = TRUE)
+  expect_gt(length(files), 60L)
+  texts <- c(
+    vapply(stats::setNames(files, basename(files)), function(file)
+      paste(readLines(file, warn = FALSE, encoding = "UTF-8"),
+            collapse = " "), ""),
+    unlist(yaml::read_yaml(
+      report_file("Validation-Report", "content", "_sR.yaml"))))
+  quoted <- "'Organism(s) identified from...'"
+  expect_true(any(grepl(quoted, texts, fixed = TRUE)))
+  own_words <- gsub("{organisms}", "", gsub(quoted, "", texts, fixed = TRUE),
+                    fixed = TRUE)
+  expect_identical(
+    names(texts)[grepl("organism|pathogen", own_words, ignore.case = TRUE)],
+    character(0))
+})
+
 # A positive culture whose infectious agent the released list cannot classify
 # is rare: the note on the kinds of primary sepsis/BSI counts such infections
 # where there were some, and gives the rule alone where there were none or the

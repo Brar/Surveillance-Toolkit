@@ -6839,19 +6839,19 @@ msgstr ""
 #. type: Hash Value: problems 55 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item is '{sec_bsi_label}', but the number of secondary bloodstream infection organisms recorded is {organisms}."
+msgid "The secondary bloodstream infection item is '{sec_bsi_label}', but the number of infectious agents recorded for the secondary bloodstream infection is {organisms}."
 msgstr ""
 
 #. type: Hash Value: problems 55 description_unanswered
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item has not been answered, but the number of secondary bloodstream infection organisms recorded is {organisms}."
+msgid "The secondary bloodstream infection item has not been answered, but the number of infectious agents recorded for the secondary bloodstream infection is {organisms}."
 msgstr ""
 
 #. type: Hash Value: problems 55 summary
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item disagrees with the secondary bloodstream infection organisms recorded."
+msgid "The secondary bloodstream infection item disagrees with the infectious agents recorded for the secondary bloodstream infection."
 msgstr ""
 
 #. type: Hash Value: problems 56 description
@@ -7795,29 +7795,29 @@ msgstr ""
 #. type: Title ###
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:1
 #, markdown-text, no-wrap
-msgid "The Manually Entered Pathogen Cannot Be Assigned {#sec-problem-details-12}"
+msgid "The Manually Entered Infectious Agent Cannot Be Assigned {#sec-problem-details-12}"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:5
 #, markdown-text, no-wrap
 msgid ""
-"Since the pathogen list of the NeoIPC Surveillance Platform cannot contain all potential infectious agents occurring worldwide, we have created the option of adding pathogens that are not in the database as free text.\n"
-"When this happens, we try to find out which pathogen it is, add it to the database and then assign the pathogen entered as free text to this new pathogen so that it can be grouped and analysed in the future.\n"
+"Since the NeoIPC Surveillance Platform's list of infectious agents cannot contain all those occurring worldwide, we have created the option of adding infectious agents that are not in the database as free text.\n"
+"When this happens, we try to find out which infectious agent it is, add it to the database and then assign the infectious agent entered as free text to this new one so that it can be grouped and analysed in the future.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:8
 #, markdown-text, no-wrap
 msgid ""
-"If this message appears in the validation report, we were unable to find out which pathogen (species, genus, family) is involved for the free text entered and were therefore unable to make a meaningful assignment.\n"
-"As a result, the pathogen entered cannot appear in analyses or the reference data report.\n"
+"If this message appears in the validation report, we were unable to find out which infectious agent (species, genus, family) is involved for the free text entered and were therefore unable to make a meaningful assignment.\n"
+"As a result, the infectious agent entered cannot appear in analyses or the reference data report.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:9
 #, markdown-text, no-wrap
-msgid "If in doubt, please consult your microbiological laboratory or try to find the correct pathogen using taxonomic databases such as [LPSN](https://www.bacterio.net/), [MycoBank](https://www.mycobank.org/) or [ICTV](https://ictv.global/taxonomy) and inform us so that we can include it in the database.\n"
+msgid "If in doubt, please consult your microbiological laboratory or try to find the correct infectious agent using taxonomic databases such as [LPSN](https://www.bacterio.net/), [MycoBank](https://www.mycobank.org/) or [ICTV](https://ictv.global/taxonomy) and inform us so that we can include it in the database.\n"
 msgstr ""
 
 #. type: Title ###
@@ -8394,7 +8394,7 @@ msgstr ""
 #. type: Title ###
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:1
 #, markdown-text, no-wrap
-msgid "The Secondary Bloodstream Infection Item Disagrees With the Organisms Recorded {#sec-problem-details-31}"
+msgid "The Secondary Bloodstream Infection Item Disagrees With the Infectious Agents Recorded {#sec-problem-details-31}"
 msgstr ""
 
 #. type: Plain text
@@ -8402,22 +8402,22 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "On the pneumonia, necrotizing enterocolitis and surgical site infection forms, the secondary bloodstream infection item says whether the patient developed a bloodstream infection secondary to that infection: 'Yes', 'No', or 'No follow-up' when the department does not follow its patients for secondary bloodstream infections.\n"
-"When the item is 'Yes', at least one organism isolated from the blood is recorded in the secondary bloodstream infection organism fields; under any other answer no such organism is recorded.\n"
-"This message appears in the validation report when the item is 'Yes' and no organism is recorded, or when the item is 'No', 'No follow-up' or unanswered and organisms are recorded anyway on a pneumonia or necrotizing enterocolitis form.\n"
+"When the item is 'Yes', at least one infectious agent isolated from the blood is recorded in the fields for the infectious agents of the secondary bloodstream infection; under any other answer none is recorded there.\n"
+"This message appears in the validation report when the item is 'Yes' and no infectious agent is recorded, or when the item is 'No', 'No follow-up' or unanswered and infectious agents are recorded anyway on a pneumonia or necrotizing enterocolitis form.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:8
 #, markdown-text, no-wrap
-msgid "The second case arises on a record written by a tool or an older client that did not apply today's checks: the form clears the organisms as soon as the item changes, but on a completed form they stay visible until it is reopened for editing.\n"
+msgid "The second case arises on a record written by a tool or an older client that did not apply today's checks: the form clears the infectious agents as soon as the item changes, but on a completed form they stay visible until it is reopened for editing.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:10
 #, markdown-text, no-wrap
 msgid ""
-"Please open the form (see @sec-solution-15) and note the organisms that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.\n"
-"Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the organisms, or to the correct answer, and clear the organism fields.\n"
+"Please open the form (see @sec-solution-15) and note the infectious agents that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.\n"
+"Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the infectious agents, or to the correct answer, and clear the fields for the infectious agents.\n"
 msgstr ""
 
 #. type: Title ###
