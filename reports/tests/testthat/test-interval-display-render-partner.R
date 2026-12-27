@@ -267,9 +267,8 @@ test_that("the Partner Report renders a stored department dataset whose
            benchmark, and records both thresholds", {
   before <- ls(globalenv())
   on.exit({
-    for (f in c("partner_file", "reference_file")) {
-      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
-    }
+    if (exists("partner_file")) unlink(partner_file)
+    if (exists("reference_file")) unlink(reference_file)
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
@@ -321,9 +320,8 @@ test_that("the Partner Report reads a stored department dataset without a
            sparse-data threshold member at the engine's default of 16", {
   before <- ls(globalenv())
   on.exit({
-    for (f in c("partner_file", "reference_file")) {
-      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
-    }
+    if (exists("partner_file")) unlink(partner_file)
+    if (exists("reference_file")) unlink(reference_file)
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })

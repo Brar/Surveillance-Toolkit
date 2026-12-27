@@ -747,6 +747,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
+  report without reference data. It stood only in the layout with a reference.
+- A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
+  that installs the package.
 - The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
   table with notes. The notes were not too wide, and nothing changes on the page.
 - The Patient Data Report renders again. Its sections on infections and on
