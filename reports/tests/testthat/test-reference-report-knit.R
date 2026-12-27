@@ -161,7 +161,7 @@ test_that("a table without data prints its sentence, not the sentence's markup",
   expect_no_match(report$text, "\n## [^[:alnum:]]")
   expect_no_match(report$text, "\n## No ")
   for (sentence in c(
-    "No organism-specific resistance data available for these report settings.",
+    "No infectious-agent resistance data available for these report settings.",
     "No surgical procedure data available for this report.",
     "No surgical site infection data available for these report settings.")) {
     expect_match(report$text, paste0("\n", sentence, "\n"), fixed = TRUE)

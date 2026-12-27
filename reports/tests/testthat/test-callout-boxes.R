@@ -60,8 +60,10 @@ outlying_department <- function() {
   benchmark <- place_rows(benchmark, "abr_infection_rate_table",
                           resistance$level == 0L & resistance$abr == "cor", "high")
   groups <- benchmark$antibiotic_utilization_table$row_type == "atc5"
+  # The two measures of this table stand apart, so that neither can be listed
+  # by the states of the other.
   benchmark <- benchmark |>
-    place_rows("antibiotic_utilization_table", groups, "far_high") |>
+    place_rows("antibiotic_utilization_table", groups, "high") |>
     place_rows("antibiotic_utilization_table", groups, "far_high", measure = "_share")
   benchmark$surgery_rate_table <- readRDS(file.path(
     testthat::test_path(), "..", "fixtures", "surgery-tables.rds"
@@ -103,8 +105,7 @@ test_that("each box stands beneath its table and speaks of that table's rows", {
     "tbl-risk-density-rates" = c(
       below, "- Kangaroo care", "Low kangaroo mother care"),
     "tbl-antibiotic-utilization" = c(
-      "The following metrics are above the confidence interval of the pooled rate",
-      "- No ATC group: 60.0, upper limit 2.2", paste(
+      above, "- No ATC group", paste(
         "For each of the following groups, the share of the patients given any",
         "antibiotic who were given one of the group is above the confidence",
         "interval of the pooled share"),

@@ -38,12 +38,12 @@ with_interpretation <- function(code, edit = identity) {
   })
   install_render_setup("Partner-Report", "none")
   for (name in c("coarse_state", "classify_concordance", "select_clause",
-                 "select_action", "with_zero_advice", "resolve_table_refs",
+                 "select_action", "with_low_advice", "resolve_table_refs",
                  "assemble_interpretation",
                  "is_pooled_state", "compose_opening",
                  "compose_interpretation", "compose_grouped_dev_ass",
                  "rates_in_use", "with_one_clause", "device_rate_names",
-                 "speaking_catheters", "used_no_more", "speaking_of",
+                 "speaking_catheters", "used_no_more", "used_little", "speaking_of",
                  "positions", "with_kinds_at_zero",
                  "interpret_severe_infection", "interpret_nec", "interp",
                  "interpret_antibiotic_rates",
@@ -72,44 +72,57 @@ severe_rows <- c("si", "bsi", "hap")
 device_rows <- c("cvc", "pvc", "vs", "inv", "niv")
 rates <- c(high = "above_q3", low = "below_q1")
 
-# What each advice of a pairing is about, in words that none of the pairing's
-# others holds.
+# What each advice of a pairing on a high rate is about, in words that none of
+# the pairing's others holds.
 advice_words <- list(
   pairing_bsi = c(
     action_elevated = "catheter indication criteria and care bundle adherence",
-    action_elevated_narrowed = "concentrated in non-device-associated infections",
-    action_low = "Possible reasons are prevention,",
-    action_low_narrowed = "a low rate of non-device-associated sepsis/BSI"),
+    action_elevated_narrowed = "concentrated in non-device-associated infections"),
   pairing_dev_ass_cvc = c(
     action_elevated = "Central line indication criteria",
-    action_elevated_narrowed = "insertion and maintenance practices may be warranted rather than utilization",
-    action_low = "Possible reasons are central line care,"),
+    action_elevated_narrowed = "insertion and maintenance practices may be warranted rather than utilization"),
   pairing_dev_ass_pvc = c(
     action_elevated = "dwell time policies",
-    action_elevated_narrowed = "focused review of peripheral line management",
-    action_low = "Possible reasons are peripheral line care,"),
+    action_elevated_narrowed = "focused review of peripheral line management"),
   pairing_dev_ass_vs = c(
     action_elevated = "prevention measures may be relevant areas",
-    action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "Possible reasons are ventilatory care,"),
+    action_elevated_narrowed = "may be warranted rather than utilization"),
   pairing_dev_ass_inv = c(
     action_elevated = "prevention measures may be relevant areas",
-    action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "Possible reasons are invasive ventilation care,"),
+    action_elevated_narrowed = "may be warranted rather than utilization"),
   pairing_dev_ass_niv = c(
     action_elevated = "prevention measures may be relevant areas",
-    action_elevated_narrowed = "may be warranted rather than utilization",
-    action_low = "Possible reasons are non-invasive ventilation care,"),
+    action_elevated_narrowed = "may be warranted rather than utilization"),
   pairing_hap = c(
     action_elevated = "ventilator care bundles and weaning protocols",
-    action_elevated_narrowed = "pneumonia not associated with ventilatory support",
-    action_low = "Possible reasons are respiratory care,",
-    action_low_narrowed = "case ascertainment practices"),
+    action_elevated_narrowed = "pneumonia not associated with ventilatory support"),
   pairing_nec = c(
     action_elevated = "Strengthening lactation support",
     action_elevated_narrowed = "Case mix, feeding advancement protocols",
-    action_elevated_secondary = "probiotic administration practices",
-    action_low = "Possible reasons are feeding, protective care,"))
+    action_elevated_secondary = "probiotic administration practices"))
+
+# The reasons for a low rate that are its own, before those that every rate can
+# have; under `narrowed`, those where its device-associated part is high, and
+# under `little_use`, those where the devices were used little besides.
+low_reasons <- c(
+  pairing_severe_infection = "prevention",
+  pairing_bsi = "prevention",
+  pairing_dev_ass_cvc = "central line care",
+  pairing_dev_ass_pvc = "peripheral line care",
+  pairing_dev_ass_vs = "ventilatory care",
+  pairing_dev_ass_inv = "invasive ventilation care",
+  pairing_dev_ass_niv = "non-invasive ventilation care",
+  pairing_hap = "respiratory care",
+  pairing_nec = "feeding, protective care")
+low_reasons_narrowed <- c(
+  pairing_bsi = "a low rate of non-device-associated sepsis/BSI",
+  pairing_hap = "a low rate of pneumonia not associated with ventilatory support")
+low_reasons_little_use <- c(
+  pairing_bsi = paste("a low rate of non-device-associated sepsis/BSI,",
+                      "little use of vascular catheters"),
+  pairing_hap = paste("a low rate of pneumonia not associated with ventilatory",
+                      "support, little use of that support"))
+few_device_days <- "Chance weighs more where the low use means few device-days."
 
 # What stands in place of every advice on a low rate where the rate is 0.
 none_recorded <- "No such infection was recorded."
@@ -128,13 +141,66 @@ test_that("each advice is about what its case calls for", {
   })
 })
 
-# An advice as the reader sees it: the cross-references it may carry are
-# empty here, as no table stands beside the text.
+# An advice as the reader sees it where no other table stands beside the text:
+# the cross-references it may carry are empty then, and a low rate has the
+# diagnostic practices among its reasons.
 advice <- function(pairing, key) {
+  reasons <- switch(key, action_low = low_reasons[[pairing]],
+                    action_low_narrowed = low_reasons_narrowed[[pairing]],
+                    action_low_little_use = low_reasons_little_use[[pairing]])
+  if (!is.null(reasons)) return(paste0(
+    "Possible reasons are ", reasons, ", case mix, diagnostic practices, and chance."))
   text <- sR$outlier[[pairing]][[key]]
   if (is.null(text)) stop(pairing, " has no ", key)
   gsub("{ref_detection_table}", "", text, fixed = TRUE)
 }
+
+test_that("a low rate names every reason it can have, and the table that tells of one", {
+  # The rates whose diagnostics the table on infectious-agent detection can
+  # speak to, and of which infections it does.
+  tells <- c(pairing_severe_infection = "", pairing_bsi = "", pairing_dev_ass_cvc = "",
+             pairing_dev_ass_vs = " for pneumonia", pairing_dev_ass_inv = " for pneumonia",
+             pairing_hap = " for pneumonia")
+  with_interpretation(function() {
+    expect_setequal(grep("^pairing_", names(sR$outlier), value = TRUE), names(low_reasons))
+    composed <- function(pairing, little_used) {
+      metric <- c(pairing_severe_infection = "si")[pairing]
+      if (is.na(metric)) metric <- sub("^pairing_(dev_ass_)?", "", pairing)
+      with_low_advice(sR$outlier[[pairing]], table_states(unname(metric)), unname(metric), sR,
+                      little_used = little_used)
+    }
+    # What the overall rate says beside its reasons.
+    parts <- function(pairing) if (pairing == "pairing_severe_infection") paste(
+      " The component rates (primary sepsis/BSI and pneumonia) may help identify",
+      "where the low rate comes from.") else ""
+    for (table in c(" (Table 9)", "")) {
+      ref_detection_table <<- table
+      for (pairing in names(low_reasons)) {
+        named <- nzchar(table) && pairing %in% names(tells)
+        text <- function(reasons) paste0(
+          "Possible reasons are ", reasons, ", case mix, ",
+          if (!named) "diagnostic practices, ", "and chance.", parts(pairing),
+          if (named) paste0(
+            " The figures on infectious-agent detection", tells[[pairing]], table,
+            " may help show whether differences in diagnostic practices contribute."))
+        for (little_used in c(FALSE, TRUE)) {
+          advised <- composed(pairing, little_used)
+          expect_identical(resolve_table_refs(advised$action_low),
+                           text(low_reasons[[pairing]]), info = pairing)
+          of_the_case <- if (little_used) low_reasons_little_use else low_reasons_narrowed
+          narrowed <- if (pairing %in% names(of_the_case)) text(of_the_case[[pairing]])
+          expect_identical(
+            if (!is.null(advised$action_low_narrowed))
+              resolve_table_refs(advised$action_low_narrowed), narrowed, info = pairing)
+        }
+      }
+    }
+    # Where the department recorded none, there is no reason to look for.
+    none <- with_low_advice(sR$outlier$pairing_hap, states(hap = "zero"), "hap", sR)
+    expect_identical(unlist(none[c("action_low", "action_low_narrowed")], use.names = FALSE),
+                     rep(sR$outlier$composed$action_none_recorded, 2L))
+  })
+})
 
 expect_reads <- function(text, clause, advice) {
   text <- paste(text, collapse = " ")
@@ -171,10 +237,9 @@ for (device in names(devices)) {
       expect_reads(says("high", "low"), paste("despite the low", use),
                    advice(pairing, "action_elevated_narrowed"))
       # The rate is one per device-day, so little use makes a low rate
-      # uncertain; beside much use, the text names every possible reason.
+      # uncertain, which the text adds to the reasons.
       expect_reads(says("low", "low"), paste("consistent with the low", use),
-                   paste("Where this means few device-days, a low rate may",
-                         "also be due to chance."))
+                   paste(advice(pairing, "action_low"), few_device_days))
       expect_reads(says("low", "high"), paste("despite the elevated", use),
                    advice(pairing, "action_low"))
     })
@@ -454,7 +519,7 @@ test_that("a kind of support above its range speaks before the rate of any suppo
               if (high) "consistent with the elevated" else "despite the elevated",
               text, fixed = TRUE),
             "no all-clear over an excess" = !(length(raised) > 0L && grepl(
-              "reasons are respiratory care|not associated with", text))),
+              "reasons are respiratory care|concentrated in pneumonia not", text))),
             rate, "with", vs, inv, niv))
         }
     expect_identical(wrong, character(0))
@@ -475,7 +540,50 @@ test_that("pneumonia falls back to the use of ventilatory support and says where
     expect_reads(says("low", "below_q1"), paste(use, "below", range),
                  advice("pairing_hap", "action_low"))
     expect_reads(says("low", "above_q3"), paste(use, "above", range),
-                 advice("pairing_hap", "action_low_narrowed"))
+                 advice("pairing_hap", "action_low"))
+    # No high rate under the support is known here, so wherever its use stands,
+    # a low rate has the reasons of any low rate.
+    for (state in metric_state_levels) for (rate in c("below_q1", "extreme_below_pooled"))
+      for (vs in c("no_benchmark", "na"))
+        expect_true(endsWith(hap_text(rate, vs, state), advice("pairing_hap", "action_low")),
+                    info = paste(rate, vs, state))
+  })
+})
+
+test_that("a low rate is laid to little use of the devices only where that is known", {
+  with_interpretation(function() {
+    wrong <- character(0)
+    # The text on a low rate beside a high one of the device `raised`, and what
+    # it has to end with; `use` names where the use of each device stands.
+    check <- function(infection, raised, use, little) {
+      text <- paste(interpret_severe_infection(
+        table_states(severe_rows, setNames("below_q1", infection)), sR, list(
+          dev_ass_incidence_density_rate_table =
+            table_states(device_rows, setNames("above_q3", raised)),
+          usage_density_rate_table = if (!is.null(use)) states(use))), collapse = " ")
+      key <- if (little) "action_low_little_use" else "action_low_narrowed"
+      wrong <<- c(wrong, broken(text, c(
+        "the reasons of the case" = endsWith(text, advice(paste0("pairing_", infection), key))),
+        infection, "with a high rate of", raised, "and the use of",
+        paste(names(use), use, collapse = ", ")))
+    }
+    stands <- function(state, sides) side[state] %in% sides
+    # Every place of both catheters: each has to be used little. One that the
+    # reference gives no quartiles for can stand far above the pooled figure.
+    for (raised in c("cvc", "pvc")) for (cvc in metric_state_levels) for (pvc in metric_state_levels)
+      check("bsi", raised, c(cvc = cvc, pvc = pvc), stands(cvc, "low") && stands(pvc, "low"))
+    # Ventilatory support as a whole has to be used little, and neither kind of
+    # it much, as far as is known.
+    kinds <- c("below_q1", "q2_to_q3", "above_q3", "above_pooled", "no_benchmark",
+               "reference_withheld")
+    for (raised in c("vs", "inv", "niv")) for (vs in metric_state_levels)
+      for (inv in kinds) for (niv in kinds)
+        check("hap", raised, c(vs = vs, inv = inv, niv = niv),
+              stands(vs, "low") && stands(inv, c("low", "mid")) && stands(niv, c("low", "mid")))
+    # Without the table on the use, nothing is known of it.
+    check("bsi", "cvc", NULL, FALSE)
+    check("hap", "vs", NULL, FALSE)
+    expect_identical(wrong, character(0))
   })
 })
 
@@ -676,10 +784,21 @@ test_that("the text on any ventilatory support speaks only for the kinds that co
     expect_reads(apart[[2]], "despite the low INV utilization",
                  advice("pairing_dev_ass_inv", "action_elevated_narrowed"))
 
+    # What little use does to a low rate is said of the kind that was used
+    # little, be it the total or a kind with a text of its own.
     apart <- says("below_q1", "below_q1", "below_q1", "above_q3")
     expect_length(apart, 2L)
+    expect_reads(apart[[1]], "consistent with the low ventilatory support utilization",
+                 paste(advice("pairing_dev_ass_vs", "action_low"), few_device_days))
     expect_reads(apart[[2]], "despite the elevated NIV utilization",
                  advice("pairing_dev_ass_niv", "action_low"))
+    expect_no_match(apart[[2]], few_device_days, fixed = TRUE)
+
+    apart <- says("below_q1", "above_q3", "above_q3", "below_q1")
+    expect_length(apart, 2L)
+    expect_no_match(apart[[1]], few_device_days, fixed = TRUE)
+    expect_reads(apart[[2]], "consistent with the low NIV utilization",
+                 paste(advice("pairing_dev_ass_niv", "action_low"), few_device_days))
   })
 })
 
@@ -703,13 +822,18 @@ test_that("two catheters share one text only where their use tells the same", {
     expect_match(apart[[2L]], "despite the low PVC utilization", fixed = TRUE)
     # A use judged by the pooled rate carries a reservation of its own.
     expect_length(says("above_q3", "above_pooled"), 2L)
-    # An advice that both share stands once.
-    low <- interpret_dev_ass_vascular_catheter(
-      table_states(device_rows, cvc = "below_q1", pvc = "below_q1"), sR,
+    # What little use does to a low rate is said once for both, at the end.
+    both <- function(state) interpret_dev_ass_vascular_catheter(
+      table_states(device_rows, cvc = state, pvc = state), sR,
       list(usage_density_rate_table = states(cvc = "below_q1", pvc = "below_q1")))
-    expect_length(gregexpr(sR$outlier$composed$action_few_device_days, low,
-                           fixed = TRUE)[[1L]], 1L)
-    expect_true(endsWith(low, "for the PVC-associated sepsis/BSI rate."), info = low)
+    low <- both("below_q1")
+    expect_length(gregexpr(few_device_days, low, fixed = TRUE)[[1L]], 1L)
+    expect_true(endsWith(low, paste(
+      advice("pairing_dev_ass_cvc", "action_low"),
+      "A similar pattern is observed for the PVC-associated sepsis/BSI rate.",
+      advice("pairing_dev_ass_pvc", "action_low"), few_device_days)), info = low)
+    # A department that recorded none has no low rate to explain.
+    expect_no_match(both("zero"), "Chance|Possible reasons")
   })
 })
 
