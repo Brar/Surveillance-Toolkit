@@ -1028,8 +1028,8 @@ figure_record_count <- function(figure) {
 # NEOIPC-PERMANENT(dataset-format): never remove this. Records serialized in
 # two earlier formats outlive every deployment. The later one stores no counts
 # per bin, and its curve stands alone. The earlier one stores the counts of
-# every bin, those of the sparse ends included, which no report prints; its
-# marks carry no record count, which tells it from the present format.
+# every bin, those at both ends included, which no report prints; its marks
+# carry no record count, which tells it from the present format.
 figure_bars <- function(figure) {
   if (!("n" %in% names(figure$location_parameters)) ||
       NROW(figure$frequency) == 0L) {

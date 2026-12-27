@@ -5,8 +5,9 @@
 # render: a department dataset, a reference dataset whose stored curve is
 # trimmed at both ends because single departments own its tails, a
 # single-department reference dataset for which the engine stores no curve at
-# all, and each reference joined to the department dataset through
-# get_benchmark_data(). The datasets go through the public pipeline —
+# all, each of these references joined to the department dataset through
+# get_benchmark_data(), and the reference dataset of the gestational-age range
+# of 24 to 27 weeks. The datasets go through the public pipeline —
 # calculate_department_data(), calculate_reference_data(), get_benchmark_data() —
 # over synthetic imports assembled with the package's test fixture builders, so
 # the fixtures carry exactly what a render reads, the join's dataset column and
@@ -154,6 +155,15 @@ ref_empty_dept <- rep(1L, 20L)
 ref_empty_bw <- seq(2300L, 3250L, by = 50L)
 ref_empty_ga <- c(seq(203L, 322L, by = 7L), NA_real_, NA_real_)
 
+# The import of the gestational-age range: in each of 5 departments the same
+# infants, 2, 3, 4, and 5 of them in weeks 24 to 27 and one in each of weeks 28
+# to 31 and 33. Within the range every tail spans all departments, so that its
+# figure leaves out weeks 24 and 27 alone, the fullest week among them.
+range_weeks <- c(rep(24:27, times = 2:5), 28:31, 33L)
+range_dept <- rep(1:5, each = length(range_weeks))
+range_ga <- rep(7 * range_weeks + 2, times = 5L)
+range_bw <- 5 * range_ga - 100
+
 cat("Calculating the department dataset\n")
 own_ds <- calculate_department_data(
   make_fig_ds(own_bw, rep(1L, length(own_bw)), own_ga), use_cache = FALSE)
@@ -163,6 +173,10 @@ ref_trimmed_ds <- calculate_reference_data(
 cat("Calculating the curve-less reference dataset\n")
 ref_empty_ds <- calculate_reference_data(
   make_fig_ds(ref_empty_bw, ref_empty_dept, ref_empty_ga), use_cache = FALSE)
+cat("Calculating the reference dataset of a gestational-age range\n")
+ref_range_ds <- calculate_reference_data(
+  make_fig_ds(range_bw, range_dept, range_ga),
+  edition = "24\u201327 weeks", use_cache = FALSE)
 cat("Joining the benchmarks\n")
 bnch_trimmed <- get_benchmark_data(own = own_ds, ref = ref_trimmed_ds)
 bnch_empty <- get_benchmark_data(own = own_ds, ref = ref_empty_ds)
@@ -241,7 +255,11 @@ carried_states <- c(
   "the curve-less reference's gestational-age figure stores no curve and no counts" =
     NROW(empty_ga$density) == 0L && identical(nrow(empty_ga$frequency), 0L),
   "the curve-less reference's gestational-age density piece keeps its columns" =
-    all(c("gestational_age", "density") %in% names(empty_ga$density)))
+    all(c("gestational_age", "density") %in% names(empty_ga$density)),
+  "the range's gestational-age figure stores the counts of weeks 25 and 26 alone" =
+    identical(as.numeric(
+      ref_range_ds$gestational_age_figure$frequency$gestational_age_cat),
+      7 * c(25, 26) + 3.5))
 lost_states <- names(carried_states)[!carried_states]
 if (length(lost_states) > 0L) {
   rlang::abort(c("the calculated fixtures lost a state the tests render:",
@@ -276,7 +294,8 @@ for (case in list(list(bnch = bnch_trimmed, counts = c("own", "ref")),
 fixtures <- list(
   reference = list(
     trimmed = ref_trimmed_ds,
-    empty_curve = ref_empty_ds),
+    empty_curve = ref_empty_ds,
+    range = ref_range_ds),
   benchmark = list(
     ref_trimmed = bnch_trimmed,
     ref_empty_curve = bnch_empty))

@@ -376,14 +376,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   at the centres of the bins the engine rounds them to. The reference's bars and curve, which
   the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
-  largest together at least a tenth of the largest one's part, leave out the sparse ends of
-  the distribution, whose patients count in the box plot and in the figure's number of
-  patients, as the caption says. The curve stands, point by point, at the height of a bin's
-  count, in the Partner Report of the department's own. A reference dataset that admits no
+  largest together at least a tenth of the largest one's part, leave out the lowest and the
+  highest values, whose patients count in the box plot and in the figure's number of
+  patients, as the caption says. The curve stands on the scale of a count per bin, in the
+  Partner Report of the department's own. A reference dataset that admits no
   such span renders with neither bars nor a curve of the reference, one stored without counts
   per bin with its curve alone, and one stored before the marks carried the record count
-  draws none of its counts, which cover the sparse ends as well; the alternative text and the
-  caption then name only what is drawn, while the box
+  draws none of its counts, which cover the lowest and the highest values as well; the
+  alternative text and the caption then name only what is drawn, while the box
   plots still show both datasets. The Partner Report's gestational-age axis breaks follow
   the department's bars: the middles of the completed weeks in a dataset the engine stores
   now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth

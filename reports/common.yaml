@@ -117,10 +117,11 @@ fig-cap:
     bnch-no-curve: "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
     # Translators: this describes the Reference Report's figure: it shows
     # the reference data alone, as a histogram with a density curve in panel A
-    # and a boxplot in panel B. The sparse ends are the lowest and the highest
-    # values, for which the engine stores neither bars nor a curve. N is the
-    # number of patients that the caption names just before.
-    reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the sparse ends of the distribution, whose patients count in the boxplot and in N."
+    # and a boxplot in panel B. The lowest and the highest values are those of
+    # the bins at both ends, for which the engine stores neither bars nor a
+    # curve, whether they hold few patients or many. N is the number of
+    # patients that the caption names just before.
+    reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the lowest and the highest values, whose patients count in the boxplot and in N."
     # Translators: this describes the Reference Report's figure when the
     # reference dataset was stored without the counts of its histogram: it
     # shows the density curve alone as panel A and its boxplot as panel B, and
@@ -176,7 +177,7 @@ fig-alt:
     # the screen-reader text of the birth-weight figure of the Reference
     # Report: it shows the reference data alone, a histogram with a density
     # curve as panel A and its box plot with its marks as panel B.
-    reference-bars: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the sparse ends of the distribution; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    reference-bars: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the birth-weight figure of the Reference
     # Report when the reference dataset was stored without the counts of its
@@ -225,7 +226,7 @@ fig-alt:
     # the screen-reader text of the gestational-age figure of the Reference
     # Report: it shows the reference data alone, a histogram with a density
     # curve as panel A and its box plot with its marks as panel B.
-    reference-bars: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the sparse ends of the distribution; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    reference-bars: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the gestational-age figure of the Reference
     # Report when the reference dataset was stored without the counts of its

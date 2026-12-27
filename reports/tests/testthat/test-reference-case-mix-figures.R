@@ -101,6 +101,32 @@ test_that("the gestational-age figure draws the reference's bars beneath its cur
     step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
 })
 
+# A range's report holds 4 weeks, and the engine leaves the outer 2 out of its
+# bars and curve however many patients they hold: here 35 of the 70, those of
+# the fullest week among them. So the texts call these weeks its lowest and
+# highest values, not sparse ones.
+test_that("the figure of a gestational-age range leaves out its lowest and highest week", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$range
+  figure <- dataset$gestational_age_figure
+  res <- run_reference_figure("ga", dataset)
+  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
+  bars <- res$built$A$data[[1L]]
+  # The middles of weeks 25 and 26.
+  expect_equal(bars$x, c(178.5, 185.5))
+  expect_equal(bars$y, c(15, 20))
+  expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 7),
+               tolerance = 1e-8)
+  expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
+    sR$`fig-cap`$panels$`reference-bars`,
+    step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
+  expect_match(res$cap, paste(
+    "Panel A leaves out the lowest and the highest values, whose patients",
+    "count in the boxplot and in N."), fixed = TRUE)
+  expect_match(res$alt, "without the lowest and the highest values;",
+               fixed = TRUE)
+})
+
 # NEOIPC-PERMANENT(dataset-format): a reference stored without counts per bin
 # exists in stored data and must keep drawing its curve — see the marker on
 # figure_bars() in reports/Reference-Report/_setup.qmd.
@@ -218,7 +244,7 @@ test_that("a figure stored before the count moved into the marks counts from its
   marks$n <- NULL
   # The stored shape this stands for: no n in the marks, the reference's
   # counts per bin in the frequency table alone — the same 31 records, those
-  # of its sparse ends among them, which no report prints.
+  # of the bins at both ends among them, which no report prints.
   bins <- seq(from = marks$q2 - 475, to = marks$q2 + 475, by = 50)
   figure$location_parameters <- marks
   figure$frequency <- tibble::tibble(
