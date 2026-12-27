@@ -156,8 +156,8 @@ visible_lines <- function(knitted) {
 
 # What stands on each landscape page of a report knitted for the PDF.
 landscape_pages <- function(knitted) {
-  parts <- strsplit(knitted$text, "\\begin{landscape}", fixed = TRUE)[[1]][-1]
-  vapply(strsplit(parts, "\\end{landscape}", fixed = TRUE), `[[`,
+  parts <- strsplit(knitted$text, "\\IAlandscapeBegin", fixed = TRUE)[[1]][-1]
+  vapply(strsplit(parts, "\\IAlandscapeEnd", fixed = TRUE), `[[`,
          character(1), 1L)
 }
 

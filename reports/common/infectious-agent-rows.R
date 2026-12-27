@@ -185,10 +185,12 @@ ia_italic_ranks <- c(
 # running over the text block as their sum past 100 per cent does. Two parts
 # of this stand here: the factor scaling a wide table's column widths to that
 # width in the ratios the portrait page gave them, and the two fences that
-# place a section — its heading, its opening texts, and the wide table — in
-# pdflscape's landscape environment, the package the PDF preamble loads. The
-# report files hand `cat()` the fences and read them from a guarded chunk of
-# their own, so a section that renders portrait emits neither.
+# place a section — its heading, its opening texts, and the wide table — on
+# landscape pages of their own, which two macros of the PDF preamble set up.
+# A page that is landscape itself keeps the running header and footer upright
+# with it, which a page the viewer turns does not. The report files hand
+# `cat()` the fences and read them from a guarded chunk of their own, so a
+# section that renders portrait emits neither.
 
 ia_landscape_scale <- function(...) {
   100 / sum(c(...))
@@ -201,12 +203,12 @@ ia_landscape_scale <- function(...) {
 # very fence it carries.
 ia_landscape_open <- function() {
   fence <- strrep("`", 3L)
-  paste0("\n\n", fence, "{=latex}\n\\begin{landscape}\n", fence, "\n\n")
+  paste0("\n\n", fence, "{=latex}\n\\IAlandscapeBegin\n", fence, "\n\n")
 }
 
 ia_landscape_close <- function() {
   fence <- strrep("`", 3L)
-  paste0("\n\n", fence, "{=latex}\n\\end{landscape}\n", fence, "\n\n")
+  paste0("\n\n", fence, "{=latex}\n\\IAlandscapeEnd\n", fence, "\n\n")
 }
 
 # The guard of the fence chunks: whether the section's layout or flag, under
@@ -219,7 +221,7 @@ ia_landscape_close <- function() {
 # aborts the whole render on an error there. The two fences of one section
 # must answer this guard alike as well: open and close guards that differ let
 # a render emit one fence without its pair, and an unmatched close fence
-# would end a landscape environment the render never opened.
+# would close a landscape page the render never opened.
 ia_landscape_calls <- function(name) {
   if (!exists(name, envir = parent.frame(), inherits = TRUE)) {
     return(FALSE)

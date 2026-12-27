@@ -115,8 +115,8 @@ test_that("the withheld infectious agents table leaves its heading portrait", {
 # include of the table file is plain text, taken into the document whole, so
 # the chunk of the close fence is knitted even when the parameter suppresses
 # the section; only the identical guard on both fences keeps the pair
-# together, as an unmatched close fence would end a landscape environment
-# the render never opened.
+# together, as an unmatched close fence would close a landscape page the
+# render never opened.
 test_that("the Partner report opens no landscape page with the agent table switched off", {
   show_all <- as.list(
     stats::setNames(rep(list(TRUE), length(report_tables)),
@@ -130,8 +130,8 @@ test_that("the Partner report opens no landscape page with the agent table switc
   expect_null(report$message)
   # Both fences stand in the knitted text when the section is on; with the
   # parameter off neither may stand anywhere in it.
-  expect_equal(count_in(report$text, "\\begin{landscape}"), 0)
-  expect_equal(count_in(report$text, "\\end{landscape}"), 0)
+  expect_equal(count_in(report$text, "\\IAlandscapeBegin"), 0)
+  expect_equal(count_in(report$text, "\\IAlandscapeEnd"), 0)
   expect_true(grepl("### Infectious Agents", report$text, fixed = TRUE))
   expect_false(any(grepl(
     "### Infectious Agents", landscape_pages(report), fixed = TRUE)))

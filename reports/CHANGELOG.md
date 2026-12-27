@@ -268,6 +268,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   page with the table, instead of the last page of portrait text before it. A
   table that fits the portrait page, and the sentence in the place of a
   withheld table, keep their heading and texts portrait as before.
+- The landscape page of the Partner and Reference Reports is landscape in its
+  own right: the header stands at the top and the footer, with its emblem,
+  funding statement, rule, and page number, at the bottom, all upright. Before,
+  these pages were portrait sheets whose text was set sideways and turned by the
+  viewer, so the header and footer lay along the reader's left edge rather than
+  at top and bottom, and the emblem could cover the funding statement. The
+  switch widens the body to the landscape page, keeps the header and footer
+  aligned with it, and leaves the pages before and after as they were.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
