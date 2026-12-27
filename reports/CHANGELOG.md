@@ -15,6 +15,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The Reference Report's title page closes with the disclaimer that Article 29.5
+  of the grant agreement asks for: the report reflects only the author's view,
+  and the Commission is not responsible for any use that may be made of the
+  information it contains. The reports by birth weight and gestational age carry
+  it too, and no other report does.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
@@ -270,6 +275,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Reference Report's whole list of report details stands on the first
+  page, the longest report's included, since the empty space below the
+  title-page logo is smaller.
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the
   whole dataset, of which the report presents one class or range. It gave the
@@ -278,8 +286,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The EU emblem in the footer of the Reference Report, the Partner Report, and
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
-  coarse and smaller bitmap. The funding statement beside it stands as high as
-  the emblem.
+  coarse and smaller bitmap. The funding statement stands beside its middle.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
@@ -440,11 +447,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the render. The two patient-selection switches of `Generate-PartnerData.R`,
   `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
   `<true|false>` value and stand true when the flag is given alone.
-- The report headers state the reporting period, its two dates joined by an en
-  dash, beside the instant the import finished: the Partner Report the one the
-  build passed, and the Reference Report the one its dataset was calculated
-  for, the same in every render of that dataset. A report without two such
-  dates states none.
+- The Partner Report's header states the reporting period the build passed, its
+  two dates joined by an en dash, beside the instant the import finished; a
+  report without two such dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the
@@ -802,6 +807,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The PDFs of the Partner and Reference Reports no longer give an included
+  figure a transparency group twice. LaTeX's graphics driver wrapped every
+  PDF it includes in a group of its own, and the figures from Cairo bring one
+  of their own, so the object of each case-mix figure carried the `/Group` key
+  twice, which a PDF dictionary may not have. The reports turn the driver's
+  group off, so that each figure keeps its own.
 - The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command

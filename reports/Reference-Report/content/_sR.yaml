@@ -24,6 +24,10 @@ device_associated_infections_reference: Device-associated infections can be foun
 headerList:
   datasetCompositionHeader: Dataset composition
   effectiveAnalysisPeriodFootnote: "The effective analysis period is the time span between the surveillance end date of the earliest included patient and the surveillance end date of the latest included patient in the dataset."
+  # Translators: the disclaimer that closes the report's title page, fixed in
+  # its meaning by Article 29.5 of the grant agreement; translate it whole and
+  # change nothing of what it says.
+  grantDisclaimer: "This report reflects only the author’s view; the Commission is not responsible for any use that may be made of the information it contains."
   mixedWbClassAddendum: "Additionally, this dataset includes data from countries whose economies belong to different income groups, as defined by the World Bank ({classes}). This means that the healthcare systems and infrastructure of the included countries may vary considerably, which could further affect the interpretation and comparability of some indicators."
   multiCountryDatasetHint: This report aggregates data from neonatal departments in several countries. While ideally a single-country report would be preferable, aggregating data across multiple countries is pragmatically necessary when sufficient participation from a single country is not available. This means that, while it reflects a broad spectrum of care structures, it is only suitable as a benchmark to a somewhat limited extent due to the sometimes very different healthcare systems and the resources available there. The aim of NeoIPC Surveillance is therefore always to provide departments with a relevant national or regional report, provided that a sufficient number of departments in the respective region participate in the system.
   # Translators: an entry in the report's overview list, right after "Number of

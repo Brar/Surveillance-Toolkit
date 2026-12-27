@@ -80,6 +80,9 @@ format:
         \floatplacement{figure}{H}
         \floatplacement{table}{H}
         \usepackage{graphicx}
+        % NEOIPC-COMPAT(graphics-transparency-group): see the Reference
+        % Report's _quarto.yml.
+        \makeatletter\let\Gread@transgrouptrue\Gread@transgroupfalse\makeatother
         \usepackage{wrapfig}
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
@@ -90,7 +93,7 @@ format:
         \newcommand{\FooterText}{}
         \cfoot*{%
           \raggedright
-          \hspace{1.73cm}\parbox[b][1.01cm][s]{0.8\textwidth}{\advance\baselineskip 0pt plus 20pt\relax\FooterText}
+          \hspace{1.73cm}\parbox[b][1.01cm][c]{0.8\textwidth}{\FooterText}
         }
     number-sections: true
   docx:

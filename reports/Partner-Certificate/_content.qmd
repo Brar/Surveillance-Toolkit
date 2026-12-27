@@ -14,7 +14,7 @@ cat(
   # 80 % translated, and the certificate's translations would otherwise wait
   # on it.
   paste0(
-    "\\cfoot*{\\parbox[b][1.01cm][s]{\\linewidth}{\\raggedright\\leftskip=1.63cm\\relax\\advance\\baselineskip 0pt plus 20pt\\relax ",
+    "\\cfoot*{\\parbox[b][1.01cm][c]{\\linewidth}{\\raggedright\\leftskip=1.63cm\\relax ",
     sR$content[1],
     "}}"),
   "\\selectlanguage{british}",
