@@ -31,6 +31,18 @@ ia_engine_table <- function(data, slots) {
   FALSE
 }
 
+# The name of the slot an infectious-agent table renders from, or NULL where
+# the dataset carries none of its slots: the first slot that exists is the one
+# the table renders, the same reading `ia_engine_table` and the table chunks
+# make. A text that speaks of one of these tables asks its slot through this
+# one place, so that no text names a slot the render would not read.
+ia_stored_slot <- function(data, slots) {
+  for (slot in slots) {
+    if (!is.null(data[[slot]])) return(slot)
+  }
+  NULL
+}
+
 # The headings of the resistance categories in the tables that repeat their
 # rows under each, by the engine's codes. The labels are Markdown.
 ia_category_labels <- function(abr, sR) {

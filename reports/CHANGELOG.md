@@ -40,8 +40,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   classification, and the ATC/DDD index among them — and the two documents
   behind the Access share's targets; a translated edition notes there that its
   infectious-agent names come from the
-  list's translation catalogue. The three infectious-agent tables of both
-  reports say where the names they print come from. The Reference Report's
+  list's translation catalogue. The section stands in two halves, for the
+  infectious agents and for the antibiotics, and lists only the sources that a
+  printed table rests on, so the report of a birth-weight class or a
+  gestational-age range lists fewer of them. The three infectious-agent tables
+  of both reports say where the names they print come from, with the release
+  of the list and a link to its page where the dataset stores the release. The
+  Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
 - The text Quarto generates when a report renders — the contents
@@ -1013,6 +1018,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   count that is not one leaves that figure out as a missing count does; the introduction lists,
   which compare the printed figures as text rather than divide them, keep reading a formatted
   figure.
+- Where a department used no antibiotics, the Partner Report's comparison beneath the table of antibiotic use
+  goes with the table. Switched on, it stood alone and listed the reference's groups as below its 25th
+  percentile.
 
 ## [0.3.0-alpha] - 2026-10-09
 

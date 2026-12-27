@@ -1387,6 +1387,12 @@ msgstr ""
 msgid "The infectious agents' names and groups come from the NeoIPC list of infectious agents, whose sources and their terms are listed under {section}."
 msgstr ""
 
+#. type: Hash Value: infectious_agents_source_note_release
+#: reports/common.yaml:1
+#, no-wrap
+msgid "The infectious agents' names and groups come from release {release} of the NeoIPC list of infectious agents, which defines the groups; its sources and their terms are listed under {section}."
+msgstr ""
+
 #. type: Hash Value: interval_open
 #: reports/common.yaml:1
 #, no-wrap
@@ -1804,7 +1810,7 @@ msgstr ""
 #. type: Hash Value: sourcesAttributions intro
 #: reports/common.yaml:1
 #, no-wrap
-msgid "The classifications, names, and figures this report presents draw on the sources named below. The report attributes every source it draws on and reproduces each source's material under the terms that source sets; those terms stay the source's own."
+msgid "The classifications, names, and figures this report presents draw on the sources named below. The report reproduces each source's material under the terms that source sets; those terms stay the source's own."
 msgstr ""
 
 #. type: Hash Value: sourcesAttributions translationCatalogue

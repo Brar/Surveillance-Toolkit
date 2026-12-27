@@ -202,8 +202,6 @@ methods_printed_in <- list(
 test_that("the shared resources hold the decided wording of every methods text here", {
   for (report in methods_files) {
     local((function() {
-      leaked <- "sR"
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       for (key in names(expected_texts)) {
         expect_identical(sR$methods[[key]], expected_texts[[key]], info = key)
@@ -215,8 +213,6 @@ test_that("the shared resources hold the decided wording of every methods text h
 test_that("both reports print every methods text entire", {
   for (report in methods_files) {
     local((function() {
-      leaked <- "sR"
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       for (file in names(methods_printed_in)) {
         out <- collapse_ws(methods_text(report, file))
@@ -341,7 +337,7 @@ test_that("the text on the quartiles names the minimum of the dataset it stands 
   for (report in methods_files) {
     local((function() {
       partner <- report == "Partner-Report"
-      leaked <- c("sR", "reference_data", "benchmark_data", "has_reference",
+      leaked <- c("reference_data", "benchmark_data", "has_reference",
                   "quartiles_shown", "secondary_bsi_rate_engine")
       on.exit(rm(list = intersect(leaked, ls(globalenv())),
                  envir = globalenv()))
@@ -463,8 +459,6 @@ test_that("the day of ventilatory support has one definition, and the migration 
 test_that("the methods texts that changed leave their retired wording behind", {
   for (report in methods_files) {
     local((function() {
-      leaked <- "sR"
-      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
       install_render_setup(report, "none")
       device <- collapse_ws(methods_text(report, "_methods-device-associated.Rmd"))
       expect_no_match(device, "three consecutive days", fixed = TRUE)
