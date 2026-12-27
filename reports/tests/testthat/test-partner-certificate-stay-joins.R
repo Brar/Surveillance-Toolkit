@@ -8,8 +8,9 @@
 # department key beside the key of the unit the form was recorded under.
 # The block with the period comes from the top-level function
 # `certificate_period_block`, which the tests read in the same way; no test
-# drives a Quarto render. One test evaluates the certificate's own content
-# chunk instead, which pins the wiring of the block into the document body.
+# drives a Quarto render. Two tests evaluate the certificate's own content
+# chunk instead, which pins the wiring of the block into the document body and
+# the path of the signature.
 
 certificate_department <- function() {
   tibble::tribble(
@@ -150,6 +151,21 @@ certificate_chunk_data <- function(startYear, endYear) {
     signatureImagePath = "signature.png"
   )
 }
+
+test_that("the certificate shows a signature that lies outside the report's folder", {
+  setup_definition("Partner-Certificate", "certificate_period_block")
+  folder <- withr::local_tempdir()
+  file.create(file.path(folder, "a signature.png"))
+  # The build gives the path with the separators of the system.
+  given <- file.path(folder, "..", basename(folder), "a signature.png")
+  if (.Platform$OS.type == "windows") given <- chartr("/", "\\", given)
+  body <- certificate_body(utils::modifyList(
+    certificate_chunk_data(2021, 2023), list(signatureImagePath = given)))
+  named <- sub("^!\\[\\]\\((.*)\\)\\{fig-align.*$", "\\1", grep("^!\\[\\]\\(", body, value = TRUE))
+  expect_length(named, 1L)
+  # Markdown takes a backslash before a punctuation character for its escape.
+  expect_true(file.exists(gsub("\\\\([[:punct:]])", "\\1", named)), label = named)
+})
 
 test_that("the content chunk prints the period lines", {
   setup_definition("Partner-Certificate", "certificate_period_block")

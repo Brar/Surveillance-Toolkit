@@ -17,7 +17,10 @@
     Name printed as the certifying signatory.
 
 .PARAMETER SignatureImagePath
-    Path to the signature image reproduced on the certificate, relative to the caller's location or full.
+    Path to the signature image reproduced on the certificate, relative to the caller's location or full. The
+    image needs no transparent background, since the signatory's name and the date print over it. It prints in
+    the size that its resolution gives, so a scan has to carry the right one: a signature that comes out too
+    large moves to a page of its own.
 
 .PARAMETER DepartmentCode
     The departments to certify, given as their codes. Each code is matched as a case-insensitive regular
