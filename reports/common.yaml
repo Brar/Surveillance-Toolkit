@@ -1702,8 +1702,8 @@ methods:
   # and none of the workings the interval engine writes beside its figures.
   ci_rates_stored: >-
     Confidence intervals are 95% intervals that treat every event as
-    independent (exact Poisson intervals for rates over days, Wilson score
-    intervals for shares).
+    independent (exact Poisson intervals for rates, Wilson score intervals for
+    shares).
   ci_quartiles: >-
     The confidence interval of a quartile runs between the rates of two
     departments, chosen by their rank (order-statistic interval).
@@ -1714,10 +1714,6 @@ methods:
     Rates based on small numbers of events are inherently unstable and may not
     reflect systematic patterns. Where this applies, individual table rows are
     flagged accordingly.
-  no_interval_rule: >-
-    A pooled figure has no confidence interval where fewer than 5 departments
-    contribute to it or where its uncertainty cannot be estimated from the
-    data, as for a pooled rate of 0. A note on its row says which.
   patient_population: >-
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are

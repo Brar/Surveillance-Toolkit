@@ -67,11 +67,6 @@ expected_texts <- list(
     "The pooled rate divides the events of all departments by their combined",
     "denominator, such as all their patient-days, so that a department counts",
     "in proportion to its size."),
-  no_interval_rule = paste(
-    "A pooled figure has no confidence interval where fewer than 5",
-    "departments contribute to it or where its uncertainty cannot be",
-    "estimated from the data, as for a pooled rate of 0. A note on its row",
-    "says which."),
   ci_rates = paste(
     "Confidence intervals are 95% intervals. They allow for events and days",
     "that cluster in the same patients and, in pooled figures, in the same",
@@ -88,8 +83,8 @@ expected_texts <- list(
     "about this clustering, and its interval may be too narrow."),
   ci_rates_stored = paste(
     "Confidence intervals are 95% intervals that treat every event as",
-    "independent (exact Poisson intervals for rates over days, Wilson score",
-    "intervals for shares)."),
+    "independent (exact Poisson intervals for rates, Wilson score intervals",
+    "for shares)."),
   ci_quartiles_stored = paste(
     "The confidence intervals of the quartiles come from a parametric",
     "bootstrap of the departments' rates."),
@@ -725,74 +720,85 @@ retired_interval_wordings <- c(
   "propagates both within-department sampling uncertainty",
   "the flags on small counts call the figure uncertain")
 
+# `text` prints the interval texts named in `keys` and no other, the retired
+# ones included.
+expect_interval_texts <- function(text, keys, case) {
+  for (key in c("ci_rates", "ci_rates_own_network", "ci_rates_own_alone",
+                "ci_rates_stored", "ci_quartiles", "ci_quartiles_stored")) {
+    info <- paste0(case, ": ", key)
+    if (key %in% keys) {
+      expect_match(text, expected_texts[[key]], fixed = TRUE, info = info)
+    } else {
+      expect_no_match(text, expected_texts[[key]], fixed = TRUE, info = info)
+    }
+  }
+  for (wording in retired_interval_wordings) {
+    expect_no_match(text, wording, fixed = TRUE, info = paste0(case, ": ", wording))
+  }
+}
+
 test_that("the Partner methods texts on intervals follow the confidence-interval flags", {
   join <- interval_engine_join()
-  all_text <- partner_interval_text(join$data, TRUE, "all")
-  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
-  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
-  for (wording in retired_interval_wordings) {
-    expect_no_match(all_text, wording, fixed = TRUE, info = wording)
+  # The texts that each setting prints; it prints none of the others.
+  printed <- list(
+    all = c("ci_rates", "ci_rates_own_network", "ci_quartiles"),
+    rate = c("ci_rates", "ci_rates_own_network"),
+    pooled = "ci_rates",
+    quartiles = "ci_quartiles",
+    none = character(0))
+  for (ci in names(printed)) {
+    expect_interval_texts(partner_interval_text(join$data, TRUE, ci),
+                          printed[[ci]], ci)
   }
-  rate_text <- partner_interval_text(join$data, TRUE, "rate")
-  expect_match(rate_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_no_match(rate_text, expected_texts$no_interval_rule, fixed = TRUE)
-  expect_no_match(rate_text, expected_texts$ci_quartiles, fixed = TRUE)
-  pooled_text <- partner_interval_text(join$data, TRUE, "pooled")
-  expect_match(pooled_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_match(pooled_text, expected_texts$no_interval_rule, fixed = TRUE)
-  expect_no_match(pooled_text, expected_texts$ci_quartiles, fixed = TRUE)
-  none_text <- partner_interval_text(join$data, TRUE, "none")
-  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
-    expect_no_match(none_text, expected_texts[[key]], fixed = TRUE, info = key)
-  }
+})
+
+test_that("the setting on the reference's intervals prints no text where no table holds its figures", {
+  # Without a reference, and beside one whose every table the join refused,
+  # because an earlier release stored it.
+  alone <- interval_engine_join(reference = FALSE)
+  expect_interval_texts(partner_interval_text(alone$data, FALSE, "pooled"),
+                        character(0), "without a reference")
+  stored <- antibiotic_shape_reference_stored()
+  refused <- suppressWarnings(neoipcr::get_benchmark_data(
+    own = calculate_partner_department_data(
+      fixture_import_exposure_patients(), stored),
+    ref = stored))
+  expect_true("ref" %in% refused$dataset_names)
+  expect_interval_texts(partner_interval_text(refused, TRUE, "pooled"),
+                        character(0), "beside a refused reference")
+  expect_interval_texts(partner_interval_text(refused, TRUE, "rate"),
+                        c("ci_rates", "ci_rates_own_alone"),
+                        "beside a refused reference")
 })
 
 test_that("the own-interval text names the clustering the department's figures carry", {
   with <- interval_engine_join()
-  with_text <- partner_interval_text(with$data, TRUE, "rate")
-  expect_match(with_text, expected_texts$ci_rates_own_network, fixed = TRUE)
-  expect_no_match(with_text, expected_texts$ci_rates_own_alone, fixed = TRUE)
+  expect_interval_texts(partner_interval_text(with$data, TRUE, "rate"),
+                        c("ci_rates", "ci_rates_own_network"), "with a reference")
   alone <- interval_engine_join(reference = FALSE)
-  alone_text <- partner_interval_text(alone$data, FALSE, "rate")
-  expect_match(alone_text, expected_texts$ci_rates_own_alone, fixed = TRUE)
-  expect_no_match(alone_text, expected_texts$ci_rates_own_network, fixed = TRUE)
-  expect_match(alone_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_no_match(alone_text, expected_texts$ci_quartiles, fixed = TRUE)
-  expect_no_match(alone_text, expected_texts$no_interval_rule, fixed = TRUE)
+  expect_interval_texts(partner_interval_text(alone$data, FALSE, "rate"),
+                        c("ci_rates", "ci_rates_own_alone"), "without a reference")
 })
 
 test_that("the stored interval texts stand where the data carries none of the engine's workings", {
   stored_join <- partner_interval_text(antibiotic_shape_benchmark_earlier(),
                                        TRUE, "all")
-  expect_match(stored_join, expected_texts$ci_rates_stored, fixed = TRUE)
-  expect_match(stored_join, expected_texts$ci_quartiles_stored, fixed = TRUE)
-  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule",
-                "ci_rates_own_network", "ci_rates_own_alone")) {
-    expect_no_match(stored_join, expected_texts[[key]], fixed = TRUE, info = key)
-  }
+  expect_interval_texts(stored_join, c("ci_rates_stored", "ci_quartiles_stored"),
+                        "a stored join")
   stored_ref <- reference_interval_text(antibiotic_shape_reference_stored(),
                                         "all")
-  expect_match(stored_ref, expected_texts$ci_rates_stored, fixed = TRUE)
-  expect_match(stored_ref, expected_texts$ci_quartiles_stored, fixed = TRUE)
-  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
-    expect_no_match(stored_ref, expected_texts[[key]], fixed = TRUE, info = key)
-  }
+  expect_interval_texts(stored_ref, c("ci_rates_stored", "ci_quartiles_stored"),
+                        "a stored reference")
 })
 
 test_that("the Reference methods texts on intervals follow its confidence-interval flags on engine data", {
   engine_ref <- neoipcr::calculate_reference_data(
     fixture_import_exposure_patients())
-  all_text <- reference_interval_text(engine_ref, "all")
-  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
-  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
-  for (wording in retired_interval_wordings) {
-    expect_no_match(all_text, wording, fixed = TRUE, info = wording)
-  }
-  none_text <- reference_interval_text(engine_ref, "none")
-  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
-    expect_no_match(none_text, expected_texts[[key]], fixed = TRUE, info = key)
+  printed <- list(all = c("ci_rates", "ci_quartiles"), pooled = "ci_rates",
+                  quartiles = "ci_quartiles", none = character(0))
+  for (ci in names(printed)) {
+    expect_interval_texts(reference_interval_text(engine_ref, ci),
+                          printed[[ci]], ci)
   }
 })
 
@@ -811,8 +817,6 @@ test_that("the Reference interval texts hold on engine data without any design e
   expect_false(any(vapply(class_data, function(member) {
     is.data.frame(member) && any(grepl("design_effect", names(member)))
   }, logical(1))))
-  all_text <- reference_interval_text(class_data, "all")
-  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
-  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
-  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
+  expect_interval_texts(reference_interval_text(class_data, "all"),
+                        c("ci_rates", "ci_quartiles"), "without a design effect")
 })

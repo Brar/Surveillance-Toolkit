@@ -223,6 +223,17 @@ interval_engine_workings <- function(dataset, side) {
   }, logical(1)))
 }
 
+# Whether any table of a joined benchmark holds a pooled figure of the
+# reference. The figures decide: a join that refuses every table of its
+# reference, as of one stored under other rate definitions, still names the
+# reference and leaves the columns of its figures empty.
+holds_reference_figures <- function(benchmark) {
+  any(vapply(benchmark, function(member) {
+    is.data.frame(member) &&
+      !all(is.na(member[grepl("^pooled.*_ref$", names(member))]))
+  }, logical(1)))
+}
+
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
 # figure beside it: the limits go through gt's own vector formatter behind the
 # report's locale, so gt's rules — rounding, decimal mark, grouping, and the

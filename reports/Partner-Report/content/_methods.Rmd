@@ -7,9 +7,11 @@ if (quartiles_shown)
   cat("\n", quartiles_text(benchmark_data, sR, suffix = "_ref"), "\n")
 
 # CI flags: Partner Report has granular flags; Reference Report has include_ci.
-has_any_ci <- if (exists("include_rate_ci")) include_rate_ci || include_pooled_ci else if (exists("include_ci")) include_ci else TRUE
+# The setting on the reference's intervals prints none where no table holds a
+# pooled figure of the reference.
 has_own_ci <- if (exists("include_rate_ci")) include_rate_ci else if (exists("include_ci")) include_ci else TRUE
 has_pooled_ci <- if (exists("include_pooled_ci")) include_pooled_ci else if (exists("include_ci")) include_ci else TRUE
+has_any_ci <- has_own_ci || (has_pooled_ci && holds_reference_figures(benchmark_data))
 has_q_ci <- if (exists("include_quartile_ci")) include_quartile_ci else if (exists("include_ci")) include_ci else TRUE
 # The method the figures carry: the stored texts stand where no table holds
 # the workings the interval engine writes beside its intervals.
@@ -23,8 +25,6 @@ if (has_own_ci && engine_intervals)
 if (quartiles_shown && has_q_ci)
   cat("\n", if (engine_intervals) sR$methods$ci_quartiles
       else sR$methods$ci_quartiles_stored, "\n")
-if (exists("has_reference") && has_reference && has_pooled_ci && engine_intervals)
-  cat("\n", sR$methods$no_interval_rule, "\n")
 ```
 
 `r sR$methods$sparse_data`
