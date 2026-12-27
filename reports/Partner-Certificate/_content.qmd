@@ -48,8 +48,12 @@ cat(
   # abandon the whole attribute block — losing fig-align as well as the alt, and
   # emitting the braces as literal text. Not reachable from the English source,
   # but a translator writing a quoted term would hit it silently, so drop them.
+  # A backslash before a punctuation character is that character's escape in
+  # Markdown, so a path on Windows, whose `..\` would lose it, takes slashes.
   paste0(
-    "![](", data$signatureImagePath,
+    "![](",
+    if (.Platform$OS.type == "windows")
+      chartr("\\", "/", data$signatureImagePath) else data$signatureImagePath,
     '){fig-align="right" fig-alt="',
     gsub('"', "", sR$signature_alt, fixed = TRUE), '"}'),
   sep = "\n"

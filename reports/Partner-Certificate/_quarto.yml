@@ -4,6 +4,9 @@ profile:
   group:
     - [en, de, it]
 echo: false
+# The PDF holds its images. Quarto copies those in the report's folder into the
+# output folder all the same, the scan of a person's signature among them.
+resources: ["!**/*"]
 engine: knitr
 filters: ["../filters/pandoc-quotes.lua"]
 format:
@@ -43,7 +46,7 @@ format:
       # template sets each header include on a line of its own.
       text: |-
         \usepackage{microtype}
-        \usepackage[absolute]{textpos}
+        \usepackage[absolute,overlay]{textpos}
         \usepackage{float}
         \usepackage{placeins}
         \usepackage{graphicx}

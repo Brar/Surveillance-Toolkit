@@ -768,8 +768,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
-  which only an import reads.
+- A Partner Report whose caller names no list of validation exceptions no longer warns that it finds no such
+  file. It warns where it applies the list that lies beside its sources, which it did without a word. Rendered
+  from a stored file, it looks for none, since only an import reads one.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
   such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
   references differed there in their time alone.
@@ -795,6 +796,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   calculated from it again, but neoipcr's `validate()` cannot run on it.
 - The Partner Certificate says that a department has no completed stay in the period asked for, or that the
   code may be wrong. It said that it could not find the department.
+- The signatory's name and the date print over the signature on the Partner Certificate, so that an image
+  without a transparent background hides neither.
 
 ### Removed
 
@@ -813,6 +816,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   of their own, so the object of each case-mix figure carried the `/Group` key
   twice, which a PDF dictionary may not have. The reports turn the driver's
   group off, so that each figure keeps its own.
+- The Partner Certificate renders on Windows with a signature image that lies outside the folder of its
+  sources. The path lost its backslashes, so that LaTeX did not find the image.
+- The builds of the Partner Certificate and of the Validation Report leave no images beside the PDF, which
+  holds them. The certificate's left a copy of the signature where its image lay in the folder of the sources,
+  and the Validation Report's its screenshots.
 - The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
