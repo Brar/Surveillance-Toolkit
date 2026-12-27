@@ -1831,6 +1831,12 @@ msgstr ""
 msgid "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain."
 msgstr ""
 
+#. type: Hash Value: stay_cancelled_notice
+#: reports/common.yaml:1
+#, no-wrap
+msgid "This stay was cancelled."
+msgstr ""
+
 #. type: Hash Value: summary_block_note
 #: reports/common.yaml:1
 #, no-wrap

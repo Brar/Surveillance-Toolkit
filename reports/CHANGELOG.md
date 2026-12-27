@@ -225,6 +225,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report bounds its dataset at both ends by its own defaults and shows the range that
   holds. The date bounds reach data acquisition and the report as ISO `yyyy-MM-dd`, and a build
   refuses a reversed range rather than quietly selecting no record.
+- The Patient Data Report shows every stay of a person, cancelled stays
+  included, which its standalone generator asks the import for as well. In the
+  sections on admission and on the end of surveillance, each stay stands under
+  a heading of its own, in the same order; stays of the same admission date
+  carry a number, and a cancelled stay says that it was cancelled. An
+  antibiotic substance stored without its number of days is named, too.
 - Where po4a has never written a locale's Quarto profile, `Build-ReferenceReport.ps1` now renders
   that locale from the English profile's title: it writes the title into a metadata file for the
   render, asks before the write under `-Confirm`, and skips the locale with its reason recorded
