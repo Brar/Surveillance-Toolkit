@@ -704,6 +704,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- How to read the confidence intervals on the tables now stands in texts that follow the method
+  that computed them. Where the interval engine computed a table's figures, the Partner Report says
+  how it intervals a rate and a quartile, and says whether the department's own intervals took the
+  clustering found in the whole reference network — where the department's own patients say too
+  little about it — or stayed with those patients and may be too narrow; the Reference Report gives
+  the same rate and quartile texts for the reference's own figures. Where an earlier release stored
+  the figures, a shorter pair stands in its place and names no engine, for the printed dataset holds
+  only the limits of the exact Poisson, Wilson, and bootstrap intervals that release computed and
+  none of the workings today's method describes. The report reads which it prints from the dataset
+   itself, so a stored dataset and one calculated today each state the method its intervals actually
+   carry.
 
 ### Removed
 

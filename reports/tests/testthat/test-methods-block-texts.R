@@ -68,11 +68,31 @@ expected_texts <- list(
     "denominator, such as all their patient-days, so that a department counts",
     "in proportion to its size."),
   no_interval_rule = paste(
-    "Where the uncertainty of a figure cannot be estimated from the data,",
-    "the figure prints without a confidence interval and its row carries a",
-    "note that says so. Where a table prints no interval, the flags on",
-    "small counts call the figure uncertain without reference to an",
-    "interval."),
+    "A pooled figure has no confidence interval where fewer than 5",
+    "departments contribute to it or where its uncertainty cannot be",
+    "estimated from the data, as for a pooled rate of 0. A note on its row",
+    "says which."),
+  ci_rates = paste(
+    "Confidence intervals are 95% intervals. They allow for events and days",
+    "that cluster in the same patients and, in pooled figures, in the same",
+    "departments (gamma intervals for rates and ratios, Clopper-Pearson",
+    "intervals for shares, on counts divided by a design effect)."),
+  ci_quartiles = paste(
+    "The confidence interval of a quartile runs between the rates of two",
+    "departments, chosen by their rank (order-statistic interval)."),
+  ci_rates_own_network = paste(
+    "Where a department's own patients say too little about this clustering,",
+    "its intervals take the clustering found in the whole network."),
+  ci_rates_own_alone = paste(
+    "Where few of the department's patients carry a figure, they say little",
+    "about this clustering, and its interval may be too narrow."),
+  ci_rates_stored = paste(
+    "Confidence intervals are 95% intervals that treat every event as",
+    "independent (exact Poisson intervals for rates over days, Wilson score",
+    "intervals for shares)."),
+  ci_quartiles_stored = paste(
+    "The confidence intervals of the quartiles come from a parametric",
+    "bootstrap of the departments' rates."),
   surgical_procedures = paste(
     "The table gives the share of patients with at least one surgical",
     "procedure of the group and the operations per patient operated on, by",
@@ -188,10 +208,11 @@ expected_texts <- list(
 )
 
 # Which methods file prints each unbranched text; the risk-density and
-# secondary-BSI files branch on their shape and stand in their own test.
+# secondary-BSI files branch on their shape and stand in their own test, and
+# so do the interval texts of `_methods.Rmd`, which branch on the CI flags,
+# the reference, and the shape of the data — they stand in the tests below.
 methods_printed_in <- list(
   "_methods-patient-population.Rmd" = "crude_rates",
-  "_methods.Rmd" = "no_interval_rule",
   "_methods-surgical-procedures.Rmd" = "surgical_procedures",
   "_methods-incidence-density.Rmd" = "incidence_density",
   "_methods-device-associated.Rmd" = "device_associated",
@@ -316,7 +337,10 @@ test_that("the text on the quartiles names the minimum of the dataset it stands 
   # reports/common/interval-flags.R.
   present <- "displayed only where at least 15 departments enter"
   earlier <- "displayed only when at least five departments contribute"
-  intervals <- "Confidence intervals for reference quartiles"
+  # The cases' tables carry no engine workings, so their methods print the
+  # stored pair; the marker is that pair's quartile text, standing for
+  # whichever of the pair the report prints beside quartiles.
+  intervals <- expected_texts$ci_quartiles_stored
   rows <- function(q1, departments = NULL) {
     table <- data.frame(pooled = c(3, 4), q1 = q1)
     table$quartile_departments <- departments
@@ -652,4 +676,149 @@ test_that("both reports' SSI-rate and exposed-patients tables include their meth
                 label = paste(report, pair[[1]], "closer"))
     }
   }
+})
+
+# The interval texts state how to read the intervals on the tables: a pair for
+# the engine's method, chosen where the printed dataset carries the workings
+# of the interval engine, and a pair for the stored method, chosen where it
+# carries none because an earlier release stored the figures; the text on the
+# department's own intervals names the clustering its figures took.
+# NEOIPC-PERMANENT(dataset-format): see `interval_engine_workings()` in
+# reports/common/interval-flags.R.
+interval_engine_join <- function(reference = TRUE) {
+  raw <- fixture_import_exposure_patients()
+  if (!reference) {
+    own <- calculate_partner_department_data(raw)
+    return(list(data = neoipcr::get_benchmark_data(own = own),
+                has_reference = FALSE))
+  }
+  ref <- neoipcr::calculate_reference_data(raw)
+  own <- calculate_partner_department_data(raw, ref)
+  list(data = neoipcr::get_benchmark_data(own = own, ref = ref),
+       has_reference = TRUE)
+}
+
+partner_interval_text <- function(data, has_reference, ci) {
+  local((function() {
+    install_render_setup("Partner-Report", ci)
+    leaked <- c("sR", "benchmark_data", "has_reference", "quartiles_shown")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    assign("benchmark_data", data, envir = globalenv())
+    assign("has_reference", has_reference, envir = globalenv())
+    # The fixture join prints quartiles in its tables, as the case at
+    # `report_shows_quartiles()`'s own test reads them from such data.
+    quartiles_shown <<- TRUE
+    collapse_ws(methods_text("Partner-Report", "_methods.Rmd"))
+  })())
+}
+
+reference_interval_text <- function(data, ci) {
+  local((function() {
+    install_render_setup("Reference-Report", ci)
+    leaked <- c("sR", "reference_data", "quartiles_shown")
+    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+    assign("reference_data", data, envir = globalenv())
+    quartiles_shown <<- TRUE
+    collapse_ws(methods_text("Reference-Report", "_methods.Rmd"))
+  })())
+}
+
+# Wordings no current text carries: the two pre-engine method descriptions
+# and the sentence that deferred to the small-count flags. Their absence on
+# the printed methods says the interval texts printed are the current ones.
+retired_interval_wordings <- c(
+  "use exact Poisson methods when the denominator",
+  "propagates both within-department sampling uncertainty",
+  "the flags on small counts call the figure uncertain")
+
+test_that("the Partner methods texts on intervals follow the confidence-interval flags", {
+  join <- interval_engine_join()
+  all_text <- partner_interval_text(join$data, TRUE, "all")
+  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
+  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
+  for (wording in retired_interval_wordings) {
+    expect_no_match(all_text, wording, fixed = TRUE, info = wording)
+  }
+  rate_text <- partner_interval_text(join$data, TRUE, "rate")
+  expect_match(rate_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_no_match(rate_text, expected_texts$no_interval_rule, fixed = TRUE)
+  expect_no_match(rate_text, expected_texts$ci_quartiles, fixed = TRUE)
+  pooled_text <- partner_interval_text(join$data, TRUE, "pooled")
+  expect_match(pooled_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_match(pooled_text, expected_texts$no_interval_rule, fixed = TRUE)
+  expect_no_match(pooled_text, expected_texts$ci_quartiles, fixed = TRUE)
+  none_text <- partner_interval_text(join$data, TRUE, "none")
+  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
+    expect_no_match(none_text, expected_texts[[key]], fixed = TRUE, info = key)
+  }
+})
+
+test_that("the own-interval text names the clustering the department's figures carry", {
+  with <- interval_engine_join()
+  with_text <- partner_interval_text(with$data, TRUE, "rate")
+  expect_match(with_text, expected_texts$ci_rates_own_network, fixed = TRUE)
+  expect_no_match(with_text, expected_texts$ci_rates_own_alone, fixed = TRUE)
+  alone <- interval_engine_join(reference = FALSE)
+  alone_text <- partner_interval_text(alone$data, FALSE, "rate")
+  expect_match(alone_text, expected_texts$ci_rates_own_alone, fixed = TRUE)
+  expect_no_match(alone_text, expected_texts$ci_rates_own_network, fixed = TRUE)
+  expect_match(alone_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_no_match(alone_text, expected_texts$ci_quartiles, fixed = TRUE)
+  expect_no_match(alone_text, expected_texts$no_interval_rule, fixed = TRUE)
+})
+
+test_that("the stored interval texts stand where the data carries none of the engine's workings", {
+  stored_join <- partner_interval_text(antibiotic_shape_benchmark_earlier(),
+                                       TRUE, "all")
+  expect_match(stored_join, expected_texts$ci_rates_stored, fixed = TRUE)
+  expect_match(stored_join, expected_texts$ci_quartiles_stored, fixed = TRUE)
+  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule",
+                "ci_rates_own_network", "ci_rates_own_alone")) {
+    expect_no_match(stored_join, expected_texts[[key]], fixed = TRUE, info = key)
+  }
+  stored_ref <- reference_interval_text(antibiotic_shape_reference_stored(),
+                                        "all")
+  expect_match(stored_ref, expected_texts$ci_rates_stored, fixed = TRUE)
+  expect_match(stored_ref, expected_texts$ci_quartiles_stored, fixed = TRUE)
+  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
+    expect_no_match(stored_ref, expected_texts[[key]], fixed = TRUE, info = key)
+  }
+})
+
+test_that("the Reference methods texts on intervals follow its confidence-interval flags on engine data", {
+  engine_ref <- neoipcr::calculate_reference_data(
+    fixture_import_exposure_patients())
+  all_text <- reference_interval_text(engine_ref, "all")
+  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
+  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
+  for (wording in retired_interval_wordings) {
+    expect_no_match(all_text, wording, fixed = TRUE, info = wording)
+  }
+  none_text <- reference_interval_text(engine_ref, "none")
+  for (key in c("ci_rates", "ci_quartiles", "no_interval_rule")) {
+    expect_no_match(none_text, expected_texts[[key]], fixed = TRUE, info = key)
+  }
+})
+
+# A class or range takes the overall reference's design effect and stores
+# none of its own, so engine data of this shape carries no design-effect
+# column at all; only the interval flags tell its method (the marker in
+# reports/common/interval-flags.R).
+test_that("the Reference interval texts hold on engine data without any design effect", {
+  class_data <- lapply(antibiotic_shape_reference(), function(member) {
+    if (is.data.frame(member)) {
+      member[, !grepl("design_effect", names(member)), drop = FALSE]
+    } else {
+      member
+    }
+  })
+  expect_false(any(vapply(class_data, function(member) {
+    is.data.frame(member) && any(grepl("design_effect", names(member)))
+  }, logical(1))))
+  all_text <- reference_interval_text(class_data, "all")
+  expect_match(all_text, expected_texts$ci_rates, fixed = TRUE)
+  expect_match(all_text, expected_texts$ci_quartiles, fixed = TRUE)
+  expect_match(all_text, expected_texts$no_interval_rule, fixed = TRUE)
 })
