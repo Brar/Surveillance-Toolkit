@@ -842,9 +842,9 @@ if (not_comparable_here("antibiotic_utilization_table", not_comparable_tables)) 
 # treated — so each is
 # classified and named under its own framing, and a group can stand outside the
 # reference on one and within it on the other. A dataset that carries no share
-# columns yields no share entry, hence no share section.
-if (exists("has_reference") && has_reference &&
-    !is.null(benchmark_data$antibiotic_utilization_table)) {
+# columns yields no share entry, hence no share section. The callout stands only
+# where the table prints, as beneath every other table.
+if (abx_prints && exists("has_reference") && has_reference) {
   atc5_rows <- benchmark_data$antibiotic_utilization_table |>
     dplyr::filter(.data$row_type == "atc5")
   framings <- function(prefix) stats::setNames(
