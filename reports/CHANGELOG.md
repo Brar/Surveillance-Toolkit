@@ -368,17 +368,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   A value that is empty or only whitespace counts as not given: the data step is called without it and
   no pair reaches the render.
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
-  The reference dataset stores no counts, so the Reference Report draws a density curve over
-  its marks instead of a histogram and counts its records from the marks; its marks may stand
-  at the centres of the bins the engine rounds them to. A reference curve, which the engine
-  stores only across a span where each tail still holds records of at least
+  The Reference Report draws the reference's counts per bin as a histogram beneath their
+  density curve and counts its records from the marks; its marks may stand
+  at the centres of the bins the engine rounds them to. The reference's bars and curve, which
+  the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
-  largest together at least a tenth of the largest one's part, now stands, point by point,
-  at the height a bin of the report's own count would carry, while its area covers only
-  the span it kept, short of the department's bars in the Partner Report and of a full
-  histogram in the Reference Report, by the share of the distribution outside that span;
-  a reference dataset that admits no such span renders with no reference curve at all,
-  and the alternative text and the caption then name only what is drawn, while the box
+  largest together at least a tenth of the largest one's part, leave out the sparse ends of
+  the distribution, whose patients count in the box plot and in the figure's number of
+  patients, as the caption says. The curve stands, point by point, at the height of a bin's
+  count, in the Partner Report of the department's own. A reference dataset that admits no
+  such span renders with neither bars nor a curve of the reference, one stored without counts
+  per bin with its curve alone, and one stored before the marks carried the record count
+  draws none of its counts, which cover the sparse ends as well; the alternative text and the
+  caption then name only what is drawn, while the box
   plots still show both datasets. The Partner Report's gestational-age axis breaks follow
   the department's bars: the middles of the completed weeks in a dataset the engine stores
   now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth
@@ -395,9 +397,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference figure below ten records print a note in place of the figure, and both reports
   read the record count from the marks, falling back to an older stored figure's frequency
   table wherever the marks carry no count — including in a figure that joins an older
-  dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
-  now says what each report draws: the distribution as a density curve, with the Partner
-  Report's department counts per bin as bars beneath it.
+  dataset's rows beside a newer one's. The Methods section no longer describes these figures,
+  whose captions say what each one draws.
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that

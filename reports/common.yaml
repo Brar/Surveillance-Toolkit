@@ -116,9 +116,15 @@ fig-cap:
     # own histogram and curve and both box plots still print.
     bnch-no-curve: "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
     # Translators: this describes the Reference Report's figure: it shows
-    # the reference data alone, its density curve as panel A and its
-    # boxplot as panel B, and this caption carries no step value, unlike
-    # the Partner Report's panel captions.
+    # the reference data alone, as a histogram with a density curve in panel A
+    # and a boxplot in panel B. The sparse ends are the lowest and the highest
+    # values, for which the engine stores neither bars nor a curve. N is the
+    # number of patients that the caption names just before.
+    reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the sparse ends of the distribution, whose patients count in the boxplot and in N."
+    # Translators: this describes the Reference Report's figure when the
+    # reference dataset was stored without the counts of its histogram: it
+    # shows the density curve alone as panel A and its boxplot as panel B, and
+    # this caption carries no step value.
     reference: "A is a smoothed density curve of the reference data across its records, and B is a boxplot."
     # Translators: this describes the Reference Report's figure when the
     # reference data store no density curve, because the records beyond
@@ -168,8 +174,13 @@ fig-alt:
     bnch-no-curve: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the birth-weight figure of the Reference
-    # Report: it shows the reference data alone, its density curve as
-    # panel A and its box plot with its marks as panel B.
+    # Report: it shows the reference data alone, a histogram with a density
+    # curve as panel A and its box plot with its marks as panel B.
+    reference-bars: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the sparse ends of the distribution; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the birth-weight figure of the Reference
+    # Report when the reference dataset was stored without the counts of its
+    # histogram: its density curve stands alone as panel A.
     reference: "Distribution of birth weight, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: this describes the screen-reader text of the birth-weight
     # figure when the reference data store no density curve, because the
@@ -212,8 +223,13 @@ fig-alt:
     bnch-no-curve: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve for this department; panel B two horizontal box plots, one per dataset, each marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the gestational-age figure of the Reference
-    # Report: it shows the reference data alone, its density curve as
-    # panel A and its box plot with its marks as panel B.
+    # Report: it shows the reference data alone, a histogram with a density
+    # curve as panel A and its box plot with its marks as panel B.
+    reference-bars: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the sparse ends of the distribution; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # Translators: as for the panels key of the same name, this describes
+    # the screen-reader text of the gestational-age figure of the Reference
+    # Report when the reference dataset was stored without the counts of its
+    # histogram: its density curve stands alone as panel A.
     reference: "Distribution of gestational age, shown as two panels: panel A a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: this describes the screen-reader text of the gestational-age
     # figure when the reference data store no density curve, because the
@@ -263,9 +279,9 @@ fig_not_enough_data: "Not enough data."
 fig_no_records: "Your filter settings must include at least one patient with this measurement for the figure to display."
 # Translators: the caption of the note standing in a Reference Report
 # case-mix figure when fewer than 10 patients carry this measurement; the
-# marks and density curve print only from 10 patients, and the reference
-# figure has no bars to fall back on. The curve is why the figure waits for
-# the tenth: over fewer infants it peaks at each one's own value.
+# reference's marks, bars, and density curve print only from 10 patients. The
+# curve is why the figure waits for the tenth: over fewer infants it peaks at
+# each one's own value.
 fig_ten_records_needed: "This figure prints only where at least 10 patients carry this measurement: over fewer, its density curve would peak at each infant’s own value and show no distribution."
 gramm_abbreviation: "g"
 headings:
@@ -1698,10 +1714,6 @@ methods:
     Birth weight and gestational age are the primary case-mix descriptors in
     neonatal surveillance. Lower birth weight and earlier gestational age are
     associated with increased vulnerability to healthcare-associated infections.
-    The figures show the distribution as a density curve and the summary
-    statistics (boxplot with quartiles and pooled arithmetic mean); the
-    Partner Report draws the department's counts per bin as bars beneath its
-    curve.
   crude_rates: >-
     The rates of this report are crude: they carry no adjustment for
     differences in case mix between departments.

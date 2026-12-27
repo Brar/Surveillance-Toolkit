@@ -369,10 +369,11 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
 }
 
 # Whether the dataset withholds a piece of a case-mix figure that the report
-# draws, the whole figure among them, whose mark names no piece. The curve and
-# the marks stand on one axis, so without one of them no figure is drawn.
+# draws, the whole figure among them, whose mark names no piece. The bars, the
+# curve, and the marks stand on one axis and show one distribution, so without
+# one of them no figure is drawn.
 withheld_figure <- function(dataset, figure) {
-  any(vapply(c("density", "location_parameters", "scale"), function(piece) {
+  any(vapply(c("density", "frequency", "location_parameters", "scale"), function(piece) {
     withheld_is_withheld(dataset, figure, part = piece)
   }, logical(1)))
 }

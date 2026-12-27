@@ -208,8 +208,11 @@ carried_states <- c(
     !is.null(own_ds$gestational_age_figure$frequency),
   "the department's gestational-age figure keeps a density curve" =
     NROW(own_ds$gestational_age_figure$density) > 1L,
-  "the trimmed reference's birth-weight figure stores no counts" =
-    is.null(ref_bw$frequency),
+  "the trimmed reference's birth-weight figure stores the counts of its curve's span alone" =
+    NROW(ref_bw$frequency) > 0L &&
+      sum(ref_bw$frequency$n) < ref_bw$location_parameters$n &&
+      min(ref_bw$frequency$birth_weight_cat) > min(ref_bw$density$birth_weight) &&
+      max(ref_bw$frequency$birth_weight_cat) < max(ref_bw$density$birth_weight),
   "the trimmed reference's birth-weight figure keeps a density curve" =
     NROW(ref_bw$density) > 1L,
   "the trimmed reference's birth-weight curve keeps its columns" =
@@ -218,8 +221,11 @@ carried_states <- c(
     min(ref_bw$density$birth_weight) > min(ref_bw$scale$min),
   "the trimmed birth-weight curve's highest point stands below its scale's end" =
     max(ref_bw$density$birth_weight) < max(ref_bw$scale$max),
-  "the trimmed reference's gestational-age figure stores no counts" =
-    is.null(ref_ga$frequency),
+  "the trimmed reference's gestational-age figure stores the counts of its curve's span alone" =
+    NROW(ref_ga$frequency) > 0L &&
+      sum(ref_ga$frequency$n) < ref_ga$location_parameters$n &&
+      min(ref_ga$frequency$gestational_age_cat) > min(ref_ga$density$gestational_age) &&
+      max(ref_ga$frequency$gestational_age_cat) < max(ref_ga$density$gestational_age),
   "the trimmed reference's gestational-age figure keeps a density curve" =
     NROW(ref_ga$density) > 1L,
   "the trimmed reference's gestational-age curve keeps its columns" =
@@ -228,12 +234,12 @@ carried_states <- c(
     min(ref_ga$density$gestational_age) > min(ref_ga$scale$min),
   "the trimmed gestational-age curve's highest point stands below its scale's end" =
     max(ref_ga$density$gestational_age) < max(ref_ga$scale$max),
-  "the curve-less reference's birth-weight figure stores no curve" =
-    NROW(empty_bw$density) == 0L,
+  "the curve-less reference's birth-weight figure stores no curve and no counts" =
+    NROW(empty_bw$density) == 0L && identical(nrow(empty_bw$frequency), 0L),
   "the curve-less reference's birth-weight density piece keeps its columns" =
     all(c("birth_weight", "density") %in% names(empty_bw$density)),
-  "the curve-less reference's gestational-age figure stores no curve" =
-    NROW(empty_ga$density) == 0L,
+  "the curve-less reference's gestational-age figure stores no curve and no counts" =
+    NROW(empty_ga$density) == 0L && identical(nrow(empty_ga$frequency), 0L),
   "the curve-less reference's gestational-age density piece keeps its columns" =
     all(c("gestational_age", "density") %in% names(empty_ga$density)))
 lost_states <- names(carried_states)[!carried_states]
@@ -242,9 +248,11 @@ if (length(lost_states) > 0L) {
                  lost_states))
 }
 # The join's own shape, which the figure tests read by name: both datasets
-# named, each piece carrying the dataset column, the reference contributing no
-# counts-per-bin rows because it stores none, and the department's marks first.
-for (bnch in list(bnch_trimmed, bnch_empty)) {
+# named, each piece carrying the dataset column, the reference contributing its
+# rows of counts per bin where it stores any, and the department's marks first.
+for (case in list(list(bnch = bnch_trimmed, counts = c("own", "ref")),
+                  list(bnch = bnch_empty, counts = "own"))) {
+  bnch <- case$bnch
   join_shapes <- c(
     "both datasets are named" =
       identical(bnch$dataset_names, c("own", "ref")),
@@ -253,9 +261,9 @@ for (bnch in list(bnch_trimmed, bnch_empty)) {
     "the birth-weight marks carry the department's row, then the reference's" =
       identical(as.character(bnch$birth_weight_figure$location_parameters$dataset),
                 c("own", "ref")),
-    "the birth-weight frequency holds the department's rows alone" =
+    "the birth-weight frequency holds the rows of the datasets that store counts" =
       identical(as.character(unique(bnch$birth_weight_figure$frequency$dataset)),
-                "own"),
+                case$counts),
     "the gestational-age scale carries the dataset column" =
       "dataset" %in% names(bnch$gestational_age_figure$scale))
   lost_shapes <- names(join_shapes)[!join_shapes]
