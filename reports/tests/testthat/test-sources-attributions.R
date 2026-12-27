@@ -23,7 +23,7 @@
 # it to English; a non-English run keeps the English string resources because
 # the harness builds sR while the locale is still English and the chunk reads
 # sR, not the flag — the gate the run drives is the chunk's, not the
-# translation's. The `flags` are the five visibility flags the report's setup
+# translation's. The `flags` are the seven visibility flags the report's setup
 # computes for the chunk before its chunk runs; the default stands for every
 # table printing, the state the tests of the whole section describe. Names
 # the chunk and the flags leave behind are removed again, as `render_case`
@@ -31,7 +31,8 @@
 run_section_chunk <- function(report, language = "en", flags = list(
     show_infectious_agent_sources = TRUE,
     show_infectious_agent_name_sources = TRUE, show_antibiotic_sources = TRUE,
-    show_atc_source = TRUE, show_access_share_sources = TRUE)) {
+    show_atc_source = TRUE, show_access_share_sources = TRUE,
+    show_ichi_source = TRUE, show_world_bank_source = TRUE)) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -202,7 +203,7 @@ test_that("a source the section names that the directory does not carry fails th
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Reference-Report", "none")
-  # The section reads the five visibility flags the report's setup computes;
+  # The section reads the seven visibility flags the report's setup computes;
   # this fixture drives the chunk directly, so it hands in the state of a
   # report that prints every table.
   assign("show_infectious_agent_sources", TRUE, envir = globalenv())
@@ -210,6 +211,8 @@ test_that("a source the section names that the directory does not carry fails th
   assign("show_antibiotic_sources", TRUE, envir = globalenv())
   assign("show_atc_source", TRUE, envir = globalenv())
   assign("show_access_share_sources", TRUE, envir = globalenv())
+  assign("show_ichi_source", TRUE, envir = globalenv())
+  assign("show_world_bank_source", TRUE, envir = globalenv())
   dir <- tempfile("sources-attribution-fixture-")
   if (!dir.create(dir, recursive = TRUE) ||
       !dir.create(file.path(dir, "report")) ||
@@ -258,7 +261,8 @@ section_flags <- function(...) {
   modifyList(list(show_infectious_agent_sources = TRUE,
                   show_infectious_agent_name_sources = TRUE,
                   show_antibiotic_sources = TRUE,
-                  show_atc_source = TRUE, show_access_share_sources = TRUE),
+                  show_atc_source = TRUE, show_access_share_sources = TRUE,
+                  show_ichi_source = TRUE, show_world_bank_source = TRUE),
              list(...))
 }
 
@@ -464,7 +468,101 @@ test_that("a malformed entry flag refuses even when its half is off", {
     class = "neoipcr_sources_flag_malformed")
 })
 
-# The five flags the shared chunk reads, each assigned exactly once at the
+# ── The third part and its two flags ─────────────────────────────
+#
+# The third part of the section names the sources the reports draw on
+# outside the two classifications: WHO's International Classification of
+# Health Interventions (ICHI), whose code the surgical-procedure table's
+# footnote names, and the World Bank income groups, which the title page
+# groups the countries by. Each entry follows its own flag, the heading
+# stands where either does, and the refusal rules the chunk applies to
+# every flag reach these too.
+third_part_heading <- paste0("### ",
+  sources_config$sourcesAttributions$otherClassificationSources)
+ichi_note <- "Cited for the footnote of the surgical-procedure rate table, which names one of its codes."
+world_bank_note <- "The reports in languages other than English give the names of the groups in translation."
+
+test_that("the third part stands on the ICHI flag alone", {
+  out <- run_section_chunk(
+    "Reference-Report",
+    flags = section_flags(show_infectious_agent_sources = FALSE,
+                          show_infectious_agent_name_sources = FALSE,
+                          show_antibiotic_sources = FALSE,
+                          show_atc_source = FALSE,
+                          show_access_share_sources = FALSE,
+                          show_world_bank_source = FALSE))
+  expect_match(out, third_part_heading, fixed = TRUE,
+               label = "the third part's heading stands on its own flag")
+  expect_match(out, "WHO International Classification of Health Interventions (ICHI)",
+               fixed = TRUE, label = "the ICHI entry prints on its own flag")
+  expect_match(out, ichi_note, fixed = TRUE,
+               label = "the ICHI entry carries its note")
+  expect_no_match(out, "World Bank country and lending groups", fixed = TRUE,
+                   label = "the income-groups entry leaves with its flag")
+  expect_match(out, sources_config$sourcesAttributions$intro, fixed = TRUE,
+               label = "the section's intro stands on the third part alone")
+})
+
+test_that("the third part stands on the income-groups flag alone", {
+  out <- run_section_chunk(
+    "Reference-Report",
+    flags = section_flags(show_infectious_agent_sources = FALSE,
+                          show_infectious_agent_name_sources = FALSE,
+                          show_antibiotic_sources = FALSE,
+                          show_atc_source = FALSE,
+                          show_access_share_sources = FALSE,
+                          show_ichi_source = FALSE))
+  expect_match(out, third_part_heading, fixed = TRUE,
+               label = "the third part's heading stands on its own flag")
+  expect_match(out, "World Bank country and lending groups", fixed = TRUE,
+               label = "the income-groups entry prints on its own flag")
+  expect_match(out, world_bank_note, fixed = TRUE,
+               label = "the income-groups entry carries its note")
+  expect_no_match(out, "WHO International Classification of Health Interventions (ICHI)",
+                  fixed = TRUE, label = "the ICHI entry leaves with its flag")
+})
+
+test_that("the third part falls with both of its flags off", {
+  out <- run_section_chunk(
+    "Reference-Report",
+    flags = section_flags(show_ichi_source = FALSE,
+                          show_world_bank_source = FALSE))
+  expect_no_match(out, "### Sources of Other Classifications", fixed = TRUE,
+                  label = "the heading leaves where neither entry prints")
+  expect_no_match(out, "WHO International Classification of Health Interventions (ICHI)",
+                  fixed = TRUE, label = "the ICHI entry leaves with both flags off")
+  expect_no_match(out, "World Bank country and lending groups", fixed = TRUE,
+                  label = "the income-groups entry leaves with both flags off")
+  expect_match(out, paste0("### ", agent_half_heading), fixed = TRUE,
+               label = "the halves stand untouched by their flags")
+})
+
+test_that("an unset third-part flag refuses the render like an entry flag", {
+  # A setup that stopped computing one of them would print the entry under
+  # material that left, so the chunk refuses rather than default it.
+  missing_ichi <- section_flags()
+  missing_ichi$show_ichi_source <- NULL
+  expect_error(
+    run_section_chunk("Reference-Report", flags = missing_ichi),
+    class = "neoipcr_sources_flags_unset")
+  missing_bank <- section_flags()
+  missing_bank$show_world_bank_source <- NULL
+  expect_error(
+    run_section_chunk("Reference-Report", flags = missing_bank),
+    class = "neoipcr_sources_flags_unset")
+})
+
+test_that("a malformed third-part flag refuses the render", {
+  expect_error(
+    run_section_chunk(
+      "Reference-Report",
+      flags = list(show_infectious_agent_sources = TRUE,
+                   show_antibiotic_sources = TRUE,
+                   show_world_bank_source = "yes")),
+    class = "neoipcr_sources_flag_malformed")
+})
+
+# The seven flags the shared chunk reads, each assigned exactly once at the
 # top level of a report's own _setup.qmd. The section's own tests set them by
 # hand, since `run_section_chunk()` does not run a report's setup; a setup
 # that lost one would only be caught by a render of the whole report. This
@@ -474,7 +572,9 @@ section_setup_flags <- c("show_infectious_agent_sources",
                          "show_infectious_agent_name_sources",
                          "show_antibiotic_sources",
                          "show_atc_source",
-                         "show_access_share_sources")
+                         "show_access_share_sources",
+                         "show_ichi_source",
+                         "show_world_bank_source")
 
 test_that("each report's setup assigns every flag the shared chunk reads", {
   for (report in c("Reference-Report", "Partner-Report")) {
@@ -494,11 +594,11 @@ test_that("each report's setup assigns every flag the shared chunk reads", {
 })
 
 # The chunk that prints the section refuses a flag it cannot read, so a
-# report's setup must compute each of the five as one logical value. The five
-# assignments combine the values the setups call the prints — booleans over the
-# switches and the dataset — so those prints stand in here as inputs, and what
-# the run proves is that each setup's own assignments turn them into one
-# logical value.
+# report's setup must compute each of the seven as one logical value. The
+# seven assignments combine the values the setups call the prints — booleans
+# over the switches and the dataset — so those prints stand in here as
+# inputs, and what the run proves is that each setup's own assignments turn
+# them into one logical value.
 test_that("each report's setup computes the flags it hands the section", {
   local((function() {
     before <- ls(globalenv())
@@ -515,7 +615,7 @@ test_that("each report's setup computes the flags it hands the section", {
           is.symbol(x[[2]]) && as.character(x[[2]]) %in% section_setup_flags
       }, as.list(parse(src)))
       expect_identical(length(body), length(section_setup_flags),
-                       label = paste0(report, ": the flags are five assignments"))
+                       label = paste0(report, ": the flags are seven assignments"))
       params <<- as.list(c(
         includeRiskDensityRateTable = TRUE,
         includeAntibioticUtilisationTable = TRUE,
@@ -533,7 +633,12 @@ test_that("each report's setup computes the flags it hands the section", {
       # without a dataset stands for the empty shape.
       access_share_prints <- TRUE
       incidence_bsi_kinds_prints <- TRUE
+      # The surgery prose's fact and the stored dataset, as the ICHI and the
+      # income-groups assignments read them: an empty dataset stands for the
+      # shape with no countries at all, class columns included.
+      surgery_prose_names_table <- TRUE
       benchmark_data <- NULL
+      reference_data <- NULL
       for (assignment in body) eval(assignment, envir = environment())
       for (flag in section_setup_flags) {
         value <- get(flag, envir = environment())

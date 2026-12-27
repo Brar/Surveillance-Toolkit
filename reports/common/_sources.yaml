@@ -3,7 +3,7 @@
 # registered in po/reports.po4a.cfg, so its third-party names, citations, URLs, and
 # licence terms are never sent to translators. The section's R chunk reads it with a
 # YAML parser and prints each entry's terms verbatim; the section's own translatable
-# words — its intro, the two subsection headings, the "Licence" label, and the
+# words — its intro, the three subsection headings, the "Licence" label, and the
 # translation-catalogue note — stand in common.yaml.
 #
 # A source carries a `licence:` (a short licence designation) or a `terms:` (a full
@@ -167,3 +167,36 @@ sources:
       Based on information from the WHO Collaborating Centre for Drug Statistics
       Methodology, Oslo, edition 2026: ATC classification index with DDDs, 2026. Oslo,
       Norway 2026.
+
+  # The citation and the licence below are WHO's own wording: the licence
+  # document at icd.who.int/en/docs/icd11-license.pdf mandates that citation
+  # for any published mention of ICHI and names the licence it carries; the
+  # standards page at the entry's URL holds neither text.
+  - id: ichi
+    name: "WHO International Classification of Health Interventions (ICHI), draft 2021"
+    url: "https://www.who.int/standards/classifications/international-classification-of-health-interventions"
+    licence: "CC BY-ND 3.0 IGO"
+    licence_url: "https://creativecommons.org/licenses/by-nd/3.0/igo/"
+    note: >-
+      Cited for the footnote of the surgical-procedure rate table, which names one
+      of its codes.
+    citation: >-
+      International Classification of Health Interventions (ICHI), World Health
+      Organization (WHO) draft 2021. Licensed under the Creative Commons
+      Attribution-NoDerivatives 3.0 IGO licence (CC BY-ND 3.0 IGO)
+
+  # The classification's page offers its download as catalogue resource
+  # DR0095333 "Current classification by income", listed under dataset 0037712,
+  # whose licence reads "Creative Commons Attribution 4.0"; the designation
+  # below is that resource's licence.
+  - id: world_bank
+    name: "World Bank country and lending groups"
+    url: "https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups"
+    licence: "CC BY 4.0"
+    licence_url: "https://creativecommons.org/licenses/by/4.0/"
+    citation: >-
+      The World Bank. World Bank country and lending groups. Washington, DC:
+      The World Bank.
+    note: >-
+      The reports in languages other than English give the names of the groups
+      in translation.
