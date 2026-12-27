@@ -369,6 +369,7 @@ Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
         $script:ComparisonRegistry = @'
 Private/DataDictionary.ps1|Get-NeoIPCSectionName|DataElementId|key
 Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryProgramStage|programId|key
+Private/DatasetText.ps1|Read-NeoIPCDatasetText|exitCode|number
 Private/DHIS2Http.ps1|Get-NeoIPCDhis2TokenHint|StatusCode|number
 Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCReportingGroupStructureFinding|conceptId|null
 Private/InfectiousAgentValidation.ps1|Get-NeoIPCInfectiousAgentUidFinding|script:NeoIPCPathogenOptionSetUid|key
@@ -443,7 +444,6 @@ Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|numb
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
-Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetEdition|exitCode|number
 Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
 Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
 Public/ReportHelpers.ps1|Invoke-Rscript|exitCode|number

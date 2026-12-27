@@ -1046,6 +1046,33 @@ format_range_filter <- function(from, to, unit, all_label) {
   }
 }
 
+#' Give a knitted document its title
+#'
+#' @param text The knitted text, whose front matter, where it has one, names
+#'   no title
+#' @param title The title
+#' @param latex Whether the text becomes a PDF by way of LaTeX
+#' @return The text, as one string, with the title in its front matter
+with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
+  text <- paste(text, collapse = "\n")
+  titles <- list(title = title)
+  if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
+    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
+    # only a page's text turns into a dash again.
+    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
+                                   fixed = TRUE)
+  }
+  titles <- trimws(yaml::as.yaml(titles), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", titles, "\n---\n\n", text))
+  }
+  paste0("---\n", titles, substring(text, 4L))
+}
+
 #' The date as day, month name and four-digit year
 #'
 #' No report prints the locale's `%x`, whose two-digit year and ambiguous
@@ -1069,10 +1096,10 @@ format_date_named <- function(d, sR) {
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {

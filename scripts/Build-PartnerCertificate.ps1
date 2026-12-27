@@ -222,8 +222,9 @@ $auth = Resolve-NeoIPCAuth -Token $Token
 # array) here in the script scope; inside the Invoke-WithNeoIPCAuth scriptblock
 # $PSBoundParameters is the scriptblock's own (empty) dictionary, so the
 # scriptblock reads the resolved array via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 $logLevel =
     if ($Quiet) { 'quiet' }
     elseif ($debugRequested) { 'debug' }
@@ -298,7 +299,7 @@ try {
             $pct = if ($totalSteps -gt 0) { [int](100 * $completedSteps / $totalSteps) } else { 0 }
             Write-Progress -Activity 'Partner-Certificate Build' -Status "Rendering certificate for $siteCode" -PercentComplete $pct
 
-            $outFileName = "$([datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture))_NeoIPC-Surveillance-Partner-Certificate_${siteCode}.${OutputLocale}.pdf"
+            $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Partner-Certificate_${siteCode}.${OutputLocale}.pdf"
             $currentEntry = New-NeoIPCBuildStep -SiteCode $siteCode -OutputLocale $OutputLocale -OutputFormat 'pdf' -OutputFileName $outFileName -QmdFilePath $quartoFile
             $quartoArgs = @('render', $quartoFile, '-P', "signatory:$(Format-QmdParamValue -Name signatory -Value $Signatory)", '-P', "signatureImagePath:$(Format-QmdParamValue -Name signatureImagePath -Value $SignatureImagePath)", '-P', "departmentCode:$(Format-QmdParamValue -Name departmentCode -Value $siteCode)", '-o', $outFileName)
             if ($outputDirExplicit) { $quartoArgs += @('--output-dir', $outputDirPath) }
@@ -329,7 +330,7 @@ try {
         $completedSteps = 1
         Write-Progress -Activity 'Partner-Certificate Build' -Status "Rendering certificate for $HospitalName" -PercentComplete 100
 
-        $outFileName = "$([datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture))_NeoIPC-Surveillance-Partner-Certificate_${HospitalName}.${OutputLocale}.pdf"
+        $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Partner-Certificate_${HospitalName}.${OutputLocale}.pdf"
         $currentEntry = New-NeoIPCBuildStep -OutputLocale $OutputLocale -OutputFormat 'pdf' -OutputFileName $outFileName -QmdFilePath $quartoFile
         $quartoArgs = @('render', $quartoFile, '-P', "signatory:$(Format-QmdParamValue -Name signatory -Value $Signatory)", '-P', "signatureImagePath:$(Format-QmdParamValue -Name signatureImagePath -Value $SignatureImagePath)", '-P', "startYear:$StartYear", '-P', "endYear:$EndYear", '-P', "nPatients:$NumberOfPatients", '-P', "hospitalName:$(Format-QmdParamValue -Name hospitalName -Value $HospitalName)", '-o', $outFileName)
         if ($outputDirExplicit) { $quartoArgs += @('--output-dir', $outputDirPath) }

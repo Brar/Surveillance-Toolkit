@@ -2269,6 +2269,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             @{ What = 'a folder in the output directory'; Arguments = @('-BackupDataset', '-BackupDir', 'TESTDRIVE/out-backup-refused/archive'); Message = 'lies in the output directory' }
             @{ What = 'a folder without an archive'; Arguments = @('-BackupDir', 'TESTDRIVE/archive'); Message = 'which this build does not write' }
             if ($IsWindows) {
+                @{ What = 'a folder whose path has two percent signs'; Arguments = @('-BackupDataset', '-BackupDir', 'TESTDRIVE/NeoIPC%20Backup%202026'); Message = 'Name another folder with -BackupDir' }
                 @{ What = 'a folder in the output directory whose path has another root'; Arguments = @('-BackupDataset', '-BackupDir', '\\?\TESTDRIVE\out-backup-refused\spelled'); Message = 'lies in the output directory' }
             }
         ) {

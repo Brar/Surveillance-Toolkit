@@ -82,3 +82,14 @@ test_that("each table prints for its own parameter, and each section opens with 
       character(0))
   }
 })
+
+test_that("a stored file's report misses no file of validation exceptions", {
+  log <- withr::local_tempfile()
+  withr::local_envvar(NEOIPC_LOG_FILE = log)
+  report <- knit_partner_report(withheld_base()$benchmark)
+  expect_null(report$message)
+  # The log has the lines of the report's own setup, so it is the right one.
+  written <- readLines(log)
+  expect_gt(length(written), 0L)
+  expect_length(grep("exception", written, ignore.case = TRUE), 0L)
+})

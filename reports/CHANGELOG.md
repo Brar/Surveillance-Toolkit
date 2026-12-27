@@ -400,9 +400,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the render. The two patient-selection switches of `Generate-PartnerData.R`,
   `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
   `<true|false>` value and stand true when the flag is given alone.
-- The report headers state the reporting period the build passed, its two
-  dates joined by an en dash, beside the instant the import finished; a build
-  that passed no period states none.
+- The report headers state the reporting period, its two dates joined by an en
+  dash, beside the instant the import finished: the Partner Report the one the
+  build passed, and the Reference Report the one its dataset was calculated
+  for, the same in every render of that dataset. A report without two such
+  dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the
@@ -675,8 +677,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   leaves, also with `-DataFile`.
 - `Build-ReferenceReport.ps1` writes the archive of `-BackupDataset`, which holds the records of every
   patient of the import, to a folder outside the output directory: that of the new parameter `-BackupDir`
-  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused. The archive stood beside the
-  reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
+  or, without one, of `-UnwithheldTwinDir`. A build with neither is refused, and so is one on Windows whose
+  path of this folder has two percent signs, between which `cmd` can put an environment variable's value. The
+  archive stood beside the reports, in the directory from which they are published. The build and `Generate-ReferenceData.R` refuse
   an empty password, or one of blanks alone, before the import, where they wrote the archive without one and
   reported a success. On Windows, they also refuse a password with a quotation mark, a percent sign, a line
   break, or a backslash at its end, since the archive then took another one than the password typed. A missing
@@ -717,6 +720,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
+  title of the PDF or HTML file, as its citation does. The title was that of the overall report.
+- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
+  which only an import reads.
+- `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
+  such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
+  references differed there in their time alone.
+- The files of one build of the Partner Report, the Partner Certificate, or the Validation Report all begin with
+  the time at which the build started, in UTC and with its `Z`, as the build's JSON report does. The reports of
+  single departments had the local time of each render, without a zone.
+- `Build-ReferenceReport.ps1` names each dataset as it begins to calculate it. Up to ten calculations, each of
+  minutes, followed the import without a word.
+- The builds show the rules that a PDF breaks beneath Quarto's warning "PDF validation failed", where veraPDF
+  gives any. They showed the first line alone.
+- `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
+  and not only in that of the Partner Report. `-Verbose:$false` and `-Debug:$false` no longer count as asking for
+  them.
 
 ### Removed
 

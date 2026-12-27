@@ -1724,7 +1724,9 @@ typedParams <- list(
   gestationWeeksFrom = if (!is.null(params$gestationWeeksFrom)) as.integer(params$gestationWeeksFrom) else NULL,
   gestationWeeksTo = if (!is.null(params$gestationWeeksTo)) as.integer(params$gestationWeeksTo) else NULL,
   includeNonCorePatients = if (!is.null(params$includeNonCorePatients)) as.logical(params$includeNonCorePatients) else FALSE,
-  includeInvalidPatients = get_validation_exceptions(params$validationExceptionFile)
+  # A stored file's import has applied them.
+  includeInvalidPatients = if (is.null(params$partnerDataFile))
+    get_validation_exceptions(params$validationExceptionFile)
 )
 
 # Assigned on every path, because the header reads it unconditionally and a
