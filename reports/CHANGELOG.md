@@ -768,9 +768,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- A Partner Report whose caller names no list of validation exceptions no longer warns that it finds no such
-  file. It warns where it applies the list that lies beside its sources, which it did without a word. Rendered
-  from a stored file, it looks for none, since only an import reads one.
+- Only a list of validation exceptions that the caller names counts, by `-ValidationExceptionFile` or the
+  report's `validationExceptionFile` parameter. A render of the Partner or the Reference Report applied a file
+  `validation-exceptions_ref.csv` in the folder of its sources without a word, and warned where there was none.
+  Whoever relied on that file has to name it now.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
   such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
   references differed there in their time alone.

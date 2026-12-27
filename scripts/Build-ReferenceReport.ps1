@@ -139,7 +139,7 @@
 
 .PARAMETER ValidationExceptionFile
     CSV file listing patients to include despite failed validation. A file that does not exist ends the build
-    before the import. Online set.
+    before the import. Without it, no list applies. Online set.
 
 .PARAMETER IncludeTestUnits
     Keep the patients of departments flagged as test units in the reference data, which by default filters
