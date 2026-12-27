@@ -1862,6 +1862,77 @@ sparse_threshold <- sparse_threshold_from(benchmark_data)
 
 ```
 
+```{r Sources section flags}
+#| include: false
+
+# The closing sources section prints the half whose tables print. The
+# department's own figures print whatever the reference withholds, so what
+# decides beside a table's switch is the question its chunk asks: whether the
+# department has anything to count in it. A department without an infectious
+# agent, or without a day of antibiotics, reads that there are no data, and a
+# table that prints no name and no substance owes its sources no entry. The
+# entries that one table alone cites follow that table.
+# Within the infectious-agent half the NHSN list follows the half and the
+# catalogues behind the printed names follow the three tables on their own
+# flag: the incidence table's kinds of primary sepsis/BSI classify the
+# recognized pathogens and the common commensals by the list without
+# printing a name, and they pull the half in on the two conditions the
+# table's own chunk asks — the department has a rate to print, and the
+# stored rows carry the kinds, under the same keys the Reference Report's
+# table recodes. A department without patient-days prints no table and owes
+# no entry, as the Reference Report's withheld and empty shapes owe none.
+# The Access share targets also ask whether the stored risk table carries
+# the share row: an earlier shape prints no share footnote (at
+# `_tbl-risk-density-rates.qmd`), and the documents leave with it. The reads
+# of `benchmark_data` stand after the data chunk that assigns it, as
+# `sparse_threshold` beside them does.
+# The slot lists name the slots each of the three tables tries, in the order
+# it tries them; the shape checks below read them too.
+# NEOIPC-PERMANENT(dataset-format): never drop the older names from them, as
+# stated at `_tbl-abr-infection-rate.qmd`.
+abr_rate_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "abr_infection_rate_ontology_table",
+  "abr_infection_rate_table")
+infectious_agent_resistance_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "infectious_agent_resistance_rate_ontology_table",
+  "infectious_agent_resistance_rate_table",
+  "organism_resistance_rate_table")
+agent_per_infection_slots <- c(
+  if (identical(infectious_agent_rows, "ontology"))
+    "infectious_agent_detection_rate_per_agent_ontology_table",
+  "infectious_agent_detection_rate_per_agent_table")
+own_table_prints <- function(switched_on, slots, count = "n_own") {
+  slot <- ia_stored_slot(benchmark_data, slots)
+  switched_on && !is.null(slot) &&
+    sum(benchmark_data[[slot]][[count]], na.rm = TRUE) > 0
+}
+risk_table_prints <- own_table_prints(
+  params$includeRiskDensityRateTable, "usage_density_rate_table",
+  count = "days_own")
+antibiotic_utilization_prints <- own_table_prints(
+  params$includeAntibioticUtilisationTable, "antibiotic_utilization_table")
+agent_per_infection_prints <- own_table_prints(
+  params$includeAgentPerInfectionRateTable, agent_per_infection_slots)
+resistant_prints <- own_table_prints(
+  params$includeResistantPathogenInfectionRateTable, abr_rate_slots)
+infectious_agent_resistance_prints <- own_table_prints(
+  params$includeOrganismResistanceRateTable, infectious_agent_resistance_slots)
+show_infectious_agent_name_sources <- agent_per_infection_prints ||
+  resistant_prints || infectious_agent_resistance_prints
+show_infectious_agent_sources <- show_infectious_agent_name_sources ||
+  (params$includeIncidenceDensityTable &&
+     any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own)) &&
+     any(c("bsi_recognized", "bsi_commensal") %in%
+           as.character(
+             benchmark_data$incidence_density_rate_table$inf)))
+show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
+show_atc_source <- antibiotic_utilization_prints
+show_access_share_sources <- risk_table_prints &&
+  ("access_share" %in%
+     as.character(benchmark_data$usage_density_rate_table$factor))
+
+```
+
 ```{r Methods shape checks}
 #| include: false
 
@@ -1869,8 +1940,8 @@ sparse_threshold <- sparse_threshold_from(benchmark_data)
 # the engine's or the earlier definition of the measure, following the shape
 # of the table they describe. The checks stand here because the content files
 # are included after every table chunk has run, and a table's own shape flag
-# would then name whichever table ran last. The slot lists mirror the slot
-# fallbacks of `_tbl-abr-infection-rate.qmd`,
+# would then name whichever table ran last. The slot lists above mirror the
+# slot fallbacks of `_tbl-abr-infection-rate.qmd`,
 # `_tbl-organism-resistance-rate.qmd`, and
 # `_tbl-agent-per-infection-rate.qmd`, the detection marker that of
 # `_tbl-infectious-agent-detection-rate.qmd`.
@@ -1879,17 +1950,9 @@ sparse_threshold <- sparse_threshold_from(benchmark_data)
 # list says: a stored dataset outlives every release, and without them the
 # report would no longer render a dataset saved before the engine arrived.
 # Reasoned at `_tbl-abr-infection-rate.qmd`.
-abr_rate_engine <- ia_engine_table(
-  benchmark_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "abr_infection_rate_ontology_table",
-    "abr_infection_rate_table"))
+abr_rate_engine <- ia_engine_table(benchmark_data, abr_rate_slots)
 organism_rate_engine <- ia_engine_table(
-  benchmark_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_resistance_rate_ontology_table",
-    "infectious_agent_resistance_rate_table",
-    "organism_resistance_rate_table"))
+  benchmark_data, infectious_agent_resistance_slots)
 detection_rate_engine <- local({
   iad <- benchmark_data$infectious_agent_detection_rate_per_inf_type_table
   !is.null(iad) && "tested_pooled_own" %in% names(iad)
@@ -1911,10 +1974,7 @@ ref_detection_table <- if (params$includeInfectiousAgentDetectionRateTable &&
                              detection_table_printed)
   " (@tbl-infectious-agent-detection-rate)" else ""
 agent_per_infection_engine <- ia_engine_table(
-  benchmark_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_detection_rate_per_agent_ontology_table",
-    "infectious_agent_detection_rate_per_agent_table"))
+  benchmark_data, agent_per_infection_slots)
 
 # The surgical procedure table's chunk reads this state to choose between the
 # table and its standing sentences; the section's prose names the table only

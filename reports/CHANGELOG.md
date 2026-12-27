@@ -40,8 +40,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   classification, and the ATC/DDD index among them — and the two documents
   behind the Access share's targets; a translated edition notes there that its
   infectious-agent names come from the
-  list's translation catalogue. The three infectious-agent tables of both
-  reports say where the names they print come from. The Reference Report's
+  list's translation catalogue. The section stands in two halves, for the
+  infectious agents and for the antibiotics, and lists only the sources that a
+  printed table rests on, so the report of a birth-weight class or a
+  gestational-age range lists fewer of them. The three infectious-agent tables
+  of both reports say where the names they print come from, with the release
+  of the list and a link to its page where the dataset stores the release. The
+  Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
 - The text Quarto generates when a report renders — the contents
@@ -450,7 +455,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table's name, heading, and introduction where they spoke of organisms; the
   defined term "recognized pathogen" stands, as it marks the contrast with the
   common commensals. The texts that print only for a dataset of an older
-  release and the methods text on the intervals still carry the older words.
+  release still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.
@@ -749,6 +754,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The methods of both reports describe the confidence intervals that the figures beside them have, which
+  allow for events that cluster in the same patients and departments; for a dataset that an earlier release
+  stored, they name that release's methods. The Partner Report adds whether the department's own intervals
+  take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
 - A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
@@ -1026,6 +1035,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   count that is not one leaves that figure out as a missing count does; the introduction lists,
   which compare the printed figures as text rather than divide them, keep reading a formatted
   figure.
+- Where a department used no antibiotics, the Partner Report's comparison beneath the table of antibiotic use
+  goes with the table. Switched on, it stood alone and listed the reference's groups as below its 25th
+  percentile.
 
 ## [0.3.0-alpha] - 2026-10-09
 
