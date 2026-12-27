@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 11:01+0100\n"
+"POT-Creation-Date: 2026-12-27 11:26+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -8404,8 +8404,8 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:10
 #, markdown-text, no-wrap
 msgid ""
-"Please open the form (see @sec-solution-15) and note the organisms that it shows, since the platform can delete them once the form is open for editing.\n"
-"Then reopen the form if it is completed (see @sec-solution-9), and either set the item to 'Yes' and record the organisms, or set it to the correct answer and clear the organism fields.\n"
+"Please open the form (see @sec-solution-15) and note the organisms that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.\n"
+"Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the organisms, or to the correct answer, and clear the organism fields.\n"
 msgstr ""
 
 #. type: Title ###
@@ -9040,21 +9040,22 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:13
+#: reports/Validation-Report/en/_solution_0009.Rmd:14
 #, markdown-text, no-wrap
 msgid ""
 "Before you do so, look for compulsory answers that the form leaves blank, and make sure that you can give all of them: a reopened form can only be completed with every compulsory answer, and a form that remains open after the end of surveillance takes the patient out of the analyses.\n"
-"Once the form is open for editing, enter them before you change anything else, leave the form, or reload the page: while such an answer is blank, the platform can delete values recorded in the fields that depend on it.\n"
+"While such an answer is blank, the platform can also delete or change other values as soon as the form is open for editing.\n"
+"In that case, note the values that the form shows before you reopen it, enter the missing answers before you change anything else, leave the form, or reload the page, and check the values afterwards.\n"
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:15
+#: reports/Validation-Report/en/_solution_0009.Rmd:16
 #, markdown-text, no-wrap
 msgid "To incomplete it, open the relevant event form (see @sec-solution-15) in the tracked entity dashboard and then click the 'Incomplete' button, which is usually located at the bottom left of the event form (see @fig-incomplete-event).\n"
 msgstr ""
 
 #. type: Fenced div block ({.callout-note})
-#: reports/Validation-Report/en/_solution_0009.Rmd:16
+#: reports/Validation-Report/en/_solution_0009.Rmd:17
 #, no-wrap
 msgid ""
 "The NeoIPC Surveillance platform permissions system includes specific permissions for incompleting event forms.\n"
@@ -9064,7 +9065,7 @@ msgid ""
 msgstr ""
 
 #. type: Plain text
-#: reports/Validation-Report/en/_solution_0009.Rmd:23
+#: reports/Validation-Report/en/_solution_0009.Rmd:24
 #, markdown-text, no-wrap
 msgid "![The 'Incomplete' button in an event form of the Tracked Entity Instance Dashboard](img/fig-incomplete-event.png){#fig-incomplete-event fig-alt=\"A screenshot of an event form of the Tracked Entity Instance Dashboard, in which the 'Incomplete' button is highlighted\"}\n"
 msgstr ""

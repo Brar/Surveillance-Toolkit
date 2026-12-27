@@ -6,5 +6,5 @@ This message appears in the validation report when the item is 'Yes' and no orga
 
 The second case arises on a record written by a tool or an older client that did not apply today's checks: the form clears the organisms as soon as the item changes, but on a completed form they stay visible until it is reopened for editing.
 
-Please open the form (see @sec-solution-15) and note the organisms that it shows, since the platform can delete them once the form is open for editing.
-Then reopen the form if it is completed (see @sec-solution-9), and either set the item to 'Yes' and record the organisms, or set it to the correct answer and clear the organism fields.
+Please open the form (see @sec-solution-15) and note the organisms that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.
+Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the organisms, or to the correct answer, and clear the organism fields.
