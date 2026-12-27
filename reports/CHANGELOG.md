@@ -288,6 +288,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
+- In the PDFs of both reports, a table that fits on a page stands on one: it begins on the next page where
+  the current one has not enough room for it. A table longer than a page divides as before, and so does one
+  directly beneath a heading, in a report that hides its texts.
 - The table of the infectious agents found in infections explains itself in plain words: what a row's share
   counts among which infections, why the rows do not add up to 100%, what the Total gives, and what an
   identified infectious agent is. A dataset stored in the older form keeps its texts, since its rows count

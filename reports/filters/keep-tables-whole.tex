@@ -1,0 +1,31 @@
+% A table that fits on a page stands on one.
+%
+% longtable, in which gt sets every table, fills the rest of the page with rows
+% and goes on with the next one, however short the table. Its rows stand in the
+% box \z@ when it begins to print them (\LT@start), all of them at up to
+% \LTchunksize rows and more than a page's fill beyond that. So the height of
+% the whole table is known there, with every line that a cell wraps to: where it
+% is more than the page has left and no more than a page holds, a new page
+% begins before the table, as longtable itself does it where not even the first
+% row fits. A table longer than a page divides as before, and so does one that
+% stands directly beneath a heading, which would stay behind alone.
+\usepackage{longtable}
+\makeatletter
+\newcommand*\neoipc@height@of@table{\dimexpr\LTpre+\ht\z@+\dp\z@
+  +\ifvoid\LT@firsthead\ht\LT@head+\dp\LT@head\else\ht\LT@firsthead+\dp\LT@firsthead\fi
+  +\ifvoid\LT@lastfoot\ht\LT@foot+\dp\LT@foot\else\ht\LT@lastfoot+\dp\LT@lastfoot\fi\relax}
+% longtable forgets at its beginning that a heading stands directly above it.
+\newif\ifneoipc@beneath@heading
+\AddToHook{env/longtable/begin}{\let\ifneoipc@beneath@heading\if@nobreak}
+\newcommand*\neoipc@keep@table@whole{%
+  \endgraf
+  \ifneoipc@beneath@heading\else
+    \ifdim\neoipc@height@of@table>\dimexpr\pagegoal-\pagetotal\relax
+      \ifdim\neoipc@height@of@table<\@colht
+        \vfil\break
+      \fi
+    \fi
+  \fi}
+\let\neoipc@LT@start\LT@start
+\def\LT@start{\neoipc@keep@table@whole\neoipc@LT@start}
+\makeatother
