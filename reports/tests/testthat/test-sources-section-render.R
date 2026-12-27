@@ -324,12 +324,38 @@ test_that("a department without an infectious agent leaves the catalogues out", 
   expect_match(text, "WHO ATC/DDD index", fixed = TRUE)
 })
 
-test_that("a department without antibiotics leaves the ATC entry out", {
+test_that("a resistance table stored under its earlier name keeps the catalogues", {
+  # NEOIPC-PERMANENT(dataset-format): see the slot lists in the Partner
+  # Report's `_setup.qmd`.
+  benchmark <- withheld_base()$benchmark
+  benchmark$organism_resistance_rate_table <-
+    benchmark$infectious_agent_resistance_rate_table
+  benchmark$infectious_agent_resistance_rate_table <- NULL
+  benchmark$infectious_agent_resistance_rate_ontology_table <- NULL
   out <- knit_partner_report(
-    with_own_counts_at_zero("antibiotic_utilization_table"))
+    benchmark, as.list(c(
+      stats::setNames(c(FALSE, FALSE, TRUE), partner_agent_switches),
+      includeIncidenceDensityTable = FALSE,
+      includeRiskDensityRateTable = FALSE,
+      includeAntibioticUtilisationTable = FALSE)))
+  expect_null(out$message)
+  expect_match(collapse_ws(out$text), "MycoBank", fixed = TRUE)
+})
+
+test_that("a department without antibiotics leaves the ATC entry and the groups' names out", {
+  benchmark <- with_own_counts_at_zero("antibiotic_utilization_table")
+  benchmark$antibiotic_utilization_table$pooled_own[] <- 0
+  out <- knit_partner_report(
+    benchmark, list(includeOutlierInterpretation = TRUE))
   expect_null(out$message)
   text <- collapse_ws(out$text)
   expect_no_match(text, "WHO ATC/DDD index", fixed = TRUE)
+  # The comparison beneath the table would name the groups of the reference
+  # that the department did not use.
+  rows <- benchmark$antibiotic_utilization_table
+  groups <- rows$display_name[rows$row_type == "atc5"]
+  expect_gt(length(groups), 0L)
+  for (group in groups) expect_no_match(text, group, fixed = TRUE, info = group)
   # The table of risk and protective factors still prints the categories of
   # the AWaRe classification, as shares of 0.
   expect_match(text, "WHO AWaRe classification of antibiotics", fixed = TRUE)
