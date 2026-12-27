@@ -113,7 +113,7 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
   # Opt back in to the default CI pattern: earlier sibling tables mutate the
   # shared `ci_pattern` to inline, which would otherwise overflow this table's
   # narrow rate columns when both pooled and quartile CIs are shown.
-  ci_pattern_text <- ci_pattern_text_default
+  ci_pattern_text <- interval_pattern(tbl_data, "_ref")
 
   # The interval texts the merged cells print: the department's own interval
   # never opens a side, the reference's quartiles print an open lower limit as
@@ -213,14 +213,6 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
     tab_stub_indent(
       rows = gt::everything(),
       indent = gt::from_column(column = "i")
-    ) |>
-    tab_style(
-      style = cell_text(
-        style = "italic"
-        ),
-      locations = cells_stub(
-        rows = abr %in% c("car_if_3gcr","cor_if_3gcr&car")
-      )
     ) |>
     cols_hide(columns = "i") |>
     tab_style(
@@ -368,6 +360,7 @@ if (!is.null(benchmark_data$resistance_test_rate_table) &&
 
   # The engine's workings stand beside the figures and are never printed.
   tbl <- hide_engine_columns(tbl, suffixes = c("_own", "_ref")) |>
+    leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
   # The contributors of the reference the benchmark joined from stand

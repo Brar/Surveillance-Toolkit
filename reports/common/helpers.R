@@ -1046,6 +1046,33 @@ format_range_filter <- function(from, to, unit, all_label) {
   }
 }
 
+#' Give a knitted document its title
+#'
+#' @param text The knitted text, whose front matter, where it has one, names
+#'   no title
+#' @param title The title
+#' @param latex Whether the text becomes a PDF by way of LaTeX
+#' @return The text, as one string, with the title in its front matter
+with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
+  text <- paste(text, collapse = "\n")
+  titles <- list(title = title)
+  if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
+    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
+    # only a page's text turns into a dash again.
+    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
+                                   fixed = TRUE)
+  }
+  titles <- trimws(yaml::as.yaml(titles), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", titles, "\n---\n\n", text))
+  }
+  paste0("---\n", titles, substring(text, 4L))
+}
+
 #' The date as day, month name and four-digit year
 #'
 #' No report prints the locale's `%x`, whose two-digit year and ambiguous
@@ -1069,10 +1096,10 @@ format_date_named <- function(d, sR) {
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {
@@ -2047,8 +2074,9 @@ contributors_measures_key <- function(sR, entry) {
 #' row: the table's shared count where its rows enter alike, each row's own
 #' count where they differ. A count of zero enters just as a positive one
 #' does, so the blank quartiles a table prints stand beside the reason.
-#' A table without the column, a dataset saved before the engine carried
-#' it, answers nothing.
+#' A table of which no row shows a quartile prints none of their columns and
+#' answers nothing, nor does one without the column, of a dataset saved before
+#' the engine carried it.
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table.
 #' @return NULL, or a list with the shared `count` or the rows' `counts`,
@@ -2062,12 +2090,9 @@ table_quartile_departments <- function(dataset, table) {
   # benchmark join suffixes the embedded reference's whole table `_ref`,
   # and quartiles are computed for the reference side only, so a benchmark
   # table carries this count under that suffix alone.
-  counts <- if ("quartile_departments" %in% names(tbl)) {
-    tbl[["quartile_departments"]]
-  } else {
-    tbl[["quartile_departments_ref"]]
-  }
-  if (is.null(counts)) {
+  suffix <- if ("quartile_departments" %in% names(tbl)) "" else "_ref"
+  counts <- tbl[[paste0("quartile_departments", suffix)]]
+  if (is.null(counts) || !shows_quartile(tbl, suffix)) {
     return(NULL)
   }
   entered <- unique(counts[!is.na(counts)])

@@ -2443,7 +2443,10 @@ test_that("a whole-row mark withholds a logical and a text measure; the logical 
   rows <- findings[findings$edition == "bw500", ]
   expect_identical(sort(rows$measure), c("flag", "notes", "total"))
   expect_identical(rows$true_value[rows$measure == "flag"], 1)
-  expect_identical(rows$status[rows$measure == "flag"], "printed-equal")
+  # Both stand alike in the overall edition, which is worth a look for the
+  # count alone.
+  expect_identical(rows$status[rows$measure == "total"], "printed-equal")
+  expect_identical(rows$status[rows$measure == "flag"], "no-identity")
   # The text measure stands withheld too, but no number was taken from it.
   expect_identical(rows$status[rows$measure == "notes"], "no-identity")
   expect_true(is.na(rows$true_value[rows$measure == "notes"]))
