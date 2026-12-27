@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 20:48+0100\n"
+"POT-Creation-Date: 2026-12-27 20:50+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -1654,7 +1654,7 @@ msgstr ""
 #. type: Hash Value: methods ssi_rate_attribution
 #: reports/common.yaml:1
 #, no-wrap
-msgid "An SSI is attributed by date to the most recent surgical procedure whose follow-up window holds it; an SSI already present at the time of surgery leaves the rate together with its procedure, and its number stands in a column of its own. The rate counts only infections recorded during the stay of the procedure or a later stay in the same department."
+msgid "An SSI is attributed by date to the most recent surgical procedure whose follow-up window holds it. Where signs of infection were already found during that procedure, at the depth of the later SSI, the rate counts neither the procedure nor any SSI attributed to it. The rate counts only infections recorded during the stay of the procedure or a later stay in the same department."
 msgstr ""
 
 #. type: Hash Value: methods ssi_rate_groups
@@ -3085,6 +3085,18 @@ msgstr ""
 msgid "No surgical site infection data available for these report settings."
 msgstr ""
 
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Not counted: {count} SSIs after procedures during which an infection of the same depth was already found."
+msgstr ""
+
+#. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Not counted: {count} SSI after a procedure during which an infection of the same depth was already found."
+msgstr ""
+
 #. type: Hash Value: tbl-surgical-procedure-rates overall
 #: reports/common.yaml:1
 #, no-wrap
@@ -3101,18 +3113,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: The Surgical Site Infection Rate calculated across all infants from all departments."
-msgstr ""
-
-#. type: Hash Value: tbl-ssi-rate-per-100-procedures present
-#: reports/common.yaml:1
-#, no-wrap
-msgid "SSIs present at surgery"
-msgstr ""
-
-#. type: Hash Value: tbl-ssi-rate-per-100-procedures present_footnote
-#: reports/common.yaml:1
-#, no-wrap
-msgid "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
 msgstr ""
 
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures procedures

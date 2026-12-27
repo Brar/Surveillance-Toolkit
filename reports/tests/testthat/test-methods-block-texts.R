@@ -196,10 +196,11 @@ expected_texts <- list(
     "per 100 of its procedures."),
   ssi_rate_attribution = paste(
     "An SSI is attributed by date to the most recent surgical procedure whose",
-    "follow-up window holds it; an SSI already present at the time of surgery",
-    "leaves the rate together with its procedure, and its number stands in a",
-    "column of its own. The rate counts only infections recorded during the",
-    "stay of the procedure or a later stay in the same department."),
+    "follow-up window holds it. Where signs of infection were already found",
+    "during that procedure, at the depth of the later SSI, the rate counts",
+    "neither the procedure nor any SSI attributed to it. The rate counts only",
+    "infections recorded during the stay of the procedure or a later stay in",
+    "the same department."),
   patients_exposed = paste(
     "For each factor, the table gives the share of all patients with at",
     "least one day of the factor and the mean days of the factor per",

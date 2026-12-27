@@ -1887,6 +1887,26 @@ format_dataset_resources <- function(metadata, counts, sR) {
   result
 }
 
+#' The note on the count of surgical site infections, with those left out
+#'
+#' neoipcr leaves a surgical site infection recorded as present at the time of
+#' surgery out of the rate and counts it apart. The note on the count says how
+#' many there are, so that a reader who misses one of their own finds it here.
+#' @param note The note on the count, ready to print.
+#' @param strings The table's string resources.
+#' @param n_present The count apart, as the overall row stores it, or nothing
+#'   where the dataset withholds it.
+#' @return The note, followed by the sentence where there are any.
+ssi_count_note <- function(note, strings, n_present) {
+  if (length(n_present) != 1L || is.na(n_present) || n_present == 0) {
+    return(note)
+  }
+  paste(note, interpolate_translation(
+    if (is_count_one(n_present)) strings$not_counted_one
+    else strings$not_counted,
+    count = format_integer(n_present)))
+}
+
 #' The contributors' statement beneath a pooled table
 #'
 #' The statement words the table's entry of the dataset's contributors slot:

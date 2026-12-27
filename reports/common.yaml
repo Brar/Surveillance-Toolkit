@@ -722,9 +722,10 @@ contributors:
   # "CVC 12, PVC 15".
   separatorList: ", "
   # Translators:
-  # The separator between the clauses of a table pooling two measures, and
-  # between the resistance categories where the per-row list names its rows
-  # under each. In Greek the semicolon reads as a question mark; Greek takes
+  # The separator between the clauses of a table pooling two measures, between
+  # the resistance categories where the per-row list names its rows under each,
+  # and between the names of procedure groups in one row of the table of
+  # surgical site infections, some of which hold commas. In Greek the semicolon reads as a question mark; Greek takes
   # the middle dot (·) here.
   separatorClauses: "; "
 mrsa_label: "Methicillin-resistant Staphylococcus aureus (MRSA)"
@@ -1488,7 +1489,8 @@ tbl-ssi-rate-per-100-procedures:
   remainder_note: "Procedures in its group that stand in none of its strata."
   # Translators: the placeholder {members} is replaced by the names of the
   # groups pooled into the row of §13.10.2 item 3, already translated and
-  # separated by commas; keep it as written.
+  # separated by semicolons (`contributors: separatorClauses`); keep it as
+  # written.
   # Folded over two lines on purpose: po4a's YAML module (tools/po4a) refuses
   # any line where a colon, a space, and a brace or bracket stand together,
   # reading them as an inline structure its parser would lose. This layout
@@ -1498,7 +1500,6 @@ tbl-ssi-rate-per-100-procedures:
     {members}
   ssis: "SSIs"
   procedures: "Procedures"
-  present: "SSIs present at surgery"
   # Translators: the placeholder {column} in these footnotes is replaced by
   # the column's own heading from this table, already translated; keep it as
   # written.
@@ -1508,7 +1509,16 @@ tbl-ssi-rate-per-100-procedures:
   # each of whose rows counts procedures of its own.
   n_footnote_groups: "{column}: The surgical site infections attributed to the procedures of this row."
   procedures_footnote_groups: "{column}: The surgical procedures of this row; the rate stands per 100 of them."
-  present_footnote: "{column}: The SSIs already present at the surgery they were attributed to, which leave the rate with their procedures."
+  # Translators: these sentences follow the note on the SSIs, `n_footnote`,
+  # where there are such SSIs; {count} is replaced by their number.
+  not_counted: >-
+    Not counted:
+    {count} SSIs after procedures during which an infection of the same depth
+    was already found.
+  not_counted_one: >-
+    Not counted:
+    {count} SSI after a procedure during which an infection of the same depth
+    was already found.
   # The reference's rate, pooled across departments — in the Reference
   # Report's own table and in the Partner Report's reference column; the
   # Partner layer adds a `rate_footnote` for the department's own column.
@@ -1962,10 +1972,11 @@ methods:
   # Translators: this text follows the ones above in every report.
   ssi_rate_attribution: >-
     An SSI is attributed by date to the most recent surgical procedure whose
-    follow-up window holds it; an SSI already present at the time of surgery
-    leaves the rate together with its procedure, and its number stands in a
-    column of its own. The rate counts only infections recorded during the
-    stay of the procedure or a later stay in the same department.
+    follow-up window holds it. Where signs of infection were already found
+    during that procedure, at the depth of the later SSI, the rate counts
+    neither the procedure nor any SSI attributed to it. The rate counts only
+    infections recorded during the stay of the procedure or a later stay in
+    the same department.
   patients_exposed: >-
     For each factor, the table gives the share of all patients with at least
     one day of the factor and the mean days of the factor per patient exposed

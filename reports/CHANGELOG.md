@@ -85,8 +85,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   in the Partner and Reference Reports: the overall rate per 100 procedures
   with its gamma interval, split into its three depths: superficial
   incisional, deep incisional, and organ/space. Beside the rate stand the SSIs and the
-  procedures, and the SSIs present at surgery, which leave the rate together
-  with their procedures. The parameter `includeSsiRateGroupsAndStrata` adds
+  procedures. Where an infection of the same depth was already found during
+  the procedure, the rate counts neither the SSI nor the procedure, and a note
+  gives the number of such SSIs. The parameter `includeSsiRateGroupsAndStrata` adds
   the eight procedure groups, the four infection-risk strata within them, and
   the remainder of procedures that stand in no stratum; the
   `class-range-edition` preset leaves the table out, which reports of a
@@ -288,14 +289,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
 - The table of the infectious agents found in infections explains itself in plain words: what a row's share
-  counts among which infections, why the rows do not add up to 100%, and what the Total gives. The formula of
-  its rate stands without the exceptions that filled it, and a note says what an identified infectious agent
-  is. A dataset stored in the older form keeps its texts, since its rows count infectious agents and not
-  infections.
-- The text above the table of surgical site infections and the notes beneath it say what each row gives: the
-  infections of its type, per 100 of the same surgical procedures. The procedures "of the row" are named only
-  where the table prints the procedure groups, whose strata now stand indented beneath them. The note on the
-  contributing departments and patients opens with "Rate", the heading of the figures that it explains.
+  counts among which infections, why the rows do not add up to 100%, what the Total gives, and what an
+  identified infectious agent is. A dataset stored in the older form keeps its texts, since its rows count
+  infectious agents and not infections.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
