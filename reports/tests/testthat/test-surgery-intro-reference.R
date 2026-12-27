@@ -98,14 +98,14 @@ test_that("the Reference Report tells from the stored slot whether its surgery
 })
 
 # The section opens on either of the surgery tables' switches
-# (`show_section_surgical`), and the section's opening is included outside
-# the `.show()` div that hides the procedure table's file; with that switch
-# off and the SSI rate table on, the section stands and the dataset still
-# carries the table, so an opening reading the dataset alone would name a
-# table the render never prints. Each `_setup.qmd` therefore derives, beside
+# (`show_section_surgical`), and the Reference Report's opening is included
+# outside the `.show()` div that hides the procedure table's file; with that
+# switch off and the SSI rate table on, the section stands and the dataset
+# still carries the table, so an opening reading the dataset alone would name
+# a table the render never prints. Each `_setup.qmd` therefore derives, beside
 # its dataset gate, whether the prose may name the procedure table — the
-# switch and the dataset read together — and the opening and the table's own
-# introduction choose from that one fact. These cases drive the derivation
+# switch and the dataset read together — and the Reference Report's opening
+# and the Partner Report's introduction to the table choose from that one fact. These cases drive the derivation
 # and the prose from it, as a render does, params and dataset alike.
 test_that("the Partner surgery prose stays silent when its switch leaves the
            table out and the SSI rate table opens the section", {
@@ -126,19 +126,18 @@ test_that("the Partner surgery prose stays silent when its switch leaves the
     setup_definition("Partner-Report", "surgery_table_state")
     setup_definition("Partner-Report", "surgery_prose_names_table")
     expect_false(surgery_prose_names_table)
-    announcement <- prose_text("Partner-Report", "_surgery.Rmd")
+    # The section's opening says nothing about the table, whatever the switch.
+    expect_identical(
+      collapse_ws(prose_text("Partner-Report", "_surgery.Rmd")),
+      "Surgical interventions in neonates carry inherent infection risks.")
     intro <- prose_text("Partner-Report",
                         "_tbl-intro-surgical-procedure.Rmd")
-    expect_no_match(collapse_ws(announcement), "following subsection presents",
-                    fixed = TRUE)
     expect_no_match(collapse_ws(intro), "@tbl-surgical-procedure-rates",
                     fixed = TRUE)
     expect_no_match(collapse_ws(intro), "share of patients operated on",
                     fixed = TRUE)
-    # The prose that says nothing about the table keeps its place: the
-    # general risk sentence and the case-mix sentences.
-    expect_match(collapse_ws(announcement), "carry inherent infection risks",
-                 fixed = TRUE)
+    # The case-mix sentences, which say nothing about it either, keep their
+    # place.
     expect_match(collapse_ws(intro), "surgical case mix", fixed = TRUE)
     # The derivation's own words stay out of the text.
     expect_no_match(collapse_ws(intro), "surgery_prose_names_table",
@@ -236,38 +235,6 @@ test_that("the Partner surgery introduction names the table only where it
                     fixed = TRUE)
     # Neither state leaks the gate's own words or a null into the text: the
     # inline expression evaluated, it did not pass through.
-    expect_no_match(collapse_ws(note), "surgery_prose_names_table",
-                    fixed = TRUE)
-    expect_no_match(collapse_ws(note), "NULL", fixed = TRUE)
-    expect_no_match(collapse_ws(shown), "surgery_prose_names_table",
-                    fixed = TRUE)
-  })())
-})
-
-test_that("the Partner surgery section announces its measures only where the
-           table prints", {
-  local((function() {
-    leaked <- c("surgery_prose_names_table")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    surgery_prose_names_table <<- TRUE
-    shown <- prose_text("Partner-Report", "_surgery.Rmd")
-    surgery_prose_names_table <<- FALSE
-    note <- prose_text("Partner-Report", "_surgery.Rmd")
-    # The announcement of the two measures stands only where the subsection
-    # can carry them: where the table does not print, the section must not
-    # promise a presentation its note replaces.
-    expect_match(collapse_ws(shown), "following subsection presents",
-                 fixed = TRUE)
-    expect_no_match(collapse_ws(note), "following subsection presents",
-                    fixed = TRUE)
-    # The general risk sentence is no promise about the table and stays in
-    # both states.
-    expect_match(collapse_ws(note), "carry inherent infection risks",
-                 fixed = TRUE)
-    expect_match(collapse_ws(shown), "carry inherent infection risks",
-                 fixed = TRUE)
-    # The gate's own words stay out of the text in both states.
     expect_no_match(collapse_ws(note), "surgery_prose_names_table",
                     fixed = TRUE)
     expect_no_match(collapse_ws(note), "NULL", fixed = TRUE)

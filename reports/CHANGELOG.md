@@ -19,10 +19,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
   descriptions do not reach a screen reader there. Where a figure prints, its
-  description states the patient
-  count of the dataset it draws, that dataset's quartiles and mean as its own
-  axis labels show them, and, wherever its density curve draws, the span that
-  curve covers. A joined reference is described by its own sentences beside
+  description names the quartiles and mean of each dataset it draws: a
+  gestational age as whole weeks and days, or as completed weeks alone where
+  the data hold that mark only to its week, and a birth weight as whole
+  grams. Where a reference is joined, the
+  description names its patient count besides, since no caption gives that
+  one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
   no word, so the withheld figure and the one without a reference read alike.
   A figure too small to draw stands a note in its place, and that note states
@@ -245,6 +247,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The Patient Data Report's Surgical Procedures table names its group column
+  "Procedure group" and lists every ICHI code a procedure records, not only the
+  one that matched its body-site group.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
@@ -284,10 +289,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Partner Report's comparison texts name possible reasons for a result and judge no result as good
   or bad. High uptake of kangaroo mother care is no longer called "a positive finding", little use of
   the Watch group no longer "appropriate", and colistin resistance no longer "a critical concern". A
-  low rate is no longer laid to "effective" care or prevention alone: beside them, the texts name case
-  mix, diagnostic practices, and chance as possible reasons. No text says any more which antibiotics
-  work: where third-generation cephalosporin resistance alone is high, it points to the susceptibility
-  results of each infection.
+  low rate is no longer laid to "effective" care or prevention alone: beside them, every text on one
+  names case mix, diagnostic practices, and chance as possible reasons, and beside a high
+  device-associated rate also few infections without a device and, where the department used the
+  devices less than the reference, little use of them. No text says any more which antibiotics work:
+  where third-generation cephalosporin resistance alone is high, it points to the susceptibility
+  results of each infection. The texts name the table on infectious-agent detection only where the
+  report prints it with rows.
 - Where a department recorded no infection of a kind, no antibiotic, or no ventilatory support, the
   Partner Report's comparison says so and what the meaning of that depends on. It suspected incomplete
   data, or credited prevention and referred to a table that is empty for such a department. The
@@ -297,10 +305,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an
   infectious agent, where they said pathogen, and of a secondary bloodstream infection, where one said
   secondary sepsis.
-- The Partner Report's introduction to the table of secondary bloodstream infections gives the
-  protocol's criteria: the infectious agent from the blood matches one from the primary infection site
-  where one was identified there, and otherwise meets a definition of a laboratory-confirmed bloodstream
-  infection. The text asked for a match in every case.
+- The Partner Report's introductions say what a table or figure is for and when to look closer, and
+  leave to the methods text that follows what a figure is and how it is counted; both said much of it.
+  The introduction to the secondary bloodstream infections thus no longer gives the protocol's
+  criteria, of which it asked for a match of the infectious agents in every case. A report built
+  without its methods texts carries no such definitions.
+- The Partner Report's introductions, three of its comparison texts, and the methods texts of both
+  reports on the detection of infectious agents and on resistance testing judge no result as good or
+  bad: low device-associated rates no longer show a "successful implementation" of care bundles, high
+  rates of secondary bloodstream infections no "delayed diagnosis" or "inadequate source control", and
+  little resistance testing no "gaps". A high rate is a reason to look, and what is named is a possible
+  reason.
+- The note on the 3 kinds of primary sepsis/BSI gives the number of infections whose infectious agent
+  the released list cannot classify only where there were some.
 - A report now loads neoipcr from a source checkout only when the environment variable
   `NEOIPCR_DEV_PATH` names one, and otherwise from the installed package; the reports no longer
   carry a path into a sibling `neoipcr` checkout of their own. Rendering the sources straight
@@ -375,9 +392,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   cannot read, the reports print a short sentence in the table's place, and the
   Partner Report's introduction to the table opens directly on the case-mix
   prose. There, and where the surgical procedure rate table is switched off and
-  the surgical site infection rate table keeps the section, the Partner
-  Report's opening leaves out the sentence that announces the table and the
-  Reference Report's opening sentence closes without the reference.
+  the surgical site infection rate table keeps the section, the Reference
+  Report's opening sentence closes without the reference.
 - The report builders read their switches by the value bound to them, not by
   their presence: an explicit `-Switch:$false` now turns the switch off rather
   than reading as an omission, and the value the switch holds is what reaches
@@ -400,12 +416,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   three that carry a translation of them.
 - The captions, notes and headings of the tables of both the Partner Report
   and the Reference Report, and the string layers the reports read for them,
-  now speak of infectious agents where they spoke of pathogens, and the
-  resistance table's name, heading, introductions and contrast against the
-  detection table where they spoke of organisms; the defined term
-  "recognized pathogen" stands, as it marks the contrast with the common
-  commensals. The remaining notes of that table and the methods sections'
-  texts still carry the older words.
+  now speak of infectious agents where they spoke of pathogens, as do the
+  Partner Report's introductions and comparison texts, and the resistance
+  table's name, heading, and introduction where they spoke of organisms; the
+  defined term "recognized pathogen" stands, as it marks the contrast with the
+  common commensals. The texts that print only for a dataset of an older
+  release and the methods text on the intervals still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.
@@ -643,6 +659,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The methods of both reports say that a reference shows a row's quartiles from 15 departments on,
   where it took 5, and why, and what a department needs to enter them. Beside a dataset of an earlier
   release that holds quartiles of fewer, they keep the earlier text.
+- A table of either report in which no row shows a quartile prints none of the three columns, and the others
+  take their room. In a table of two measures, this holds for each of them. The note beneath the table then
+  names no departments that enter quartiles. Where the reference gives no quartile for any table that a report
+  is to show, the methods no longer explain them or say that few infections often leave them out. The columns
+  stood there with a dash in every row.
 - `Build-ReferenceReport.ps1` with `-BirthWeightFrom`, `-BirthWeightTo`, `-GestationWeeksFrom`, or
   `-GestationWeeksTo` imports the patients of every birth weight and gestational age and narrows the
   calculation to the bounds. The import of a class's report therefore takes as long as the overall
@@ -726,6 +747,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
+  table with notes. The notes were not too wide, and nothing changes on the page.
+- The Patient Data Report renders again. Its sections on infections and on
+  surgical procedures called functions that neoipcr no longer exports, so the
+  render stopped at the first of them for every patient found, with an infection
+  or without. They now name each infectious agent by its concept name and take
+  the body-site group of a procedure from all three of its ICHI codes.
 - The reports' title tables now join a selected surveillance-end date range with an en dash,
   the form the effective analysis period's row beside it already takes; the range printed with a
   hyphen set off by spaces.
@@ -845,9 +873,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   rate, the total of ventilatory support and its two kinds included.
 - The Partner Report no longer lays a low device-associated rate to little use of the device: the
   rate is one per 1000 device-days, which has the use in its denominator already. Where the
-  department used the device little, the text now says that a low rate may also be due to chance
-  where this means few device-days; where its use is ordinary, much, or unknown, it says nothing of
-  the kind.
+  department used the device little, the text now adds to the possible reasons that chance weighs
+  more where the low use means few device-days; where its use is ordinary, much, or unknown, it adds
+  nothing of the kind.
 - The Partner Report's text on primary sepsis/BSI names the catheter whose rate it compares with,
   and both together only where they stand alike. One stood for the other before: beside a low
   sepsis/BSI rate, a CVC-associated rate above the reference range and a PVC-associated one below it

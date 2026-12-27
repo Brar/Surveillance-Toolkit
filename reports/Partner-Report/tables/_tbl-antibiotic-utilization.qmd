@@ -49,7 +49,9 @@ abx_layout <- local({
       own = include_rate_ci && abx_has_interval(table, "ci_lower_own"),
       pooled = include_pooled_ci && abx_has_interval(table, "ci_lower_ref"),
       quartile = include_quartile_ci &&
-        any_quartile_interval(table, c("_ref", "_share_ref"))))
+        any_quartile_interval(table, c("_ref", "_share_ref"))),
+    quartiles = c(rate = shows_quartile(table, "_ref"),
+                  share = shows_quartile(table, "_share_ref")))
 })
 ```
 
@@ -784,11 +786,11 @@ if (abx_prints) {
     measures = list(
        list(rule = "days", units = sR$contributors$unitsPatientDays,
             labels = ab_labels,
-            counts = ab_slot$quartile_departments_ref),
+            counts = shown_quartile_departments(ab_slot, "_ref")),
        list(measure = sR$contributors$measureReceiving, rule = "count",
             units = sR$contributors$unitsPatientsGivenAntibiotic,
             labels = ab_labels,
-            counts = ab_slot$quartile_departments_share_ref)))
+            counts = shown_quartile_departments(ab_slot, "_share_ref"))))
   if (has_reference && length(contrib))
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
@@ -796,6 +798,10 @@ if (abx_prints) {
   # The engine's workings stand beside the figures and are never printed.
   gt_tbl <- hide_engine_columns(
     gt_tbl, suffixes = c("_own", "_ref", "_share_ref")) |>
+    leave_out_empty_quartiles(
+      sR, list(unlist(sR$table_headers[c("q1", "q2", "q3")]),
+               paste0("share_q", 1:3))) |>
+    abx_break_names() |>
     open_limit_note(sR)
 
   gt_tbl

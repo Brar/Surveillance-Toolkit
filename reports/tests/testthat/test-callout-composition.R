@@ -466,28 +466,42 @@ test_that("no text calls care or prevention effective", {
   })
 })
 
-test_that("a low rate is laid to no reason alone", {
+test_that("a low rate is laid to no reason alone, whatever stands beside it", {
   with_callouts(function() {
-    pairings <- grep("^pairing_", names(sR$outlier), value = TRUE)
-    low <- vapply(sR$outlier[pairings], function(pairing) pairing$action_low, "")
-    expect_length(low, 9L)
-    # The care comes first, and the other reasons that every rate can have
-    # stand beside it, the diagnostic ones with the table that tells of them
-    # where the text names it.
-    expect_match(low, "^Possible reasons are [^.]+, case mix, [^.]*and chance\\.")
-    expect_match(low, "diagnostic practices", fixed = TRUE)
-    expect_setequal(pairings[!grepl("{ref_detection_table}", low, fixed = TRUE)],
-                    paste0("pairing_", c("dev_ass_niv", "dev_ass_pvc", "nec")))
+    # Every infection's rate low beside every place of the other rates and of
+    # the use of the devices: wherever a text says that a rate is low, the
+    # reasons that every rate can have follow before the next one is spoken of.
+    ref_detection_table <<- " (DETECTION)"
+    places <- c("above_q3", "below_q1", "q1_to_q2", "extreme_below_pooled", "no_benchmark")
+    devices <- c("cvc", "pvc", "vs", "inv", "niv")
+    wrong <- character(0)
+    for (rate in places) for (use in places) {
+      registry <- list(
+        dev_ass_incidence_density_rate_table = states(stats::setNames(rep(rate, 5), devices)),
+        usage_density_rate_table = states(stats::setNames(rep(use, 7), c(
+          devices, "human_milk", "probiotic"))))
+      low <- function(rows) states(stats::setNames(rep("below_q1", length(rows)), rows))
+      texts <- c(
+        interpret_severe_infection(low(c("si", "bsi", "hap")), sR, registry),
+        interpret_nec(low("nec"), sR, registry),
+        interpret_dev_ass_vascular_catheter(low(devices), sR, registry),
+        interpret_dev_ass_ventilatory_support(low(devices), sR, registry))
+      expect_length(texts, 6L)
+      whole <- grepl(paste0("Possible reasons are [^.]+, case mix, (diagnostic practices, )?",
+                            "and chance\\."), texts) &
+        grepl("diagnostic practices", texts, fixed = TRUE)
+      wrong <- c(wrong, texts[!whole])
+    }
+    expect_identical(unique(wrong), character(0))
     expect_no_match(unlist(sR$outlier), "\\bconfirm\\b", ignore.case = TRUE)
-    # Three texts that no other test holds.
-    expect_match(low[["pairing_severe_infection"]],
-                 "component rates .* may help identify where the low rate comes from")
-    expect_match(sR$outlier$pairing_bsi$action_low_narrowed,
-                 "may help show whether differences in diagnostic practices contribute.",
-                 fixed = TRUE)
-    expect_match(sR$outlier$agent_staphylococci_cns_low,
-                 "strict blood culture criteria or practices that prevent contamination.",
-                 fixed = TRUE)
+    # The texts on a low share of one infectious agent stand as a whole. Such a
+    # share is low where other infectious agents are frequent as well.
+    for (agent in c("staphylococci_cns", "enterobacterales"))
+      expect_match(
+        sR$outlier[[paste0("agent_", agent, "_low")]], paste0(
+          "may reflect [^.]*fewer [^.,]+ infections, ",
+          "more infections with other infectious agents, ",
+          "case mix[^.]*, or chance\\."), info = agent)
   })
 })
 
