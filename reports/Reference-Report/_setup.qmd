@@ -551,14 +551,6 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
-# The reporting period, stated beside the instant the import finished: the one
-# that the dataset was calculated for, so that every render of a dataset states
-# the same. Dates of the call bound no dataset that stores none, so they never
-# stand in.
-dR$reportingPeriod <- format_reporting_period(
-  reference_data$metadata$dataset_options$surveillance_end_from,
-  reference_data$metadata$dataset_options$surveillance_end_to, sR)
-
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:
 # an edition's report withholds an overview count to protect the departments

@@ -11,11 +11,6 @@ base <- c(
   "",
   paste0(":   ",dR$dataUpToTimestamp),
   "",
-  if (!is.null(dR$reportingPeriod)) c(
-    term_label(sR$headerList$reportingPeriod, sR),
-    "",
-    paste0(":   ", dR$reportingPeriod),
-    ""),
   term_label(sR$headerList$effectiveAnalysisPeriod, sR),
   "",
   paste0(":   ",dR$effectiveAnalysisPeriod, "^[", dR$effectiveAnalysisPeriodFootnote, "]"),
@@ -57,6 +52,9 @@ if (show_infectious_agent_sources || show_antibiotic_sources) {
     sR$headerList$thirdPartyTermsNote,
     section = sR$headings$sources_and_attributions))
 }
+# The disclaimer the grant agreement fixes closes the title page, so it stands
+# below the note above where that prints and below the citation otherwise.
+imprint <- c(imprint, "", sR$headerList$grantDisclaimer)
 
 cat(sep = "\n", c(base, imprint))
 ```

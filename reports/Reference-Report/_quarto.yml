@@ -93,6 +93,13 @@ format:
         \floatplacement{figure}{H}
         \floatplacement{table}{H}
         \usepackage{graphicx}
+        % NEOIPC-COMPAT(graphics-transparency-group): remove once the LaTeX
+        % graphics driver stops reading an included graphic as asking for a
+        % transparency group of its own (LaTeX graphics-def issue 47). Until
+        % then the driver's group-on reading is redirected to its group-free
+        % default, and the figures stand in the PDF without a group of their
+        % own around them.
+        \makeatletter\let\Gread@transgrouptrue\Gread@transgroupfalse\makeatother
         \usepackage{wrapfig}
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
