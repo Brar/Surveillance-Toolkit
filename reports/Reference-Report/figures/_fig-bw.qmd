@@ -2,18 +2,21 @@
 #| label: fig-bw
 #| fig-alt: !expr 'case_mix_figure_description(reference_data$birth_weight_figure, birth_weight_words, "fig-bw", round_values = TRUE)'
 #| results: asis
-#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-bw`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(reference_data$birth_weight_figure))), {p <- case_mix_figure_panel(reference_data$birth_weight_figure); if (p == "reference-bars") interpolate_translation(sR$`fig-cap`$panels$`reference-bars`, step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)) else if (p == "reference") sR$`fig-cap`$panels$reference else sR$`fig-cap`$panels$`reference-no-curve`}, interpolate_translation(sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
+#| fig-cap: !expr 'paste(sR$`fig-cap`$`fig-bw`, interpolate_translation(sR$fig_sample_size, count = format_integer(figure_record_count(reference_data$birth_weight_figure))), {p <- case_mix_figure_panel(reference_data$birth_weight_figure); if (p == "reference-bars") {panel_sentence <- interpolate_translation(sR$`fig-cap`$panels$`reference-bars`, step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)); if (is.null(case_mix_figure_trim(reference_data$birth_weight_figure))) panel_sentence else paste(panel_sentence, sR$`fig-cap`$panels$`reference-hatched`)} else if (p == "reference") sR$`fig-cap`$panels$reference else sR$`fig-cap`$panels$`reference-no-curve`}, interpolate_translation(sR$`fig-cap`$markers$`no-bnch`, quantile_25 = format_percent_value("25", sR), quantile_50 = format_percent_value("50", sR), quantile_75 = format_percent_value("75", sR)))'
 
 bw_scale_min <- reference_data$birth_weight_figure$scale$min
 bw_scale_max <- reference_data$birth_weight_figure$scale$max
 density_data <- reference_data$birth_weight_figure$density
 # The marks carry the record count, an older stored figure its frequency
 # table. The curve stands on the scale of a count per 50 g bin, as the bars
-# beneath it do, and neither holds the bins at both ends that the engine
-# leaves out, whose patients the marks count. The spacing of the curve's
-# points comes from the points themselves, which a curve that leaves out both
-# ends has left. Nothing of the figure prints below ten records, where a note
-# takes its place, as another does where the dataset withholds the figure.
+# beneath it do. What an end of the axis holds is the dataset's own: the
+# engine stores a bin and the curve's grid point only where the records
+# reach enough departments, and the figure hatches what it leaves out, whose
+# patients the marks count all the same; the caption says what the hatching
+# means. The spacing of the curve's points comes from the points themselves,
+# which a curve short of an axis end has left. Nothing of the figure prints
+# below ten records, where a note takes its place, as another does where the
+# dataset withholds the figure.
 n_records <- figure_record_count(reference_data$birth_weight_figure)
 draw_marks <- n_records >= 10L
 draw_curve <- draw_marks && NROW(density_data) > 1L
@@ -45,6 +48,14 @@ if (!is.null(in_its_place)) {
   # present, the width would draw a sparse bar wide over the empty bins beside
   # it.
   A_plot <- ggplot()
+  # Hatching stands beneath the bars and the curve: ggplot2 draws layers in
+  # the order they are added, so it is added first.
+  hatch <- case_mix_figure_hatch(reference_data$birth_weight_figure)
+  if (!is.null(hatch)) {
+    for (band in seq_len(nrow(hatch))) {
+      A_plot <- A_plot + hatched(hatch$from[band], hatch$to[band])
+    }
+  }
   if (!is.null(bars)) {
     A_plot <- A_plot +
       geom_col(

@@ -1111,6 +1111,73 @@ case_mix_figure_panel <- function(figure) {
   }
 }
 
+# Which end of its axis a case-mix figure of bars and a curve leaves out, as
+# "both", "lowest", "highest", or NULL where it leaves out nothing. The
+# curve, not the bars, tells it: a bin standing beside empty ones can reach
+# an end the curve never touched, while the engine's grid ends at the last
+# point it draws.
+# Half the grid's own spacing separates an end left out, which lies at least
+# a bin further in, from a point standing at the axis end; the stored values
+# of the grid and the axis are no closer than that when the figure shows
+# everything.
+case_mix_figure_trim <- function(figure) {
+  grid <- figure$density[[1L]]
+  axis_min <- min(unlist(figure$scale$min))
+  axis_max <- max(unlist(figure$scale$max))
+  tol <- (max(grid) - min(grid)) / (length(grid) - 1L) / 2
+  low_out <- min(grid) > axis_min + tol
+  high_out <- max(grid) < axis_max - tol
+  if (low_out && high_out) {
+    "both"
+  } else if (low_out) {
+    "lowest"
+  } else if (high_out) {
+    "highest"
+  } else {
+    NULL
+  }
+}
+
+# The hatched parts of a case-mix figure, one row of `from` and `to` per end
+# left out: from that end of the axis to the stored curve's own end, where
+# nothing more is drawn. NULL, so nothing is hatched, for a figure without
+# bars or without a curve, and where the curve reaches both ends. The part
+# left out stands hatched rather than empty, so an empty place within the
+# figure means the bins hold none.
+case_mix_figure_hatch <- function(figure) {
+  verdict <- if (case_mix_figure_panel(figure) == "reference-bars") {
+    case_mix_figure_trim(figure)
+  }
+  if (is.null(verdict)) {
+    return(NULL)
+  }
+  grid <- figure$density[[1L]]
+  axis_min <- min(unlist(figure$scale$min))
+  axis_max <- max(unlist(figure$scale$max))
+  if (verdict == "both") {
+    data.frame(from = c(axis_min, max(grid)), to = c(min(grid), axis_max))
+  } else if (verdict == "lowest") {
+    data.frame(from = axis_min, to = min(grid))
+  } else {
+    data.frame(from = max(grid), to = axis_max)
+  }
+}
+
+# A part of a panel that is left out, hatched over the panel's whole height.
+# annotation_custom() gives the grob a viewport of its own, which does not
+# clip, so the lines stand in one within it.
+hatched <- function(from, to) {
+  at <- seq(-300, 300, 1.6)
+  annotation_custom(
+    grid::grobTree(grid::gTree(children = grid::gList(grid::segmentsGrob(
+      x0 = grid::unit(at, "mm"), y0 = grid::unit(0, "npc"),
+      x1 = grid::unit(at, "mm") + grid::unit(300, "mm"),
+      y1 = grid::unit(0, "npc") + grid::unit(300, "mm"),
+      gp = grid::gpar(col = "grey55", lwd = .6))),
+      vp = grid::viewport(clip = "on"))),
+    xmin = from, xmax = to, ymin = -Inf, ymax = Inf)
+}
+
 # The screen-reader description of a case-mix figure: the construction
 # sentence naming what draws, then the drawn dataset's quartiles and mean.
 # What this report draws is the reference data, which is what that sentence
@@ -1122,10 +1189,16 @@ case_mix_figure_panel <- function(figure) {
 # formatters, each rounded whole first.
 case_mix_figure_description <- function(figure, label, figure_key,
                                         round_values) {
-  sentences <- list(
-    sR$`fig-alt`[[figure_key]][[case_mix_figure_panel(figure)]])
+  panel <- case_mix_figure_panel(figure)
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panel]])
   if (figure_record_count(figure) < 10L) {
     return(chunk_option_text(sentences[[1]]))
+  }
+  if (panel == "reference-bars") {
+    trim <- case_mix_figure_trim(figure)
+    if (!is.null(trim)) {
+      sentences <- c(sentences, list(sR$`fig-alt`$trims[[trim]]))
+    }
   }
   data <- sR$`fig-alt`$data
   value <- function(x) {

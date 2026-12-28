@@ -117,11 +117,21 @@ fig-cap:
     bnch-no-curve: "A is a histogram in {step} steps with a density curve of your own department’s data and B are two boxplots, one of your own department’s data and one of the reference data."
     # Translators: this describes the Reference Report's figure: it shows
     # the reference data alone, as a histogram with a density curve in panel A
-    # and a boxplot in panel B. The lowest and the highest values are those of
-    # the bins at both ends, for which the engine stores neither bars nor a
-    # curve, whether they hold few patients or many. N is the number of
-    # patients that the caption names just before.
-    reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the lowest and the highest values, whose patients count in the boxplot and in N."
+    # and a boxplot in panel B. Where panel A hatches anything, the sentence
+    # saying what the hatching means follows this one from the block below.
+    # N is the number of patients that the caption names just before.
+    reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot."
+    # Translators: this follows the panel sentence above wherever panel A of
+    # the Reference Report's figure hatches anything, and never where it
+    # hatches nothing. The hatching covers an end of the axis out to the
+    # curve's own end: the engine stores bars and a curve only across the
+    # span whose every part holds records of enough departments to publish,
+    # and an end the report's own class or range cuts keeps its outermost bin
+    # only where that bin's records come from enough departments; what stands
+    # beyond is left out, and an edition leaves out both ends, the lowest
+    # values alone, the highest values alone, or nothing. Whatever is left
+    # out counts in the boxplot and in N all the same.
+    reference-hatched: "Hatched: not shown; the patients there count in the boxplot and in N."
     # Translators: this describes the Reference Report's figure when the
     # reference dataset was stored without the counts of its histogram: it
     # shows the density curve alone as panel A and its boxplot as panel B, and
@@ -176,8 +186,10 @@ fig-alt:
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the birth-weight figure of the Reference
     # Report: it shows the reference data alone, a histogram with a density
-    # curve as panel A and its box plot with its marks as panel B.
-    reference-bars: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # curve as panel A and its box plot with its marks as panel B. Where the
+    # figure leaves anything out, the trims block below adds a sentence of
+    # its own after this one.
+    reference-bars: "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the birth-weight figure of the Reference
     # Report when the reference dataset was stored without the counts of its
@@ -225,8 +237,10 @@ fig-alt:
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the gestational-age figure of the Reference
     # Report: it shows the reference data alone, a histogram with a density
-    # curve as panel A and its box plot with its marks as panel B.
-    reference-bars: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+    # curve as panel A and its box plot with its marks as panel B. Where the
+    # figure leaves anything out, the trims block below adds a sentence of
+    # its own after this one.
+    reference-bars: "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
     # Translators: as for the panels key of the same name, this describes
     # the screen-reader text of the gestational-age figure of the Reference
     # Report when the reference dataset was stored without the counts of its
@@ -240,6 +254,17 @@ fig-alt:
     # tenth of the largest one's part are needed in each tail; panel A then
     # carries no curve, only the reference box plot and its marks in panel B.
     reference-no-curve: "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+  # Translators: these say what panel A of the Reference Report's case-mix
+  # figures leaves out, one per case, standing as its own sentence after the
+  # construction sentence above and never together; where the figure shows
+  # everything, none prints. The figure hatches what it leaves out, which no
+  # screen-reader text can show, so these name the ends: both ends, the
+  # lowest values alone, and the highest values alone. These sentences name
+  # no patient count, which no screen-reader text of these figures states.
+  trims:
+    both: "Panel A leaves out the lowest and the highest values, whose patients count in the box plot."
+    lowest: "Panel A leaves out the lowest values, whose patients count in the box plot."
+    highest: "Panel A leaves out the highest values, whose patients count in the box plot."
   # Translators: the value sentences that follow the construction sentence of
   # the case-mix figures' screen-reader text above, one per drawn part. The
   # count sentence stands where the benchmark's box plot draws, the quartiles
