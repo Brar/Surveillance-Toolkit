@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-28 19:04+0100\n"
+"POT-Creation-Date: 2026-12-28 19:37+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3400,7 +3400,7 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary exempted_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and an exception list kept. The rows “All rules” also count the admission and the patient that each belongs to. Another rule can still have removed them."
+msgid "{column}: Records that the rule flagged and an exception list kept. The rows “All rules” also count the admission and the patient record that each belongs to. Another rule can still have removed them."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary forms
@@ -3484,7 +3484,7 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary removed_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient that each belongs to."
+msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient record that each belongs to."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary rule_footnote
@@ -3970,13 +3970,13 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary warned_absent_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient that each belongs to. These data were built before the records a warning flags were counted apart, so such records were removed then and count here as well."
+msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient record that each belongs to. These data were built before the records a warning flags were counted apart, so such records were removed then and count here as well."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary warned_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records flagged by a rule that is only a warning. They may be correct as entered. The rows “All rules” also count the admission and the patient that each belongs to. Another rule can still have removed them."
+msgid "{column}: Records flagged by a rule that is only a warning. They may be correct as entered. The rows “All rules” also count the admission and the patient record that each belongs to. Another rule can still have removed them."
 msgstr ""
 
 #. type: Hash Value: total

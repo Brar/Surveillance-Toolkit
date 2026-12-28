@@ -1805,8 +1805,8 @@ tbl-validation-summary:
   # "All rules" are the first words of the rows' labels, as translated in the string `total_label`.
   removed_footnote: >-
     {column}: Records that the rule flagged and that are not in the analysis.
-    The rows “All rules” also count the admission and the patient that each
-    belongs to.
+    The rows “All rules” also count the admission and the patient record that
+    each belongs to.
   # Translators:
   # A footnote on the column of exempted records in the table of the records the validation rules
   # flagged, in the Partner and Reference Reports. `{column}` is replaced by that column's heading,
@@ -1814,8 +1814,8 @@ tbl-validation-summary:
   # "All rules" are the first words of the rows' labels, as translated in the string `total_label`.
   exempted_footnote: >-
     {column}: Records that the rule flagged and an exception list kept. The rows
-    “All rules” also count the admission and the patient that each belongs to.
-    Another rule can still have removed them.
+    “All rules” also count the admission and the patient record that each belongs
+    to. Another rule can still have removed them.
   # Translators:
   # A footnote on the column of the records a warning flagged in the table of the records the
   # validation rules flagged, in the Partner and Reference Reports. `{column}` is replaced by that
@@ -1824,7 +1824,8 @@ tbl-validation-summary:
   warned_footnote: >-
     {column}: Records flagged by a rule that is only a warning. They may be
     correct as entered. The rows “All rules” also count the admission and the
-    patient that each belongs to. Another rule can still have removed them.
+    patient record that each belongs to. Another rule can still have removed
+    them.
   # Translators:
   # A footnote on the column of removed records of data built before the validation counted the
   # records a warning flagged apart, in the table of the records the validation rules flagged, in
@@ -1833,9 +1834,10 @@ tbl-validation-summary:
   # translated in the string "Removed". Keep it as written.
   warned_absent_footnote: >-
     {column}: Records that the rule flagged and that are not in the analysis.
-    The rows “All rules” also count the admission and the patient that each
-    belongs to. These data were built before the records a warning flags were
-    counted apart, so such records were removed then and count here as well.
+    The rows “All rules” also count the admission and the patient record that
+    each belongs to. These data were built before the records a warning flags
+    were counted apart, so such records were removed then and count here as
+    well.
   # Translators:
   # A note beneath the table of the records the validation rules flagged, in the Reference Report.
   # Each name in the table is a link to a web page with the rule's explanation.

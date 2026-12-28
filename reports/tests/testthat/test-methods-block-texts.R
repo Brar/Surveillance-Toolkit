@@ -195,7 +195,8 @@ expected_texts <- list(
     "An SSI is attributed by date to the most recent surgical procedure whose",
     "follow-up window holds it. Where signs of infection were already found",
     "during that procedure, at the depth of the later SSI, the rate counts",
-    "neither the procedure nor any SSI attributed to it. The rate counts only",
+    "neither the procedure nor any SSI attributed to it. Nor does it count a",
+    "procedure on the day of the patient's death. The rate counts only",
     "infections recorded during the stay of the procedure or a later stay in",
     "the same department."),
   patients_exposed = paste(

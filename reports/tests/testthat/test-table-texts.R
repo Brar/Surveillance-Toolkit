@@ -28,7 +28,7 @@ test_that("the notes on the validation rules' counts quote the rows of the total
       for (note in notes) {
         expect_match(note, fixed = TRUE, paste0(
           "The rows \u201c", quoted, "\u201d also count the admission and the ",
-          "patient that each belongs to."))
+          "patient record that each belongs to."))
       }
       labels <- as.character(table$`_data`$label)
       expect_identical(startsWith(labels, quoted), c(FALSE, TRUE, TRUE, TRUE))

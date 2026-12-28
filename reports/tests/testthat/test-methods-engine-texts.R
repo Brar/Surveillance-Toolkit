@@ -283,11 +283,11 @@ test_that("each methods file follows the shape of its own table", {
   })())
 })
 
-# The Partner Report introduces its testing table with the measures that
-# table computes. On engine data it says otherwise: the testing table gives
-# no agent-specific frequency at all. The text therefore has an `_engine`
-# variant selected on the shape flag.
-test_that("the Partner testing-table introduction names the measures its table holds", {
+# The Partner Report introduces its testing table with the frequency of the
+# single infectious agents where the table gives it. On engine data the table
+# gives none, so the text has an `_engine` variant selected on the shape flag;
+# the measures themselves stand in the paragraph after it.
+test_that("the Partner testing-table introduction promises no more than its table holds", {
   local((function() {
     leaked <- c("detection_rate_engine")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
@@ -300,14 +300,9 @@ test_that("the Partner testing-table introduction names the measures its table h
                                "_tbl-intro-infectious-agent-detection.Rmd")
     expect_match(collapse_ws(out),
                  "how frequently specific infectious agents are identified")
-    expect_match(collapse_ws(engine_out),
-                 "the share of that type's infections that were tested")
-    expect_match(collapse_ws(engine_out),
-                 "positive share of those tested infections")
+    expect_match(collapse_ws(engine_out), "the testing and positivity patterns in")
     expect_no_match(collapse_ws(engine_out),
                     "how frequently specific infectious agents")
-    # The measure word the non-engine text names stands in the layer; the
-    # engine's text speaks of tested infections instead.
     expect_match(collapse_ws(out), "infectious-agent profile", fixed = TRUE)
     expect_no_match(collapse_ws(engine_out), "infectious-agent profile",
                     fixed = TRUE)
