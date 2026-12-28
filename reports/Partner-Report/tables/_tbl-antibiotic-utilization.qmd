@@ -1,3 +1,34 @@
+```{r}
+#| label: abx_table_state
+abx_prints <- !is.null(benchmark_data$antibiotic_utilization_table) &&
+  sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0
+
+# The layout stands here, before the heading, because whether this section
+# opens on a landscape page decides where its heading and opening texts
+# stand. Its reference columns are those of `has_reference` below.
+abx_layout <- local({
+  table <- benchmark_data$antibiotic_utilization_table
+  abx_pdf_layout(
+    table, prints = abx_prints, own = TRUE,
+    reference = "pooled_ref" %in% names(table) &&
+      !not_comparable_here("antibiotic_utilization_table",
+                           not_comparable_tables),
+    intervals = c(
+      own = include_rate_ci && abx_has_interval(table, "ci_lower_own"),
+      pooled = include_pooled_ci && abx_has_interval(table, "ci_lower_ref"),
+      quartile = include_quartile_ci &&
+        any_quartile_interval(table, c("_ref", "_share_ref"))),
+    quartiles = c(rate = shows_quartile(table, "_ref"),
+                  share = shows_quartile(table, "_share_ref")))
+})
+```
+
+```{r}
+#| output: asis
+#| eval: !expr 'ia_landscape_calls("abx_layout")'
+cat(ia_landscape_open())
+```
+
 ### `{r} sR$headings$antibiotic_utilization`
 
 ```{r}
@@ -31,36 +62,10 @@ cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
-# Conditionally render table only if department data exists
-abx_prints <- !is.null(benchmark_data$antibiotic_utilization_table) &&
-  sum(benchmark_data$antibiotic_utilization_table$n_own, na.rm = TRUE) > 0
-
-# The layout stands in this chunk because the option deciding the landscape page
-# reads it, and knitr evaluates a `!expr` chunk option before the chunk's own
-# code. Its reference columns are those of `has_reference` below.
-abx_layout <- local({
-  table <- benchmark_data$antibiotic_utilization_table
-  abx_pdf_layout(
-    table, prints = abx_prints, own = TRUE,
-    reference = "pooled_ref" %in% names(table) &&
-      !not_comparable_here("antibiotic_utilization_table",
-                           not_comparable_tables),
-    intervals = c(
-      own = include_rate_ci && abx_has_interval(table, "ci_lower_own"),
-      pooled = include_pooled_ci && abx_has_interval(table, "ci_lower_ref"),
-      quartile = include_quartile_ci &&
-        any_quartile_interval(table, c("_ref", "_share_ref"))),
-    quartiles = c(rate = shows_quartile(table, "_ref"),
-                  share = shows_quartile(table, "_share_ref")))
-})
-```
-
-```{r}
 #| output: asis
 #| label: tbl-antibiotic-utilization
 #| tbl-cap: !expr 'sR$`tbl-antibiotic-utilization`$`tbl-cap`'
 #| tbl-cap-location: top
-#| landscape: !expr 'isTRUE(abx_layout$landscape)'
 
 if (abx_prints) {
 
@@ -808,6 +813,12 @@ if (abx_prints) {
 } else {
   no_data_table(sR$`tbl-antibiotic-utilization`$no_data)
 }
+```
+
+```{r}
+#| output: asis
+#| eval: !expr 'ia_landscape_calls("abx_layout")'
+cat(ia_landscape_close())
 ```
 
 ```{r}

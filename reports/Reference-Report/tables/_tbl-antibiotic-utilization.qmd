@@ -1,3 +1,36 @@
+```{r}
+#| label: abx_table_state
+#| eval: !expr 'params$includeAntibioticUtilisationTable'
+
+tbl_data <- reference_data |>
+  neoipcr::get_antibiotic_utilization_table()
+abx_row_keys <- withheld_key_values(tbl_data, "antibiotic_utilization_table")
+abx_withheld <- withheld_table_whole(
+  reference_data, "antibiotic_utilization_table", abx_row_keys)
+# A count is missing only where the dataset withholds it.
+abx_prints <- !abx_withheld && nrow(tbl_data) > 0 &&
+  (anyNA(tbl_data$n) || sum(tbl_data$n) > 0)
+
+# The layout stands here, before the heading, because whether this section
+# opens on a landscape page decides where its heading and opening texts
+# stand.
+abx_layout <- abx_pdf_layout(
+  tbl_data, prints = abx_prints, own = FALSE, reference = TRUE,
+  intervals = c(
+    own = FALSE,
+    pooled = include_pooled_ci && abx_has_interval(tbl_data, "ci_lower"),
+    quartile = include_quartile_ci &&
+      any_quartile_interval(tbl_data, c("", "_share"))),
+  quartiles = c(rate = shows_quartile(tbl_data),
+                share = shows_quartile(tbl_data, "_share")))
+```
+
+```{r}
+#| output: asis
+#| eval: !expr 'isTRUE(params$includeAntibioticUtilisationTable) && ia_landscape_calls("abx_layout")'
+cat(ia_landscape_open())
+```
+
 ### `{r} sR$headings$antibiotic_utilization`
 
 ```{r}
@@ -16,38 +49,11 @@ cat(antibiotic_methods, "", sep = "\n")
 ```
 
 ```{r}
-#| eval: !expr 'params$includeAntibioticUtilisationTable'
-
-tbl_data <- reference_data |>
-  neoipcr::get_antibiotic_utilization_table()
-abx_row_keys <- withheld_key_values(tbl_data, "antibiotic_utilization_table")
-abx_withheld <- withheld_table_whole(
-  reference_data, "antibiotic_utilization_table", abx_row_keys)
-# A count is missing only where the dataset withholds it.
-abx_prints <- !abx_withheld && nrow(tbl_data) > 0 &&
-  (anyNA(tbl_data$n) || sum(tbl_data$n) > 0)
-
-# The layout stands in this chunk because the option deciding the landscape page
-# reads it, and knitr evaluates a `!expr` chunk option before the chunk's own
-# code.
-abx_layout <- abx_pdf_layout(
-  tbl_data, prints = abx_prints, own = FALSE, reference = TRUE,
-  intervals = c(
-    own = FALSE,
-    pooled = include_pooled_ci && abx_has_interval(tbl_data, "ci_lower"),
-    quartile = include_quartile_ci &&
-      any_quartile_interval(tbl_data, c("", "_share"))),
-  quartiles = c(rate = shows_quartile(tbl_data),
-                share = shows_quartile(tbl_data, "_share")))
-```
-
-```{r}
 #| output: asis
 #| label: tbl-antibiotic-utilization
 #| eval: !expr 'params$includeAntibioticUtilisationTable'
 #| tbl-cap: !expr 'sR$`tbl-antibiotic-utilization`$`tbl-cap`'
 #| tbl-cap-location: top
-#| landscape: !expr 'params$includeAntibioticUtilisationTable && isTRUE(abx_layout$landscape)'
 
 if (abx_prints) {
 
@@ -633,4 +639,10 @@ if (abx_prints) {
     if (abx_withheld) sR$withheld_table_note else
       sR$`tbl-antibiotic-utilization`$no_data)
 }
+```
+
+```{r}
+#| output: asis
+#| eval: !expr 'isTRUE(params$includeAntibioticUtilisationTable) && ia_landscape_calls("abx_layout")'
+cat(ia_landscape_close())
 ```

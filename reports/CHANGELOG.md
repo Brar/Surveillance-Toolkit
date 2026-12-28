@@ -293,6 +293,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
+- In the PDF, the infectious-agent table of the Partner and Reference Reports
+  takes a landscape page of its own, which opens with the table's caption and
+  holds its notes too. The section's heading and its texts stand on the portrait
+  page before it. The table of antibiotic use, which runs over several landscape
+  pages, still opens them with its heading.
+- The landscape pages of the Partner and Reference Reports are landscape
+  themselves: the header stands at the top and the footer at the bottom, both
+  upright. They were portrait sheets that the viewer turned, so that header and
+  footer lay along the sides and the emblem could cover the funding statement.
+- A page no longer parts a single line from a note under a table. A note of up
+  to three lines stays whole, and a longer one divides with at least two lines
+  on each side.
+- A wrapped line of an indented row label begins exactly under the text of the
+  first line, where it stood a space to its left.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
@@ -834,8 +848,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
   that installs the package.
-- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
-  table with notes. The notes were not too wide, and nothing changes on the page.
+- The notes under a table in a Partner or Reference Report no longer stand as one block the page
+  cannot divide: a block that does not fit under the table now continues on the next page where it
+  left off, instead of jumping whole and leaving the space under the table empty. The LaTeX log no
+  longer warns of an overfull line beneath every table with notes either — the notes were never
+  too wide, it was the block that could not break.
+- A row label of a Partner or Reference Report table that wraps keeps its indent on every line of
+  itself. The indent stood on the first line alone, so the continuation of a long infectious-agent
+  name began at the cell margin and the row's level in the tree read away on the wrap; the wrapped
+  line now hangs to the same width the first line was printed at.
+- So does a wrapped row label in bold italics, such as the name of an order or a genus.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection

@@ -57,14 +57,16 @@ knit_reference_report <- function(dataset, preset = NULL, params = list(),
 
 # The same for the Partner Report over a department's data joined with its
 # reference, as `get_benchmark_data()` hands them over and a build stores them.
-knit_partner_report <- function(benchmark, params = list()) {
+# `to` is the format of Pandoc that the report is knitted for, as "latex" for
+# the PDF.
+knit_partner_report <- function(benchmark, params = list(), to = "html") {
   data_file <- tempfile(fileext = ".json")
   on.exit(unlink(data_file))
   write_lf(as.character(jsonlite::serializeJSON(benchmark)), data_file)
   params$partnerDataFile <- normalizePath(data_file, winslash = "/")
   callr::r(knit_report_here, args = list(
     dir = normalizePath(report_path("Partner-Report"), winslash = "/"),
-    file = "Partner-Report.qmd", changed = params),
+    file = "Partner-Report.qmd", changed = params, to = to),
     env = c(callr::rcmd_safe_env(), NEOIPCR_DEV_PATH = "", LANGUAGE = "en"))
 }
 
@@ -154,8 +156,8 @@ visible_lines <- function(knitted) {
 
 # What stands on each landscape page of a report knitted for the PDF.
 landscape_pages <- function(knitted) {
-  parts <- strsplit(knitted$text, "\\begin{landscape}", fixed = TRUE)[[1]][-1]
-  vapply(strsplit(parts, "\\end{landscape}", fixed = TRUE), `[[`,
+  parts <- strsplit(knitted$text, "\\IAlandscapeBegin", fixed = TRUE)[[1]][-1]
+  vapply(strsplit(parts, "\\IAlandscapeEnd", fixed = TRUE), `[[`,
          character(1), 1L)
 }
 
