@@ -25,15 +25,21 @@ BeforeAll {
     $script:Piece = Join-Path $script:ReportsRoot 'filters' 'keep-tables-whole.tex'
 
     # A longtable as gt writes it, each row of which writes its page to the log.
+    # With -Group, a heading stands above every so many of them, marked as the filter marks it.
     function script:Get-TableSource {
-        param([string]$Name, [int]$Rows, [int]$Lines = 1, [switch]$Foot)
+        param([string]$Name, [int]$Rows, [int]$Lines = 1, [switch]$Foot, [int]$Group)
 
         $cell = @('line') * $Lines -join '\newline '
         @(
             '\begin{longtable}{>{\raggedright}m{0.3\linewidth}m{0.3\linewidth}}'
             "\caption{$Name}\tabularnewline\toprule A & B \\ \midrule\endhead"
             if ($Foot) { '\midrule foot & foot \\ \endfoot' }
-            foreach ($row in 1..$Rows) { "\marked{$Name}{$row}r$row & $cell \\" }
+            foreach ($row in 1..$Rows) {
+                if ($Group -and $row % $Group -eq 1) {
+                    '\noalign{\neoipcgroup}\midrule\addlinespace[2.5pt] \multicolumn{2}{l}{Group} \\[2.5pt] \midrule'
+                }
+                "\marked{$Name}{$row}r$row & $cell \\"
+            }
             '\bottomrule'
             '\end{longtable}'
             'Notes.\par'
@@ -49,6 +55,13 @@ BeforeAll {
         @{ Name = 'long'; Rows = 150 }
         @{ Name = 'chunks'; Rows = 450 }
     )
+    # Tables of nearly a page's height, beneath a text of the height given.
+    $script:High = @(
+        @{ Name = 'nogroups'; Above = 60; Rows = 40 }
+        @{ Name = 'groups'; Above = 60; Rows = 40; Group = 10 }
+        @{ Name = 'lowgroups'; Above = 140; Rows = 40; Group = 10 }
+        @{ Name = 'onegroup'; Above = 60; Rows = 40; Group = 39 }
+    )
     # The same table once more for each height of the text above it, in steps finer than the depth of a line
     # with descenders, from where the page has room for the table to where it has none.
     $script:Edge = 0..59 | ForEach-Object { [pscustomobject]@{ Name = "edge$_"; Height = 455 + $_ / 2 } }
@@ -61,7 +74,7 @@ BeforeAll {
             '\documentclass[10pt]{scrartcl}'
             '\usepackage[margin=30mm,heightrounded,a4paper]{geometry}'
             '\usepackage{longtable,booktabs,array,calc,caption,pdflscape}'
-            if ($WithPiece) { "\input{$($script:Piece -replace '\\', '/')}" }
+            $WithPiece ? "\input{$($script:Piece -replace '\\', '/')}" : '\newcommand\neoipcgroup{}'
             '\newcommand\marked[2]{\write-1{MARK #1 #2 PAGE \thepage.}}'
             '\begin{document}'
             foreach ($table in $script:Tables) {
@@ -73,6 +86,12 @@ BeforeAll {
             '\end{landscape}'
             '\clearpage\vspace*{140mm}\section{Heading\marked{heading}{0}}'
             Get-TableSource -Name heading -Rows 30
+            foreach ($table in $script:High) {
+                "\clearpage\vspace*{$($table.Above)mm}\noindent\marked{$($table.Name)}{0}Text.\par"
+                $shape = $table.Clone()
+                $shape.Remove('Above')
+                Get-TableSource @shape
+            }
             foreach ($step in $script:Edge) {
                 $height = $step.Height.ToString([cultureinfo]::InvariantCulture)
                 "\clearpage\vspace*{${height}pt}\noindent\marked{$($step.Name)}{0}Text, by which a page goes deeper.\par"
@@ -131,6 +150,25 @@ Describe 'A table in LaTeX' {
         $beneath | Select-Object -Unique | Should -Be $true, $false -Because 'the steps go over the edge'
     }
 
+    It 'is divided between two groups of its rows where more than half a page would stay empty' {
+        $text, $rows = $script:With.Pages.groups.Where({ $_.Row -eq 0 }, 'Split')
+        $rows.Row | Should -Be (1..40)
+        $byGroup = $rows | Group-Object { [int][math]::Floor(($_.Row - 1) / 10) } |
+            ForEach-Object { @($_.Group.Page | Select-Object -Unique) -join '+' }
+        # As many groups as the page has room for, and none of them torn.
+        $byGroup | Should -Be @("$($text[0].Page)", "$($text[0].Page)", "$($text[0].Page + 1)", "$($text[0].Page + 1)")
+    }
+
+    It 'moves as a whole where <Why>: <Name>' -ForEach @(
+        @{ Name = 'nogroups'; Why = 'its rows stand in no groups' }
+        @{ Name = 'lowgroups'; Why = 'less than half a page would stay empty' }
+        @{ Name = 'onegroup'; Why = 'the page has no room for its first group' }
+    ) {
+        $text, $rows = $script:With.Pages[$Name].Where({ $_.Row -eq 0 }, 'Split')
+        $rows.Row | Should -Be (1..40)
+        $rows.Page | Select-Object -Unique | Should -Be ($text[0].Page + 1)
+    }
+
     It 'stays beneath its text where the page has room for it' {
         $script:With.Pages.short.Page | Select-Object -Unique | Should -HaveCount 1
     }
@@ -168,12 +206,26 @@ Describe 'The filter that keeps tables whole' {
         }
         $filter = (Join-Path $script:ReportsRoot 'filters' 'keep-tables-whole.lua') -replace '\\', '/'
         $path = Join-Path $TestDrive 'small.md'
-        [System.IO.File]::WriteAllText($path, "---`ntitle: Small`nfilters:`n  - `"$filter`"`n---`n`nText.`n")
+        # The heading of a group as gt 1.4.0 writes it, the first beneath the rule of the table's head.
+        $rule = '\midrule\addlinespace[2.5pt]'
+        $heading = '\multicolumn{2}{>{\raggedright\arraybackslash}m{\dimexpr 1\linewidth-2\tabcolsep\relax}}{Group} \\[2.5pt]'
+        $table = @(
+            '\begin{longtable}{ll}'
+            "\toprule A & B \\ $rule\endhead"
+            foreach ($group in 1..2) { if ($group -gt 1) { $rule }; $heading; $rule; "r$group & x \\" }
+            '\bottomrule'
+            '\end{longtable}'
+        ) -join "`n"
+        [System.IO.File]::WriteAllText($path,
+            "---`ntitle: Small`nfilters:`n  - `"$filter`"`n---`n`nText.`n`n``````{=latex}`n$table`n```````n")
         $said = & quarto render $path --to latex 2>&1 | Out-String
         $LASTEXITCODE | Should -Be 0 -Because $said
         $tex = [System.IO.File]::ReadAllText((Join-Path $TestDrive 'small.tex'))
-        $preamble = $tex.Substring(0, $tex.IndexOf('\begin{document}'))
+        $body = $tex.IndexOf('\begin{document}')
+        $preamble = $tex.Substring(0, $body)
         $preamble | Should -Match ([regex]::Escape('\def\LT@start{\neoipc@keep@table@whole'))
+        [regex]::Matches($tex.Substring($body), 'neoipcgroup') | Should -HaveCount 1
+        $tex | Should -Match ([regex]::Escape("r1 & x \\`n\noalign{\neoipcgroup}$rule`n\multicolumn"))
     }
 
     It 'is named by every report that repairs gt''s footnotes' {
