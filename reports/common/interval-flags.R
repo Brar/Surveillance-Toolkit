@@ -337,10 +337,16 @@ shown_quartile_departments <- function(data, suffix = "",
   if (shows_quartile(data, suffix)) counts else rep(NA, length(counts))
 }
 
+# The least share of a table's width, in percent, of a column that is alone
+# beneath its group's head, so that the head keeps its words whole: "Reference
+# data" in English, "Referenzdaten" in German.
+single_head_width <- 15
+
 # A built table without the quartiles that none of its rows shows: three columns
 # of dashes would take their room from the intervals. The other columns share
-# the room in proportion to their widths. `measures` gives the built columns of
-# the three quartiles, once for each measure that the table has.
+# the room in proportion to their widths, down to `single_head_width` for one
+# that this leaves alone beneath its group's head. `measures` gives the built
+# columns of the three quartiles, once for each measure that the table has.
 leave_out_empty_quartiles <- function(
     gt_tbl, sR,
     measures = list(unlist(sR$table_headers[c("q1", "q2", "q3")]))) {
@@ -359,10 +365,20 @@ leave_out_empty_quartiles <- function(
   if (length(percent) != sum(visible) || anyNA(percent)) {
     rlang::abort("a table that leaves its quartiles out gives no width of a column in percent")
   }
-  percent <- percent * sum(percent) / sum(percent[left])
+  total <- sum(percent)
+  columns <- head$var[visible][left]
+  percent <- percent[left] * total / sum(percent[left])
+  alone <- unlist(Filter(function(beneath) length(beneath) == 1L, lapply(
+    gt_tbl$`_spanners`$vars, intersect, columns)))
+  narrow <- columns %in% alone & percent < single_head_width
+  if (any(narrow)) {
+    percent[narrow] <- single_head_width
+    percent[!narrow] <- percent[!narrow] *
+      (total - sum(percent[narrow])) / sum(percent[!narrow])
+  }
   gt::cols_width(gt_tbl, .list = Map(function(column, width) {
     rlang::new_formula(column, gt::pct(width))
-  }, head$var[visible][left], percent[left]))
+  }, columns, percent))
 }
 
 # The tables of both reports that print quartiles, by the parameter that shows

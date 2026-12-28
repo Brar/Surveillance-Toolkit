@@ -60,6 +60,26 @@ for (figure in printed_pooled_figures()) {
     # agents is wider than its page with them and without.
     expect_gte(sum(no_row), 100 - 1e-6)
   })
+
+  # The table of operations sets the widths itself for its view without the
+  # quartiles of this measure, since it keeps those of the other.
+  if (figure$spec$suffix == "_operations") next
+
+  test_that(paste("a column alone beneath its group's head holds that head:",
+                  figure$name), {
+    # Without its interval as well, the pooled figure asks for the least room.
+    bare <- render_pooled_figure(
+      figure, "all", function(table, standing, name) {
+        table[c(name("ci_lower"), name("ci_upper"))] <- NA_real_
+        without_quartiles(table, figure, name)
+      })
+    widths <- visible_columns(bare)
+    beneath <- lapply(bare$`_spanners`$vars, intersect, names(widths))
+    alone <- unlist(beneath[lengths(beneath) == 1L])
+    expect_true(all(widths[alone] >= single_head_width - 1e-6),
+                info = paste(alone, round(widths[alone]), collapse = ", "))
+    expect_gte(sum(widths), 100 - 1e-6)
+  })
 }
 
 test_that("the note beneath a table names the departments that enter quartiles
