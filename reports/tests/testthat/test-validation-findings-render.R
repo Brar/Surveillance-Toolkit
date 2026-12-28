@@ -106,10 +106,37 @@ expected_patient_rules <- function() {
       # rules 63 and 51: the two entries past the patient days, the
       # antibiotic days that hold them back past the patient days too
       "PAT_VR023",               # rule 74: the completed end form with a blank count
-      "PAT_VR024"),              # rule 75: the sepsis form with a blank answer
+      "PAT_VR024",               # rule 75: the sepsis form with a blank answer
+      # The three infection forms' rules, one record per rule and rule 55
+      # once per arm, the day rules in the registry's order 27 to 38:
+      "PAT_VR025",               # rule 7: the sepsis form left ACTIVE
+      "PAT_VR026",               # rule 8: the necrotizing enterocolitis form left ACTIVE
+      "PAT_VR027",               # rule 9: the pneumonia form left ACTIVE
+      "PAT_VR028",               # rule 12: the sepsis form dated before the stay
+      "PAT_VR029",               # rule 13: the NEC form dated before the stay
+      "PAT_VR030",               # rule 14: the pneumonia form dated before the stay
+      "PAT_VR031",               # rule 27: the sepsis form's wrong day of life
+      "PAT_VR032",               # rule 28: the sepsis form's wrong day of occurrence
+      "PAT_VR033",               # rule 29: the sepsis on day of life 3
+      "PAT_VR034",               # rule 30: the sepsis on day 2 of the stay
+      "PAT_VR035",               # rule 31: the pneumonia form's wrong day of life
+      "PAT_VR036",               # rule 32: the pneumonia form's wrong day of occurrence
+      "PAT_VR037",               # rule 33: the pneumonia on day of life 3
+      "PAT_VR038",               # rule 34: the pneumonia on day 2 of the stay
+      "PAT_VR039",               # rule 35: the NEC form's wrong day of life
+      "PAT_VR040",               # rule 36: the NEC form's wrong day of occurrence
+      "PAT_VR041",               # rule 37: the NEC on day of life 3
+      "PAT_VR042",               # rule 38: the NEC on day 2 of the stay
+      "PAT_VR043",               # rule 60: the NEC form meeting neither definition
+      "PAT_VR044",               # rule 55: NEC agents recorded under a No
+      "PAT_VR045",               # rule 55: the pneumonia's Yes without an agent
+      "PAT_VR046"),              # rule 59: the sepsis form without an agent or findings
     rule_id = c(1L, 3L, 18L, 5L, 20L, 22L, 49L, 50L, 52L, 21L, 64L, 73L,
                 25L, 26L, 45L, 46L, 47L, 51L, 53L, 54L, 62L, 51L, 63L, 74L,
-                75L),
+                75L,
+                7L, 8L, 9L, 12L, 13L, 14L,
+                27L, 28L, 29L, 30L, 31L, 32L, 33L, 34L, 35L, 36L, 37L, 38L,
+                60L, 55L, 55L, 59L),
     # The finding text as the report prints it, up to the reference to the
     # detailed information (which the test above holds separately). The
     # renderer escapes every punctuation character of a value it interpolates,
@@ -140,7 +167,29 @@ expected_patient_rules <- function() {
       "* Rule 51: The number of antibiotic days (8) exceeds the number of patient days (6).",
       "* Rule 63: The antibiotic substance Amoxicillin is recorded in more than one entry, and its entries together record more days (8) than the patient days (6). Separate treatment courses cannot add up to more than the patient days either, since a substance day is an antibiotic day and an antibiotic day is a patient day, so either a course was entered twice, an entry records too many days, or the patient days are too few.",
       "* Rule 74 (warning): The completed surveillance end form does not state the number of probiotic days.",
-      "* Rule 75 (warning): The completed form leaves the field 'Vascular catheter association' blank."),
+      "* Rule 75 (warning): The completed form leaves the field 'Vascular catheter association' blank.",
+      "* Rule 7: The patient record has a completed enrolment or surveillance end form but a sepsis form is not completed (enrolment status is 'COMPLETED', surveillance end form status is 'COMPLETED', sepsis form status is 'ACTIVE').",
+      "* Rule 8: The patient record has a completed enrolment or surveillance end form but a necrotizing enterocolitis form is not completed (enrolment status is 'COMPLETED', surveillance end form status is 'COMPLETED', necrotizing enterocolitis form status is 'ACTIVE').",
+      "* Rule 9: The patient record has a completed enrolment or surveillance end form but a pneumonia form is not completed (enrolment status is 'COMPLETED', surveillance end form status is 'COMPLETED', pneumonia form status is 'ACTIVE').",
+      "* Rule 12: The patient record contains a sepsis form with an infection date that is not within the time frame of a documented enrolment (admission date in the enrolment '1 July 2024', admission date in the admission form is '1 July 2024', surveillance end date is '9 July 2024', sepsis date is '28 June 2024').",
+      "* Rule 13: The patient record contains a necrotizing enterocolitis form with an infection date that is not within the time frame of a documented enrolment (admission date in the enrolment '2 July 2024', admission date in the admission form is '2 July 2024', surveillance end date is '10 July 2024', necrotizing enterocolitis date is '29 June 2024').",
+      "* Rule 14: The patient record contains a pneumonia form with an infection date that is not within the time frame of a documented enrolment (admission date in the enrolment '3 July 2024', admission date in the admission form is '3 July 2024', surveillance end date is '11 July 2024', pneumonia date is '30 June 2024').",
+      "* Rule 27: The day of life stored in the sepsis form (3) does not match the calculated value (7).",
+      "* Rule 28: The day of occurrence after admission stored in the sepsis form (2) does not match the calculated value (6).",
+      "* Rule 29: The sepsis occurred on day of life 3, within the first 3 days of life; the report derived this day from the dates and the admission form, and did not read it off the sepsis form.",
+      "* Rule 30: The sepsis occurred on day 2 of the stay, before its third day; the report derived this day from the admission and sepsis dates, and did not read it off the sepsis form.",
+      "* Rule 31: The day of life stored in the pneumonia form (3) does not match the calculated value (7).",
+      "* Rule 32: The day of occurrence after admission stored in the pneumonia form (2) does not match the calculated value (6).",
+      "* Rule 33: The pneumonia occurred on day of life 3, within the first 3 days of life; the report derived this day from the dates and the admission form, and did not read it off the pneumonia form.",
+      "* Rule 34: The pneumonia occurred on day 2 of the stay, before its third day; the report derived this day from the admission and pneumonia dates, and did not read it off the pneumonia form.",
+      "* Rule 35: The day of life stored in the necrotizing enterocolitis form (3) does not match the calculated value (7).",
+      "* Rule 36: The day of occurrence after admission stored in the necrotizing enterocolitis form (2) does not match the calculated value (7).",
+      "* Rule 37: The necrotizing enterocolitis occurred on day of life 3, within the first 3 days of life; the report derived this day from the dates and the admission form, and did not read it off the necrotizing enterocolitis form.",
+      "* Rule 38: The necrotizing enterocolitis occurred on day 2 of the stay, before its third day; the report derived this day from the admission and infection dates, and did not read it off the necrotizing enterocolitis form.",
+      "* Rule 60: The numbers of radiological signs (0), clinical signs (0), and surgical or pathological findings (0) recorded on the completed necrotizing enterocolitis form meet neither the symptom-based definition, which requires at least one radiological sign and at least one clinical sign, nor the surgical definition, which requires at least one surgical or pathological finding.",
+      "* Rule 55: The secondary bloodstream infection item is 'No', but the number of infectious agents recorded for the secondary bloodstream infection is 1.",
+      "* Rule 55: The secondary bloodstream infection item is 'Yes', but the number of infectious agents recorded for the secondary bloodstream infection is 0.",
+      "* Rule 59: The completed sepsis form meets neither the definition of a laboratory-confirmed bloodstream infection, since it records no infectious agent, nor that of clinical sepsis, which requires the absence of a positive blood or cerebrospinal fluid culture, systemic antibiotic therapy for five or more days initiated, and at least two features of generalized infection (the form records 1 of them)."),
     stringsAsFactors = FALSE)
 }
 
@@ -160,6 +209,27 @@ test_that("every corpus record raises its own rule and no other record joins it"
   expect_equal(got, sort(paste(e$patient_id, e$rule_id)))
   healthy <- paste0("PAT_VR00", 1:4)
   expect_false(any(as.character(out$findings$patient_id) %in% healthy))
+})
+
+test_that("every validation rule over the three infection forms has its record", {
+  # The registry names the event type of every rule that reads one; the
+  # engine's names for the three infection forms are "bsi", "nec", and "hap".
+  # A rule over these forms that no expected row holds is a rule the corpus
+  # has no record for; the block below catches one as soon as it enters the
+  # filter, and it fails rather than skipping if the filter itself comes up
+  # empty. The engine fixture's SSI and surgical-procedure rules fall out of the
+  # filter, and the admission, enrolment, and patient rules never enter it.
+  named <- Filter(function(rule)
+    !is.null(rule$event_types) &&
+      any(rule$event_types %in% c("bsi", "nec", "hap")),
+  neoipcr:::validation_rules)
+  expect_gt(length(named), 0L)
+  e <- expected_patient_rules()
+  for (rule in named)
+    expect_true(rule$id %in% e$rule_id,
+                info = paste0("rule ", rule$id, " reads an infection form ",
+                              "but the corpus's expected table holds no row ",
+                              "for it"))
 })
 
 test_that("every finding cites its section of the detailed information", {
