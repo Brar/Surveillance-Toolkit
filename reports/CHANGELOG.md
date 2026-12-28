@@ -16,7 +16,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 ### Added
 
 - The case-mix figures of the Reference Report hatch the values they leave
-  out from the end of the axis to the end of the curve, and their caption
+  out, from the panel's border to the end of the curve, and their caption
   gains one sentence saying what the hatching means wherever anything is
   hatched; the screen-reader description names the ends by itself, since no
   screen-reader text can show hatching. The patients left out count in the
@@ -422,10 +422,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
   largest together at least a tenth of the largest one's part, may leave out the lowest
-  values, the highest, both ends, or neither; what is left out stands hatched in the
-  figure, the caption says what the hatching means, and the alternative text names
-  which ends; whatever is left out counts in the box plot and in the figure's number of
-  patients. The curve stands on the scale of a count per bin, in the
+  values, the highest, both ends, or neither. Where the Reference Report draws bars, it
+  hatches what is left out, its caption says what the hatching means, and the alternative
+  text names which ends. Whatever is left out counts in the box plot and in the figure's
+  number of patients. The curve stands on the scale of a count per bin, in the
   Partner Report of the department's own. A reference dataset that admits no
   such span renders with neither bars nor a curve of the reference, one stored without counts
   per bin with its curve alone, and one stored before the marks carried the record count

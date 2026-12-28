@@ -38,21 +38,21 @@ reference_caption <- function(which, n, panel, hatched = NULL) {
 # The one sentence the caption gains wherever the figure hatches anything.
 # The sentence is pinned as a literal and to its catalogue key together:
 # a change to one fails beside the other.
-HATCHED_SENTENCE <- paste("Hatched: not shown; the patients there count",
+HATCHED_SENTENCE <- paste("Hatched in A: not shown; the patients there count",
                           "in the boxplot and in N.")
 
-# Where the hatching stands as the figure stores it: from an end of the
-# axis to the end of the stored curve, at each end whose end the curve does
-# not reach. In these fixtures a curve kept to an end reaches it exactly and
-# a left-out end stands a whole bin in, so the read is the equality the
-# stored numbers show; the report's own verdict draws its line by half the
-# grid step, which separates the two with the same result here.
+# Where the hatching stands: from the panel's border to the end of the stored
+# curve, at each end of the axis that the curve does not reach. In these
+# fixtures a curve kept to an end reaches it exactly and a left-out end stands
+# a whole bin in, so the read is the equality the stored numbers show; the
+# report's own verdict draws its line by half the grid step, which separates
+# the two with the same result here.
 expected_bands <- function(figure) {
   grid <- figure$density[[1L]]
   axis <- c(min(unlist(figure$scale$min)), max(unlist(figure$scale$max)))
   bands <- list()
-  if (min(grid) != axis[1L]) bands <- c(bands, list(c(axis[1L], min(grid))))
-  if (max(grid) != axis[2L]) bands <- c(bands, list(c(max(grid), axis[2L])))
+  if (min(grid) != axis[1L]) bands <- c(bands, list(c(-Inf, min(grid))))
+  if (max(grid) != axis[2L]) bands <- c(bands, list(c(max(grid), Inf)))
   bands
 }
 
@@ -221,17 +221,69 @@ test_that("the figure of a gestational-age range leaves out its lowest and highe
     "count in the box plot."), fixed = TRUE)
 })
 
-# These cases store each figure as the engine would with the outermost bin
-# kept at an end its own bounds cut, wherever that bin's records come from
-# enough departments, and left out as before where they do not. No installed
-# engine stores the kept end yet, so these cases patch the committed range
-# fixture. Each figure then leaves out both ends, the lowest alone, the
-# highest alone, or nothing; it hatches every part it leaves out from the
-# end of its axis to the end of its curve, the caption gains its one hatched
-# sentence wherever there is hatching, and the screen-reader sentence names
-# the ends the hatching stands in for, end by end.
+# The verdict on its own, on an axis much longer than a bin, where one bin is
+# a small part of the curve's span: a loose line between "shown" and "left
+# out" passes every figure whose axis is short.
+test_that("an end a single bin short of a long axis counts as left out", {
+  install_render_setup("Reference-Report", "none")
+  trim <- setup_definition("Reference-Report", "case_mix_figure_trim")
+  figure <- function(from, to) list(
+    density = tibble::tibble(birth_weight = seq(from, to, length.out = 512L)),
+    scale = list(min = 475, max = 2325))
+  expect_identical(trim(figure(525, 2275)), "both")
+  expect_identical(trim(figure(525, 2325)), "lowest")
+  expect_identical(trim(figure(475, 2275)), "highest")
+  expect_null(trim(figure(475, 2325)))
+  # A rounding error of the stored numbers leaves out nothing.
+  expect_null(trim(figure(475 + 1e-9, 2325 - 1e-9)))
+})
 
-test_that("the range figure stored with every bin leaves nothing out and says so", {
+# What a reader sees, read back from the drawn panel: with the hatching and
+# without it, the picture differs in the bands alone, over the panel's whole
+# height, and out to its borders.
+test_that("the hatching shows in the picture, in its bands alone", {
+  install_render_setup("Reference-Report", "none")
+  dataset <- case_mix_fixtures()$reference$trimmed
+  for (which in c("bw", "ga")) {
+    slot <- c(bw = "birth_weight_figure", ga = "gestational_age_figure")[[which]]
+    built <- run_reference_figure(which, dataset)$built$A
+    bare <- drawn_panel(without_hatching(built))
+    changed <- drawn_panel(built) != bare
+    # The panel's own grey tells where it lies in the picture.
+    background <- bare == strtoi("EB", 16L)
+    across <- range(which(rowSums(background) > 50L))
+    upwards <- range(which(colSums(background) > 50L))
+    x <- built$layout$panel_params[[1L]]$x.range
+    pixel <- function(value) {
+      across[1L] + (value - x[1L]) / diff(x) * diff(across)
+    }
+    columns <- seq_len(nrow(changed))
+    ends <- pixel(range(dataset[[slot]]$density[[1L]]))
+    low <- columns >= across[1L] & columns <= ends[1L] - 2
+    high <- columns >= ends[2L] + 2 & columns <= across[2L]
+    between <- columns > ends[1L] + 2 & columns < ends[2L] - 2
+    expect_false(any(changed[between, ]), label = which)
+    for (band in list(low, high)) {
+      expect_gt(sum(band), 4L)
+      # Every column of the band carries a line somewhere, and lines stand
+      # from the bottom of the panel to its top.
+      expect_true(all(rowSums(changed[band, , drop = FALSE]) > 0L), label = which)
+      lines <- which(colSums(changed[band, , drop = FALSE]) > 0L)
+      expect_lte(min(lines), upwards[1L] + 6L)
+      expect_gte(max(lines), upwards[2L] - 6L)
+    }
+  }
+})
+
+# These cases hold each figure as an engine stores it that keeps the outermost
+# bin at an end which the report's own bounds cut. The committed fixtures hold
+# no such figure, so these cases patch one in. Each figure then leaves out both
+# ends, the lowest alone, the highest alone, or nothing; it hatches every part
+# it leaves out from the panel's border to the end of its curve, the caption
+# gains its one hatched sentence wherever there is hatching, and the
+# screen-reader sentence names the ends the hatching stands in for, end by end.
+
+test_that("the range figure stored with every bin leaves nothing out and adds no sentence", {
   install_render_setup("Reference-Report", "none")
   dataset <- case_mix_fixtures()$reference$range
   # The range's 70 records: 2, 3, 4, and 5 of them in each of 5 departments
@@ -253,7 +305,7 @@ test_that("the range figure stored with every bin leaves nothing out and says so
   expect_no_match(res$alt, "leaves out", fixed = TRUE)
 })
 
-test_that("the birth-weight figure stored to the axis ends leaves nothing out and says so", {
+test_that("the birth-weight figure stored to the axis ends leaves nothing out and adds no sentence", {
   install_render_setup("Reference-Report", "none")
   dataset <- case_mix_fixtures()$reference$trimmed
   figure <- patch_kept_ends(dataset$birth_weight_figure,
@@ -354,6 +406,7 @@ test_that("a reference stored without bars draws its curve alone and says so", {
     expect_no_match(res$cap, "histogram", fixed = TRUE)
     expect_true(startsWith(
       res$alt, sR$`fig-alt`[[paste0("fig-", which)]]$reference), label = which)
+    expect_no_match(res$alt, "leaves out", fixed = TRUE)
   }
 })
 
@@ -460,6 +513,7 @@ test_that("a figure stored before the count moved into the marks counts from its
   res <- run_reference_figure("bw", dataset)
   expect_identical(layer_geoms(res$A), "GeomLine")
   expect_equal(hatched_bands(res$A), list())
+  expect_no_match(res$alt, "leaves out", fixed = TRUE)
   expect_equal(res$cap,
                reference_caption("bw", 31L, sR$`fig-cap`$panels$reference))
   expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 50, n = 31),

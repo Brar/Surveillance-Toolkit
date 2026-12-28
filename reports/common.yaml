@@ -119,19 +119,13 @@ fig-cap:
     # the reference data alone, as a histogram with a density curve in panel A
     # and a boxplot in panel B. Where panel A hatches anything, the sentence
     # saying what the hatching means follows this one from the block below.
-    # N is the number of patients that the caption names just before.
     reference-bars: "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot."
     # Translators: this follows the panel sentence above wherever panel A of
-    # the Reference Report's figure hatches anything, and never where it
-    # hatches nothing. The hatching covers an end of the axis out to the
-    # curve's own end: the engine stores bars and a curve only across the
-    # span whose every part holds records of enough departments to publish,
-    # and an end the report's own class or range cuts keeps its outermost bin
-    # only where that bin's records come from enough departments; what stands
-    # beyond is left out, and an edition leaves out both ends, the lowest
-    # values alone, the highest values alone, or nothing. Whatever is left
-    # out counts in the boxplot and in N all the same.
-    reference-hatched: "Hatched: not shown; the patients there count in the boxplot and in N."
+    # the Reference Report's figure hatches the lowest values, the highest
+    # values, or both. There the figure shows neither bars nor a curve,
+    # although it has patients there. "A" is panel A, and N is the number of
+    # patients that the caption names at its beginning.
+    reference-hatched: "Hatched in A: not shown; the patients there count in the boxplot and in N."
     # Translators: this describes the Reference Report's figure when the
     # reference dataset was stored without the counts of its histogram: it
     # shows the density curve alone as panel A and its boxplot as panel B, and

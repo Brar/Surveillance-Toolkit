@@ -1054,7 +1054,7 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference-hatched
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Hatched: not shown; the patients there count in the boxplot and in N."
+msgid "Hatched in A: not shown; the patients there count in the boxplot and in N."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve

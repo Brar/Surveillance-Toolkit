@@ -9,14 +9,12 @@ bw_scale_max <- reference_data$birth_weight_figure$scale$max
 density_data <- reference_data$birth_weight_figure$density
 # The marks carry the record count, an older stored figure its frequency
 # table. The curve stands on the scale of a count per 50 g bin, as the bars
-# beneath it do. What an end of the axis holds is the dataset's own: the
-# engine stores a bin and the curve's grid point only where the records
-# reach enough departments, and the figure hatches what it leaves out, whose
-# patients the marks count all the same; the caption says what the hatching
-# means. The spacing of the curve's points comes from the points themselves,
-# which a curve short of an axis end has left. Nothing of the figure prints
-# below ten records, where a note takes its place, as another does where the
-# dataset withholds the figure.
+# beneath it do. The engine can leave out either end of both, and the figure
+# hatches such an end, whose patients the marks count all the same; the
+# caption says what the hatching means. The spacing of the curve's points
+# comes from the points themselves, since a curve short of an axis end has
+# fewer of them. Nothing of the figure prints below ten records, where a note
+# takes its place, as another does where the dataset withholds the figure.
 n_records <- figure_record_count(reference_data$birth_weight_figure)
 draw_marks <- n_records >= 10L
 draw_curve <- draw_marks && NROW(density_data) > 1L

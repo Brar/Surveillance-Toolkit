@@ -1113,13 +1113,11 @@ case_mix_figure_panel <- function(figure) {
 
 # Which end of its axis a case-mix figure of bars and a curve leaves out, as
 # "both", "lowest", "highest", or NULL where it leaves out nothing. The
-# curve, not the bars, tells it: a bin standing beside empty ones can reach
-# an end the curve never touched, while the engine's grid ends at the last
-# point it draws.
-# Half the grid's own spacing separates an end left out, which lies at least
-# a bin further in, from a point standing at the axis end; the stored values
-# of the grid and the axis are no closer than that when the figure shows
-# everything.
+# curve, not the bars, tells it: the outermost bins of the part shown can be
+# empty, and the bars then stop short of an end that is not left out.
+# An end that is shown has the curve's outermost point on the axis end; one
+# that is left out has it at least a bin further in. Half the spacing of the
+# curve's points separates the two.
 case_mix_figure_trim <- function(figure) {
   grid <- figure$density[[1L]]
   axis_min <- min(unlist(figure$scale$min))
@@ -1139,10 +1137,10 @@ case_mix_figure_trim <- function(figure) {
 }
 
 # The hatched parts of a case-mix figure, one row of `from` and `to` per end
-# left out: from that end of the axis to the stored curve's own end, where
-# nothing more is drawn. NULL, so nothing is hatched, for a figure without
-# bars or without a curve, and where the curve reaches both ends. The part
-# left out stands hatched rather than empty, so an empty place within the
+# left out: from the panel's border on that side to the stored curve's own
+# end, where nothing more is drawn. NULL, so nothing is hatched, for a figure
+# without bars or without a curve, and where the curve reaches both ends. The
+# part left out stands hatched rather than empty, so an empty place within the
 # figure means the bins hold none.
 case_mix_figure_hatch <- function(figure) {
   verdict <- if (case_mix_figure_panel(figure) == "reference-bars") {
@@ -1152,20 +1150,20 @@ case_mix_figure_hatch <- function(figure) {
     return(NULL)
   }
   grid <- figure$density[[1L]]
-  axis_min <- min(unlist(figure$scale$min))
-  axis_max <- max(unlist(figure$scale$max))
   if (verdict == "both") {
-    data.frame(from = c(axis_min, max(grid)), to = c(min(grid), axis_max))
+    data.frame(from = c(-Inf, max(grid)), to = c(min(grid), Inf))
   } else if (verdict == "lowest") {
-    data.frame(from = axis_min, to = min(grid))
+    data.frame(from = -Inf, to = min(grid))
   } else {
-    data.frame(from = max(grid), to = axis_max)
+    data.frame(from = max(grid), to = Inf)
   }
 }
 
 # A part of a panel that is left out, hatched over the panel's whole height.
 # annotation_custom() gives the grob a viewport of its own, which does not
-# clip, so the lines stand in one within it.
+# clip, so the lines stand in one within it. The grey has a contrast of 3.4 to
+# 1 against the panel's, above the 3 to 1 that WCAG 1.4.11 asks of a graphic
+# that carries meaning, and stays lighter than the bars' outline.
 hatched <- function(from, to) {
   at <- seq(-300, 300, 1.6)
   annotation_custom(
@@ -1173,7 +1171,7 @@ hatched <- function(from, to) {
       x0 = grid::unit(at, "mm"), y0 = grid::unit(0, "npc"),
       x1 = grid::unit(at, "mm") + grid::unit(300, "mm"),
       y1 = grid::unit(0, "npc") + grid::unit(300, "mm"),
-      gp = grid::gpar(col = "grey55", lwd = .6))),
+      gp = grid::gpar(col = "grey50", lwd = .6))),
       vp = grid::viewport(clip = "on"))),
     xmin = from, xmax = to, ymin = -Inf, ymax = Inf)
 }
