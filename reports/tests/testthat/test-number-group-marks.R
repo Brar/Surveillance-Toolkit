@@ -92,10 +92,13 @@ test_that("format_ci_number takes both marks from the string resources", {
 })
 
 # Each call that formats a table's figures. gt puts a locale's own marks and
-# grouping over those a call names, and a call without the marks prints gt's
-# English ones, so every call names both marks and none a locale.
+# grouping over those a call names, whether the locale stands in the call, in
+# the table's own `gt()`, or in gt's option, and a call without the group mark,
+# the grouping from five digits, or, with decimals, the decimal mark prints
+# gt's own. So every call names what it prints, and no locale stands anywhere.
 test_that("no table of the two reports hands gt a locale, and each names its marks", {
-  formatters <- c("fmt_number", "fmt_integer", "fmt_percent", "vec_fmt_number")
+  formatters <- c("fmt_number", "fmt_integer", "fmt_percent", "vec_fmt_number",
+                  "gt")
   files <- c(
     list.files(report_path("Partner-Report"), "\\.(R|qmd)$", recursive = TRUE,
                full.names = TRUE),
@@ -126,15 +129,20 @@ test_that("no table of the two reports hands gt a locale, and each names its mar
   found <- 0L
   for (file in files) {
     code <- parse(text = code_of(file), keep.source = FALSE, encoding = "UTF-8")
+    expect_false(any(grepl("gt.locale", unlist(lapply(code, deparse)),
+                           fixed = TRUE)), info = file)
     for (call in calls_in(as.list(code))) {
       # The one call that reads the language's decimal mark out of gt.
       if (identical(call$locale, quote(gt_locale))) next
-      found <- found + 1L
       shown <- paste(basename(file), paste(deparse(call), collapse = " "))
       expect_null(call$locale, info = shown)
+      name <- as.character(
+        if (is.call(call[[1]])) call[[1]][[3]] else call[[1]])
+      if (name == "gt") next
+      found <- found + 1L
       expect_false(is.null(call$sep_mark), info = shown)
-      name <- if (is.call(call[[1]])) call[[1]][[3]] else call[[1]]
-      if (!identical(as.character(name), "fmt_integer"))
+      expect_identical(call$min_sep_threshold, 2, info = shown)
+      if (name != "fmt_integer")
         expect_false(is.null(call$dec_mark), info = shown)
     }
   }

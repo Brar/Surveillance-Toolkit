@@ -373,9 +373,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   at four, the way the text already formats the same numbers. They followed
   gt's locale, which grouped with a comma in English and with a dot in German.
   The decimal mark stays the language's own.
-- The space between a number and its unit, as in 1500 g, is the same thin space
-  in the texts, the figures, and the title of a report by birth weight or
-  gestational age, and no line breaks there.
+- The space between a number and the symbol of its unit, as in 1500 g, is the
+  same thin space in the texts, the figures, and the title of a report by birth
+  weight or gestational age, and no line breaks there. So is the one between a
+  number of days and its "days" in the Patient Data Report.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained

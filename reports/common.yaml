@@ -1715,8 +1715,9 @@ tbl-validation-summary:
     built with the records the rules would remove kept in.
 total: "Total"
 # Translators: the narrow no-break space (U+202F) between a number and its
-# unit, as in 50 g; `digit_group_separator` is the same character between the
-# groups of a long number's digits. Please copy it from the source.
+# unit, as in 50 g. `digit_group_separator`, between the groups of a long
+# number's digits, is the same character, and the catalogue holds the two as
+# one entry. Please copy it from the source, in every language.
 unit_separator: " "
 methods:
   heading: "Methodology"
