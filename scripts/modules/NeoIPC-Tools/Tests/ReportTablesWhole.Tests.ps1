@@ -49,6 +49,9 @@ BeforeAll {
         @{ Name = 'long'; Rows = 150 }
         @{ Name = 'chunks'; Rows = 450 }
     )
+    # The same table once more for each height of the text above it, in steps finer than the depth of a line
+    # with descenders, from where the page has room for the table to where it has none.
+    $script:Edge = 0..59 | ForEach-Object { [pscustomobject]@{ Name = "edge$_"; Height = 455 + $_ / 2 } }
 
     # The page of every row, by table, in the order in which the pages went out, and what the log complains of.
     function script:Get-RowPage {
@@ -70,6 +73,11 @@ BeforeAll {
             '\end{landscape}'
             '\clearpage\vspace*{140mm}\section{Heading\marked{heading}{0}}'
             Get-TableSource -Name heading -Rows 30
+            foreach ($step in $script:Edge) {
+                $height = $step.Height.ToString([cultureinfo]::InvariantCulture)
+                "\clearpage\vspace*{${height}pt}\noindent\marked{$($step.Name)}{0}Text, by which a page goes deeper.\par"
+                Get-TableSource -Name $step.Name -Rows 10
+            }
             '\end{document}'
         ) -join "`n"
         $name = $WithPiece ? 'with' : 'without'
@@ -111,6 +119,16 @@ Describe 'A table in LaTeX' {
 
         $text, $rows = $script:With.Pages[$_].Where({ $_.Row -eq 0 }, 'Split')
         $rows.Page | Select-Object -Unique | Should -Be ($text[0].Page + 1)
+    }
+
+    It 'is not divided where the page is short of room by less than the depth of a line' {
+        $beneath = foreach ($step in $script:Edge) {
+            $text, $rows = $script:With.Pages[$step.Name].Where({ $_.Row -eq 0 }, 'Split')
+            $pages = @($rows.Page | Select-Object -Unique)
+            $pages | Should -HaveCount 1 -Because "the text above the table is $($step.Height) pt high"
+            $pages[0] -eq $text[0].Page
+        }
+        $beneath | Select-Object -Unique | Should -Be $true, $false -Because 'the steps go over the edge'
     }
 
     It 'stays beneath its text where the page has room for it' {

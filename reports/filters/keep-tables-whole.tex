@@ -17,10 +17,12 @@
 % longtable forgets at its beginning that a heading stands directly above it.
 \newif\ifneoipc@beneath@heading
 \AddToHook{env/longtable/begin}{\let\ifneoipc@beneath@heading\if@nobreak}
+% \pagetotal lacks the depth of the last line above the table, which counts as
+% soon as the table stands beneath it.
 \newcommand*\neoipc@keep@table@whole{%
   \endgraf
   \ifneoipc@beneath@heading\else
-    \ifdim\neoipc@height@of@table>\dimexpr\pagegoal-\pagetotal\relax
+    \ifdim\neoipc@height@of@table>\dimexpr\pagegoal-\pagetotal-\pagedepth\relax
       \ifdim\neoipc@height@of@table<\@colht
         \vfil\break
       \fi
