@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 20:50+0100\n"
+"POT-Creation-Date: 2026-12-28 15:34+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3400,7 +3400,457 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary rule_label
 #: reports/common.yaml:1
 #, no-wrap
+msgid "{name} ({rule})"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_label_unnamed
+#: reports/common.yaml:1
+#, no-wrap
 msgid "Rule {rule}"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 1
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Patient without an enrolment"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 10
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical procedure form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 11
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 12
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sepsis dated outside the stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 13
+#: reports/common.yaml:1
+#, no-wrap
+msgid "NEC dated outside the stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 14
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pneumonia dated outside the stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 15
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Operation dated outside the stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 17
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Overlapping enrolments of one patient"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 18
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Patient days contradict the dates"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 19
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI outside the follow-up"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 2
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surveillance ended, enrolment still active"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 20
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Infectious agent name not recognized"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 21
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Too few antibiotic substance days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 22
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Invalid main procedure code"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 23
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Invalid first side procedure code"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 24
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Invalid second side procedure code"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 25
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surveillance end form missing"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 26
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Admission form missing"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 27
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day of life mismatch, sepsis"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 28
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day after admission mismatch, sepsis"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 29
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sepsis too early in life"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 3
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Two different admission dates"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 30
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sepsis too early in stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 31
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day of life mismatch, pneumonia"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 32
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day after admission mismatch, pneumonia"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 33
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pneumonia too early in life"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 34
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pneumonia too early in stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 35
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day of life mismatch, NEC"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 36
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day after admission mismatch, NEC"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 37
+#: reports/common.yaml:1
+#, no-wrap
+msgid "NEC too early in life"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 38
+#: reports/common.yaml:1
+#, no-wrap
+msgid "NEC too early in stay"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 39
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day of life mismatch, operation"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 4
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surveillance end before admission"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 40
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day after admission mismatch, operation"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 41
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day of life mismatch, SSI"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 42
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day after admission mismatch, SSI"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 43
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Long-open stay, end form missing"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 44
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Long-open stay, end form incomplete"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 45
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Infant too old at admission"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 46
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Transfer, implausible day of life"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 47
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Readmission recorded as first admission"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 48
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Enrolment after the patient's death"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 49
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Infection repeated within 14 days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 5
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Admission form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 50
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Device-associated infection without device days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 51
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day count exceeds patient days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 52
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Incomplete antibiotic substance entry"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 53
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Antibiotic entry with excess days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 54
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Antibiotic substance entered twice"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 55
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Contradictory secondary bloodstream infection"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 56
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Multiple birth of one infant"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 57
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Weight and gestational age missing"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 58
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Malformed gestational age"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 59
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sepsis definition not met"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 6
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surveillance end form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 60
+#: reports/common.yaml:1
+#, no-wrap
+msgid "NEC definition not met"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 61
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI definition not met"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 62
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Substance days exceed antibiotic days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 63
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Substance days exceed patient days"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 64
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Form under another department"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 65
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Patient under another department"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 66
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Doubtful wound class I"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 67
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Surgical approach without operation"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 68
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Procedure that cannot be grouped"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 69
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Percutaneous drainage as operation"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 7
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sepsis form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 70
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI with two possible operations"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 71
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI after same-day operations"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 72
+#: reports/common.yaml:1
+#, no-wrap
+msgid "SSI without an attributable operation"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 73
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Birth weight missing"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 74
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Day count left blank"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 75
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Compulsory answer left blank"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 8
+#: reports/common.yaml:1
+#, no-wrap
+msgid "NEC form not completed"
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary rule_names 9
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Pneumonia form not completed"
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary tbl-cap

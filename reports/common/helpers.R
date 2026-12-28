@@ -1304,6 +1304,28 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
   list(summaries = summaries, notes = notes, zero_note = zero_note)
 }
 
+#' How a table names validation rules
+#'
+#' A rule's name, with its number in parentheses. A rule without a name, which
+#' only the dataset of a neoipcr newer than these reports can hold, goes by its
+#' number alone. A no-break space holds the end of a label together, so that no
+#' number stands on a line by itself where a narrow column wraps the name.
+#' @param rule_ids The rules' numbers
+#' @param sR String resources
+#' @return The labels, one per number
+validation_rule_labels <- function(rule_ids, sR) {
+  strings <- sR$`tbl-validation-summary`
+  labels <- vapply(as.character(rule_ids), function(rule) {
+    name <- strings$rule_names[[rule]]
+    as.character(if (is.null(name)) {
+      interpolate_translation(strings$rule_label_unnamed, rule = rule)
+    } else {
+      interpolate_translation(strings$rule_label, name = name, rule = rule)
+    })
+  }, character(1), USE.NAMES = FALSE)
+  sub(" (\\S+)$", "\u00a0\\1", labels)
+}
+
 #' Format the validation summaries of one or more datasets as a table
 #'
 #' One row per rule that flagged a record, in rule order, with the kind of
@@ -1366,7 +1388,7 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
     dplyr::filter(!is.na(.data$rule_id)) |>
     dplyr::arrange(.data$rule_id) |>
     dplyr::mutate(
-      label   = labels_for(strings$rule_label, rule = .data$rule_id),
+      label   = validation_rule_labels(.data$rule_id, sR),
       records = unname(kind_labels[.data$record_kind]),
       total   = FALSE)
   totals <- joined |>
@@ -1449,7 +1471,13 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
         gt::tab_spanner(label = names(summaries)[i], columns = tidyselect::all_of(cols),
                         id = paste0("dataset_", i))
   }
-  tbl
+  # The rules' names wrap in a stub of a fixed width, and every other column
+  # keeps its natural one, so that none is set narrower than its text. The
+  # stub leaves 22 % of the line to the record kinds and 9 % to each count.
+  # cols_width() evaluates its formula without its environment, so the width
+  # is injected into it.
+  stub_width <- gt::pct(78 - 9 * length(count_cols))
+  rlang::inject(gt::cols_width(tbl, gt::stub() ~ !!stub_width))
 }
 
 #' Whether a dataset's reconciliation summary holds anything to show: absent
