@@ -1027,7 +1027,7 @@ test_that("the Partner testing table's notes follow the stored flags", {
 })
 
 # The infectious-agent table over the typed tree, the department's own rows:
-# its engine share is over microbiologically confirmed infections, so its
+# its engine share is over infections with an identified agent, so its
 # sparse-data note takes the share form naming them, and a row the engine
 # could not draw an interval for stands bare with the no-interval note.
 test_that("the Partner infectious-agent table merges the own intervals", {
@@ -1055,7 +1055,7 @@ test_that("the Partner infectious-agent table merges the own intervals", {
   expect_equal(norm(body_cells(tbl, header_en$rate))[[2]], "24.0")
   expect_match(
     notes_text(tbl),
-    share_note("microbiologically confirmed infections"), fixed = TRUE)
+    share_note("infections with an identified infectious agent"), fixed = TRUE)
   expect_match(notes_text(tbl), "cannot be estimated", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
@@ -1118,7 +1118,7 @@ test_that("the Partner infectious-agent table notes both blocks by their flags",
                      "tbl-agent-per-infection-rate")
   rate_notes <- cell_footnotes(tbl, header_en$rate)
   expect_match(rate_notes[["2"]],
-               "microbiologically confirmed infections in the denominator",
+               "infections with an identified infectious agent in the denominator",
                fixed = TRUE)
   expect_match(rate_notes[["3"]], "Fewer than 9 infants", fixed = TRUE)
   # The Total's count cell carries two notes — the sparse-data rate sentence
@@ -1137,7 +1137,7 @@ test_that("the Partner infectious-agent table notes both blocks by their flags",
   expect_match(pooled_notes[["1"]],
                "independent events; the rate is uncertain", fixed = TRUE)
   expect_match(pooled_notes[["2"]],
-               "microbiologically confirmed infections in the denominator",
+               "infections with an identified infectious agent in the denominator",
                fixed = TRUE)
   expect_match(pooled_notes[["3"]], "fewer than 8 degrees of freedom",
                fixed = TRUE)

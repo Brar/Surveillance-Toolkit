@@ -92,6 +92,11 @@ common:tbl-surgical-procedure-rates.patients
 common:contributors.unitsDaysOfTherapy
 common:tbl-risk-density-rates.access_share_sparse_units
 
+# The name of the share of Access in the Partner Report's list of rows outside
+# the reference range, where no heading tells it from the Access row's rate.
+# `localize_metric_name()` reads it by the row's own code in the dataset.
+dead:common:tbl-risk-density-rates.access_share
+
 # "patients operated on in the group" under two keys of the surgery table: its
 # contributors-clause unit for the operations measure, and the counted-operations
 # term of the operations-formula footnote — one table's note and one of its

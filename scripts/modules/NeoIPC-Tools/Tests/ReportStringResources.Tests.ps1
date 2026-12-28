@@ -1857,8 +1857,9 @@ cat(lengths(regmatches(unread, gregexpr("& — ", unread))),
         # gt sets a font size in px as three quarters of it in pt and its baseline skip as 1.2 times
         # that, each rounded to a whole point: 11 px, the size compute_col_widths() gives a table
         # without confidence intervals, becomes 8 pt (8.25) on a 10 pt baseline skip (9.9). The
-        # counts and the record kinds take their natural width, and the stub leaves 20 % to the
-        # record kinds and 13 % to each count.
+        # counts and the record kinds take their natural width. The stub leaves 20 % to the record
+        # kinds and 13 % to each count in the table of the reconciliations, and 22 % and 9 % in that
+        # of the validation, which has up to six counts.
         $body = @'
 two <- latex(format_reconciliation_summary_table(
   list(reconciliation_summary(c(1, 2, 0, 0, 0, 3), c(0, 0, 0, 0, 0, 2))), sR, font_size = 11L))
@@ -1866,9 +1867,11 @@ validation <- latex(format_validation_summary_table(list(validation_summary), sR
 cat(grepl("\\fontsize{8.0pt}{10.0pt}", two, fixed = TRUE),
     grepl("\\fontsize{8.0pt}{10.0pt}", validation, fixed = TRUE),
     grepl("p{\\dimexpr 0.54\\linewidth", two, fixed = TRUE),
-    grepl("}|lrr}", two, fixed = TRUE), sep = "|")
+    grepl("}|lrr}", two, fixed = TRUE),
+    grepl("p{\\dimexpr 0.60\\linewidth", validation, fixed = TRUE),
+    grepl("}|lrr}", validation, fixed = TRUE), sep = "|")
 '@
-        Invoke-SummaryTableSnippet $body | Should -BeExactly 'TRUE|TRUE|TRUE|TRUE'
+        Invoke-SummaryTableSnippet $body | Should -BeExactly 'TRUE|TRUE|TRUE|TRUE|TRUE|TRUE'
     }
 
     It 'labels the records each rule of the validation summary counts with the string resources'' labels' {
@@ -1936,8 +1939,9 @@ cat(paste(setdiff(names(tbl[["_data"]]), c("label", "records")), collapse = ",")
 
     # NEOIPC-PERMANENT(validation-summary-warnings): see reports/common/helpers.R.
     It 'gives each removed column one note, which an older summary first in the table does not change' {
-        # The note that leaves warnings out goes on the first summary that counts them apart, and an
-        # older summary's removed column carries only its own, alone in a table or first in one.
+        # The common note goes on the first summary that counts warnings apart, and an older summary's
+        # removed column carries only its own, which says that they count there, alone in a table or
+        # first in one.
         $body = @'
 warned <- tibble::tibble(
   rule_id = c(54L, NA, NA, NA), record_kind = factor(c("enrollments", "patients", "enrollments", "events")),

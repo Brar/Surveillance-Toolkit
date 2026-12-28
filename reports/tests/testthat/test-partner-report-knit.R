@@ -20,7 +20,7 @@ partner_sections <- local({
       opening = "Understanding the epidemiology of infectious agents",
       tables = agents),
     "### Diagnostics" = list(
-      opening = "Reliable interpretation of infectious agent",
+      opening = "What microbiology finds",
       tables = diagnostics),
     "## Risk and Protective Factors" = list(
       opening = "Exposure to invasive devices",

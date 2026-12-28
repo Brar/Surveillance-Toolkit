@@ -109,11 +109,19 @@ test_that("the contributors' statement words the table's entry and leaves out wh
       character(0))
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR),
-      interpolate_translation(cS$pooledPatients,
+      interpolate_translation(cS$pooledPatients, column = "Pooled",
                               departments = "6", patients = "210"))
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", TRUE, sR),
-      interpolate_translation(cS$pooledOnly, departments = "6"))
+      interpolate_translation(cS$pooledOnly, column = "Pooled",
+                              departments = "6"))
+    # A table whose pooled figures stand under another heading names that one.
+    for (withheld in c(FALSE, TRUE)) {
+      expect_match(
+        contributors_statement(contrib, "usage_density_rate_table", withheld,
+                               sR, column = "Rate"),
+        "^Rate: 6 departments", info = withheld)
+    }
     days <- list(rule = "days", units = "patient-days", departments = 5L)
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR,
@@ -252,20 +260,20 @@ test_that("the statement agrees with every count it prints", {
             contrib(d, p), "usage_density_rate_table", FALSE, sR,
             measures = list(
               list(rule = "days", units = "patient-days", counts = 1L),
-              list(measure = "the Access share", rule = "days",
+              list(measure = "the share of all days of therapy", rule = "days",
                    units = "days of therapy", counts = 2L)))),
           paste0(pooled(d, p), " Quartiles: 1 department with ", rule,
-                 "; for the Access share, 2 departments, those with ",
+                 "; for the share of all days of therapy, 2 departments, those with ",
                  "at least 50 days of therapy", "."))
         expect_identical(
           as.character(contributors_statement(
             contrib(d, p), "usage_density_rate_table", FALSE, sR,
             measures = list(
               list(rule = "days", units = "patient-days", counts = 2L),
-              list(measure = "the Access share", rule = "days",
+              list(measure = "the share of all days of therapy", rule = "days",
                    units = "days of therapy", counts = 1L)))),
           paste0(pooled(d, p), " Quartiles: 2 departments, those with ",
-                 rule, "; for the Access share, 1 department with ",
+                 rule, "; for the share of all days of therapy, 1 department with ",
                  "at least 50 days of therapy", "."))
       }
     }
@@ -286,7 +294,8 @@ test_that("a missing patient count leaves the statement departments-only", {
     cS <- sR$contributors
     expect_identical(
       contributors_statement(contrib, "usage_density_rate_table", FALSE, sR),
-      interpolate_translation(cS$pooledOnly, departments = "6"))
+      interpolate_translation(cS$pooledOnly, column = "Pooled",
+                              departments = "6"))
   })())
 })
 
@@ -480,7 +489,7 @@ test_that("the statement names each row where the rows enter differently", {
           measure = "the mean days", rule = "days", units = "device-days",
           labels = c("CVC", "PVC"),
           counts = c(NA_integer_, NA_integer_)))),
-      interpolate_translation(cS$pooledPatients,
+      interpolate_translation(cS$pooledPatients, column = "Pooled",
                               departments = "6", patients = "210"))
   })())
 })
@@ -788,22 +797,26 @@ test_that("the exposure rates' statement names any ventilatory support in full",
 })
 
 # The table of surgical site infections prints no quartiles, so its statement
-# gives the pooled figure's contributors alone.
+# gives the pooled figure's contributors alone, under that column's heading. In
+# the Partner Report, two columns have it, so the statement names the block of
+# the reference's.
 test_that("the table of surgical site infections states its contributors", {
-  statement <- "Pooled: 15 departments, 60 patients."
+  statement <- "15 departments, 60 patients."
   local((function() {
     install_render_setup("Reference-Report", "all")
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           withheld_base()$ref,
                           label = "tbl-ssi-rate-per-100-procedures")
-    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+    expect_identical(unlist(gt_tbl$`_source_notes`),
+                     paste("Rate:", statement))
   })())
   local((function() {
     install_render_setup("Partner-Report", "all")
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data",
                           withheld_base()$benchmark,
                           label = "tbl-ssi-rate-per-100-procedures")
-    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+    expect_identical(unlist(gt_tbl$`_source_notes`),
+                     paste("Reference data:", statement))
   })())
 })
 
@@ -984,10 +997,17 @@ test_that("the resistance table names the per-row counts under the printed label
     bench$infectious_agent_detection_rate_per_agent_table <- slot
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
                           label = "tbl-agent-per-infection-rate")
+    # The Total counts by other infections than the rows below it.
+    labels <- as.character(gt_tbl$`_data`$group)
+    total <- labels == "Total"
     expect_identical(
       last_note(gt_tbl),
-      per_row_partner(as.character(gt_tbl$`_data`$group), counts_of(slot),
-                      "count", cS$unitsConfirmedInfections, patients = "2"))
+      sub("\\.$", paste0(
+        "; for Total, ", counts_of(slot)[total], " departments, those with at ",
+        "least 5 confirmed infections."),
+        per_row_partner(labels[!total], counts_of(slot)[!total], "count",
+                        "infections with an identified infectious agent",
+                        patients = "2")))
     bench$resistance_test_rate_table <- joined(
       ref$resistance_test_rate_table, c("abr", "cond"))
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
@@ -1192,10 +1212,24 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_detection_rate_per_agent_table"),
                           label = "tbl-agent-per-infection-rate")
-    expect_identical(last_note(gt_tbl), per_row(
-      printed("tbl-agent-per-infection-rate", rd, "group"),
-      counts_of("infectious_agent_detection_rate_per_agent_table"), "count",
-      cS$unitsConfirmedInfections))
+    labels <- printed("tbl-agent-per-infection-rate", rd, "group")
+    entered <- counts_of("infectious_agent_detection_rate_per_agent_table")
+    total <- labels == "Total"
+    expect_identical(last_note(gt_tbl), sub("\\.$", paste0(
+      "; for Total, ", entered[total], " departments, those with at least 5 ",
+      "confirmed infections."),
+      per_row(labels[!total], entered[!total], "count",
+              "infections with an identified infectious agent")))
+    # Where the same number of departments enters every row, one sentence
+    # speaks for all.
+    alike <- rd
+    alike$infectious_agent_detection_rate_per_agent_table$quartile_departments <-
+      9L
+    gt_tbl <- render_case("Reference-Report", "all", "reference_data", alike,
+                          label = "tbl-agent-per-infection-rate")
+    expect_identical(last_note(gt_tbl), paste(
+      "Pooled: 2 departments, 2 patients. Quartiles: 9 departments, those with",
+      "at least 5 infections with an identified infectious agent."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_detection_rate_per_inf_type_table"),
                           label = "tbl-infectious-agent-detection-rate")
@@ -1270,6 +1304,38 @@ test_that("the infectious-agent tables name each row's count when the stored cou
         inclusion_rule = interpolate_translation(
           cS$inclusionDays, units = cS$unitsPatientDays))))
   })())
+})
+
+# The Total counts all confirmed infections and every other row those with an
+# identified infectious agent, so the departments that enter their quartiles
+# can differ where the rows agree among themselves.
+test_that("the table of the infectious agents names the departments of its Total apart where they differ", {
+  base <- withheld_base()
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  printed <- function(report, rows, total) {
+    partner <- report == "Partner-Report"
+    dataset <- showing_quartiles(if (partner) base$benchmark else base$ref)
+    if (partner) {
+      dataset$table_contributors <- list(ref = base$ref$table_contributors)
+    }
+    column <- if (partner) "quartile_departments_ref" else "quartile_departments"
+    dataset[[slot]][[column]] <- ifelse(ia_total_rows(dataset[[slot]]),
+                                        total, rows)
+    install_render_setup(report, "all")
+    notes <- unlist(render_case(
+      report, "all", if (partner) "benchmark_data" else "reference_data",
+      dataset, label = "tbl-agent-per-infection-rate")$`_source_notes`)
+    sub("^Pooled: 15 departments, 15 patients\\. ", "", notes[length(notes)])
+  }
+  for (report in c("Reference-Report", "Partner-Report")) {
+    expect_identical(printed(report, 27L, 28L), paste(
+      "Quartiles: 27 departments, those with at least 5 infections with an",
+      "identified infectious agent; for Total, 28 departments, those with at",
+      "least 5 confirmed infections."), info = report)
+    expect_identical(printed(report, 27L, 27L), paste(
+      "Quartiles: 27 departments, those with at least 5 infections with an",
+      "identified infectious agent."), info = report)
+  }
 })
 
 # The sentence explains the statement's numbers, so it stands with them alone.

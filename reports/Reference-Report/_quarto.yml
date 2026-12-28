@@ -19,6 +19,8 @@ filters:
   - "../filters/fix-gt-footnote-display-math.lua"
   - "../filters/split-gt-footnote-block.lua"
   - "../filters/hang-gt-stub-indent.lua"
+  - "../filters/fix-gt-group-heading-width.lua"
+  - "../filters/keep-tables-whole.lua"
   - "../filters/date-meta-now.lua"
 format:
   html:

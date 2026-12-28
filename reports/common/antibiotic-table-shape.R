@@ -211,6 +211,22 @@ abx_aware_badge <- function(aware, html, not_classified) {
 # rows alone.
 risk_density_access_share <- "access_share"
 risk_density_not_classified <- "nc"
+risk_density_categories <- c("a", "w", "r", risk_density_not_classified)
+
+# The risk-density table `table` with the count that a report prints for the
+# Access share, in the column `count`. The dataset stores the share's numerator
+# there, the Access days of therapy, which the Access row prints already; the
+# reports give what the share is taken of, all days of therapy, as the sum of the
+# categories' rows. The sum is missing where a category has no row or no count,
+# as where the dataset withholds it, and so is that of a share without a count of
+# its own. A table of the earlier shape has no share and stays as it is.
+count_share_by_total <- function(table, count) {
+  factors <- as.character(table$factor)
+  share <- factors %in% risk_density_access_share & !is.na(table[[count]])
+  table[[count]][share] <-
+    sum(table[[count]][match(risk_density_categories, factors)])
+  table
+}
 
 # The outlier callout text for one antibiotic metric. `states` is the metric's
 # state map from `classify_metrics()`, keyed by the folded row identity;

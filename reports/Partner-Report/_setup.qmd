@@ -2020,13 +2020,13 @@ surgery_table_state <- local({
             "pooled_operations_own") %in% names(surgery_data)))
 })
 
-# Whether the section's prose may name the procedure table is the switch and
+# Whether the section's prose may speak of the procedure table is the switch and
 # the dataset read together: the surgery section opens on either of its two
 # tables' switches (`show_section_surgical`), so with this one's off the
 # section can stand and the dataset carry a printable table that the reader
-# never gets. The introduction prints its sentence from this one fact; the
-# table's chunk needs no such read, as it stands inside the switch's `.show()`
-# already.
+# never gets. The text that says what the table gives prints from this one fact;
+# the table's chunk needs no such read, as it stands inside the switch's
+# `.show()` already.
 surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
   surgery_table_state$printed
 
@@ -2144,6 +2144,17 @@ not_comparable_tables <- local({
   if (!is.null(nc) && is.data.frame(nc) && nrow(nc) > 0) unique(nc$table) else
     character(0)
 })
+
+# Whether the introductions to the tables of risk factors and of surgical
+# procedures speak of the reference: each only where its table prints and shows
+# the reference's figures, which the table's chunk reads in the same way.
+risk_table_compares <- risk_table_prints &&
+  "pooled_ref" %in% names(benchmark_data$usage_density_rate_table) &&
+  !not_comparable_here("usage_density_rate_table", not_comparable_tables)
+surgery_table_compares <- surgery_prose_names_table &&
+  all(c("pooled_share_ref", "q1_share_ref") %in%
+        names(benchmark_data$surgery_rate_table)) &&
+  !not_comparable_here("surgery_rate_table", not_comparable_tables)
 
 # Classify all tables: table_name → named ordered factor (metric_id → state).
 # A row classified without a benchmark is told apart by the reason: the

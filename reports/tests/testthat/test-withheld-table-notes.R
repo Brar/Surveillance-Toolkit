@@ -452,8 +452,8 @@ test_that("the Partner detection table's blood-culture note stands on the
     withheld = list(ref = mark_index)),
     label = "tbl-infectious-agent-detection-rate")
 
-  bsi_note <- paste("The form does not record whether a blood culture was",
-                    "taken, so the share takes every episode, clinical sepsis",
+  bsi_note <- paste("The form currently does not record whether a blood culture",
+                    "was taken, so the share takes every episode, clinical sepsis",
                     "included, and the row has no share tested.")
   withheld_note <- "The reference dataset withholds this figure."
   fn <- cell_footnotes(tbl, "tested_pooled_ref")

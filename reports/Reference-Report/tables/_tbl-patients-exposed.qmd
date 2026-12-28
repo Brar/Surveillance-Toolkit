@@ -260,7 +260,19 @@ if (is.null(pe_data)) {
       count_exp ~ pct(7), pooled_exp ~ pct(11),
       q1_exp ~ pct(9.2), q2_exp ~ pct(9.2), q3_exp ~ pct(9.2),
       count_days ~ pct(7), pooled_days ~ pct(7.4),
-      q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8))
+      q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8)) |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$n_footnote,
+        column = sR$table_headers$count),
+      locations = cells_column_labels(columns = "count_exp"),
+      placement = "right") |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$total_days_footnote,
+        column = sR$`tbl-patients-exposed`$total_days),
+      locations = cells_column_labels(columns = "count_days"),
+      placement = "right")
 
   # The stored flags choose the footnotes, not the raw counts, named here by
   # the measure they belong to: the sparse-data flag on a row with an interval

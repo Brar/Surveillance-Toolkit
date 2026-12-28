@@ -384,6 +384,20 @@ if (all(pe_own_columns %in% names(pe_data))) {
     "q1_exp_ci_text", "q2_exp_ci_text", "q3_exp_ci_text",
     "q1_days_ci_text", "q2_days_ci_text", "q3_days_ci_text")))
 
+  tbl <- tbl |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$n_footnote,
+        column = sR$table_headers$count),
+      locations = cells_column_labels(columns = "count_exp"),
+      placement = "right") |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$total_days_footnote,
+        column = sR$`tbl-patients-exposed`$total_days),
+      locations = cells_column_labels(columns = "count_days"),
+      placement = "right")
+
   if (has_reference && include_quartile_ci &&
       any_quartile_interval(tbl_data, c("_exp", "_days"))) {
     # Each column of a share holds "(100.0–100.0)" on a line of its own, and

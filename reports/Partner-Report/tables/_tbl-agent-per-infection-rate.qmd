@@ -429,7 +429,9 @@ if (!is.null(tbl_data) &&
         level = if (has_reference) 2 else 1
       ) |>
       tab_footnote(
-        footnote = sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+          column = sR$`tbl-agent-per-infection-rate`$type_columns_label),
         locations = cells_column_spanners(spanners = "agent_type_shares"),
         placement = "right"
       )
@@ -452,6 +454,17 @@ if (!is.null(tbl_data) &&
     )
 
   if (ia_engine) {
+    tbl <- tbl |>
+      tab_footnote(
+        footnote = sR$`tbl-agent-per-infection-rate`$identified_footnote,
+        locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
+        placement = "right") |>
+      tab_footnote(
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$total_footnote, row = sR$total),
+        locations = cells_stub(rows = tbl_data$level == 0),
+        placement = "right")
+
     # A share is flagged where its denominator is sparse; the Total, a count
     # and not a share, is flagged on its own count. The denominators are not
     # printed, so the footnote marks the share itself. The stored flag
@@ -476,8 +489,8 @@ if (!is.null(tbl_data) &&
     # stored without one carries the no-interval note alone.
     ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
       !ia_no_interval
-    # A group or agent row prints a share over microbiologically confirmed
-    # infections, so its footnote takes the share form.
+    # A group or agent row prints a share over the infections with an identified
+    # infectious agent, so its footnote takes the share form.
     sparse_note <- interpolate_translation(
       if (include_rate_ci) sR$sparse_data_share_footnote
       else sR$sparse_data_share_footnote_no_ci,
@@ -549,7 +562,9 @@ if (!is.null(tbl_data) &&
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = interpolate_translation(
-            sR$`tbl-agent-per-infection-rate`$total_only_footnote,
+            if (is_count_one(ia_total_only))
+              sR$`tbl-agent-per-infection-rate`$total_only_footnote_one
+            else sR$`tbl-agent-per-infection-rate`$total_only_footnote,
             count = format_integer(ia_total_only)),
           locations = cells_body(
             columns = sR$table_headers$count,
@@ -612,7 +627,7 @@ if (!is.null(tbl_data) &&
   if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_source_note(
-        source_note = sR$summary_block_note)
+        source_note = ia_summary_note(tbl_data, ia_summary, sR))
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at
@@ -704,9 +719,10 @@ if (!is.null(tbl_data) &&
   # benchmark saved without them prints none. The rendered rows stand in
   # the stored order, so the built table's labels name the rows when their
   # counts differ.
-  ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
-                                  units = sR$contributors$unitsConfirmedInfections,
-                                  row_labels = as.character(tbl$`_data`$group))
+  ia_contrib <- contributors_note(
+    benchmark_data, ia_slot, sR,
+    measures = agent_quartile_measures(
+      tbl_data, as.character(tbl$`_data`$group), sR, "_ref"))
   if (has_reference && length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)

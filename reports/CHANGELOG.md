@@ -101,8 +101,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   in the Partner and Reference Reports: the overall rate per 100 procedures
   with its gamma interval, split into its three depths: superficial
   incisional, deep incisional, and organ/space. Beside the rate stand the SSIs and the
-  procedures, and the SSIs present at surgery, which leave the rate together
-  with their procedures. The parameter `includeSsiRateGroupsAndStrata` adds
+  procedures. Where an infection of the same depth was already found during
+  the procedure, the rate counts neither the SSI nor the procedure, and a note
+  gives the number of such SSIs. The parameter `includeSsiRateGroupsAndStrata` adds
   the eight procedure groups, the four infection-risk strata within them, and
   the remainder of procedures that stand in no stratum; the
   `class-range-edition` preset leaves the table out, which reports of a
@@ -351,6 +352,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
   coarse and smaller bitmap. The funding statement stands beside its middle.
+- In the PDFs of both reports, a table that fits on a page stands on one: it begins on the next page where
+  the current one has not enough room for it. Where that would leave more than half a page empty, a table with
+  groups of rows, such as those of resistances, is divided between two of its groups instead. A table longer
+  than a page divides as before, and so does one directly beneath a heading, in a report that hides its texts.
+- The table of the records that the validation rules flagged names each rule and gives its number in
+  parentheses, such as "Infection repeated within 14 days (49)". It gave the number alone. Each name links to
+  the rule's section on the public page of the validation rules, in a released report to the page as it stood
+  at the release.
+- The table of the infectious agents found in infections explains itself in plain words: what a row's share
+  counts among which infections, why the rows do not add up to 100%, what the Total gives, and what an
+  identified infectious agent is. A dataset stored in the older form keeps its texts, since its rows count
+  infectious agents and not infections.
+- The texts and notes at the tables of both reports are shorter and say what their table shows. Among them,
+  the notes on the validation rules' records say what the totals count and what another rule can still have
+  removed, the table of the patients exposed explains its two counts, that of microbiological testing its
+  column of tested infections, and the introduction of the Reference Report points to each table for its
+  denominators. The Partner Report's introductions speak of the reference only where their table shows it.
 - In the PDF, the infectious-agent table of the Partner and Reference Reports
   takes a landscape page of its own, which opens with the table's caption and
   holds its notes too. The section's heading and its texts stand on the portrait
@@ -569,7 +587,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the introductory list's "Average surveillance period" is now
   "Mean surveillance time per admission".
 - The two antibiotic-use tables no longer carry the source note describing the
-  "Days with any antibiotic" measure, which is not the measure they print.
+  "Days with any antibiotic" measure, which is not the measure they print. The
+  Reference Report's table of risk and protective factors has it for a dataset of
+  the earlier shape alone, since its headings say what each row counts.
 - The Partner and Reference Reports now print the confidence intervals and the flags their
   calculation engine stores, instead of deciding sparseness from raw counts again at render
   time. Every merged interval reads its bounds and its open sides from the data: an open upper
@@ -645,8 +665,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   substance or group (its own "N" counting patients, and, in the Partner Report
   alone, an outlier callout), the AWaRe column prints "Not classified" on a
   substance its metadata give no category, and the table of risk and protective
-  factors adds the days-of-therapy rows for those substances and the Access
-  share among all days of therapy under a footnote that cites the WHO and UN
+  factors gives the antibiotics under three headings, each of which says what
+  its rows count and in what unit: the patient-days with any antibiotic, the
+  days of therapy by AWaRe category, those of substances without one among them,
+  and the share of Access in all days of therapy, whose count is all days of
+  therapy and whose footnote cites the WHO and UN
   General Assembly targets. A stored dataset of the earlier shape renders the
   earlier table, with its per-100 rate, its substance-days wording, and its
   rows.
@@ -917,6 +940,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
   that installs the package.
+- In the PDFs of both reports, a table with group headings ends at the text's right margin like every
+  other table. It stood 4 mm beyond it.
 - The notes under a table in a Partner or Reference Report no longer stand as one block the page
   cannot divide: a block that does not fit under the table now continues on the next page where it
   left off, instead of jumping whole and leaving the space under the table empty. The LaTeX log no
@@ -966,11 +991,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   stopped, and says of such a table that the report withholds it.
 - The Reference Report recommends the departments' median for a comparison only where a table prints
   one, and points to a table only where that table prints figures.
-- The introduction of the Reference Report gives the denominator of a rate only where the report prints
-  that rate's table, and speaks of infectious agents only where the report has a table on them. The report
-  of a birth-weight class or gestational-age range has none on infectious agents or surgery, yet gave the
-  denominators of three such rates, two of them as an earlier release defined them. The introduction now
-  names device-days for the device-associated incidence densities, for which it named patient-days.
+- The introduction of the Reference Report names a denominator only where the report prints a rate over it,
+  and speaks of infectious agents only where the report has a table on them. The report of a birth-weight
+  class or gestational-age range has none on infectious agents or surgery, yet gave the denominators of
+  three such rates, two of them as an earlier release defined them, and patient-days as that of the
+  device-associated incidence densities.
 - The introductions of both reports no longer say that every table has a formula that gives its
   denominator. The table of the patients exposed has none.
 - Where the Partner Report cannot compare a table with the reference, it no longer says beneath the table

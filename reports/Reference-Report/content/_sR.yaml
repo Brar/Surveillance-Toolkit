@@ -9,6 +9,9 @@
 #
 # Language: en
 
+# Beneath the table of risk and protective factors for a dataset stored before
+# the days of therapy, whose one heading "Antibiotics" does not say what its rows
+# count.
 aware_combination_therapy_footnote: >-
   Days with any antibiotic represents the number of patient-days during which
   at least one antibiotic was administered, expressed per 100 patient-days.
@@ -110,31 +113,17 @@ overview_withheld_names:
   numberOfDepartments: the number of departments
   numberOfPatients: the number of patient records
   sumOfPatientDays: the sum of patient days
-# Translators: the introduction says what the rates of the report are expressed
-# per. Each of the sentences below prints only where the report shows the table
-# it speaks of, so any of them can stand without the others. The keys with
-# "_engine" speak of the tables as they are calculated today; the ones with the
-# same name without it speak of the same tables in a dataset of an earlier
-# release.
-rates_denominators_incidence: Incidence density rates are expressed per patient-days.
-rates_denominators_devices: Device-associated incidence density rates are expressed per device-days.
-# Translators: the two sentences above in one, for a report with both tables.
-rates_denominators_incidence_and_devices: >-
-  Incidence density rates are expressed per patient-days, device-associated
-  ones per device-days.
-rates_denominators_risk: Risk and protective factor rates are expressed per patient-days.
-rates_denominators_detection: Infectious agent detection rates are expressed per infections.
-rates_denominators_detection_engine: >-
-  The infectious-agent figures give, for each infection type, the positive
-  share: the share of the tested infections whose test recorded at least one
-  infectious agent.
-rates_denominators_resistance: >-
-  Infection rates with resistant infectious agents are expressed per
-  infections in which an infectious agent was detected.
-rates_denominators_resistance_engine: >-
-  Infection rates with resistant infectious agents are expressed per 1000
-  patient-days.
-rates_denominators_surgery: Surgical procedure rates are expressed per patient.
+# Translators: a paragraph of the introduction, on what the report's rates are
+# divided by.
+rates_denominators: >-
+  The rates in this report have different denominators, such as patient-days,
+  infections, or surgical procedures. The text and the notes of each table name
+  them.
+# Translators: the same paragraph in a report that has no rate per infection or
+# per surgical procedure.
+rates_denominators_unnamed: >-
+  The rates in this report have different denominators. The text and the notes of
+  each table name them.
 # Translators: the placeholder {department_count} stands for the departments
 # where surgical procedures were recorded, of {department_total} departments
 # in the dataset ({department_share} of them); {patient_count} are the
@@ -163,7 +152,13 @@ tbl-antibiotic-utilization:
   n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
-  n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
+  n_footnote: >-
+    {column}: The days with the factor; for the AWaRe categories, their days of
+    therapy; for the share, all days of therapy.
+  # The same note for a dataset stored before the days of therapy.
+  n_footnote_stored: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 tbl-surgical-procedure-rates:
   # Translators: the closing clause of the surgery section's opening
   # sentence, printed only where the surgery table prints. "@tbl-surgical-

@@ -107,6 +107,7 @@ install_render_setup <- function(report, ci) {
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")
+  setup_def("summary_table_font_size")
   # The Reference header's licence imprint reads the copyright holder and the
   # citation its _setup.qmd defines; the Partner setup defines neither, so
   # these two reads install where the report's file has them and pass over

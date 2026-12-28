@@ -732,38 +732,23 @@ show_world_bank_source <-
   names_an_income_group(reference_data$metadata$countries)
 
 # What the introduction says of the report's contents and of the rates'
-# denominators, each only where the report prints the table spoken of. The
-# dataset of a class or range leaves tables out: such a table is of neither
-# definition, while `detection_rate_engine` and `abr_rate_engine` are FALSE
-# for it as for a table of the earlier one.
+# denominators. It names infectious agents only where the report has a table on
+# them, and patient-days, infections, and surgical procedures as denominators
+# only where the report prints a rate over each, which that of a class or range
+# does not.
 introduction_contents <- if (show_section_infectious || show_section_diagnostics)
   sR$introduction_contents else sR$introduction_contents_no_agents
 rates_denominators <- local({
-  detection_printed <- table_prints_figures(
-    params$includeInfectiousAgentDetectionRateTable, reference_data,
-    "infectious_agent_detection_rate_per_inf_type_table")
-  resistance_printed <- table_prints_figures(
-    params$includeResistantPathogenInfectionRateTable, reference_data,
-    "abr_infection_rate_table")
-  paste(c(
-    if (incidence_table_prints && device_table_prints) {
-      sR$rates_denominators_incidence_and_devices
-    } else if (incidence_table_prints) {
-      sR$rates_denominators_incidence
-    } else if (device_table_prints) {
-      sR$rates_denominators_devices
-    },
-    if (risk_table_prints) sR$rates_denominators_risk,
-    if (detection_printed) {
-      if (detection_rate_engine) sR$rates_denominators_detection_engine else
-        sR$rates_denominators_detection
-    },
-    if (resistance_printed) {
-      if (abr_rate_engine) sR$rates_denominators_resistance_engine else
-        sR$rates_denominators_resistance
-    },
-    if (surgery_prose_names_table) sR$rates_denominators_surgery),
-    collapse = " ")
+  over_patient_days <- incidence_table_prints || risk_table_prints
+  over_infections <- agent_per_infection_prints || table_prints_figures(
+    params$includeSecondaryBsiRateTable, reference_data,
+    "secondary_bsi_rate_table") || table_prints_figures(
+      params$includeInfectiousAgentDetectionRateTable, reference_data,
+      "infectious_agent_detection_rate_per_inf_type_table")
+  over_procedures <- table_prints_figures(
+    params$includeSsiRateTable, reference_data, "ssi_rate_table")
+  if (over_patient_days && over_infections && over_procedures)
+    sR$rates_denominators else sR$rates_denominators_unnamed
 })
 
 # Each opening prints only where the section shows it, the introduction

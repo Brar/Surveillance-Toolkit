@@ -58,7 +58,7 @@ the obvious heuristic, which is why the list below was built by reading the sele
 | `fig_sample_size` / `_one` | `reports/common.yaml` | `(N = {count} patients)`. Receives a figure's patient-record count; the noun follows the numeral directly and must agree. The Partner Report's case-mix captions select the sibling by `is_count_one()` on the department's record count, so a one-record figure whose bars stand alone reads "(N = 1 patient)"; the Reference Report's captions read the plain form only, since its figures draw from ten records. |
 | `sparse_data_footnote` | `reports/common.yaml` | `Fewer than {threshold} events; …`. Receives the sparse-data threshold. |
 | `sparse_data_footnote_no_ci` | `reports/common.yaml` | As above, the variant rendered when confidence intervals are off. |
-| `total_only_footnote` | `reports/common.yaml` | `{count} infectious agents were recorded as Unidentifiable…; they count in the Total only.` Receives an infectious-agent count; the noun and the verb agree with it. |
+| `total_only_footnote` | `reports/common.yaml` | `{count} infectious agents are “Unidentifiable”… They count in the Total only.` Receives an infectious-agent count; the noun, both verbs, and the pronoun agree with it. |
 | `block_total_only_footnote` | `reports/common.yaml` | `{count} of the infections in this Total have no row in this block…`. Receives an infection count; "have" agrees with it. |
 | `content[5]` | `reports/Partner-Certificate/content/_sR.yaml` | `…monitoring of {patient_count} newborns with birth weights…`. Receives a newborn count. |
 | `headerList.country` / `.countries` | Partner-Report, Reference-Report | Selected in R by `length(countries) > 1`. No count is printed; the noun still agrees with one. |
