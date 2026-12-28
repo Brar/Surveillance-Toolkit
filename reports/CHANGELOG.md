@@ -300,10 +300,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   over. An s directly behind the abbreviation is the abbreviation's own
   plural: a table that prints only "SSIs", as the SSI rate table's own
   strings do, explains SSI itself when it is the first table to print it.
-  A translation that leaves the English abbreviation standing in its
+  A translation that leaves the English abbreviation standing in some of its
   strings — a German table printing "CVC-associated" while the glossary
-  writes ZVK — is explained by the form it prints, and an entry whose
-  expansion repeats its abbreviation, letter case aside, is left out. The
+  writes ZVK — has each form explained at the first table that prints it. A
+  glossary entry that writes the term out as a phrase in place of an
+  abbreviation needs no explanation, and an entry whose expansion repeats its
+  abbreviation, letter case aside, is left out. The
   entries join by the language's own clause separator. The expansions join
   the glossary. CI, printed as it stands, is explained nowhere; the static
   note had expanded it whatever the table printed.

@@ -195,14 +195,76 @@ test_that("a translation printing only its short form explains that form", {
     leaked <- c("tbl")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
     install_render_setup("Partner-Report", "none")
-    # The catalogue's primary form ZVK prints nowhere; the table prints the
-    # short form CVC, and the entry must name the form the reader sees.
-    sR <- made_sR(cvc = "ZVK", cvc_sc = "CVC",
+    # The catalogue's primary form prints nowhere, nor does the English one; the
+    # table prints the short form, and the entry must name the form the reader
+    # sees.
+    sR <- made_sR(cvc = "Zentraler VK", cvc_sc = "ZVK",
                   central_venous_catheter = "Zentraler Venenkatheter")
-    tbl <- explain_now()(table_labeled("CVC days"), sR)
-    expect_match(notes_text(tbl), "CVC, Zentraler Venenkatheter", fixed = TRUE)
-    expect_no_match(notes_text(tbl), "ZVK", fixed = TRUE)
+    tbl <- explain_now()(table_labeled("ZVK-Tage"), sR)
+    expect_equal(notes_text(tbl), "Abbreviations: ZVK, Zentraler Venenkatheter")
   })())
+})
+
+test_that("each form of an abbreviation is explained at the first table that prints it", {
+  sR <- made_sR(cvc = "ZVK", central_venous_catheter = "Zentraler Venenkatheter",
+                ssi = "WI", surgical_site_infection = "Postoperative Wundinfektion")
+  install_render_setup("Partner-Report", "none")
+  # The English form first, as in the German table of device-associated
+  # infections, whose reader does not know the later ZVK by it.
+  first <- explain_now()(table_labeled("CVC-associated"), sR)
+  second <- explain_now()(table_labeled("ZVK-Tage"), sR)
+  expect_equal(notes_text(first), "Abbreviations: CVC, Zentraler Venenkatheter")
+  expect_equal(notes_text(second), "Abbreviations: ZVK, Zentraler Venenkatheter")
+  # The translated form first, and the English one after it.
+  first <- explain_now()(table_labeled("WI"), sR)
+  second <- explain_now()(table_labeled("SSI"), sR)
+  expect_equal(notes_text(first), "Abbreviations: WI, Postoperative Wundinfektion")
+  expect_equal(notes_text(second), "Abbreviations: SSI, Postoperative Wundinfektion")
+  # Neither is explained a second time.
+  for (label in c("CVC und ZVK", "WI, SSIs"))
+    expect_equal(nrow(explain_now()(table_labeled(label), sR)$`_footnotes`), 0L,
+                 label = label)
+
+  # Both in one table.
+  install_render_setup("Partner-Report", "none")
+  both <- explain_now()(table_labeled("CVC-associated (ZVK)"), sR)
+  expect_equal(notes_text(both), paste0(
+    "Abbreviations: CVC, Zentraler Venenkatheter; ",
+    "ZVK, Zentraler Venenkatheter"))
+})
+
+test_that("a form that differs from a printed one in its letter case alone has no entry of its own", {
+  install_render_setup("Partner-Report", "none")
+  sR <- made_sR(inv = "інвазивна ШВЛ", inv_sc = "Інвазивна ШВЛ",
+                invasive_ventilation = "інвазивна вентиляція")
+  tbl <- explain_now()(table_labeled("Інвазивна ШВЛ; інвазивна ШВЛ"), sR)
+  expect_equal(notes_text(tbl), "Abbreviations: інвазивна ШВЛ, інвазивна вентиляція")
+  later <- explain_now()(table_labeled("Інвазивна ШВЛ"), sR)
+  expect_equal(nrow(later$`_footnotes`), 0L)
+})
+
+test_that("a term that the glossary writes out in place of an abbreviation explains nothing and uses nothing up", {
+  install_render_setup("Partner-Report", "none")
+  # The Ukrainian glossary has no abbreviation for BSI, and its tables print
+  # the English one beside the term.
+  sR <- made_sR(bsi = "інфекція кровотоку", bsi_sc = "Інфекція кровотоку",
+                bloodstream_infection = "bloodstream infection")
+  tbl <- explain_now()(table_labeled("Інфекція кровотоку"), sR)
+  expect_equal(nrow(tbl$`_footnotes`), 0L)
+  later <- explain_now()(table_labeled("Лабораторно підтверджена BSI (інфекція кровотоку)"), sR)
+  expect_equal(notes_text(later), "Abbreviations: BSI, bloodstream infection")
+  # A no-break space parts two words as well. A phrase that holds an abbreviation
+  # is one, and so are a single word in small letters and whatever a script
+  # without letter case writes.
+  expect_equal(get("spelled_out", envir = globalenv())(
+    c("інфекція кровотоку", "infekcja\u00a0krwi", "інвазивна ШВЛ", "BSI", "ВІТ",
+      "sepsa", "זיהום בדם")),
+    c(TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE))
+})
+
+test_that("a missing expansion stops the render", {
+  install_render_setup("Partner-Report", "none")
+  expect_error(explain_now()(table_labeled("CVC days"), made_sR(cvc = "CVC")))
 })
 
 test_that("an abbreviation carried only by a shown spanner is explained", {

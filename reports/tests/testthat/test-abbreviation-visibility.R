@@ -21,6 +21,65 @@ visible_notes <- function(report) {
   knitted_notes(list(text = paste(lines, collapse = "\n")))
 }
 
+# The parameter that shows each table, the two summaries' included.
+table_switches <- c(
+  report_tables,
+  "tbl-validation-summary" = "includeValidationSummaryTable",
+  "tbl-reconciliation-summary" = "includeValidationSummaryTable")
+
+# The calls of gt_explain_abbreviations() in the chunks of a table's file.
+# knitr leaves out the code of a chunk whose `eval` option is not true, which it
+# reads in the global environment, so every table is switched on there.
+explaining_calls <- function(report, table) {
+  before <- get0("params", envir = globalenv(), inherits = FALSE)
+  assign("params", as.list(stats::setNames(
+    rep(TRUE, length(table_switches)), table_switches)), envir = globalenv())
+  on.exit(if (is.null(before)) rm("params", envir = globalenv())
+          else assign("params", before, envir = globalenv()))
+  code <- knitr::purl(
+    report_path(report, "tables", paste0("_", table, ".qmd")), quiet = TRUE,
+    documentation = 0L, output = tempfile(fileext = ".R"))
+  on.exit(unlink(code), add = TRUE)
+  found <- list()
+  walk <- function(node) {
+    if (!is.call(node)) return(invisible())
+    if (identical(node[[1L]], quote(gt_explain_abbreviations)))
+      found[[length(found) + 1L]] <<- node
+    for (part in as.list(node)[-1L]) if (!missing(part)) walk(part)
+  }
+  for (statement in as.list(parse(code, encoding = "UTF-8", keep.source = FALSE)))
+    walk(statement)
+  found
+}
+
+test_that("each table that prints an abbreviation explains it, under the switch that shows it", {
+  # The other tables print none of the abbreviations: the resistance tables and
+  # the one of antibiotic use.
+  explaining <- c(
+    "tbl-validation-summary", "tbl-reconciliation-summary",
+    "tbl-incidence-density-rates",
+    "tbl-device-associated-incidence-density-rates",
+    "tbl-secondary-bsi-rates", "tbl-agent-per-infection-rate",
+    "tbl-infectious-agent-detection-rate", "tbl-risk-density-rates",
+    "tbl-patients-exposed", "tbl-surgical-procedure-rates",
+    "tbl-ssi-rate-per-100-procedures")
+  for (table in explaining) {
+    # The Reference Report does not run the chunk of a table that is off.
+    calls <- explaining_calls("Reference-Report", table)
+    expect_length(calls, 1L)
+    expect_null(calls[[1L]]$show, label = table)
+    # The Partner Report runs it and hides the table afterwards.
+    calls <- explaining_calls("Partner-Report", table)
+    expect_length(calls, 1L)
+    expect_identical(
+      deparse(calls[[1L]]$show),
+      sprintf("!isFALSE(params$%s)", table_switches[[table]]), label = table)
+  }
+  for (report in c("Reference-Report", "Partner-Report"))
+    for (table in setdiff(names(table_switches), explaining))
+      expect_length(explaining_calls(report, table), 0L)
+})
+
 test_that("with every table on, the first printer of each abbreviation explains it", {
   report <- knit_with_notes()
   expect_null(report$message)

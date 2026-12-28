@@ -775,10 +775,22 @@ abbreviation_expansion <- list(
   ssi = "surgical_site_infection"
 )
 
-# The abbreviations the render has explained so far. helpers.R is sourced
-# once at the start of every render, so this environment is empty when a
-# render begins and fills as the tables print.
+# The abbreviations the render has explained so far: under each key of
+# `abbreviation_expansion`, the printed forms in lower case, since a
+# translated report prints the translated abbreviation in one table and the
+# English one in another. helpers.R is sourced once at the start of every
+# render, so this environment is empty when a render begins and fills as the
+# tables print.
 abbreviations_explained <- new.env(parent = emptyenv())
+
+# Whether a catalogue writes the term itself where the abbreviation stands, as
+# the Ukrainian "інфекція кровотоку" for BSI: more than one word, in small
+# letters, without two capitals in a row. "інвазивна ШВЛ" for INV holds an
+# abbreviation. A script without letter case has no small letters, so its
+# forms count as abbreviations.
+spelled_out <- function(form)
+  grepl("[\\s\\p{Z}]", form, perl = TRUE) & grepl("\\p{Ll}", form, perl = TRUE) &
+    !grepl("\\p{Lu}{2}", form, perl = TRUE)
 
 # The spanners gt 1.4.0 renders: a spanner covering only hidden columns
 # prints neither its label nor its note in either output.
@@ -832,12 +844,15 @@ shown_footnotes <- function(tbl) {
 #' "s" glued behind is the abbreviation itself ("SSIs" explains SSI, "SSIx"
 #' is another word), in every language: no catalogue carries plural forms of
 #' the abbreviations. A translation that leaves the English abbreviation
-#' standing in its strings — a German table printing "CVC-associated" while
-#' the glossary writes ZVK — is met by searching the English form beside the
-#' translated one, and the note explains the form the table prints. An entry
-#' whose expansion repeats its abbreviation, letter case aside, is left out,
-#' though the abbreviation counts as explained. CI prints as it stands and
-#' is explained nowhere.
+#' standing in some of its strings — a German table printing "CVC-associated"
+#' while the glossary writes ZVK — is met by searching the English form beside
+#' the translated one. Each form is explained by itself, at the first table
+#' that prints it: a reader who has read what CVC stands for does not know ZVK
+#' yet. Where the glossary writes the term out as a phrase in place of an
+#' abbreviation, that form needs no entry. An entry whose expansion repeats its
+#' abbreviation, letter case aside, is left out, though the form counts as
+#' explained.
+#' CI prints as it stands and is explained nowhere.
 #' @param tbl A built gt table, drawn as it stands, or the empty result of a
 #'   withheld table, which is returned unchanged
 #' @param sR String resources
@@ -848,8 +863,8 @@ shown_footnotes <- function(tbl) {
 #'   switched-off table prints to no reader: pass its switch, and the table
 #'   explains nothing and consumes nothing. A render that does not define
 #'   the switch shows the table, as the reports never lack their params.
-#' @return tbl, with the abbreviations footnote added if it explains a new
-#'   abbreviation
+#' @return tbl, with the abbreviations footnote added if it prints a form that no
+#'   table before it has explained
 gt_explain_abbreviations <- function(tbl, sR, extra = character(0),
                                      show = TRUE) {
   # A withheld table prints nothing, its caption with it, and a switched-off
@@ -879,55 +894,41 @@ gt_explain_abbreviations <- function(tbl, sR, extra = character(0),
   as_one_word <- function(form) paste0(
     "(?<![\\p{L}\\p{N}])(", stringr::str_escape(form),
     ")(?:s)?(?![\\p{L}\\p{N}])")
-  fresh <- character(0)
-  entry_abbr <- character(0)
-  for (key in names(abbreviation_expansion)) {
-    if (isTRUE(abbreviations_explained[[key]])) next
-    translated <- unique(as.character(c(sR[[key]], sR[[paste0(key, "_sc")]])))
-    translated <- translated[nzchar(translated)]
-    # The English abbreviation stands for the key's own letters, and a
-    # translation leaves it standing in some of its strings; where it alone
-    # prints, the note explains it, the form the reader sees.
-    english <- toupper(key)
-    forms <- unique(c(translated, english))
-    hit <- vapply(forms, function(form)
-      any(grepl(as_one_word(form), printed, perl = TRUE)), logical(1))
-    if (!any(hit)) next
-    matched_translated <- translated[hit[seq_along(translated)]]
-    if (length(matched_translated)) {
-      # The entry names a form the reader saw: the catalogue's primary form
-      # where that itself printed, else the short form that did.
-      primary <- as.character(sR[[key]])
-      shown <- if (length(primary) == 1L && nzchar(primary) && isTRUE(hit[[1]]))
-        primary else matched_translated[1]
-    } else {
-      shown <- english
-    }
-    fresh <- c(fresh, key)
-    entry_abbr <- c(entry_abbr, shown)
-  }
-  if (length(fresh) == 0) return(tbl)
-  ord <- order(entry_abbr, method = "radix")
-  fresh <- fresh[ord]
-  entry_abbr <- entry_abbr[ord]
+  is_printed <- function(form)
+    any(grepl(as_one_word(form), printed, perl = TRUE))
   entries <- character(0)
-  for (i in seq_along(fresh)) {
-    term <- as.character(sR[[abbreviation_expansion[[fresh[[i]]]]]])
-    # An entry whose expansion repeats its abbreviation, letter case aside,
-    # explains nothing; the abbreviation still counts as explained.
-    if (identical(tolower(entry_abbr[[i]]), tolower(term))) next
-    entries <- c(entries, as.character(interpolate_translation(
-      sR$abbreviation_entry, abbr = entry_abbr[[i]], term = term)))
+  for (key in names(abbreviation_expansion)) {
+    # The key's own letters are the English abbreviation, which a translation
+    # leaves standing in some of its strings. chartr() reads them alike in
+    # every locale; toupper() makes a Turkish "i" another letter.
+    english <- chartr(paste(letters, collapse = ""),
+                      paste(LETTERS, collapse = ""), key)
+    forms <- unique(as.character(
+      c(sR[[key]], sR[[paste0(key, "_sc")]], english)))
+    forms <- forms[nzchar(forms) & !spelled_out(forms)]
+    forms <- forms[vapply(forms, is_printed, logical(1))]
+    forms <- forms[!duplicated(tolower(forms))]
+    forms <- forms[!tolower(forms) %in% abbreviations_explained[[key]]]
+    abbreviations_explained[[key]] <- c(
+      abbreviations_explained[[key]], tolower(forms))
+    term <- as.character(sR[[abbreviation_expansion[[key]]]])
+    for (form in forms) {
+      # An entry whose expansion repeats its abbreviation, letter case aside,
+      # explains nothing; the form still counts as explained.
+      if (identical(tolower(form), tolower(term))) next
+      entries <- c(entries, stats::setNames(as.character(
+        interpolate_translation(sR$abbreviation_entry,
+                                abbr = form, term = term)), form))
+    }
   }
-  for (key in fresh) abbreviations_explained[[key]] <- TRUE
   if (length(entries) == 0) return(tbl)
+  entries <- entries[order(names(entries), method = "radix")]
   # The note carries no location, which is what places it before the marked
   # footnotes of the table: the AMA order of a table's notes is abbreviation
   # note, footnotes, source notes. The entries join by the catalogue's
   # clause separator; a bare "; " would read as a question mark in Greek.
-  # separatorClauses stands in the shared contributors layer, every report
-  # reads through, and paste() fails the chunk without it; the read is
-  # checked against the layers by Test-StringResourceLayers.
+  # separatorClauses stands under contributors in common.yaml, which every
+  # report reads; without it, paste() stops the chunk.
   gt::tab_footnote(tbl, footnote = as.character(interpolate_translation(
     sR$abbreviation_footnote, entries = paste(
       entries, collapse = as.character(sR$contributors$separatorClauses)))))
