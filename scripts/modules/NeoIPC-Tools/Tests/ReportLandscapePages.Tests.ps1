@@ -104,8 +104,10 @@ BeforeAll {
         $pdf['include-in-header'] = @{
             text = $pdf.'include-in-header'.text + "`n" + $marks
         }
+        # The language loads babel, whose commands the preamble uses.
         $front = @{
             title = 'Landscape pages'
+            lang = 'en'
             execute = @{ enabled = $false }
             format = @{ pdf = $pdf }
         }
