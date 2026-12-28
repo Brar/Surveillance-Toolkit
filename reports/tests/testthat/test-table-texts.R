@@ -87,6 +87,22 @@ test_that("the note on the bacteria's first rows quotes the rows that the table 
   })())
 })
 
+test_that("the tables of resistances name no rows, which differ between their categories", {
+  base <- withheld_base()
+  for (report in both_reports) {
+    partner <- report == "Partner-Report"
+    for (table in c("tbl-abr-infection-rate", "tbl-organism-resistance-rate")) {
+      tbl <- render_case(
+        report, "none", if (partner) "benchmark_data" else "reference_data",
+        if (partner) base$benchmark else base$ref, table)
+      notes <- source_note_texts(tbl)
+      expect_length(grep("^The rows for the Gram reaction and the oxygen",
+                         notes), 1L)
+      expect_length(grep("divide the bacteria", notes, fixed = TRUE), 0L)
+    }
+  }
+})
+
 test_that("the table of the patients exposed explains its two counts", {
   base <- withheld_base()
   for (report in both_reports) {
