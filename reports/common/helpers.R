@@ -467,6 +467,14 @@ world_bank_class_keys <- c(
   LM = "lower_middle_income",
   L = "low_income")
 
+# Whether format_countries() names an income group for a list of countries:
+# where one of them has a class that the reports know. A list without the class
+# column, or whose classes are all missing, names none.
+names_an_income_group <- function(countries) {
+  any(gsub("\\s+", "", countries[["wb_class"]]) %in%
+        names(world_bank_class_keys))
+}
+
 get_localised_world_bank_class_names <- function(x) {
   x |>
     purrr::map_chr(
@@ -482,17 +490,15 @@ get_localised_world_bank_class_names <- function(x) {
 # so the file is checked once, the same way, wherever it is consumed. A path
 # given explicitly must exist: neoipcr refuses a missing file like any other
 # invalid list, so a mistyped path cannot silently drop every exception and
-# remove the records it was meant to keep. With no path, the conventional
-# file beside the report is read when present; otherwise the result is
+# remove the records it was meant to keep. With no path, the result is
 # `FALSE` — no list, every flagged record removed — the value
 # `dhis2_dataset_options(include_invalid_patients =)` takes without a list.
+# No file is looked for then: a list changes the figures, so only one that the
+# caller names counts.
 get_validation_exceptions <- function(x) {
   if (!is.null(x))
     return(neoipcr::read_validation_exceptions(x))
-  default_file <- "validation-exceptions_ref.csv"
-  if (file.exists(default_file))
-    return(neoipcr::read_validation_exceptions(default_file))
-  logWarn("Validation exception file not found: '{default_file}'",
+  logInfo("No list of validation exceptions was named, so nothing that the validation finds is exempted.",
           namespace = "report-common")
   FALSE
 }
@@ -1058,7 +1064,7 @@ mailto_encode <- function(x)
 #' The Validation Report's hint on requesting a validation exception
 #'
 #' The sentence, with its link to the NeoIPC support team, which opens an
-#' e-mail asking for what the team needs to assess the request and to write
+#' email asking for what the team needs to assess the request and to write
 #' the exception record: the department, the patient, the enrolment, the
 #' form, and the rule.
 #' @param sR String resources
@@ -1154,10 +1160,10 @@ get_dataset_options <- function(
     include_world_bank_class = "full",
     include_country = "full",
     include_department = "pseudo",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = if (!is.null(reportingCountries))
@@ -1168,6 +1174,41 @@ get_dataset_options <- function(
     include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
     include_invalid_patients = get_validation_exceptions(
       validationExceptionFile))
+}
+
+#' Import records at neoipcr's pseudonymized tier
+#'
+#' The import of the reports that print figures and name no record. A neoipcr
+#' before 0.0.0.9009 refuses it before its first request, and advises the full
+#' tier, which these reports never ask for; the refusal given here names the
+#' version instead. Every other error passes as it is, one of the same class
+#' included, which neoipcr also raises for data that a rule cannot judge.
+#' @param connection_options,dataset_options As `neoipcr::import_dhis2()` takes
+#'   them
+#' @return The imported dataset
+import_pseudonymized <- function(connection_options, dataset_options) {
+  withCallingHandlers(
+    neoipcr::import_dhis2(connection_options = connection_options,
+                          dataset_options = dataset_options),
+    neoipcr_validation_needs_facts = function(e) {
+      if (!neoipcr_takes_pseudonymized()) {
+        rlang::abort(c(
+          paste0("This report imports no identifier of a patient, which needs ",
+                 "neoipcr 0.0.0.9009 or later."),
+          x = paste0("The neoipcr loaded, ", utils::packageVersion("neoipcr"),
+                     ", refuses such an import."),
+          i = "Install release 0.0.0.9009 of neoipcr or a later one."),
+          call = NULL)
+      }
+    })
+}
+
+#' Whether the neoipcr loaded validates a pseudonymized import
+#'
+#' Told by a function that neoipcr exports from the same release on, since its
+#' version number does not tell: between two releases it stays the earlier one.
+neoipcr_takes_pseudonymized <- function() {
+  "filter_for_calculation" %in% getNamespaceExports("neoipcr")
 }
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.

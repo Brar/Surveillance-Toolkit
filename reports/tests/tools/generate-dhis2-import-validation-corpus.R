@@ -31,8 +31,10 @@
 #      The cohort holds four healthy stays over the first three departments,
 #      as that generator's cohort does, plus one stay per rule of the rule
 #      test over `DEPT_04`, each rule's other record clean so the finding
-#      names its one rule. Every patient is 1200 g at 30+0 (210 days) to pass
-#      the eligibility filter without bypassing it, the one exception being
+#      names its one rule; the one cohort entry holding two stays is rule
+#      47's patient, whose second stay's admission form is the record. Every
+#      patient is 1200 g at 30+0 (210 days) to pass the eligibility filter
+#      without bypassing it, the one exception being
 #      rule 73's patient, which carries no birth weight because the rule reads
 #      exactly that absence. The helper's header documents the wire properties
 #      these bodies hold.
@@ -173,6 +175,11 @@ complete_stage <- function(stage) {
                  class = "reports_corpus_metadata")
   }
   stage_code <- names(sort(table(stages_of_own), decreasing = TRUE)[1])
+  # A copy that carries no code of its own takes its production stage's, so
+  # that the served metadata addresses every stage by code and the import
+  # reads the code the way it reads the reconciliation part's two coded
+  # stages, instead of falling back to the English name.
+  if (is.null(stage$code)) stage$code <- stage_code
   want <- de_row_by_code[!is.na(de_row_by_code$code) &
                            de_stage_by_code[de_row_by_code$code] == stage_code &
                            !(de_row_by_code$code %in% codes), ]
@@ -258,9 +265,21 @@ stage_id_by_code <- function(code) {
                class = "reports_corpus_metadata")
 }
 de_codes <- c("NEOIPC_ADMISSION_DOL", "NEOIPC_ADMISSION_TYPE",
-              "NEOIPC_BSI_DOL", "NEOIPC_BSI_PATHOGEN_1",
-              "NEOIPC_BSI_PATHOGEN_1_NAME", "NEOIPC_BSI_DEV_ASS",
-              "NEOIPC_SURGERY_MAIN_PROCEDURE_CODE",
+               "NEOIPC_BSI_DOL", "NEOIPC_BSI_LOS",
+               "NEOIPC_BSI_PATHOGEN_1",
+               "NEOIPC_BSI_PATHOGEN_1_NAME", "NEOIPC_BSI_DEV_ASS",
+               "NEOIPC_BSI_NO_POS_CULTURE", "NEOIPC_BSI_AB_TREATMENT",
+               "NEOIPC_BSI_TEMPERATURE",
+               "NEOIPC_NEC_DOL", "NEOIPC_NEC_LOS",
+               "NEOIPC_NEC_SECONDARY_BSI",
+               "NEOIPC_NEC_ABDOMINAL_DISTENSION",
+               "NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG",
+               "NEOIPC_NEC_SEC_BSI_PATHOGEN_1",
+               "NEOIPC_HAP_DOL", "NEOIPC_HAP_LOS",
+               "NEOIPC_HAP_DEVICE_ASSOCIATION",
+               "NEOIPC_HAP_SECONDARY_BSI",
+               "NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT",
+               "NEOIPC_SURGERY_MAIN_PROCEDURE_CODE",
               "NEOIPC_SURGERY_PROCEDURE_DESCRIPTION",
               "NEOIPC_SURGERY_ASA_SCORE", "NEOIPC_SURGERY_WOUND_CLASS",
               "NEOIPC_SURGERY_DURATION",
@@ -276,6 +295,8 @@ de_codes <- c("NEOIPC_ADMISSION_DOL", "NEOIPC_ADMISSION_TYPE",
               "NEOIPC_SURVEILLANCE_END_AB_DAYS",
               "NEOIPC_SURVEILLANCE_END_AB_SUBST_01",
               "NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS",
+              "NEOIPC_SURVEILLANCE_END_AB_SUBST_02",
+              "NEOIPC_SURVEILLANCE_END_AB_SUBST_02_DAYS",
               "NEOIPC_SURVEILLANCE_END_HUMAN_MILK_DAYS",
               "NEOIPC_SURVEILLANCE_END_KANGAROO_CARE_DAYS",
               "NEOIPC_SURVEILLANCE_END_PROBIOTIC_DAYS")
@@ -397,13 +418,21 @@ add_event <- function(enr, te, stage, dept, at, values,
 # [[dd-patient-days]].
 add_stay <- function(dept, adm_date, stay_days, cvc = 0L, hm = 0L, kc = 0L,
                      enr_status = "COMPLETED", bw = "1200", ga = "30+0",
-                     end_extra = character(0)) {
-  te <- add_patient(dept, bw = bw, ga = ga)
+                     end_extra = character(0), te = NULL,
+                     adm_type = "1", adm_dol = "1",
+                     end_without = character(0)) {
+  # A caller building a second stay of one patient passes its tracked entity;
+  # the birth weight and gestational age then stand on the patient already.
+  if (is.null(te)) te <- add_patient(dept, bw = bw, ga = ga)
   enr <- add_enrollment(te, dept, adm_date, status = enr_status)
   add_event(enr, te, STG_ADM, dept, adm_date, vals(c(
-    NEOIPC_ADMISSION_DOL = "1",
-    NEOIPC_ADMISSION_TYPE = "1")))
-  add_event(enr, te, STG_END, dept, adm_date + (stay_days - 1L), vals(c(
+    NEOIPC_ADMISSION_DOL = adm_dol,
+    NEOIPC_ADMISSION_TYPE = adm_type)))
+  # A code in end_without drops that element from the form entirely. The
+  # engine's pivot reads a form that omits an element the other
+  # surveillance-end forms carry as a missing value, which is the blank on a
+  # completed form that rule 74 reads.
+  end_values <- c(
     NEOIPC_SURVEILLANCE_END_REASON = "1",
     NEOIPC_SURVEILLANCE_END_PATIENT_DAYS = as.character(stay_days),
     NEOIPC_SURVEILLANCE_END_CVC_DAYS = as.character(cvc),
@@ -414,7 +443,10 @@ add_stay <- function(dept, adm_date, stay_days, cvc = 0L, hm = 0L, kc = 0L,
     NEOIPC_SURVEILLANCE_END_HUMAN_MILK_DAYS = as.character(hm),
     NEOIPC_SURVEILLANCE_END_KANGAROO_CARE_DAYS = as.character(kc),
     NEOIPC_SURVEILLANCE_END_PROBIOTIC_DAYS = "0",
-    end_extra)))
+    end_extra)
+  end_values <- end_values[!names(end_values) %in% end_without]
+  add_event(enr, te, STG_END, dept, adm_date + (stay_days - 1L),
+            vals(end_values))
   list(te = te, enr = enr, dept = dept, adm_date = adm_date,
        stay_days = stay_days)
 }
@@ -561,6 +593,90 @@ add_event(enr64, te64, STG_END, DEPT[5], as.Date("2024-04-09"), vals(c(
 te73 <- add_patient(DEPT[5], bw = NULL)
 invisible(add_enrollment(te73, DEPT[5], as.Date("2024-04-01")))
 
+# Rule 45 reads the admission form's day of life against the eligibility
+# window: a transfer or readmission the day after birth or later (type 3)
+# admitted on day of life 150, past the 120 the surveillance ends at. The
+# stay is ineligible on this form alone, and the report's own setup imports
+# with include_ineligible_patients, which is what lets the rule be reached.
+invisible(add_stay(DEPT[5], as.Date("2024-05-06"), 8L,
+                   adm_type = "3", adm_dol = "150"))
+
+# Rule 46 reads that same type against its own day of life: an infant
+# transferred the day after birth or later cannot be on day 1, which the
+# client assigns to the other two types alone. The stay is eligible, so the
+# finding stands alone.
+invisible(add_stay(DEPT[5], as.Date("2024-05-14"), 8L,
+                   adm_type = "3", adm_dol = "1"))
+
+# Rule 47 compares the admission type with the patient's other stays: a
+# second stay booked as a day-of-birth admission cannot be one. The first
+# stay is complete and clean; the second is dated a month after the first
+# one ends, so the two stays share no days and no overlapping stays of one
+# patient, and no rule comparing two stays can fire beside rule 47. Its own
+# day of life 1 suits type 2, so rule 46 keeps clear of it.
+te47 <- add_patient(DEPT[5])
+invisible(add_stay(DEPT[5], as.Date("2024-05-02"), 8L, te = te47))
+invisible(add_stay(DEPT[5], as.Date("2024-06-03"), 7L, te = te47,
+                   adm_type = "2"))
+
+# Rule 51 reads every cumulative count against the patient days: a form of
+# eight patient days counting twelve CVC days. All eight counts are stated,
+# the other seven at zero, so the form's only defect is the CVC count.
+invisible(add_stay(DEPT[5], as.Date("2024-05-08"), 8L, cvc = 12L))
+
+# Rule 53 reads one substance entry's days against the form's own bounds:
+# eight days of Amoxicillin over five antibiotic days and ten patient days.
+# The entry's days stand above the total too, so rule 21's sum comparison
+# stays off, and one entry alone cannot raise rules 54, 62 or 63.
+invisible(add_stay(DEPT[5], as.Date("2024-05-16"), 10L, end_extra = c(
+  NEOIPC_SURVEILLANCE_END_AB_DAYS = "5",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01 = "J01CA04",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS = "8")))
+
+# Rule 54 finds one substance in two entries whose days the analyses can
+# still add up: Amoxicillin in entries 1 and 2 with 3 and 4 days, on a form
+# of 7 antibiotic and 9 patient days. The sum reaches neither bound, so the
+# pair is this rule's and not rule 62's or 63's, and it reaches the
+# antibiotic days exactly, so rule 21 stays off.
+invisible(add_stay(DEPT[5], as.Date("2024-05-20"), 9L, end_extra = c(
+  NEOIPC_SURVEILLANCE_END_AB_DAYS = "7",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01 = "J01CA04",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS = "3",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02 = "J01CA04",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02_DAYS = "4")))
+
+# Rule 62 owns the pair whose entries exceed the antibiotic days:
+# Talampicillin in entries 1 and 2 with 3 and 4 days over five antibiotic
+# days, on twelve patient days that keep rule 63 off. Each entry alone stays
+# within both bounds, so rule 53 keeps clear.
+invisible(add_stay(DEPT[5], as.Date("2024-05-24"), 12L, end_extra = c(
+  NEOIPC_SURVEILLANCE_END_AB_DAYS = "5",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01 = "J01CA15",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS = "3",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02 = "J01CA15",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02_DAYS = "4")))
+
+# Rule 63 reads a pair's sum against the patient days: Amoxicillin in
+# entries 1 and 2 with 3 and 5 days, eight days on a stay of six, within the
+# eight antibiotic days that keep rule 62 off. Those antibiotic days then
+# exceed the patient days themselves, and rule 51 reports that on the same
+# form: the antibiotic days cannot stay within the patient days and still
+# hold the sum above them, and a blank antibiotic-days count on a completed
+# form would be a rule 74 finding of its own.
+invisible(add_stay(DEPT[5], as.Date("2024-05-28"), 6L, end_extra = c(
+  NEOIPC_SURVEILLANCE_END_AB_DAYS = "8",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01 = "J01CA04",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_01_DAYS = "3",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02 = "J01CA04",
+  NEOIPC_SURVEILLANCE_END_AB_SUBST_02_DAYS = "5")))
+
+# Rule 74 reads the completed form's blanks: a stay whose end form carries
+# no probiotic-days value at all, as a form completed before it asked for
+# that count left it. The other seven counts stand at zero, which is a
+# stated count.
+invisible(add_stay(DEPT[5], as.Date("2024-06-02"), 9L,
+                   end_without = "NEOIPC_SURVEILLANCE_END_PROBIOTIC_DAYS"))
+
 # Rule 75 reads the compulsory answers of the completed forms: a BSI form that
 # holds everything the other forms of the cohort do but its device association.
 # Without that answer the form also gives rule 50 nothing to compare.
@@ -569,6 +685,210 @@ add_event(s75$enr, s75$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
           as.Date("2024-04-14"), vals(c(
             NEOIPC_BSI_DOL = "5",
             NEOIPC_BSI_PATHOGEN_1 = "1")))
+
+# Rules 7 to 9 read the three infection forms' completion: one form per rule
+# left open on a completed record. Each open event carries no value and is
+# dated inside its stay, which holds the rules judging form values clear of
+# it, while rule 12 to 14 judge only events dated outside the stay. The
+# surveillance end form closes each record, which is what makes the open form
+# a finding while the enrolment itself may stand completed.
+s7 <- add_stay(DEPT[5], as.Date("2024-07-01"), 9L)
+add_event(s7$enr, s7$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-05"), vals(character(0)), status = "ACTIVE")
+s8 <- add_stay(DEPT[5], as.Date("2024-07-02"), 9L)
+add_event(s8$enr, s8$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-06"), vals(character(0)), status = "ACTIVE")
+s9 <- add_stay(DEPT[5], as.Date("2024-07-03"), 9L)
+add_event(s9$enr, s9$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-07"), vals(character(0)), status = "ACTIVE")
+
+# Rules 12 to 14 read the event date against the stay's window: one completed
+# form per rule dated a few days before its admission. The device associations
+# stay not associated, the secondary-BSI items say No, and the pneumonia
+# microbiological test says No, so the rules reading those answers keep clear
+# of the date finding.
+s12 <- add_stay(DEPT[5], as.Date("2024-07-01"), 9L)
+add_event(s12$enr, s12$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-06-28"), vals(c(
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+s13 <- add_stay(DEPT[5], as.Date("2024-07-02"), 9L)
+add_event(s13$enr, s13$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-06-29"), vals(c(
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true")))
+s14 <- add_stay(DEPT[5], as.Date("2024-07-03"), 9L)
+add_event(s14$enr, s14$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-06-30"), vals(c(
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "0",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+
+# Rules 27 to 38 compare each infection form's stored days with the days the
+# dates give, and rules 29, 30, 33, 34, 37, and 38 read the days the dates
+# give instead of the stored ones; the records here stand in the registry's
+# order. The comparison rules come in pairs per form, 27 with 28, 31 with 32,
+# and 35 with 36: the wrong day is four days off, five for rule 36, and the
+# form's other stored day is what the dates give, so the pair's other rule
+# stays off; the day of life the dates give then reads 7 or 8, past every
+# early-onset bound. The early-onset records carry the two derived
+# days, so the comparison family stands off, and an open event whose stored
+# day is right gives the completeness rules nothing. Rules 29, 33, and 37 take
+# a delivery-room admission whose infection falls on day of life 3, the
+# infection of the first three days these rules attribute to the beginning of
+# life rather than to the hospital; rules 30, 34, and 38 take a stay whose
+# admission is a transfer on day of life 10, so the infection on the stay's
+# second day is one of the first days of this stay while the infant's own day
+# of life is 11, above rules 29, 33, and 37's bound.
+s27 <- add_stay(DEPT[5], as.Date("2024-07-05"), 9L)
+add_event(s27$enr, s27$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_BSI_DOL = "3",
+            NEOIPC_BSI_LOS = "6",
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+s28 <- add_stay(DEPT[5], as.Date("2024-07-10"), 9L)
+add_event(s28$enr, s28$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-16"), vals(c(
+            NEOIPC_BSI_DOL = "7",
+            NEOIPC_BSI_LOS = "2",
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+s29 <- add_stay(DEPT[5], as.Date("2024-07-09"), 9L)
+add_event(s29$enr, s29$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_BSI_DOL = "3",
+            NEOIPC_BSI_LOS = "2",
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+s30 <- add_stay(DEPT[5], as.Date("2024-07-12"), 9L,
+                adm_type = "3", adm_dol = "10")
+add_event(s30$enr, s30$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-13"), vals(c(
+            NEOIPC_BSI_DOL = "11",
+            NEOIPC_BSI_LOS = "1",
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_PATHOGEN_1 = "1")))
+s31 <- add_stay(DEPT[5], as.Date("2024-07-05"), 9L)
+add_event(s31$enr, s31$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_HAP_DOL = "3",
+            NEOIPC_HAP_LOS = "6",
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "0",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+s32 <- add_stay(DEPT[5], as.Date("2024-07-11"), 9L)
+add_event(s32$enr, s32$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-17"), vals(c(
+            NEOIPC_HAP_DOL = "7",
+            NEOIPC_HAP_LOS = "2",
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "0",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+s33 <- add_stay(DEPT[5], as.Date("2024-07-09"), 9L)
+add_event(s33$enr, s33$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_HAP_DOL = "3",
+            NEOIPC_HAP_LOS = "2",
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "0",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+s34 <- add_stay(DEPT[5], as.Date("2024-07-12"), 9L,
+                adm_type = "3", adm_dol = "10")
+add_event(s34$enr, s34$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-13"), vals(c(
+            NEOIPC_HAP_DOL = "11",
+            NEOIPC_HAP_LOS = "1",
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "0",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+s35 <- add_stay(DEPT[5], as.Date("2024-07-05"), 9L)
+add_event(s35$enr, s35$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_NEC_DOL = "3",
+            NEOIPC_NEC_LOS = "6",
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true")))
+s36 <- add_stay(DEPT[5], as.Date("2024-07-06"), 9L)
+add_event(s36$enr, s36$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-13"), vals(c(
+            NEOIPC_NEC_DOL = "8",
+            NEOIPC_NEC_LOS = "2",
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true")))
+s37 <- add_stay(DEPT[5], as.Date("2024-07-09"), 9L)
+add_event(s37$enr, s37$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-11"), vals(c(
+            NEOIPC_NEC_DOL = "3",
+            NEOIPC_NEC_LOS = "2",
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true")))
+s38 <- add_stay(DEPT[5], as.Date("2024-07-12"), 9L,
+                adm_type = "3", adm_dol = "10")
+add_event(s38$enr, s38$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-13"), vals(c(
+            NEOIPC_NEC_DOL = "11",
+            NEOIPC_NEC_LOS = "1",
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true")))
+
+# Rule 60 holds the completed NEC form to its definitions: no radiological
+# sign, no clinical sign, no surgical finding, which meets neither the
+# symptom-based definition nor the surgical one. The other completed NEC
+# forms of this cohort carry their findings, which gives the rule's reading
+# the finding columns of the NEC form.
+s60 <- add_stay(DEPT[5], as.Date("2024-07-06"), 9L)
+add_event(s60$enr, s60$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-10"), vals(c(
+            NEOIPC_NEC_DOL = "5",
+            NEOIPC_NEC_LOS = "4",
+            NEOIPC_NEC_SECONDARY_BSI = "0")))
+
+# Rule 55 reads the secondary-BSI item against the infectious agents recorded
+# under it: a NEC form that says No and still carries a secondary bloodstream
+# infection agent, and a pneumonia form that says Yes and carries none. The
+# item's options are 1 Yes, 0 No, and minus 1 no follow-up; an agent stored
+# under the No is what a completed form shows the team, since the client
+# clears such a field only once the form is reopened for editing.
+s55 <- add_stay(DEPT[5], as.Date("2024-07-13"), 9L)
+add_event(s55$enr, s55$te, stage_id_by_code("NEOIPC_STG_NEC"), DEPT[5],
+          as.Date("2024-07-19"), vals(c(
+            NEOIPC_NEC_DOL = "7",
+            NEOIPC_NEC_LOS = "6",
+            NEOIPC_NEC_SECONDARY_BSI = "0",
+            NEOIPC_NEC_ABDOMINAL_DISTENSION = "true",
+            NEOIPC_NEC_PNEUMATOSIS_INTESTINALIS_IMG = "true",
+            NEOIPC_NEC_SEC_BSI_PATHOGEN_1 = "1")))
+s55b <- add_stay(DEPT[5], as.Date("2024-07-13"), 9L)
+add_event(s55b$enr, s55b$te, stage_id_by_code("NEOIPC_STG_HAP"), DEPT[5],
+          as.Date("2024-07-20"), vals(c(
+            NEOIPC_HAP_DOL = "8",
+            NEOIPC_HAP_LOS = "7",
+            NEOIPC_HAP_DEVICE_ASSOCIATION = "0",
+            NEOIPC_HAP_SECONDARY_BSI = "1",
+            NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT = "0")))
+
+# Rule 59 holds the completed sepsis form without an infectious agent to the
+# clinical-sepsis definition: the culture recorded negative and the antibiotic
+# therapy recorded initiated, but one generalized-infection feature instead
+# of the two the definition needs. The import leaves the stage COMPLETED
+# although the client's completion check would refuse a culture-negative
+# form whose findings miss the definition; the stored days match the dates,
+# so the timing rules keep clear.
+s59 <- add_stay(DEPT[5], as.Date("2024-07-09"), 9L)
+add_event(s59$enr, s59$te, stage_id_by_code("NEOIPC_STG_BSI"), DEPT[5],
+          as.Date("2024-07-13"), vals(c(
+            NEOIPC_BSI_DOL = "5",
+            NEOIPC_BSI_LOS = "4",
+            NEOIPC_BSI_DEV_ASS = "0",
+            NEOIPC_BSI_NO_POS_CULTURE = "true",
+            NEOIPC_BSI_AB_TREATMENT = "true",
+            NEOIPC_BSI_TEMPERATURE = "true")))
 
 write_lf_json <- function(body, name) {
   write_text_lf(as.character(

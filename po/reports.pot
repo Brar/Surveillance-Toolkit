@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 11:26+0100\n"
+"POT-Creation-Date: 2026-12-27 20:56+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -191,6 +191,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "3^rd^ gen. cephalosporin resistance (3GCR)"
+msgstr ""
+
+#. type: Hash Value: abbreviation_entry
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{abbr}, {term}"
+msgstr ""
+
+#. type: Hash Value: abbreviation_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abbreviations: {entries}."
 msgstr ""
 
 #. type: Hash Value: agent-type-clauses bsi
@@ -805,6 +817,12 @@ msgstr ""
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
 msgstr ""
 
+#. type: Hash Value: fig-alt data about_grams
+#: reports/common.yaml:1
+#, no-wrap
+msgid "about {grams} grams"
+msgstr ""
+
 #. type: Hash Value: fig-alt data count-reference
 #: reports/common.yaml:1
 #, no-wrap
@@ -898,7 +916,7 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-bw reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw reference-no-curve
@@ -952,13 +970,31 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-ga reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga reference-no-curve
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims both
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest and the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims highest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims lowest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest values, whose patients count in the box plot."
 msgstr ""
 
 #. type: Hash Value: fig-cap fig-bw
@@ -1030,7 +1066,13 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the lowest and the highest values, whose patients count in the boxplot and in N."
+msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels reference-hatched
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Hatched in A: not shown; the patients there count in the boxplot and in N."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve
@@ -1849,6 +1891,12 @@ msgstr ""
 msgid "The classifications, names, and figures this report presents draw on the sources named below. The report reproduces each source's material under the terms that source sets; those terms stay the source's own."
 msgstr ""
 
+#. type: Hash Value: sourcesAttributions otherClassificationSources
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sources of Other Classifications"
+msgstr ""
+
 #. type: Hash Value: sourcesAttributions translationCatalogue
 #: reports/common.yaml:1
 #, no-wrap
@@ -2633,12 +2681,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "infections with an infectious agent to which this category applies"
-msgstr ""
-
-#. type: Hash Value: tbl-patients-exposed abbreviations_footnote
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
 msgstr ""
 
 #. type: Hash Value: tbl-patients-exposed mean
@@ -5541,18 +5583,6 @@ msgstr ""
 msgid "Berlin,"
 msgstr ""
 
-#. type: Hash Value: department_participated
-#: reports/Partner-Certificate/content/_sR.yaml:1
-#, no-wrap
-msgid "The neonatal department at {hospital} participated in the NeoIPC Surveillance network."
-msgstr ""
-
-#. type: Hash Value: period_unavailable_note
-#: reports/Partner-Certificate/content/_sR.yaml:1
-#, no-wrap
-msgid "The certified period cannot be shown, because computing it needs version 0.0.0.9009 or later of the NeoIPC R package, neoipcr."
-msgstr ""
-
 #. type: Hash Value: signature_alt
 #: reports/Partner-Certificate/content/_sR.yaml:1
 #, no-wrap
@@ -5605,6 +5635,12 @@ msgstr ""
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
 msgid "The effective analysis period is the time span between the surveillance end date of the earliest included patient and the surveillance end date of the latest included patient in the dataset."
+msgstr ""
+
+#. type: Hash Value: headerList grantDisclaimer
+#: reports/Reference-Report/content/_sR.yaml:1
+#, no-wrap
+msgid "This report reflects only the author’s view; the Commission is not responsible for any use that may be made of the information it contains."
 msgstr ""
 
 #. type: Hash Value: headerList mixedWbClassAddendum
@@ -6851,19 +6887,19 @@ msgstr ""
 #. type: Hash Value: problems 55 description
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item is '{sec_bsi_label}', but the number of secondary bloodstream infection organisms recorded is {organisms}."
+msgid "The secondary bloodstream infection item is '{sec_bsi_label}', but the number of infectious agents recorded for the secondary bloodstream infection is {organisms}."
 msgstr ""
 
 #. type: Hash Value: problems 55 description_unanswered
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item has not been answered, but the number of secondary bloodstream infection organisms recorded is {organisms}."
+msgid "The secondary bloodstream infection item has not been answered, but the number of infectious agents recorded for the secondary bloodstream infection is {organisms}."
 msgstr ""
 
 #. type: Hash Value: problems 55 summary
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "The secondary bloodstream infection item disagrees with the secondary bloodstream infection organisms recorded."
+msgid "The secondary bloodstream infection item disagrees with the infectious agents recorded for the secondary bloodstream infection."
 msgstr ""
 
 #. type: Hash Value: problems 56 description
@@ -7223,7 +7259,7 @@ msgstr ""
 #. type: Hash Value: support_email_address_link_text
 #: reports/Validation-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "support e-mail address"
+msgid "support email address"
 msgstr ""
 
 #. type: Hash Value: sur_problem_header_prefix
@@ -7807,29 +7843,29 @@ msgstr ""
 #. type: Title ###
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:1
 #, markdown-text, no-wrap
-msgid "The Manually Entered Pathogen Cannot Be Assigned {#sec-problem-details-12}"
+msgid "The Manually Entered Infectious Agent Cannot Be Assigned {#sec-problem-details-12}"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:5
 #, markdown-text, no-wrap
 msgid ""
-"Since the pathogen list of the NeoIPC Surveillance Platform cannot contain all potential infectious agents occurring worldwide, we have created the option of adding pathogens that are not in the database as free text.\n"
-"When this happens, we try to find out which pathogen it is, add it to the database and then assign the pathogen entered as free text to this new pathogen so that it can be grouped and analysed in the future.\n"
+"Since the NeoIPC Surveillance Platform's list of infectious agents cannot contain all those occurring worldwide, we have created the option of adding infectious agents that are not in the database as free text.\n"
+"When this happens, we try to find out which infectious agent it is, add it to the database, and then assign the entered text to this new entry so that it can be grouped and analysed in the future.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:8
 #, markdown-text, no-wrap
 msgid ""
-"If this message appears in the validation report, we were unable to find out which pathogen (species, genus, family) is involved for the free text entered and were therefore unable to make a meaningful assignment.\n"
-"As a result, the pathogen entered cannot appear in analyses or the reference data report.\n"
+"If this message appears in the validation report, we were unable to find out which infectious agent (species, genus, family) is involved for the free text entered and were therefore unable to make a meaningful assignment.\n"
+"As a result, the infectious agent entered cannot appear in analyses or the reference data report.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0012.Rmd:9
 #, markdown-text, no-wrap
-msgid "If in doubt, please consult your microbiological laboratory or try to find the correct pathogen using taxonomic databases such as [LPSN](https://www.bacterio.net/), [MycoBank](https://www.mycobank.org/) or [ICTV](https://ictv.global/taxonomy) and inform us so that we can include it in the database.\n"
+msgid "If in doubt, please consult your microbiological laboratory or try to find the correct infectious agent using taxonomic databases such as [LPSN](https://www.bacterio.net/), [MycoBank](https://www.mycobank.org/), or [ICTV](https://ictv.global/taxonomy) and inform us so that we can include it in the database.\n"
 msgstr ""
 
 #. type: Title ###
@@ -7905,7 +7941,7 @@ msgstr ""
 #: reports/Validation-Report/en/_problem_detail_0015.Rmd:5
 #, markdown-text, no-wrap
 msgid ""
-"The Surveillance End form is a mandatory form that must always be present before you complete the enrollment so that the data can be analysed afterwards.\n"
+"The Surveillance End form is a mandatory form that must always be present before you complete the enrolment so that the data can be analysed afterwards.\n"
 "This error message will appear in the validation report if the patient record contains a completed enrolment without a Surveillance End Form.\n"
 msgstr ""
 
@@ -8406,30 +8442,30 @@ msgstr ""
 #. type: Title ###
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:1
 #, markdown-text, no-wrap
-msgid "The Secondary Bloodstream Infection Item Disagrees With the Organisms Recorded {#sec-problem-details-31}"
+msgid "The Secondary Bloodstream Infection Item Disagrees With the Infectious Agents Recorded {#sec-problem-details-31}"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:6
 #, markdown-text, no-wrap
 msgid ""
-"On the pneumonia, necrotizing enterocolitis and surgical site infection forms, the secondary bloodstream infection item says whether the patient developed a bloodstream infection secondary to that infection: 'Yes', 'No', or 'No follow-up' when the department does not follow its patients for secondary bloodstream infections.\n"
-"When the item is 'Yes', at least one organism isolated from the blood is recorded in the secondary bloodstream infection organism fields; under any other answer no such organism is recorded.\n"
-"This message appears in the validation report when the item is 'Yes' and no organism is recorded, or when the item is 'No', 'No follow-up' or unanswered and organisms are recorded anyway on a pneumonia or necrotizing enterocolitis form.\n"
+"On the pneumonia, necrotizing enterocolitis, and surgical site infection forms, the secondary bloodstream infection item says whether the patient developed a bloodstream infection secondary to that infection: 'Yes', 'No', or 'No follow-up' when the department does not follow its patients for secondary bloodstream infections.\n"
+"When the item is 'Yes', at least one infectious agent isolated from the blood is recorded in the fields 'Organism 1' to 'Organism 3' of the form's section 'Secondary bloodstream infection (BSI)'; under any other answer none is recorded there.\n"
+"This message appears in the validation report when the item is 'Yes' and no infectious agent is recorded, or when the item is 'No', 'No follow-up', or unanswered and infectious agents are recorded anyway on a pneumonia or necrotizing enterocolitis form.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:8
 #, markdown-text, no-wrap
-msgid "The second case arises on a record written by a tool or an older client that did not apply today's checks: the form clears the organisms as soon as the item changes, but on a completed form they stay visible until it is reopened for editing.\n"
+msgid "The second case arises on a record written by a tool or an older client that did not apply today's checks: as soon as the item is no longer 'Yes', the form clears the infectious agents of the secondary bloodstream infection, but on a completed form they stay visible until it is reopened for editing.\n"
 msgstr ""
 
 #. type: Plain text
 #: reports/Validation-Report/en/_problem_detail_0031.Rmd:10
 #, markdown-text, no-wrap
 msgid ""
-"Please open the form (see @sec-solution-15) and note the organisms that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.\n"
-"Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the organisms, or to the correct answer, and clear the organism fields.\n"
+"Please open the form (see @sec-solution-15) and note the infectious agents that it shows, with their names and resistances, since the platform can delete them once the form is open for editing.\n"
+"Then reopen the form if it is completed (see @sec-solution-9), and set the item before you change anything else, leave the form, or reload the page: either to 'Yes', and record the infectious agents of the secondary bloodstream infection, or to the correct answer. With any answer but 'Yes', the form hides and clears the fields for those infectious agents by itself.\n"
 msgstr ""
 
 #. type: Title ###
@@ -8788,6 +8824,75 @@ msgid "The finding is a warning: the patient and the other counts stay in the an
 msgstr ""
 
 #. type: Title ###
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:1
+#, markdown-text, no-wrap
+msgid "A Compulsory Answer Is Missing From a Completed Form {#sec-problem-details-43}"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:5
+#, markdown-text, no-wrap
+msgid ""
+"The forms ask for certain answers before they can be completed, so such an answer can be missing only from a form that another tool wrote or that was completed before the form asked for it.\n"
+"This message appears in the validation report when a completed form leaves blank a compulsory answer that the analyses use; there is one message per answer.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:10
+#, markdown-text, no-wrap
+msgid ""
+"A blank does not mean \"No\": it does not say what the answer would have been.\n"
+"Depending on the field, the analyses leave the infection or the surgical procedure out of some of the figures, or count it as if the answer were \"No\".\n"
+"Without the admission type, they take the stay to begin on the day of birth, so that a hospital-acquired infection can be left out as an early one.\n"
+"Without the reason for the end of surveillance, a death remains unknown, and a surgical procedure on the day of death stays in the surgical site infection rate.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:14
+#, markdown-text, no-wrap
+msgid ""
+"Please open the form (see @sec-solution-15) and look for every compulsory answer that it leaves blank, since a reopened form can only be completed with all of them.\n"
+"Look the answers up, for instance in the medical record or the operation note.\n"
+"If one of them can no longer be established, leave the form as it is: a form that remains open after the end of surveillance takes the patient out of the analyses.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:18
+#, markdown-text, no-wrap
+msgid ""
+"If the missing answer is 'Secondary bloodstream infection', 'Culture/non-culture based microbiologic testing' of a pneumonia, or 'Infection involves...' of a surgical site infection, have the infectious agents with their resistances and sources at hand before you reopen the form.\n"
+"The platform can delete the recorded ones while the answer is blank, and the form does not always show them beforehand.\n"
+"The answer can also ask for more: 'Yes' requires at least one infectious agent, and the type of a surgical site infection requires findings that meet its definition.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:20
+#, markdown-text, no-wrap
+msgid "If the admission type is missing, note the day of life that the admission form shows before you reopen it, since the platform sets it to 1 for as long as the type is blank.\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:28
+#, markdown-text, no-wrap
+msgid ""
+"Then reopen the form for editing (see @sec-solution-9) and enter the missing answers first.\n"
+"When you enter the admission type of an infant transferred or readmitted the day after birth or later, enter the day of life at admission as well.\n"
+"On the form of a surgical site infection, start with 'Infection involves...' if it is missing, and give the answer to 'Organism(s) identified from...' again if the platform has deleted it, since the form offers the infectious agents of the infection only with this answer.\n"
+"Where infectious agents were recorded, check them and enter again what is missing.\n"
+"Complete the form again (see @sec-solution-8).\n"
+"If you entered an admission type, check whether the day of life values on the enrolment's other forms need to be updated (see @sec-solution-11).\n"
+"Finally, complete the enrolment as well if you had to reopen it (see @sec-solution-4).\n"
+msgstr ""
+
+#. type: Plain text
+#: reports/Validation-Report/en/_problem_detail_0043.Rmd:30
+#, markdown-text, no-wrap
+msgid ""
+"The finding is a warning: it does not take the patient out of the analyses.\n"
+"There is one exception: if the admission form states neither the admission type nor the day of life, the analyses leave out the whole stay, with its infections and patient days, until the form is complete.\n"
+msgstr ""
+
+#. type: Title ###
 #: reports/Validation-Report/en/_solution_0001.Rmd:1
 #, markdown-text, no-wrap
 msgid "Opening the Tracked Entity Instance Dashboard of a Patient Record {#sec-solution-1}"
@@ -8846,7 +8951,7 @@ msgstr ""
 #. type: Title ###
 #: reports/Validation-Report/en/_solution_0003.Rmd:6
 #, markdown-text, no-wrap
-msgid "Adding an Enrollment to a Patient Record {#sec-solution-3}"
+msgid "Adding an Enrolment to a Patient Record {#sec-solution-3}"
 msgstr ""
 
 #. type: Plain text
@@ -8858,7 +8963,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_solution_0003.Rmd:11
 #, markdown-text, no-wrap
-msgid "![Adding an Enrollment in DHIS2](img/fig-add-enrolment.png){#fig-add-enrolment fig-alt=\"The 'Add new' button is in the middle of the 'Enrollment' block in the upper left corner of the Tracked Entity Instance Dashboard in the patient file.\"}\n"
+msgid "![Adding an Enrolment in DHIS2](img/fig-add-enrolment.png){#fig-add-enrolment fig-alt=\"The 'Add new' button is in the middle of the 'Enrollment' block in the upper left corner of the Tracked Entity Instance Dashboard in the patient file.\"}\n"
 msgstr ""
 
 #. type: Title ###
@@ -8918,7 +9023,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Validation-Report/en/_solution_0005.Rmd:22
 #, markdown-text, no-wrap
-msgid "![Reopening a closed enrollment to make changes](img/fig-reopen-enrolment.png){#fig-reopen-enrolment fig-alt=\"Screenshot of a patient record opened in the Tracked Entity Dashboards of the DHIS2 App Tracker Capture, in which the 'Reopen' button is marked with an arrow.\"}\n"
+msgid "![Reopening a closed enrolment to make changes](img/fig-reopen-enrolment.png){#fig-reopen-enrolment fig-alt=\"Screenshot of a patient record opened in the Tracked Entity Dashboards of the DHIS2 App Tracker Capture, in which the 'Reopen' button is marked with an arrow.\"}\n"
 msgstr ""
 
 #. type: Title ###

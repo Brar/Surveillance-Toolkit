@@ -300,7 +300,7 @@ if (!is.null(params$referenceDataFile)) {
     gestational_age_to = params$gestationWeeksTo)
   if (!is.null(reference_edition)) require_withholding_neoipcr()
   reference_data <- with_error_trace(
-    neoipcr::import_dhis2(
+    import_pseudonymized(
       connection_options = get_connection_options(
         scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
         port = params$dhis2Port, path = params$dhis2Path),
@@ -565,14 +565,6 @@ dR <- c(
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
 
-# The reporting period, stated beside the instant the import finished: the one
-# that the dataset was calculated for, so that every render of a dataset states
-# the same. Dates of the call bound no dataset that stores none, so they never
-# stand in.
-dR$reportingPeriod <- format_reporting_period(
-  reference_data$metadata$dataset_options$surveillance_end_from,
-  reference_data$metadata$dataset_options$surveillance_end_to, sR)
-
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:
 # an edition's report withholds an overview count to protect the departments
@@ -736,6 +728,14 @@ show_infectious_agent_sources <- show_infectious_agent_name_sources ||
 show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
 show_atc_source <- antibiotic_utilization_prints
 show_access_share_sources <- risk_table_prints && access_share_prints
+# The entry for WHO's International Classification of Health Interventions
+# (ICHI) stands where the footnote of the table of surgical procedures names
+# one of its codes, which is where the section's prose may name the table. The
+# entry for the World Bank stands where the title page names an income group
+# beside the countries, from which the box on mixed groups takes its own.
+show_ichi_source <- surgery_prose_names_table
+show_world_bank_source <-
+  names_an_income_group(reference_data$metadata$countries)
 
 # What the introduction says of the report's contents and of the rates'
 # denominators, each only where the report prints the table spoken of. The
@@ -979,9 +979,11 @@ mixed_wb_classes <- detect_mixed_wb_classes(
 # The page-1 imprint's fixed proper names: the copyright holder, and the citation's
 # author and publisher. They are proper names, printed unchanged in every language —
 # only the labels beside them are string resources.
-copyright_holder <- "© The NeoIPC Surveillance Network"
+# The network is no legal entity, so the holder names the institution that runs it,
+# which is the publisher, too.
+copyright_holder <- "© The NeoIPC Surveillance Network at Charité – Universitätsmedizin Berlin"
 citation_author <- "NeoIPC Surveillance Network"
-citation_publisher <- "NeoIPC Surveillance Network"
+citation_publisher <- "Charité – Universitätsmedizin Berlin"
 
 # The citation is set in the form of the AMA Manual of Style, which puts no period
 # after the DOI. The title is the report's, which the build hands in (no documented
@@ -1123,6 +1125,71 @@ case_mix_figure_panel <- function(figure) {
   }
 }
 
+# Which end of its axis a case-mix figure of bars and a curve leaves out, as
+# "both", "lowest", "highest", or NULL where it leaves out nothing. The
+# curve, not the bars, tells it: the outermost bins of the part shown can be
+# empty, and the bars then stop short of an end that is not left out.
+# An end that is shown has the curve's outermost point on the axis end; one
+# that is left out has it at least a bin further in. Half the spacing of the
+# curve's points separates the two.
+case_mix_figure_trim <- function(figure) {
+  grid <- figure$density[[1L]]
+  axis_min <- min(unlist(figure$scale$min))
+  axis_max <- max(unlist(figure$scale$max))
+  tol <- (max(grid) - min(grid)) / (length(grid) - 1L) / 2
+  low_out <- min(grid) > axis_min + tol
+  high_out <- max(grid) < axis_max - tol
+  if (low_out && high_out) {
+    "both"
+  } else if (low_out) {
+    "lowest"
+  } else if (high_out) {
+    "highest"
+  } else {
+    NULL
+  }
+}
+
+# The hatched parts of a case-mix figure, one row of `from` and `to` per end
+# left out: from the panel's border on that side to the stored curve's own
+# end, where nothing more is drawn. NULL, so nothing is hatched, for a figure
+# without bars or without a curve, and where the curve reaches both ends. The
+# part left out stands hatched rather than empty, so an empty place within the
+# figure means the bins hold none.
+case_mix_figure_hatch <- function(figure) {
+  verdict <- if (case_mix_figure_panel(figure) == "reference-bars") {
+    case_mix_figure_trim(figure)
+  }
+  if (is.null(verdict)) {
+    return(NULL)
+  }
+  grid <- figure$density[[1L]]
+  if (verdict == "both") {
+    data.frame(from = c(-Inf, max(grid)), to = c(min(grid), Inf))
+  } else if (verdict == "lowest") {
+    data.frame(from = -Inf, to = min(grid))
+  } else {
+    data.frame(from = max(grid), to = Inf)
+  }
+}
+
+# A part of a panel that is left out, hatched over the panel's whole height.
+# annotation_custom() gives the grob a viewport of its own, which does not
+# clip, so the lines stand in one within it. The grey has a contrast of 3.4 to
+# 1 against the panel's, above the 3 to 1 that WCAG 1.4.11 asks of a graphic
+# that carries meaning, and stays lighter than the bars' outline.
+hatched <- function(from, to) {
+  at <- seq(-300, 300, 1.6)
+  annotation_custom(
+    grid::grobTree(grid::gTree(children = grid::gList(grid::segmentsGrob(
+      x0 = grid::unit(at, "mm"), y0 = grid::unit(0, "npc"),
+      x1 = grid::unit(at, "mm") + grid::unit(300, "mm"),
+      y1 = grid::unit(0, "npc") + grid::unit(300, "mm"),
+      gp = grid::gpar(col = "grey50", lwd = .6))),
+      vp = grid::viewport(clip = "on"))),
+    xmin = from, xmax = to, ymin = -Inf, ymax = Inf)
+}
+
 # The screen-reader description of a case-mix figure: the construction
 # sentence naming what draws, then the drawn dataset's quartiles and mean.
 # What this report draws is the reference data, which is what that sentence
@@ -1134,10 +1201,16 @@ case_mix_figure_panel <- function(figure) {
 # formatters, each rounded whole first.
 case_mix_figure_description <- function(figure, label, figure_key,
                                         round_values) {
-  sentences <- list(
-    sR$`fig-alt`[[figure_key]][[case_mix_figure_panel(figure)]])
+  panel <- case_mix_figure_panel(figure)
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panel]])
   if (figure_record_count(figure) < 10L) {
     return(chunk_option_text(sentences[[1]]))
+  }
+  if (panel == "reference-bars") {
+    trim <- case_mix_figure_trim(figure)
+    if (!is.null(trim)) {
+      sentences <- c(sentences, list(sR$`fig-alt`$trims[[trim]]))
+    }
   }
   data <- sR$`fig-alt`$data
   value <- function(x) {

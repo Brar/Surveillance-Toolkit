@@ -180,36 +180,46 @@ setup_definition <- function(report, name, src = NULL, optional = FALSE) {
   eval(e[[1]], envir = globalenv())
 }
 
-# One labelled chunk of a report's _setup.qmd, whole, evaluated in the global
-# environment as the render evaluates it: purl turns each chunk's label into
-# the `## ----` separator heading that opens its region, and one labelled
-# chunk fills the region up to the next separator — which this refuses when
-# the label turns up other than exactly once, or opens a region without code.
-# The label is matched literally, and a chunk option moved into the fence
-# header reaches the separator and fails the refusal loudly rather than
-# matching wrongly. The stored-path tests read the reports' own stored reads
-# this way, because those reads are a branch, not a name: `setup_definition`
-# reads assignments assigned exactly once at the top level, and a stored path
-# assigns its name on two branches.
-setup_chunk <- function(report, label) {
-  src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
-                     output = tempfile(fileext = ".R"))
+# One labelled chunk of a report .qmd, whole, evaluated in the global
+# environment as the render evaluates it. The label is sought two ways, as
+# purl renders each: a chunk labelled in its fence header opens a `## ----`
+# separator of that name — the way `_setup.qmd` holds its chunks, which the
+# stored-path tests read, because `setup_definition` reads assignments
+# assigned exactly once at the top level and a stored path assigns its name
+# on two branches — while a chunk labelled with a `#|` line carries it as a
+# comment inside its region, the way `build_labelled_chunk` finds its table
+# chunk. A label matched other than exactly once, or opening a region
+# without code, refuses loudly.
+qmd_chunk <- function(path, label) {
+  src <- knitr::purl(path, quiet = TRUE, output = tempfile(fileext = ".R"))
   lines <- readLines(src, warn = FALSE)
-  seps <- which(startsWith(lines, "## ----"))
-  starts <- which(startsWith(lines, paste0("## ----", label, "----")))
-  if (length(starts) != 1L) {
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) {
+    starts <- startsWith(lines[sep[i]], paste0("## ----", label, "----"))
+    any(starts || any(grepl(
+      paste0("^#\\|[[:space:]]*label:[[:space:]]*", label, "[[:space:]]*$"),
+      lines[(sep[i] + 1L):(ends[i] - 1L)])))
+  }, logical(1)))
+  if (length(region) != 1L || ends[region] - 1L < sep[region] + 1L) {
     rlang::abort(c(
       paste0("`", label, "` does not open exactly one region of the purled file"),
-      i = "_setup.qmd must hold the labelled chunk once, for the harness to read it."))
+      i = paste0(
+        "the .qmd file must hold the labelled chunk once, ",
+        "for the harness to read it.")))
   }
-  end <- min(c(seps[seps > starts], length(lines) + 1L)) - 1L
-  body <- parse(text = paste(lines[(starts + 1L):end], collapse = "\n"))
+  body <- parse(text = paste(
+    lines[(sep[region] + 1L):(ends[region] - 1L)], collapse = "\n"))
   if (length(body) == 0L) {
     rlang::abort(c(
       paste0("the region of `", label, "` holds no code"),
       i = "an emptied chunk would leave its names unassigned; the test would fail on 'object not found'."))
   }
   eval(body, envir = globalenv())
+}
+
+setup_chunk <- function(report, label) {
+  qmd_chunk(report_path(report, "_setup.qmd"), label)
 }
 
 # The English table headers, read the way a render reads them: the shared
@@ -293,6 +303,18 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
     setup_definition(report, "detection_table_printed", src = src)
   }
   stem <- if (is.null(table)) label else table
+  # The infectious-agent table's state and the antibiotic table's layout now
+  # stand before their sections' headings, which the landscape page carries;
+  # the fold cannot reach them across the localized heading chunks, so the
+  # driven chunk reads them through their own labelled chunks, as the render
+  # has them.
+  stem_key <- sub("^tbl-", "", stem)
+  if (identical(stem_key, "agent-per-infection-rate"))
+    qmd_chunk(report_path(report, "_content.qmd"), "agent_table_state")
+  if (identical(stem_key, "antibiotic-utilization"))
+    qmd_chunk(
+      report_path(report, "tables", "_tbl-antibiotic-utilization.qmd"),
+      "abx_table_state")
   build_labelled_chunk(
     report_path(report, "tables",
                 paste0("_tbl-", sub("^tbl-", "", stem), ".qmd")),

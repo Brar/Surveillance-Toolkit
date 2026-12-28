@@ -415,7 +415,8 @@
             "displayFormName": "Vomiting"
           }
         }
-      ]
+      ],
+      "code": "NEOIPC_STG_NEC"
     },
     {
       "id": "gS3zQzPpsgV",
@@ -1132,7 +1133,8 @@
             "displayFormName": "I/T-Ratio > 0.2"
           }
         }
-      ]
+      ],
+      "code": "NEOIPC_STG_HAP"
     }
   ],
   "options": [
