@@ -15,11 +15,24 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The case-mix figures of the Reference Report hatch the values they leave
+  out, from the panel's border to the end of the curve, and their caption
+  gains one sentence saying what the hatching means wherever anything is
+  hatched; the screen-reader description names the ends by itself, since no
+  screen-reader text can show hatching. The patients left out count in the
+  box plot and in the patient count all the same, and a figure that shows
+  everything leaves nothing hatched and adds no sentence.
 - The Reference Report's title page closes with the disclaimer that Article 29.5
   of the grant agreement asks for: the report reflects only the author's view,
   and the Commission is not responsible for any use that may be made of the
   information it contains. The reports by birth weight and gestational age carry
   it too, and no other report does.
+- The closing section "Sources and Attributions" of the Partner and Reference
+  Reports has a third part, "Sources of Other Classifications". It names the
+  International Classification of Health Interventions (ICHI) of the World
+  Health Organization, where the footnote of the table of surgical procedures
+  gives one of its codes, and the World Bank's country and lending groups,
+  where the title page groups the countries by them.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
@@ -27,7 +40,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description names the quartiles and mean of each dataset it draws: a
   gestational age as whole weeks and days, or as completed weeks alone where
   the data hold that mark only to its week, and a birth weight as whole
-  grams. Where a reference is joined, the
+  grams. A birth weight of the reference at a multiple of 50 grams reads
+  "about", as it may stand for the centre of a stored bin and nothing in the
+  number tells that centre from an exact weight; a department's weights, and
+  every weight beside such a multiple, stay exact. Where a reference is joined, the
   description names its patient count besides, since no caption gives that
   one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
@@ -276,6 +292,54 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The reports' tables now explain their abbreviations where they first print
+  them, in place of the one static note at the exposed-patients table. The
+  first table a render prints that shows BSI, CVC, INV, NEC, NIV, PVC, or SSI
+  adds an abbreviations footnote to itself, in the order of the alphabet, and
+  every later table stays quiet about an abbreviation already explained; a
+  table switched off marks nothing, so a later table takes its explanation
+  over. An s directly behind the abbreviation is the abbreviation's own
+  plural: a table that prints only "SSIs", as the SSI rate table's own
+  strings do, explains SSI itself when it is the first table to print it.
+  A translation that leaves the English abbreviation standing in some of its
+  strings — a German table printing "CVC-associated" while the glossary
+  writes ZVK — has each form explained at the first table that prints it. A
+  glossary entry that writes the term out as a phrase in place of an
+  abbreviation needs no explanation, and an entry whose expansion repeats its
+  abbreviation, letter case aside, is left out. The
+  entries join by the language's own clause separator. The expansions join
+  the glossary. CI, printed as it stands, is explained nowhere; the static
+  note had expanded it whatever the table printed.
+- In the Partner Report's validation summary table, a rule one stored
+  dataset's summary does not list now prints 0 for that dataset where the
+  version stored in its metadata stands at or after the release of neoipcr
+  that first held the rule: the 0 rests on the version that calculated the
+  dataset, whose registry held the rule; it does not say the rules ran on
+  the import behind the file. It stays blank where the stored version is
+  older, missing, or unreadable, where no release from 0.0.0.9009 up lists
+  the rule — rule 16 stood in the registry up to 0.0.0.9001 and is gone
+  with 0.0.0.9002 — and for rule 45 on a
+  dataset that kept its ineligible patients. Every dataset calculated so
+  far carries a version from before the first released one that can prove
+  a rule, so current renders keep their blanks until neoipcr 0.0.0.9009 is
+  out.
+- Both reports' opening lists print the standing not-available wording as
+  the mean surveillance time per admission where the admissions count
+  prints exactly zero, where they printed NA: a mean over no admissions
+  is neither zero nor a dash. The entry stands where a count behind the mean
+  cannot be read and prints it as it stands, like every other count in the
+  list.
+- The department's own columns of the Partner Report's surgical-procedure
+  table, the share of patients operated on and the operations per patient,
+  are headed "Rate": each holds that department's own figures, not a
+  pooling of several. The column beside it,
+  which holds the pooled comparison, keeps "Pooled".
+- A build whose DHIS2 personal access token does not work says what is wrong
+  with it and asks for a username and a password: where the value is neither a
+  token nor a file with one, and where the server refuses the token, because it
+  has expired or been deleted, for example. It ended with an error, a refused
+  token's only once the build had begun. Where nobody can answer, as on a build
+  server, it still does.
 - The Reference Report's whole list of report details stands on the first
   page, the longest report's included, since the empty space below the
   title-page logo is smaller.
@@ -304,9 +368,32 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   removed, the table of the patients exposed explains its two counts, that of microbiological testing its
   column of tested infections, and the introduction of the Reference Report points to each table for its
   denominators. The Partner Report's introductions speak of the reference only where their table shows it.
+- In the PDF, the infectious-agent table of the Partner and Reference Reports
+  takes a landscape page of its own, which opens with the table's caption and
+  holds its notes too. The section's heading and its texts stand on the portrait
+  page before it. The table of antibiotic use, which runs over several landscape
+  pages, still opens them with its heading.
+- The landscape pages of the Partner and Reference Reports are landscape
+  themselves: the header stands at the top and the footer at the bottom, both
+  upright. They were portrait sheets that the viewer turned, so that header and
+  footer lay along the sides and the emblem could cover the funding statement.
+- A page no longer parts a single line from a note under a table. A note of up
+  to three lines stays whole, and a longer one divides with at least two lines
+  on each side.
+- A wrapped line of an indented row label begins exactly under the text of the
+  first line, where it stood a space to its left.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
+- In every language, the tables print their figures and interval limits with a
+  thin space between groups of three digits from five digits on and with none
+  at four, the way the text already formats the same numbers. They followed
+  gt's locale, which grouped with a comma in English and with a dot in German.
+  The decimal mark stays the language's own.
+- The space between a number and the symbol of its unit, as in 1500 g, is the
+  same thin space in the texts, the figures, and the title of a report by birth
+  weight or gestational age, and no line breaks there. So is the one between a
+  number of days and its "days" in the Patient Data Report.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained
@@ -411,9 +498,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   at the centres of the bins the engine rounds them to. The reference's bars and curve, which
   the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
-  largest together at least a tenth of the largest one's part, leave out the lowest and the
-  highest values, whose patients count in the box plot and in the figure's number of
-  patients, as the caption says. The curve stands on the scale of a count per bin, in the
+  largest together at least a tenth of the largest one's part, may leave out the lowest
+  values, the highest, both ends, or neither. Where the Reference Report draws bars, it
+  hatches what is left out, its caption says what the hatching means, and the alternative
+  text names which ends. Whatever is left out counts in the box plot and in the figure's
+  number of patients. The curve stands on the scale of a count per bin, in the
   Partner Report of the department's own. A reference dataset that admits no
   such span renders with neither bars nor a curve of the reference, one stored without counts
   per bin with its curve alone, and one stored before the marks carried the record count
@@ -790,8 +879,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
-  which only an import reads.
+- Only a list of validation exceptions that the caller names counts, by `-ValidationExceptionFile` or the
+  report's `validationExceptionFile` parameter. A render of the Partner or the Reference Report applied a file
+  `validation-exceptions_ref.csv` in the folder of its sources without a word, and warned where there was none.
+  Whoever relied on that file has to name it now.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
   such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
   references differed there in their time alone.
@@ -817,6 +908,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   calculated from it again, but neoipcr's `validate()` cannot run on it.
 - The Partner Certificate says that a department has no completed stay in the period asked for, or that the
   code may be wrong. It said that it could not find the department.
+- The signatory's name and the date print over the signature on the Partner Certificate, so that an image
+  without a transparent background hides neither.
+- The footer of the Partner Certificate stands half a centimetre higher, and the signature, the name, and the
+  date with it. An office printer, which leaves the paper's edge blank, could cut off a strip of the EU emblem.
 
 ### Removed
 
@@ -835,14 +930,27 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   of their own, so the object of each case-mix figure carried the `/Group` key
   twice, which a PDF dictionary may not have. The reports turn the driver's
   group off, so that each figure keeps its own.
+- The Partner Certificate renders on Windows with a signature image that lies outside the folder of its
+  sources. The path lost its backslashes, so that LaTeX did not find the image.
+- The builds of the Partner Certificate and of the Validation Report leave no images beside the PDF, which
+  holds them. The certificate's left a copy of the signature where its image lay in the folder of the sources,
+  and the Validation Report's its screenshots.
 - The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
   that installs the package.
-- The LaTeX log of a Partner or Reference Report no longer warns of an overfull line beneath every
-  table with notes. The notes were not too wide, and nothing changes on the page.
 - In the PDFs of both reports, a table with group headings ends at the text's right margin like every
   other table. It stood 4 mm beyond it.
+- The notes under a table in a Partner or Reference Report no longer stand as one block the page
+  cannot divide: a block that does not fit under the table now continues on the next page where it
+  left off, instead of jumping whole and leaving the space under the table empty. The LaTeX log no
+  longer warns of an overfull line beneath every table with notes either — the notes were never
+  too wide, it was the block that could not break.
+- A row label of a Partner or Reference Report table that wraps keeps its indent on every line of
+  itself. The indent stood on the first line alone, so the continuation of a long infectious-agent
+  name began at the cell margin and the row's level in the tree read away on the wrap; the wrapped
+  line now hangs to the same width the first line was printed at.
+- So does a wrapped row label in bold italics, such as the name of an order or a genus.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection

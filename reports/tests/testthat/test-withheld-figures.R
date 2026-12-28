@@ -350,10 +350,10 @@ test_that("the captions and alt texts of the case-mix figures describe the
                         q2 = alt_birth_weight_words(1000),
                         q3 = alt_birth_weight_words(1200),
                         mean = alt_birth_weight_words(1000))
-        ref_alt <- list(q1 = alt_birth_weight_words(900),
-                        q2 = alt_birth_weight_words(1300),
-                        q3 = alt_birth_weight_words(1650),
-                        mean = alt_birth_weight_words(1266))
+        ref_alt <- list(q1 = alt_birth_weight_words(900, reference = TRUE),
+                        q2 = alt_birth_weight_words(1300, reference = TRUE),
+                        q3 = alt_birth_weight_words(1650, reference = TRUE),
+                        mean = alt_birth_weight_words(1266, reference = TRUE))
       } else {
         own_alt <- list(q1 = alt_gestational_age_words(238),
                         q2 = alt_gestational_age_words(252),

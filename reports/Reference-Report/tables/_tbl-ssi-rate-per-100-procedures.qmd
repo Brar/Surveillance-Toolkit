@@ -108,7 +108,7 @@ if (!is.null(tbl_data)) {
   # their bare figures, as the shared helpers give them
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt)
+  fmt_ci <- function(x) format_ci_number(x, sR)
   if ("ci_lower" %in% names(rows_data))
     tbl <- tbl |>
       dplyr::mutate(
@@ -131,7 +131,7 @@ if (!is.null(tbl_data)) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = c(ssi_s$ssis, ssi_s$procedures),
       sep_mark = sR$digit_group_separator,
@@ -299,8 +299,10 @@ if (!is.null(tbl_data)) {
     gt_tbl <- gt_tbl |>
       gt::tab_source_note(source_note = contrib)
 
-  table_unless_withheld(gt_tbl, reference_data, "ssi_rate_table", sR,
-                        ssi_key_values)
+  gt_explain_abbreviations(
+    table_unless_withheld(gt_tbl, reference_data, "ssi_rate_table", sR,
+                          ssi_key_values),
+    sR, extra = as.character(sR$`tbl-ssi-rate-per-100-procedures`$`tbl-cap`))
 } else {
   no_data_table(sR$`tbl-ssi-rate-per-100-procedures`$no_data)
 }

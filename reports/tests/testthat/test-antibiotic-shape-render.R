@@ -67,7 +67,7 @@ test_that("the Partner antibiotic utilization table states the rate at 1000
   # rate at the earlier per-100 would print "100.0" here, and this fails.
   amox <- which(as.character(tbl$`_data`$display_name) == "Amoxicillin")
   rate_cell <- body_cells(tbl, header_en$rate, nth = 1L)[amox]
-  expect_equal(sub(" \\(.*$", "", rate_cell), "1,000.0")
+  expect_equal(sub(" \\(.*$", "", rate_cell), "1000.0")
 })
 
 test_that("the Reference antibiotic utilization table states the rate at 1000
@@ -335,7 +335,7 @@ test_that("the earlier department's render prints the not-comparable callout ove
 # or for a share of 0 or 100: the committed benchmark holds exactly these, the
 # Oxacillin rate at 1000 days of therapy per 1000 patient-days and the shares of
 # 100 and 0, whose bounds stand missing beside them. A pooled merge gated on the
-# point estimate alone then prints "1,000.0 (—–—)", the interval's place taken by
+# point estimate alone then prints "1000.0 (—–—)", the interval's place taken by
 # the dashes sub_missing() puts in. The merge stands or falls with its bounds:
 # such a figure prints alone, an interval that does stand stays merged. The
 # "pooled" display variant renders the pooled intervals, which no earlier case
@@ -351,9 +351,9 @@ test_that("a pooled reference figure without bounds prints alone and one with bo
   j01cf <- which(names == "Beta-lactamase resistant penicillins")
   carbapenems <- which(names == "Carbapenems")
   amoxicillin <- which(names == "Amoxicillin")
-  expect_equal(rate_pooled[oxacillin], "1,000.0")
+  expect_equal(rate_pooled[oxacillin], "1000.0")
   expect_equal(rate_pooled[carbapenems], "0.0")
-  expect_equal(rate_pooled[j01cf], "1,000.0 (936.6–1,066.6)")
+  expect_equal(rate_pooled[j01cf], "1000.0 (936.6–1066.6)")
   expect_equal(share_pooled[oxacillin], "100.0")
   expect_equal(share_pooled[carbapenems], "0.0")
   expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
@@ -404,7 +404,7 @@ test_that("the Partner risk-density table prints a boundless pooled figure alone
                      label = "tbl-risk-density-rates")
   factors <- as.character(bnch$usage_density_rate_table$factor)
   pooled <- body_cells(tbl, header_en$pooled, 1L)
-  expect_equal(pooled[factors == "cvc"], "1,000.0")
+  expect_equal(pooled[factors == "cvc"], "1000.0")
   expect_equal(pooled[factors == "r"], "0.0")
   expect_equal(pooled[factors == "a"], "54.3 (43.0–67.6)")
   expect_false(any(grepl("\u2014\u2013", pooled)))
@@ -440,7 +440,7 @@ test_that("the Reference antibiotic table prints boundless pooled figures alone 
   share_pooled <- body_cells(tbl, header_en$pooled, 2L)
   oxacillin <- which(names == "Oxacillin")
   amoxicillin <- which(names == "Amoxicillin")
-  expect_equal(rate_pooled[oxacillin], "1,000.0")
+  expect_equal(rate_pooled[oxacillin], "1000.0")
   expect_equal(rate_pooled[amoxicillin], "542.9 (416.6–665.2)")
   expect_equal(share_pooled[oxacillin], "100.0")
   expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
@@ -449,7 +449,7 @@ test_that("the Reference antibiotic table prints boundless pooled figures alone 
 
 # The same gate on the Reference table's merge, on the figure at the scale's
 # top. The fixture holds no rate at the scale's top with its bounds missing,
-# so the CVC rate stands in as the engine builds it: 1,000.0 pooled, bounds
+# so the CVC rate stands in as the engine builds it: 1000.0 pooled, bounds
 # missing. Such a figure prints alone. The fixture's own Reserve row — a rate
 # of 0 with no interval stored — prints alone too, and the Access share, whose
 # bounds the fixture carries, keeps the merged form.
@@ -464,7 +464,7 @@ test_that("the Reference risk-density table prints a boundless pooled figure alo
                      label = "tbl-risk-density-rates")
   factors <- as.character(tbl$`_data`$factor)
   pooled <- body_cells(tbl, header_en$pooled, 1L)
-  expect_equal(pooled[factors == "CVC"], "1,000.0")
+  expect_equal(pooled[factors == "CVC"], "1000.0")
   expect_equal(pooled[factors == "Reserve"], "0.0")
   expect_equal(pooled[bnch$usage_density_rate_table$factor == "access_share"],
                "25.0 (19.7–31.0)")

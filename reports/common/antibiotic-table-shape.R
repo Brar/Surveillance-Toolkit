@@ -114,8 +114,9 @@ abx_rate_scale <- function(table_data) {
 # marks that can stand behind it: two behind a pooled figure's, one behind the
 # others. The names of the substances take the rest up to 26. Where fewer than
 # 18 are left for them, the table takes a landscape page, whose text is half as
-# wide again, through the chunk option that `ia_landscape_wrap()` in
-# infectious-agent-rows.R reads.
+# wide again; the report files read this list's `landscape` in the guarded
+# chunks that `cat()` the fences of `ia_landscape_open()` and
+# `ia_landscape_close()` in infectious-agent-rows.R.
 #
 # `quartiles` says which of the two sets shows quartiles. The columns of one that
 # shows none leave the table (`leave_out_empty_quartiles()`) and take no room.

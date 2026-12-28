@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-28 15:36+0100\n"
+"POT-Creation-Date: 2026-12-28 15:38+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -191,6 +191,18 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "3^rd^ gen. cephalosporin resistance (3GCR)"
+msgstr ""
+
+#. type: Hash Value: abbreviation_entry
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{abbr}, {term}"
+msgstr ""
+
+#. type: Hash Value: abbreviation_footnote
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Abbreviations: {entries}."
 msgstr ""
 
 #. type: Hash Value: agent-type-clauses bsi
@@ -781,7 +793,7 @@ msgstr ""
 msgid "The pooled interval rests on fewer than 8 degrees of freedom, as few departments, or a few large ones, carry the pooled figure, so its own width is uncertain."
 msgstr ""
 
-#. type: Hash Value: digit_group_separator
+#. type: Hash Value: unit_separator
 #: reports/common.yaml:1
 #, no-wrap
 msgid " "
@@ -803,6 +815,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Fewer than 9 infants, or infants contributing very unequally, carry this figure, so the width of its interval is itself uncertain."
+msgstr ""
+
+#. type: Hash Value: fig-alt data about_grams
+#: reports/common.yaml:1
+#, no-wrap
+msgid "about {grams} grams"
 msgstr ""
 
 #. type: Hash Value: fig-alt data count-reference
@@ -898,7 +916,7 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-bw reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw reference-no-curve
@@ -952,13 +970,31 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-ga reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga reference-no-curve
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims both
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest and the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims highest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims lowest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest values, whose patients count in the box plot."
 msgstr ""
 
 #. type: Hash Value: fig-cap fig-bw
@@ -1030,7 +1066,13 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the lowest and the highest values, whose patients count in the boxplot and in N."
+msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels reference-hatched
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Hatched in A: not shown; the patients there count in the boxplot and in N."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve
@@ -1861,6 +1903,12 @@ msgstr ""
 msgid "The classifications, names, and figures this report presents draw on the sources named below. The report reproduces each source's material under the terms that source sets; those terms stay the source's own."
 msgstr ""
 
+#. type: Hash Value: sourcesAttributions otherClassificationSources
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Sources of Other Classifications"
+msgstr ""
+
 #. type: Hash Value: sourcesAttributions translationCatalogue
 #: reports/common.yaml:1
 #, no-wrap
@@ -2416,7 +2464,7 @@ msgstr ""
 #. type: Hash Value: tbl-incidence-density-rates nec_kinds_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or pneumatosis intestinalis found at surgery or on pathology, or a pneumoperitoneum on imaging, which stands in for the intestinal perforation the form does not record. It is thus wider than the surgical criteria of the NeoIPC Core Protocol's definition of NEC, which counts a pneumoperitoneum on imaging as a radiological sign. Medical NEC, a term the protocol does not use, is the rest. Together they make up NEC."
+msgid "Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or pneumatosis intestinalis found at surgery or on pathology, or a pneumoperitoneum on imaging, which stands in for the intestinal perforation the form does not record. It is thus wider than the surgical criteria of the NeoIPC Core Protocol's definition of NEC, which counts a pneumoperitoneum on imaging as a radiological sign. Medical NEC, a term the protocol does not use, is the rest. Together they make up NEC."
 msgstr ""
 
 #. type: Hash Value: tbl-incidence-density-rates nec_medical
@@ -2657,12 +2705,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "infections with an infectious agent to which this category applies"
-msgstr ""
-
-#. type: Hash Value: tbl-patients-exposed abbreviations_footnote
-#: reports/common.yaml:1
-#, no-wrap
-msgid "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
 msgstr ""
 
 #. type: Hash Value: tbl-patients-exposed mean
@@ -3929,12 +3971,6 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Total"
-msgstr ""
-
-#. type: Hash Value: unit_separator
-#: reports/common.yaml:1
-#, no-wrap
-msgid " "
 msgstr ""
 
 #. type: Hash Value: vre_label
@@ -5595,7 +5631,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Partner-Report/content/_patient-population.Rmd:1
 #, markdown-text, no-wrap
-msgid "The NeoIPC Surveillance focuses on high-risk neonates, so that it can be sustained continuously. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
+msgid "The NeoIPC Surveillance focuses on high-risk neonates, so that it can be sustained continuously. Patients with a birth weight below 1500 g and/or gestational age below 32 weeks at birth are included if admitted within the first 120 days of life. The following figures show the composition of your patient population based on the filter settings specified in the report header.\n"
 msgstr ""
 
 #. type: Plain text
@@ -6410,7 +6446,7 @@ msgstr ""
 #. type: Plain text
 #: reports/Reference-Report/content/_patient_population.Rmd:1
 #, markdown-text, no-wrap
-msgid "As the process, although supported by various tools, relies on the collection, interpretation and monitoring of information by qualified professionals, the NeoIPC Surveillance is currently being targeted at the most common nosocomial infections in high-risk neonates, in order to make it sustainable in a continuous manner in as many settings as possible. This means that patients with a birth weight below 1500 g or a gestational age below 32 weeks at the time of birth are included in the surveillance database if they are admitted to a participating neonatology department within the first 120 days of life. In combination with the filter settings specified above, this results in the composition of the patient population shown in @fig-bw and @fig-ga.\n"
+msgid "As the process, although supported by various tools, relies on the collection, interpretation and monitoring of information by qualified professionals, the NeoIPC Surveillance is currently being targeted at the most common nosocomial infections in high-risk neonates, in order to make it sustainable in a continuous manner in as many settings as possible. This means that patients with a birth weight below 1500 g or a gestational age below 32 weeks at the time of birth are included in the surveillance database if they are admitted to a participating neonatology department within the first 120 days of life. In combination with the filter settings specified above, this results in the composition of the patient population shown in @fig-bw and @fig-ga.\n"
 msgstr ""
 
 #. type: Plain text

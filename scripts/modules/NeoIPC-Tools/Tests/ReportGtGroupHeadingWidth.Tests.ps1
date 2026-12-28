@@ -74,7 +74,7 @@ Describe 'The row group heading filter configuration' {
     It 'names the filter in every report that repairs gt''s footnotes' {
         $repairing = foreach ($file in Get-ChildItem -LiteralPath $script:ReportsRoot -Filter '_quarto.yml' -File -Recurse) {
             $filters = @((ConvertFrom-Yaml ([System.IO.File]::ReadAllText($file.FullName))).filters)
-            if ($filters -contains '../filters/fix-gt-footnote-width.lua') { @{ Report = $file.Directory.Name; Filters = $filters } }
+            if ($filters -contains '../filters/split-gt-footnote-block.lua') { @{ Report = $file.Directory.Name; Filters = $filters } }
         }
         $repairing.Report | Should -Be 'Partner-Report', 'Reference-Report'
         foreach ($one in $repairing) {

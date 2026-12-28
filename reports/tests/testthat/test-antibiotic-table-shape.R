@@ -154,13 +154,14 @@ test_that("an entry is worded from the group's own figures, among the substances
     tbl, pooled_ref = 5, ci_lower_ref = 4, q1_ref = NA_real_, q2_ref = NA_real_,
     q3_ref = NA_real_, no_interval_ref = FALSE, df_low_ref = FALSE,
     sparse_data_ref = FALSE)
-  sR <- list(outlier = list(above_pooled_entry = "{name}: {figure}, {limit}"))
+  sR <- list(decimal_mark = ".", digit_group_separator = "\u202F",
+             outlier = list(above_pooled_entry = "{name}: {figure}, {limit}"))
   expect_identical(
     antibiotic_outlier_sections(
       classify_metrics(tbl, identifier_col = "row_id"),
       tbl[tbl$row_type == "atc5", ], outlier_framings,
       function(labels, metrics, direction, state_map)
-        beside_upper_limits(labels, metrics, state_map, sR, "en")),
+        beside_upper_limits(labels, metrics, state_map, sR)),
     paste("above_pooled\n\n- Beta-lactamase resistant penicillins: 30.0, 8.0",
           "- No ATC group: 20.0, 6.0", sep = "\n"))
 })

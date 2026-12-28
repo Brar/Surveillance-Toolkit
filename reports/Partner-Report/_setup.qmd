@@ -1073,7 +1073,7 @@ outlier_groupings <- list(
 # metric above the pooled interval is listed with its figure and the limit.
 list_entries <- function(labels, metrics, direction, state_map, sR) {
   if (direction != "above_pooled") return(labels)
-  beside_upper_limits(labels, metrics, state_map, sR, locale_gt)
+  beside_upper_limits(labels, metrics, state_map, sR)
 }
 
 # Compose structured output for a single group.
@@ -1453,12 +1453,13 @@ if(is.null(localeObj$territory)){
   locale_gt <- paste0(localeObj$language, "-", localeObj$territory)
   locale_stringi <- paste0(localeObj$language, "_", localeObj$territory)
 }
-options(`gt.locale` = locale_gt)
 
 sR <- get_string_resources(localeObj)
 
-# The prose takes the decimal mark gt prints for this very locale, read once
-# here where the locale is built.
+# The text and the tables print the language's decimal mark, which gt knows
+# for this very locale, and the string resources' group mark from five digits
+# on. gt puts a locale's own marks and grouping over those a call names, so
+# the locale serves this one read, and no table and no option hands it to gt.
 sR$decimal_mark <- table_decimal_mark(locale_gt)
 
 # The reconciliation table labels each reconciliation neoipcr applies; a
@@ -2028,6 +2029,18 @@ surgery_table_state <- local({
 # `.show()` already.
 surgery_prose_names_table <- params$includeSurgicalProcedureRateTable &&
   surgery_table_state$printed
+
+# The entry for WHO's International Classification of Health Interventions
+# (ICHI) stands where the footnote of the table of surgical procedures names
+# one of its codes, which is where this prose may name the table. The entry for
+# the World Bank stands where a list on the title page names an income group:
+# the department's own countries, or the reference's. The box on the
+# composition of the dataset takes its groups from these two lists.
+show_ichi_source <- surgery_prose_names_table
+show_world_bank_source <-
+  names_an_income_group(benchmark_data$metadata$own$countries) ||
+  ("ref" %in% benchmark_data$dataset_names &&
+     names_an_income_group(benchmark_data$metadata$ref$countries))
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the department's own shape: the days-of-therapy shape counts days of
@@ -2718,25 +2731,28 @@ week_labels <- function(x) {
 }
 
 # One value of a case-mix figure as the screen-reader description states it.
-# The axis labels above stand where the figure prints its scale; these words
-# stand in the description, which has no axis to read under. A gestational
-# age stored at its week's middle, 7 × week + 3.5, says the completed week
+# Both formatters take the value and whether it is the reference's because
+# the description hands every value over the same way. A gestational age
+# stored at its week's middle, 7 × week + 3.5, says the completed week
 # and no day: the engine keeps that middle for a reference quartile or mean
-# whose week joins fewer than three departments, and it reads as completed
-# weeks alone. Every other gestational age goes to whole days first, then
-# into whole weeks and the days left, as a mark reaching the description can
-# come fractional while a screen reader saying "28.6" conveys no more than
-# "28 weeks 4 days"; a birth weight spelled out where the axis abbreviates.
-gestational_age_words <- function(x) {
+# whose records do not span three departments, and it reads as completed
+# weeks alone; the value itself tells that placeholder from a real age, of
+# either side, so the gestational age needs no reference side. Every other
+# gestational age goes to whole days first, then into whole weeks and the
+# days left, as a mark reaching the description can come fractional while a
+# screen reader saying "28.6" conveys no more than "28 weeks 4 days"; a
+# birth weight spelled out where the axis abbreviates, and a reference's at
+# a multiple of 50 grams read "about": such a value stands as well at the
+# centre of the 50-gram bin the engine stores when a quartile's or the
+# mean's bin cannot be published as at an exact weight, and the number
+# cannot tell the two. A department's own weight is its records' value and
+# reads exact wherever it stands.
+gestational_age_words <- function(x, reference = FALSE) {
   # The week-middle test stands on the stored value before any rounding:
   # rounded, the middle lands 3 or 4 days past the week it marks by which
   # way the even-number rounding turns. The engine truncates every mark it
   # stores to a whole day, quartiles and means alike, so the one value it
-  # keeps at a week's middle is that week's placeholder. A mark reaching
-  # the description from a stored figure older than the truncation can
-  # still land on the same value, and nothing in the number tells the two
-  # apart: both read as completed weeks and no day, as the axis too places
-  # both at that week.
+  # keeps at a week's middle is that week's placeholder.
   if (x %% 7 == 3.5) {
     interpolate_translation(sR$`fig-alt`$data$`weeks_completed`,
                             weeks = format_integer((x - 3.5) %/% 7))
@@ -2759,9 +2775,14 @@ gestational_age_words <- function(x) {
   }
 }
 
-birth_weight_words <- function(x) {
-  interpolate_translation(sR$`fig-alt`$data$grams,
-                          grams = format_integer(x))
+birth_weight_words <- function(x, reference = FALSE) {
+  if (reference && !is.na(x) && x %% 50 == 0) {
+    interpolate_translation(sR$`fig-alt`$data$about_grams,
+                            grams = format_integer(x))
+  } else {
+    interpolate_translation(sR$`fig-alt`$data$grams,
+                            grams = format_integer(x))
+  }
 }
 
 # The number of patient records a case-mix figure's dataset holds. A figure
@@ -2847,7 +2868,9 @@ case_mix_figure_panels <- function(figure, dataset_names) {
 # and no reference at all render identically. A figure too small to draw
 # stands a note in its place, and a note states no values. The numbers are
 # the figure's own stored numbers read under its value formatters, each
-# rounded whole first.
+# rounded whole first; the reference's marks reach the formatters as the
+# reference's, so a birth weight that stands on a stored bin's centre reads
+# about, and the department's as its own.
 case_mix_figure_description <- function(figure, dataset_names, label,
                                         figure_key, round_values) {
   marks <- case_mix_figure_marks(figure, dataset_names)
@@ -2857,8 +2880,8 @@ case_mix_figure_description <- function(figure, dataset_names, label,
     return(chunk_option_text(sentences[[1]]))
   }
   data <- sR$`fig-alt`$data
-  value <- function(x) {
-    label(if (round_values) round(x) else x)
+  value <- function(x, reference = FALSE) {
+    label(if (round_values) round(x) else x, reference = reference)
   }
   marks_rows <- function(dataset) {
     rows <- figure$location_parameters
@@ -2882,8 +2905,10 @@ case_mix_figure_description <- function(figure, dataset_names, label,
         count = format_integer(figure_record_count(figure, "ref"))),
       interpolate_translation(
         data[["values-reference"]],
-        q1 = value(ref_row$q1), q2 = value(ref_row$q2),
-        q3 = value(ref_row$q3), mean = value(ref_row$mean))))
+        q1 = value(ref_row$q1, reference = TRUE),
+        q2 = value(ref_row$q2, reference = TRUE),
+        q3 = value(ref_row$q3, reference = TRUE),
+        mean = value(ref_row$mean, reference = TRUE))))
   }
   chunk_option_text(paste(sentences, collapse = " "))
 }

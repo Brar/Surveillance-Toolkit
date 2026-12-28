@@ -244,7 +244,7 @@ get_outliers <- function(state_map) {
 # "entry" of a list, or in the sentence on the "share" of patients operated on
 # or on the "operations" per patient. A state map without figures has nothing to
 # put beside the names.
-beside_upper_limits <- function(names, metrics, state_map, sR, locale,
+beside_upper_limits <- function(names, metrics, state_map, sR,
                                 form = "entry") {
   figures <- attr(state_map, "figures")
   if (length(names) == 0L || is.null(figures)) return(names)
@@ -255,8 +255,8 @@ beside_upper_limits <- function(names, metrics, state_map, sR, locale,
       share = sR$outlier$surgery_share_above_pooled_group,
       operations = sR$outlier$surgery_operations_above_pooled_group),
     .open = "{", .close = "}", name = names,
-    figure = format_ci_number(figures$own[at], locale = locale),
-    limit = format_ci_number(figures$upper[at], locale = locale)))
+    figure = format_ci_number(figures$own[at], sR),
+    limit = format_ci_number(figures$upper[at], sR)))
 }
 
 # The display label of a resistance category key, as the resistance tables

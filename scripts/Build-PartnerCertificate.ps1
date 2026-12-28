@@ -17,7 +17,10 @@
     Name printed as the certifying signatory.
 
 .PARAMETER SignatureImagePath
-    Path to the signature image reproduced on the certificate, relative to the caller's location or full.
+    Path to the signature image reproduced on the certificate, relative to the caller's location or full. The
+    image needs no transparent background, since the signatory's name and the date print over it. It prints in
+    the size that its resolution gives, so a scan has to carry the right one: a signature that comes out too
+    large moves to a page of its own.
 
 .PARAMETER DepartmentCode
     The departments to certify, given as their codes. Each code is matched as a case-insensitive regular
@@ -47,8 +50,8 @@
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the environment
-    variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, the build prompts for a DHIS2 username
-    and password.
+    variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, or with one that does not work, the
+    build prompts for a DHIS2 username and password.
 
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
@@ -213,7 +216,7 @@ $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Certificate' -Locale $OutputLocale
 
 # After every refusal above, since it may ask for a user name and a password.
-$auth = Resolve-NeoIPCAuth -Token $Token
+$auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the Quarto child two ways: the NEOIPC_LOG_LEVEL environment variable (read by
