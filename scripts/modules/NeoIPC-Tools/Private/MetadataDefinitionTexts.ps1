@@ -5,8 +5,10 @@
 # infection by its definition. Weblate offers them to translators and reviewers before every other text, since a wrong
 # translation there changes which infections are recorded.
 #
-# Each text is named as in po/metadata.pot, <type>/<key>/<TOKEN>. A test holds every name to the template, so that a text
-# that is renamed or removed leaves this list in the same change. Add a new field of a definition here with its help text.
+# Each text is named as in po/metadata.pot, <type>/<key>/<TOKEN>. The key is the object's code; a program rule action has no
+# code in DHIS2 and so stands with its UID. Tests/MetadataContent.Tests.ps1 holds the list to the template and to the forms
+# of the four infections: a text that is renamed or removed leaves the list in the same change, and a new text of one of
+# these forms is added here, or to the test's exceptions where it states nothing of a definition.
 $script:NeoIPCMetadataDefinitionTexts = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
         # Every infection
         'programRuleActions/ALLSyDKLxIm/CONTENT'
@@ -106,6 +108,7 @@ $script:NeoIPCMetadataDefinitionTexts = [System.Collections.Generic.HashSet[stri
         'programRuleActions/BVLjKsKxgmA/CONTENT'
         'programRuleActions/pv5FaamSoG4/CONTENT'
         'programRuleActions/RiruEMstGWw/CONTENT'
+        'programRuleActions/yNrTNPzvyhZ/CONTENT'
         # Necrotizing enterocolitis
         'programStageSections/NEOIPC_NEC_STG_SECT_MAIN/NAME'
         'programStageSections/NEOIPC_NEC_STG_SECT_CLIN_SIGNS_SYMPTOMS/NAME'
@@ -148,7 +151,6 @@ $script:NeoIPCMetadataDefinitionTexts = [System.Collections.Generic.HashSet[stri
         'programRuleActions/twdpMdvN3I3/CONTENT'
         'programRuleActions/gb4iMKWD7wv/CONTENT'
         'programRuleActions/yMTehPQzjJZ/CONTENT'
-        'programRuleActions/yNrTNPzvyhZ/CONTENT'
         # Surgical site infection
         'programStageSections/NEOIPC_SSI_STG_SECT_MAIN/NAME'
         'programStageSections/NEOIPC_SSI_STG_SECT_SUPERFICIAL_INCISIONAL/NAME'

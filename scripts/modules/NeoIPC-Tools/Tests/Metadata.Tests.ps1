@@ -3625,12 +3625,6 @@ InModuleScope 'NeoIPC-Tools' {
             ($units | Where-Object { $_.Token -eq 'FORM_NAME' }).Priority | Should -Be 300
             ($units | Where-Object { $_.Token -eq 'NAME' }).Priority | Should -Be 10          # its internal name states nothing
         }
-        It 'names only definition texts that the committed template has' {
-            $template = Read-NeoIPCMetadataPoText -Text ([System.IO.File]::ReadAllText((Join-Path $script:NeoIPCRepoRoot 'po' 'metadata.pot')))
-            $present = [System.Collections.Generic.HashSet[string]]::new([string[]]@($template | ForEach-Object { $_.Msgctxt }), [System.StringComparer]::Ordinal)
-            @($script:NeoIPCMetadataDefinitionTexts | Where-Object { -not $present.Contains($_) }) | Should -BeNullOrEmpty
-            @($template | Where-Object { $_.Priority -eq 300 }).Count | Should -Be $script:NeoIPCMetadataDefinitionTexts.Count
-        }
         It 'emits a priority flag only for non-default values and round-trips it through read' {
             $e = [System.Collections.Generic.List[object]]::new()
             $e.Add([ordered]@{ Msgctxt = 'a/b/FORM_NAME'; Msgid = 'X'; Msgstr = ''; Fuzzy = $false; Priority = 200 })
