@@ -1304,6 +1304,29 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
   list(summaries = summaries, notes = notes, zero_note = zero_note)
 }
 
+#' What the toolkit's repository calls the state of these report sources
+#'
+#' The tag of the reports' release where the sources are one, and `main`
+#' everywhere else. Between two releases, VERSION still names the last one, so
+#' the changelog decides: its section "[Unreleased]" is empty in a release and
+#' lists the changes since then in every other state. A copy of the sources
+#' without the two files tells neither.
+#' @param reports_dir The folder of the reports, seen from a report's own.
+#' @return A tag or a branch, as an address on GitHub names it.
+report_sources_ref <- function(reports_dir = "..") {
+  version <- file.path(reports_dir, "VERSION")
+  changelog <- file.path(reports_dir, "CHANGELOG.md")
+  if (!file.exists(version) || !file.exists(changelog)) return("main")
+  lines <- readLines(changelog, warn = FALSE, encoding = "UTF-8")
+  sections <- grep("^## \\[", lines)
+  unreleased <- match("## [Unreleased]", trimws(lines))
+  if (is.na(unreleased)) return("main")
+  end <- c(sections[sections > unreleased], length(lines) + 1L)[[1L]]
+  changes <- lines[seq_along(lines) > unreleased & seq_along(lines) < end]
+  if (any(nzchar(trimws(changes)))) return("main")
+  paste0("reports-v", trimws(readLines(version, n = 1L, warn = FALSE)))
+}
+
 #' How a table names validation rules
 #'
 #' A rule's name, with its number in parentheses. A rule without a name, which
@@ -1324,6 +1347,45 @@ validation_rule_labels <- function(rule_ids, sR) {
     })
   }, character(1), USE.NAMES = FALSE)
   sub(" (\\S+)$", "\u00a0\\1", labels)
+}
+
+#' Where the public page of the validation rules explains a rule
+#'
+#' @param rule_ids The rules' numbers
+#' @param sR String resources
+#' @param ref The state of the toolkit's repository whose page is meant
+#' @return The addresses, one per number, NA for a rule without a name in the
+#'   string resources, since the page does not know it either
+validation_rule_urls <- function(rule_ids, sR, ref = report_sources_ref()) {
+  named <- as.character(rule_ids) %in%
+    names(sR$`tbl-validation-summary`$rule_names)
+  ifelse(named,
+         paste0("https://github.com/NeoIPC/Surveillance-Toolkit/blob/", ref,
+                "/docs/validation-rules.md#rule-", rule_ids),
+         NA_character_)
+}
+
+#' Link cells of a table without giving them the colour of a link
+#'
+#' For a column in which every entry is a link, where the colour would only
+#' set the column apart. Formats other than HTML and PDF print the plain text.
+#' @param gt_tbl The table
+#' @param column The name of the column
+#' @param urls An address per row, NA for a row without a link
+#' @return The table
+link_in_text_colour <- function(gt_tbl, column, urls) {
+  rows <- which(!is.na(urls))
+  if (length(rows) == 0L) return(gt_tbl)
+  gt::fmt(
+    gt_tbl, columns = tidyselect::all_of(column), rows = rows,
+    fns = list(
+      html = function(x) paste0(
+        "<a href=\"", urls[rows], "\" style=\"color: inherit;\">",
+        htmltools::htmlEscape(x), "</a>"),
+      latex = function(x) paste0(
+        "\\href{", gsub("#", "\\#", urls[rows], fixed = TRUE),
+        "}{\\normalcolor ", escape_latex(x), "}"),
+      default = as.character))
 }
 
 #' Format the validation summaries of one or more datasets as a table
@@ -1407,6 +1469,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
     dplyr::select(!"total") |>
     gt::gt(rowname_col = "label") |>
     gt::sub_missing(missing_text = "") |>
+    link_in_text_colour("label", c(
+      validation_rule_urls(rules$rule_id, sR), rep(NA_character_, nrow(totals)))) |>
     gt::tab_options(
       latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
