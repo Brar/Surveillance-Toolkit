@@ -187,6 +187,8 @@ the document is claiming, and this is the single most common thing corrected in 
 Where a space belongs inside a number, before the symbol of a unit, before a percent sign, or inside an
 abbreviation of several words (German *z. B.*), use the **narrow no-break space**, U+202F: a line never breaks
 there, and the parts stand close together. Add it to *Special characters* in your Weblate profile, or paste one.
+Inside inline code and inside `stem:[…]` keep an ordinary space, since the fonts there have no sign for the narrow
+one and the PDF would print a box.
 
 **Borrowed abbreviations — three answers, and the right one is a fact about your language.** MRSA, CRP,
 CVC and the rest reach you in Latin, and what to do with them differs by language rather than by taste:
