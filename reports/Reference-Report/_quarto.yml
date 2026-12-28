@@ -100,6 +100,12 @@ format:
         % the key /Group twice. This line turns the driver's group off, so that
         % each figure keeps its own.
         \makeatletter\let\Gread@transgrouptrue\Gread@transgroupfalse\makeatother
+        % The narrow no-break space, U+202F, groups the digits of the tables'
+        % numbers and reaches LaTeX as it stands. EB Garamond has no glyph for
+        % it and would print a box, so it stands for LaTeX's own thin space,
+        % which Pandoc writes for it in the running text.
+        \catcode"202F=\active
+        \protected\def^^^^202f{\,}
         \usepackage{wrapfig}
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
