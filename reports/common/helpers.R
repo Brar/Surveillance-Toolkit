@@ -364,20 +364,64 @@ include_shared <- function(file_name) {
   )
 }
 
+# The base of the address of a release page of the infectious-agent list: the
+# repository's releases carry the tag `infectious-agents-v` before the version.
+# The address is no translation string; this constant and the stored version
+# build it alone.
+infectious_agents_release_url_base <-
+  "https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v"
+
+# NEOIPC-PERMANENT(infectious-agents-release-from-metadata): a stored dataset
+# predates the metadata's release member and stores no release forever, so its
+# tables keep the sentence that names the list alone; no deployment can change
+# what a persisted dataset holds.
+
 #' The shared source note under each infectious-agent table
 #'
 #' Names the closing section in words so a reader finds the sources' terms wherever
 #' the list's content is reproduced. The section name is filled from the report's own
 #' heading string, so the note and the heading stay in step through translation.
 #'
+#' Where every dataset the tables read stores the same release of the list, the note
+#' names it too — which release a reporting group's names follow cannot otherwise be
+#' looked up. The name is the version stored in each dataset's metadata, hyperlinked
+#' to that release's page. A dataset that stores no release, and a report whose two
+#' datasets name different ones, leave no single answer for the note to give, and the
+#' sentence that names the list alone stands.
+#'
 #' @param gt_tbl The table the note goes under.
+#' @param dataset_metadata The metadata of the datasets the table is built from: the
+#'   Reference Report's three tables pass `list(reference_data$metadata)`, and the
+#'   Partner Report's three pass its own and the reference dataset's metadata,
+#'   `list(benchmark_data$metadata$own, benchmark_data$metadata$ref)`; the reference's
+#'   entry is NULL where no comparison was merged, and no dataset stands behind it.
 #' @return The table with the note added.
-add_infectious_agents_source_note <- function(gt_tbl) {
-  gt::tab_source_note(
-    gt_tbl,
-    source_note = interpolate_translation(
-      sR$infectious_agents_source_note,
-      section = sR$headings$sources_and_attributions))
+add_infectious_agents_source_note <- function(gt_tbl, dataset_metadata) {
+  dataset_metadata <- dataset_metadata[
+    !vapply(dataset_metadata, is.null, logical(1))]
+  versions <- vapply(dataset_metadata, function(metadata) {
+    version <- metadata$infectious_agent_tables$version
+    if (is.character(version) && length(version) == 1L &&
+        !is.na(version) && nzchar(version)) version else ""
+  }, character(1L))
+  if (length(versions) > 0L && !any(versions == "") &&
+      length(unique(versions)) == 1L) {
+    release <- paste0(
+      "[", versions[[1L]], "](",
+      infectious_agents_release_url_base, versions[[1L]], ")")
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = gt::md(interpolate_translation(
+        sR$infectious_agents_source_note_release,
+        release = release,
+        section = sR$headings$sources_and_attributions)))
+  } else {
+    gt::tab_source_note(
+      gt_tbl,
+      source_note = interpolate_translation(
+        sR$infectious_agents_source_note,
+        section = sR$headings$sources_and_attributions))
+  }
 }
 
 #' The formula of a rate, as a table's footnote prints it
@@ -415,6 +459,14 @@ world_bank_class_keys <- c(
   LM = "lower_middle_income",
   L = "low_income")
 
+# Whether format_countries() names an income group for a list of countries:
+# where one of them has a class that the reports know. A list without the class
+# column, or whose classes are all missing, names none.
+names_an_income_group <- function(countries) {
+  any(gsub("\\s+", "", countries[["wb_class"]]) %in%
+        names(world_bank_class_keys))
+}
+
 get_localised_world_bank_class_names <- function(x) {
   x |>
     purrr::map_chr(
@@ -430,17 +482,15 @@ get_localised_world_bank_class_names <- function(x) {
 # so the file is checked once, the same way, wherever it is consumed. A path
 # given explicitly must exist: neoipcr refuses a missing file like any other
 # invalid list, so a mistyped path cannot silently drop every exception and
-# remove the records it was meant to keep. With no path, the conventional
-# file beside the report is read when present; otherwise the result is
+# remove the records it was meant to keep. With no path, the result is
 # `FALSE` — no list, every flagged record removed — the value
 # `dhis2_dataset_options(include_invalid_patients =)` takes without a list.
+# No file is looked for then: a list changes the figures, so only one that the
+# caller names counts.
 get_validation_exceptions <- function(x) {
   if (!is.null(x))
     return(neoipcr::read_validation_exceptions(x))
-  default_file <- "validation-exceptions_ref.csv"
-  if (file.exists(default_file))
-    return(neoipcr::read_validation_exceptions(default_file))
-  logWarn("Validation exception file not found: '{default_file}'",
+  logInfo("No list of validation exceptions was named, so nothing that the validation finds is exempted.",
           namespace = "report-common")
   FALSE
 }
@@ -833,7 +883,7 @@ mailto_encode <- function(x)
 #' The Validation Report's hint on requesting a validation exception
 #'
 #' The sentence, with its link to the NeoIPC support team, which opens an
-#' e-mail asking for what the team needs to assess the request and to write
+#' email asking for what the team needs to assess the request and to write
 #' the exception record: the department, the patient, the enrolment, the
 #' form, and the rule.
 #' @param sR String resources
@@ -929,10 +979,10 @@ get_dataset_options <- function(
     include_world_bank_class = "full",
     include_country = "full",
     include_department = "pseudo",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = if (!is.null(reportingCountries))
@@ -943,6 +993,41 @@ get_dataset_options <- function(
     include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
     include_invalid_patients = get_validation_exceptions(
       validationExceptionFile))
+}
+
+#' Import records at neoipcr's pseudonymized tier
+#'
+#' The import of the reports that print figures and name no record. A neoipcr
+#' before 0.0.0.9009 refuses it before its first request, and advises the full
+#' tier, which these reports never ask for; the refusal given here names the
+#' version instead. Every other error passes as it is, one of the same class
+#' included, which neoipcr also raises for data that a rule cannot judge.
+#' @param connection_options,dataset_options As `neoipcr::import_dhis2()` takes
+#'   them
+#' @return The imported dataset
+import_pseudonymized <- function(connection_options, dataset_options) {
+  withCallingHandlers(
+    neoipcr::import_dhis2(connection_options = connection_options,
+                          dataset_options = dataset_options),
+    neoipcr_validation_needs_facts = function(e) {
+      if (!neoipcr_takes_pseudonymized()) {
+        rlang::abort(c(
+          paste0("This report imports no identifier of a patient, which needs ",
+                 "neoipcr 0.0.0.9009 or later."),
+          x = paste0("The neoipcr loaded, ", utils::packageVersion("neoipcr"),
+                     ", refuses such an import."),
+          i = "Install release 0.0.0.9009 of neoipcr or a later one."),
+          call = NULL)
+      }
+    })
+}
+
+#' Whether the neoipcr loaded validates a pseudonymized import
+#'
+#' Told by a function that neoipcr exports from the same release on, since its
+#' version number does not tell: between two releases it stays the earlier one.
+neoipcr_takes_pseudonymized <- function() {
+  "filter_for_calculation" %in% getNamespaceExports("neoipcr")
 }
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.
@@ -1708,6 +1793,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
   if (!is.null(counts$n_patients_with_severe_infection)) {
     result$numberOfPatientsWithSevereInfection <- format_integer(
       counts$n_patients_with_severe_infection
+    )
+  }
+
+  # The patient records without a recorded birth weight: optional as well,
+  # since a dataset over a birth-weight class or gestational-age range has no
+  # such count.
+  # NEOIPC-PERMANENT(dataset-format): see the patients with a severe infection
+  # above; a stored dataset without the count gives no figure, never a 0.
+  if (!is.null(counts$n_patients_without_birth_weight)) {
+    result$numberOfPatientsWithoutBirthWeight <- format_integer(
+      counts$n_patients_without_birth_weight
     )
   }
 

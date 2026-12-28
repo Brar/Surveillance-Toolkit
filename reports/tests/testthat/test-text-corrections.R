@@ -267,8 +267,7 @@ test_that("the introduction speaks of the dataset and hyphenates the unit", {
 # What causes an infection is an infectious agent: in the resistance table's
 # heading and rate name, in every introduction of the Partner Report, and in
 # every string of the two layers that prints for a dataset of the current
-# release, but for the methods text on the intervals, which counts "pathogens
-# tested". The strings for a dataset of an older release keep the words of the
+# release. The strings for a dataset of an older release keep the words of the
 # measures that they define, and "recognized pathogen" is a defined term.
 test_that("the headings, introductions, and strings speak of infectious agents", {
   config <- common_yaml()
@@ -289,8 +288,7 @@ test_that("the headings, introductions, and strings speak of infectious agents",
   expect_identical(names(prose)[older_words(prose)], character(0))
   strings <- unlist(c(config, yaml::read_yaml(
     report_file("Partner-Report", "content", "_sR.yaml"))))
-  kept <- c("methods.ci_rates",
-            paste0("tbl-organism-resistance-rate.",
+  kept <- c(paste0("tbl-organism-resistance-rate.",
                    c("n_footnote", "pooled_footnote", "rate_denominator",
                      "rate_numerator", "rate_footnote")),
             paste0("methods.", c("agent_per_infection", "resistant_pathogens",
@@ -298,6 +296,29 @@ test_that("the headings, introductions, and strings speak of infectious agents",
                                  "infectious_agent_detection")))
   expect_identical(setdiff(names(strings)[older_words(strings)], kept),
                    character(0))
+})
+
+# The Validation Report's reader has the forms beside it, whose fields for the
+# infectious agents are named Organism: the report keeps that word only where
+# it quotes such a field, so that the reader finds it.
+test_that("the Validation Report speaks of infectious agents, but for a field's name", {
+  files <- list.files(report_file("Validation-Report", "en"), "[.]Rmd$",
+                      full.names = TRUE)
+  expect_gt(length(files), 60L)
+  texts <- c(
+    vapply(stats::setNames(files, basename(files)), function(file)
+      paste(readLines(file, warn = FALSE, encoding = "UTF-8"),
+            collapse = " "), ""),
+    unlist(yaml::read_yaml(
+      report_file("Validation-Report", "content", "_sR.yaml"))))
+  own_words <- gsub("{organisms}", "", texts, fixed = TRUE)
+  for (quoted in c("'Organism(s) identified from...'", "'Organism 1'", "'Organism 3'")) {
+    expect_true(any(grepl(quoted, texts, fixed = TRUE)), info = quoted)
+    own_words <- gsub(quoted, "", own_words, fixed = TRUE)
+  }
+  expect_identical(
+    names(texts)[grepl("organism|pathogen", own_words, ignore.case = TRUE)],
+    character(0))
 })
 
 # A positive culture whose infectious agent the released list cannot classify
@@ -332,9 +353,9 @@ test_that("the note on the kinds of sepsis/BSI counts only what there was", {
   })())
 })
 
-# The header states the reporting period beside the instant of the import: the
-# two dates that a Partner Report's build passed, or that a Reference Report's
-# dataset stores. One date alone, or none, is no period.
+# The Partner Report's header states the reporting period beside the instant of
+# the import: the two dates its build passed. One date alone, or none, is no
+# period.
 test_that("the header's reporting period joins its two dates", {
   local((function() {
     install_render_setup("Reference-Report", "all")
@@ -354,81 +375,43 @@ test_that("the header's reporting period joins its two dates", {
   })())
 })
 
-# The assignment that sets a value in the setup: the statement beginning at
-# the line that opens with the given text, taken up to the parentheses that
-# close it, so that a test can run the setup's own line rather than a copy.
-setup_assignment <- function(report, opening) {
-  lines <- readLines(report_file(report, "_setup.qmd"), warn = FALSE)
-  start <- grep(opening, lines, fixed = TRUE)
-  expect_length(start, 1L)
-  text <- lines[start]
-  count <- function(s, ch) nchar(gsub(ch, "", s, fixed = TRUE))
-  # A statement taken so far stands complete when no openings wait and it
-  # ends where a line may end a whole expression: as a list item on the
-  # comma, or where R's own parser accepts the text.
-  complete <- function(s) {
-    if (count(s, ")") - count(s, "(") > 0) {
-      return(FALSE)
-    }
-    trimmed <- trimws(s)
-    identical(substring(trimmed, nchar(trimmed)), ",") ||
-      !is.null(tryCatch(parse(text = s), error = function(e) NULL))
-  }
-  i <- start
-  while (!complete(text)) {
-    i <- i + 1L
-    text <- paste(text, lines[i], sep = "\n")
-  }
-  text
-}
-
-# The Reference Report states the period that its dataset was calculated for.
-# The dates of the call bound no dataset that stores none, so they neither
-# stand in for its period nor complete a half of it.
-test_that("the reference setup states the period of its dataset, whatever the call names", {
-  local((function() {
-    install_render_setup("Reference-Report", "none")
-    run_reference <- function(from, to, stored = list()) {
-      stmt <- setup_assignment("Reference-Report", "dR$reportingPeriod <-")
-      env <- new.env(parent = environment())
-      env$params <- list(reportingPeriodFrom = from, reportingPeriodTo = to)
-      env$reference_data <- list(metadata = list(dataset_options = stored))
-      env$dR <- list()
-      eval(parse(text = stmt), envir = env)
-      env$dR$reportingPeriod
-    }
-    stored <- list(surveillance_end_from = as.Date("2024-01-01"),
-                   surveillance_end_to = as.Date("2026-10-31"))
-    printed <- paste(format_date_named(stored$surveillance_end_from, sR),
-                     format_date_named(stored$surveillance_end_to, sR),
-                     sep = "\u2013")
-    for (from in list(NULL, "2026-01-05")) {
-      for (to in list(NULL, "2026-06-30")) {
-        expect_identical(run_reference(from, to, stored), printed)
-        expect_null(run_reference(from, to))
-        expect_null(run_reference(from, to, stored["surveillance_end_from"]))
-        expect_null(run_reference(from, to, stored["surveillance_end_to"]))
-      }
-    }
-  })())
-})
-
-# Both headers print the period the setup answered: the Reference header
-# above its definition list, the Partner header in its own title block and
-# again in the comparison branch.
-test_that("the headers print the reporting period the setup answered", {
+# The Partner header prints the period the setup answered: in its own title
+# block and again in the comparison branch. The Reference Report has no such
+# line: its selected surveillance end dates give the same bounds.
+test_that("the Partner header prints the reporting period, the Reference header not", {
   reference <- readLines(report_file("Reference-Report", "_header.qmd"),
                          warn = FALSE)
+  setup <- readLines(report_file("Reference-Report", "_setup.qmd"),
+                     warn = FALSE)
   partner <- readLines(report_file("Partner-Report", "_header.qmd"),
                        warn = FALSE)
-  expect_gte(length(grep("if (!is.null(dR$reportingPeriod))", reference,
-                         fixed = TRUE)), 1L)
-  expect_gte(length(grep("paste0(\":   \", dR$reportingPeriod)", reference,
-                         fixed = TRUE)), 1L)
+  expect_identical(length(grep("dR$reportingPeriod", reference,
+                               fixed = TRUE)), 0L)
+  expect_identical(length(grep("dR$reportingPeriod", setup,
+                               fixed = TRUE)), 0L)
   expect_gte(length(grep("if (!is.null(dR$reportingPeriod))", partner,
                          fixed = TRUE)), 2L)
   expect_gte(length(grep("sR$headerList$reportingPeriod", partner,
                          fixed = TRUE)), 2L)
+})
+
+# And the whole report prints no reporting-period line even over a dataset
+# that stores both dates: the resources still hold the label, for the Partner
+# Report's line, but the Reference Report's header reads none of it.
+test_that("the reference report prints no reporting-period line", {
+  local((function() {
+    install_render_setup("Reference-Report", "none")
+    term <- term_label(sR$headerList$reportingPeriod, sR)
+    expect_true(nzchar(term))
+    dataset <- fixture_reference_dataset()
+    dataset$metadata$dataset_options$surveillance_end_from <-
+      as.Date("2024-01-01")
+    dataset$metadata$dataset_options$surveillance_end_to <-
+      as.Date("2026-10-31")
+    report <- knit_reference_report(dataset)
+    expect_null(report$message)
+    expect_identical(sum(visible_lines(report) == term), 0L)
+  })())
 })
 
 # The certificate and the patient data report print their dates through the

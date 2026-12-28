@@ -613,6 +613,12 @@ test_that("the loader self-check refuses a marked figure whose measures stand", 
       expect_error(withheld_marked_benchmark_check(restored, marks),
                    paste(piece_name, "piece holding measures"))
     }
+    # The count that the engine withholds with the figure must not stand
+    # either.
+    restored <- bnch
+    restored$n_patients_without_birth_weight$n_ref <- 0L
+    expect_error(withheld_marked_benchmark_check(restored, marks),
+                 "n_patients_without_birth_weight left a reference figure")
     # The same tampering under a piece mark: the piece the mark names must
     # not stand with values either.
     piece_marks <- list(list(table = "birth_weight_figure",

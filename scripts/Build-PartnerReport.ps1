@@ -74,7 +74,7 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER ValidationExceptionFile
     CSV file listing patients to include despite failed validation, passed to the data generation and the
-    report. Resolved against the caller's current location.
+    report. Resolved against the caller's current location. Without it, no list applies.
 
 .PARAMETER IncludeTestData
     Include the patients of test departments in the report data; without it, patients of departments flagged

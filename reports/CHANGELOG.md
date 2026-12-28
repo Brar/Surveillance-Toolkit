@@ -15,6 +15,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
+- The Reference Report's title page closes with the disclaimer that Article 29.5
+  of the grant agreement asks for: the report reflects only the author's view,
+  and the Commission is not responsible for any use that may be made of the
+  information it contains. The reports by birth weight and gestational age carry
+  it too, and no other report does.
+- The closing section "Sources and Attributions" of the Partner and Reference
+  Reports has a third part, "Sources of Other Classifications". It names the
+  International Classification of Health Interventions (ICHI) of the World
+  Health Organization, where the footnote of the table of surgical procedures
+  gives one of its codes, and the World Bank's country and lending groups,
+  where the title page groups the countries by them.
 - The birth-weight and gestational-age case-mix figures of the Partner and
   Reference Reports describe their values to a screen reader in the HTML reports,
   not just their construction. The PDFs carry no structure tags, so the
@@ -40,8 +51,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   classification, and the ATC/DDD index among them — and the two documents
   behind the Access share's targets; a translated edition notes there that its
   infectious-agent names come from the
-  list's translation catalogue. The three infectious-agent tables of both
-  reports say where the names they print come from. The Reference Report's
+  list's translation catalogue. The section stands in two halves, for the
+  infectious agents and for the antibiotics, and lists only the sources that a
+  printed table rests on, so the report of a birth-weight class or a
+  gestational-age range lists fewer of them. The three infectious-agent tables
+  of both reports say where the names they print come from, with the release
+  of the list and a link to its page where the dataset stores the release. The
+  Reference Report's
   licence also reaches its PDF's own metadata, as a rights statement that
   declares its own language and without a licence URL.
 - The text Quarto generates when a report renders — the contents
@@ -194,6 +210,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   (rule 74), such as the CVC days or the antibiotic days. A new problem detail says why a blank does
   not mean 0 and how to complete the form, and the note on warnings now covers a missing value that
   only some of the analyses need.
+- The Validation Report warns of each other compulsory answer that a completed form leaves blank and
+  that the analyses use (rule 75), such as the main procedure code or the wound class of a surgical
+  procedure, the device association of a sepsis or pneumonia, or the type of a surgical site infection.
+  It names the field as the form does, and a new problem detail says what the analyses do with a blank
+  and how to complete the form.
+- The Validation Report's instructions for reopening a completed form say which recorded values the
+  team notes first. Once the form is open for editing, the platform can delete the infectious agents
+  or antibiotic substances that depend on an answer while that answer is blank.
 - The reports say what a reference dataset leaves out. A withheld reference figure of the
   Partner Report's tables prints as an em dash footnoted as withheld, and a withheld quartile
   keeps the bounds of its interval hidden while the intervals of the quartiles that stand go on
@@ -250,9 +274,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   and a pooled interval resting on few degrees of freedom is marked on the share. The
   Partner Report notes both its own share and the reference's, and where no interval
   prints, the notes keep their short forms.
+- The Reference Report's overview list gives the number of patient records without a recorded
+  birth weight, which belong to no birth-weight class. The reports of the birth-weight classes
+  and gestational-age ranges do not give it, and a dataset stored without this count prints no
+  entry for it.
 
 ### Changed
 
+- The Reference Report's whole list of report details stands on the first
+  page, the longest report's included, since the empty space below the
+  title-page logo is smaller.
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the
   whole dataset, of which the report presents one class or range. It gave the
@@ -261,42 +292,21 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The EU emblem in the footer of the Reference Report, the Partner Report, and
   the Partner Certificate is a vector drawing, made from the European Union's
   description of the emblem, and just over one centimetre high, where it was a
-  coarse and smaller bitmap. The funding statement beside it stands as high as
-  the emblem.
+  coarse and smaller bitmap. The funding statement stands beside its middle.
 - In the PDF, the infectious-agent table of the Partner and Reference Reports
-  now takes a landscape page of its own that opens with the table's caption
-  and holds its notes with it, while the section heading and the texts
-  opening the section stand in the portrait flow before it. The antibiotic
-  use table, which runs over several landscape pages in any case, still opens
-  its landscape page with its heading. A table that fits the portrait page,
-  and the sentence in the place of a withheld table, keep their heading and
-  texts portrait as before.
-- The landscape page of the Partner and Reference Reports is landscape in its
-  own right: the header stands at the top and the footer, with its emblem,
-  funding statement, rule, and page number, at the bottom, all upright. Before,
-  these pages were portrait sheets whose text was set sideways and turned by the
-  viewer, so the header and footer lay along the reader's left edge rather than
-  at top and bottom, and the emblem could cover the funding statement. The
-  switch widens the body to the landscape page, keeps the header and footer
-  aligned with it, and leaves the pages before and after as they were.
-- A page no longer tears one line out of a note under a table.  The filter
-  that lets such a note divide across pages kept its lines inside one
-  paragraph, where the widow and club penalties reach only the paragraph's own
-  boundaries; the filter now ends every note as a paragraph of its own,
-  without the document's paragraph space, and carries those penalties at ten
-  thousand, so a note's first and last line hold to its body.  A note of up to
-  three lines keeps whole; a note of four or more can still divide in its
-  middle, with two lines at least on each side.  A note of a single line can
-  still move alone to the next page's head or stand alone at a page's foot,
-   since the block now divides between its notes.
-- A wrapped line of an indented table row label now begins under the first
-   line's text, not a space left of it.  gt indents a row label with a fixed
-   space and its LaTeX writer adds one further space after the indent, which
-   only the first line pays; the reports' hanging indent counted the indent
-   but not that space, so a label long enough to wrap hung its continuation
-   lines a space short of the first line's text, and the row's level read
-   away.  The hang now counts the space too, as one space of the cell's base
-   font.
+  takes a landscape page of its own, which opens with the table's caption and
+  holds its notes too. The section's heading and its texts stand on the portrait
+  page before it. The table of antibiotic use, which runs over several landscape
+  pages, still opens them with its heading.
+- The landscape pages of the Partner and Reference Reports are landscape
+  themselves: the header stands at the top and the footer at the bottom, both
+  upright. They were portrait sheets that the viewer turned, so that header and
+  footer lay along the sides and the emblem could cover the funding statement.
+- A page no longer parts a single line from a note under a table. A note of up
+  to three lines stays whole, and a longer one divides with at least two lines
+  on each side.
+- A wrapped line of an indented row label begins exactly under the text of the
+  first line, where it stood a space to its left.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
@@ -352,9 +362,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   sentence follows the lists of what is high, which it preceded.
 - The Validation Report's message on a sepsis form without an infectious agent that does not meet the
   definition of clinical sepsis names systemic antibiotic therapy, as the protocol's definition does,
-  where it said intravenous. Its messages on a manually entered name that cannot be assigned speak of an
-  infectious agent, where they said pathogen, and of a secondary bloodstream infection, where one said
-  secondary sepsis.
+  where it said intravenous. Its messages on a manually entered name that cannot be assigned and their
+  explanation speak of an infectious agent, where they said pathogen, and of a secondary bloodstream
+  infection, where one said secondary sepsis. So do the message on a secondary bloodstream infection item
+  that disagrees with what was recorded, and its explanation, where they said organisms. The explanation
+  now quotes the names of the forms' fields, which keep that word, and no longer asks to clear them: with
+  any answer but 'Yes', the form hides and clears the fields for the infectious agents of the secondary
+  bloodstream infection by itself, so a reader who looked for fields to clear found only those for the
+  infectious agents of the pneumonia or the surgical site infection. The report's own words spell enrolment
+  and email alike throughout; only quotations of the screen say enrollment.
 - The Partner Report's introductions say what a table or figure is for and when to look closer, and
   leave to the methods text that follows what a figure is and how it is counted; both said much of it.
   The introduction to the secondary bloodstream infections thus no longer gives the protocol's
@@ -393,17 +409,19 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   A value that is empty or only whitespace counts as not given: the data step is called without it and
   no pair reaches the render.
 - The case-mix distribution figures read the case-mix figures as the engine now returns them.
-  The reference dataset stores no counts, so the Reference Report draws a density curve over
-  its marks instead of a histogram and counts its records from the marks; its marks may stand
-  at the centres of the bins the engine rounds them to. A reference curve, which the engine
-  stores only across a span where each tail still holds records of at least
+  The Reference Report draws the reference's counts per bin as a histogram beneath their
+  density curve and counts its records from the marks; its marks may stand
+  at the centres of the bins the engine rounds them to. The reference's bars and curve, which
+  the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
-  largest together at least a tenth of the largest one's part, now stands, point by point,
-  at the height a bin of the report's own count would carry, while its area covers only
-  the span it kept, short of the department's bars in the Partner Report and of a full
-  histogram in the Reference Report, by the share of the distribution outside that span;
-  a reference dataset that admits no such span renders with no reference curve at all,
-  and the alternative text and the caption then name only what is drawn, while the box
+  largest together at least a tenth of the largest one's part, leave out the lowest and the
+  highest values, whose patients count in the box plot and in the figure's number of
+  patients, as the caption says. The curve stands on the scale of a count per bin, in the
+  Partner Report of the department's own. A reference dataset that admits no
+  such span renders with neither bars nor a curve of the reference, one stored without counts
+  per bin with its curve alone, and one stored before the marks carried the record count
+  draws none of its counts, which cover the lowest and the highest values as well; the
+  alternative text and the caption then name only what is drawn, while the box
   plots still show both datasets. The Partner Report's gestational-age axis breaks follow
   the department's bars: the middles of the completed weeks in a dataset the engine stores
   now, whole weeks in one stored before neoipcr 0349e55. Its comparison of the median birth
@@ -420,9 +438,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference figure below ten records print a note in place of the figure, and both reports
   read the record count from the marks, falling back to an older stored figure's frequency
   table wherever the marks carry no count — including in a figure that joins an older
-  dataset's rows beside a newer one's. The Methods section's text on the case-mix figures
-  now says what each report draws: the distribution as a density curve, with the Partner
-  Report's department counts per bin as bars beneath it.
+  dataset's rows beside a newer one's. The Methods section no longer describes these figures,
+  whose captions say what each one draws.
 - Every report now halts its render when a chunk fails, rather than typeset the R error into the body and let the
   chunks after it run on without what that chunk bound. The shared `common/error-halt-guard.R` replaces knitr's
   `error` output hook, so a failing chunk stops the render wherever it runs and the halt names the chunk that
@@ -450,11 +467,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the render. The two patient-selection switches of `Generate-PartnerData.R`,
   `-n`/`--includeNonCorePatients` and `-t`/`--includeTestData`, take a
   `<true|false>` value and stand true when the flag is given alone.
-- The report headers state the reporting period, its two dates joined by an en
-  dash, beside the instant the import finished: the Partner Report the one the
-  build passed, and the Reference Report the one its dataset was calculated
-  for, the same in every render of that dataset. A report without two such
-  dates states none.
+- The Partner Report's header states the reporting period the build passed, its
+  two dates joined by an en dash, beside the instant the import finished; a
+  report without two such dates states none.
 - The reports print a date as the day, the month's name and the year from
   each report language's own strings, no longer leaving the layout to the
   rendering machine's locale, and timestamps as the time of day in UTC; the
@@ -471,7 +486,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   table's name, heading, and introduction where they spoke of organisms; the
   defined term "recognized pathogen" stands, as it marks the contrast with the
   common commensals. The texts that print only for a dataset of an older
-  release and the methods text on the intervals still carry the older words.
+  release still carry the older words.
 - The introductory list's mean surveillance time divides the patient-days by
   the admissions instead of the patient records: the figure answers how long
   an admission stood under surveillance, which is what its name says.
@@ -543,10 +558,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   other messages remove the patient record.
 - The Partner Certificate reads its certified period from the department's stays: the two
   year values now join the events by the stay's department (`enrollment_department_key`)
-  instead of the plain `department_key` neoipcr retired from the events table. The certificate
-  needs the release of neoipcr that introduced `enrollment_department_key`, `v0.0.0.9009`:
-  rendered with an older neoipcr, whose events carry no department of the stay, it leaves
-  the certified period out of the document and prints a note naming that release. A form
+  instead of the plain `department_key` neoipcr retired from the events table. A form
   of the department's stay recorded under another organisation unit now counts in the
   department's certified period.
 - The Partner Report now defaults the secondary bloodstream infection table
@@ -770,10 +782,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   From a location that is no folder, such as the registry, a relative path is refused.
 - The NeoIPC logo on the title pages and in the page headers of the PDFs is vector artwork in the
   brand's exact colours, sharp at any size, at the place and in the size of the picture it replaces.
+- The methods of both reports describe the confidence intervals that the figures beside them have, which
+  allow for events that cluster in the same patients and departments; for a dataset that an earlier release
+  stored, they name that release's methods. The Partner Report adds whether the department's own intervals
+  take the clustering found in the network. The methods described the earlier intervals for every dataset.
 - The Reference Report of a birth-weight class or a gestational-age range names it on its cover and in the
   title of the PDF or HTML file, as its citation does. The title was that of the overall report.
-- A Partner Report rendered from a stored file no longer warns that it finds no file of validation exceptions,
-  which only an import reads.
+- Only a list of validation exceptions that the caller names counts, by `-ValidationExceptionFile` or the
+  report's `validationExceptionFile` parameter. A render of the Partner or the Reference Report applied a file
+  `validation-exceptions_ref.csv` in the folder of its sources without a word, and warned where there was none.
+  Whoever relied on that file has to name it now.
 - `Build-PartnerReport.ps1` names the class or range of the reference that it was given in the names of its files,
   such as `…_Partner-Report_<department>.500-999-g.en.pdf`. The reports of one department against several
   references differed there in their time alone.
@@ -787,9 +805,27 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - `-Verbose` and `-Debug` show the lines of the renders and of the data steps in the builds of all five reports,
   and not only in that of the Partner Report. `-Verbose:$false` and `-Debug:$false` no longer count as asking for
   them.
+- The Partner Report, the Reference Report, and the Partner Certificate import patients, stays, and events at
+  neoipcr's pseudonymized tier, without the id of a patient. Their figures are those of a full import, which
+  adds identifiers alone and stays with the Validation Report and the Patient Data Report. The Partner Report
+  imports no name of its department or hospital either. All three need neoipcr 0.0.0.9009 or later, and name it
+  where an older one refuses such an import.
+- The archive that `Build-ReferenceReport.ps1 -BackupDataset` writes holds no id of a patient, no name or code
+  of a department, and no free text, but each patient's birth weight, gestational age, and exact dates. It held
+  the descriptions of the procedures and the signs of infection as they were typed, and where the build had a
+  list of validation exceptions, the id of every patient and the departments of that list. The figures can be
+  calculated from it again, but neoipcr's `validate()` cannot run on it.
+- The Partner Certificate says that a department has no completed stay in the period asked for, or that the
+  code may be wrong. It said that it could not find the department.
+- The signatory's name and the date print over the signature on the Partner Certificate, so that an image
+  without a transparent background hides neither.
+- The footer of the Partner Certificate stands half a centimetre higher, and the signature, the name, and the
+  date with it. An office printer, which leaves the paper's edge blank, could cut off a strip of the EU emblem.
 
 ### Removed
 
+- `reports/common/getDataset.R`, a script that wrote a full import, with the patients' ids, to a JSON file. No
+  report used it, and it failed before its import unless it was told to skip the validation.
 - The `sparseDataThreshold` parameter of both reports, their language wrappers, and both build
   scripts: a threshold is set where the figures are calculated (neoipcr's
   `calculate_reference_data()`, `calculate_department_data()`, and `get_benchmark_data()`), not
@@ -797,6 +833,17 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The PDFs of the Partner and Reference Reports no longer give an included
+  figure a transparency group twice. LaTeX's graphics driver wrapped every
+  PDF it includes in a group of its own, and the figures from Cairo bring one
+  of their own, so the object of each case-mix figure carried the `/Group` key
+  twice, which a PDF dictionary may not have. The reports turn the driver's
+  group off, so that each figure keeps its own.
+- The Partner Certificate renders on Windows with a signature image that lies outside the folder of its
+  sources. The path lost its backslashes, so that LaTeX did not find the image.
+- The builds of the Partner Certificate and of the Validation Report leave no images beside the PDF, which
+  holds them. The certificate's left a copy of the signature where its image lay in the folder of the sources,
+  and the Validation Report's its screenshots.
 - The Partner Report's table of secondary bloodstream infections gives the formula of its rate also in a
   report without reference data. It stood only in the layout with a reference.
 - A render with neoipcr from a local source no longer installs `pkgload`. It stops and names the command
@@ -810,12 +857,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   itself. The indent stood on the first line alone, so the continuation of a long infectious-agent
   name began at the cell margin and the row's level in the tree read away on the wrap; the wrapped
   line now hangs to the same width the first line was printed at.
-- A wrapped row label set in both italics and bold keeps that hang too. gt
-  consolidates the two styles of one cell into a single group, and the hanging
-  indent filter stepped behind a single-style group's opening only, so a label
-  of that shape got no hang and its wrapped line began a gt space short of the
-  first line's text — the shape of an order's or genus's label, which the
-  reports set bold and whose rank sets italic.
+- So does a wrapped row label in bold italics, such as the name of an order or a genus.
 - The Patient Data Report renders again. Its sections on infections and on
   surgical procedures called functions that neoipcr no longer exports, so the
   render stopped at the first of them for every patient found, with an infection
@@ -1060,6 +1102,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   count that is not one leaves that figure out as a missing count does; the introduction lists,
   which compare the printed figures as text rather than divide them, keep reading a formatted
   figure.
+- Where a department used no antibiotics, the Partner Report's comparison beneath the table of antibiotic use
+  goes with the table. Switched on, it stood alone and listed the reference's groups as below its 25th
+  percentile.
 
 ## [0.3.0-alpha] - 2026-10-09
 

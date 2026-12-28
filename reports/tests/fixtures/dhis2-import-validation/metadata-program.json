@@ -68,22 +68,59 @@
             },
             {
               "dataElement": {
+                "id": "OVCzlltgwNt",
+                "code": "NEOIPC_SURGERY_IMPLANT",
+                "valueType": "BOOLEAN",
+                "displayName": "NeoIPC Surgery Implant",
+                "displayShortName": "NeoIPC Surg. Implant",
+                "displayFormName": "Implant",
+                "displayDescription": "An implant is a foreign body of non-human origin that is permanently placed into a patient during an operation and is not routinely manipulated for diagnostic or therapeutic purposes (e.g.; vascular prostheses, screws, wires, meshes)."
+              }
+            },
+            {
+              "dataElement": {
+                "id": "vVHhhpB31DW",
+                "code": "NEOIPC_SURGERY_REVISION_PROCEDURE",
+                "valueType": "BOOLEAN",
+                "displayName": "NeoIPC Surgery Revision procedure",
+                "displayShortName": "NeoIPC Surg. Rev. proc.",
+                "displayFormName": "Revision procedure",
+                "displayDescription": "Revision procedures are follow-up, replacement or corrective procedures after an initial procedure."
+              }
+            },
+            {
+              "dataElement": {
+                "id": "BsacMxp5fja",
+                "code": "NEOIPC_SURGERY_PRIMARY_CLOSURE",
+                "valueType": "BOOLEAN",
+                "displayName": "NeoIPC Surgery Primary closure",
+                "displayShortName": "NeoIPC Surg. Primary closure",
+                "displayFormName": "Primary closure",
+                "displayDescription": "The closure of the skin level during the original surgery, regardless of the presence of wires, wicks, drains, or other devices or objects extruding through the incision."
+              }
+            },
+            {
+              "dataElement": {
+                "id": "Yu7iGKrtyeL",
+                "code": "NEOIPC_SURGERY_WOUND_CLASS",
+                "valueType": "INTEGER_POSITIVE",
+                "displayName": "NeoIPC Surgery Wound class",
+                "displayShortName": "NeoIPC Surg. Wound class",
+                "displayFormName": "Wound class",
+                "displayDescription": "An assessment of the degree of contamination of a surgical wound at the time of the surgical procedure.",
+                "optionSet": {
+                  "code": "NEOIPC_WOUND_CLASSES"
+                }
+              }
+            },
+            {
+              "dataElement": {
                 "id": "mWLdYcsxiR6",
                 "code": "NEOIPC_SURGERY_ENDOSCOPIC_PROCEDURE",
                 "valueType": "BOOLEAN",
                 "displayName": "NeoIPC Surgery Endoscopic procedure",
                 "displayShortName": "NeoIPC Surg. Endo",
                 "displayFormName": "Endoscopic procedure"
-              }
-            },
-            {
-              "dataElement": {
-                "id": "OVCzlltgwNt",
-                "code": "NEOIPC_SURGERY_IMPLANT",
-                "valueType": "BOOLEAN",
-                "displayName": "NeoIPC Surgery Implant",
-                "displayShortName": "NeoIPC Surg. Implant",
-                "displayFormName": "Implant"
               }
             },
             {
@@ -128,45 +165,12 @@
             },
             {
               "dataElement": {
-                "id": "vVHhhpB31DW",
-                "code": "NEOIPC_SURGERY_REVISION_PROCEDURE",
-                "valueType": "BOOLEAN",
-                "displayName": "NeoIPC Surgery Revision procedure",
-                "displayShortName": "NeoIPC Surg. Rev. proc.",
-                "displayFormName": "Revision procedure"
-              }
-            },
-            {
-              "dataElement": {
-                "id": "BsacMxp5fja",
-                "code": "NEOIPC_SURGERY_PRIMARY_CLOSURE",
-                "valueType": "BOOLEAN",
-                "displayName": "NeoIPC Surgery Primary closure",
-                "displayShortName": "NeoIPC Surg. Primary closure",
-                "displayFormName": "Primary closure"
-              }
-            },
-            {
-              "dataElement": {
                 "id": "pojfTuJ4RlC",
                 "code": "NEOIPC_SURGERY_INFECTION_SIGNS",
                 "valueType": "LONG_TEXT",
                 "displayName": "NeoIPC Surgery Infection signs",
                 "displayShortName": "NeoIPC Surg. Inf. signs",
                 "displayFormName": "Signs of infection at time of surgery"
-              }
-            },
-            {
-              "dataElement": {
-                "id": "Yu7iGKrtyeL",
-                "code": "NEOIPC_SURGERY_WOUND_CLASS",
-                "valueType": "INTEGER_POSITIVE",
-                "displayName": "NeoIPC Surgery Wound class",
-                "displayShortName": "NeoIPC Surg. Wound class",
-                "displayFormName": "Wound class",
-                "optionSet": {
-                  "code": "NEOIPC_WOUND_CLASSES"
-                }
               }
             },
             {

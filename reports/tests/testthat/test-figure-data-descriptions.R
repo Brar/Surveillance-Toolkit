@@ -40,10 +40,7 @@ test_that("a reference figure below its ten records states no values", {
   marks <- dataset$birth_weight_figure$location_parameters
   marks$n <- 9L
   dataset$birth_weight_figure$location_parameters <- marks
-  res <- run_figure_case(
-    "Reference-Report", "_fig-bw.qmd", "fig-bw", "reference_data", dataset,
-    setup_names = c("figure_record_count", "case_mix_figure_description",
-                    "breaks_bw", "labels_bw", "birth_weight_words"))
+  res <- run_reference_figure("bw", dataset)
   expect_null(res$A)
   expect_match(res$text, sR$fig_ten_records_needed, fixed = TRUE)
   expect_identical(res$alt, sR$`fig-alt`$`fig-bw`$`reference-no-curve`)
@@ -59,10 +56,7 @@ test_that("a fractional reference mean reaches the description at whole grams", 
   # whole; a .7 fraction tells the two readings apart.
   marks$mean <- 2789.7
   dataset$birth_weight_figure$location_parameters <- marks
-  res <- run_figure_case(
-    "Reference-Report", "_fig-bw.qmd", "fig-bw", "reference_data", dataset,
-    setup_names = c("figure_record_count", "case_mix_figure_description",
-                    "breaks_bw", "labels_bw", "birth_weight_words"))
+  res <- run_reference_figure("bw", dataset)
   expect_match(res$alt, alt_birth_weight_words(2790), fixed = TRUE)
 })
 
@@ -245,11 +239,7 @@ test_that("a reference gestational-age figure states its values in weeks and day
   marks$mean <- 240
   fig$location_parameters <- marks
   dataset$gestational_age_figure <- fig
-  res <- run_figure_case(
-    "Reference-Report", "_fig-ga.qmd", "fig-ga", "reference_data", dataset,
-    setup_names = c("figure_record_count", "case_mix_figure_description",
-                    "breaks_wk", "labels_wk", "gestational_age_words",
-                    "birth_weight_words"))
+  res <- run_reference_figure("ga", dataset)
   # The count of the data this report draws stands in the caption alone:
   # the whole description is the construction sentence and the values.
   expect_identical(res$alt, paste(
@@ -285,11 +275,7 @@ test_that("a gestational-age mark at a week's middle reads as completed weeks", 
   marks$mean <- 205
   fig$location_parameters <- marks
   dataset$gestational_age_figure <- fig
-  res <- run_figure_case(
-    "Reference-Report", "_fig-ga.qmd", "fig-ga", "reference_data", dataset,
-    setup_names = c("figure_record_count", "case_mix_figure_description",
-                    "breaks_wk", "labels_wk", "gestational_age_words",
-                    "birth_weight_words"))
+  res <- run_reference_figure("ga", dataset)
   expect_identical(res$alt, paste(
     sR$`fig-alt`$`fig-ga`$`reference-no-curve`,
     interp_alt("values-reference",

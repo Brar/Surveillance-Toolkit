@@ -10,14 +10,17 @@
 #
 # The corpus's scenarios are the ones the generator's rule cohort builds, one
 # stay per rule; the expected table below names each patient by the NeoIPC-ID
-# the generator gives it in build order. Four rules stand beside their
+# the generator gives it in build order. Five rules stand beside their
 # scenario's own rule because the invented record that reaches one rule
 # unavoidably breaks the other: rule 3's stay carries its enrolment a day
 # before the admission, which also miscounts the patient days rule 18 reads;
 # rule 52's half-filled substance slot also leaves the summed substance days
-# below the antibiotic days rule 21 compares; and rule 73's patient holds an
+# below the antibiotic days rule 21 compares; rule 73's patient holds an
 # enrolment with no events, which is itself the missing end and admission
-# event rules 25 and 26 report.
+# event rules 25 and 26 report; and the substance days that exceed the
+# patient days rule 63 reads must stay within the antibiotic days, whose
+# owner rule 62 would otherwise take the pair, so that count exceeds the
+# patient days too and rule 51 reports it.
 #
 #   Rscript reports/tests/run-report-tests.R
 
@@ -90,10 +93,23 @@ expected_patient_rules <- function() {
       "PAT_VR011",               # rule 50: the device association without days
       "PAT_VR012", "PAT_VR012",  # rule 52, and rule 21 with its open slot
       "PAT_VR013",               # rule 64: the event in another department
-      "PAT_VR014", "PAT_VR014", "PAT_VR014"),
+      "PAT_VR014", "PAT_VR014", "PAT_VR014",
       # rules 73, 25, 26: the enrolment with no events at all
+      "PAT_VR015",               # rule 45: the admission past day of life 120
+      "PAT_VR016",               # rule 46: the type-3 admission on day of life 1
+      "PAT_VR017",               # rule 47: the second stay booked as day-of-birth
+      "PAT_VR018",               # rule 51: the device days past the patient days
+      "PAT_VR019",               # rule 53: the substance days past the antibiotic days
+      "PAT_VR020",               # rule 54: the substance in two entries
+      "PAT_VR021",               # rule 62: the two entries past the antibiotic days
+      "PAT_VR022", "PAT_VR022",
+      # rules 63 and 51: the two entries past the patient days, the
+      # antibiotic days that hold them back past the patient days too
+      "PAT_VR023",               # rule 74: the completed end form with a blank count
+      "PAT_VR024"),              # rule 75: the sepsis form with a blank answer
     rule_id = c(1L, 3L, 18L, 5L, 20L, 22L, 49L, 50L, 52L, 21L, 64L, 73L,
-                25L, 26L),
+                25L, 26L, 45L, 46L, 47L, 51L, 53L, 54L, 62L, 51L, 63L, 74L,
+                75L),
     # The finding text as the report prints it, up to the reference to the
     # detailed information (which the test above holds separately). The
     # renderer escapes every punctuation character of a value it interpolates,
@@ -113,7 +129,18 @@ expected_patient_rules <- function() {
       "* Rule 64 (warning): The event is recorded under a department other than the one its stay stands under. The analyses count an infection and its days for the department of the stay wherever the record was recorded, so what the message reports is a record the team wants to look at, not one the analyses misread, and it asks which side of the pair carries the wrong department.",
       "* Rule 73 (warning): The patient record holds no birth weight although a gestational age is recorded. Without a birth weight the patient falls outside the reports that group by birth weight.",
       "* Rule 25: The patient record has a completed enrolment but no surveillance end form.",
-      "* Rule 26: The patient record has a completed enrolment but no admission form."),
+      "* Rule 26: The patient record has a completed enrolment but no admission form.",
+      "* Rule 45: The infant was admitted on day of life 150, after day of life 120, the last day on which an infant is eligible for the surveillance.",
+      "* Rule 46: The admission form records a transfer or readmission after the day of birth, but the day of life at admission is 1; the day of birth is day of life 1, so an infant admitted after it is on day of life 2 or later.",
+      "* Rule 47: The admission form of the enrolment dated 3 June 2024 records the infant as transferred or readmitted on the day of birth, but the patient has an earlier enrolment dated 2 May 2024, so this admission is a transfer or readmission after the day of birth.",
+      "* Rule 51: The number of CVC days (12) exceeds the number of patient days (8).",
+      "* Rule 53: Antibiotic substance entry 1 (Amoxicillin) records more days (8) than the total antibiotic days (5) or the patient days (10).",
+      "* Rule 54 (warning): The antibiotic substance Amoxicillin is recorded in entry 1 and in entry 2, with different numbers of days (3 and 4), probably one for each treatment course, which the analyses add up correctly; the protocol, however, asks for one entry holding the days of all its courses.",
+      "* Rule 62: The antibiotic substance Talampicillin is recorded in more than one entry, and its entries together record more days (7) than the total antibiotic days (5). Separate treatment courses cannot add up to more than the antibiotic days, so either a course was entered twice, an entry records too many days, or the total antibiotic days are too few.",
+      "* Rule 51: The number of antibiotic days (8) exceeds the number of patient days (6).",
+      "* Rule 63: The antibiotic substance Amoxicillin is recorded in more than one entry, and its entries together record more days (8) than the patient days (6). Separate treatment courses cannot add up to more than the patient days either, since a substance day is an antibiotic day and an antibiotic day is a patient day, so either a course was entered twice, an entry records too many days, or the patient days are too few.",
+      "* Rule 74 (warning): The completed surveillance end form does not state the number of probiotic days.",
+      "* Rule 75 (warning): The completed form leaves the field 'Vascular catheter association' blank."),
     stringsAsFactors = FALSE)
 }
 
@@ -184,10 +211,11 @@ test_that("the listing carries each patient's findings as its rule sentences", {
       expect_true(grepl(sentence, block[[1]], fixed = TRUE),
                   info = sentence)
   }
-  # The corpus's two warning rules render as warnings and the error rules
-  # carry no severity word: the warning kinds are part of the corpus's own
-  # design, so their loss would be the corpus or the render drifting.
-  expect_equal(bulleted_warning_rules(out$problems_listing), c(64L, 73L))
+  # The corpus's warning rules render as warnings and the error rules carry no
+  # severity word: the warning kinds are part of the corpus's own design, so
+  # their loss would be the corpus or the render drifting.
+  expect_equal(bulleted_warning_rules(out$problems_listing),
+               c(54L, 64L, 73L, 74L, 75L))
   for (patient_id in paste0("PAT_VR00", 1:4))
     expect_length(blocks[grepl(listing_needle(patient_id), blocks,
                                fixed = TRUE)], 0L)

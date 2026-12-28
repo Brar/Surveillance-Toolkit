@@ -601,7 +601,50 @@ test_that("a figure the twin withholds too is reported as not checked, never as 
   expect_true(all(is.na(shared$true_value)))
 })
 
-test_that("a table the engine takes whole is reported, and an identity may name its rows", {
+test_that("an identity on a row that its table does not hold beside a removal without a key is warned of", {
+  # The engine records without a key that it may have taken rows out of a
+  # table, so that the index does not name them. A row that is missing there
+  # was taken, or its key is mistyped, and nothing tells the two apart.
+  dataset <- function(marks, rows = 1:2) {
+    twin <- list(n_infections = data.frame(
+      inf_type = c("bsi", "hap"), total = c(5L, 3L))[rows, ])
+    twin$withheld <- do.call(audit_fx_index, marks)
+    list(overall = audit_fx_edition("overall", twin, twin, twin$withheld))
+  }
+  at <- function(type) {
+    list(edition = "overall", table = "n_infections", part = "total",
+         keys = c(inf_type = type))
+  }
+  check <- function(editions, target = "bsi", total = "hap", component = "bsi") {
+    audit_check_identity_targets(
+      editions, list(list(name = "sum", target = at(target), total = at(total),
+                          components = list(at(component)))),
+      audit_fx_slot_keys, audit_fx_layout, audit_fx_axis_pieces)
+  }
+  removal <- list(audit_fx_mark("n_infections", "row_removed"))
+  editions <- dataset(removal)
+  expect_silent(check(editions))
+  for (role in c("target", "total", "component")) {
+    said <- tryCatch({
+      do.call(check, c(list(editions), stats::setNames(list("nec"), role)))
+      "no warning"
+    }, audit_identity_row_absent = conditionMessage)
+    expect_match(said, "identity 'sum'", fixed = TRUE, label = role)
+    expect_match(said, "n_infections$total[inf_type=nec]", fixed = TRUE,
+                 label = role)
+  }
+  # An index that names the row says that it was taken.
+  expect_silent(check(dataset(list(
+    audit_fx_mark("n_infections", "row_removed", c(inf_type = "nec")))),
+    total = "nec"))
+  # A table taken whole holds nothing that a key could have found.
+  expect_silent(check(dataset(removal, rows = 0L), total = "nec"))
+  # Without a removal, the key names no figure, which is refused.
+  expect_error(check(dataset(list()), total = "nec"),
+               class = "audit_identity_target_no_row")
+})
+
+test_that("each removal that the engine records is reported, and an identity may name its rows", {
   edition <- audit_fx_control_pair()
   target <- list(edition = "overall", table = "resistance_test_rate_table",
                  part = "n", keys = c(cond = "routine", abr = "mrsa"))
@@ -616,12 +659,17 @@ test_that("a table the engine takes whole is reported, and an identity may name 
       audit_engine_declarations())))
   findings <- audit_fx_run_engine(list(overall = edition))
   removed <- findings[findings$part == "row_removed", ]
+  # The first five go whole. The two detection tables lose the rows that only
+  # the withheld infections explain, and the engine records a removal for each
+  # whether or not a row went.
   expect_setequal(
     removed$table,
     c("abr_infection_rate_table", "abr_infection_rate_ontology_table",
       "infectious_agent_resistance_rate_table",
       "infectious_agent_resistance_rate_ontology_table",
-      "resistance_test_rate_table"))
+      "resistance_test_rate_table",
+      "infectious_agent_detection_rate_per_agent_table",
+      "infectious_agent_detection_rate_per_agent_ontology_table"))
   expect_identical(unique(removed$status), "not-checked")
 })
 
@@ -1888,6 +1936,44 @@ test_that("a stored frequency mark on a bin the edition holds no row for reads a
   expect_identical(
     findings$coordinate,
     "birth_weight_figure$frequency[birth_weight_cat=2000]")
+})
+
+test_that("a bin beyond the points at which a reference's bars end is reported, not read as a zero", {
+  # A reference's bars leave out its ends, whose records its marks count, so a
+  # bin there has no bar whatever it holds. Between the two points at which its
+  # curve begins and ends, a bin without a bar has no infants.
+  reading_of <- function(bin, n, curve = c(925, 1125)) {
+    twin <- list(birth_weight_figure = c(
+      list(density = data.frame(birth_weight = curve,
+                                density = rep(0.1, length(curve)))),
+      audit_fx_figure("950" = 4, "1050" = 3, "1100" = 2),
+      list(location_parameters = data.frame(n = n))))
+    findings <- audit_fx_run(
+      list(bw500 = audit_fx_pair("bw500", twin, list(
+        audit_fx_mark("birth_weight_figure", "frequency",
+                      c(birth_weight_cat = bin))))),
+      list())
+    expect_identical(nrow(findings), 1L)
+    findings[c("status", "true_value")]
+  }
+  zero <- function(finding) {
+    expect_identical(finding$status, "no-identity")
+    expect_identical(finding$true_value, 0)
+  }
+  zero(reading_of("1000", n = 20L))
+  for (bin in c("900", "1150", "1500"))
+    expect_identical(reading_of(bin, n = 20L)$status, "figure-not-in-twin",
+                     label = bin)
+  # Where the bars hold every record that the marks count, as a department's
+  # do, no bin holds more.
+  zero(reading_of("1500", n = 9L))
+  # Bars that leave records out beside no curve say nothing of any other bin.
+  expect_identical(reading_of("1000", n = 20L, curve = numeric())$status,
+                   "figure-not-in-twin")
+  # A number of records that is itself withheld does not say that the bars hold
+  # them all.
+  expect_identical(reading_of("1500", n = NA_integer_)$status,
+                   "figure-not-in-twin")
 })
 
 test_that("a stored frequency mark keyed on a column other than the axis is reported, not read as a zero", {

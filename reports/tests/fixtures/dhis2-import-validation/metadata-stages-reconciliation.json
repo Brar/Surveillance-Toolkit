@@ -30,6 +30,19 @@
         },
         {
           "dataElement": {
+            "id": "rzfND0l97Fl",
+            "code": "NEOIPC_BSI_DEV_ASS",
+            "valueType": "INTEGER_ZERO_OR_POSITIVE",
+            "displayName": "NeoIPC BSI Device association",
+            "displayShortName": "NeoIPC BSI Device assoc.",
+            "displayFormName": "Vascular catheter association",
+            "optionSet": {
+              "code": "NEOIPC_BSI_DEVICE_ASS"
+            }
+          }
+        },
+        {
+          "dataElement": {
             "id": "i4yQcpPDttA",
             "code": "NEOIPC_BSI_NO_POS_CULTURE",
             "valueType": "TRUE_ONLY",
@@ -272,19 +285,6 @@
             "displayName": "NeoIPC BSI Organism 3 name",
             "displayShortName": "NeoIPC BSI Org. 3 name",
             "displayFormName": "- Name"
-          }
-        },
-        {
-          "dataElement": {
-            "id": "rzfND0l97Fl",
-            "code": "NEOIPC_BSI_DEV_ASS",
-            "valueType": "INTEGER_ZERO_OR_POSITIVE",
-            "displayName": "NeoIPC BSI Device association",
-            "displayShortName": "NeoIPC BSI Device assoc.",
-            "displayFormName": "Vascular catheter association",
-            "optionSet": {
-              "code": "NEOIPC_BSI_DEVICE_ASS"
-            }
           }
         },
         {
@@ -583,6 +583,16 @@
         },
         {
           "dataElement": {
+            "id": "kMJlTTKr5VN",
+            "code": "NEOIPC_SSI_INFECTION_PRESENT",
+            "valueType": "BOOLEAN",
+            "displayName": "NeoIPC SSI Infection present",
+            "displayShortName": "NeoIPC SSI Inf. Present",
+            "displayFormName": "Infection present at time of surgery"
+          }
+        },
+        {
+          "dataElement": {
             "id": "P38wa79hn0H",
             "code": "NEOIPC_SSI_PURULENT_DRAINAGE_SUPERF",
             "valueType": "BOOLEAN",
@@ -705,16 +715,6 @@
             "displayName": "NeoIPC SSI Superficial incision opened",
             "displayShortName": "NeoIPC SSI Superficial inc. opened",
             "displayFormName": "Superficial incision opened"
-          }
-        },
-        {
-          "dataElement": {
-            "id": "kMJlTTKr5VN",
-            "code": "NEOIPC_SSI_INFECTION_PRESENT",
-            "valueType": "BOOLEAN",
-            "displayName": "NeoIPC SSI Infection present",
-            "displayShortName": "NeoIPC SSI Inf. Present",
-            "displayFormName": "Infection present at time of surgery"
           }
         },
         {

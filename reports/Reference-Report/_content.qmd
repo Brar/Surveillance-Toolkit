@@ -289,15 +289,12 @@ if (any(prints_median)) cat(sR$benchmarking_guidance, "", sep = "\n")
 # dataset outlives every release, and this report renders a dataset saved
 # before the engine arrived no matter how far compatibility moves on; see the
 # marker of the same scope in `_setup.qmd`.
-ia_slot <- if (identical(infectious_agent_rows, "ontology"))
-  "infectious_agent_detection_rate_per_agent_ontology_table" else
-  "infectious_agent_detection_rate_per_agent_table"
-tbl_data <- reference_data[[ia_slot]]
-if (is.null(tbl_data)) {
-  ia_slot <- "infectious_agent_detection_rate_per_agent_table"
-  tbl_data <- reference_data[[ia_slot]]
+ia_slot <- ia_stored_slot(reference_data, agent_per_infection_slots)
+if (is.null(ia_slot)) {
+  abort_table_not_stored(
+    reference_data, agent_per_infection_slots[length(agent_per_infection_slots)])
 }
-if (is.null(tbl_data)) abort_table_not_stored(reference_data, ia_slot)
+tbl_data <- reference_data[[ia_slot]]
 
 # Rows keyed by node_id come from the classification engine; rows keyed by
 # their printed label come from the taxonomy that preceded it.
@@ -523,7 +520,13 @@ include_localised("_surgery.Rmd")
 .end()
 ```
 
-## `{r} sR$headings$sources_and_attributions`
+```{r}
+#| output: asis
+if (show_infectious_agent_sources || show_antibiotic_sources ||
+    show_ichi_source || show_world_bank_source)
+  cat('::: {.content-visible when-meta="alwaysTrue"}\n\n##',
+      sR$headings$sources_and_attributions, '\n\n:::\n')
+```
 
 ```{r}
 #| output: asis

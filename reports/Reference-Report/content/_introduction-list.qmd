@@ -23,6 +23,13 @@ entry <- function(term, value) {
 lines <- c(
   entry("numberOfDepartments", dR$numberOfDepartments),
   entry("numberOfPatients", dR$numberOfPatients),
+  # Only a dataset over the whole range counts these records, so the reports
+  # of the classes and ranges have no such entry. Withheld with the
+  # birth-weight figure, which says so in its own place, the count has no
+  # value, and no entry either.
+  if (opening_count_printable(dR$numberOfPatientsWithoutBirthWeight))
+    entry("numberOfPatientsWithoutBirthWeight",
+          dR$numberOfPatientsWithoutBirthWeight),
   entry("numberOfAdmissions", paste0(dR$numberOfAdmissions,
     if (!withheld_term("numberOfPatients") &&
         opening_count_printable(dR$numberOfAdmissions) &&
