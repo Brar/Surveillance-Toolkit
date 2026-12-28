@@ -3609,6 +3609,28 @@ InModuleScope 'NeoIPC-Tools' {
             $pkg = [ordered]@{ userRoles = @( [ordered]@{ id = 'URaaaaaaaa1'; name = 'Internal role name' } ) }
             (Get-NeoIPCMetadataTranslationUnit -Package $pkg)[0].Priority | Should -Be 10
         }
+        It 'puts what users read when they need it behind the labels and before the internal names' {
+            $pkg = [ordered]@{
+                dataElements       = @( [ordered]@{ id = 'DEaaaaaaaa1'; code = 'DE1'; name = 'Internal element name'; formName = 'Field label'; description = 'Help text' } )
+                programRuleActions = @( [ordered]@{ id = 'RAaaaaaaaa1'; programRuleActionType = 'SHOWWARNING'; content = 'Warning' } )
+            }
+            $units = Get-NeoIPCMetadataTranslationUnit -Package $pkg
+            ($units | Where-Object { $_.Token -eq 'DESCRIPTION' }).Priority | Should -Be 150
+            ($units | Where-Object { $_.Token -eq 'CONTENT' }).Priority | Should -Be 150
+        }
+        It 'puts a text that states a definition first, whatever kind of text it is' {
+            $script:NeoIPCMetadataDefinitionTexts | Should -Contain 'dataElements/NEOIPC_BSI_AB_TREATMENT/FORM_NAME'
+            $pkg = [ordered]@{ dataElements = @( [ordered]@{ id = 'DEaaaaaaaa1'; code = 'NEOIPC_BSI_AB_TREATMENT'; name = 'Internal element name'; formName = 'Field label' } ) }
+            $units = Get-NeoIPCMetadataTranslationUnit -Package $pkg
+            ($units | Where-Object { $_.Token -eq 'FORM_NAME' }).Priority | Should -Be 300
+            ($units | Where-Object { $_.Token -eq 'NAME' }).Priority | Should -Be 10          # its internal name states nothing
+        }
+        It 'names only definition texts that the committed template has' {
+            $template = Read-NeoIPCMetadataPoText -Text ([System.IO.File]::ReadAllText((Join-Path $script:NeoIPCRepoRoot 'po' 'metadata.pot')))
+            $present = [System.Collections.Generic.HashSet[string]]::new([string[]]@($template | ForEach-Object { $_.Msgctxt }), [System.StringComparer]::Ordinal)
+            @($script:NeoIPCMetadataDefinitionTexts | Where-Object { -not $present.Contains($_) }) | Should -BeNullOrEmpty
+            @($template | Where-Object { $_.Priority -eq 300 }).Count | Should -Be $script:NeoIPCMetadataDefinitionTexts.Count
+        }
         It 'emits a priority flag only for non-default values and round-trips it through read' {
             $e = [System.Collections.Generic.List[object]]::new()
             $e.Add([ordered]@{ Msgctxt = 'a/b/FORM_NAME'; Msgid = 'X'; Msgstr = ''; Fuzzy = $false; Priority = 200 })

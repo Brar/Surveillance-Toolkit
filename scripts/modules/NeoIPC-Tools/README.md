@@ -1224,14 +1224,19 @@ catalogue onto a package removes any translation that the package carries of the
 
 DHIS2 marks `name` translatable on every object, so the surface is large even so, and
 much of it is internal labels. Each string gets a Weblate
-**priority** (`#, priority:NNN`) from `$NeoIPCMetadataTranslationPriorities`, so
-translators clear the user-facing strings first: form-entry labels (`200`) > option
-values / notifications (`150`) > user-facing titles (`100`, the default) > the internal
-remainder (such as data-element names, `10`). Org units are not in the catalogue
-at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never reach it. Retune
-that table as needs change. The flag goes in the template and nowhere else: Weblate
-treats `po/metadata.pot` as this bilingual component's source translation, reads the
-flag there, and strips it when writing each language.
+**priority** (`#, priority:NNN`), and Weblate offers the higher number first: the texts
+that state an infection definition (`300`, named in `$NeoIPCMetadataDefinitionTexts`) >
+what always stands on the screen, the names of fields, options, sections, and stages
+(`200`) > help texts, messages of the rules, and notifications (`150`) > names in lists
+and analyses (`100`, the default) > the internal remainder (such as data-element names,
+`10`), the bands below the first by `$NeoIPCMetadataTranslationPriorities`. Org units are
+not in the catalogue at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never
+reach it. Retune that table as needs change, and name a new field of a definition in the
+list. The flag goes in the template and nowhere else: Weblate treats `po/metadata.pot` as
+this bilingual component's source translation, reads the flag there, and strips it when
+writing each language. It reaches only a language that is added to Weblate afterwards; for
+the others the same priorities are set on Weblate
+([`docs/weblate-component-configuration.md`](../../../docs/weblate-component-configuration.md)).
 
 **Direction matters, and it is not symmetric.** This module **writes** `po/metadata.pot`
 and reads it back nowhere; it **reads** `po/metadata.<lang>.po` and writes them never.
