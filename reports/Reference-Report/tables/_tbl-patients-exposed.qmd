@@ -264,6 +264,18 @@ if (is.null(pe_data)) {
     tab_footnote(
       footnote = sR$`tbl-patients-exposed`$abbreviations_footnote,
       locations = cells_column_spanners(spanners = "span_exposed"),
+      placement = "right") |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$n_footnote,
+        column = sR$table_headers$count),
+      locations = cells_column_labels(columns = "count_exp"),
+      placement = "right") |>
+    tab_footnote(
+      footnote = interpolate_translation(
+        sR$`tbl-patients-exposed`$total_days_footnote,
+        column = sR$`tbl-patients-exposed`$total_days),
+      locations = cells_column_labels(columns = "count_days"),
       placement = "right")
 
   # The stored flags choose the footnotes, not the raw counts, named here by

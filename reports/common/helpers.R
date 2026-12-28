@@ -1499,8 +1499,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
       placement = "right") |>
     gt::tab_source_note(strings$rule_footnote)
   # The removed records of a summary without `n_warned` include the warnings'
-  # records, so the note that leaves them out goes on the first summary that
-  # counts them apart, and each older summary gets its own note below.
+  # records, so each such summary gets a note of its own below, which says so,
+  # and the common note goes on the first summary that counts them apart.
   if (any(has_warned)) {
     first_warned <- which(has_warned)[1]
     tbl <- tbl |>

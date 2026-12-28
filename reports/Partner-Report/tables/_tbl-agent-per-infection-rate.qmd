@@ -533,8 +533,8 @@ if (!is.null(tbl_data) &&
     # stored without one carries the no-interval note alone.
     ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
       !ia_no_interval
-    # A group or agent row prints a share over microbiologically confirmed
-    # infections, so its footnote takes the share form.
+    # A group or agent row prints a share over the infections with an identified
+    # infectious agent, so its footnote takes the share form.
     sparse_note <- interpolate_translation(
       if (include_rate_ci) sR$sparse_data_share_footnote
       else sR$sparse_data_share_footnote_no_ci,
@@ -669,7 +669,7 @@ if (!is.null(tbl_data) &&
   if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_source_note(
-        source_note = sR$summary_block_note)
+        source_note = ia_summary_note(tbl_data, ia_summary, sR))
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at

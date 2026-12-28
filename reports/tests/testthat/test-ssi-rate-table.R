@@ -138,7 +138,10 @@ test_that("the notes on the counts speak of a row's own procedures only where
       "surgical procedures, the same for every type of SSI; the rate stands",
       notes$default, fixed = TRUE), 1L)
     expect_length(grep("of this row", notes$groups, fixed = TRUE), 2L)
-    expect_length(grep("type", notes$groups, fixed = TRUE), 0L)
+    expect_length(grep(
+      "procedures of this row; the row of a type counts that type alone.",
+      notes$groups, fixed = TRUE), 1L)
+    expect_length(grep("of the row's type|every type of SSI", notes$groups), 0L)
   }
 })
 

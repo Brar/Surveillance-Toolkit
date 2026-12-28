@@ -805,6 +805,14 @@ reference_lacking_table_note: >-
 # note above gives the edition's reason instead.
 reference_lacking_dataset_note: The reference dataset does not carry this table.
 
+tbl-validation-summary:
+  # Translators:
+  # A note beneath the table of the records the validation rules flagged, in the Partner Report.
+  # Each name in the table is a link to a web page with the rule's explanation.
+  rule_footnote: >-
+    Each name leads to the explanation of its rule. Your department's Validation
+    Report lists the records under the same numbers.
+
 tbl-abr-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with resistant infectious agents in your department's infants."
   n_footnote_engine: >-
@@ -825,11 +833,11 @@ tbl-abr-infection-rate:
     are both needed to interpret resistance burden.
 
 tbl-organism-resistance-rate:
-  n_footnote: "{column}: The number of resistant detections of this organism in your department's infants."
+  n_footnote: "{column}: The number of resistant detections of this infectious agent in your department's infants."
   n_footnote_engine: >-
     {column}: The infections in your department with at least one infectious
     agent at or beneath the row recorded resistant in this category.
-  rate_footnote: "{column}: The organism-specific resistance rate for your department (percentage of tested detections that are resistant)."
+  rate_footnote: "{column}: The infectious-agent-specific resistance rate for your department (percentage of tested detections that are resistant)."
   rate_footnote_engine: >-
     {column}: The percentage of your department's infections with a result for
     an infectious agent of the row in which at least one was recorded resistant
@@ -904,7 +912,24 @@ tbl-antibiotic-utilization:
   rate_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated for your department's
     infants.
+tbl-patients-exposed:
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
+  n_footnote: "{column}: The patients in your department with at least one day of the factor."
 tbl-risk-density-rates:
+  # Translators: the introduction to the table of risk and protective factors.
+  # "@tbl-risk-density-rates" is a cross-reference anchor that Quarto replaces
+  # with the table's number; keep it untranslated and whole.
+  intro: >-
+    @tbl-risk-density-rates shows how often your department's infants were exposed
+    to invasive devices, ventilatory support, and antibiotics, and to protective
+    measures such as human milk, kangaroo care, and probiotics. The comparison
+    with the reference shows where your department differs from the others.
+  # Translators: the same introduction where the table shows no reference.
+  intro_no_reference: >-
+    @tbl-risk-density-rates shows how often your department's infants were exposed
+    to invasive devices, ventilatory support, and antibiotics, and to protective
+    measures such as human milk, kangaroo care, and probiotics.
   # Translators: "the factor" is the device, support, or measure that a row of
   # the table names, or any antibiotic.
   n_footnote: >-
@@ -918,7 +943,7 @@ tbl-risk-density-rates:
     {column}: The Exposure Density Rate calculated for your department's infants.
 
 tbl-secondary-bsi-rates:
-  n_footnote: "{column}: The aggregated number of infections with secondary bloodstream infection in your department's infants."
+  n_footnote: "{column}: The infections in your department with a secondary BSI that names an infectious agent."
   rate_footnote: "{column}: The Secondary Bloodstream Infection Rate for your department (percentage of infections with secondary BSI)."
 
 tbl-ssi-rate-per-100-procedures:
@@ -929,21 +954,18 @@ tbl-ssi-rate-per-100-procedures:
   procedures_footnote: "{column}: Your department's surgical procedures, the same for every type of SSI; the rate stands per 100 of them."
   # The same two notes in the view with the procedure groups and their strata,
   # each of whose rows counts procedures of its own.
-  n_footnote_groups: "{column}: The surgical site infections attributed to your department's procedures of this row."
+  n_footnote_groups: "{column}: The surgical site infections attributed to your department's procedures of this row; the row of a type counts that type alone."
   procedures_footnote_groups: "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
   rate_footnote: "{column}: The Surgical Site Infection Rate for your department."
 
 tbl-surgical-procedure-rates:
-  # Translators: the sentence introducing the surgery table, printed only
-  # where the table prints; where it does not, the section's remaining
-  # introduction stands alone. "@tbl-surgical-procedure-rates" is a
-  # cross-reference anchor Quarto replaces with the table's number; keep it
-  # untranslated and exactly where its sentence places it, as moving or
-  # altering it breaks the reference.
+  # Translators: the introduction to the table of surgical procedures.
   intro: >-
-    @tbl-surgical-procedure-rates shows, for your department, the share of
-    patients operated on and the operations per patient operated on, per
-    procedure group.
+    The kinds of operations in a department bear on its infection rates. The
+    reference shows how your department's differ from those of the others.
+  # Translators: the same introduction where the table shows no reference.
+  intro_no_reference: >-
+    The kinds of operations in a department bear on its infection rates.
   # The department's own figures for the two measures; the "No." counts use the
   # shared per-measure footnotes in `common.yaml`.
   share_rate_footnote: >-

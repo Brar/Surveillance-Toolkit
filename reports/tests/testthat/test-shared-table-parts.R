@@ -217,7 +217,7 @@ test_that("a formula stands on one line where it fits and breaks its parts where
 formula_parts <- list(
   "tbl-incidence-density-rates" = c("Number of infections", "Patient-days"),
   "tbl-device-associated-incidence-density-rates" =
-    c("Number of device-associated infections", "Device days"),
+    c("Number of device-associated infections", "Device-days"),
   "tbl-risk-density-rates" =
     c("Days with the factor, or days of therapy", "Patient-days"),
   "tbl-antibiotic-utilization" = c("Substance-days", "Patient-days"),

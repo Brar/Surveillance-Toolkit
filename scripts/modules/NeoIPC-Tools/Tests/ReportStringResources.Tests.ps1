@@ -1939,8 +1939,9 @@ cat(paste(setdiff(names(tbl[["_data"]]), c("label", "records")), collapse = ",")
 
     # NEOIPC-PERMANENT(validation-summary-warnings): see reports/common/helpers.R.
     It 'gives each removed column one note, which an older summary first in the table does not change' {
-        # The note that leaves warnings out goes on the first summary that counts them apart, and an
-        # older summary's removed column carries only its own, alone in a table or first in one.
+        # The common note goes on the first summary that counts warnings apart, and an older summary's
+        # removed column carries only its own, which says that they count there, alone in a table or
+        # first in one.
         $body = @'
 warned <- tibble::tibble(
   rule_id = c(54L, NA, NA, NA), record_kind = factor(c("enrollments", "patients", "enrollments", "events")),

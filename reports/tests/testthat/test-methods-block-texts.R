@@ -89,8 +89,8 @@ expected_texts <- list(
     "The confidence intervals of the quartiles come from a parametric",
     "bootstrap of the departments' rates."),
   surgical_procedures = paste(
-    "The table gives the share of patients with at least one surgical",
-    "procedure of the group and the operations per patient operated on, by",
+    "The table gives the share of patients operated on and the operations per",
+    "patient operated on, for all surgical procedures together and for each",
     "procedure group."),
   incidence_density = paste(
     "Incidence density rates count the episodes of the infection type of",
@@ -181,9 +181,7 @@ expected_texts <- list(
     "per {scale} patient-days, and the patients receiving a substance or",
     "group are given as a share of the patients given any antibiotic",
     "(NeoIPC Core Protocol version 1.2, p. 44). Antibiotic days are counted",
-    "from the first dose to the last dose of a therapy inclusive. Each",
-    "substance is counted separately; a patient receiving two antibiotics",
-    "on the same day contributes one day to each substance's tally."),
+    "from the first dose to the last dose of a therapy inclusive."),
   ssi_rate = paste(
     "The table gives the surgical site infections (SSIs) per 100 surgical",
     "procedures, for all SSIs together and for each type: superficial",
@@ -191,7 +189,8 @@ expected_texts <- list(
     "the same surgical procedures."),
   ssi_rate_groups = paste(
     "Below them, the row of a procedure group gives all SSIs of that group",
-    "per 100 of its procedures."),
+    "per 100 of its procedures. The rows beneath a group divide its procedures",
+    "by infection risk."),
   ssi_rate_attribution = paste(
     "An SSI is attributed by date to the most recent surgical procedure whose",
     "follow-up window holds it. Where signs of infection were already found",
@@ -206,7 +205,8 @@ expected_texts <- list(
     "the mean above the typical exposed patient's days.")
 )
 
-# Which methods file prints each unbranched text; the risk-density and
+# Which methods file prints each unbranched text, that on the surgical
+# procedures where the table of them prints; the risk-density and
 # secondary-BSI files branch on their shape and stand in their own test, and
 # so do the SSI file, which has a sentence for the view with the procedure
 # groups, and the interval texts of `_methods.Rmd`, which branch on the CI
@@ -234,7 +234,9 @@ test_that("the shared resources hold the decided wording of every methods text h
 test_that("both reports print every methods text entire", {
   for (report in methods_files) {
     local((function() {
+      on.exit(rm(list = "surgery_prose_names_table", envir = globalenv()))
       install_render_setup(report, "none")
+      surgery_prose_names_table <<- TRUE
       for (file in names(methods_printed_in)) {
         out <- collapse_ws(methods_text(report, file))
         for (key in methods_printed_in[[file]]) {

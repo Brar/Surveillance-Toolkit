@@ -434,8 +434,8 @@ test_that("a class that withholds its patients prints neither figure nor table o
   expect_no_match(shown, "@tbl-risk-density-rates", fixed = TRUE)
   expect_no_match(shown, "Besides the inherent risk factors", fixed = TRUE)
   expect_match(shown, paste(
-    "depending on the metric. Device-associated incidence density rates are",
-    "expressed per device-days. Where a formula stands"), fixed = TRUE)
+    "The rates in this report have different denominators. The text and the",
+    "notes of each table name them."), fixed = TRUE)
   expect_identical(knitted_tables(report),
                    "tbl-device-associated-incidence-density-rates")
   expect_identical(lengths(regmatches(text, gregexpr(table_note, text,

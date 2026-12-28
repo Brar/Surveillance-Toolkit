@@ -411,8 +411,8 @@ if (ia_engine) {
   }
   ia_few_patients <- ia_with_figure &
     stored_flag(tbl_data, "few_patients")
-  # A group or agent row prints a share over microbiologically confirmed
-  # infections, so its sparse-data footnote takes the share form; the Total
+  # A group or agent row prints a share over the infections with an identified
+  # infectious agent, so its sparse-data footnote takes the share form; the Total
   # is a count of agents flagged on that count and takes the rate keys
   # instead.
   ia_sparse_note <- interpolate_translation(
@@ -551,7 +551,7 @@ if (any(ia_residual, na.rm = TRUE)) {
 if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE)) {
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(
-      source_note = sR$summary_block_note)
+      source_note = ia_summary_note(tbl_data, ia_summary, sR))
 }
 
 # The reference's contributors beneath the table, as the dataset carries

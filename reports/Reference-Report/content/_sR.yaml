@@ -113,31 +113,17 @@ overview_withheld_names:
   numberOfDepartments: the number of departments
   numberOfPatients: the number of patient records
   sumOfPatientDays: the sum of patient days
-# Translators: the introduction says what the rates of the report are expressed
-# per. Each of the sentences below prints only where the report shows the table
-# it speaks of, so any of them can stand without the others. The keys with
-# "_engine" speak of the tables as they are calculated today; the ones with the
-# same name without it speak of the same tables in a dataset of an earlier
-# release.
-rates_denominators_incidence: Incidence density rates are expressed per patient-days.
-rates_denominators_devices: Device-associated incidence density rates are expressed per device-days.
-# Translators: the two sentences above in one, for a report with both tables.
-rates_denominators_incidence_and_devices: >-
-  Incidence density rates are expressed per patient-days, device-associated
-  ones per device-days.
-rates_denominators_risk: Risk and protective factor rates are expressed per patient-days.
-rates_denominators_detection: Infectious agent detection rates are expressed per infections.
-rates_denominators_detection_engine: >-
-  The infectious-agent figures give, for each infection type, the positive
-  share: the share of the tested infections whose test recorded at least one
-  infectious agent.
-rates_denominators_resistance: >-
-  Infection rates with resistant infectious agents are expressed per
-  infections in which an infectious agent was detected.
-rates_denominators_resistance_engine: >-
-  Infection rates with resistant infectious agents are expressed per 1000
-  patient-days.
-rates_denominators_surgery: Surgical procedure rates are expressed per patient.
+# Translators: a paragraph of the introduction, on what the report's rates are
+# divided by.
+rates_denominators: >-
+  The rates in this report have different denominators, such as patient-days,
+  infections, or surgical procedures. The text and the notes of each table name
+  them.
+# Translators: the same paragraph in a report that has no rate per infection or
+# per surgical procedure.
+rates_denominators_unnamed: >-
+  The rates in this report have different denominators. The text and the notes of
+  each table name them.
 # Translators: the placeholder {department_count} stands for the departments
 # where surgical procedures were recorded, of {department_total} departments
 # in the dataset ({department_share} of them); {patient_count} are the

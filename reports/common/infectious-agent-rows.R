@@ -183,6 +183,22 @@ ia_summary_rows <- function(table_data) {
     is.na(table_data$rank)
 }
 
+# The note beneath the table of the infectious agents in infections on the
+# summary rows, whose infections the groups' rows count again. It names them by
+# the first and the last, as the table prints them, where rows of both
+# attributes stand there. `summary` marks them among the rows of `table_data`,
+# whose order is the table's.
+ia_summary_note <- function(table_data, summary, sR) {
+  rows <- which(summary)
+  attributes <- sub("\\|.*$", "", as.character(table_data$node_id[rows]))
+  if (!all(ia_summary_attributes %in% attributes))
+    return(sR$summary_block_note_unnamed)
+  labels <- as.character(table_data$group[rows])
+  interpolate_translation(sR$summary_block_note,
+                          first = labels[[1L]],
+                          last = labels[[length(labels)]])
+}
+
 # The ranks whose rows the infectious-agent tables set in italics. A genus
 # name is a Latin binomial's first word like a species' and stands italic
 # beside it, and a subgenus no less.

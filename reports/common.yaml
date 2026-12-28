@@ -908,10 +908,17 @@ interval_open: "open"
 interval_open_note: >-
   An interval that ends in “{open}” has no upper limit: too few departments
   enter the quartile to give one.
+# Translators: a note beneath the table of the infectious agents in infections.
+# {first} and {last} are the names of two of its rows, such as "Gram-positive"
+# and "Facultatively anaerobic", as the table prints them; keep both as written.
 summary_block_note: >-
-  The summary block counts bacteria by Gram reaction and by oxygen
-  requirement, apart from the groups; its rows therefore count infections
-  that the group rows count again.
+  The rows from “{first}” to “{last}” divide the bacteria by Gram reaction and by
+  oxygen requirement. The groups beneath count the same infections again.
+# Translators: the same note where the rows cannot be named by the first and the
+# last, as beneath a table that has them again for each category of resistance.
+summary_block_note_unnamed: >-
+  The rows for the Gram reaction and the oxygen requirement count the same
+  infections as the groups beneath them.
 table_headers:
   count: "N"
   # The count column's header on the tables whose count is a number of patients
@@ -1059,14 +1066,14 @@ tbl-antibiotic-utilization:
   substance_days: "Substance-days"
   tbl-cap: "Antibiotic Use by ATC 4th Level and Substance"
 tbl-organism-resistance-rate:
-  n_footnote: "{column}: The aggregated number of resistant detections of the organism."
+  n_footnote: "{column}: The aggregated number of resistant detections of the infectious agent."
   n_footnote_engine: >-
     {column}: The infections with at least one infectious agent at or beneath
     the row recorded resistant in this category.
   no_data: "No infectious-agent resistance data available for these report settings."
-  pooled_footnote: "{column}: The organism-specific resistance rate calculated across all infants from all departments."
+  pooled_footnote: "{column}: The infectious-agent-specific resistance rate calculated across all infants from all departments."
   pooled_footnote_engine: "{column}: The infectious-agent resistance rate calculated across all departments: the infections with a result for an infectious agent of the row in which at least one was recorded resistant in this category, as a percentage."
-  rate_denominator: "Number of tested detections of the organism"
+  rate_denominator: "Number of tested detections of the infectious agent"
   rate_denominator_engine: >-
     Infections with a result for an infectious agent at or beneath the row
   rate_footnote_engine: >-
@@ -1075,7 +1082,7 @@ tbl-organism-resistance-rate:
     percentage.
   rate_name: "Resistance rate by infectious agent"
   rate_name_engine: "Infectious-agent resistance rate"
-  rate_numerator: "Number of resistant detections of the organism"
+  rate_numerator: "Number of resistant detections of the infectious agent"
   rate_numerator_engine: >-
     Infections with at least one infectious agent at or beneath the row
     recorded resistant in the category
@@ -1135,7 +1142,7 @@ tbl-agent-per-infection-rate:
   # The entity the engine's rate denominates on, for the share form of the
   # sparse-data footnote. The older dataset counts agents per infection — a
   # ratio — and keeps the rate form there.
-  sparse_units_engine: "microbiologically confirmed infections"
+  sparse_units_engine: "infections with an identified infectious agent"
   rate_name: "Agent-per-Infection Rate"
   rate_numerator: "Number of infectious agents that were detected in infections"
   rate_numerator_engine: "Infections with an infectious agent of the row"
@@ -1144,9 +1151,8 @@ tbl-agent-per-infection-rate:
     Infectious Agents Detected in Microbiologically Confirmed Nosocomial
     Infections
   total_only_footnote: >-
-    {count} infectious agents were recorded as Unidentifiable, Not listed, or
-    under a code the released infectious-agent list lacks; they count in the
-    Total only.
+    {count} infectious agents are “Unidentifiable”, “Not listed”, or not in the
+    released list. They count in the Total only.
   type_columns_label: "By infection type"
   # Translators: the placeholder {column} is replaced by the heading of these
   # columns, `type_columns_label` above, already translated.
@@ -1156,7 +1162,7 @@ tbl-device-associated-incidence-density-rates:
   grp_vc: "Vascular catheter-associated sepsis / bloodstream infection"
   grp_vs: "Ventilatory support-associated pneumonia"
   n_dev_ass_inf: "Number of device-associated infections"
-  n_dev_days: "Device days"
+  n_dev_days: "Device-days"
   n_footnote: "{column}: The aggregated number of device-associated infections in all infants."
   pooled_footnote: "{column}: The Device-Associated Incidence Density Rate calculated across all infants from all departments."
   tbl-cap: "Incidence Density Rates of Device-Associated Infections"
@@ -1171,7 +1177,7 @@ tbl-incidence-density-rates:
   bsi_kinds_footnote: >-
     The 3 kinds of primary sepsis/BSI add up to it. A BSI with both a recognized
     pathogen and a common commensal counts with the recognized pathogen;
-    'Not listed', 'Unidentifiable', and a positive culture whose infectious agent
+    “Not listed”, “Unidentifiable”, and a positive culture whose infectious agent
     the infectious-agent list cannot classify count as recognized pathogens, the
     last in {count} BSIs; the common commensals are those the NeoIPC
     infectious-agent list marks as such. Clinical sepsis includes sepsis without
@@ -1179,7 +1185,7 @@ tbl-incidence-density-rates:
   bsi_kinds_footnote_no_count: >-
     The 3 kinds of primary sepsis/BSI add up to it. A BSI with both a recognized
     pathogen and a common commensal counts with the recognized pathogen;
-    'Not listed', 'Unidentifiable', and a positive culture whose infectious agent
+    “Not listed”, “Unidentifiable”, and a positive culture whose infectious agent
     the infectious-agent list cannot classify count as recognized pathogens; the
     common commensals are those the NeoIPC infectious-agent list marks as such.
     Clinical sepsis includes sepsis without a blood culture.
@@ -1208,8 +1214,8 @@ tbl-infectious-agent-detection-rate:
   # tell a blood culture never taken from a negative one, so every episode
   # stands in the positive share's denominator.
   bsi_share_footnote: >-
-    The form does not record whether a blood culture was taken, so the share
-    takes every episode, clinical sepsis included, and the row has no share
+    The form currently does not record whether a blood culture was taken, so the
+    share takes every episode, clinical sepsis included, and the row has no share
     tested.
   n_footnote: "{column}: The aggregated number of infections where at least one infectious agent was recorded."
   n_footnote_engine: "{column}: The aggregated number of tested infections whose test recorded at least one infectious agent."
@@ -1269,6 +1275,9 @@ tbl-patients-exposed:
   # contributors' Quartiles sentence beneath it.
   measure_exposed: "the patients exposed"
   measure_mean_days: "the mean days per exposed patient"
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
+  n_footnote: "{column}: The patients with at least one day of the factor."
   no_data: "No exposure data available for these report settings."
   patients_exposed: "Patients exposed (%)"
   percent: "%"
@@ -1277,6 +1286,9 @@ tbl-patients-exposed:
   sparse_units: "patients"
   tbl-cap: "Patients Exposed to Risk and Protective Factors and Their Days of Exposure"
   total_days: "Total days"
+  # Translators: this note follows the one on the patients, `n_footnote`; "their"
+  # are those patients' days.
+  total_days_footnote: "{column}: Their days of the factor."
 tbl-reconciliation-summary:
   tbl-cap: "Automatic Reconciliation of the Records for This Report"
   reconciliations:
@@ -1471,7 +1483,7 @@ tbl-secondary-bsi-rates:
   followed_up_footnote: >-
     Followed up: the share of the type's infections followed up for a secondary
     BSI; the infections not followed up are not in the rate.
-  n_footnote: "{column}: The aggregated number of infections where a secondary BSI was recorded."
+  n_footnote: "{column}: The infections with a secondary BSI that names an infectious agent."
   pooled_footnote: "{column}: The secondary BSI rate calculated across all infants from all departments."
   rate_denominator: "Number of infections with follow-up for secondary BSI"
   # The entity the rate's denominator counts, for the share form of the
@@ -1532,7 +1544,7 @@ tbl-ssi-rate-per-100-procedures:
   procedures_footnote: "{column}: The surgical procedures, the same for every type of SSI; the rate stands per 100 of them."
   # The same two notes in the view with the procedure groups and their strata,
   # each of whose rows counts procedures of its own.
-  n_footnote_groups: "{column}: The surgical site infections attributed to the procedures of this row."
+  n_footnote_groups: "{column}: The surgical site infections attributed to the procedures of this row; the row of a type counts that type alone."
   procedures_footnote_groups: "{column}: The surgical procedures of this row; the rate stands per 100 of them."
   # Translators: these sentences follow the note on the SSIs, `n_footnote`,
   # where there are such SSIs; {count} is replaced by their number.
@@ -1648,8 +1660,8 @@ tbl-validation-summary:
   # every other. "NEC" and "SSI" are the abbreviations of necrotizing enterocolitis and surgical site
   # infection, explained beneath the table.
   rule_names:
-    "1": "Patient without an enrolment"
-    "2": "Surveillance ended, enrolment still active"
+    "1": "Patient without an admission"
+    "2": "Surveillance ended, admission still active"
     "3": "Two different admission dates"
     "4": "Surveillance end before admission"
     "5": "Admission form not completed"
@@ -1663,7 +1675,7 @@ tbl-validation-summary:
     "13": "NEC dated outside the stay"
     "14": "Pneumonia dated outside the stay"
     "15": "Operation dated outside the stay"
-    "17": "Overlapping enrolments of one patient"
+    "17": "Overlapping admissions of one patient"
     "18": "Patient days contradict the dates"
     "19": "SSI outside the follow-up"
     "20": "Infectious agent name not recognized"
@@ -1694,7 +1706,7 @@ tbl-validation-summary:
     "45": "Infant too old at admission"
     "46": "Transfer, implausible day of life"
     "47": "Readmission recorded as first admission"
-    "48": "Enrolment after the patient's death"
+    "48": "Admission after the patient's death"
     "49": "Infection repeated within 14 days"
     "50": "Device-associated infection without device days"
     "51": "Day count exceeds patient days"
@@ -1744,42 +1756,46 @@ tbl-validation-summary:
   # flagged, in the Partner and Reference Reports, for data that count the records a warning flagged
   # in a column of their own. `{column}` is replaced by that column's heading, as translated in the
   # string "Removed". Keep it as written.
+  # "All rules" are the first words of the rows' labels, as translated in the string `total_label`.
   removed_footnote: >-
-    {column}: Records the rule flagged, unless it is only a warning; the
-    validation removed each from the dataset before the analysis together
-    with the whole patient record it belongs to, so the total of patient
-    records is the number of patients removed.
+    {column}: Records that the rule flagged and that are not in the analysis. In
+    the rows “All rules”, the patient records are all patients removed; the
+    admissions and forms are the flagged ones alone.
   # Translators:
   # A footnote on the column of exempted records in the table of the records the validation rules
   # flagged, in the Partner and Reference Reports. `{column}` is replaced by that column's heading,
   # as translated in the string "Exempted". Keep it as written.
+  # "All rules" are the first words of the rows' labels, as translated in the string `total_label`.
   exempted_footnote: >-
-    {column}: Records the rule flagged that an exception list exempted from
-    it; an exception concerns that rule alone, so a record another rule
-    flagged as well also counts in that rule's row.
+    {column}: Records that the rule flagged and an exception list kept. Another
+    rule can still have removed them, also in the rows “All rules”.
   # Translators:
   # A footnote on the column of the records a warning flagged in the table of the records the
   # validation rules flagged, in the Partner and Reference Reports. `{column}` is replaced by that
   # column's heading, as translated in the string "Warnings". Keep it as written.
+  # "All rules" are the first words of the rows' labels, as translated in the string `total_label`.
   warned_footnote: >-
-    {column}: Records a rule that is only a warning flagged, since such a
-    record may be correct as entered; the validation kept each in the dataset,
-    unless another rule removed it.
+    {column}: Records flagged by a rule that is only a warning. They may be
+    correct as entered. Another rule can still have removed them, also in the
+    rows “All rules”.
   # Translators:
   # A footnote on the column of removed records of data built before the validation counted the
   # records a warning flagged apart, in the table of the records the validation rules flagged, in
-  # the Partner and Reference Reports; such a column has it in place of the footnote that begins
-  # "Records the rule flagged, unless it is only a warning". `{column}` is replaced by that column's
-  # heading, as translated in the string "Removed". Keep it as written.
+  # the Partner and Reference Reports; such a column has it in place of the footnote with the same
+  # first two sentences, `removed_footnote`. `{column}` is replaced by that column's heading, as
+  # translated in the string "Removed". Keep it as written.
   warned_absent_footnote: >-
-    {column}: Records the rule flagged; the validation removed each from the
-    dataset before the analysis together with the whole patient record it
-    belongs to, so the total of patient records is the number of patients
-    removed. These data were built before the records a warning flags were
-    counted apart, so such records were removed then and count here as well.
+    {column}: Records that the rule flagged and that are not in the analysis. In
+    the rows “All rules”, the patient records are all patients removed; the
+    admissions and forms are the flagged ones alone. These data were built
+    before the records a warning flags were counted apart, so such records were
+    removed then and count here as well.
+  # Translators:
+  # A note beneath the table of the records the validation rules flagged, in the Reference Report.
+  # Each name in the table is a link to a web page with the rule's explanation.
   rule_footnote: >-
-    The rules are numbered as in the NeoIPC Validation Report, which explains
-    each rule and lists the affected records.
+    Each name leads to the explanation of its rule, whose number stands in
+    parentheses.
   no_removals: "The validation rules removed no record from the dataset."
   own_no_removals: "The validation rules removed no record from your department's data."
   reference_no_removals: "The validation rules removed no record from the reference data."
@@ -1816,7 +1832,7 @@ methods:
     Reference data quartiles represent the 25th percentile (Q₁), median (Q₂) and
     75th percentile (Q₃) of department-level rates. A department enters the
     quartiles of a row if the denominator of its rate holds at least 50 days, or
-    at least 5 patients, infections, procedures, or infectious agents. Quartiles
+    at least 5 of what else it counts, such as patients or infections. Quartiles
     are displayed only where at least 15 departments enter and where, at the
     pooled rate, a typical one of them would be expected to record at least one
     event. Otherwise they are left out, since few departments or few events say
@@ -1876,8 +1892,7 @@ methods:
     a share of the patients given any antibiotic (NeoIPC Core Protocol version
     1.2, p. 44).
     Antibiotic days are counted from the first dose to the last dose of a therapy
-    inclusive. Each substance is counted separately; a patient receiving two
-    antibiotics on the same day contributes one day to each substance's tally.
+    inclusive.
   antibiotic_utilization_stored: >-
     Antibiotic utilization is reported per individual substance, the substances
     grouped by their ATC 4th level. The exposure density rate measures
@@ -1954,10 +1969,10 @@ methods:
     Secondary BSI rates tend to have small event counts, which frequently leads
     to quartile suppression.
   agent_per_infection: >-
-    The agent-per-infection rate measures how frequently specific pathogens are
-    detected relative to the number of infections in which any infectious agent
-    was identified. Values above 100% are expected and indicate polymicrobial
-    infections. Diagnostic challenges specific to neonates — including low blood
+    The agent-per-infection rate measures how frequently specific infectious
+    agents are detected relative to the number of infections in which any
+    infectious agent was identified. Values above 100% are expected and indicate
+    polymicrobial infections. Diagnostic challenges specific to neonates — including low blood
     volume reducing culture sensitivity and elevated contamination risk — may
     influence detection patterns.
   # Translators: "Total" is the name of the table's first row, and "identified"
@@ -1972,10 +1987,10 @@ methods:
     culture sensitivity and elevated contamination risk — may influence
     detection patterns.
   resistant_pathogens: >-
-    This section reports the rate at which detected pathogens fall into specific
-    resistance categories. An empty table indicates that no resistant organisms were
-    detected among tested pathogens — it does not indicate that testing was not
-    performed.
+    This section reports the rate at which detected infectious agents fall into
+    specific resistance categories. An empty table indicates that no resistant
+    infectious agents were detected among those tested — it does not indicate
+    that testing was not performed.
   resistant_pathogens_engine: >-
     This section reports the infections per 1000 patient-days with at least one
     infectious agent recorded resistant in the resistance category of the row.
@@ -1988,13 +2003,12 @@ methods:
     Resistance testing completeness is reported separately in the
     antimicrobial susceptibility testing section.
   organism_resistance: >-
-    This section reports organism-specific resistance rates — for each detected
-    organism, the proportion of detections that fall into a given resistance
-    category. Unlike
-    the resistant pathogen infection rate, which uses infections as the
-    denominator, this metric uses organism-level detections: for example,
-    the proportion of all tested Klebsiella pneumoniae detections that are
-    carbapenem-resistant.
+    This section reports infectious-agent-specific resistance rates — for each
+    detected infectious agent, the proportion of detections that fall into a
+    given resistance category. Unlike the infection rate with resistant
+    infectious agents, which uses infections as the denominator, this metric
+    uses the detections of the infectious agent: for example, the proportion of
+    all tested Klebsiella pneumoniae detections that are carbapenem-resistant.
   organism_resistance_engine: >-
     This section reports infectious-agent-specific resistance rates — for each
     infectious agent, the percentage of the infections in which it had a
@@ -2010,16 +2024,15 @@ methods:
     which at least one infectious agent was identified. Higher detection rates
     for sepsis/BSI may reflect extensive microbiological workup. Lower
     detection rates for NEC are expected because the NEC surveillance definition
-    is based on radiological and clinical criteria, and pathogens are only
+    is based on radiological and clinical criteria, and infectious agents are only
     recorded when a secondary bloodstream infection occurs.
   infectious_agent_detection_engine: >-
-    The positive share measures the proportion of the tested infections in
-    which at least one infectious agent was identified. For a primary
-    sepsis/BSI the share is over every episode, clinical sepsis included,
-    because the form does not record whether a blood culture was taken.
-    Higher shares for sepsis/BSI may reflect extensive microbiological
-    workup. NEC has no row: its infectious agents are recorded only for a
-    secondary bloodstream infection.
+    The table shows how many of the infections were tested microbiologically and
+    in how many of the tested ones an infectious agent was found, the positive
+    share. For primary sepsis/BSI, the form currently does not record whether a
+    blood culture was taken, so the positive share is over every episode,
+    clinical sepsis included. Higher shares for sepsis/BSI may reflect extensive
+    microbiological workup.
   resistance_test: >-
     The antimicrobial susceptibility testing (AST) rate measures the proportion
     of eligible infectious agents for which a resistance test result was
@@ -2065,9 +2078,9 @@ methods:
     a single patient-day may contribute substance-days to multiple
     categories.
   surgical_procedures: >-
-    The table gives the share of patients with at least one surgical procedure
-    of the group and the operations per patient operated on, by procedure
-    group.
+    The table gives the share of patients operated on and the operations per
+    patient operated on, for all surgical procedures together and for each
+    procedure group.
   ssi_rate: >-
     The table gives the surgical site infections (SSIs) per 100 surgical
     procedures, for all SSIs together and for each type: superficial
@@ -2077,7 +2090,8 @@ methods:
   # has rows of the procedure groups beneath those of the types of SSI ("them").
   ssi_rate_groups: >-
     Below them, the row of a procedure group gives all SSIs of that group per
-    100 of its procedures.
+    100 of its procedures. The rows beneath a group divide its procedures by
+    infection risk.
   # Translators: this text follows the ones above in every report.
   ssi_rate_attribution: >-
     An SSI is attributed by date to the most recent surgical procedure whose

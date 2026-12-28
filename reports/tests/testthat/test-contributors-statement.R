@@ -797,22 +797,26 @@ test_that("the exposure rates' statement names any ventilatory support in full",
 })
 
 # The table of surgical site infections prints no quartiles, so its statement
-# gives the pooled figure's contributors alone, under that column's heading.
+# gives the pooled figure's contributors alone, under that column's heading. In
+# the Partner Report, two columns have it, so the statement names the block of
+# the reference's.
 test_that("the table of surgical site infections states its contributors", {
-  statement <- "Rate: 15 departments, 60 patients."
+  statement <- "15 departments, 60 patients."
   local((function() {
     install_render_setup("Reference-Report", "all")
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           withheld_base()$ref,
                           label = "tbl-ssi-rate-per-100-procedures")
-    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+    expect_identical(unlist(gt_tbl$`_source_notes`),
+                     paste("Rate:", statement))
   })())
   local((function() {
     install_render_setup("Partner-Report", "all")
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data",
                           withheld_base()$benchmark,
                           label = "tbl-ssi-rate-per-100-procedures")
-    expect_identical(unlist(gt_tbl$`_source_notes`), statement)
+    expect_identical(unlist(gt_tbl$`_source_notes`),
+                     paste("Reference data:", statement))
   })())
 })
 

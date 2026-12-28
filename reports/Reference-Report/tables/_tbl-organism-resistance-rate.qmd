@@ -488,10 +488,11 @@ gt_tbl <- gt_tbl |>
     source_note = sR$`tbl-abr-infection-rate`$resistance_overlap_footnote)
 
 # The summary block counts the same infections as the groups, apart from
-# them; it is a property of the engine's groups version.
+# them; it is a property of the engine's groups version. The categories differ
+# in the rows of theirs, so the note names none.
 if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = sR$summary_block_note)
+    gt::tab_source_note(source_note = sR$summary_block_note_unnamed)
 
 # n.o.s. definition source note
 ia_residual <- if (ia_engine)

@@ -299,6 +299,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   counts among which infections, why the rows do not add up to 100%, what the Total gives, and what an
   identified infectious agent is. A dataset stored in the older form keeps its texts, since its rows count
   infectious agents and not infections.
+- The texts and notes at the tables of both reports are shorter and say what their table shows. Among them,
+  the notes on the validation rules' records say what the totals count and what another rule can still have
+  removed, the table of the patients exposed explains its two counts, that of microbiological testing its
+  column of tested infections, and the introduction of the Reference Report points to each table for its
+  denominators. The Partner Report's introductions speak of the reference only where their table shows it.
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
@@ -877,11 +882,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   stopped, and says of such a table that the report withholds it.
 - The Reference Report recommends the departments' median for a comparison only where a table prints
   one, and points to a table only where that table prints figures.
-- The introduction of the Reference Report gives the denominator of a rate only where the report prints
-  that rate's table, and speaks of infectious agents only where the report has a table on them. The report
-  of a birth-weight class or gestational-age range has none on infectious agents or surgery, yet gave the
-  denominators of three such rates, two of them as an earlier release defined them. The introduction now
-  names device-days for the device-associated incidence densities, for which it named patient-days.
+- The introduction of the Reference Report names a denominator only where the report prints a rate over it,
+  and speaks of infectious agents only where the report has a table on them. The report of a birth-weight
+  class or gestational-age range has none on infectious agents or surgery, yet gave the denominators of
+  three such rates, two of them as an earlier release defined them, and patient-days as that of the
+  device-associated incidence densities.
 - The introductions of both reports no longer say that every table has a formula that gives its
   denominator. The table of the patients exposed has none.
 - Where the Partner Report cannot compare a table with the reference, it no longer says beneath the table

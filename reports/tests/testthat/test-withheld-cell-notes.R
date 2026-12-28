@@ -663,8 +663,8 @@ test_that("the Partner detection table footnotes the cell of a withheld
     label = "tbl-infectious-agent-detection-rate")
 
   note <- "The reference dataset withholds this figure."
-  bsi_note <- paste("The form does not record whether a blood culture was",
-                    "taken, so the share takes every episode, clinical sepsis",
+  bsi_note <- paste("The form currently does not record whether a blood culture",
+                    "was taken, so the share takes every episode, clinical sepsis",
                     "included, and the row has no share tested.")
   fn <- cell_footnotes(tbl, "tested_pooled_ref")
   expect_equal(unname(fn[["2"]]), note)
@@ -924,8 +924,8 @@ test_that("the Partner detection table keeps the blood-culture footnote
     withheld = list(ref = ds$withheld)),
     label = "tbl-infectious-agent-detection-rate")
 
-  bsi_note <- paste("The form does not record whether a blood culture was",
-                    "taken, so the share takes every episode, clinical sepsis",
+  bsi_note <- paste("The form currently does not record whether a blood culture",
+                    "was taken, so the share takes every episode, clinical sepsis",
                     "included, and the row has no share tested.")
   fn <- cell_footnotes(tbl, "tested_pooled_ref")
   expect_equal(length(grep(bsi_note, fn, fixed = TRUE)), 1L)
