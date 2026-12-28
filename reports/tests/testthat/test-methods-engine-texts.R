@@ -775,8 +775,11 @@ test_that("the nosocomial openings render the omission note beside the lead-in",
 # nor the admissions footnote compares on such a count. The mean
 # surveillance time per admission keeps its days wording only where both
 # counts behind it stand at one printable number each and the admissions
-# count is above zero; a mean with no value prints as NA, an absent one
-# leaves its line empty.
+# count is above zero; the Reference list prints a mean with no value as
+# NA, while the Partner list prints the standing not-available wording
+# where the admissions count prints exactly zero. Where a count behind the
+# mean cannot be read, both lists keep the entry and print the mean as it
+# stands.
 test_that("the introduction list renders on a count it cannot format", {
   local((function() {
     leaked <- c("dR", "sR")
@@ -925,8 +928,10 @@ test_that("the introduction list renders on a count it cannot format", {
       term_label(sR$headerList$meanSurveillanceTime, sR), " :")))
     # An admissions count of zero gives the mean no value, whether the
     # patient-days are counted over it or are themselves zero: the list
-    # never reads "Inf days" or "NaN days", the mean prints as NA, and the
-    # admissions footnote returns over the printed zero.
+    # never reads "Inf days" or "NaN days", and the admissions footnote
+    # returns over the printed zero. Both reports' lists print the
+    # standing not-available wording for the valueless mean, since a
+    # mean over no admissions is neither zero nor a dash.
     install_render_setup("Reference-Report", "none")
     sR$decimal_mark <<- table_decimal_mark(locale_gt)
     for (zero_days in list(300L, 0L)) {
@@ -937,7 +942,8 @@ test_that("the introduction list renders on a count it cannot format", {
       expect_match(out, paste0(term_label(sR$headerList$numberOfAdmissions, sR),
                                " : 0"), fixed = TRUE)
       expect_true(endsWith(out, paste0(
-        term_label(sR$headerList$meanSurveillanceTime, sR), " : NA")))
+        term_label(sR$headerList$meanSurveillanceTime, sR), " : ",
+        sR$not_available)))
       expect_no_match(out, "Inf days", fixed = TRUE)
       expect_no_match(out, "NaN days", fixed = TRUE)
       expect_match(out, sR$headerList$admissionsExceedRecordsNote,
@@ -953,12 +959,26 @@ test_that("the introduction list renders on a count it cannot format", {
       expect_match(out, paste0(term_label(sR$headerList$numberOfAdmissions, sR),
                                " : 0"), fixed = TRUE)
       expect_true(endsWith(out, paste0(
-        term_label(sR$headerList$meanSurveillanceTime, sR), " : NA")))
+        term_label(sR$headerList$meanSurveillanceTime, sR), " : ",
+        sR$not_available)))
       expect_no_match(out, "Inf days", fixed = TRUE)
       expect_no_match(out, "NaN days", fixed = TRUE)
       expect_match(out, sR$headerList$admissionsExceedRecordsNote,
                    fixed = TRUE)
     }
+    # A broken admissions count keeps the mean entry standing on its value
+    # as it is: the not-available wording stands exactly where the admissions
+    # count prints exactly zero, as both reports' lists do alike, and a count
+    # that is not one printable value stands as NA like every other broken
+    # count in the list.
+    dR <<- list(own = format_dataset_resources(
+      list(), list(n_departments = 3L, n_patients = 50L,
+                   n_enrollments = NA_integer_, n_patient_days = 300L), sR))
+    out <- list_shape("Partner-Report", "_introduction-list.qmd")
+    expect_match(out, paste0(term_label(sR$headerList$numberOfAdmissions, sR),
+                             " : NA"), fixed = TRUE)
+    expect_true(endsWith(out, paste0(
+      term_label(sR$headerList$meanSurveillanceTime, sR), " : NA")))
   })())
 })
 

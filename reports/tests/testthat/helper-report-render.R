@@ -132,6 +132,7 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
+  sR$decimal_mark <<- table_decimal_mark(locale_gt)
   # The names one install puts in the global environment are that file's
   # business and no other's: left standing, they let a later file read one
   # report's string layer, locale or slot list for its own. Each install

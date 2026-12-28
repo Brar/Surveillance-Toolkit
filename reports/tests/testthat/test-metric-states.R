@@ -217,27 +217,29 @@ test_that("a list names the figure and the limit that it lies above", {
     q1_ref = NA_real_, q2_ref = NA_real_, q3_ref = NA_real_,
     no_interval_ref = FALSE, df_low_ref = FALSE, sparse_data_ref = FALSE)
   states <- classify_metrics(tbl, identifiers = c("A", "B", "C"))
-  sR <- list(outlier = list(
+  sR <- list(decimal_mark = ".", digit_group_separator = "\u202F", outlier = list(
     above_pooled_entry = "{name}: {figure}, upper limit {limit}",
     surgery_share_above_pooled_group = "{name} ({figure}%, {limit}%)",
     surgery_operations_above_pooled_group = "{name} ({figure}, {limit})"))
   # Out of the table's order, under names that are not the metrics'.
   expect_identical(
-    beside_upper_limits(c("Third", "Second"), c("c", "b"), states, sR, "en"),
-    c("Third: 4.2, upper limit 2.9", "Second: 1,234.6, upper limit 1,030.0"))
-  # The numbers follow the report's language, as the table's do.
-  expect_identical(beside_upper_limits("Third", "c", states, sR, "de"),
-                   "Third: 4,2, upper limit 2,9")
+    beside_upper_limits(c("Third", "Second"), c("c", "b"), states, sR),
+    c("Third: 4.2, upper limit 2.9", "Second: 1234.6, upper limit 1030.0"))
+  # The numbers take the report language's decimal mark, as the table's do.
+  expect_identical(
+    beside_upper_limits("Third", "c", states,
+                        utils::modifyList(sR, list(decimal_mark = ","))),
+    "Third: 4,2, upper limit 2,9")
   expect_identical(
     vapply(c("share", "operations"), function(form)
-      beside_upper_limits("Third", "c", states, sR, "en", form), ""),
+      beside_upper_limits("Third", "c", states, sR, form), ""),
     c(share = "Third (4.2%, 2.9%)", operations = "Third (4.2, 2.9)"))
-  expect_identical(beside_upper_limits(character(0), character(0), states, sR, "en"),
+  expect_identical(beside_upper_limits(character(0), character(0), states, sR),
                    character(0))
   # A map written by hand has no figures.
   expect_identical(beside_upper_limits(
     "Third", "c", factor(c(c = "above_pooled"), levels = metric_state_levels),
-    sR, "en"), "Third")
+    sR), "Third")
 })
 
 test_that("a low figure without quartiles needs a tenth and intervals apart as they print", {

@@ -91,7 +91,7 @@ if (is.null(pe_data)) {
   # and 1 for the mean days, an open upper as open; a table stored before
   # the interval engine has neither open flags nor a row without bounds,
   # and its texts are the plain intervals.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
   tbl_data$pooled_ci_text_exp <- interval_display(
     tbl_data$ci_lower_exp, tbl_data$ci_upper_exp, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
@@ -149,7 +149,7 @@ if (is.null(pe_data)) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = tidyselect::all_of(c("count_exp", "count_days")),
       sep_mark = sR$digit_group_separator,
@@ -260,11 +260,7 @@ if (is.null(pe_data)) {
       count_exp ~ pct(7), pooled_exp ~ pct(11),
       q1_exp ~ pct(9.2), q2_exp ~ pct(9.2), q3_exp ~ pct(9.2),
       count_days ~ pct(7), pooled_days ~ pct(7.4),
-      q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8)) |>
-    tab_footnote(
-      footnote = sR$`tbl-patients-exposed`$abbreviations_footnote,
-      locations = cells_column_spanners(spanners = "span_exposed"),
-      placement = "right")
+      q1_days ~ pct(8), q2_days ~ pct(8), q3_days ~ pct(8))
 
   # The stored flags choose the footnotes, not the raw counts, named here by
   # the measure they belong to: the sparse-data flag on a row with an interval
@@ -460,9 +456,12 @@ if (is.null(pe_data)) {
            q2_days = c("q2", "q2_ci_lower", "q2_ci_upper"),
            q3_days = c("q3", "q3_ci_lower", "q3_ci_upper")),
       sR, quartile_ci = include_quartile_ci)
-  table_unless_withheld(
+  # The abbreviations footnote explains what this table printed, so it is
+  # added after the withheld decision: a table the decision keeps from the
+  # page marks nothing, and a later table takes its explanation over.
+  gt_explain_abbreviations(table_unless_withheld(
     tbl, reference_data, "patients_exposed_table", sR,
     list(factor = as.character(pe_data$factor),
-         measure = as.character(pe_data$measure)))
+         measure = as.character(pe_data$measure))), sR)
 }
 ```

@@ -258,10 +258,11 @@ test_that("the Partner surgical-procedure-rates table prints no pooled
   expect_equal(
     length(grep("withholds", cell_footnotes(tbl, "pooled_ref_operations"),
                 fixed = TRUE)), 0L)
-  # The second column under the Pooled header is the reference's share: the
-  # marked row prints the bare dash, and every row that keeps its figure
-  # prints the merged interval the standing bounds give.
-  cells <- body_cells(tbl, header_en$pooled, 2L)
+  # The first column under the Pooled header is the reference's share, the
+  # department's own standing under "Rate": the marked row prints the bare
+  # dash, and every row that keeps its figure prints the merged interval the
+  # standing bounds give.
+  cells <- body_cells(tbl, header_en$pooled, 1L)
   expect_equal(cells[[5]], "\u2014", info = cells[[5]])
   standing <- which(!is.na(withheld_table$pooled_share_ref))
   standing <- standing[standing != 5L]

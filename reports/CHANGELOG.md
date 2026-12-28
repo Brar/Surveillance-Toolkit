@@ -40,7 +40,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   description names the quartiles and mean of each dataset it draws: a
   gestational age as whole weeks and days, or as completed weeks alone where
   the data hold that mark only to its week, and a birth weight as whole
-  grams. Where a reference is joined, the
+  grams. A birth weight of the reference at a multiple of 50 grams reads
+  "about", as it may stand for the centre of a stored bin and nothing in the
+  number tells that centre from an exact weight; a department's weights, and
+  every weight beside such a multiple, stay exact. Where a reference is joined, the
   description names its patient count besides, since no caption gives that
   one. A joined reference is described by its own sentences beside
   the department's, and a reference that is withheld, refused, or absent adds
@@ -288,6 +291,48 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- The reports' tables now explain their abbreviations where they first print
+  them, in place of the one static note at the exposed-patients table. The
+  first table a render prints that shows BSI, CVC, INV, NEC, NIV, PVC, or SSI
+  adds an abbreviations footnote to itself, in the order of the alphabet, and
+  every later table stays quiet about an abbreviation already explained; a
+  table switched off marks nothing, so a later table takes its explanation
+  over. An s directly behind the abbreviation is the abbreviation's own
+  plural: a table that prints only "SSIs", as the SSI rate table's own
+  strings do, explains SSI itself when it is the first table to print it.
+  A translation that leaves the English abbreviation standing in some of its
+  strings — a German table printing "CVC-associated" while the glossary
+  writes ZVK — has each form explained at the first table that prints it. A
+  glossary entry that writes the term out as a phrase in place of an
+  abbreviation needs no explanation, and an entry whose expansion repeats its
+  abbreviation, letter case aside, is left out. The
+  entries join by the language's own clause separator. The expansions join
+  the glossary. CI, printed as it stands, is explained nowhere; the static
+  note had expanded it whatever the table printed.
+- In the Partner Report's validation summary table, a rule one stored
+  dataset's summary does not list now prints 0 for that dataset where the
+  version stored in its metadata stands at or after the release of neoipcr
+  that first held the rule: the 0 rests on the version that calculated the
+  dataset, whose registry held the rule; it does not say the rules ran on
+  the import behind the file. It stays blank where the stored version is
+  older, missing, or unreadable, where no release from 0.0.0.9009 up lists
+  the rule — rule 16 stood in the registry up to 0.0.0.9001 and is gone
+  with 0.0.0.9002 — and for rule 45 on a
+  dataset that kept its ineligible patients. Every dataset calculated so
+  far carries a version from before the first released one that can prove
+  a rule, so current renders keep their blanks until neoipcr 0.0.0.9009 is
+  out.
+- Both reports' opening lists print the standing not-available wording as
+  the mean surveillance time per admission where the admissions count
+  prints exactly zero, where they printed NA: a mean over no admissions
+  is neither zero nor a dash. The entry stands where a count behind the mean
+  cannot be read and prints it as it stands, like every other count in the
+  list.
+- The department's own columns of the Partner Report's surgical-procedure
+  table, the share of patients operated on and the operations per patient,
+  are headed "Rate": each holds that department's own figures, not a
+  pooling of several. The column beside it,
+  which holds the pooled comparison, keeps "Pooled".
 - A build whose DHIS2 personal access token does not work says what is wrong
   with it and asks for a username and a password: where the value is neither a
   token nor a file with one, and where the server refuses the token, because it
@@ -323,6 +368,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
+- In every language, the tables print their figures and interval limits with a
+  thin space between groups of three digits from five digits on and with none
+  at four, the way the text already formats the same numbers. They followed
+  gt's locale, which grouped with a comma in English and with a dot in German.
+  The decimal mark stays the language's own.
+- The space between a number and the symbol of its unit, as in 1500 g, is the
+  same thin space in the texts, the figures, and the title of a report by birth
+  weight or gestational age, and no line breaks there. So is the one between a
+  number of days and its "days" in the Patient Data Report.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained

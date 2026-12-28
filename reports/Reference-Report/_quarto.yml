@@ -100,6 +100,12 @@ format:
         % the key /Group twice. This line turns the driver's group off, so that
         % each figure keeps its own.
         \makeatletter\let\Gread@transgrouptrue\Gread@transgroupfalse\makeatother
+        % The narrow no-break space, U+202F, groups the digits of the tables'
+        % numbers and reaches LaTeX as it stands. EB Garamond has no glyph for
+        % it and would print a box, so it stands for LaTeX's own thin space,
+        % which Pandoc writes for it in the running text.
+        \catcode"202F=\active
+        \protected\def^^^^202f{\,}
         \usepackage{wrapfig}
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
@@ -115,22 +121,24 @@ format:
         % The wide-table sections take landscape pages of their own: pages that
         % are landscape themselves, so the running header stands at their top
         % and the footer at their bottom, nothing rotated. The report's
-        % landscape fences call these two macros. A landscape shipout makes
-        % KOMA Script re-set the header and footer width to \paperheight,
-        % over any width set at the geometry switch; \paperheight therefore
-        % stands as the landscape page's text width (the 297 mm less twice
-        % 25 mm) for the block's duration, which lines both fields up with
-        % the text. The closing macro ships the last landscape page with its
-        % first \clearpage, restores the portrait paper, and reads the
-        % restored text width for the fields.
+        % landscape fences call these two macros, once for each landscape
+        % part. The header and the footer take the width of the text by
+        % themselves, on pages of either orientation, as long as no width is
+        % set for them: KOMA-Script keeps a width set through its options for
+        % every page that follows. On the first page, KOMA-Script raises the
+        % footer's height to that of its content and \footskip with it;
+        % \restoregeometry takes back the second alone, which would lift the
+        % footer of every later portrait page, so the opening macro keeps
+        % \footskip and the closing one restores it.
+        \newlength{\IAportraitfootskip}
         \newcommand{\IAlandscapeBegin}{%
           \clearpage
+          \setlength{\IAportraitfootskip}{\footskip}%
           \global\pagewidth=297mm
           \global\pageheight=210mm
           \global\paperwidth=297mm
           \global\paperheight=210mm
           \newgeometry{layoutwidth=297mm,layoutheight=210mm,top=25mm,bottom=25mm,left=25mm,right=25mm,footskip=20mm,heightrounded}%
-          \global\paperheight=247mm%
         }
         \newcommand{\IAlandscapeEnd}{%
           \clearpage
@@ -139,7 +147,7 @@ format:
           \global\paperwidth=210mm
           \global\paperheight=297mm
           \restoregeometry
-          \KOMAoptions{headwidth=\the\textwidth,footwidth=\the\textwidth}%
+          \setlength{\footskip}{\IAportraitfootskip}%
         }
         % The publisher's name in the citation divides between its two words.
         \babelhyphenation{Universitäts-medizin}

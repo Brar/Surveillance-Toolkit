@@ -273,11 +273,16 @@ fig-alt:
   # rounded to a whole unit first: birth weights in whole grams, gestational
   # ages in whole weeks and days. `weeks_completed` reads a reference
   # quartile or mean the engine holds only to its completed week, where that
-  # week joins fewer than three departments; it names no day, as the stored
-  # value says none. The `_day_one` sibling agrees in the days' count; a
-  # week-one form, a completed-week-one form, and grams need none, no
-  # infant's gestational age being one week and no figure's mean birth
-  # weight one gram.
+  # week's records do not span three departments; it names no day, as the
+  # stored value says none. `about_grams` reads a reference birth weight at
+  # a multiple of 50: where a quartile's or mean's 50-gram bin holds too few
+  # departments to publish, the engine stores the centre of the bin, and
+  # nothing in the number tells that centre from an exact weight, so "about"
+  # is true of both. The department's own weights read with `grams`, as its
+  # marks come of its own records. The `_day_one` sibling agrees in the days'
+  # count; a week-one form, a completed-week-one form, and the grams forms
+  # need none, no infant's gestational age being one week and no figure's
+  # mean birth weight one gram.
   data:
     count-reference: "The figure shows {count} patients in the reference data."
     values-department: "For this department, the first quartile is {q1}, the median {q2}, the third quartile {q3}, and the mean {mean}."
@@ -287,6 +292,7 @@ fig-alt:
     weeks: "{weeks} weeks"
     weeks_completed: "{weeks} completed weeks"
     grams: "{grams} grams"
+    about_grams: "about {grams} grams"
 fig_sample_size: "(N = {count} patients)"
 fig_sample_size_one: "(N = {count} patient)"
 # Translators: the leading line of the notes that stand in a case-mix
@@ -881,6 +887,19 @@ sparse_data_footnote: "The equivalent of fewer than {threshold} independent even
 sparse_data_footnote_no_ci: "The equivalent of fewer than {threshold} independent events; the rate is uncertain."
 sparse_data_share_footnote: "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain, as its confidence interval shows."
 sparse_data_share_footnote_no_ci: "The equivalent of fewer than {threshold} independent {units} in the denominator; the share is uncertain."
+# Translators: the abbreviations footnote the first table that prints an
+# abbreviation adds before its other footnotes, explaining the abbreviations
+# of this report's tables. {entries} is replaced by the pairs, each written
+# with `abbreviation_entry` below and joined with the report language's own
+# clause separator, standing in the order of the abbreviations. {entries}
+# keeps its braces.
+abbreviation_footnote: >-
+  Abbreviations:
+  {entries}.
+# Translators: one pair within {entries} of `abbreviation_footnote`, naming
+# an abbreviation and its expansion. {abbr} and {term} keep their braces;
+# {term} is the expansion as this report's language writes it.
+abbreviation_entry: "{abbr}, {term}"
 df_low_footnote: >-
   The pooled interval rests on fewer than 8 degrees of freedom, as few
   departments, or a few large ones, carry the pooled figure, so its own width
@@ -1203,7 +1222,7 @@ tbl-incidence-density-rates:
   n_footnote: "{column}: The aggregated number of infections in all infants."
   n_inf: "Number of infections"
   nec_kinds_footnote: >-
-    Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or
+    Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or
     pneumatosis intestinalis found at surgery or on pathology, or a
     pneumoperitoneum on imaging, which stands in for the intestinal
     perforation the form does not record. It is thus wider than the surgical
@@ -1275,7 +1294,6 @@ tbl-infectious-agent-detection-rate:
     agent, “Unidentifiable” and “Not listed” and a code the released list
     lacks included.
 tbl-patients-exposed:
-  abbreviations_footnote: "Abbreviations: CI, confidence interval; CVC, central venous catheter; INV, invasive ventilation; NIV, non-invasive ventilation; PVC, peripheral venous catheter."
   mean: "Mean"
   mean_days: "Mean days per exposed patient"
   # Translators:
@@ -1696,7 +1714,11 @@ tbl-validation-summary:
     The validation rules were not applied to the reference data: they were
     built with the records the rules would remove kept in.
 total: "Total"
-unit_separator: " "
+# Translators: the narrow no-break space (U+202F) between a number and its
+# unit, as in 50 g. `digit_group_separator`, between the groups of a long
+# number's digits, is the same character, and the catalogue holds the two as
+# one entry. Please copy it from the source, in every language.
+unit_separator: " "
 methods:
   heading: "Methodology"
   pooled_rate: >-
