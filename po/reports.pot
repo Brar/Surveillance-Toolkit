@@ -1612,7 +1612,7 @@ msgstr ""
 #. type: Hash Value: methods risk_density
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Exposure density rates measure the number of days a risk or protective factor was present per 100 patient-days. A catheter day or a day of ventilatory support requires the device or the support for at least 12 hours on that calendar day. A human milk day requires that the patient's enteral feeding exclusively consists of human milk (including donor milk and fortified breast milk). Probiotic days require an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive, including days where doses were skipped, but not days after the last dose. Antibiotic exposure is recorded per individual substance. For reporting, substance-days are aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve, and Not classified); the row of each category counts its substance-days per 100 patient-days, and the Access substance-days are also given as a percentage of all substance-days, the Not classified included; combination therapy means a single patient-day may contribute substance-days to multiple categories."
+msgid "Exposure density rates measure the number of days a risk or protective factor was present per 100 patient-days. A catheter day or a day of ventilatory support requires the device or the support for at least 12 hours on that calendar day. A human milk day requires that the patient's enteral feeding exclusively consists of human milk (including donor milk and fortified breast milk). Probiotic days require an oral probiotic containing Lactobacillus spp. or Bifidobacterium spp. A kangaroo care day is recorded when the patient received intensive skin-to-skin contact for at least 2 hours on a given calendar day. Antibiotic days are counted from the first dose to the last dose of a therapy inclusive, including days where doses were skipped, but not days after the last dose. Antibiotics are counted in two ways. The patient-days with treatment count a day once, however many antibiotics were given. The days of therapy count each antibiotic by itself, so that a day with two antibiotics counts twice. They are given for the WHO's AWaRe categories of 2025, per 100 patient-days and, for Access, as a share of all days of therapy."
 msgstr ""
 
 #. type: Hash Value: methods risk_density_stored
@@ -2972,6 +2972,12 @@ msgid "{rows}: days of therapy per 100 patient-days, each substance counted on e
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates days_with_risk_factor
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Days with the factor, or days of therapy"
+msgstr ""
+
+#. type: Hash Value: tbl-risk-density-rates days_with_risk_factor_stored
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Days with risk/protective factor"
@@ -5428,7 +5434,7 @@ msgstr ""
 #. type: Hash Value: tbl-risk-density-rates n_footnote
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The aggregated number of days the risk/protective factor was present in your department's infants; for the share of all days of therapy, the number of all days of therapy."
+msgid "{column}: The days with the factor in your department; for the AWaRe categories, their days of therapy; for the share, all days of therapy."
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates n_footnote_stored
@@ -6318,7 +6324,7 @@ msgstr ""
 #. type: Hash Value: tbl-risk-density-rates n_footnote
 #: reports/Reference-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "{column}: The aggregated number of days the risk/protective factor was present in all infants; for the share of all days of therapy, the number of all days of therapy."
+msgid "{column}: The days with the factor; for the AWaRe categories, their days of therapy; for the share, all days of therapy."
 msgstr ""
 
 #. type: Hash Value: tbl-risk-density-rates n_footnote_stored

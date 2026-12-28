@@ -905,11 +905,12 @@ tbl-antibiotic-utilization:
     {column}: The Antibiotic Exposure Density Rate calculated for your department's
     infants.
 tbl-risk-density-rates:
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
   n_footnote: >-
-    {column}: The aggregated number of days the risk/protective factor was present in
-    your department's infants; for the share of all days of therapy, the number of all
-    days of therapy.
-  # A dataset stored before the days of therapy has no such share.
+    {column}: The days with the factor in your department; for the AWaRe
+    categories, their days of therapy; for the share, all days of therapy.
+  # The same note for a dataset stored before the days of therapy.
   n_footnote_stored: >-
     {column}: The aggregated number of days the risk/protective factor was present in
     your department's infants.

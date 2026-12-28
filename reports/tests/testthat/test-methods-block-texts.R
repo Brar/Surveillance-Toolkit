@@ -151,14 +151,12 @@ expected_texts <- list(
     "received intensive skin-to-skin contact for at least 2 hours on a",
     "given calendar day. Antibiotic days are counted from the first dose to",
     "the last dose of a therapy inclusive, including days where doses were",
-    "skipped, but not days after the last dose. Antibiotic exposure is",
-    "recorded per individual substance. For reporting, substance-days are",
-    "aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve,",
-    "and Not classified); the row of each category counts its substance-days",
-    "per 100 patient-days, and the Access substance-days are also given",
-    "as a percentage of all substance-days, the Not",
-    "classified included; combination therapy means a single patient-day",
-    "may contribute substance-days to multiple categories."),
+    "skipped, but not days after the last dose. Antibiotics are counted in",
+    "two ways. The patient-days with treatment count a day once, however many",
+    "antibiotics were given. The days of therapy count each antibiotic by",
+    "itself, so that a day with two antibiotics counts twice. They are given",
+    "for the WHO's AWaRe categories of 2025, per 100 patient-days and, for",
+    "Access, as a share of all days of therapy."),
   risk_density_stored = paste(
     "Exposure density rates measure the number of days a risk or protective",
     "factor was present per 100 patient-days. A catheter day or a day of",
@@ -335,7 +333,7 @@ test_that("the risk-density and secondary-BSI texts follow their table's shape",
           # and the stored secondary-BSI text gives the rate's follow-up
           # denominator without the share beside it.
           expect_no_match(rd, "Not classified", fixed = TRUE)
-          expect_no_match(rd, "as a percentage of", fixed = TRUE)
+          expect_no_match(rd, "days of therapy", fixed = TRUE)
           expect_no_match(sb, "beside it, the share", fixed = TRUE)
         }
         # Each variant stands on its own: the other variant's text is
@@ -452,8 +450,9 @@ test_that("both reports' risk-factor methods name the AWaRe classification's 202
         setup_definition(report, "risk_density_rate_engine")
         setup_definition(report, "secondary_bsi_rate_engine")
         out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
-        expect_match(out, "aggregated into the 2025 WHO AWaRe categories",
-                     fixed = TRUE, info = paste(report, engine))
+        expect_match(out, if (engine) "the WHO's AWaRe categories of 2025" else
+          "aggregated into the 2025 WHO AWaRe categories",
+          fixed = TRUE, info = paste(report, engine))
         # The methods name the classification and print nothing more of it:
         # no digital object identifier, no licence terms.
         expect_no_match(out, "10.2471", fixed = TRUE)

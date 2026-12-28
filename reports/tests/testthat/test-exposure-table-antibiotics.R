@@ -150,19 +150,28 @@ test_that("the Reference Report says that it withholds the share's count with a 
   }
 })
 
-test_that("the notes on the rate and on the count except the share's row", {
+test_that("the notes on the rate and on the count say what each heading's rows count", {
   strings <- yaml::read_yaml(report_path("common.yaml"))$`tbl-risk-density-rates`
   for (report in both_reports) {
     tbl <- exposure_table(report)
     rate <- notes_at(tbl, "columns_groups")
-    expect_length(grep("\\frac", rate, fixed = TRUE), 1L)
+    formula <- grepl("\\frac", rate, fixed = TRUE)
+    expect_identical(sum(formula), 1L)
+    expect_match(rate[formula], "{\\text{Days with the factor, or days of therapy}}",
+                 fixed = TRUE, info = report)
     expect_identical(
-      rate[!grepl("\\frac", rate, fixed = TRUE)],
+      rate[!formula],
       gsub("{heading}", share_heading, strings$share_footnote, fixed = TRUE),
       info = report)
-    count <- column_footnotes(tbl)[[header_en$count]]
-    expect_match(count, "for the share of all days of therapy, the number of",
-                 fixed = TRUE, info = report)
+    expect_identical(
+      column_footnotes(tbl)[[header_en$count]],
+      paste0("N: The days with the factor",
+             if (report == "Partner-Report") " in your department",
+             "; for the AWaRe categories, their days of therapy; for the ",
+             "share, all days of therapy."), info = report)
+    # The headings say it, so no sentence beneath the table does.
+    expect_no_match(paste(source_note_texts(tbl), collapse = " "),
+                    "Days with any antibiotic", fixed = TRUE, info = report)
     # A mark at each of the two rows called "Access", under its own heading.
     notes <- tbl$`_footnotes`
     marked <- function(text) notes$rownum[
@@ -190,9 +199,19 @@ test_that("a dataset of the earlier shape keeps its one heading and its notes", 
     expect_identical(shown$Antibiotics,
                      c("Any antibiotic", "Access", "Watch", "Reserve"),
                      info = report)
-    expect_length(notes_at(tbl, "columns_groups"), 1L)
-    expect_no_match(column_footnotes(tbl)[[header_en$count]], "days of therapy",
-                    fixed = TRUE, info = report)
+    rate <- notes_at(tbl, "columns_groups")
+    expect_length(rate, 1L)
+    expect_match(rate, "{\\text{Days with risk/protective factor}}",
+                 fixed = TRUE, info = report)
+    expect_match(column_footnotes(tbl)[[header_en$count]],
+                 "The aggregated number of days the risk/protective factor was",
+                 fixed = TRUE, info = report)
+    # Its one heading does not say what its rows count, so the Reference
+    # Report's sentences do.
+    expect_identical(
+      any(grepl("Days with any antibiotic represents", source_note_texts(tbl),
+                fixed = TRUE)),
+      report == "Reference-Report", info = report)
   }
 })
 

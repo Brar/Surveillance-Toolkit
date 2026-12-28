@@ -247,7 +247,9 @@ gt_tbl <- gt_tbl |>
   tab_footnote(
    footnote = rate_formula(
      name = sR$`tbl-risk-density-rates`$exposure_density_rate,
-     numerator = sR$`tbl-risk-density-rates`$days_with_risk_factor,
+     numerator = if (rd_new_shape)
+       sR$`tbl-risk-density-rates`$days_with_risk_factor else
+         sR$`tbl-risk-density-rates`$days_with_risk_factor_stored,
      denominator = sR$patient_days,
      factor = format_integer(100)),
    locations = cells_column_spanners(spanners = "exposure_density_rate"),
@@ -312,11 +314,9 @@ if (rd_new_shape) {
           sR$`tbl-risk-density-rates`$aware_footnote,
           link = "[aware.essentialmeds.org](https://aware.essentialmeds.org/)")),
       locations = gt::cells_stub(rows = rd_factor %in% risk_density_categories),
-      placement = "right")
+      placement = "right") |>
+    tab_source_note(source_note = sR$aware_combination_therapy_footnote)
 }
-
-gt_tbl <- gt_tbl |>
-  tab_source_note(source_note = sR$aware_combination_therapy_footnote)
 
 # The stored flags choose the footnotes, not the raw counts: the sparse-data
 # flag on a row with an interval explains the interval, one without says only

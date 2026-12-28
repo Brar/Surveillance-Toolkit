@@ -492,7 +492,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the introductory list's "Average surveillance period" is now
   "Mean surveillance time per admission".
 - The two antibiotic-use tables no longer carry the source note describing the
-  "Days with any antibiotic" measure, which is not the measure they print.
+  "Days with any antibiotic" measure, which is not the measure they print. The
+  Reference Report's table of risk and protective factors has it for a dataset of
+  the earlier shape alone, since its headings say what each row counts.
 - The Partner and Reference Reports now print the confidence intervals and the flags their
   calculation engine stores, instead of deciding sparseness from raw counts again at render
   time. Every merged interval reads its bounds and its open sides from the data: an open upper

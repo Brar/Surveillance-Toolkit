@@ -296,7 +296,9 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
     tab_footnote(
     footnote = rate_formula(
       name = sR$`tbl-risk-density-rates`$exposure_density_rate,
-      numerator = sR$`tbl-risk-density-rates`$days_with_risk_factor,
+      numerator = if (rd_new_shape)
+        sR$`tbl-risk-density-rates`$days_with_risk_factor else
+          sR$`tbl-risk-density-rates`$days_with_risk_factor_stored,
       denominator = sR$patient_days,
       factor = format_integer(100)),
     locations = cells_column_spanners(spanners = "exposure_density_rate"),

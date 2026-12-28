@@ -218,7 +218,8 @@ formula_parts <- list(
   "tbl-incidence-density-rates" = c("Number of infections", "Patient-days"),
   "tbl-device-associated-incidence-density-rates" =
     c("Number of device-associated infections", "Device days"),
-  "tbl-risk-density-rates" = c("Days with risk/protective factor", "Patient-days"),
+  "tbl-risk-density-rates" =
+    c("Days with the factor, or days of therapy", "Patient-days"),
   "tbl-antibiotic-utilization" = c("Substance-days", "Patient-days"),
   "tbl-infectious-agent-detection-rate" =
     c("Number of tested infections with agent", "Number of tested infections"),

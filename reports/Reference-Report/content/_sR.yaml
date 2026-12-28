@@ -9,6 +9,9 @@
 #
 # Language: en
 
+# Beneath the table of risk and protective factors for a dataset stored before
+# the days of therapy, whose one heading "Antibiotics" does not say what its rows
+# count.
 aware_combination_therapy_footnote: >-
   Days with any antibiotic represents the number of patient-days during which
   at least one antibiotic was administered, expressed per 100 patient-days.
@@ -163,11 +166,12 @@ tbl-antibiotic-utilization:
   n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
   n_footnote: >-
-    {column}: The aggregated number of days the risk/protective factor was present in
-    all infants; for the share of all days of therapy, the number of all days of
-    therapy.
-  # A dataset stored before the days of therapy has no such share.
+    {column}: The days with the factor; for the AWaRe categories, their days of
+    therapy; for the share, all days of therapy.
+  # The same note for a dataset stored before the days of therapy.
   n_footnote_stored: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 tbl-surgical-procedure-rates:
   # Translators: the closing clause of the surgery section's opening

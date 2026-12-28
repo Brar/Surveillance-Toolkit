@@ -1424,7 +1424,12 @@ tbl-risk-density-rates:
     day contributes two days of therapy, so these rows can add up to more than
     the "Any antibiotic" row. Not classified: substances without an AWaRe
     category. See {link}.
-  days_with_risk_factor: "Days with risk/protective factor"
+  # Translators: the numerator of the exposure density rate. "The factor" is the
+  # device, support, or measure that the row names, or any antibiotic; the rows
+  # of the AWaRe categories count days of therapy.
+  days_with_risk_factor: "Days with the factor, or days of therapy"
+  # The numerator for a dataset stored before the days of therapy.
+  days_with_risk_factor_stored: "Days with risk/protective factor"
   # Translators: this footnote stands on the row "Access" beneath the heading
   # antibiotics_share of this section, which gives its share of all days of
   # therapy.
@@ -2032,16 +2037,15 @@ methods:
     skin-to-skin contact for at least 2 hours on a given calendar day.
     Antibiotic days are counted from the first dose to the last dose of a
     therapy inclusive, including days where doses were skipped, but not days
-    after the last dose. Antibiotic exposure is recorded per individual
-    substance. For reporting, substance-days are aggregated into the 2025 WHO
-    AWaRe categories (Access, Watch, Reserve, and Not classified); the row of
-    each category counts its substance-days per 100 patient-days, and the
-    Access substance-days are also given as a percentage of all
-    substance-days, the Not classified included; combination therapy means a
-    single patient-day may contribute substance-days to multiple categories.
-  # The table of risk and protective factors prints the Not classified
-  # category and the share of Access only in the days-of-therapy shape; the
-  # stored text names neither, as the stored table carries neither.
+    after the last dose. Antibiotics are counted in two ways. The patient-days
+    with treatment count a day once, however many antibiotics were given. The
+    days of therapy count each antibiotic by itself, so that a day with two
+    antibiotics counts twice. They are given for the WHO's AWaRe categories of
+    2025, per 100 patient-days and, for Access, as a share of all days of
+    therapy.
+  # The table of risk and protective factors gives days of therapy and the share
+  # of Access only in the days-of-therapy shape; the stored text names neither,
+  # as the stored table carries neither.
   risk_density_stored: >-
     Exposure density rates measure the number of days a risk or protective
     factor was present per 100 patient-days. A catheter day or a day of
