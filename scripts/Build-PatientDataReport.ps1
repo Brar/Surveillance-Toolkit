@@ -15,8 +15,9 @@
 
     A record can hold free-text notes on its stays and forms. Notes are staff text and can name other
     people, whose rights limit what the copy may contain (Article 15, paragraph 4), so a build whose child
-    reports notes on the record prints one advisory line to whoever hands the copy out, asking them to read
-    every note first. -Quiet silences it with the rest of the information, and -WhatIf never reaches it.
+    reports notes on the record raises one warning to whoever hands the copy out, asking them to read every
+    note first. -Quiet keeps the warning, since everything below a warning is silenced and the notes must be
+    read regardless; -JsonReport records the number of notes, and -WhatIf never reaches either.
 
 .PARAMETER PatientId
     The NeoIPC patient identifier whose records the report covers.
@@ -43,8 +44,11 @@
 .PARAMETER Quiet
     Silences the build down to warnings: no line reaches the console, not the notices of what
     the build is generating, not the build summary the report writer prints — the verbose,
-    debug, and information streams and the progress bar go quiet, and the R and Quarto children
-    run with their quiet flags. Warnings and errors stay visible: a build that fails gives its
+    debug, and information streams and the progress bar go quiet, and the R child runs with
+    its quiet flag. Quarto's lines go into the build's log rather than the console, and the
+    render is not asked to be quiet itself: under Quarto's quiet flag a render that succeeds
+    drops the engine's messages, and the warning that the copy of a record with notes carries
+    rides on those messages. Warnings and errors stay visible: a build that fails gives its
     reason on the error stream. Takes precedence over -Verbose and -Debug.
 
 .PARAMETER JsonReport
@@ -222,8 +226,15 @@ $rscriptVerbosityArgs = switch ($logLevel) {
     'debug'   { @('--debug') }
     default   { @() }
 }
+# The render is not handed --quiet under -Quiet, here alone: under that flag
+# Quarto drops the engine's messages once a render succeeds, and the warning
+# that the copy of a record with notes carries rides on those messages — it
+# has to reach whoever hands the copy out, in every way of calling the
+# wrapper. The build's own console silence stands: under -Quiet the render's
+# plain lines reach the build's log, not the screen. The other report
+# wrappers keep the mapping; they announce nothing that has to be seen.
 $quartoVerbosityArgs = switch ($logLevel) {
-    'quiet'   { @('--quiet') }
+    'quiet'   { @() }
     'verbose' { @('--log-level', 'info') }
     'debug'   { @('--log-level', 'debug') }
     default   { @() }
@@ -238,6 +249,7 @@ Invoke-WithNeoIPCAuth -Auth $auth -ExtraEnvVars @{ 'LC_ALL' = $null; 'NEOIPC_LOG
 
 $errors = @()
 $outputFiles = @()
+$recordNotes = 0
 $buildCompleted = $false
 $startedAt = (Get-Date -AsUTC).ToString('o')
 $scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'", [cultureinfo]::InvariantCulture)
@@ -316,9 +328,20 @@ try {
     # announce one line, so both get the same advisory. Under -WhatIf no child
     # ran and there is no result to read.
     $childResult = if ($OutputFormat -eq 'json') { $rResult } else { $result }
-    if ($childResult -and $childResult.Status -eq 'Success' -and
-        @($childResult.Messages | Where-Object { Test-NeoIPCRecordNotesAnnouncement -Line $_ }).Count -gt 0) {
-        Write-Host '[NOTE] This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
+    if ($childResult -and $childResult.Status -eq 'Success') {
+        $noteLines = @($childResult.Messages |
+            Where-Object { Test-NeoIPCRecordNotesAnnouncement -Line $_ })
+        if ($noteLines.Count -gt 0) {
+            # A warning, not an information line or a console write: `-Quiet`
+            # silences everything below a warning, and whoever hands the copy
+            # out must learn of the notes whatever the caller asked for.
+            Write-Warning 'This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
+            # The announced count itself rides into the build report, read
+            # back from the line that announced it.
+            if ($noteLines[0] -match 'The record holds ([1-9][0-9]*) free-text note') {
+                $recordNotes = [int]$Matches[1]
+            }
+        }
     }
 
     $buildCompleted = $true
@@ -346,7 +369,8 @@ finally {
         -OutputLocales @($OutputLocale) -OutputFormats @($OutputFormat) `
         -GeneratedDataFile $generatedDataFile `
         -ParameterHash $paramSnapshot.hash -Parameters $paramSnapshot.source `
-        -ExtraFields ([ordered]@{ patientId = $PatientId; departmentCode = $DepartmentCode }) `
+        -ExtraFields ([ordered]@{ patientId = $PatientId; departmentCode = $DepartmentCode;
+            recordNotes = $recordNotes }) `
         -InformationAction $moduleInformationAction
 
     if ($status -ne 'success') {

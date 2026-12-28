@@ -1006,6 +1006,23 @@ escape_markdown <- function(x)
   gsub("([[:punct:]])", "\\\\\\1", gsub("[[:space:]]+", " ", x, perl = TRUE),
        perl = TRUE)
 
+#' Escape free text of several lines for Pandoc Markdown, keeping its lines.
+#'
+#' A stored free text — a note a department left, a typed infectious-agent
+#' name — keeps the line breaks its author gave it, so each line is escaped
+#' on its own and the lines are joined with Markdown hard breaks (two
+#' trailing spaces), which render as one paragraph that still shows every
+#' line. `escape_markdown()` cannot stand in: it collapses a line break into
+#' a space first, so the author's lines would come out as one.
+#' @param x character vector
+#' @return the vector with each line escaped and the lines joined by a
+#'   Markdown hard break
+escape_markdown_lines <- function(x) {
+  vapply(strsplit(x, "\n", fixed = TRUE),
+    function(lines) paste(escape_markdown(lines), collapse = "  \n"),
+    character(1), USE.NAMES = FALSE)
+}
+
 #' Format integer with locale-specific thousand separator
 #' @param x numeric value to format
 #' @param big_mark thousand separator character

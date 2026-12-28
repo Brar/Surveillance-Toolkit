@@ -16,7 +16,8 @@
 # infection form and every operation names the stay it was made on, so an
 # infection on a cancelled stay cannot drift to another stay, and a form that
 # holds no value at all still shows its stay, its date and that nothing
-# further is recorded. The internal notes of stays and forms are the
+# further is recorded — as does a form entered back without its date, and a
+# stay whose admission date was left empty, neither printing a bare NA. The internal notes of stays and forms are the
 # person's data as much as any stored value: their text and their moment of
 # storage reach the copy, never their author. The expected dates, labels, and
 # wordings are computed from the fixture and the report's own string
@@ -100,21 +101,67 @@ section_of <- function(text, heading, level = "###") {
 }
 
 # The parts of a section in the order they stand, split at the bold stay
-# lines: each part runs from one line reading "**Stay:** <heading>" to just
-# before the next such line, and carries the heading that line names. The
-# label comes from the report's own string resources, never from a literal.
-stay_blocks <- function(text, label) {
+# lines: each part runs from one line reading "**<prefix><heading>**" — the
+# stay named by itself in bold, as the report's `stay_from` string words it —
+# to just before the next such line, and carries the heading that line
+# names. The prefix comes from the report's own string resources, never from
+# a literal.
+stay_blocks <- function(text, prefix) {
   lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
-  starts <- grep(paste0("^\\*\\*", label, ":\\*\\* "), lines)
+  starts <- grep(paste0("^\\*\\*", prefix), lines)
   if (length(starts) == 0) return(NULL)
   ends <- c(starts[-1] - 1L, length(lines))
   lapply(seq_along(starts), function(i) {
     block_lines <- lines[starts[[i]]:ends[[i]]]
     list(
-      heading = sub(paste0("^\\*\\*", label, ":\\*\\* "), "",
-        block_lines[[1]]),
+      heading = trimws(sub("\\*\\*$", "",
+        sub(paste0("^\\*\\*", prefix), "", block_lines[[1]]))),
       text = paste(block_lines, collapse = "\n"))
   })
+}
+
+# The parts of a section in the order they stand, split at every heading
+# line at the given level: a section that shows one form per heading — the
+# surveillance-end section shows one per end form — repeats a heading the
+# number of forms it holds, so `section_of`, which insists on uniqueness,
+# cannot address those parts.
+form_sections <- function(text, level = "###") {
+  lines <- strsplit(text, "\n", fixed = TRUE)[[1]]
+  starts <- grep(paste0("^", level, " "), lines)
+  if (length(starts) == 0) return(NULL)
+  ends <- c(starts[-1] - 1L, length(lines))
+  lapply(seq_along(starts), function(i) {
+    list(
+      heading = trimws(sub(paste0("^", level, " "), "",
+        lines[[starts[[i]]]])),
+      text = paste(lines[starts[[i]]:ends[[i]]], collapse = "\n"))
+  })
+}
+
+# The one part of a `form_sections` split that stands under `heading` and
+# shows `date_label` — the date of the form the part renders.
+form_section_of <- function(sections, heading, date_label) {
+  at <- which(vapply(sections,
+    \(f) identical(f$heading, heading) &&
+      grepl(date_label, f$text, fixed = TRUE), logical(1)))
+  expect_equal(length(at), 1L)
+  sections[[at]]$text
+}
+
+# The helpers' escape of a stored text, loaded fresh for the assertions
+# that must state what the escaped text reads. Loading it here keeps the
+# test honest about the helper it expects the report to use.
+report_helpers_env <- function() {
+  h <- new.env()
+  sys.source(report_path("common", "helpers.R"), envir = h)
+  h
+}
+
+# The words the copy uses to name a stay by itself, built from the report's
+# own string so the assertions state what the copy must read.
+stay_from_line <- function(heading, sR) {
+  as.character(report_helpers_env()$interpolate_translation(
+    sR$stay_from, date = heading))
 }
 
 # The stays of one patient in the one order every section keeps: by admission
@@ -210,21 +257,25 @@ pdr_page <- function(patient_id, ds) {
       form_type = .data$type,
       form_dol = .data$dol)
 
-  # The surveillance-end forms in that same order, each carrying its stay's
-  # status for the cancellation wordings.
+  # The surveillance-end forms in that same order — every form of the stage,
+  # whether or not the stage's table holds its row — each carrying its stay's
+  # status for the cancellation wordings, its own date, and its day count as
+  # the report writes it where the form stores one.
   end_details <- stays |>
     dplyr::inner_join(
-      surveillance_end |>
-        dplyr::inner_join(
-          events |> dplyr::select("event_key", "enrollment_key",
-            "occurredAt"),
-          dplyr::join_by("event_key")),
+      events |>
+        dplyr::filter(.data$event_type_key == "end") |>
+        dplyr::select("event_key", "enrollment_key", form_at = "occurredAt") |>
+        dplyr::left_join(surveillance_end, dplyr::join_by("event_key")),
       dplyr::join_by("enrollment_key")) |>
     dplyr::transmute(
+      event_key = .data$event_key,
       heading = .data$heading,
       cancelled = .data$status == "CANCELLED",
+      date_label = purrr::map_chr(.data$form_at,
+        \(d) format_date_named(d, sR)),
       day_label = purrr::map_chr(.data$patient_days,
-        \(n) day_label_of(n, sR)))
+        \(n) if (is.na(n)) NA_character_ else day_label_of(n, sR)))
 
   # The substances each surveillance-end form stores, under the heading of
   # the stay that form ends: a name stands on the copy even where its day
@@ -246,11 +297,17 @@ pdr_page <- function(patient_id, ds) {
   days_only <- substance_days |>
     dplyr::filter(is.na(.data$substance_code), !is.na(.data$days)) |>
     dplyr::inner_join(
-      events |> dplyr::select("event_key", "enrollment_key"),
+      events |> dplyr::select("event_key", "enrollment_key", "occurredAt"),
       dplyr::join_by("event_key")) |>
     dplyr::inner_join(
       stays |> dplyr::select("enrollment_key", "heading"),
-      dplyr::join_by("enrollment_key"))
+      dplyr::join_by("enrollment_key")) |>
+    dplyr::transmute(
+      event_key = .data$event_key,
+      heading = .data$heading,
+      days = .data$days,
+      date_label = purrr::map_chr(.data$occurredAt,
+        \(d) format_date_named(d, sR)))
 
   # The infection forms in the order the copy must show them — every form of
   # an infection stage, including one that holds no value at all, under the
@@ -278,7 +335,11 @@ pdr_page <- function(patient_id, ds) {
   valueless_forms <- infection_forms |>
     dplyr::filter(!(
       .data$event_key %in% c(pathogens$event_key, bsi$event_key,
-        nec$event_key, hap$event_key, ssi$event_key)))
+        nec$event_key, hap$event_key, ssi$event_key) |
+      # A note is an answer too: a form that holds one is not without
+      # values, and the sentence must not stand above its note.
+      (.data$event_key %in% (if ("eventNotes" %in% names(ds))
+        ds$eventNotes$event_key else integer()))))
   infection_form_agents <- pathogens |>
     dplyr::mutate(pathogen_key = as.character(.data$pathogen_key)) |>
     dplyr::inner_join(agents, dplyr::join_by("pathogen_key"))
@@ -299,6 +360,8 @@ pdr_page <- function(patient_id, ds) {
       enrollment_key = .data$enrollment_key,
       heading = .data$heading,
       cancelled = .data$stay_status == "CANCELLED",
+      date_label = purrr::map_chr(.data$occurredAt,
+        \(d) format_date_named(d, sR)),
       main_code = .data$main_procedure_code)
 
   # The internal notes of the patient's stays and forms, each under the
@@ -327,7 +390,7 @@ pdr_page <- function(patient_id, ds) {
     ds$eventNotes |>
       dplyr::inner_join(
         events |> dplyr::select("event_key", "enrollment_key",
-          "event_type_key"),
+          "event_type_key", "occurredAt"),
         dplyr::join_by("event_key")) |>
       dplyr::inner_join(
         stays |> dplyr::select("enrollment_key", "heading"),
@@ -336,12 +399,15 @@ pdr_page <- function(patient_id, ds) {
         event_key = .data$event_key,
         stage = .data$event_type_key,
         heading = .data$heading,
+        date_label = purrr::map_chr(.data$occurredAt,
+          \(d) format_date_named(d, sR)),
         value = .data$value,
         stamp = purrr::map_chr(.data$storedAt,
           \(t) format_timestamp_named(t, sR)))
   } else {
     dplyr::tibble(event_key = integer(), stage = character(),
-      heading = character(), value = character(), stamp = character())
+      heading = character(), date_label = character(),
+      value = character(), stamp = character())
   }
 
   page <- list(
@@ -375,7 +441,8 @@ pdr_page <- function(patient_id, ds) {
     admission_type_labels = sR$admission_type,
     day_of_life_field = sR$field$day_of_life,
     cancel_note = sR$stay_cancelled_notice,
-    stay_field = sR$field$stay,
+    stay_from_prefix = sub("[{]date[}].*$", "", sR$stay_from),
+    stays_numbered = sR$stays_numbered,
     note_label = sR$notes,
     no_form_values = sR$no_form_values,
     substance_not_recorded = sR$substance_not_recorded,
@@ -402,7 +469,18 @@ test_that("the Patient Data Report renders every stay of the patient, cancelled 
   # change places.
   details <- page$stay_details
   expect_equal(nrow(details), 5L)
-  expect_equal(heading_lines(page$stays, "###"), details$heading)
+  expect_equal(heading_lines(page$stays, "###"),
+    unname(vapply(details$heading, stay_from_line, character(1),
+      sR = page$sR)))
+
+  # Two stays of this record begin on one day, so exactly one sentence
+  # explains their numbers, under the Admission heading and before the
+  # stays themselves are listed.
+  expect_equal(length(gregexpr(page$stays_numbered, page$stays,
+    fixed = TRUE)[[1]]), 1L)
+  expect_lt(
+    regexpr(page$stays_numbered, page$stays, fixed = TRUE)[[1]],
+    regexpr("###", page$stays, fixed = TRUE)[[1]])
 
   # The two lines below pin the fixture's shape, not the rendered order: of
   # the two stays sharing a date, the one recorded first carries the later
@@ -419,7 +497,8 @@ test_that("the Patient Data Report renders every stay of the patient, cancelled 
   # each cancelled stay and only at them.
   expect_true(is.character(page$cancel_note))
   for (i in seq_len(nrow(details))) {
-    section <- section_of(page$stays, details$heading[i])
+    section <- section_of(page$stays,
+      stay_from_line(details$heading[i], page$sR))
     expect_false(is.null(section),
       label = paste("stay", details$heading[i], "renders once"))
     if (details$cancelled[i]) {
@@ -458,7 +537,8 @@ test_that("each admission form shows its own stay's day of life", {
   expect_equal(nrow(pair), 2L)
   expect_false(pair$form_dol[[1]] == pair$form_dol[[2]])
   for (i in seq_len(nrow(pair))) {
-    section <- section_of(page$stays, pair$heading[[i]])
+    section <- section_of(page$stays,
+      stay_from_line(pair$heading[[i]], page$sR))
     expect_false(is.null(section))
     expect_match(section, as.character(pair$form_dol[[i]]), fixed = TRUE)
     expect_no_match(section, as.character(pair$form_dol[[3 - i]]),
@@ -470,18 +550,25 @@ test_that("the surveillance-end section keeps the shared stay order and names ea
   ds <- fixture_import_pdr_cancelled_stays()
   page <- pdr_page("PAT_1", ds)
 
-  # The surveillance-end headings stand in the same order, with the same
-  # numbering, as the stay headings of the admission section.
-  expect_equal(heading_lines(page$surveillance_end, "###"),
-    page$end_details$heading)
+  # The end forms stand under the stay headings in the same order, with the
+  # same numbering, as the admission section numbers the stays: every form
+  # of the stage, whether or not the stage's own table holds a row for it.
+  forms <- form_sections(page$surveillance_end)
+  expect_false(is.null(forms))
+  expect_equal(vapply(forms, \(f) f$heading, character(1)),
+    unname(vapply(page$end_details$heading, stay_from_line, character(1),
+      sR = page$sR)))
 
-  # Each end form shows its own patient days, and its stay's cancellation
-  # stands under its heading.
+  # Each end form shows its own patient days where it stores them, and its
+  # stay's cancellation stands under its heading.
   for (i in seq_len(nrow(page$end_details))) {
     ed <- page$end_details[i, ]
-    section <- section_of(page$surveillance_end, ed$heading)
-    expect_false(is.null(section))
-    expect_match(section, ed$day_label, fixed = TRUE)
+    section <- forms[[i]]$text
+    expect_equal(forms[[i]]$heading,
+      stay_from_line(ed$heading, page$sR))
+    if (!is.na(ed$day_label)) {
+      expect_match(section, ed$day_label, fixed = TRUE)
+    }
     if (ed$cancelled) {
       expect_match(section, page$cancel_note, fixed = TRUE)
     } else {
@@ -489,55 +576,62 @@ test_that("the surveillance-end section keeps the shared stay order and names ea
     }
   }
 
-  # The substances of the birth stay's form: the one with a day count shows
-  # name and days, and the one stored without days shows its name without a
-  # day count — the copy keeps what the form holds. The stay is found by
-  # that stored substance, never by a date written here.
+  # The substances of the end forms: the form storing a substance without a
+  # day count shows its name without one — the copy keeps what the form
+  # holds. The completed stay carries two end forms, so the parts are read
+  # per form, never by a date written here.
   substances <- page$substance_by_stay |>
     dplyr::inner_join(
-      page$stay_details |>
-        dplyr::transmute(enrollment_key = .data$stay_key,
-          heading = .data$heading),
-      dplyr::join_by("enrollment_key"))
+      page$end_details |>
+        dplyr::transmute(event_key = .data$event_key,
+          heading = .data$heading, form_date = .data$date_label),
+      dplyr::join_by("event_key"))
   without_days <- substances |> dplyr::filter(is.na(.data$days))
   expect_equal(nrow(without_days), 1L)
   birth_heading <- without_days$heading[[1]]
   birth <- substances |> dplyr::filter(.data$heading == birth_heading)
-  expect_equal(nrow(birth), 2L)
+  expect_equal(nrow(birth), 3L)
   with_days <- birth |> dplyr::filter(!is.na(.data$days))
-  expect_equal(nrow(with_days), 1L)
-  birth_section <- section_of(page$surveillance_end, birth_heading)
-  # The day count is asserted on the substance's own line, not anywhere in
-  # the section: the form's total of antibiotic days stands in the same
-  # section and could otherwise carry a wrong day count's assertion.
-  with_days_line <- grep(with_days$display_name[[1]],
-    strsplit(birth_section, "\n", fixed = TRUE)[[1]], fixed = TRUE,
+  expect_equal(nrow(with_days), 2L)
+  # Each substance is asserted on its own form's part, on the substance's
+  # own line, not anywhere in the section: the form's total of antibiotic
+  # days stands in the same part and could otherwise carry a wrong day
+  # count's assertion. The stay's two forms share the substance name with
+  # different day counts, so the parts hold each other out.
+  wd_section <- form_section_of(forms,
+    stay_from_line(birth_heading, page$sR),
+    without_days$form_date[[1]])
+  wd_lines <- grep(without_days$display_name[[1]],
+    strsplit(wd_section, "\n", fixed = TRUE)[[1]], fixed = TRUE,
     value = TRUE)
-  expect_equal(length(with_days_line), 1L)
-  expect_match(with_days_line, day_label_of(with_days$days[[1]], page$sR),
-    fixed = TRUE)
-  # The birth form's own total of antibiotic days stands as its own line;
-  # its value differs from the one substance's days, so the two lines hold
-  # each other out.
-  expect_match(birth_section,
-    paste0("**", page$sR$field$antibiotic_days), fixed = TRUE)
-  stored_name <- without_days$display_name[[1]]
-  name_lines <- grep(stored_name, strsplit(birth_section, "\n",
-    fixed = TRUE)[[1]], fixed = TRUE, value = TRUE)
-  expect_gte(length(name_lines), 1L)
-  for (line in name_lines) {
+  expect_gte(length(wd_lines), 1L)
+  for (line in wd_lines) {
     expect_no_match(line, page$sR$days, fixed = TRUE)
   }
+  for (i in seq_len(nrow(with_days))) {
+    row <- with_days[i, ]
+    own_part <- form_section_of(forms,
+      stay_from_line(row$heading, page$sR), row$form_date)
+    own_line <- grep(row$display_name,
+      strsplit(own_part, "\n", fixed = TRUE)[[1]], fixed = TRUE,
+      value = TRUE)
+    expect_equal(length(own_line), 1L)
+    expect_match(own_line, day_label_of(row$days, page$sR), fixed = TRUE)
+  }
+  # The substance form's own total of antibiotic days stands as its own
+  # line on its part.
+  expect_match(wd_section,
+    paste0("**", page$sR$field$antibiotic_days), fixed = TRUE)
 
   # Each substance stands under the stay of the form that records it: the
-  # birth stay's names appear nowhere in the sections of the later stays,
-  # and the later completed stay's own substance stands under its own
-  # heading.
-  later_completed <- page$end_details |>
-    dplyr::filter(!.data$cancelled, .data$heading != birth_heading)
-  expect_equal(nrow(later_completed), 1L)
-  later_heading <- later_completed$heading[[1]]
-  later_section <- section_of(page$surveillance_end, later_heading)
+  # completed stay's names appear nowhere in the parts of the other stays,
+  # and the later stay's own substance stands under its own heading.
+  later_rows <- which(!page$end_details$cancelled &
+    page$end_details$heading != birth_heading)
+  expect_equal(length(later_rows), 1L)
+  later_index <- later_rows
+  later_heading <- page$end_details$heading[later_index]
+  later_section <- forms[[later_index]]$text
   later_substances <- substances |>
     dplyr::filter(.data$heading == later_heading)
   expect_equal(nrow(later_substances), 1L)
@@ -552,17 +646,17 @@ test_that("the surveillance-end section keeps the shared stay order and names ea
     page$sR), fixed = TRUE)
   expect_no_match(later_section,
     paste0("**", page$sR$field$antibiotic_days), fixed = TRUE)
-  for (other in page$end_details$heading[
-      page$end_details$heading != later_heading]) {
-    other_section <- section_of(page$surveillance_end, other)
-    expect_no_match(other_section, later_substances$display_name[[1]],
-      fixed = TRUE)
-  }
-  for (other in page$end_details$heading[page$end_details$heading !=
-      birth_heading]) {
-    other_section <- section_of(page$surveillance_end, other)
-    for (nm in birth$display_name) {
-      expect_no_match(other_section, nm, fixed = TRUE)
+  for (i in seq_len(nrow(page$end_details))) {
+    od <- page$end_details[i, ]
+    part <- forms[[i]]$text
+    if (!(od$heading == later_heading)) {
+      expect_no_match(part, later_substances$display_name[[1]],
+        fixed = TRUE)
+    }
+    if (!(od$heading == birth_heading)) {
+      for (nm in unique(birth$display_name)) {
+        expect_no_match(part, nm, fixed = TRUE)
+      }
     }
   }
 
@@ -592,9 +686,9 @@ test_that("a stored substance code no served option names and a zero total of an
   ev <- ds$events |>
     dplyr::filter(.data$event_key == unserved$event_key[[1]])
   expect_equal(nrow(ev), 1L)
-  section <- section_of(page$surveillance_end,
+  section <- section_of(page$surveillance_end, stay_from_line(
     page$stay_details$heading[[match(ev$enrollment_key[[1]],
-      page$stay_details$stay_key)]])
+      page$stay_details$stay_key)]], page$sR))
   expect_false(is.null(section))
   code_line <- grep(paste0(unserved$substance_code[[1]]),
     strsplit(section, "\n", fixed = TRUE)[[1]], fixed = TRUE, value = TRUE)
@@ -622,8 +716,11 @@ test_that("the Patient Data Report renders a patient held by a cancelled stay al
   expect_equal(nrow(page$stay_details), 1L)
   expect_true(page$stay_details$cancelled)
   # A lone stay shares no date and takes no number.
-  expect_equal(heading_lines(page$stays, "###"), page$stay_details$heading)
-  section <- section_of(page$stays, page$stay_details$heading)
+  expect_equal(heading_lines(page$stays, "###"),
+    stay_from_line(page$stay_details$heading, page$sR))
+  expect_no_match(page$stays, page$stays_numbered, fixed = TRUE)
+  section <- section_of(page$stays,
+    stay_from_line(page$stay_details$heading, page$sR))
   expect_match(section, page$cancel_note, fixed = TRUE)
   expect_match(section, page$day_of_life_field, fixed = TRUE)
   # The body is empty because the report's own chunk guard skips the section
@@ -640,10 +737,14 @@ test_that("each infection form names the stay it was made on, and its infectious
   # heading of the stay it was made on — including the forms that hold only
   # an infectious agent, which no stage value carries and which the stage
   # tables alone would leave out.
-  expect_true(is.character(page$stay_field))
+  expect_true(is.character(page$stay_from_prefix))
   forms <- page$infection_forms |> dplyr::filter(.data$stage == "bsi")
   expect_gte(nrow(forms), 1L)
-  blocks <- stay_blocks(page$bsi, page$stay_field)
+  # Above each form the stay is named by itself, in bold as a whole, in the
+  # very words the headings under Admission use.
+  expect_match(page$bsi, paste0("**",
+    stay_from_line(forms$heading[[1]], page$sR), "**"), fixed = TRUE)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
   expect_false(is.null(blocks))
   expect_equal(length(blocks), nrow(forms))
   for (i in seq_along(blocks)) {
@@ -683,21 +784,28 @@ test_that("surgical-site infection forms stand under their stays, with their age
   page <- pdr_page("PAT_1", ds)
 
   # The record holds one surgical-site infection form on each stay of the
-  # shared date, the cancelled and the completed one: both stand in the copy
-  # under the heading of their stay, each cancelled stay named cancelled,
-  # and the infectious agent stands only in the block of the form that
-  # found it.
+  # shared date, the cancelled and the completed one, two more on the
+  # completed stay of the infection pair — one holding infectious agents
+  # alone, one holding nothing but a note — and one on the cancelled stay
+  # whose secondary-bloodstream-infection element holds a retired agent
+  # code: all five stand in the copy under the heading of their stay, each
+  # cancelled stay named cancelled, and the infectious agents stand only in
+  # the block of the form that found them.
   forms <- page$infection_forms |> dplyr::filter(.data$stage == "ssi")
-  expect_equal(nrow(forms), 2L)
-  blocks <- stay_blocks(page$ssi, page$stay_field)
+  expect_equal(nrow(forms), 5L)
+  blocks <- stay_blocks(page$ssi, page$stay_from_prefix)
   expect_false(is.null(blocks))
   expect_equal(length(blocks), nrow(forms))
   agents <- page$infection_form_agents |>
     dplyr::inner_join(forms, dplyr::join_by("event_key"))
-  expect_equal(nrow(agents), 1L)
+  # The finding behind the retired code has no catalogue name, so only the
+  # two named agents cross into `agents`; the copy prints the code for the
+  # retired option, which is what the section below reads back.
+  expect_equal(nrow(agents), 2L)
   for (i in seq_len(nrow(forms))) {
     at <- which(vapply(blocks,
-      \(b) identical(b$heading, forms$heading[[i]]), logical(1)))
+      \(b) identical(b$heading, forms$heading[[i]]) &&
+        grepl(forms$date_label[[i]], b$text, fixed = TRUE), logical(1)))
     expect_equal(length(at), 1L)
     text <- blocks[[at]]$text
     expect_match(text, forms$date_label[[i]], fixed = TRUE)
@@ -728,7 +836,7 @@ test_that("an infection form that holds no value still names its stay, its date,
   valueless <- forms |>
     dplyr::filter(.data$event_key %in% page$valueless_forms$event_key)
   expect_gte(nrow(valueless), 1L)
-  blocks <- stay_blocks(page$bsi, page$stay_field)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
   expect_false(is.null(blocks))
   for (i in seq_along(blocks)) {
     if (forms$event_key[[i]] %in% valueless$event_key) {
@@ -750,7 +858,7 @@ test_that("each operation stands under the stay it was made on", {
   ops <- page$surgery_by_stay
   expect_gte(nrow(ops), 2L)
   for (h in unique(ops$heading)) {
-    section <- section_of(page$surgical, h)
+    section <- section_of(page$surgical, stay_from_line(h, page$sR))
     expect_false(is.null(section),
       label = paste("operations of stay", h, "render under their heading"))
     own <- ops |> dplyr::filter(.data$heading == h)
@@ -774,18 +882,20 @@ test_that("each operation stands under the stay it was made on", {
 })
 
 test_that("the internal notes reach the copy with their text and their moment, and no author with them", {
+  h <- report_helpers_env()
   ds <- fixture_import_pdr_cancelled_stays()
   page <- pdr_page("PAT_1", ds)
 
   # Every note of a stay stands in that stay's section of the admission
-  # section, with the moment it was stored.
+  # section, with the moment it was stored. The note enters the document
+  # escaped, so the escaped text is what stands there.
   expect_true(is.character(page$note_label))
   expect_gte(nrow(page$stay_notes), 1L)
   for (i in seq_len(nrow(page$stay_notes))) {
     n <- page$stay_notes[i, ]
-    section <- section_of(page$stays, n$heading)
+    section <- section_of(page$stays, stay_from_line(n$heading, page$sR))
     expect_false(is.null(section))
-    expect_match(section, n$value, fixed = TRUE)
+    expect_match(section, h$escape_markdown_lines(n$value), fixed = TRUE)
     expect_match(section, n$stamp, fixed = TRUE)
     expect_match(section, page$note_label, fixed = TRUE)
   }
@@ -794,35 +904,58 @@ test_that("the internal notes reach the copy with their text and their moment, a
     dplyr::filter(!(
       .data$stay_key %in% page$stay_notes$enrollment_key))
   expect_gte(nrow(noteless), 1L)
-  for (h in noteless$heading) {
-    expect_no_match(section_of(page$stays, h), page$note_label,
-      fixed = TRUE)
+  for (stay_heading in noteless$heading) {
+    expect_no_match(
+      section_of(page$stays, stay_from_line(stay_heading, page$sR)),
+      page$note_label, fixed = TRUE)
   }
 
   # Every note of a form stands in the copy at its form: a sepsis form's
   # note in that form's block of the sepsis section, an admission form's
   # note in its stay's section of the admission section, and a
-  # surveillance-end form's note in its stay's section of the
-  # surveillance-end section — on an end form that records no antibiotic
+  # surveillance-end form's note in its form's part of the
+  # surveillance-end section — on a form that records no antibiotic
   # substance too.
-  forms <- page$infection_forms |> dplyr::filter(.data$stage == "bsi")
-  blocks <- stay_blocks(page$bsi, page$stay_field)
-  expect_false(is.null(blocks))
+  form_block_of_note <- function(n) {
+    stage <- as.character(n$stage)
+    if (stage == "adm") {
+      return(section_of(page$stays, stay_from_line(n$heading, page$sR)))
+    }
+    if (stage == "end") {
+      return(form_section_of(form_sections(page$surveillance_end),
+        stay_from_line(n$heading, page$sR), n$date_label))
+    }
+    if (stage == "pro") {
+      # The operations stand in one part per stay, each stay once.
+      parts <- form_sections(page$surgical)
+      at <- which(vapply(parts, \(p) identical(p$heading,
+        stay_from_line(n$heading, page$sR)), logical(1)))
+      expect_equal(length(at), 1L)
+      return(parts[[at]]$text)
+    }
+    # The infection stages: the block of the form's own row within that
+    # stage, the section's blocks following the stage-filtered row order.
+    # The wanted stage is named apart from the column: data-masking in
+    # `filter` would resolve a bare `stage` to the table's own column and
+    # compare it with itself.
+    section_text <- switch(stage,
+      bsi = page$bsi, ssi = page$ssi, nec = page$nec, hap = page$hap)
+    stage_forms <- page$infection_forms |>
+      dplyr::filter(.data$stage == .env$stage)
+    at <- which(stage_forms$event_key == n$event_key)
+    expect_equal(length(at), 1L)
+    blocks <- stay_blocks(section_text, page$stay_from_prefix)
+    expect_false(is.null(blocks))
+    blocks[[at]]$text
+  }
   expect_gte(nrow(page$form_notes), 1L)
   for (i in seq_len(nrow(page$form_notes))) {
     n <- page$form_notes[i, ]
     # `event_type_key` comes from the import as a factor; a factor `switch`
     # expression would index the branches by position, so it is named here.
-    container <- switch(as.character(n$stage),
-      bsi = {
-        at <- which(forms$event_key == n$event_key)
-        expect_equal(length(at), 1L)
-        blocks[[at]]$text
-      },
-      adm = section_of(page$stays, n$heading),
-      end = section_of(page$surveillance_end, n$heading))
+    container <- form_block_of_note(n)
     expect_false(is.null(container))
-    expect_match(container, n$value, fixed = TRUE)
+    expect_match(container, h$escape_markdown_lines(n$value), fixed = TRUE)
     expect_match(container, n$stamp, fixed = TRUE)
     expect_match(container, page$note_label, fixed = TRUE)
   }
@@ -847,20 +980,24 @@ test_that("the internal notes reach the copy with their text and their moment, a
     page_sent$surgical, sep = "\n")
   expect_no_match(rendered_sent, "991111", fixed = TRUE)
 
-  # And a note of another patient's stay appears nowhere in this copy.
+  # A note of another patient's stay appears nowhere in this copy, neither
+  # as the text as stored nor as the escaped text it would have to stand in.
   foreign_notes <- ds$enrollment_notes |>
     dplyr::filter(!(
       .data$enrollment_key %in% page$stay_details$stay_key))
   expect_gte(nrow(foreign_notes), 1L)
   for (v in foreign_notes$value) {
     expect_no_match(rendered, v, fixed = TRUE)
+    expect_no_match(rendered, h$escape_markdown_lines(v), fixed = TRUE)
   }
 
   # A lone cancelled stay shows its own note too.
   page2 <- pdr_page("PAT_2", ds)
   expect_equal(nrow(page2$stay_notes), 1L)
-  section <- section_of(page2$stays, page2$stay_notes$heading[[1]])
-  expect_match(section, page2$stay_notes$value[[1]], fixed = TRUE)
+  section <- section_of(page2$stays,
+    stay_from_line(page2$stay_notes$heading[[1]], page2$sR))
+  expect_match(section, h$escape_markdown_lines(page2$stay_notes$value[[1]]),
+    fixed = TRUE)
   expect_match(section, page2$stay_notes$stamp[[1]], fixed = TRUE)
 })
 
@@ -875,19 +1012,22 @@ test_that("day counts stored without a substance are named as such", {
   expect_true(is.character(page$substance_not_recorded))
   expect_equal(nrow(page$days_only), 1L)
   stored <- page$days_only[1, ]
-  section <- section_of(page$surveillance_end, stored$heading)
-  expect_false(is.null(section))
+  forms <- form_sections(page$surveillance_end)
+  section <- form_section_of(forms, stay_from_line(stored$heading, page$sR),
+    stored$date_label)
   lines <- strsplit(section, "\n", fixed = TRUE)[[1]]
   named <- grep(page$substance_not_recorded, lines, fixed = TRUE,
     value = TRUE)
   expect_equal(length(named), 1L)
   expect_match(named, day_label_of(stored$days, page$sR), fixed = TRUE)
 
-  # No other stay's section carries the wording.
-  for (h in page$end_details$heading[
-      page$end_details$heading != stored$heading]) {
-    expect_no_match(section_of(page$surveillance_end, h),
-      page$substance_not_recorded, fixed = TRUE)
+  # No other form's section carries the wording.
+  for (i in seq_along(forms)) {
+    if (identical(forms[[i]]$heading,
+          stay_from_line(stored$heading, page$sR)) &&
+        grepl(stored$date_label, forms[[i]]$text, fixed = TRUE)) next
+    expect_no_match(forms[[i]]$text, page$substance_not_recorded,
+      fixed = TRUE)
   }
 })
 
@@ -901,7 +1041,7 @@ test_that("the audit trail names the stay of every event", {
   # has to stand in the trail under its heading; the stay that holds no event
   # at all — cancelled before anything was entered — has no row that could
   # carry its heading and rightly shows none.
-  expect_true(is.character(page$stay_field))
+  expect_true(is.character(page$stay_from_prefix))
   expect_equal(length(unique(page$stay_details$heading)), 5L)
   event_stays <- page$stay_details |>
     dplyr::filter(.data$stay_key %in% names(page$audit_event_counts))
@@ -1017,7 +1157,7 @@ test_that("a BSI form whose infectious agent carries no secondary flag still sho
 
   own_stay <- page$stay_details |>
     dplyr::filter(.data$stay_key == form$enrollment_key[[1]])
-  blocks <- stay_blocks(page$bsi, page$stay_field)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
   expect_false(is.null(blocks))
   # Blocks align with the forms, and one stay can hold two forms: the block
   # of this form is the one standing at its index among the bsi forms.
@@ -1032,6 +1172,7 @@ test_that("a BSI form whose infectious agent carries no secondary flag still sho
 })
 
 test_that("notes entered on both admission forms of a stay reach the copy", {
+  h <- report_helpers_env()
   ds <- fixture_import_pdr_cancelled_stays()
 
   # A second admission form on the birth stay: the same stay answered twice
@@ -1068,9 +1209,12 @@ test_that("notes entered on both admission forms of a stay reach the copy", {
 
   page <- pdr_page("PAT_1", ds_copy)
   # Both notes print whatever order the section reads the two forms in:
-  # one form's note alone would leave the copy silently incomplete.
-  expect_match(page$stays, first_text, fixed = TRUE)
-  expect_match(page$stays, second_text, fixed = TRUE)
+  # one form's note alone would leave the copy silently incomplete. The
+  # notes enter the document escaped.
+  expect_match(page$stays, h$escape_markdown_lines(first_text),
+    fixed = TRUE)
+  expect_match(page$stays, h$escape_markdown_lines(second_text),
+    fixed = TRUE)
 })
 
 test_that("a form no stay answers stops the copy instead of printing nowhere", {
@@ -1159,7 +1303,9 @@ test_that("a form no stay answers stops the copy instead of printing nowhere", {
   # the record while its note row stays. The form is gone from every read,
   # so the note reaches no copy at all — and no stay-side count sees it,
   # since the stay itself stands and prints. The import never hands over a
-  # note without its form, so such a note is a broken record.
+  # note without its form, so such a note is a broken record. The note
+  # tables carry no patient key, so the message names the import and says
+  # the note may concern another patient.
   noted_infection <- ds$events |>
     dplyr::filter(.data$event_type_key == "bsi") |>
     dplyr::semi_join(ds$eventNotes, dplyr::join_by(event_key))
@@ -1168,22 +1314,22 @@ test_that("a form no stay answers stops the copy instead of printing nowhere", {
   ev_row <- which(ds_copy$events$event_key == noted_infection$event_key[[1]])
   ds_copy$events <- ds_copy$events[-ev_row, ]
   expect_error(pdr_page("PAT_1", ds_copy),
-    "1 note on a form that prints nowhere", fixed = TRUE)
+    "1 note without a form in this department's import, which may concern another patient",
+    fixed = TRUE)
 
   # The record as stored stops nothing: every form of it finds its stay.
   expect_no_error(pdr_page("PAT_1", ds))
 })
 
-test_that("a note standing on a form the sections cannot print stops the copy", {
+test_that("a note on a form whose stage's table holds no row still reaches the copy", {
   ds <- fixture_import_pdr_cancelled_stays()
 
   # The infection form of 8 January holds no value at all, so the stage's
-  # own table holds no row for it and only the sepsis section, which follows
-  # the events, can print it. Moved to another infection stage, the form
-  # finds no row and no section prints it — and a note stored on it would
-  # print nowhere all the same. The stop's promise that no note prints
-  # nowhere has to reach a form whose stay stands while the form itself
-  # cannot print.
+  # own table holds no row for it. Every section follows its stage's
+  # events, so such a form prints wherever its stage is, its note prints
+  # with it, and the copy is not stopped: a sound record gets its copy.
+  # The form is read out as a form without values, and its note stands
+  # beneath the named label, never bare.
   valueless <- ds$events |>
     dplyr::filter(
       .data$event_type_key == "bsi",
@@ -1198,9 +1344,25 @@ test_that("a note standing on a form the sections cannot print stops the copy", 
   ds_copy$eventNotes <- dplyr::bind_rows(ds_copy$eventNotes,
     ds$eventNotes[1L, ] |> dplyr::mutate(
       event_key = valueless$event_key[[1]],
-      value = "Entered on a form no section prints."))
-  expect_error(pdr_page("PAT_1", ds_copy),
-    "1 note on a form that prints nowhere", fixed = TRUE)
+      value = "Entered on a form whose stage table holds no row."))
+  page <- pdr_page("PAT_1", ds_copy)
+
+  # The form is now an SSI form with no value: it stands, reads as without
+  # values (a note is not a stored value), and prints its named note.
+  expect_match(page$ssi,
+    "Entered on a form whose stage table holds no row", fixed = TRUE)
+  # The note is named by its form: the bare label stands nowhere in the
+  # section any more.
+  expect_no_match(page$ssi, paste0("**", page$sR$notes, "**"), fixed = TRUE)
+  # A note is not a stored value, and a form that holds a note does not
+  # claim "nothing further is recorded on this form" above it, so the
+  # without-values line is absent for this note-bearing form.
+  blocks <- stay_blocks(page$ssi, page$stay_from_prefix)
+  moved <- blocks[vapply(blocks, function(b)
+    grepl("Entered on a form whose stage table holds no row", b$text,
+      fixed = TRUE), logical(1))]
+  expect_equal(length(moved), 1L)
+  expect_no_match(moved[[1]]$text, page$no_form_values, fixed = TRUE)
 })
 
 test_that("the Infections intro follows the forms, not the stage's own tables", {
@@ -1255,8 +1417,456 @@ test_that("a form with stage answers but no agent does not claim to hold nothing
   forms <- page$infection_forms |> dplyr::filter(.data$stage == "bsi")
   own_index <- which(forms$event_key == event_key)
   expect_equal(length(own_index), 1L)
-  blocks <- stay_blocks(page$bsi, page$stay_field)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
   expect_match(blocks[[own_index]]$text, forms$date_label[[own_index]],
     fixed = TRUE)
   expect_no_match(blocks[[own_index]]$text, page$no_form_values, fixed = TRUE)
+})
+
+test_that("a form that answers one question alone prints what it holds", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  page <- pdr_page("PAT_1", ds)
+
+  # A surgical site infection's form that holds infectious agents alone has
+  # no row in the stage's own table; the agents must reach the copy below
+  # their stay all the same.
+  ssi_agents_only <- ds$events |>
+    dplyr::filter(.data$event_type_key == "ssi") |>
+    dplyr::anti_join(ds$ssiData, by = "event_key") |>
+    dplyr::semi_join(ds$infectiousAgentFindings, by = "event_key")
+  expect_gte(nrow(ssi_agents_only), 1L)
+  own_agents <- ds$infectiousAgentFindings |>
+    dplyr::filter(.data$event_key %in% ssi_agents_only$event_key)
+  catalogue <- neoipcr::get_infectious_agents()
+  agent_names <- catalogue$concept_name[match(as.character(own_agents$pathogen_key),
+    as.character(catalogue$id))]
+  expect_true(all(nzchar(agent_names)))
+  for (nm in unique(agent_names)) {
+    expect_match(page$ssi, nm, fixed = TRUE)
+  }
+
+  # A surveillance-end form that holds one antibiotic substance with its
+  # days alone has no row in the end table either; the substance and its
+  # days stand on the copy.
+  end_days_only <- ds$events |>
+    dplyr::filter(.data$event_type_key == "end") |>
+    dplyr::anti_join(ds$surveillanceEndData, by = "event_key") |>
+    dplyr::semi_join(ds$substanceDays, by = "event_key")
+  expect_gte(nrow(end_days_only), 1L)
+  sub_rows <- ds$substanceDays |>
+    dplyr::filter(.data$event_key %in% end_days_only$event_key)
+  options <- ds$metadata$options |>
+    dplyr::filter(.data$optionSet_code == "NEOIPC_ANTIMICROBIAL_SUBSTANCES")
+  display <- options$displayName[match(sub_rows$substance_code, options$code)]
+  expect_true(all(nzchar(display)))
+  for (nm in unique(display)) {
+    expect_match(page$surveillance_end, nm, fixed = TRUE)
+  }
+  expect_match(page$surveillance_end,
+    paste0(as.character(sub_rows$days[[1]]), page$sR$unit_separator,
+      page$sR$days), fixed = TRUE)
+
+  # An open form that holds nothing but a note — at NEC, at HAP, and at
+  # SSI — prints under its stay with its note: the record stays silent at
+  # no stage.
+  for (stage in c("nec", "hap", "ssi")) {
+    stage_table <- switch(stage, nec = "necData", hap = "pneumoniaData",
+      ssi = "ssiData")
+    noted <- ds$events |>
+      dplyr::filter(.data$event_type_key == stage) |>
+      dplyr::anti_join(ds[[stage_table]], by = "event_key") |>
+      dplyr::semi_join(ds$eventNotes, by = "event_key")
+    expect_gte(nrow(noted), 1L)
+    notes <- ds$eventNotes |>
+      dplyr::filter(.data$event_key %in% noted$event_key)
+    for (j in seq_len(nrow(notes))) {
+      expect_match(page[[stage]], h$escape_markdown_lines(notes$value[[j]]),
+        fixed = TRUE)
+    }
+  }
+})
+
+test_that("free text enters the document escaped and keeps its lines", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  page <- pdr_page("PAT_1", ds)
+
+  stays <- ds$enrollments |>
+    dplyr::filter(.data$patient_key == ds$patients$patient_key[
+      ds$patients$patient_id == "PAT_1"])
+  pair <- ds$enrollment_notes |>
+    dplyr::semi_join(stays, by = "enrollment_key") |>
+    dplyr::arrange(.data$storedAt)
+  markup_row <- pair[grepl("<clean>", pair$value, fixed = TRUE), ]
+  expect_equal(nrow(markup_row), 1L)
+  # The plain twin is the one earlier note of the same stay — the record's
+  # other notes stand on other stays and must not enter the pair.
+  plain_row <- pair |>
+    dplyr::filter(.data$enrollment_key == markup_row$enrollment_key[[1]],
+      .data$storedAt < markup_row$storedAt[[1]])
+  expect_equal(nrow(plain_row), 1L)
+  expect_true(grepl("\n", markup_row$value[[1]], fixed = TRUE))
+
+  escaped <- h$escape_markdown_lines(markup_row$value[[1]])
+  # The line break survives as a Markdown hard break, and the tag, the
+  # strike, and the backslash enter the document as typed, never as markup.
+  expect_true(grepl("  \n", escaped, fixed = TRUE))
+  expect_match(page$stays, escaped, fixed = TRUE)
+  expect_no_match(page$stays, "<clean>", fixed = TRUE)
+  expect_no_match(page$stays, "~~out~~", fixed = TRUE)
+  expect_no_match(page$stays, "\n#1", fixed = TRUE)
+
+  # The pair prints in the order of the moments they were stored,
+  # whichever order the import happened to hand the rows over in.
+  pos_earlier <- regexpr(h$escape_markdown_lines(plain_row$value[[1]]),
+    page$stays, fixed = TRUE)
+  pos_later <- regexpr(escaped, page$stays, fixed = TRUE)
+  expect_gt(pos_earlier, 0)
+  expect_gt(pos_later, 0)
+  expect_lt(pos_earlier, pos_later)
+})
+
+test_that("the name typed for an unlisted infectious agent stands in the copy", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  page <- pdr_page("PAT_1", ds)
+
+  typed_all <- ds$unknownPathogenNames
+  expect_gte(nrow(typed_all), 1L)
+  # The unlisted agent's own form: the finding carrying the list's "Not
+  # listed" entry and the word typed beside it. A second typed name stands
+  # on a finding with no code at all in this record now; its own test names
+  # it below.
+  finding <- ds$infectiousAgentFindings |>
+    dplyr::filter(as.character(.data$pathogen_key) == "0")
+  expect_equal(nrow(finding), 1L)
+  typed <- typed_all |>
+    dplyr::filter(.data$agent_finding_key == finding$agent_finding_key[[1]])
+  expect_equal(nrow(typed), 1L)
+  catalogue <- neoipcr::get_infectious_agents()
+  unlisted <- catalogue$concept_name[as.character(catalogue$id) == "0"]
+  expect_equal(length(unlisted), 1L)
+
+  event <- ds$events |> dplyr::filter(.data$event_key == finding$event_key[[1]])
+  date_label <- h$format_date_named(event$occurredAt[[1]], page$sR)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
+  # The form's own block: the one dated as its event date, not a block that
+  # only carries that date in a note's stored moment.
+  own <- blocks[vapply(blocks, function(b)
+    grepl(paste0(":** ", date_label), b$text, fixed = TRUE), logical(1))]
+  expect_equal(length(own), 1L)
+  # The wording for an unlisted agent stands, and beside it the word the
+  # hospital wrote, escaped like every other free text.
+  expect_match(own[[1]]$text, unlisted, fixed = TRUE)
+  expect_match(own[[1]]$text, h$escape_markdown_lines(typed$name[[1]]),
+    fixed = TRUE)
+  expect_no_match(page$bsi, "<coagulase>", fixed = TRUE)
+
+  # An older import stands without the typed-name table: the report reads
+  # it all the same, and the copy shows the wording for the unlisted agent
+  # alone — no typed name, and no "NA" where one would have stood.
+  ds_old <- ds
+  ds_old$unknownPathogenNames <- NULL
+  page_old <- pdr_page("PAT_1", ds_old)
+  expect_match(page_old$bsi, unlisted, fixed = TRUE)
+  expect_no_match(page_old$bsi, h$escape_markdown_lines(typed$name[[1]]),
+    fixed = TRUE)
+  expect_no_match(page_old$bsi, "\\bNA\\b")
+})
+
+# The order the copy names an infectious agent by, wherever its name prints:
+# the list's name, with the typed name beside it where the list's entry is
+# "Not listed" (the test above); the typed name alone; the code, where the
+# list no longer has it; "Not recorded" where neither a name nor a code was
+# recorded. The BSI form of 7 March holds a typed name with no code of its
+# own, as the import leaves a form whose agent was typed because no stored
+# option answered; the SSI form of 6 March stores, on its secondary-BSI
+# element, a code no list entry carries — the code an option held before it
+# was retired.
+test_that("a typed name without a code of its own stands alone in the copy", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  typed <- ds$unknownPathogenNames |>
+    dplyr::filter(grepl("Enterococcus", .data$name))
+  expect_equal(nrow(typed), 1L)
+  finding <- ds$infectiousAgentFindings |>
+    dplyr::filter(.data$agent_finding_key == typed$agent_finding_key[[1]])
+  expect_equal(nrow(finding), 1L)
+  # The import leaves the finding without a code, so the copy cannot name
+  # the agent through the list: only the word the hospital wrote stands.
+  expect_true(is.na(finding$pathogen_key[[1]]))
+
+  page <- pdr_page("PAT_1", ds)
+  event <- ds$events |>
+    dplyr::filter(.data$event_key == finding$event_key[[1]])
+  date_label <- h$format_date_named(event$occurredAt[[1]], page$sR)
+  blocks <- stay_blocks(page$bsi, page$stay_from_prefix)
+  own <- blocks[vapply(blocks, function(b)
+    grepl(paste0(":** ", date_label), b$text, fixed = TRUE), logical(1))]
+  expect_equal(length(own), 1L)
+  # The form stands under the stay admitted on 1 March 2024, the only stay
+  # carrying these forms: the date alone must not let a misgrouped form pass.
+  expect_match(own[[1]]$heading,
+    h$format_date_named(as.Date("2024-03-01"), page$sR), fixed = TRUE)
+  expect_match(own[[1]]$text, h$escape_markdown_lines(typed$name[[1]]),
+    fixed = TRUE)
+  # The wording for what was not recorded does not stand beside the name:
+  # something was written, and the copy says it, escaped like every other
+  # free text, with no "Not listed" and no "Not recorded" before it.
+  expect_no_match(own[[1]]$text, page$sR$not_recorded, fixed = TRUE)
+  expect_no_match(own[[1]]$text, "Not listed", fixed = TRUE)
+})
+
+test_that("a code the list no longer has prints the code it holds", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  stale <- ds$infectiousAgentFindings |>
+    dplyr::filter(.data$pathogen_key == "999999")
+  expect_equal(nrow(stale), 1L)
+  expect_true(stale$secondary_bsi[[1]])
+  # No typed name answers this finding; the code stands on its own.
+  expect_equal(nrow(dplyr::filter(ds$unknownPathogenNames,
+    .data$agent_finding_key == stale$agent_finding_key[[1]])), 0L)
+
+  page <- pdr_page("PAT_1", ds)
+  event <- ds$events |>
+    dplyr::filter(.data$event_key == stale$event_key[[1]])
+  date_label <- h$format_date_named(event$occurredAt[[1]], page$sR)
+  blocks <- stay_blocks(page$ssi, page$stay_from_prefix)
+  own <- blocks[vapply(blocks, function(b)
+    grepl(paste0(":** ", date_label), b$text, fixed = TRUE), logical(1))]
+  expect_equal(length(own), 1L)
+  # The form stands under the stay admitted on 1 March 2024.
+  expect_match(own[[1]]$heading,
+    h$format_date_named(as.Date("2024-03-01"), page$sR), fixed = TRUE)
+  # The cell names the code it holds — the copy does not deny that
+  # something was recorded — and it does so under the secondary heading,
+  # the same order the primary tables keep.
+  expect_match(own[[1]]$text, page$sR$section$secondary_bsi, fixed = TRUE)
+  expect_match(own[[1]]$text, as.character(h$interpolate_translation(
+    page$sR$agent_code_not_in_list, code = "999999")), fixed = TRUE)
+  expect_no_match(own[[1]]$text, page$sR$not_recorded, fixed = TRUE)
+})
+
+test_that("where neither a name nor a code was recorded the copy says so", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  typed <- ds$unknownPathogenNames |>
+    dplyr::filter(grepl("Enterococcus", .data$name))
+  expect_equal(nrow(typed), 1L)
+  # An older import hands the finding over without the typed-name table:
+  # from the report's sight neither a name nor a code was recorded, and the
+  # cell says so in words — never a blank, never "NA".
+  ds_old <- ds
+  ds_old$unknownPathogenNames <- NULL
+  page_old <- pdr_page("PAT_1", ds_old)
+  finding <- ds$infectiousAgentFindings |>
+    dplyr::filter(.data$agent_finding_key == typed$agent_finding_key[[1]])
+  event <- ds$events |>
+    dplyr::filter(.data$event_key == finding$event_key[[1]])
+  date_label <- h$format_date_named(event$occurredAt[[1]], page_old$sR)
+  blocks <- stay_blocks(page_old$bsi, page_old$stay_from_prefix)
+  own <- blocks[vapply(blocks, function(b)
+    grepl(paste0(":** ", date_label), b$text, fixed = TRUE), logical(1))]
+  expect_equal(length(own), 1L)
+  # The form stands under the stay admitted on 1 March 2024.
+  expect_match(own[[1]]$heading,
+    h$format_date_named(as.Date("2024-03-01"), page_old$sR), fixed = TRUE)
+  expect_match(own[[1]]$text, page_old$sR$not_recorded, fixed = TRUE)
+  expect_no_match(page_old$bsi, "Enterococcus", fixed = TRUE)
+  expect_no_match(own[[1]]$text, "\\bNA\\b")
+})
+
+test_that("notes are named by the form they stand under", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  page <- pdr_page("PAT_1", ds)
+
+  expect_match(page$stays, page$sR$notes_on_stay, fixed = TRUE)
+  expect_match(page$stays, page$sR$notes_on_admission, fixed = TRUE)
+  # The bare word stands nowhere: where notes print, the label names the
+  # stay, the admission form, or the dated form.
+  for (text in list(page$stays, page$bsi, page$ssi, page$surgical)) {
+    expect_no_match(text, paste0("**", page$sR$notes, "**"), fixed = TRUE)
+  }
+
+  # One operation's note names its operation, with the procedure's date.
+  noted_pro <- ds$events |>
+    dplyr::filter(.data$event_type_key == "pro") |>
+    dplyr::semi_join(ds$eventNotes, by = "event_key")
+  expect_gte(nrow(noted_pro), 1L)
+  pro_label <- as.character(h$interpolate_translation(
+    page$sR$notes_on_operation,
+    date = h$format_date_named(noted_pro$occurredAt[[1]], page$sR)))
+  expect_match(page$surgical, pro_label, fixed = TRUE)
+
+  # One stage form's note names its form and its date.
+  noted_ssi <- ds$events |>
+    dplyr::filter(.data$event_type_key == "ssi") |>
+    dplyr::semi_join(ds$eventNotes, by = "event_key")
+  expect_gte(nrow(noted_ssi), 1L)
+  ssi_label <- as.character(h$interpolate_translation(page$sR$notes_on_form,
+    form = page$sR$form_names$ssi,
+    date = h$format_date_named(noted_ssi$occurredAt[[1]], page$sR)))
+  expect_match(page$ssi, ssi_label, fixed = TRUE)
+})
+
+test_that("an empty stored value says not recorded, never NA", {
+  ds <- fixture_import_pdr_cancelled_stays()
+
+  # An infectious agent with no code and no word typed beside it: the name
+  # cell speaks the plain phrase. The record holds a sepsis form whose agent
+  # is a typed name alone and one whose finding carries neither, so the
+  # faulted row is named by the shape under test, never by a row order.
+  # (The moment and the source are faulted on their own below.)
+  ds_copy <- ds
+  plain <- ds$infectiousAgentFindings |>
+    dplyr::filter(!is.na(.data$pathogen_key)) |>
+    dplyr::semi_join(
+      ds$events |> dplyr::filter(.data$event_type_key == "bsi"),
+      by = "event_key") |>
+    dplyr::anti_join(ds$unknownPathogenNames, by = "agent_finding_key")
+  expect_gte(nrow(plain), 1L)
+  ds_copy$infectiousAgentFindings$pathogen_key[
+    ds_copy$infectiousAgentFindings$agent_finding_key ==
+      plain$agent_finding_key[[1]]] <- NA
+  page <- pdr_page("PAT_1", ds_copy)
+  expect_match(page$bsi, page$sR$not_recorded, fixed = TRUE)
+  expect_no_match(page$bsi, "\\bNA\\b")
+
+  # No source anywhere on the findings: the table drops the source column,
+  # since asking every row for a source none was stored for says nothing.
+  ds_copy <- ds
+  ds_copy$infectiousAgentFindings$source <- NA
+  page <- pdr_page("PAT_1", ds_copy)
+  expect_no_match(page$bsi, page$sR$field$source, fixed = TRUE)
+
+  # A note without a stored moment: the stamp speaks the plain phrase.
+  ds_copy <- ds
+  adm_note <- ds$eventNotes |>
+    dplyr::semi_join(
+      ds$events |> dplyr::filter(.data$event_type_key == "adm"),
+      by = "event_key")
+  expect_gte(nrow(adm_note), 1L)
+  row <- which(ds_copy$eventNotes$value == adm_note$value[[1]])
+  expect_equal(length(row), 1L)
+  ds_copy$eventNotes$storedAt[row] <- NA
+  page <- pdr_page("PAT_1", ds_copy)
+  expect_match(page$stays, paste0(" (", page$sR$not_recorded, ")"),
+    fixed = TRUE)
+})
+
+test_that("operations are counted from their forms, not the stage's table", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+
+  # The record's operation forms stand in the event list while the stage's
+  # own table stands empty: the audit trail will still list the operations,
+  # so the section may not claim none were recorded — it prints the forms,
+  # each saying in words that its codes were not recorded.
+  pro <- ds$events |> dplyr::filter(.data$event_type_key == "pro")
+  expect_gte(nrow(pro), 1L)
+  ds_copy <- ds
+  ds_copy$surgeryData <- dplyr::filter(ds$surgeryData, FALSE)
+  page <- pdr_page("PAT_1", ds_copy)
+  expect_no_match(page$surgical, page$sR$no_procedures, fixed = TRUE)
+  own <- pro |>
+    dplyr::semi_join(
+      ds$enrollments |>
+        dplyr::filter(.data$patient_key == ds$patients$patient_key[
+          ds$patients$patient_id == "PAT_1"]),
+      by = "enrollment_key")
+  expect_gte(nrow(own), 1L)
+  expect_match(page$surgical,
+    h$format_date_named(own$occurredAt[[1]], page$sR), fixed = TRUE)
+  expect_match(page$surgical, page$sR$not_recorded, fixed = TRUE)
+})
+
+test_that("a cancelled stay reads as the department's cancelled entry", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  page <- pdr_page("PAT_1", ds)
+
+  cancelled <- page$stay_details |> dplyr::filter(.data$cancelled)
+  expect_gte(nrow(cancelled), 1L)
+  # The sentence the department's readers asked for, verbatim, wherever a
+  # cancelled stay is named.
+  expect_match(page$stays,
+    "The department cancelled this stay's entry in the surveillance.",
+    fixed = TRUE)
+})
+
+# DHIS2 asks for an event's date in a program that registers patients only
+# where the event is active or completed, so a scheduled form stands in the
+# record without one; a stay's admission date can be left empty too. Neither
+# may vanish from a copy handed out under
+# Article 15, and neither may print "NA": fields and cells say that nothing
+# was recorded, and a line that names a stay or a form by its date reads as
+# English without one.
+test_that("a form entered back without its date stands under its stay", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  # The SSI form that carries a note: both its date field and its note
+  # label name the date, so both must find words where the form has none.
+  noted_ssi <- ds$events |>
+    dplyr::filter(.data$event_type_key == "ssi") |>
+    dplyr::semi_join(ds$eventNotes, by = "event_key")
+  expect_gte(nrow(noted_ssi), 1L)
+  event_key <- noted_ssi$event_key[[1]]
+  stay <- ds$enrollments |>
+    dplyr::filter(.data$enrollment_key == noted_ssi$enrollment_key[[1]])
+  expect_equal(nrow(stay), 1L)
+  ds_copy <- ds
+  ds_copy$events$occurredAt[ds_copy$events$event_key == event_key] <- NA
+  page <- pdr_page("PAT_1", ds_copy)
+
+  # The form has not vanished: its stay still stands in the section, named
+  # by the stay's own admission date. The stay may carry several forms of
+  # this kind, each under its own line, so their texts stand together.
+  heading <- h$format_date_named(stay$enrolledAt[[1]], page$sR)
+  blocks <- stay_blocks(page$ssi, page$stay_from_prefix)
+  own <- blocks[vapply(blocks, function(b) b$heading == heading, logical(1))]
+  expect_gte(length(own), 1L)
+  text <- paste(vapply(own, function(b) b$text, character(1)), collapse = "\n")
+  # The date field says in words what the form does not hold.
+  expect_match(text,
+    paste0("**", page$sR$field$event_date, ":** ", page$sR$not_recorded),
+    fixed = TRUE)
+  # The note on it still names the form, in words that fit a dateless form.
+  expect_match(text, as.character(h$interpolate_translation(
+    page$sR$notes_on_form_without_date, form = page$sR$form_names$ssi)),
+    fixed = TRUE)
+  expect_no_match(text, "\\bNA\\b")
+})
+
+test_that("a stay without an admission date is still handed out", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  cancelled <- ds$enrollments |>
+    dplyr::filter(.data$status == "CANCELLED")
+  expect_gte(nrow(cancelled), 1L)
+  ds_copy <- ds
+  ds_copy$enrollments$enrolledAt[
+    ds_copy$enrollments$enrollment_key == cancelled$enrollment_key[[1]]] <- NA
+  page <- pdr_page("PAT_1", ds_copy)
+
+  # The stay has not vanished: its section still carries the words that name
+  # a cancelled stay, and where the heading would name the admission date
+  # the copy has its own words.
+  expect_match(page$stays, page$sR$stay_cancelled_notice, fixed = TRUE)
+  expect_match(page$stays, page$sR$stay_without_date, fixed = TRUE)
+  # The field for the admission date says in words what the record holds
+  # not, and nowhere in the section does a bare NA stand.
+  expect_match(page$stays, page$sR$field$enrolled_at, fixed = TRUE)
+  expect_match(page$stays, page$sR$not_recorded, fixed = TRUE)
+  expect_no_match(page$stays, "\\bNA\\b")
+  # The audit trail rows of this stay find the reader to its section: the
+  # Stay cell holds the words the section's heading holds for it. The other
+  # cells of those rows are no concern of this test.
+  audit_lines <- strsplit(page$audit, "\n", fixed = TRUE)[[1]]
+  audit_lines <- audit_lines[grepl("|", audit_lines, fixed = TRUE)]
+  cells <- lapply(audit_lines, function(line) {
+    strsplit(line, "|", fixed = TRUE)[[1]]
+  })
+  stay_cells <- vapply(cells, function(cs) trimws(cs[[3]]), character(1))
+  expect_gte(sum(stay_cells == page$sR$stay_without_date), 1L)
 })

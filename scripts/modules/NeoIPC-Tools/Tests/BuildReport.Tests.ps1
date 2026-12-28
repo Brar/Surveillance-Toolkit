@@ -269,27 +269,36 @@ Describe 'Test-NeoIPCRenderAnnouncement' {
 }
 
 Describe 'Test-NeoIPCRecordNotesAnnouncement' {
-    # The Patient Data Report announces a note-bearing record on stderr as one
-    # INFO line, and Build-PatientDataReport.ps1 reads that line back from the
-    # child's captured messages to print its own advisory. The patient's
+    # The Patient Data Report announces a note-bearing record as one WARN
+    # line — the child's own console line and the echo the wrapper reads
+    # back stand in the same shape — and Build-PatientDataReport.ps1 reads
+    # that line from the child's captured messages to print its own
+    # advisory and to record the count in the build report. The patient's
     # record, not some other report's, is what the advisory warns about, so
     # the line is recognized under the report's own namespace only; the
     # sentence itself is pinned in the report's tests, where it is emitted.
+    # A warning, not an information line: `-Quiet` keeps warnings. A record
+    # holding zero notes is not a note-bearing record, and the announcement
+    # of one must never reach this classifier; were it to, the count in the
+    # build report could not be trusted either.
     It 'names the announcement as expected' -TestCases @(
-        @{ Line = 'INFO [patient-data-report] The record holds 2 free-text note(s).'; Expected = $true }
-        @{ Line = 'INFO [patient-data-report] The record holds 1 free-text note(s).'; Expected = $true }
-        @{ Line = 'WARN [patient-data-report] The record holds 2 free-text note(s).'; Expected = $false }
-        @{ Line = 'INFO [reference-report] The record holds 2 free-text note(s).'; Expected = $false }
+        @{ Line = 'WARN [patient-data-report] The record holds 2 free-text note(s).'; Expected = $true }
+        @{ Line = 'WARN [patient-data-report] The record holds 1 free-text note(s).'; Expected = $true }
+        @{ Line = 'WARN [patient-data-report] The record holds 10 free-text note(s).'; Expected = $true }
+        @{ Line = 'WARN [patient-data-report] The record holds 0 free-text note(s).'; Expected = $false }
+        @{ Line = 'WARN [patient-data-report] The record holds 01 free-text note(s).'; Expected = $false }
+        @{ Line = 'INFO [patient-data-report] The record holds 2 free-text note(s).'; Expected = $false }
+        @{ Line = 'WARN [reference-report] The record holds 2 free-text note(s).'; Expected = $false }
         @{ Line = 'The record holds 2 free-text note(s).'; Expected = $false }
-        @{ Line = 'INFO [patient-data-report] Notes reviewed and cleared'; Expected = $false }
+        @{ Line = 'WARN [patient-data-report] Notes reviewed and cleared'; Expected = $false }
         @{ Line = ''; Expected = $false }
     ) {
         Test-NeoIPCRecordNotesAnnouncement -Line $Line | Should -Be $Expected
     }
 
-    # Quarto colours the render's whole stderr, the INFO line included.
+    # Quarto colours the render's whole stderr, the announcement included.
     It 'names the announcement behind a colour sequence' {
-        Test-NeoIPCRecordNotesAnnouncement -Line "$([char]27)[31mINFO [patient-data-report] The record holds 2 free-text note(s)." | Should -BeTrue
+        Test-NeoIPCRecordNotesAnnouncement -Line "$([char]27)[33mWARN [patient-data-report] The record holds 2 free-text note(s)." | Should -BeTrue
     }
 
     # A help block in the wrong shape is lost silently, leaving Get-Help a
@@ -308,9 +317,11 @@ Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and 
         $script:PatientDataReportScript = Join-Path $PSScriptRoot '..' '..' '..' 'Build-PatientDataReport.ps1'
         # A note is staff free text and can name other people, whose rights
         # limit what the copy may contain; whoever hands the copy out has to
-        # read the notes first (Article 15, paragraph 4). The script prints
-        # this one line when the build reported notes.
-        $script:NotesAdvisory = '[NOTE] This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
+        # read the notes first (Article 15, paragraph 4). The script writes
+        # this one warning when the build reported notes — a warning, not an
+        # information line, because `-Quiet` keeps warnings and whoever
+        # hands the copy out must learn of the notes.
+        $script:NotesAdvisory = 'This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
         # Global stubs let the child commands resolve wherever the tests run
         # and shadow the real executables, so no case can run the real
         # toolchain by accident; each case mocks the behaviour.
@@ -330,15 +341,14 @@ Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and 
             [pscustomobject]@{
                 Status = 'Success'; ExitCode = 0
                 Messages = @('Loading neoipcr from source: /src/neoipcr',
-                             'INFO [patient-data-report] The record holds 2 free-text note(s).',
+                             'WARN [patient-data-report] The record holds 2 free-text note(s).',
                              'Output created: report.pdf')
             }
         }
         $global:LASTEXITCODE = 0
-        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
-            -OutputDir (Join-Path $TestDrive 'out-notes') -WarningAction SilentlyContinue 6>&1 |
-            ForEach-Object { "$_" })
-        $lines | Should -Contain $script:NotesAdvisory
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputDir (Join-Path $TestDrive 'out-notes') -WarningVariable noteWarnings 3>$null 6>$null
+        @($noteWarnings | ForEach-Object { "$_" }) | Should -Contain $script:NotesAdvisory
     }
 
     It 'advises after a JSON build whose data step reports notes' {
@@ -346,15 +356,88 @@ Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and 
             [pscustomobject]@{
                 Status = 'Success'; ExitCode = 0
                 Messages = @('Loading neoipcr from source: /src/neoipcr',
-                             'INFO [patient-data-report] The record holds 1 free-text note(s).')
+                             'WARN [patient-data-report] The record holds 1 free-text note(s).')
                 ErrorLines = @()
             }
         }
         $global:LASTEXITCODE = 0
-        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -OutputFormat json `
-            -OutputDir (Join-Path $TestDrive 'out-notes-json') -WarningAction SilentlyContinue 6>&1 |
-            ForEach-Object { "$_" })
-        $lines | Should -Contain $script:NotesAdvisory
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -OutputFormat json `
+            -OutputDir (Join-Path $TestDrive 'out-notes-json') -WarningVariable noteWarnings 3>$null 6>$null
+        @($noteWarnings | ForEach-Object { "$_" }) | Should -Contain $script:NotesAdvisory
+    }
+
+    # Whoever hands the copy out must learn of the notes wherever the build
+    # runs: the warning keeps the advisory where `-Quiet` silences the rest,
+    # where the child wrote its own lines to a log file (the child echoes
+    # the same line to the message stream then, which this captured
+    # message stands for), and never as a plain information line.
+    It 'keeps the advisory under -Quiet' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('WARN [patient-data-report] The record holds 2 free-text note(s).')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -Quiet `
+            -OutputDir (Join-Path $TestDrive 'out-quiet') -WarningVariable noteWarnings 3>$null 6>$null
+        @($noteWarnings | ForEach-Object { "$_" }) | Should -Contain $script:NotesAdvisory
+    }
+
+    # Quarto drops the engine's own messages when a render succeeds under
+    # `--quiet`; the advisory rides on those messages, so this wrapper's
+    # render must not be handed the flag even under `-Quiet`. The R child
+    # keeps its quiet flag, and `-Quiet` stays warnings-only.
+    It 'does not hand --quiet to the Quarto child under -Quiet' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('Output created: report.pdf')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -Quiet `
+            -OutputDir (Join-Path $TestDrive 'out-quiet-args') -WarningAction SilentlyContinue 3>$null 6>$null
+        Should -Invoke Invoke-QuartoRender -Times 1 -Exactly
+        Should -Invoke Invoke-QuartoRender -Times 1 -Exactly -ParameterFilter {
+            -not ($Arguments -contains '--quiet')
+        }
+    }
+
+    It 'still runs the R child with its quiet flag under -Quiet' {
+        Mock Invoke-Rscript {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('written: report.json')
+                ErrorLines = @()
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputFormat json -Quiet `
+            -OutputDir (Join-Path $TestDrive 'out-quiet-json') -WarningAction SilentlyContinue 3>$null 6>$null
+        Should -Invoke Invoke-Rscript -Times 1 -Exactly -ParameterFilter {
+            $Arguments -contains '--quiet'
+        }
+    }
+
+    It 'writes the number of notes into the build report' {
+        Mock Invoke-QuartoRender {
+            [pscustomobject]@{
+                Status = 'Success'; ExitCode = 0
+                Messages = @('WARN [patient-data-report] The record holds 2 free-text note(s).',
+                             'Output created: report.pdf')
+            }
+        }
+        $global:LASTEXITCODE = 0
+        $outDir = Join-Path $TestDrive 'out-count'
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputDir $outDir -JsonReport -WarningAction SilentlyContinue 3>$null 6>$null
+        $reportFile = Get-ChildItem -LiteralPath $outDir -Filter '*_NeoIPC-Surveillance-Patient-Data-Report-Build.json' |
+            Select-Object -First 1
+        $null -ne $reportFile | Should -BeTrue -Because 'the -JsonReport switch writes the build report into the output directory'
+        $report = (Get-Content -LiteralPath $reportFile.FullName -Raw) | ConvertFrom-Json
+        $report.recordNotes | Should -Be 2
     }
 
     It 'advises nothing for a record without notes' {
@@ -366,27 +449,9 @@ Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and 
             }
         }
         $global:LASTEXITCODE = 0
-        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
-            -OutputDir (Join-Path $TestDrive 'out-clean') -WarningAction SilentlyContinue 6>&1 |
-            ForEach-Object { "$_" })
-        $lines | Should -Not -Contain $script:NotesAdvisory
-    }
-
-    # -Quiet silences everything below a warning by its documented meaning;
-    # the advisory is information, so it goes with the rest — a script running
-    # the build reads the record itself.
-    It 'silences the advisory under -Quiet' {
-        Mock Invoke-QuartoRender {
-            [pscustomobject]@{
-                Status = 'Success'; ExitCode = 0
-                Messages = @('INFO [patient-data-report] The record holds 2 free-text note(s).')
-            }
-        }
-        $global:LASTEXITCODE = 0
-        $lines = @(& $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' -Quiet `
-            -OutputDir (Join-Path $TestDrive 'out-quiet') -WarningAction SilentlyContinue 6>&1 |
-            ForEach-Object { "$_" })
-        $lines | Should -Not -Contain $script:NotesAdvisory
+        $null = & $script:PatientDataReportScript 'P-001' 'DEPT_A1' -Dhis2Hostname 'dhis2.example.org' `
+            -OutputDir (Join-Path $TestDrive 'out-clean') -WarningVariable noteWarnings 3>$null 6>$null
+        @($noteWarnings).Count | Should -Be 0
     }
 }
 
@@ -415,6 +480,21 @@ Describe 'Invoke-QuartoRender' {
         $result.Status | Should -BeExactly 'Success'
         $result.ExitCode | Should -Be 0
         $result.Messages | Should -Contain 'Output created: report.pdf'
+    }
+    # The wrappers' -Quiet quiets the children and keeps warnings: the line a
+    # render warns with must survive exactly that setting, or a record the copy
+    # warns about is read in silence.
+    It 'keeps a warning line of the render as a warning under the -Quiet settings' {
+        Mock -ModuleName NeoIPC-Tools -CommandName quarto -MockWith {
+            $global:LASTEXITCODE = 0
+            'WARNING: unresolved asset foo.png'
+            'Output created: report.pdf'
+        }
+        $warnings = @()
+        $result = Invoke-QuartoRender -Arguments @('render', 'r.qmd') `
+            -WarningVariable warnings -InformationAction Ignore 6>$null
+        $result.Status | Should -BeExactly 'Success'
+        @($warnings | ForEach-Object { "$_" }) | Should -Contain 'WARNING: unresolved asset foo.png'
     }
     # The loader names the neoipcr it loaded on stderr, with no level word; the build log
     # must show that one line at the verbosity people actually run, where the other

@@ -27,7 +27,11 @@
 # later admission date, with an open admission form, an open infection form,
 # an operation, and a surveillance-end form all standing on it; a cancelled
 # stay whose admission form stays open but whose surveillance-end form was
-# completed; a cancelled stay without any form; a surgical-site infection
+# completed, which further carries a sepsis form whose infectious agent is a
+# word typed at the form with no code beside it and a surgical-site
+# infection form whose secondary-bloodstream-infection element holds an
+# agent code no list entry carries any more; a cancelled stay without any
+# form; a surgical-site infection
 # form on each of the two stays of one date, one naming an infectious agent
 # and one not; antibiotic substances of which one is stored without a day
 # count, a day count of which one is stored without a substance, and a

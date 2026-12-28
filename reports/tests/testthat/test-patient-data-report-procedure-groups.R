@@ -56,6 +56,11 @@ pdr_setup <- function() {
   localeObj <<- list(language = "en")
   sR <<- get_string_resources(localeObj)
   patient_found <<- TRUE
+  # The typed names of agents the list does not hold, as the setup's import
+  # binds them; the sections reach this whenever a finding's agent comes
+  # from the list.
+  unknown_names <<- tibble::tibble(agent_finding_key = integer(),
+                                   name = character())
   empty <- tibble::tibble(event_key = character())
   bsi <<- empty
   nec <<- empty
@@ -137,10 +142,11 @@ test_that("the Surgical Procedures section groups a procedure by all three of
 
   # The Code column lists every code the procedure records, so the codes printed
   # are those that decided the group: both codes on procedure 1, the second side
-  # code alone on procedure 5, and nothing on procedure 4, which records none.
+  # code alone on procedure 5. Procedure 4 records none, and its cell says the
+  # plain phrase rather than standing empty.
   expect_equal(code_of[[1L]], "HIJ.LA.AF, KBF.LI.AA")
   expect_equal(code_of[[5L]], "KBF.LI.AA")
-  expect_equal(code_of[[4L]], "")
+  expect_equal(code_of[[4L]], sR$not_recorded)
 })
 
 test_that("the infections section names each infectious agent by its concept name", {
@@ -232,17 +238,22 @@ test_that("the NEC and HAP sections name each form's stay in words and print
   nec_body <- paste(capture.output(pdr_eval_chunk("NEC")), collapse = "\n")
   hap_body <- paste(capture.output(pdr_eval_chunk("HAP")), collapse = "\n")
 
-  stay_line <- paste0("**", sR$field$stay, ":** 3 March 2026")
+  stay_line <- paste0("**", stay_from_line("3 March 2026"), "**")
   for (body in c(nec_body, hap_body)) {
     expect_match(body, stay_line, fixed = TRUE)
     expect_match(body, sR$stay_cancelled_notice, fixed = TRUE)
   }
-  expect_match(nec_body, "Note on the NEC form.", fixed = TRUE)
+  # The notes enter the document escaped, as every free text does.
+  expect_match(nec_body, escape_markdown_lines("Note on the NEC form."),
+    fixed = TRUE)
   expect_match(nec_body, format_timestamp_named(nec_at, sR), fixed = TRUE)
-  expect_no_match(nec_body, "Note on the HAP form.", fixed = TRUE)
-  expect_match(hap_body, "Note on the HAP form.", fixed = TRUE)
+  expect_no_match(nec_body, escape_markdown_lines("Note on the HAP form."),
+    fixed = TRUE)
+  expect_match(hap_body, escape_markdown_lines("Note on the HAP form."),
+    fixed = TRUE)
   expect_match(hap_body, format_timestamp_named(hap_at, sR), fixed = TRUE)
-  expect_no_match(hap_body, "Note on the NEC form.", fixed = TRUE)
+  expect_no_match(hap_body, escape_markdown_lines("Note on the NEC form."),
+    fixed = TRUE)
 
   # Each form carries its own event date and not the other's.
   expect_match(nec_body, format_date_named(as.Date("2026-03-04"), sR),
