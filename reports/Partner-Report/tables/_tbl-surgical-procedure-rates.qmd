@@ -621,7 +621,8 @@ if (surgery_table_state$printed) {
       tbl <- tbl |> gt::tab_source_note(source_note = contrib)
   }
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(
+    tbl, sR, show = !isFALSE(params$includeSurgicalProcedureRateTable))
 } else if (surgery_table_state$older_stored) {
   surgery_outlier_texts <- character(0)
   no_data_table(sR$`tbl-surgical-procedure-rates`$older_release)

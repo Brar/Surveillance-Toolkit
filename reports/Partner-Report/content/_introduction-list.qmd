@@ -41,14 +41,8 @@ cat(sep = "\n", c(
   c(
     term_label(sR$headerList$meanSurveillanceTime, sR),
     "",
-    paste0(":   ", if (opening_count_printable(dR$own$meanSurveillanceTime))
-      interpolate_translation(
-        sR$headerList$meanSurveillanceTimeValue,
-        days = dR$own$meanSurveillanceTime)
-      else if (identical(dR$own$numberOfAdmissions, "0") &&
-               identical(dR$own$meanSurveillanceTime, NA_character_))
-        sR$not_available
-      else dR$own$meanSurveillanceTime)
+    paste0(":   ", opening_mean_surveillance_time(
+      dR$own$numberOfAdmissions, dR$own$meanSurveillanceTime, sR))
   )
 ))
 ```

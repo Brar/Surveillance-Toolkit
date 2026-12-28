@@ -631,7 +631,8 @@ if (detection_table_printed) {
 
   gt_explain_abbreviations(
     tbl, sR,
-    extra = as.character(sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`))
+    extra = as.character(sR$`tbl-infectious-agent-detection-rate`$`tbl-cap`),
+    show = !isFALSE(params$includeInfectiousAgentDetectionRateTable))
 } else {
   no_data_table()
 }

@@ -946,7 +946,9 @@ Describe 'The exposed patients and their days are a table of their own' {
             $block.patients_exposed | Should -Not -BeNullOrEmpty
             $block.mean_days | Should -Not -BeNullOrEmpty
             $block.no_data | Should -Not -BeNullOrEmpty
-            $block.abbreviations_footnote | Should -Not -BeNullOrEmpty
+            $common.abbreviation_footnote | Should -Match '\{entries\}' -Because 'the footnote wraps the pairs it is given'
+            $common.abbreviation_entry | Should -Match '\{abbr\}' -Because 'each pair names its abbreviation'
+            $common.abbreviation_entry | Should -Match '\{term\}' -Because 'each pair names its expansion'
             $block.percent | Should -Not -BeNullOrEmpty -Because 'the share columns are headed for the percentage they hold'
             $block.mean | Should -Not -BeNullOrEmpty -Because 'the mean days column is headed for the mean it holds'
             $block.total_days | Should -Not -BeNullOrEmpty -Because 'the days count column is headed for the days it sums'

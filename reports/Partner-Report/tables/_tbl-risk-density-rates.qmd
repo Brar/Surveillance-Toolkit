@@ -707,7 +707,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
     }
   }
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(tbl, sR, show = !isFALSE(params$includeRiskDensityRateTable))
 } else {
   no_data_table()
 }

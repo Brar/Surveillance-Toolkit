@@ -100,7 +100,7 @@ test_that("the Partner exposed-patients table renders the benchmark join over
 
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   # The note is derived at the table itself: it explains the abbreviations
-  # the table prints, CI, which prints nowhere, explained no more.
+  # the table prints; CI prints nowhere, so no note expands it.
   expect_match(notes, paste("Abbreviations: CVC, central venous catheter;",
                             "INV, invasive ventilation;",
                             "NIV, non-invasive ventilation;",
@@ -283,7 +283,7 @@ test_that("the Reference exposed-patients table renders the reference table
 
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   # The note is derived at the table itself: it explains the abbreviations
-  # the table prints, CI, which prints nowhere, explained no more.
+  # the table prints; CI prints nowhere, so no note expands it.
   expect_match(notes, paste("Abbreviations: CVC, central venous catheter;",
                             "INV, invasive ventilation;",
                             "NIV, non-invasive ventilation;",

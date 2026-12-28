@@ -521,7 +521,8 @@ if (any(!is.na(
     }
   }
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(
+    tbl, sR, show = !isFALSE(params$includeDeviceAssociatedIncidenceDensityTable))
 } else {
   no_data_table()
 }

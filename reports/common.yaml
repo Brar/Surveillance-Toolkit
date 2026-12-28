@@ -871,8 +871,9 @@ sparse_data_share_footnote_no_ci: "The equivalent of fewer than {threshold} inde
 # Translators: the abbreviations footnote the first table that prints an
 # abbreviation adds before its other footnotes, explaining the abbreviations
 # of this report's tables. {entries} is replaced by the pairs, each written
-# with `abbreviation_entry` below and joined with a semicolon, standing in
-# the order of the abbreviations. {entries} keeps its braces.
+# with `abbreviation_entry` below and joined with the report language's own
+# clause separator, standing in the order of the abbreviations. {entries}
+# keeps its braces.
 abbreviation_footnote: "Abbreviations: {entries}."
 # Translators: one pair within {entries} of `abbreviation_footnote`, naming
 # an abbreviation and its expansion. {abbr} and {term} keep their braces;

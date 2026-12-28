@@ -282,27 +282,36 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   over. An s directly behind the abbreviation is the abbreviation's own
   plural: a table that prints only "SSIs", as the SSI rate table's own
   strings do, explains SSI itself when it is the first table to print it.
-  The expansions join the glossary. CI, printed as it stands, is explained
-  nowhere; the static note had expanded it whatever the table printed.
+  A translation that leaves the English abbreviation standing in its
+  strings — a German table printing "CVC-associated" while the glossary
+  writes ZVK — is explained by the form it prints, and an entry whose
+  expansion repeats its abbreviation, letter case aside, is left out. The
+  entries join by the language's own clause separator. The expansions join
+  the glossary. CI, printed as it stands, is explained nowhere; the static
+  note had expanded it whatever the table printed.
 - In the Partner Report's validation summary table, a rule one stored
   dataset's summary does not list now prints 0 for that dataset where the
   version stored in its metadata stands at or after the release of neoipcr
-  that first held the rule — the rule ran on it and found nothing — and
-  stays blank where the stored version is older, missing, or unreadable,
-  where the rule stands in no released registry, and for rule 45 on a
+  that first held the rule: the 0 rests on the version that calculated the
+  dataset, whose registry held the rule; it does not say the rules ran on
+  the import behind the file. It stays blank where the stored version is
+  older, missing, or unreadable, where no release from 0.0.0.9009 up lists
+  the rule — rule 16 stood in the registry up to 0.0.0.9001 and is gone
+  with 0.0.0.9002 — and for rule 45 on a
   dataset that kept its ineligible patients. Every dataset calculated so
   far carries a version from before the first released one that can prove
   a rule, so current renders keep their blanks until neoipcr 0.0.0.9009 is
   out.
-- The Partner Report's opening list prints the standing not-available
-  wording as the mean surveillance time per admission where the admissions
-  count prints exactly zero, where it printed NA: a mean over no admissions
+- Both reports' opening lists print the standing not-available wording as
+  the mean surveillance time per admission where the admissions count
+  prints exactly zero, where they printed NA: a mean over no admissions
   is neither zero nor a dash. The entry stands where a count behind the mean
   cannot be read and prints it as it stands, like every other count in the
   list.
-- The department's own column of the Partner Report's surgical-procedure
-  table is headed "Rate", and the operations share likewise: it holds that
-  department's own figures, not a pooling of several. The column beside it,
+- The department's own columns of the Partner Report's surgical-procedure
+  table, the share of patients operated on and the operations per patient,
+  are headed "Rate": each holds that department's own figures, not a
+  pooling of several. The column beside it,
   which holds the pooled comparison, keeps "Pooled".
 - Beside the effective analysis period in the report of a birth-weight class or
   a gestational-age range, the footnote says that the period is the one of the

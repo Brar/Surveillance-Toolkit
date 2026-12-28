@@ -551,7 +551,7 @@ if (!is.null(sec_bsi) &&
     leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(tbl, sR, show = !isFALSE(params$includeSecondaryBsiRateTable))
 } else {
   no_data_table()
 }

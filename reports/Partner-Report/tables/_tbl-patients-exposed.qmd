@@ -739,7 +739,7 @@ if (all(pe_own_columns %in% names(pe_data))) {
     }
   }
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(tbl, sR, show = !isFALSE(params$includeRiskDensityRateTable))
 } else {
   no_data_table(sR$`tbl-patients-exposed`$no_data)
 }

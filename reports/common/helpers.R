@@ -774,69 +774,157 @@ abbreviation_expansion <- list(
 # render begins and fills as the tables print.
 abbreviations_explained <- new.env(parent = emptyenv())
 
+# The spanners gt 1.4.0 renders: a spanner covering only hidden columns
+# prints neither its label nor its note in either output.
+shown_spanners <- function(tbl) {
+  sp <- tbl$`_spanners`
+  if (is.null(sp) || nrow(sp) == 0L) return(sp)
+  boxhead <- tbl$`_boxhead`
+  hidden <- boxhead$var[boxhead$type == "hidden"]
+  keep <- vapply(sp$vars, function(vars)
+    !all(as.character(vars) %in% hidden), logical(1))
+  sp[keep, , drop = FALSE]
+}
+
+# The notes gt 1.4.0 renders, as text. Every placed note stands in
+# `_footnotes`; one anchored to a hidden column or to a spanner of no shown
+# column stands in neither output whenever a note at a shown place stands
+# beside it. Alone: a hidden label's note aborts both outputs, a hidden
+# cell's note the LaTeX build while HTML still prints it, and a hidden
+# spanner's note aborts nothing - it simply never shows. gt refuses a
+# spanner note for an unknown spanner at placement, so an anchor's grpname
+# is always a spanner the table carries.
+shown_footnotes <- function(tbl) {
+  fn <- tbl$`_footnotes`
+  if (is.null(fn) || nrow(fn) == 0L) return(character(0))
+  boxhead <- tbl$`_boxhead`
+  hidden <- boxhead$var[boxhead$type == "hidden"]
+  hidden_spanner <- setdiff(
+    as.character(tbl$`_spanners`$spanner_id),
+    as.character(shown_spanners(tbl)$spanner_id))
+  fn$footnotes[!(
+    (fn$locname %in% c("data", "columns_columns") & fn$colname %in% hidden) |
+      (fn$locname == "columns_groups" & fn$grpname %in% hidden_spanner))]
+}
+
 #' Explains the abbreviations a table prints in the table's own footnotes
 #'
-#' The first table a render prints explains the abbreviations it shows, in
+#' The first table a render shows explains the abbreviations it prints, in
 #' the order of the alphabet; every later table that meets one of them stays
-#' quiet, as the reader has the explanation above. A table switched off
-#' before it prints marks nothing, so a later table takes its explanation
-#' over. The search reads the translated abbreviation as one word: letters and
-#' digits from any script bind it to the word (the Ukrainian "показник BSI"
-#' counts, Greek "λόγοςBSI" does not), while a hyphen or a slash opens an edge
-#' ("CVC-associated", "sepsis/BSI"); a letter glued in front makes another
-#' abbreviation ("LCBSI" is no "BSI"). Only the plural's "s" glued behind is
-#' the abbreviation itself ("SSIs" explains SSI, "SSIx" is another word), in
-#' every language: no catalogue carries plural forms of the abbreviations.
-#' CI prints as it stands and is explained nowhere.
+#' quiet, as the reader has the explanation above. The search reads the
+#' table's visible column labels, its spanner labels where the spanner shows
+#' a column, the row labels and row-group labels in the stub, the stubhead,
+#' its footnotes where these stand at places the table shows, and its source
+#' notes, besides the strings a caller hands in `extra`; it reads neither the
+#' body cells nor gt's own title. A
+#' table switched off before it prints marks nothing, so a later table takes
+#' its explanation over. The search reads each abbreviation as one word:
+#' letters and digits from any script bind it to the word (the Ukrainian
+#' "показник BSI" counts, Greek "λόγοςBSI" does not), while a hyphen or a
+#' slash opens an edge ("CVC-associated", "sepsis/BSI"); a letter glued in
+#' front makes another abbreviation ("LCBSI" is no "BSI"). Only the plural's
+#' "s" glued behind is the abbreviation itself ("SSIs" explains SSI, "SSIx"
+#' is another word), in every language: no catalogue carries plural forms of
+#' the abbreviations. A translation that leaves the English abbreviation
+#' standing in its strings — a German table printing "CVC-associated" while
+#' the glossary writes ZVK — is met by searching the English form beside the
+#' translated one, and the note explains the form the table prints. An entry
+#' whose expansion repeats its abbreviation, letter case aside, is left out,
+#' though the abbreviation counts as explained. CI prints as it stands and
+#' is explained nowhere.
 #' @param tbl A built gt table, drawn as it stands, or the empty result of a
 #'   withheld table, which is returned unchanged
 #' @param sR String resources
 #' @param extra Strings the table carries that gt does not record: a caption
 #'   Quarto attaches as the chunk's `tbl-cap` option
+#' @param show Whether the report shows this table to its reader. A Partner
+#'   Report chunk runs whether or not its table is switched on, and a
+#'   switched-off table prints to no reader: pass its switch, and the table
+#'   explains nothing and consumes nothing. A render that does not define
+#'   the switch shows the table, as the reports never lack their params.
 #' @return tbl, with the abbreviations footnote added if it explains a new
 #'   abbreviation
-gt_explain_abbreviations <- function(tbl, sR, extra = character(0)) {
-  # A withheld table prints nothing, its caption with it, so it explains
-  # nothing and consumes no explanation: a later table that shows the
-  # abbreviation still owes the reader the note.
-  if (is.null(tbl)) return(tbl)
+gt_explain_abbreviations <- function(tbl, sR, extra = character(0),
+                                     show = TRUE) {
+  # A withheld table prints nothing, its caption with it, and a switched-off
+  # Partner table runs all the same before the report hides it: neither is
+  # seen, so neither explains anything or consumes an explanation — a later
+  # table that shows the abbreviation still owes the reader the note.
+  if (is.null(tbl) || !isTRUE(show)) return(tbl)
   boxhead <- tbl$`_boxhead`
   stub <- tbl$`_stub_df`
+  # Only the places gt renders explain: shown_footnotes and shown_spanners
+  # drop the notes and spanner labels gt keeps but does not render, which
+  # their comments give.
+  shown_notes <- shown_footnotes(tbl)
   printed <- c(
     unlist(boxhead$column_label[boxhead$type != "hidden"]),
-    unlist(lapply(tbl$`_spanners`$spanner_label, as.character)),
+    unlist(lapply(shown_spanners(tbl)$spanner_label, as.character)),
     as.character(stub$row_id),
-    as.character(stub$group_label),
+    unlist(stub$group_label),
     as.character(tbl$`_stubhead`$label),
-    unlist(tbl$`_footnotes`$footnotes),
+    as.character(shown_notes),
     unlist(tbl$`_source_notes`),
     as.character(extra))
   printed <- printed[!is.na(printed)]
+  # The abbreviation reads as one word: the lookbehind and the lookahead
+  # bind it to no other letter or digit, and only the plural's s may stand
+  # behind it.
+  as_one_word <- function(form) paste0(
+    "(?<![\\p{L}\\p{N}])(", stringr::str_escape(form),
+    ")(?:s)?(?![\\p{L}\\p{N}])")
   fresh <- character(0)
+  entry_abbr <- character(0)
   for (key in names(abbreviation_expansion)) {
     if (isTRUE(abbreviations_explained[[key]])) next
-    forms <- unique(as.character(c(sR[[key]], sR[[paste0(key, "_sc")]])))
-    forms <- forms[nzchar(forms)]
-    if (length(forms) == 0) next
-    forms <- stringr::str_escape(forms)
-    pattern <- paste0("(?<![\\p{L}\\p{N}])(", paste(forms, collapse = "|"),
-                      ")(?:s)?(?![\\p{L}\\p{N}])")
-    if (any(grepl(pattern, printed, perl = TRUE))) fresh <- c(fresh, key)
+    translated <- unique(as.character(c(sR[[key]], sR[[paste0(key, "_sc")]])))
+    translated <- translated[nzchar(translated)]
+    # The English abbreviation stands for the key's own letters, and a
+    # translation leaves it standing in some of its strings; where it alone
+    # prints, the note explains it, the form the reader sees.
+    english <- toupper(key)
+    forms <- unique(c(translated, english))
+    hit <- vapply(forms, function(form)
+      any(grepl(as_one_word(form), printed, perl = TRUE)), logical(1))
+    if (!any(hit)) next
+    matched_translated <- translated[hit[seq_along(translated)]]
+    if (length(matched_translated)) {
+      # The entry names a form the reader saw: the catalogue's primary form
+      # where that itself printed, else the short form that did.
+      primary <- as.character(sR[[key]])
+      shown <- if (length(primary) == 1L && nzchar(primary) && isTRUE(hit[[1]]))
+        primary else matched_translated[1]
+    } else {
+      shown <- english
+    }
+    fresh <- c(fresh, key)
+    entry_abbr <- c(entry_abbr, shown)
   }
   if (length(fresh) == 0) return(tbl)
-  fresh <- fresh[order(as.character(vapply(fresh, function(key) sR[[key]],
-                                          character(1))), method = "radix")]
-  entries <- vapply(fresh, function(key) as.character(interpolate_translation(
-    sR$abbreviation_entry, abbr = as.character(sR[[key]]),
-    term = as.character(sR[[abbreviation_expansion[[key]]]]))), character(1))
+  ord <- order(entry_abbr, method = "radix")
+  fresh <- fresh[ord]
+  entry_abbr <- entry_abbr[ord]
+  entries <- character(0)
+  for (i in seq_along(fresh)) {
+    term <- as.character(sR[[abbreviation_expansion[[fresh[[i]]]]]])
+    # An entry whose expansion repeats its abbreviation, letter case aside,
+    # explains nothing; the abbreviation still counts as explained.
+    if (identical(tolower(entry_abbr[[i]]), tolower(term))) next
+    entries <- c(entries, as.character(interpolate_translation(
+      sR$abbreviation_entry, abbr = entry_abbr[[i]], term = term)))
+  }
   for (key in fresh) abbreviations_explained[[key]] <- TRUE
+  if (length(entries) == 0) return(tbl)
   # The note carries no location, which is what places it before the marked
   # footnotes of the table: the AMA order of a table's notes is abbreviation
-  # note, footnotes, source notes. The "; " between entries stands in code
-  # because an entry is itself "abbreviation, expansion" and the catalogue's
-  # list separator is a bare comma.
+  # note, footnotes, source notes. The entries join by the catalogue's
+  # clause separator; a bare "; " would read as a question mark in Greek.
+  # separatorClauses stands in the shared contributors layer, every report
+  # reads through, and paste() fails the chunk without it; the read is
+  # checked against the layers by Test-StringResourceLayers.
   gt::tab_footnote(tbl, footnote = as.character(interpolate_translation(
-    sR$abbreviation_footnote, entries = paste(entries, collapse = "; "))))
+    sR$abbreviation_footnote, entries = paste(
+      entries, collapse = as.character(sR$contributors$separatorClauses)))))
 }
 
 #' Escapes a list marker at the start of a line of the report's Markdown
@@ -1368,18 +1456,22 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
 # gains its own entry, and the id test in test-validation-summary-blanks.R
 # checks this map against the pinned package's `validation_rule_ids()`, so
 # a pin that moves to new rules catches the missing entry. Rule 16 stood in
-# no releasing registry.
+# the registry up to neoipcr 0.0.0.9001 and is gone with 0.0.0.9002, so no
+# release this map counts holds it.
 validation_rule_releases <- list("0.0.0.9009" = c(1:15, 17:75))
 
 #' Fill the rules a stored dataset must have run but does not list with zero
 #'
 #' The joined table leaves a rule one dataset's summary does not list empty
-#' on that side. Only that dataset's own stamp tells whether the rule
-#' existed when it was calculated: the cell prints 0 where the stamp stands
-#' at or after the release `validation_rule_releases` first holds the rule —
-#' the rule ran and found nothing — and stays blank where the stamp is
-#' older, missing, or unparseable and where the map does not name the rule,
-#' since the rule may not have existed in that build. Rule 45 is the
+#' on that side. Only that dataset's own stamp tells what the counts rest
+#' on: the cell prints 0 where the stamp stands at or after the release
+#' `validation_rule_releases` first holds the rule — the stamp names the
+#' neoipcr that calculated the dataset, and that release's registry held the
+#' rule, which is what the 0 rests on; it does not say the rule ran on the
+#' import behind the file, which an earlier version may have made — and
+#' stays blank where the stamp is older, missing, or unparseable and where
+#' the map does not name the rule, since the rule may not have existed in
+#' that build. Rule 45 is the
 #' exception neoipcr's own import makes: the pass leaves it out where the
 #' dataset's options set `include_ineligible_patients` (neoipcr
 #' `R/import-dhis2.R`, `.eligibility_rules`), so such a side keeps its blank
@@ -2584,6 +2676,28 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
 #' @return TRUE where the value is one and not missing.
 opening_count_printable <- function(count) {
   length(count) == 1L && !is.na(count)
+}
+
+#' The mean surveillance time per admission as an opening list prints it
+#'
+#' A printable mean is worded through the catalogue's own value template.
+#' Where the admissions count prints exactly zero, the mean is no number:
+#' a mean over no admissions is neither zero nor a dash, and the standing
+#' not-available wording takes its place. A count behind the mean that
+#' cannot be read prints as it stands, like every other count in the list.
+#' @param admissions The admissions count as the list prints it
+#' @param mean_days The mean surveillance time as the dataset resources
+#'   hold it: a printable value, or NA
+#' @param sR String resources
+#' @return The entry's value, worded, not-available, or as it stands
+opening_mean_surveillance_time <- function(admissions, mean_days, sR) {
+  if (opening_count_printable(mean_days))
+    interpolate_translation(sR$headerList$meanSurveillanceTimeValue,
+                            days = mean_days)
+  else if (identical(admissions, "0") && identical(mean_days, NA_character_))
+    sR$not_available
+  else
+    mean_days
 }
 
 #' Whether a raw count can carry a figure that is divided

@@ -766,7 +766,8 @@ if (!is.null(tbl_data) &&
     leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(
+    tbl, sR, show = !isFALSE(params$includeAgentPerInfectionRateTable))
 } else {
   no_data_table()
 }

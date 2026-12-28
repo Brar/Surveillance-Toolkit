@@ -929,10 +929,9 @@ test_that("the introduction list renders on a count it cannot format", {
     # An admissions count of zero gives the mean no value, whether the
     # patient-days are counted over it or are themselves zero: the list
     # never reads "Inf days" or "NaN days", and the admissions footnote
-    # returns over the printed zero. The Reference list prints the
-    # valueless mean as NA; the Partner list prints the standing
-    # not-available wording, since a mean over no admissions is neither
-    # zero nor a dash.
+    # returns over the printed zero. Both reports' lists print the
+    # standing not-available wording for the valueless mean, since a
+    # mean over no admissions is neither zero nor a dash.
     install_render_setup("Reference-Report", "none")
     sR$decimal_mark <<- table_decimal_mark(locale_gt)
     for (zero_days in list(300L, 0L)) {
@@ -943,7 +942,8 @@ test_that("the introduction list renders on a count it cannot format", {
       expect_match(out, paste0(term_label(sR$headerList$numberOfAdmissions, sR),
                                " : 0"), fixed = TRUE)
       expect_true(endsWith(out, paste0(
-        term_label(sR$headerList$meanSurveillanceTime, sR), " : NA")))
+        term_label(sR$headerList$meanSurveillanceTime, sR), " : ",
+        sR$not_available)))
       expect_no_match(out, "Inf days", fixed = TRUE)
       expect_no_match(out, "NaN days", fixed = TRUE)
       expect_match(out, sR$headerList$admissionsExceedRecordsNote,
@@ -967,9 +967,10 @@ test_that("the introduction list renders on a count it cannot format", {
                    fixed = TRUE)
     }
     # A broken admissions count keeps the mean entry standing on its value
-    # as it is: only the not-available wording of a zero-admission list
-    # replaced the "NA" of that case, and a count that is not one printable
-    # value stands as NA like every other broken count in the list.
+    # as it is: the not-available wording stands exactly where the admissions
+    # count prints exactly zero, as both reports' lists do alike, and a count
+    # that is not one printable value stands as NA like every other broken
+    # count in the list.
     dR <<- list(own = format_dataset_resources(
       list(), list(n_departments = 3L, n_patients = 50L,
                    n_enrollments = NA_integer_, n_patient_days = 300L), sR))

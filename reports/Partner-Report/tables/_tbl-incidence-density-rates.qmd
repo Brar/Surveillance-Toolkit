@@ -476,7 +476,7 @@ if (any(!is.na(benchmark_data$incidence_density_rate_table$pooled_own))) {
     leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
-  gt_explain_abbreviations(tbl, sR)
+  gt_explain_abbreviations(tbl, sR, show = !isFALSE(params$includeIncidenceDensityTable))
 } else {
   no_data_table()
 }

@@ -451,7 +451,8 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
 
   gt_explain_abbreviations(
     gt_tbl, sR,
-    extra = as.character(sR$`tbl-ssi-rate-per-100-procedures`$`tbl-cap`))
+    extra = as.character(sR$`tbl-ssi-rate-per-100-procedures`$`tbl-cap`),
+    show = !isFALSE(params$includeSsiRateTable))
 } else {
   no_data_table(sR$`tbl-ssi-rate-per-100-procedures`$no_data)
 }

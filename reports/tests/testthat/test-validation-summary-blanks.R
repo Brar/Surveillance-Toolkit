@@ -1,12 +1,12 @@
 # The joined validation summary table prints a rule one stored dataset does
-# not list as 0 only where that dataset's own stamp proves the rule existed
-# when it was calculated: the stamp stands at or after the release that
-# first holds the rule, so the rule ran and found nothing. An older,
-# missing, or unparseable stamp, a rule no releasing registry lists, and
-# rule 45 on a side whose import left it out keep the blank. The stamp each
-# dataset carries in its metadata travels to the table on its summary. The
-# Reference Report shows one dataset and never has the case; its table is
-# not driven here.
+# not list as 0 only where that dataset's own stamp names a release at or
+# after the one that first held the rule: the stamp reads the neoipcr that
+# calculated the dataset, and that release's registry held the rule. An
+# older, missing, or unparseable stamp, a rule no counted registry lists,
+# and rule 45 on a side whose import left it out keep the blank. The stamp
+# each dataset carries in its metadata travels to the table on its summary.
+# The Reference Report shows one dataset and never has the case; its table
+# is not driven here.
 
 if (!requireNamespace("gt", quietly = TRUE)) {
   rlang::abort("gt is required to build the Partner tables these tests read")
@@ -61,13 +61,15 @@ joined_summary_case <- function(own, ref, own_metadata = list(),
     setup_definition("Partner-Report", "sR")
   removed_header <- sR$`tbl-validation-summary`$removed
   exempted_header <- sR$`tbl-validation-summary`$exempted
+  warned_header <- sR$`tbl-validation-summary`$warned
   benchmark_data <- list(
     validationSummary = list(own = own, ref = ref),
     dataset_names = c("own", "ref"),
     metadata = list(own = own_metadata, ref = ref_metadata))
   tbl <- render_case("Partner-Report", "none", "benchmark_data", benchmark_data,
                     label = "tbl-validation-summary")
-  list(tbl = tbl, removed = removed_header, exempted = exempted_header)
+  list(tbl = tbl, removed = removed_header, exempted = exempted_header,
+       warned = warned_header)
 }
 
 test_that("a rule the reference does not list prints 0 when both stamps hold it", {
@@ -80,6 +82,14 @@ test_that("a rule the reference does not list prints 0 when both stamps hold it"
   expect_identical(body_cells(case$tbl, case$removed, nth = 2L),
                    c("0", "2", "2"))
   expect_identical(body_cells(case$tbl, case$exempted, nth = 2L),
+                   c("0", "0", "0"))
+})
+
+test_that("a proven rule's warned count fills with 0 like its removed count", {
+  s <- case_summaries()
+  case <- joined_summary_case(s$own, s$ref, ds_metadata("0.0.0.9009"),
+                              ds_metadata("0.0.0.9009"))
+  expect_identical(body_cells(case$tbl, case$warned, nth = 2L),
                    c("0", "0", "0"))
 })
 
@@ -103,9 +113,11 @@ test_that("the older side's missing rule prints 0 while the other side's stamp i
                    c("0", "2", "2"))
 })
 
-test_that("a rule no releasing registry lists stays blank on equal stamps", {
-  # Rule 16 stood in no released registry; the reference's blank cannot be
-  # read as a finding of zero there.
+test_that("a rule no counted registry lists stays blank on equal stamps", {
+  # Rule 16 stood in the registry of neoipcr 0.0.0.9001 and is gone with
+  # 0.0.0.9002; the count map begins where the stamp begins, at 0.0.0.9009,
+  # and lists rule 16 nowhere, so the reference's blank cannot be read as a
+  # finding of zero there.
   own <- validation_summary(c(12L, 13L, 16L), c(3L, 1L, 2L), c(1L, 0L, 1L),
                             c(0L, 0L, 0L), c(6L, 2L, 0L))
   s <- case_summaries()
@@ -116,8 +128,9 @@ test_that("a rule no releasing registry lists stays blank on equal stamps", {
 })
 
 test_that("a stamp below the first stamped release keeps the blank", {
-  # 0.0.0.9008 is the stamp every dataset calculated today carries, and it
-  # names no registry: the blanks stand until 0.0.0.9009 is out.
+  # The fixture's 0.0.0.9008 is the release below 0.0.0.9009, the first
+  # release whose stored datasets carry a stamp; a stamp older than the
+  # rule's release proves nothing, so these datasets keep their blanks.
   s <- case_summaries()
   case <- joined_summary_case(s$own, s$ref, ds_metadata("0.0.0.9008"),
                               ds_metadata("0.0.0.9008"))
