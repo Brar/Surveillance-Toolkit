@@ -38,12 +38,8 @@ lines <- c(
       paste0("^[", sR$headerList$admissionsExceedRecordsNote, "]")
     else "")),
   entry("sumOfPatientDays", dR$sumOfPatientDays),
-  entry("meanSurveillanceTime",
-    if (opening_count_printable(dR$meanSurveillanceTime))
-      interpolate_translation(
-        sR$headerList$meanSurveillanceTimeValue,
-        days = dR$meanSurveillanceTime)
-    else dR$meanSurveillanceTime)
+  entry("meanSurveillanceTime", opening_mean_surveillance_time(
+    dR$numberOfAdmissions, dR$meanSurveillanceTime, sR))
 )
 # entry() ends each block with the blank separator between list items; the
 # list closed on its last value line, so that closing blank stands only

@@ -101,7 +101,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
 
   ci_pattern_text <- ci_pattern_text_inline
 
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
 
   tbl <- tbl_data |>
     # The department count behind the reference quartiles: the quartiles
@@ -221,7 +221,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = sR$table_headers$count,
       sep_mark = sR$digit_group_separator,
@@ -707,7 +707,7 @@ if (!is.null(benchmark_data$usage_density_rate_table) &&
     }
   }
 
-  tbl
+  gt_explain_abbreviations(tbl, sR, show = !isFALSE(params$includeRiskDensityRateTable))
 } else {
   no_data_table()
 }

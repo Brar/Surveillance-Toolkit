@@ -336,9 +336,10 @@ test_that("an empty reference curve draws no line, and only what is drawn is nam
                mean = alt_birth_weight_words(2490)),
     interp_alt("count-reference", count = format_integer(20L)),
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2550), q2 = alt_birth_weight_words(2800),
-               q3 = alt_birth_weight_words(3000),
-               mean = alt_birth_weight_words(2800))))
+               q1 = alt_birth_weight_words(2550, reference = TRUE),
+               q2 = alt_birth_weight_words(2800, reference = TRUE),
+               q3 = alt_birth_weight_words(3000, reference = TRUE),
+               mean = alt_birth_weight_words(2800, reference = TRUE))))
   expect_match(res$cap, "(N = 26", fixed = TRUE)
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-bw`,
@@ -509,9 +510,10 @@ test_that("nine department records print the bars together with the reference pa
     sR$`fig-alt`$`fig-bw`$`bars-and-bnch`,
     interp_alt("count-reference", count = format_integer(31L)),
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2450), q2 = alt_birth_weight_words(2650),
-               q3 = alt_birth_weight_words(2850),
-               mean = alt_birth_weight_words(2650))))
+               q1 = alt_birth_weight_words(2450, reference = TRUE),
+               q2 = alt_birth_weight_words(2650, reference = TRUE),
+               q3 = alt_birth_weight_words(2850, reference = TRUE),
+               mean = alt_birth_weight_words(2650, reference = TRUE))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-bw`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(9L)),
@@ -549,9 +551,10 @@ test_that("nine department records and a reference with no curve name the bars a
     sR$`fig-alt`$`fig-bw`$`bars-and-bnch-no-curve`,
     interp_alt("count-reference", count = format_integer(20L)),
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2550), q2 = alt_birth_weight_words(2800),
-               q3 = alt_birth_weight_words(3000),
-               mean = alt_birth_weight_words(2800))))
+               q1 = alt_birth_weight_words(2550, reference = TRUE),
+               q2 = alt_birth_weight_words(2800, reference = TRUE),
+               q3 = alt_birth_weight_words(3000, reference = TRUE),
+               mean = alt_birth_weight_words(2800, reference = TRUE))))
   expect_equal(res$cap, paste(
     sR$`fig-cap`$`fig-bw`,
     interpolate_translation(sR$fig_sample_size, count = format_integer(9L)),
@@ -583,9 +586,10 @@ test_that("the reference's tenth record draws its panel, the ninth does not", {
                mean = alt_birth_weight_words(2490)),
     interp_alt("count-reference", count = format_integer(10L)),
     interp_alt("values-reference",
-               q1 = alt_birth_weight_words(2450), q2 = alt_birth_weight_words(2650),
-               q3 = alt_birth_weight_words(2850),
-               mean = alt_birth_weight_words(2650))))
+               q1 = alt_birth_weight_words(2450, reference = TRUE),
+               q2 = alt_birth_weight_words(2650, reference = TRUE),
+               q3 = alt_birth_weight_words(2850, reference = TRUE),
+               mean = alt_birth_weight_words(2650, reference = TRUE))))
   expect_true(res$check)
   nine <- with_reference_records(fixtures$benchmark$ref_trimmed,
                                  "birth_weight_figure", 9L)

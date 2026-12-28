@@ -235,24 +235,20 @@ holds_reference_figures <- function(benchmark) {
 }
 
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
-# figure beside it: the limits go through gt's own vector formatter behind the
-# report's locale, so gt's rules — rounding, decimal mark, grouping, and the
-# grouping threshold — are the interval text's rules. gt's locale path takes
-# that threshold from the locale's CLDR `minimum_grouping_digits`, grouping
-# from 10^(that + 2) of the rounded value — 1,000 for en, de, it, and el but
-# 10,000 for es and et, two of the Reference Report's languages — and ignores
-# the caller's `min_sep_threshold` and `sep_mark` (gt 1.4.0); a grouping the
-# reports re-implemented printed a group mark the figure beside it lacks in
-# every locale whose marks differ from the string resource's. `locale` is the
-# report's `locale_gt`, which every interval-bearing table has in scope. gt
+# figure beside it: the limits go through gt's own vector formatter, so the
+# marks and grouping the reader sees between them are those of the figure
+# they flank: the decimal mark and the group mark of the string resources
+# `sR`, and no group mark at four digits. No call hands gt a locale, which
+# would put the locale's own marks and grouping in their place (gt 1.4.0). gt
 # itself prints the string "NA" for a missing limit, so a missing limit stays
 # NA here — `interval_display()` then voids the whole text and the cell keeps
 # the bare figure.
-format_ci_number <- function(x, decimals = 1L, locale) {
+format_ci_number <- function(x, sR, decimals = 1L) {
   missing_limit <- is.na(x)
   text <- as.character(gt::vec_fmt_number(
     if (all(missing_limit)) numeric(0) else x[!missing_limit],
-    decimals = decimals, locale = locale))
+    decimals = decimals, dec_mark = sR$decimal_mark,
+    sep_mark = sR$digit_group_separator, min_sep_threshold = 2))
   if (all(missing_limit)) {
     return(rep(NA_character_, length(x)))
   }

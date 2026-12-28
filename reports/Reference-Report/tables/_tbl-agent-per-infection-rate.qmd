@@ -49,7 +49,7 @@ ia_q_min <- if ("level" %in% names(tbl_data)) {
 }
 # Every row but that Total is a share.
 ia_share <- if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE
-fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt)
+fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(".ontology_path")) |>
   dplyr::mutate(
@@ -154,7 +154,7 @@ gt_tbl <- tbl |>
     decimals = 1,
     sep_mark = sR$digit_group_separator,
     min_sep_threshold = 2,
-    locale = locale_gt) |>
+    dec_mark = sR$decimal_mark) |>
   fmt_integer(
     columns = sR$table_headers$count,
     sep_mark = sR$digit_group_separator,
@@ -533,7 +533,8 @@ gt_tbl |>
     reference_data, ia_slot, row_keys,
     c(withheld_rate_columns(sR), type_columns), sR,
     pooled_ci = include_pooled_ci, quartile_ci = include_quartile_ci) |>
-  table_unless_withheld(reference_data, ia_slot, sR, row_keys)
+  table_unless_withheld(reference_data, ia_slot, sR, row_keys) |>
+  gt_explain_abbreviations(sR)
 ```
 
 ```{r}

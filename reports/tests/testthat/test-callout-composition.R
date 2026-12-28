@@ -152,7 +152,7 @@ test_that("a metric above the pooled interval stands with its figure and the lim
       group_outliers(map, "incidence_density_rate_table", sR, list()), sR)
     expect_identical(bullets(text), c(
       "NEC", "Primary sepsis/BSI: 4.2, upper limit 2.9",
-      "Other: 1,234.5, upper limit 1,000.0"))
+      "Other: 1234.5, upper limit 1000.0"))
     # Only the list carries the numbers, not the sentences beneath it.
     expect_identical(lengths(gregexpr("upper limit", text, fixed = TRUE)), 2L)
   })

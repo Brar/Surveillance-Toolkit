@@ -83,6 +83,10 @@ format:
         % NEOIPC-COMPAT(graphics-transparency-group): see the Reference
         % Report's _quarto.yml.
         \makeatletter\let\Gread@transgrouptrue\Gread@transgroupfalse\makeatother
+        % The narrow no-break space, U+202F, of the tables' numbers: see the
+        % Reference Report's _quarto.yml.
+        \catcode"202F=\active
+        \protected\def^^^^202f{\,}
         \usepackage{wrapfig}
         \usepackage{scrlayer-scrpage}
         \ModifyLayer[addvoffset=-.6ex]{scrheadings.foot.above.line}
