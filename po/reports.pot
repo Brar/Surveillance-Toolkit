@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-28 19:37+0100\n"
+"POT-Creation-Date: 2026-12-28 21:39+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -3184,13 +3184,13 @@ msgstr ""
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not counted, with their procedures: {count} SSIs after procedures during which an infection of the same depth was already found."
+msgid "Not counted, with their procedures and every other SSI after them: {count} SSIs after procedures during which an infection of the same depth was already found."
 msgstr ""
 
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted_one
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not counted, with its procedure: {count} SSI after a procedure during which an infection of the same depth was already found."
+msgid "Not counted, with its procedure and every other SSI after it: {count} SSI after a procedure during which an infection of the same depth was already found."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates overall
@@ -3403,6 +3403,12 @@ msgstr ""
 msgid "{column}: Records that the rule flagged and an exception list kept. The rows “All rules” also count the admission and the patient record that each belongs to. Another rule can still have removed them."
 msgstr ""
 
+#. type: Hash Value: tbl-validation-summary exempted_footnote_infection_alone
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: Records that the rule flagged and an exception list kept. The rows “All rules” also count the admission and the patient record that each belongs to, except where the rule removes the infection alone. Another rule can still have removed them."
+msgstr ""
+
 #. type: Hash Value: tbl-validation-summary forms
 #: reports/common.yaml:1
 #, no-wrap
@@ -3485,6 +3491,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient record that each belongs to."
+msgstr ""
+
+#. type: Hash Value: tbl-validation-summary removed_footnote_infection_alone
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient record that each belongs to, except where the rule removes the infection alone."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary rule_footnote

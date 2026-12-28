@@ -863,8 +863,10 @@ gt_explain_abbreviations <- function(tbl, sR, extra = character(0),
   # A withheld table prints nothing, its caption with it, and a switched-off
   # Partner table runs all the same before the report hides it: neither is
   # seen, so neither explains anything or consumes an explanation — a later
-  # table that shows the abbreviation still owes the reader the note.
-  if (is.null(tbl) || !isTRUE(show)) return(tbl)
+  # table that shows the abbreviation still owes the reader the note. The empty
+  # result stays invisible, or its chunk would print the word "NULL".
+  if (is.null(tbl)) return(invisible(NULL))
+  if (!isTRUE(show)) return(tbl)
   boxhead <- tbl$`_boxhead`
   stub <- tbl$`_stub_df`
   # Only the places gt renders explain: shown_footnotes and shown_spanners
@@ -1686,12 +1688,15 @@ fill_known_rule_zero_counts <- function(joined, summaries, count_cols) {
 #' table applies and which reads each summary's `neoipcr_metadata` attribute,
 #' the dataset metadata the caller carries on it. A summary without `n_warned`
 #' gets no column of warnings, and a footnote of its own on its removed
-#' records, which include the warnings' records.
+#' records, which include the warnings' records. Where a dataset's rules remove
+#' an infection alone (the attribute `removes_infections`, as
+#' [interval_engine_workings()] tells it), the notes say that the totals leave
+#' its patient and admission out.
 #' `NULL` when no summary removed, exempted, or warned of anything, so the
 #' caller can say so instead of printing a table of zeros.
 #' @param summaries List of validation-summary tibbles, named to label each
 #'   dataset's column group; each may carry the `neoipcr_metadata` attribute,
-#'   the dataset metadata as the dataset stored it.
+#'   the dataset metadata as the dataset stored it, and `removes_infections`.
 #' @param sR String resources
 #' @param font_size The table's font size, as `compute_col_widths()` gives the
 #'   report's other tables; NULL keeps gt's default
@@ -1783,43 +1788,49 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
       locations = list(
         gt::cells_body(rows = which(tbl_data$total)[1]),
         gt::cells_stub(rows = which(tbl_data$total)[1]))) |>
-    gt::tab_footnote(
-      footnote = interpolate_translation(strings$exempted_footnote, column = strings$exempted),
-      locations = gt::cells_column_labels(columns = "exempted_1"),
-      placement = "right") |>
     gt::tab_source_note(strings$rule_footnote)
-  # The removed records of a summary without `n_warned` include the warnings'
-  # records, so each such summary gets a note of its own below, which says so,
-  # and the common note goes on the first summary that counts them apart.
-  if (any(has_warned)) {
-    first_warned <- which(has_warned)[1]
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(strings$removed_footnote, column = strings$removed),
-        locations = gt::cells_column_labels(columns = paste0("removed_", first_warned)),
-        placement = "right") |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(strings$warned_footnote, column = strings$warned),
-        locations = gt::cells_column_labels(columns = paste0("warned_", first_warned)),
-        placement = "right")
-  }
 
+  # What a dataset's counts say follows the release that built it, so each
+  # dataset has notes of its own. One that both have alike stands at the first
+  # alone, whose column has the same head.
+  noted <- character()
+  note_at <- function(tbl, column, note) {
+    note <- as.character(note)
+    if (note %in% noted) return(tbl)
+    noted <<- c(noted, note)
+    gt::tab_footnote(
+      tbl, footnote = note,
+      locations = gt::cells_column_labels(columns = tidyselect::all_of(column)),
+      placement = "right")
+  }
   for (i in seq_along(summaries)) {
     cols <- c(paste0("removed_", i), paste0("exempted_", i),
               if (has_warned[[i]]) paste0("warned_", i))
+    infection_alone <- isTRUE(attr(summaries[[i]], "removes_infections"))
+    # The removed records of a summary without `n_warned` include the
+    # warnings' records.
+    removed_note <- if (!has_warned[[i]]) {
+      interpolate_translation(strings$warned_absent_footnote, column = strings$removed)
+    } else if (infection_alone) {
+      interpolate_translation(strings$removed_footnote_infection_alone, column = strings$removed)
+    } else {
+      interpolate_translation(strings$removed_footnote, column = strings$removed)
+    }
+    exempted_note <- if (infection_alone) {
+      interpolate_translation(strings$exempted_footnote_infection_alone, column = strings$exempted)
+    } else {
+      interpolate_translation(strings$exempted_footnote, column = strings$exempted)
+    }
     tbl <- tbl |>
       gt::cols_label(
         !!cols[1] := strings$removed,
-        !!cols[2] := strings$exempted)
+        !!cols[2] := strings$exempted) |>
+      note_at(cols[1], removed_note) |>
+      note_at(cols[2], exempted_note)
     if (has_warned[[i]])
       tbl <- tbl |>
-        gt::cols_label(!!cols[3] := strings$warned)
-    else
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(strings$warned_absent_footnote, column = strings$removed),
-          locations = gt::cells_column_labels(columns = tidyselect::all_of(cols[1])),
-          placement = "right")
+        gt::cols_label(!!cols[3] := strings$warned) |>
+        note_at(cols[3], interpolate_translation(strings$warned_footnote, column = strings$warned))
     if (!is.null(names(summaries)))
       tbl <- tbl |>
         gt::tab_spanner(label = names(summaries)[i], columns = tidyselect::all_of(cols),

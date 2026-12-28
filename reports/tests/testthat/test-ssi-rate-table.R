@@ -184,8 +184,8 @@ test_that("the overall row and the groups stand bold, and the rows that divide
 test_that("the note on the SSIs says how many the rate leaves out because the
            infection was found during the procedure", {
   sentence <- c(
-    "1" = "Not counted, with its procedure: 1 SSI after a procedure during which an infection of the same depth was already found.",
-    "2" = "Not counted, with their procedures: 2 SSIs after procedures during which an infection of the same depth was already found.")
+    "1" = "Not counted, with its procedure and every other SSI after it: 1 SSI after a procedure during which an infection of the same depth was already found.",
+    "2" = "Not counted, with their procedures and every other SSI after them: 2 SSIs after procedures during which an infection of the same depth was already found.")
   note_with <- function(side, n, groups = FALSE, withheld = NULL) {
     table <- side$table
     # The groups hold some, too: the note gives the overall row's number.

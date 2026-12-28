@@ -212,12 +212,13 @@ network_effects_caution <- function(benchmark) {
 # describe the department's own intervals and whose data calculated today
 # always carries their flags, and "reference" for the Reference Report; a
 # stored Partner join carries the reference side's flags from its stored
-# reference and must still read as stored.
+# reference and must still read as stored. "ref" asks for that side of a join.
 # NEOIPC-PERMANENT(dataset-format): a stored dataset outlives every release,
 # and a rename of one of these columns, or a call that stops naming the
 # department's dataset `own`, reads a new dataset as a stored one.
 interval_engine_workings <- function(dataset, side) {
-  flag <- if (side == "own") "no_interval.*_own$" else "no_interval"
+  flag <- if (side == "reference") "no_interval" else
+    paste0("no_interval.*_", side, "$")
   any(vapply(dataset, function(member) {
     is.data.frame(member) && any(grepl(flag, names(member)))
   }, logical(1)))

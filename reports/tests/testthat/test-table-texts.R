@@ -8,19 +8,40 @@ if (!requireNamespace("neoipcr", quietly = TRUE)) {
 
 both_reports <- c("Reference-Report", "Partner-Report")
 
+# The notes on the counts of a built table of the records flagged, by the head
+# that each explains.
+count_notes <- function(table) {
+  notes <- as.character(unlist(table$`_footnotes`$footnotes))
+  stats::setNames(notes, sub(":.*$", "", notes))
+}
+infection_alone <- "except where the rule removes the infection alone."
+
 test_that("the notes on the validation rules' counts quote the rows of the totals", {
-  summary <- tibble::tibble(
-    rule_id = c(49L, NA, NA, NA),
-    record_kind = factor(c("events", "patients", "enrollments", "events")),
-    n_removed = c(9L, 3L, 2L, 10L), n_exempted = 0L, n_warned = 1L)
+  # The rules of the pinned neoipcr, over an infection that came too soon after
+  # another (rule 49) and one whose sepsis lacks its criteria (rule 59): the
+  # first leaves its patient and admission out of the totals, removed or
+  # exempted, and a warning (rule 71) counts its own.
+  finding <- function(rule, record) tibble::tibble(
+    rule_id = rule, patient_key = record, enrollment_key = record,
+    event_key = record)
+  summarize <- utils::getFromNamespace(".validation_summary", "neoipcr")
+  summary <- summarize(
+    removed = rbind(finding(49L, 1L), finding(59L, 2L)),
+    exempted = finding(49L, 3L), warned = finding(71L, 4L),
+    patient_rules = setdiff(
+      neoipcr::validation_rule_ids(),
+      utils::getFromNamespace(".infection_removal_rules", "neoipcr")))
+  totals <- summary[is.na(summary$rule_id), ]
+  expect_identical(as.character(totals$record_kind),
+                   c("patients", "enrollments", "events"))
+  expect_identical(totals$n_removed, c(1L, 1L, 2L))
+  expect_identical(totals$n_exempted, c(0L, 0L, 1L))
+  expect_identical(totals$n_warned, c(1L, 1L, 1L))
+  attr(summary, "removes_infections") <- TRUE
   for (report in both_reports) {
     local((function() {
       install_render_setup(report, "none")
-      read <- function(table) {
-        notes <- table$`_footnotes`
-        stats::setNames(as.character(unlist(notes$footnotes)),
-                        sub(":.*$", "", unlist(notes$footnotes)))
-      }
+      read <- count_notes
       table <- format_validation_summary_table(list(summary), sR)
       notes <- read(table)
       expect_setequal(names(notes), c("Removed", "Exempted", "Warnings"))
@@ -28,10 +49,18 @@ test_that("the notes on the validation rules' counts quote the rows of the total
       for (note in notes) {
         expect_match(note, fixed = TRUE, paste0(
           "The rows \u201c", quoted, "\u201d also count the admission and the ",
-          "patient record that each belongs to."))
+          "patient record that each belongs to"))
       }
+      expect_identical(
+        grepl(infection_alone, notes[c("Removed", "Exempted", "Warnings")],
+              fixed = TRUE), c(TRUE, TRUE, FALSE))
+      # Every rule of an earlier release removed the patient, whose summary
+      # counts all of them.
+      attr(summary, "removes_infections") <- FALSE
+      notes <- read(format_validation_summary_table(list(summary), sR))
+      expect_false(any(grepl("except where", notes, fixed = TRUE)))
       labels <- as.character(table$`_data`$label)
-      expect_identical(startsWith(labels, quoted), c(FALSE, TRUE, TRUE, TRUE))
+      expect_identical(startsWith(labels, quoted), is.na(table$`_data`$records))
       expect_identical(
         source_note_texts(table),
         if (report == "Partner-Report") paste(
@@ -47,6 +76,57 @@ test_that("the notes on the validation rules' counts quote the rows of the total
       expect_match(older[["Removed"]], "count here as well.", fixed = TRUE)
     })())
   }
+})
+
+# A dataset as an earlier release stored it: without the flags beside its
+# intervals, or, of a joined benchmark, beside those of one side.
+without_flags <- function(dataset, pattern = "no_interval") {
+  structure(lapply(dataset, function(member) {
+    if (!is.data.frame(member)) return(member)
+    member[!grepl(pattern, names(member))]
+  }), class = class(dataset))
+}
+
+test_that("each side's notes on its counts follow the rules of its own release", {
+  # A summary with something to show, since the invented records have no flag.
+  flagged <- function(dataset) {
+    counts <- tibble::tibble(
+      rule_id = c(49L, NA, NA, NA),
+      record_kind = factor(c("events", "patients", "enrollments", "events")),
+      n_removed = c(1L, 0L, 0L, 1L), n_exempted = 0L, n_warned = 0L)
+    dataset$validationSummary <- if ("dataset_names" %in% names(dataset))
+      list(own = counts, ref = counts) else counts
+    dataset
+  }
+  base <- withheld_base("rates")
+  # The columns with a note that has the exception, and those with one that
+  # does not.
+  noted <- function(report, dataset) {
+    table <- render_case(
+      report, "none",
+      if (report == "Partner-Report") "benchmark_data" else "reference_data",
+      flagged(dataset), "tbl-validation-summary")
+    notes <- table$`_footnotes`
+    notes <- notes[grepl("^(removed|exempted)_", notes$colname), ]
+    alone <- grepl(infection_alone, unlist(notes$footnotes), fixed = TRUE)
+    list(alone = sort(notes$colname[alone]), always = sort(notes$colname[!alone]))
+  }
+  none <- character(0)
+  first <- c("exempted_1", "removed_1")
+  second <- c("exempted_2", "removed_2")
+  expect_identical(noted("Reference-Report", base$ref),
+                   list(alone = first, always = none))
+  expect_identical(noted("Reference-Report", without_flags(base$ref)),
+                   list(alone = none, always = first))
+  # Notes that both sides have alike stand at the first alone.
+  expect_identical(noted("Partner-Report", base$benchmark),
+                   list(alone = first, always = none))
+  expect_identical(
+    noted("Partner-Report", without_flags(base$benchmark, "no_interval.*_ref$")),
+    list(alone = first, always = second))
+  expect_identical(
+    noted("Partner-Report", without_flags(base$benchmark, "no_interval.*_own$")),
+    list(alone = second, always = first))
 })
 
 test_that("the text above the table of the records flagged says what the rules of
@@ -75,53 +155,60 @@ test_that("the text above the table of the records flagged says what the rules o
 
 test_that("each report asks its own dataset which rules it was built with", {
   base <- withheld_base("rates")
-  above <- function(report, data) {
+  alone <- "it removes that infection alone."
+  warning <- "A rule that is only a warning removes nothing"
+  above <- function(report, data, sentence = alone) {
     knitted <- if (report == "Reference-Report")
       knit_reference_report(data) else knit_partner_report(data)
     expect_null(knitted$message)
-    grepl("it removes that infection alone.",
-          paste(visible_lines(knitted), collapse = " "), fixed = TRUE)
-  }
-  # A dataset of an earlier release has no flags beside its intervals.
-  without_flags <- function(dataset, pattern) {
-    lapply(dataset, function(member) {
-      if (!is.data.frame(member)) return(member)
-      member[!grepl(pattern, names(member))]
-    }) |> structure(class = class(dataset))
+    grepl(sentence, paste(visible_lines(knitted), collapse = " "), fixed = TRUE)
   }
   expect_true(above("Reference-Report", base$ref))
+  expect_false(above("Reference-Report", without_flags(base$ref)))
   expect_true(above("Partner-Report", base$benchmark))
-  expect_false(above("Partner-Report",
-                     without_flags(base$benchmark, "no_interval.*_own$")))
+  earlier <- without_flags(base$benchmark, "no_interval.*_own$")
+  expect_false(above("Partner-Report", earlier))
+  # The department's summary decides, not that of the reference beside it.
+  unwarned <- function(side) {
+    earlier$validationSummary[[side]]$n_warned <- NULL
+    earlier
+  }
+  expect_false(above("Partner-Report", unwarned("own"), warning))
+  expect_true(above("Partner-Report", unwarned("ref"), warning))
 })
 
 test_that("the notes on what counts in a Total alone speak of one as of one", {
-  dataset <- fixture_calc_reference_dataset()
-  agents <- dataset$infectious_agent_detection_rate_per_agent_table
-  block <- dataset$abr_infection_rate_table
-  noted <- function(count) {
-    agents$n_total_only[1L] <- count
-    block$n_total_only[ia_total_rows(block)] <- count
+  base <- withheld_base()
+  noted <- function(report, count) {
+    partner <- report == "Partner-Report"
+    dataset <- if (partner) base$benchmark else base$ref
+    column <- if (partner) "n_total_only_own" else "n_total_only"
     vapply(list(
-      list("tbl-agent-per-infection-rate", list(
-        infectious_agent_detection_rate_per_agent_table = agents)),
-      list("tbl-abr-infection-rate", list(abr_infection_rate_table = block))),
+      c("tbl-agent-per-infection-rate",
+        "infectious_agent_detection_rate_per_agent_table"),
+      c("tbl-abr-infection-rate", "abr_infection_rate_table")),
       function(case) {
-        table <- render_case("Reference-Report", "none", "reference_data",
-                             case[[2L]], case[[1L]])
-        notes <- as.character(unlist(table$`_footnotes`$footnotes))
+        table <- dataset[[case[[2L]]]]
+        table[[column]][ia_total_rows(table)] <- count
+        built <- render_case(
+          report, "none", if (partner) "benchmark_data" else "reference_data",
+          c(stats::setNames(list(table), case[[2L]]),
+            if (partner) list(dataset_names = c("own", "ref"))), case[[1L]])
+        notes <- as.character(unlist(built$`_footnotes`$footnotes))
         unique(grep("not in the released list|in this Total", notes,
                     value = TRUE))
       }, character(1L))
   }
-  expect_identical(noted(1L), c(
-    paste("1 infectious agent is \u201cUnidentifiable\u201d, \u201cNot",
-          "listed\u201d, or not in the released list. It counts in the Total",
-          "only."),
-    paste("1 of the infections in this Total has no row in this block because",
-          "its resistant infectious agents are Unidentifiable, Not listed, or",
-          "codes the released infectious-agent list lacks.")))
-  expect_match(noted(2L), "^2 (infectious agents are|.* have no row)")
+  for (report in both_reports) {
+    expect_identical(noted(report, 1L), c(
+      paste("1 infectious agent is \u201cUnidentifiable\u201d, \u201cNot",
+            "listed\u201d, or not in the released list. It counts in the Total",
+            "only."),
+      paste("1 of the infections in this Total has no row in this block because",
+            "its resistant infectious agents are Unidentifiable, Not listed, or",
+            "codes the released infectious-agent list lacks.")), info = report)
+    expect_match(noted(report, 2L), "^2 (infectious agents are|.* have no row)")
+  }
 })
 
 test_that("the note on the bacteria's first rows quotes the rows that the table has", {

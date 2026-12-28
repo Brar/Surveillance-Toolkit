@@ -1306,6 +1306,38 @@ test_that("the infectious-agent tables name each row's count when the stored cou
   })())
 })
 
+# The Total counts all confirmed infections and every other row those with an
+# identified infectious agent, so the departments that enter their quartiles
+# can differ where the rows agree among themselves.
+test_that("the table of the infectious agents names the departments of its Total apart where they differ", {
+  base <- withheld_base()
+  slot <- "infectious_agent_detection_rate_per_agent_table"
+  printed <- function(report, rows, total) {
+    partner <- report == "Partner-Report"
+    dataset <- showing_quartiles(if (partner) base$benchmark else base$ref)
+    if (partner) {
+      dataset$table_contributors <- list(ref = base$ref$table_contributors)
+    }
+    column <- if (partner) "quartile_departments_ref" else "quartile_departments"
+    dataset[[slot]][[column]] <- ifelse(ia_total_rows(dataset[[slot]]),
+                                        total, rows)
+    install_render_setup(report, "all")
+    notes <- unlist(render_case(
+      report, "all", if (partner) "benchmark_data" else "reference_data",
+      dataset, label = "tbl-agent-per-infection-rate")$`_source_notes`)
+    sub("^Pooled: 15 departments, 15 patients\\. ", "", notes[length(notes)])
+  }
+  for (report in c("Reference-Report", "Partner-Report")) {
+    expect_identical(printed(report, 27L, 28L), paste(
+      "Quartiles: 27 departments, those with at least 5 infections with an",
+      "identified infectious agent; for Total, 28 departments, those with at",
+      "least 5 confirmed infections."), info = report)
+    expect_identical(printed(report, 27L, 27L), paste(
+      "Quartiles: 27 departments, those with at least 5 infections with an",
+      "identified infectious agent."), info = report)
+  }
+})
+
 # The sentence explains the statement's numbers, so it stands with them alone.
 test_that("the table of resistant infections says which departments a row leaves out, with its statement alone", {
   notes <- function(report, object, dataset) {

@@ -324,6 +324,36 @@ test_that("the report whose surgical site infection rate is withheld says so whe
                fixed = TRUE)
 })
 
+test_that("no report prints the word NULL where the reference withholds its tables", {
+  # A chunk prints its last value unless that is invisible, and a table that
+  # gives way to a sentence is NULL. So the whole text is searched, whichever
+  # chunk or helper hands it on.
+  base <- withheld_base()
+  # The rate of surgical site infections first, since it takes others with it.
+  slots <- vapply(pooled_figure_cases(), `[[`, "", "slot")
+  slots <- c("ssi_rate_table", setdiff(slots, "ssi_rate_table"))
+  reference <- base$ref
+  for (slot in slots) {
+    if (nrow(reference[[slot]]) > 0L)
+      reference <- neoipcr::withhold_cells(reference, slot)
+  }
+  tables <- list(includeResistantPathogenInfectionRateTable = TRUE,
+                 includeOrganismResistanceRateTable = TRUE,
+                 includeAntibioticResistanceTestRateTable = TRUE,
+                 includeOutlierInterpretation = TRUE)
+  reports <- list(
+    reference = knit_reference_report(reference, preset = "full"),
+    partner = knit_partner_report(
+      neoipcr::get_benchmark_data(own = base$own, ref = reference), tables),
+    "partner alone" = knit_partner_report(
+      neoipcr::get_benchmark_data(own = base$own), tables))
+  for (report in names(reports)) {
+    expect_null(reports[[report]]$message, label = report)
+    expect_no_match(reports[[report]]$text, "\\bNULL\\b", info = report)
+  }
+  expect_match(reports$reference$text, table_note, fixed = TRUE)
+})
+
 test_that("a report whose every infectious agent leaves with the surgical site infections says so", {
   # Where these infections alone have an infectious agent, the calculation
   # takes every row out of the table of the agents, the Total with them.

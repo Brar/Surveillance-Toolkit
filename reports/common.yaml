@@ -1183,8 +1183,9 @@ tbl-agent-per-infection-rate:
   rate_denominator: "Number of infections where an infectious agent was detected"
   rate_denominator_engine: "Infections with an identified infectious agent"
   # The entity the engine's rate denominates on, for the share form of the
-  # sparse-data footnote and for the departments behind the quartiles. The older dataset counts agents per infection — a
-  # ratio — and keeps the rate form there.
+  # sparse-data footnote and for the departments behind the quartiles. The
+  # older dataset counts agents per infection — a ratio — and keeps the rate
+  # form there.
   sparse_units_engine: "infections with an identified infectious agent"
   rate_name: "Agent-per-Infection Rate"
   rate_numerator: "Number of infectious agents that were detected in infections"
@@ -1595,11 +1596,11 @@ tbl-ssi-rate-per-100-procedures:
   # Translators: these sentences follow the note on the SSIs, `n_footnote`,
   # where there are such SSIs; {count} is replaced by their number.
   not_counted: >-
-    Not counted, with their procedures:
+    Not counted, with their procedures and every other SSI after them:
     {count} SSIs after procedures during which an infection of the same depth
     was already found.
   not_counted_one: >-
-    Not counted, with its procedure:
+    Not counted, with its procedure and every other SSI after it:
     {count} SSI after a procedure during which an infection of the same depth
     was already found.
   # The reference's rate, pooled across departments — in the Reference
@@ -1808,6 +1809,14 @@ tbl-validation-summary:
     The rows “All rules” also count the admission and the patient record that
     each belongs to.
   # Translators:
+  # The same footnote for data whose rules remove an infection alone where they flag one that came too
+  # early, too soon after another, or outside the follow-up of a surgical procedure. The rows "All
+  # rules" leave the admission and the patient of such an infection out.
+  removed_footnote_infection_alone: >-
+    {column}: Records that the rule flagged and that are not in the analysis.
+    The rows “All rules” also count the admission and the patient record that
+    each belongs to, except where the rule removes the infection alone.
+  # Translators:
   # A footnote on the column of exempted records in the table of the records the validation rules
   # flagged, in the Partner and Reference Reports. `{column}` is replaced by that column's heading,
   # as translated in the string "Exempted". Keep it as written.
@@ -1816,6 +1825,14 @@ tbl-validation-summary:
     {column}: Records that the rule flagged and an exception list kept. The rows
     “All rules” also count the admission and the patient record that each belongs
     to. Another rule can still have removed them.
+  # Translators:
+  # The same footnote for data whose rules remove an infection alone, as in
+  # `removed_footnote_infection_alone`.
+  exempted_footnote_infection_alone: >-
+    {column}: Records that the rule flagged and an exception list kept. The rows
+    “All rules” also count the admission and the patient record that each belongs
+    to, except where the rule removes the infection alone. Another rule can
+    still have removed them.
   # Translators:
   # A footnote on the column of the records a warning flagged in the table of the records the
   # validation rules flagged, in the Partner and Reference Reports. `{column}` is replaced by that

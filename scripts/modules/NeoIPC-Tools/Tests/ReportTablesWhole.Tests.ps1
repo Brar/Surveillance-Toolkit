@@ -27,16 +27,18 @@ BeforeAll {
     # A longtable as gt writes it, each row of which writes its page to the log.
     # With -Group, a heading stands above every so many of them, marked as the filter marks it.
     function script:Get-TableSource {
-        param([string]$Name, [int]$Rows, [int]$Lines = 1, [switch]$Foot, [int]$Group)
+        param([string]$Name, [int]$Rows, [int]$Lines = 1, [switch]$Foot, [int]$Group, [switch]$Unmarked)
 
         $cell = @('line') * $Lines -join '\newline '
+        $mark = $Unmarked ? '' : '\noalign{\neoipcgroup}'
         @(
+            "\gdef\measured{$Name}"
             '\begin{longtable}{>{\raggedright}m{0.3\linewidth}m{0.3\linewidth}}'
             "\caption{$Name}\tabularnewline\toprule A & B \\ \midrule\endhead"
             if ($Foot) { '\midrule foot & foot \\ \endfoot' }
             foreach ($row in 1..$Rows) {
                 if ($Group -and $row % $Group -eq 1) {
-                    '\noalign{\neoipcgroup}\midrule\addlinespace[2.5pt] \multicolumn{2}{l}{Group} \\[2.5pt] \midrule'
+                    "\midrule\addlinespace[2.5pt]$mark \multicolumn{2}{l}{Group} \\[2.5pt] \midrule"
                 }
                 "\marked{$Name}{$row}r$row & $cell \\"
             }
@@ -61,7 +63,12 @@ BeforeAll {
         @{ Name = 'groups'; Above = 60; Rows = 40; Group = 10 }
         @{ Name = 'lowgroups'; Above = 140; Rows = 40; Group = 10 }
         @{ Name = 'onegroup'; Above = 60; Rows = 40; Group = 39 }
+        @{ Name = 'unmarked'; Above = 60; Rows = 40; Group = 10; Unmarked = $true }
     )
+    # A table of nearly a page's height with groups and a foot, for each height of the text above it, in steps
+    # lower than the foot and over more than the height of a group: at some of them, one group more has room
+    # only without the foot.
+    $script:Footed = 0..25 | ForEach-Object { [pscustomobject]@{ Name = "footed$_"; Height = 60 + 10 * $_ } }
     # The same table once more for each height of the text above it, in steps finer than the depth of a line
     # with descenders, from where the page has room for the table to where it has none.
     $script:Edge = 0..59 | ForEach-Object { [pscustomobject]@{ Name = "edge$_"; Height = 455 + $_ / 2 } }
@@ -76,6 +83,9 @@ BeforeAll {
             '\usepackage{longtable,booktabs,array,calc,caption,pdflscape}'
             $WithPiece ? "\input{$($script:Piece -replace '\\', '/')}" : '\newcommand\neoipcgroup{}'
             '\newcommand\marked[2]{\write-1{MARK #1 #2 PAGE \thepage.}}'
+            # The height of a table's rows, which stand in the box \z@ when it begins to print them.
+            '\makeatletter\let\test@LT@start\LT@start'
+            '\def\LT@start{\immediate\write-1{ROWS \measured\space \the\ht\z@.}\test@LT@start}\makeatother'
             '\begin{document}'
             foreach ($table in $script:Tables) {
                 "\clearpage\vspace*{160mm}\noindent\marked{$($table.Name)}{0}Text.\par"
@@ -91,6 +101,10 @@ BeforeAll {
                 $shape = $table.Clone()
                 $shape.Remove('Above')
                 Get-TableSource @shape
+            }
+            foreach ($step in $script:Footed) {
+                "\clearpage\vspace*{$($step.Height)pt}\noindent\marked{$($step.Name)}{0}Text.\par"
+                Get-TableSource -Name $step.Name -Rows 36 -Group 9 -Foot
             }
             foreach ($step in $script:Edge) {
                 $height = $step.Height.ToString([cultureinfo]::InvariantCulture)
@@ -116,7 +130,12 @@ BeforeAll {
             if (-not $pages.ContainsKey($table)) { $pages[$table] = [System.Collections.Generic.List[object]]::new() }
             $pages[$table].Add([pscustomobject]@{ Row = [int]$mark.Groups[2].Value; Page = [int]$mark.Groups[3].Value })
         }
-        [pscustomobject]@{ Pages = $pages; Complaints = @([regex]::Matches($log, '(?m)^Overfull \\vbox.*$').Value) }
+        $heights = @{}
+        foreach ($mark in [regex]::Matches($log, 'ROWS (\w+) ([\d.]+)pt\.')) { $heights[$mark.Groups[1].Value] = $mark.Groups[2].Value }
+        [pscustomobject]@{
+            Pages = $pages; Heights = $heights
+            Complaints = @([regex]::Matches($log, '(?m)^Overfull \\vbox.*$').Value)
+        }
     }
 
     $script:HasLatex = [bool](Get-Command lualatex -ErrorAction SilentlyContinue)
@@ -157,6 +176,24 @@ Describe 'A table in LaTeX' {
             ForEach-Object { @($_.Group.Page | Select-Object -Unique) -join '+' }
         # As many groups as the page has room for, and none of them torn.
         $byGroup | Should -Be @("$($text[0].Page)", "$($text[0].Page)", "$($text[0].Page + 1)", "$($text[0].Page + 1)")
+    }
+
+    It 'is as high with the marks above its groups as without them' {
+        $script:With.Heights.unmarked | Should -Not -BeNullOrEmpty
+        $script:With.Heights.groups | Should -Be $script:With.Heights.unmarked
+    }
+
+    It 'tears no group where a foot stands beneath the part on the first page' {
+        $divided = foreach ($step in $script:Footed) {
+            $text, $rows = $script:With.Pages[$step.Name].Where({ $_.Row -eq 0 }, 'Split')
+            $rows.Row | Should -Be (1..36)
+            foreach ($group in $rows | Group-Object { [int][math]::Floor(($_.Row - 1) / 9) }) {
+                $group.Group.Page | Select-Object -Unique |
+                    Should -HaveCount 1 -Because "the text above the table is $($step.Height) pt high"
+            }
+            $rows[0].Page -eq $text[0].Page -and $rows[-1].Page -gt $text[0].Page
+        }
+        $divided | Should -Contain $true
     }
 
     It 'moves as a whole where <Why>: <Name>' -ForEach @(
@@ -225,7 +262,8 @@ Describe 'The filter that keeps tables whole' {
         $preamble = $tex.Substring(0, $body)
         $preamble | Should -Match ([regex]::Escape('\def\LT@start{\neoipc@keep@table@whole'))
         [regex]::Matches($tex.Substring($body), 'neoipcgroup') | Should -HaveCount 1
-        $tex | Should -Match ([regex]::Escape("r1 & x \\`n\noalign{\neoipcgroup}$rule`n\multicolumn"))
+        # Beneath the rule, which closes the table on the page before.
+        $tex | Should -Match ([regex]::Escape("r1 & x \\`n$rule\noalign{\neoipcgroup}`n\multicolumn"))
     }
 
     It 'is named by every report that repairs gt''s footnotes' {

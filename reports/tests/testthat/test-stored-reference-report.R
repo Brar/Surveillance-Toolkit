@@ -20,6 +20,10 @@ test_that("the Reference Report prints every table of a reference stored by neoi
       "tbl-agent-per-infection-rate", "tbl-abr-infection-rate",
       "tbl-organism-resistance-rate", "tbl-resistance-test-rate",
       "tbl-risk-density-rates", "tbl-antibiotic-utilization"))
+  # Its rules removed the patient's record for every error.
+  text <- paste(visible_lines(report), collapse = " ")
+  expect_match(text, "A rule removes the whole patient record", fixed = TRUE)
+  expect_no_match(text, "it removes that infection alone", fixed = TRUE)
   # The two tables whose measure has changed since stand under the caption of
   # their own definition.
   captions <- knitted_captions(report)
