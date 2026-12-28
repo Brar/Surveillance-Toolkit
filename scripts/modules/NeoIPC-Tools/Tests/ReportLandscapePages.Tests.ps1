@@ -15,15 +15,17 @@
     landscape pages carry no rotation, no text of them runs sideways, the
     funding statement and page number stand at the bottom and the header mark
     at the top of every one of them, the header and footer line up with the
-    text the way they do on a portrait page, nothing of the body touches
-    either, a long table runs on over two of them, a page holds at least as
-    much of the body as the portrait page does, the portrait pages before and
-    after stand as they did, and the internal link leads onto a landscape
-    page. A configuration check holds that the two reports handing a wide
-    table a landscape page define both of the macros that switch the page
-    between orientations, that no config names one without its pair, and
-    that no report still turns its pages by the viewer. The render stays
-    local, where Quarto and PyMuPDF are installed.
+    text the way they do on a portrait page, on a second landscape block as on
+    the first, the footer keeps its place on every portrait and on every
+    landscape page, nothing of the body touches either, a long table runs on
+    over two of them, a page holds at least as much of the body as the
+    portrait page does, the portrait pages before and after stand as they did,
+    and the internal link leads onto a landscape page. A configuration check
+    holds that the two reports handing a wide table a landscape page define
+    both of the macros that switch the page between orientations, and define
+    them alike, that no config names one without its pair, and that no report
+    still turns its pages by the viewer. The render stays local, where Quarto
+    and PyMuPDF are installed.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/ReportLandscapePages.Tests.ps1
@@ -45,9 +47,9 @@ BeforeAll {
 
     # The small document's body: a portrait page with a link to the section,
     # the two fences of the report helper around a section holding a long
-    # table over forty rows, and a portrait page to close. The table gives
-    # the landscape block at least two pages, as the wide infectious-agent
-    # table does.
+    # table over forty rows, a portrait page, a second landscape block of one
+    # page, and a portrait page to close. The table gives the first landscape
+    # block at least two pages, as the wide infectious-agent table does.
     function script:Get-SmallDocumentBody {
         $rows = 1..40 | ForEach-Object {
             ('Agentline {0:d2} with enough filler words to fill the row & {1:d2} \\' -f $_, $_)
@@ -86,6 +88,26 @@ BeforeAll {
             'paragraph runs over several lines of ordinary words and their'
             'spaces, so that its justified lines reach the right edge of the'
             'text block, as the landscape paragraph above does.'
+            ''
+            "$fence{=latex}"
+            '\IAlandscapeBegin'
+            $fence
+            ''
+            'A report opens landscape pages more than once, so a second'
+            'landscape block follows, whose paragraph fills the landscape line'
+            'width as the one of the first block does: every line but the last'
+            'reaches the right edge of the text block, which the header and the'
+            'footer line up with on this page as on the landscape pages before.'
+            ''
+            "$fence{=latex}"
+            '\IAlandscapeEnd'
+            $fence
+            ''
+            'Portrait text after the second landscape block, standing under the'
+            'header and above the footer as the portrait pages before it do.'
+            'This paragraph runs over several lines of ordinary words and their'
+            'spaces as well, so that its justified lines reach the right edge of'
+            'the text block, as the paragraphs above do.'
         ) -join "`n"
     }
 
@@ -152,10 +174,19 @@ Describe 'The landscape pages of a report render' {
         }
         else {
             $script:Facts = Build-SmallDocument -Directory $TestDrive
-            $script:Landscape = @($script:Facts.pages | Where-Object { $_.width -gt $_.height })
-            $script:PortraitAfter = $script:Facts.pages |
-                Where-Object { $_.number -gt ($script:Landscape | Measure-Object -Property number -Maximum).Maximum } |
-                Sort-Object number | Select-Object -First 1
+            $script:Landscape = @($script:Facts.pages | Where-Object { $_.width -gt $_.height } | Sort-Object number)
+            $script:Portrait = @($script:Facts.pages | Where-Object { $_.width -le $_.height } | Sort-Object number)
+            # The landscape pages of each block: a page that does not follow
+            # the landscape page before it opens the next block.
+            $script:Blocks = [System.Collections.Generic.List[System.Collections.Generic.List[object]]]::new()
+            foreach ($page in $script:Landscape) {
+                if ($script:Blocks.Count -eq 0 -or $page.number -ne ($script:Blocks[-1][-1].number + 1)) {
+                    $script:Blocks.Add([System.Collections.Generic.List[object]]::new())
+                }
+                $script:Blocks[-1].Add($page)
+            }
+            $script:PortraitAfter = $script:Portrait |
+                Where-Object { $_.number -gt $script:Landscape[-1].number } | Select-Object -First 1
 
             # The body of a page: everything but the header mark, the funding
             # statement, and the page number, which separate the header and
@@ -187,10 +218,10 @@ Describe 'The landscape pages of a report render' {
             Set-ItResult -Skipped -Because $script:SkipReason
             return
         }
-        $script:Landscape.Count | Should -BeGreaterOrEqual 2 `
+        $script:Blocks.Count | Should -Be 2 `
+            -Because 'the landscape pages of one long table follow one another, and the second block stands apart from them'
+        $script:Blocks[0].Count | Should -BeGreaterOrEqual 2 `
             -Because 'the long table must run on over a landscape page the way the infectious-agent table does'
-        (@($script:Landscape | Where-Object { $_.number -ne ($script:Landscape[0].number + $script:Landscape.IndexOf($_)) })).Count |
-            Should -Be 0 -Because 'the landscape pages of one long table follow one another'
         foreach ($page in $script:Landscape) {
             $page.rotation | Should -Be 0 `
                 -Because "landscape page $($page.number) is a landscape page itself, not a portrait page turned by the viewer"
@@ -245,15 +276,14 @@ Describe 'The landscape pages of a report render' {
             Set-ItResult -Skipped -Because $script:SkipReason
             return
         }
-        # On the landscape page that carries the paragraph and on the portrait
-        # page after it, the same two distances must stand: the funding
-        # statement begins as far right of the text's left edge as the hspace
-        # inside the footer field gives it, and the header mark ends as far
-        # from the body's right edge as it does on the portrait page. The
-        # relation is measured on the page with the paragraph, whose justified
-        # lines reach the text's right edge; a page holding only the long
-        # table ends its body at a column edge.
-        $paragraphPage = $script:Landscape[-1]
+        # On the landscape page of each block that carries the paragraph and on
+        # the portrait page after them, the same two distances must stand: the
+        # funding statement begins as far right of the text's left edge as the
+        # hspace inside the footer field gives it, and the header mark ends as
+        # far from the body's right edge as it does on the portrait page. The
+        # relation is measured on the pages with the paragraph, the last of
+        # their block, whose justified lines reach the text's right edge; a
+        # page holding only the long table ends its body at a column edge.
         $relation = {
             param($page)
             $body = & $script:BodyOf $page
@@ -266,7 +296,6 @@ Describe 'The landscape pages of a report render' {
                 headEnd = $head.x1 - (($body | Measure-Object -Property x1 -Maximum).Maximum)
             }
         }
-        $onLandscape = & $relation $paragraphPage
         $onPortrait = & $relation $script:PortraitAfter
         # The hspace of 1.73 cm inside the footer field is 49 pt; the whole
         # hspace must stand between the text's left edge and the funding
@@ -275,10 +304,42 @@ Describe 'The landscape pages of a report render' {
             -Because 'the footer field starts at the text''s left edge on a portrait page, the hspace inside it the only offset'
         $onPortrait.fundingOffset | Should -BeLessOrEqual 54 `
             -Because 'the funding statement starts no further right than the hspace of 1.73 cm reaches'
-        [Math]::Abs($onLandscape.fundingOffset - $onPortrait.fundingOffset) | Should -BeLessThan 2 `
-            -Because 'the landscape footer field starts at the text''s left edge as the portrait one does'
-        [Math]::Abs($onLandscape.headEnd - $onPortrait.headEnd) | Should -BeLessThan 3 `
-            -Because 'the landscape header line is as wide as the text, as the portrait one is'
+        foreach ($block in $script:Blocks) {
+            $onLandscape = & $relation $block[-1]
+            [Math]::Abs($onLandscape.fundingOffset - $onPortrait.fundingOffset) | Should -BeLessThan 2 `
+                -Because "the footer field of landscape page $($block[-1].number) starts at the text's left edge as the portrait one does"
+            [Math]::Abs($onLandscape.headEnd - $onPortrait.headEnd) | Should -BeLessThan 3 `
+                -Because "the header line of landscape page $($block[-1].number) is as wide as the text, as the portrait one is"
+        }
+    }
+
+    It 'keeps the footer in one place on the pages of each orientation' {
+        if ($script:SkipReason) {
+            Set-ItResult -Skipped -Because $script:SkipReason
+            return
+        }
+        # The place of a page's footer: where the funding statement begins and
+        # stands, and where the page number ends, which is the footer's right
+        # edge.
+        $placeOf = {
+            param($page)
+            $footer = & $script:FooterOf $page
+            $funding = $footer | Where-Object { $_.text -like ('*{0}*' -f $script:FundingToken) } | Select-Object -First 1
+            $mark = $footer | Where-Object { $_.text -match '^\d+$' } | Select-Object -First 1
+            @{ left = $funding.x0; top = $funding.y0; right = $mark.x1 }
+        }
+        foreach ($orientation in 'portrait', 'landscape') {
+            $pages = $orientation -eq 'portrait' ? $script:Portrait : $script:Landscape
+            $pages.Count | Should -BeGreaterOrEqual 3 -Because 'the document holds pages before, between, and after its two blocks'
+            $first = & $placeOf $pages[0]
+            foreach ($page in $pages | Select-Object -Skip 1) {
+                $place = & $placeOf $page
+                foreach ($edge in 'left', 'top', 'right') {
+                    [Math]::Abs($place.$edge - $first.$edge) | Should -BeLessThan 1 `
+                        -Because "the $edge edge of the footer on page $($page.number) stands where page $($pages[0].number) has it"
+                }
+            }
+        }
     }
 
     It 'lets no body text touch the header or the footer' {
@@ -351,6 +412,9 @@ Describe 'The landscape pages configuration of the reports' {
         # The two reports whose wide table takes a landscape page define both
         # macros in their preamble; no config that names one may lack its pair.
         $macroReports = @('Reference-Report', 'Partner-Report')
+        # The render above takes the Reference Report's macros alone, so the
+        # Partner Report's must be the same lines for it to stand for both.
+        $macrosOf = @{}
         foreach ($report in $macroReports) {
             $configPath = Join-Path $script:ReportsRoot $report '_quarto.yml'
             $config = ConvertFrom-Yaml ([System.IO.File]::ReadAllText($configPath))
@@ -359,7 +423,12 @@ Describe 'The landscape pages configuration of the reports' {
                 -Because "$report opens landscape pages, and the macro of that name must stand in its preamble"
             $headerText | Should -Match '\\IAlandscapeEnd' `
                 -Because "$report closes landscape pages, and the macro of that name must stand beside its pair"
+            $macrosOf[$report] = [regex]::Match($headerText,
+                '(?ms)^\\newlength\{\\IAportraitfootskip\}.*?^\\newcommand\{\\IAlandscapeEnd\}\{%\r?\n.*?^\}').Value
+            $macrosOf[$report] | Should -Not -BeNullOrEmpty -Because "the lines of $report's two macros must be found to be compared"
         }
+        $macrosOf['Partner-Report'] | Should -BeExactly $macrosOf['Reference-Report'] `
+            -Because 'the two reports switch their pages with the same lines'
 
         $configPaths = @(Get-ChildItem -LiteralPath $script:ReportsRoot -Filter '_quarto.yml' -File -Recurse)
         $configPaths.Count | Should -BeGreaterThan 0 -Because 'the reports live under reports/'
