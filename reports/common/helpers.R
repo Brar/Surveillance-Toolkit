@@ -1893,14 +1893,15 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #' surgery out of the rate and counts it apart. The note on the count says how
 #' many there are, so that a reader who misses one of their own finds it here.
 #' @param note The note on the count, ready to print.
-#' @param strings The table's string resources.
+#' @param sR The string resources.
 #' @param n_present The count apart, as the overall row stores it, or nothing
 #'   where the dataset withholds it.
 #' @return The note, followed by the sentence where there are any.
-ssi_count_note <- function(note, strings, n_present) {
+ssi_count_note <- function(note, sR, n_present) {
   if (length(n_present) != 1L || is.na(n_present) || n_present == 0) {
     return(note)
   }
+  strings <- sR$`tbl-ssi-rate-per-100-procedures`
   paste(note, interpolate_translation(
     if (is_count_one(n_present)) strings$not_counted_one
     else strings$not_counted,

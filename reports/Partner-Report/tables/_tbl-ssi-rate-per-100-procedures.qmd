@@ -272,7 +272,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
         interpolate_translation(
           if (ssi_with_groups) ssi_s$n_footnote_groups else ssi_s$n_footnote,
           column = ssi_s$ssis),
-        ssi_s, ssi_present),
+        sR, ssi_present),
       locations = cells_column_labels(columns = ssi_s$ssis),
       placement = "right") |>
     tab_footnote(
