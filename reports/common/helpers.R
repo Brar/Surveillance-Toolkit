@@ -1531,6 +1531,27 @@ validation_rule_labels <- function(rule_ids, sR) {
   sub(" (\\S+)$", "\u00a0\\1", labels)
 }
 
+#' What the validation rules did to the records that they flagged
+#'
+#' NEOIPC-PERMANENT(dataset-format): the rules of neoipcr 0.0.0.9008 and
+#' earlier removed the patient's record for every error, and those of releases
+#' before it had no warnings. A stored dataset outlives every release, and the
+#' present text would deny what its table counts.
+#' @param summary The dataset's validation summary, or NULL
+#' @param removes_infections Whether the rules of the dataset's release remove
+#'   an infection alone where they flag one that does not count
+#' @param sR String resources
+#' @return The sentences for the text above the table of the records flagged
+validation_effect_text <- function(summary, removes_infections, sR) {
+  if (removes_infections) {
+    sR$validation_effect$infection_alone
+  } else if ("n_warned" %in% names(summary)) {
+    sR$validation_effect$patient_always
+  } else {
+    sR$validation_effect$patient_always_without_warnings
+  }
+}
+
 #' Where the public page of the validation rules explains a rule
 #'
 #' @param rule_ids The rules' numbers

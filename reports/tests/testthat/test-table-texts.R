@@ -26,8 +26,9 @@ test_that("the notes on the validation rules' counts quote the rows of the total
       expect_setequal(names(notes), c("Removed", "Exempted", "Warnings"))
       quoted <- "All rules"
       for (note in notes) {
-        expect_match(note, paste0("the rows \u201c", quoted, "\u201d"),
-                     fixed = TRUE)
+        expect_match(note, fixed = TRUE, paste0(
+          "The rows \u201c", quoted, "\u201d also count the admission and the ",
+          "patient that each belongs to."))
       }
       labels <- as.character(table$`_data`$label)
       expect_identical(startsWith(labels, quoted), c(FALSE, TRUE, TRUE, TRUE))
@@ -46,6 +47,52 @@ test_that("the notes on the validation rules' counts quote the rows of the total
       expect_match(older[["Removed"]], "count here as well.", fixed = TRUE)
     })())
   }
+})
+
+test_that("the text above the table of the records flagged says what the rules of
+           the dataset's release did", {
+  warned <- tibble::tibble(rule_id = 49L, n_removed = 1L, n_warned = 0L)
+  unwarned <- warned["rule_id"]
+  alone <- "it removes that infection alone."
+  warning <- "A rule that is only a warning removes nothing"
+  local((function() {
+    install_render_setup("Reference-Report", "none")
+    present <- validation_effect_text(warned, TRUE, sR)
+    earlier <- validation_effect_text(warned, FALSE, sR)
+    oldest <- validation_effect_text(unwarned, FALSE, sR)
+    for (text in c(present, earlier, oldest)) {
+      expect_match(text, "^A rule removes the whole patient record, with its")
+      expect_match(text, "xception list can keep a record\\.$")
+    }
+    expect_identical(grepl(alone, c(present, earlier, oldest), fixed = TRUE),
+                     c(TRUE, FALSE, FALSE))
+    expect_identical(grepl(warning, c(present, earlier, oldest), fixed = TRUE),
+                     c(TRUE, TRUE, FALSE))
+    # A dataset without a summary, as of a release before it had one.
+    expect_identical(validation_effect_text(NULL, FALSE, sR), oldest)
+  })())
+})
+
+test_that("each report asks its own dataset which rules it was built with", {
+  base <- withheld_base("rates")
+  above <- function(report, data) {
+    knitted <- if (report == "Reference-Report")
+      knit_reference_report(data) else knit_partner_report(data)
+    expect_null(knitted$message)
+    grepl("it removes that infection alone.",
+          paste(visible_lines(knitted), collapse = " "), fixed = TRUE)
+  }
+  # A dataset of an earlier release has no flags beside its intervals.
+  without_flags <- function(dataset, pattern) {
+    lapply(dataset, function(member) {
+      if (!is.data.frame(member)) return(member)
+      member[!grepl(pattern, names(member))]
+    }) |> structure(class = class(dataset))
+  }
+  expect_true(above("Reference-Report", base$ref))
+  expect_true(above("Partner-Report", base$benchmark))
+  expect_false(above("Partner-Report",
+                     without_flags(base$benchmark, "no_interval.*_own$")))
 })
 
 test_that("the notes on what counts in a Total alone speak of one as of one", {
