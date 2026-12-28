@@ -1550,7 +1550,11 @@ validation_rule_urls <- function(rule_ids, sR, ref = report_sources_ref()) {
 #' Link cells of a table without giving them the colour of a link
 #'
 #' For a column in which every entry is a link, where the colour would only
-#' set the column apart. Formats other than HTML and PDF print the plain text.
+#' set the column apart. In Word the link is a field, since a hyperlink of its
+#' own names an entry of the document's list of addresses, which gt writes
+#' only where it saves the document itself; gt takes the content of a cell for
+#' markup where it stands in the container that its own Markdown cells have
+#' (gt 1.4.0). A format beside HTML, PDF, and Word prints the plain text.
 #' @param gt_tbl The table
 #' @param column The name of the column
 #' @param urls An address per row, NA for a row without a link
@@ -1567,6 +1571,18 @@ link_in_text_colour <- function(gt_tbl, column, urls) {
       latex = function(x) paste0(
         "\\href{", gsub("#", "\\#", urls[rows], fixed = TRUE),
         "}{\\normalcolor ", escape_latex(x), "}"),
+      word = function(x) {
+        run <- function(...) paste0("<w:r><w:rPr/>", ..., "</w:r>")
+        mark <- function(type)
+          run("<w:fldChar w:fldCharType=\"", type, "\"/>")
+        paste0(
+          "<md_container><w:p><w:pPr/>", mark("begin"),
+          run("<w:instrText xml:space=\"preserve\"> HYPERLINK \"", urls[rows],
+              "\" </w:instrText>"),
+          mark("separate"),
+          run("<w:t xml:space=\"preserve\">", htmltools::htmlEscape(x), "</w:t>"),
+          mark("end"), "</w:p></md_container>")
+      },
       default = as.character))
 }
 

@@ -27,11 +27,12 @@ test_that("the table names each rule with its number, and one it does not know b
     record_kind = factor(c("events", "events", "enrollments",
                            "patients", "enrollments", "events")),
     n_removed = c(9L, 1L, 2L, 3L, 2L, 10L), n_exempted = 0L, n_warned = 0L)
-  latex <- html <- NULL
+  latex <- html <- word <- NULL
   local((function() {
     install_render_setup("Reference-Report", "none")
     table <- format_validation_summary_table(list(summary), sR)
     latex <<- as.character(gt::as_latex(table))
+    word <<- as.character(gt::as_word(table))
     html <<- as.character(gt::as_raw_html(table, inline_css = FALSE))
   })())
   # Every name is a link, so it keeps the colour of the text. The number never
@@ -46,10 +47,20 @@ test_that("the table names each rule with its number, and one it does not know b
       page, "#rule-", rule, "\" style=\"color: inherit;\">", linked[[rule]],
       "</a>"))
   }
+  # In Word, the link is a field, whose text stands after its address.
+  fields <- strsplit(word, "fldCharType=\"begin\"", fixed = TRUE)[[1L]][-1L]
+  expect_length(fields, length(linked))
+  for (i in seq_along(linked)) {
+    expect_match(fields[[i]], fixed = TRUE, paste0(
+      "docs/validation-rules.md#rule-", names(linked)[[i]], "\" </w:instrText>"))
+    expect_match(fields[[i]], paste0(
+      "fldCharType=\"separate\".*<w:t[^>]*>", gsub("([()])", "\\\\\\1", linked[[i]]),
+      "</w:t>.*fldCharType=\"end\""))
+  }
   # Neither a rule without a name nor a total has a section on the page.
   expect_match(latex, paste0("\nRule\u00a0", unknown, " & "), fixed = TRUE)
   expect_match(latex, "All rules – Patient records", fixed = TRUE)
-  for (text in list(latex, html))
+  for (text in list(latex, html, word))
     expect_length(gregexpr("validation-rules.md", text, fixed = TRUE)[[1L]], 2L)
 })
 
