@@ -75,12 +75,12 @@ wsl -e bash -c "cd $(wsl wslpath -a .) && PERLLIB=tools/po4a/lib tools/po4a/po4a
 
 ### Target Languages
 
-af, de, el, es, et, fr, he, it, ne, tr, uk (11 languages), from an English source. Hebrew is the only
+af, de, el, es, et, fr, he, it, ne, sv, tr, uk (12 languages), from an English source. Hebrew is the only
 right-to-left target and Ukrainian the only one with a three-form plural rule, so both exercise machinery the
-other nine do not.
+other ten do not.
 
-Keep the set the same in **every** Weblate component: a language added to one component does not
-propagate to the others.
+Keep the set the same in **every** Weblate component. The project's add-on *Add missing languages* adds a language
+of one component to the others and takes none away.
 
 ### Helper Scripts (in `scripts/`)
 
