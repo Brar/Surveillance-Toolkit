@@ -48,6 +48,35 @@ test_that("the notes on the validation rules' counts quote the rows of the total
   }
 })
 
+test_that("the notes on what counts in a Total alone speak of one as of one", {
+  dataset <- fixture_calc_reference_dataset()
+  agents <- dataset$infectious_agent_detection_rate_per_agent_table
+  block <- dataset$abr_infection_rate_table
+  noted <- function(count) {
+    agents$n_total_only[1L] <- count
+    block$n_total_only[ia_total_rows(block)] <- count
+    vapply(list(
+      list("tbl-agent-per-infection-rate", list(
+        infectious_agent_detection_rate_per_agent_table = agents)),
+      list("tbl-abr-infection-rate", list(abr_infection_rate_table = block))),
+      function(case) {
+        table <- render_case("Reference-Report", "none", "reference_data",
+                             case[[2L]], case[[1L]])
+        notes <- as.character(unlist(table$`_footnotes`$footnotes))
+        unique(grep("not in the released list|in this Total", notes,
+                    value = TRUE))
+      }, character(1L))
+  }
+  expect_identical(noted(1L), c(
+    paste("1 infectious agent is \u201cUnidentifiable\u201d, \u201cNot",
+          "listed\u201d, or not in the released list. It counts in the Total",
+          "only."),
+    paste("1 of the infections in this Total has no row in this block because",
+          "its resistant infectious agents are Unidentifiable, Not listed, or",
+          "codes the released infectious-agent list lacks.")))
+  expect_match(noted(2L), "^2 (infectious agents are|.* have no row)")
+})
+
 test_that("the note on the bacteria's first rows quotes the rows that the table has", {
   groups <- fixture_agent_per_infection_groups()
   block <- function(...) {

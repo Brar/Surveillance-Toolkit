@@ -53,6 +53,23 @@ test_that("the table names each rule with its number, and one it does not know b
     expect_length(gregexpr("validation-rules.md", text, fixed = TRUE)[[1L]], 2L)
 })
 
+test_that("the names have the room that the counts beside them leave", {
+  summary <- tibble::tibble(
+    rule_id = c(49L, NA), record_kind = factor(c("events", "patients")),
+    n_removed = 2L, n_exempted = 1L, n_warned = 1L)
+  widths <- NULL
+  local((function() {
+    install_render_setup("Partner-Report", "none")
+    widths <<- vapply(
+      list(list(summary), list(Own = summary, Reference = summary)),
+      function(summaries) {
+        head <- format_validation_summary_table(summaries, sR)$`_boxhead`
+        unlist(head$column_width[head$type == "stub"])
+      }, character(1L))
+  })())
+  expect_identical(widths, c("51%", "24%"))
+})
+
 test_that("a rule's address is its section on the page, in the state of the sources", {
   unknown <- max(neoipcr::validation_rule_ids()) + 1L
   urls <- NULL

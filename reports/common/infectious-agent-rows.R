@@ -199,6 +199,29 @@ ia_summary_note <- function(table_data, summary, sR) {
                           last = labels[[length(labels)]])
 }
 
+# The departments behind the quartiles of the table of the infectious agents in
+# infections, as `contributors_statement()` takes them. A department enters the
+# quartiles of a row by its infections with an identified infectious agent, and
+# those of the Total by all its confirmed infections, so the Total has a clause
+# of its own where its departments are not those of every other row. `labels`
+# are the rows' as the table prints them, and `suffix` is what a join gave the
+# reference's columns.
+agent_quartile_measures <- function(table_data, labels, sR, suffix = "") {
+  counts <- shown_quartile_departments(table_data, suffix)
+  if (is.null(counts)) counts <- rep(NA_integer_, nrow(table_data))
+  total <- ia_total_rows(table_data)
+  entered <- unique(counts[!total & !is.na(counts)])
+  rows <- list(rule = "count",
+               units = sR$contributors$unitsInfectionsWithIdentifiedAgent,
+               labels = labels[!total], counts = counts[!total])
+  if (length(entered) == 1L && all(counts[total] %in% c(entered, NA))) {
+    return(list(rows))
+  }
+  list(rows, list(measure = sR$total, rule = "count",
+                  units = sR$contributors$unitsConfirmedInfections,
+                  counts = counts[total]))
+}
+
 # The ranks whose rows the infectious-agent tables set in italics. A genus
 # name is a Latin binomial's first word like a species' and stands italic
 # beside it, and a subgenus no less.

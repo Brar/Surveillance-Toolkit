@@ -466,7 +466,9 @@ if (ia_engine) {
     gt_tbl <- gt_tbl |>
       gt::tab_footnote(
         footnote = interpolate_translation(
-          sR$`tbl-agent-per-infection-rate`$total_only_footnote,
+          if (is_count_one(ia_total_only))
+            sR$`tbl-agent-per-infection-rate`$total_only_footnote_one
+          else sR$`tbl-agent-per-infection-rate`$total_only_footnote,
           count = format_integer(ia_total_only)),
         locations = cells_body(
           columns = sR$table_headers$count,
@@ -515,9 +517,10 @@ if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE)) {
 # The reference's contributors beneath the table, as the dataset carries
 # them for this slot. The rendered rows stand in the stored order, so the
 # built table's labels name the rows when their counts differ.
-ia_contrib <- contributors_note(reference_data, ia_slot, sR, rule = "count",
-                                units = sR$contributors$unitsConfirmedInfections,
-                                row_labels = as.character(gt_tbl$`_data`$group))
+ia_contrib <- contributors_note(
+  reference_data, ia_slot, sR,
+  measures = agent_quartile_measures(
+    tbl_data, as.character(gt_tbl$`_data`$group), sR))
 if (length(ia_contrib))
   gt_tbl <- gt_tbl |>
     gt::tab_source_note(source_note = ia_contrib)

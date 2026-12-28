@@ -997,10 +997,17 @@ test_that("the resistance table names the per-row counts under the printed label
     bench$infectious_agent_detection_rate_per_agent_table <- slot
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
                           label = "tbl-agent-per-infection-rate")
+    # The Total counts by other infections than the rows below it.
+    labels <- as.character(gt_tbl$`_data`$group)
+    total <- labels == "Total"
     expect_identical(
       last_note(gt_tbl),
-      per_row_partner(as.character(gt_tbl$`_data`$group), counts_of(slot),
-                      "count", cS$unitsConfirmedInfections, patients = "2"))
+      sub("\\.$", paste0(
+        "; for Total, ", counts_of(slot)[total], " departments, those with at ",
+        "least 5 confirmed infections."),
+        per_row_partner(labels[!total], counts_of(slot)[!total], "count",
+                        "infections with an identified infectious agent",
+                        patients = "2")))
     bench$resistance_test_rate_table <- joined(
       ref$resistance_test_rate_table, c("abr", "cond"))
     gt_tbl <- render_case("Partner-Report", "all", "benchmark_data", bench,
@@ -1205,10 +1212,24 @@ test_that("the infectious-agent tables name each row's count when the stored cou
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_detection_rate_per_agent_table"),
                           label = "tbl-agent-per-infection-rate")
-    expect_identical(last_note(gt_tbl), per_row(
-      printed("tbl-agent-per-infection-rate", rd, "group"),
-      counts_of("infectious_agent_detection_rate_per_agent_table"), "count",
-      cS$unitsConfirmedInfections))
+    labels <- printed("tbl-agent-per-infection-rate", rd, "group")
+    entered <- counts_of("infectious_agent_detection_rate_per_agent_table")
+    total <- labels == "Total"
+    expect_identical(last_note(gt_tbl), sub("\\.$", paste0(
+      "; for Total, ", entered[total], " departments, those with at least 5 ",
+      "confirmed infections."),
+      per_row(labels[!total], entered[!total], "count",
+              "infections with an identified infectious agent")))
+    # Where the same number of departments enters every row, one sentence
+    # speaks for all.
+    alike <- rd
+    alike$infectious_agent_detection_rate_per_agent_table$quartile_departments <-
+      9L
+    gt_tbl <- render_case("Reference-Report", "all", "reference_data", alike,
+                          label = "tbl-agent-per-infection-rate")
+    expect_identical(last_note(gt_tbl), paste(
+      "Pooled: 2 departments, 2 patients. Quartiles: 9 departments, those with",
+      "at least 5 infections with an identified infectious agent."))
     gt_tbl <- render_case("Reference-Report", "all", "reference_data",
                           vary(rd, "infectious_agent_detection_rate_per_inf_type_table"),
                           label = "tbl-infectious-agent-detection-rate")

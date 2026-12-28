@@ -582,6 +582,7 @@ contributors:
   # where "for each row" or "for each share" (or, where no unit refers to
   # the row, nothing) precedes it, and in the per-row list's sentence.
   unitsConfirmedInfections: "confirmed infections"
+  unitsInfectionsWithIdentifiedAgent: "infections with an identified infectious agent"
   unitsPatientDays: "patient-days in the period"
   unitsDeviceDays: "days of its device"
   unitsPatients: "patients"
@@ -974,6 +975,11 @@ tbl-abr-infection-rate:
     {count} of the infections in this Total have no row in this block because
     their resistant infectious agents are Unidentifiable, Not listed, or codes
     the released infectious-agent list lacks.
+  # Translators: the same note for one infection.
+  block_total_only_footnote_one: >-
+    {count} of the infections in this Total has no row in this block because
+    its resistant infectious agents are Unidentifiable, Not listed, or codes
+    the released infectious-agent list lacks.
   n_footnote: "{column}: The aggregated number of antibiotic-resistant infectious agents in all infections."
   n_footnote_engine: >-
     {column}: The infections in which an infectious agent at or beneath the
@@ -1191,6 +1197,10 @@ tbl-agent-per-infection-rate:
   total_only_footnote: >-
     {count} infectious agents are “Unidentifiable”, “Not listed”, or not in the
     released list. They count in the Total only.
+  # Translators: the same note for one infectious agent.
+  total_only_footnote_one: >-
+    {count} infectious agent is “Unidentifiable”, “Not listed”, or not in the
+    released list. It counts in the Total only.
   type_columns_label: "By infection type"
   # Translators: the placeholder {column} is replaced by the heading of these
   # columns, `type_columns_label` above, already translated.

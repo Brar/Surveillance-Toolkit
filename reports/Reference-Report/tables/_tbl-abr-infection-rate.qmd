@@ -369,7 +369,9 @@ if (ia_engine) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
           footnote = interpolate_translation(
-            sR$`tbl-abr-infection-rate`$block_total_only_footnote,
+            if (is_count_one(ia_total_only[ia_row_i]))
+              sR$`tbl-abr-infection-rate`$block_total_only_footnote_one
+            else sR$`tbl-abr-infection-rate`$block_total_only_footnote,
             count = format_integer(ia_total_only[ia_row_i])),
           locations = gt::cells_body(
             columns = sR$table_headers$count,
