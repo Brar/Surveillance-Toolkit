@@ -260,20 +260,20 @@ test_that("the statement agrees with every count it prints", {
             contrib(d, p), "usage_density_rate_table", FALSE, sR,
             measures = list(
               list(rule = "days", units = "patient-days", counts = 1L),
-              list(measure = "the Access share", rule = "days",
+              list(measure = "the share of all days of therapy", rule = "days",
                    units = "days of therapy", counts = 2L)))),
           paste0(pooled(d, p), " Quartiles: 1 department with ", rule,
-                 "; for the Access share, 2 departments, those with ",
+                 "; for the share of all days of therapy, 2 departments, those with ",
                  "at least 50 days of therapy", "."))
         expect_identical(
           as.character(contributors_statement(
             contrib(d, p), "usage_density_rate_table", FALSE, sR,
             measures = list(
               list(rule = "days", units = "patient-days", counts = 2L),
-              list(measure = "the Access share", rule = "days",
+              list(measure = "the share of all days of therapy", rule = "days",
                    units = "days of therapy", counts = 1L)))),
           paste0(pooled(d, p), " Quartiles: 2 departments, those with ",
-                 rule, "; for the Access share, 1 department with ",
+                 rule, "; for the share of all days of therapy, 1 department with ",
                  "at least 50 days of therapy", "."))
       }
     }

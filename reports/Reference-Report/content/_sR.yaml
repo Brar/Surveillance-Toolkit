@@ -163,7 +163,12 @@ tbl-antibiotic-utilization:
   n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
-  n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+  n_footnote: >-
+    {column}: The aggregated number of days the risk/protective factor was present in
+    all infants; for the share of all days of therapy, the number of all days of
+    therapy.
+  # A dataset stored before the days of therapy has no such share.
+  n_footnote_stored: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 tbl-surgical-procedure-rates:
   # Translators: the closing clause of the surgery section's opening
   # sentence, printed only where the surgery table prints. "@tbl-surgical-

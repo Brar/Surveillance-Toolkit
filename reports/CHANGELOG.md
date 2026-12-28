@@ -568,8 +568,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   substance or group (its own "N" counting patients, and, in the Partner Report
   alone, an outlier callout), the AWaRe column prints "Not classified" on a
   substance its metadata give no category, and the table of risk and protective
-  factors adds the days-of-therapy rows for those substances and the Access
-  share among all days of therapy under a footnote that cites the WHO and UN
+  factors gives the antibiotics under three headings, each of which says what
+  its rows count and in what unit: the patient-days with any antibiotic, the
+  days of therapy by AWaRe category, those of substances without one among them,
+  and the share of Access in all days of therapy, whose count is all days of
+  therapy and whose footnote cites the WHO and UN
   General Assembly targets. A stored dataset of the earlier shape renders the
   earlier table, with its per-100 rate, its substance-days wording, and its
   rows.

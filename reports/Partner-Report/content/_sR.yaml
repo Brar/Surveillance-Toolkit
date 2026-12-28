@@ -907,6 +907,11 @@ tbl-antibiotic-utilization:
 tbl-risk-density-rates:
   n_footnote: >-
     {column}: The aggregated number of days the risk/protective factor was present in
+    your department's infants; for the share of all days of therapy, the number of all
+    days of therapy.
+  # A dataset stored before the days of therapy has no such share.
+  n_footnote_stored: >-
+    {column}: The aggregated number of days the risk/protective factor was present in
     your department's infants.
   rate_footnote: >-
     {column}: The Exposure Density Rate calculated for your department's infants.

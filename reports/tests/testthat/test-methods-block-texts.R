@@ -155,8 +155,8 @@ expected_texts <- list(
     "recorded per individual substance. For reporting, substance-days are",
     "aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve,",
     "and Not classified); the row of each category counts its substance-days",
-    "per 100 patient-days, and the Access share gives the Access",
-    "substance-days as a percentage of all substance-days, the Not",
+    "per 100 patient-days, and the Access substance-days are also given",
+    "as a percentage of all substance-days, the Not",
     "classified included; combination therapy means a single patient-day",
     "may contribute substance-days to multiple categories."),
   risk_density_stored = paste(
@@ -331,11 +331,11 @@ test_that("the risk-density and secondary-BSI texts follow their table's shape",
           expect_match(sb, stored_sb, fixed = TRUE,
                        info = paste(report, "secondary_bsi_stored"))
           # The stored tables carry neither the Not classified category nor
-          # the Access share nor a Followed up column; the texts name none,
+          # the share of Access nor a Followed up column; the texts name none,
           # and the stored secondary-BSI text gives the rate's follow-up
           # denominator without the share beside it.
           expect_no_match(rd, "Not classified", fixed = TRUE)
-          expect_no_match(rd, "Access share", fixed = TRUE)
+          expect_no_match(rd, "as a percentage of", fixed = TRUE)
           expect_no_match(sb, "beside it, the share", fixed = TRUE)
         }
         # Each variant stands on its own: the other variant's text is
