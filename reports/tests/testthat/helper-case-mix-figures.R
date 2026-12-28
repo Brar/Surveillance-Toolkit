@@ -132,7 +132,8 @@ run_reference_figure <- function(which, dataset) {
     "reference_data", dataset,
     setup_names = c(
       "figure_record_count", "figure_bars", "case_mix_figure_panel",
-      "case_mix_figure_trim", "case_mix_figure_description",
+      "case_mix_figure_trim", "case_mix_figure_hatch", "hatched",
+      "case_mix_figure_description",
       if (which == "bw") c("breaks_bw", "labels_bw", "birth_weight_words") else
         c("breaks_wk", "labels_wk", "gestational_age_words")))
 }
@@ -218,4 +219,33 @@ built_curve <- function(built_plot) {
                         length(line_layers)))
   }
   built_plot$data[[line_layers]]
+}
+
+# The one bars layer's built coordinates, read by the geom's class: hatched
+# ends stand as annotation layers before the bars, so the bars are no fixed
+# position in the built data. A figure drawing no bars, or two, is not this
+# shape.
+built_bars <- function(built_plot) {
+  col_layers <- which(vapply(built_plot$plot$layers,
+    function(layer) inherits(layer$geom, "GeomCol"), logical(1)))
+  if (length(col_layers) != 1L) {
+    rlang::abort(paste0("expected exactly one column layer, found ",
+                        length(col_layers)))
+  }
+  built_plot$data[[col_layers]]
+}
+
+# The hatched bands of a drawn panel, in layer order: a hatched end is one
+# custom annotation layer, whose band its geom's parameters carry as the x
+# range. A panel hatching nothing holds no such layer; a panel not drawn at
+# all hands back an empty list like an unhatched one.
+hatched_bands <- function(plot) {
+  if (is.null(plot)) {
+    return(list())
+  }
+  ann <- Filter(function(layer) inherits(layer$geom, "GeomCustomAnn"),
+                plot$layers)
+  unname(lapply(ann, function(layer) {
+    c(layer$geom_params$xmin, layer$geom_params$xmax)
+  }))
 }

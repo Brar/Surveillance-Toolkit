@@ -22,17 +22,38 @@ if (!requireNamespace("ggplot2", quietly = TRUE) ||
 }
 
 # The caption of a reference figure of `n` records with the panel sentence
-# `panel` and, where the figure leaves anything out, the sentence `trim`
-# naming which end it does so at.
-reference_caption <- function(which, n, panel, trim = NULL) {
+# `panel` and, where the figure hatches anything, the sentence `hatched`
+# saying what the hatching means.
+reference_caption <- function(which, n, panel, hatched = NULL) {
   paste(
     sR$`fig-cap`[[paste0("fig-", which)]],
     interpolate_translation(sR$fig_sample_size, count = format_integer(n)),
-    if (is.null(trim)) panel else paste(panel, trim),
+    if (is.null(hatched)) panel else paste(panel, hatched),
     interpolate_translation(sR$`fig-cap`$markers$`no-bnch`,
                             quantile_25 = format_percent_value("25", sR),
                             quantile_50 = format_percent_value("50", sR),
                             quantile_75 = format_percent_value("75", sR)))
+}
+
+# The one sentence the caption gains wherever the figure hatches anything.
+# The sentence is pinned as a literal and to its catalogue key together:
+# a change to one fails beside the other.
+HATCHED_SENTENCE <- paste("Hatched: not shown; the patients there count",
+                          "in the boxplot and in N.")
+
+# Where the hatching stands as the figure stores it: from an end of the
+# axis to the end of the stored curve, at each end whose end the curve does
+# not reach. In these fixtures a curve kept to an end reaches it exactly and
+# a left-out end stands a whole bin in, so the read is the equality the
+# stored numbers show; the report's own verdict draws its line by half the
+# grid step, which separates the two with the same result here.
+expected_bands <- function(figure) {
+  grid <- figure$density[[1L]]
+  axis <- c(min(unlist(figure$scale$min)), max(unlist(figure$scale$max)))
+  bands <- list()
+  if (min(grid) != axis[1L]) bands <- c(bands, list(c(axis[1L], min(grid))))
+  if (max(grid) != axis[2L]) bands <- c(bands, list(c(max(grid), axis[2L])))
+  bands
 }
 
 # The curve's values as counts per bin of `width`: the stored mass per grid
@@ -108,8 +129,10 @@ test_that("the birth-weight figure draws the reference's bars beneath its curve"
   dataset <- case_mix_fixtures()$reference$trimmed
   figure <- dataset$birth_weight_figure
   res <- run_reference_figure("bw", dataset)
-  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
-  bars <- res$built$A$data[[1L]]
+  expect_identical(layer_geoms(res$A),
+                   c("GeomCustomAnn", "GeomCustomAnn", "GeomCol", "GeomLine"))
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  bars <- built_bars(res$built$A)
   expect_equal(bars$x, figure$frequency$birth_weight_cat)
   expect_equal(bars$y, figure$frequency$n)
   # Each bar takes its bin's width, whatever bins beside it hold no patient.
@@ -135,7 +158,8 @@ test_that("the birth-weight figure draws the reference's bars beneath its curve"
   expect_equal(res$cap, reference_caption("bw", 31L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
     step = sprintf("%i%s%s", 50L, sR$unit_separator, sR$gramm_abbreviation)),
-    sR$`fig-cap`$panels$`reference-bars-trims`$both))
+    HATCHED_SENTENCE))
+  expect_identical(sR$`fig-cap`$panels$`reference-hatched`, HATCHED_SENTENCE)
   expect_match(res$cap, "histogram in 50", fixed = TRUE)
 })
 
@@ -144,8 +168,10 @@ test_that("the gestational-age figure draws the reference's bars beneath its cur
   dataset <- case_mix_fixtures()$reference$trimmed
   figure <- dataset$gestational_age_figure
   res <- run_reference_figure("ga", dataset)
-  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
-  bars <- res$built$A$data[[1L]]
+  expect_identical(layer_geoms(res$A),
+                   c("GeomCustomAnn", "GeomCustomAnn", "GeomCol", "GeomLine"))
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  bars <- built_bars(res$built$A)
   expect_equal(bars$x, figure$frequency$gestational_age_cat)
   expect_equal(bars$y, figure$frequency$n)
   expect_equal(bars$xmax - bars$xmin, rep(7, nrow(bars)))
@@ -163,20 +189,23 @@ test_that("the gestational-age figure draws the reference's bars beneath its cur
   expect_equal(res$cap, reference_caption("ga", 27L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
     step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)),
-    sR$`fig-cap`$panels$`reference-bars-trims`$both))
+    HATCHED_SENTENCE))
 })
 
 # A range's report holds 4 weeks, and the engine leaves the outer 2 out of its
 # bars and curve however many patients they hold: here 35 of the 70, those of
-# the fullest week among them. So the texts call these weeks its lowest and
-# highest values, not sparse ones.
+# the fullest week among them. So the screen-reader sentence calls these
+# weeks the figure's lowest and highest values, not sparse ones, and the
+# figure hatches the parts standing where they are.
 test_that("the figure of a gestational-age range leaves out its lowest and highest week", {
   install_render_setup("Reference-Report", "none")
   dataset <- case_mix_fixtures()$reference$range
   figure <- dataset$gestational_age_figure
   res <- run_reference_figure("ga", dataset)
-  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
-  bars <- res$built$A$data[[1L]]
+  expect_identical(layer_geoms(res$A),
+                   c("GeomCustomAnn", "GeomCustomAnn", "GeomCol", "GeomLine"))
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  bars <- built_bars(res$built$A)
   # The middles of weeks 25 and 26.
   expect_equal(bars$x, c(178.5, 185.5))
   expect_equal(bars$y, c(15, 20))
@@ -185,10 +214,8 @@ test_that("the figure of a gestational-age range leaves out its lowest and highe
   expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
     step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day)),
-    sR$`fig-cap`$panels$`reference-bars-trims`$both))
-  expect_match(res$cap, paste(
-    "Panel A leaves out the lowest and the highest values, whose patients",
-    "count in the boxplot and in N."), fixed = TRUE)
+    HATCHED_SENTENCE))
+  expect_match(res$cap, HATCHED_SENTENCE, fixed = TRUE)
   expect_match(res$alt, paste(
     "Panel A leaves out the lowest and the highest values, whose patients",
     "count in the box plot."), fixed = TRUE)
@@ -199,8 +226,10 @@ test_that("the figure of a gestational-age range leaves out its lowest and highe
 # enough departments, and left out as before where they do not. No installed
 # engine stores the kept end yet, so these cases patch the committed range
 # fixture. Each figure then leaves out both ends, the lowest alone, the
-# highest alone, or nothing, and the caption and the screen-reader sentence
-# name what this figure leaves out, end by end.
+# highest alone, or nothing; it hatches every part it leaves out from the
+# end of its axis to the end of its curve, the caption gains its one hatched
+# sentence wherever there is hatching, and the screen-reader sentence names
+# the ends the hatching stands in for, end by end.
 
 test_that("the range figure stored with every bin leaves nothing out and says so", {
   install_render_setup("Reference-Report", "none")
@@ -211,13 +240,16 @@ test_that("the range figure stored with every bin leaves nothing out and says so
                             n_low = 10, n_high = 25)
   dataset$gestational_age_figure <- figure
   res <- run_reference_figure("ga", dataset)
-  bars <- res$built$A$data[[1L]]
+  bars <- built_bars(res$built$A)
   expect_equal(bars$x, c(171.5, 178.5, 185.5, 192.5))
   expect_equal(bars$y, c(10, 15, 20, 25))
+  # An empty place inside the figure without hatching means none.
+  expect_equal(hatched_bands(res$A), list())
   expect_equal(res$cap, reference_caption("ga", 70L, interpolate_translation(
     sR$`fig-cap`$panels$`reference-bars`,
     step = sprintf("%i%s%s", 7L, sR$unit_separator, sR$day))))
   expect_no_match(res$cap, "leaves out", fixed = TRUE)
+  expect_no_match(res$cap, "Hatched", fixed = TRUE)
   expect_no_match(res$alt, "leaves out", fixed = TRUE)
 })
 
@@ -228,9 +260,11 @@ test_that("the birth-weight figure stored to the axis ends leaves nothing out an
                             n_low = 1, n_high = 1)
   dataset$birth_weight_figure <- figure
   res <- run_reference_figure("bw", dataset)
-  bars <- res$built$A$data[[1L]]
+  bars <- built_bars(res$built$A)
   expect_equal(range(bars$x), c(900, 4500))
+  expect_equal(hatched_bands(res$A), list())
   expect_no_match(res$cap, "leaves out", fixed = TRUE)
+  expect_no_match(res$cap, "Hatched", fixed = TRUE)
   expect_no_match(res$alt, "leaves out", fixed = TRUE)
 })
 
@@ -240,13 +274,12 @@ test_that("the range figure kept open at the high end names only the lowest valu
   figure <- patch_kept_ends(dataset$gestational_age_figure, n_high = 25)
   dataset$gestational_age_figure <- figure
   res <- run_reference_figure("ga", dataset)
-  bars <- res$built$A$data[[1L]]
+  bars <- built_bars(res$built$A)
   expect_equal(bars$x, c(178.5, 185.5, 192.5))
   expect_equal(bars$y, c(15, 20, 25))
-  expect_match(res$cap, paste(
-    "Panel A leaves out the lowest values, whose patients count in the",
-    "boxplot and in N."), fixed = TRUE)
-  expect_no_match(res$cap, "and the highest", fixed = TRUE)
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  expect_match(res$cap, HATCHED_SENTENCE, fixed = TRUE)
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
   expect_match(res$alt, paste(
     "Panel A leaves out the lowest values, whose patients count in the",
     "box plot."), fixed = TRUE)
@@ -258,13 +291,12 @@ test_that("the range figure kept open at the low end names only the highest valu
   figure <- patch_kept_ends(dataset$gestational_age_figure, n_low = 10)
   dataset$gestational_age_figure <- figure
   res <- run_reference_figure("ga", dataset)
-  bars <- res$built$A$data[[1L]]
+  bars <- built_bars(res$built$A)
   expect_equal(bars$x, c(171.5, 178.5, 185.5))
   expect_equal(bars$y, c(10, 15, 20))
-  expect_match(res$cap, paste(
-    "Panel A leaves out the highest values, whose patients count in the",
-    "boxplot and in N."), fixed = TRUE)
-  expect_no_match(res$cap, "lowest and", fixed = TRUE)
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  expect_match(res$cap, HATCHED_SENTENCE, fixed = TRUE)
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
   expect_match(res$alt, paste(
     "Panel A leaves out the highest values, whose patients count in the",
     "box plot."), fixed = TRUE)
@@ -276,10 +308,10 @@ test_that("the birth-weight figure kept open at the high end names only the lowe
   figure <- patch_kept_ends(dataset$birth_weight_figure, n_high = 1)
   dataset$birth_weight_figure <- figure
   res <- run_reference_figure("bw", dataset)
-  expect_equal(max(res$built$A$data[[2L]]$x), 4525)
-  expect_match(res$cap, paste(
-    "Panel A leaves out the lowest values, whose patients count in the",
-    "boxplot and in N."), fixed = TRUE)
+  expect_equal(max(built_curve(res$built$A)$x), 4525)
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  expect_match(res$cap, HATCHED_SENTENCE, fixed = TRUE)
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
   expect_match(res$alt, paste(
     "Panel A leaves out the lowest values, whose patients count in the",
     "box plot."), fixed = TRUE)
@@ -291,10 +323,10 @@ test_that("the birth-weight figure kept open at the low end names only the highe
   figure <- patch_kept_ends(dataset$birth_weight_figure, n_low = 1)
   dataset$birth_weight_figure <- figure
   res <- run_reference_figure("bw", dataset)
-  expect_equal(min(res$built$A$data[[2L]]$x), 875)
-  expect_match(res$cap, paste(
-    "Panel A leaves out the highest values, whose patients count in the",
-    "boxplot and in N."), fixed = TRUE)
+  expect_equal(min(built_curve(res$built$A)$x), 875)
+  expect_equal(hatched_bands(res$A), expected_bands(figure))
+  expect_match(res$cap, HATCHED_SENTENCE, fixed = TRUE)
+  expect_no_match(res$cap, "leaves out", fixed = TRUE)
   expect_match(res$alt, paste(
     "Panel A leaves out the highest values, whose patients count in the",
     "box plot."), fixed = TRUE)
@@ -313,6 +345,7 @@ test_that("a reference stored without bars draws its curve alone and says so", {
     dataset[[slot]] <- figure
     res <- run_reference_figure(which, dataset)
     expect_identical(layer_geoms(res$A), "GeomLine", label = which)
+    expect_equal(hatched_bands(res$A), list(), label = which)
     expect_equal(built_curve(res$built$A)$y,
                  expected_curve(figure, c(bw = 50, ga = 7)[[which]]),
                  tolerance = 1e-8)
@@ -426,6 +459,7 @@ test_that("a figure stored before the count moved into the marks counts from its
   dataset$birth_weight_figure <- figure
   res <- run_reference_figure("bw", dataset)
   expect_identical(layer_geoms(res$A), "GeomLine")
+  expect_equal(hatched_bands(res$A), list())
   expect_equal(res$cap,
                reference_caption("bw", 31L, sR$`fig-cap`$panels$reference))
   expect_equal(built_curve(res$built$A)$y, expected_curve(figure, 50, n = 31),
@@ -460,7 +494,10 @@ test_that("a birth-weight figure of nine records prints the note, the tenth draw
   expect_gte(nrow(res$built$B$data[[1]]), 1L)
   expect_match(res$cap, "(N = 10", fixed = TRUE)
   res <- run_reference_figure("bw", counting(fixtures$reference$trimmed, 10L))
-  expect_identical(layer_geoms(res$A), c("GeomCol", "GeomLine"))
+  expect_identical(layer_geoms(res$A),
+                   c("GeomCustomAnn", "GeomCustomAnn", "GeomCol", "GeomLine"))
+  expect_equal(hatched_bands(res$A),
+               expected_bands(fixtures$reference$trimmed$birth_weight_figure))
 })
 
 test_that("a gestational-age figure of nine records prints the note", {

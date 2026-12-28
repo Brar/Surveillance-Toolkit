@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 18:27+0100\n"
+"POT-Creation-Date: 2026-12-28 08:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -898,7 +898,7 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-bw reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of birth weight, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-bw reference-no-curve
@@ -952,13 +952,31 @@ msgstr ""
 #. type: Hash Value: fig-alt fig-ga reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data, without the lowest and the highest values; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgid "Distribution of gestational age, shown as two panels: panel A a histogram with a smoothed density curve of the reference data; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
 msgstr ""
 
 #. type: Hash Value: fig-alt fig-ga reference-no-curve
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Distribution of gestational age, shown as two panels: panel A empty, as the reference data carry no curve to draw; panel B a horizontal box plot marking the first quartile, median, and third quartile, with the mean shown as a diamond."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims both
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest and the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims highest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the highest values, whose patients count in the box plot."
+msgstr ""
+
+#. type: Hash Value: fig-alt trims lowest
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Panel A leaves out the lowest values, whose patients count in the box plot."
 msgstr ""
 
 #. type: Hash Value: fig-cap fig-bw
@@ -1030,7 +1048,13 @@ msgstr ""
 #. type: Hash Value: fig-cap panels reference-bars
 #: reports/common.yaml:1
 #, no-wrap
-msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot. Panel A leaves out the lowest and the highest values, whose patients count in the boxplot and in N."
+msgid "A is a histogram in {step} steps with a density curve of the reference data, and B is a boxplot."
+msgstr ""
+
+#. type: Hash Value: fig-cap panels reference-hatched
+#: reports/common.yaml:1
+#, no-wrap
+msgid "Hatched: not shown; the patients there count in the boxplot and in N."
 msgstr ""
 
 #. type: Hash Value: fig-cap panels reference-no-curve

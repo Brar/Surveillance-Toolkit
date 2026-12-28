@@ -15,11 +15,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Added
 
-- The caption and the screen-reader description of the Reference Report's
-  case-mix figures name the values the figure leaves out, at each end by
-  itself; the patients left out count in the box plot and in the patient
-  count all the same, and a figure that shows everything says so in no
-  sentence.
+- The case-mix figures of the Reference Report hatch the values they leave
+  out from the end of the axis to the end of the curve, and their caption
+  gains one sentence saying what the hatching means wherever anything is
+  hatched; the screen-reader description names the ends by itself, since no
+  screen-reader text can show hatching. The patients left out count in the
+  box plot and in the patient count all the same, and a figure that shows
+  everything leaves nothing hatched and adds no sentence.
 - The Reference Report's title page closes with the disclaimer that Article 29.5
   of the grant agreement asks for: the report reflects only the author's view,
   and the Commission is not responsible for any use that may be made of the
@@ -400,8 +402,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   the engine stores only across a span where each tail still holds records of at least
   three departments, none of them holding more than half and those besides the two
   largest together at least a tenth of the largest one's part, may leave out the lowest
-  values, the highest, both ends, or neither, and the caption and the alternative text say
-  which; whatever is left out counts in the box plot and in the figure's number of
+  values, the highest, both ends, or neither; what is left out stands hatched in the
+  figure, the caption says what the hatching means, and the alternative text names
+  which ends; whatever is left out counts in the box plot and in the figure's number of
   patients. The curve stands on the scale of a count per bin, in the
   Partner Report of the department's own. A reference dataset that admits no
   such span renders with neither bars nor a curve of the reference, one stored without counts
