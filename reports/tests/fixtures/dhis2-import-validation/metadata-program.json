@@ -46,7 +46,8 @@
                 }
               }
             }
-          ]
+          ],
+          "code": "NEOIPC_STG_ADM"
         },
         {
           "id": "BHWwaviIFvy",
@@ -216,7 +217,8 @@
                 "displayFormName": "Day of occurrence after admission"
               }
             }
-          ]
+          ],
+          "code": "NEOIPC_STG_SURGERY"
         }
       ],
       "programTrackedEntityAttributes": [
