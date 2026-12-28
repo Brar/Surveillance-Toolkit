@@ -212,7 +212,7 @@ agent_quartile_measures <- function(table_data, labels, sR, suffix = "") {
   total <- ia_total_rows(table_data)
   entered <- unique(counts[!total & !is.na(counts)])
   rows <- list(rule = "count",
-               units = sR$contributors$unitsInfectionsWithIdentifiedAgent,
+               units = sR$`tbl-agent-per-infection-rate`$sparse_units_engine,
                labels = labels[!total], counts = counts[!total])
   if (length(entered) == 1L && all(counts[total] %in% c(entered, NA))) {
     return(list(rows))

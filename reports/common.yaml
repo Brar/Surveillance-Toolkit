@@ -582,7 +582,6 @@ contributors:
   # where "for each row" or "for each share" (or, where no unit refers to
   # the row, nothing) precedes it, and in the per-row list's sentence.
   unitsConfirmedInfections: "confirmed infections"
-  unitsInfectionsWithIdentifiedAgent: "infections with an identified infectious agent"
   unitsPatientDays: "patient-days in the period"
   unitsDeviceDays: "days of its device"
   unitsPatients: "patients"
@@ -1184,7 +1183,7 @@ tbl-agent-per-infection-rate:
   rate_denominator: "Number of infections where an infectious agent was detected"
   rate_denominator_engine: "Infections with an identified infectious agent"
   # The entity the engine's rate denominates on, for the share form of the
-  # sparse-data footnote. The older dataset counts agents per infection — a
+  # sparse-data footnote and for the departments behind the quartiles. The older dataset counts agents per infection — a
   # ratio — and keeps the rate form there.
   sparse_units_engine: "infections with an identified infectious agent"
   rate_name: "Agent-per-Infection Rate"
