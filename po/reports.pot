@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-28 15:38+0100\n"
+"POT-Creation-Date: 2026-12-28 19:00+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -701,6 +701,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "followed-up infections of the type"
+msgstr ""
+
+#. type: Hash Value: tbl-agent-per-infection-rate sparse_units_engine
+#: reports/common.yaml:1
+#, no-wrap
+msgid "infections with an identified infectious agent"
 msgstr ""
 
 #. type: Hash Value: contributors unitsPatientDays
@@ -1696,7 +1702,7 @@ msgstr ""
 #. type: Hash Value: methods ssi_rate_attribution
 #: reports/common.yaml:1
 #, no-wrap
-msgid "An SSI is attributed by date to the most recent surgical procedure whose follow-up window holds it. Where signs of infection were already found during that procedure, at the depth of the later SSI, the rate counts neither the procedure nor any SSI attributed to it. The rate counts only infections recorded during the stay of the procedure or a later stay in the same department."
+msgid "An SSI is attributed by date to the most recent surgical procedure whose follow-up window holds it. Where signs of infection were already found during that procedure, at the depth of the later SSI, the rate counts neither the procedure nor any SSI attributed to it. Nor does it count a procedure on the day of the patient's death. The rate counts only infections recorded during the stay of the procedure or a later stay in the same department."
 msgstr ""
 
 #. type: Hash Value: methods ssi_rate_groups
@@ -2023,6 +2029,12 @@ msgstr ""
 msgid "{count} of the infections in this Total have no row in this block because their resistant infectious agents are Unidentifiable, Not listed, or codes the released infectious-agent list lacks."
 msgstr ""
 
+#. type: Hash Value: tbl-abr-infection-rate block_total_only_footnote_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{count} of the infections in this Total has no row in this block because its resistant infectious agents are Unidentifiable, Not listed, or codes the released infectious-agent list lacks."
+msgstr ""
+
 #. type: Hash Value: tbl-abr-infection-rate n_footnote
 #: reports/common.yaml:1
 #, no-wrap
@@ -2161,12 +2173,6 @@ msgstr ""
 msgid "Infections with an infectious agent of the row"
 msgstr ""
 
-#. type: Hash Value: tbl-agent-per-infection-rate sparse_units_engine
-#: reports/common.yaml:1
-#, no-wrap
-msgid "infections with an identified infectious agent"
-msgstr ""
-
 #. type: Hash Value: tbl-agent-per-infection-rate tbl-cap
 #: reports/common.yaml:1
 #, no-wrap
@@ -2189,6 +2195,12 @@ msgstr ""
 #: reports/common.yaml:1
 #, no-wrap
 msgid "{count} infectious agents are “Unidentifiable”, “Not listed”, or not in the released list. They count in the Total only."
+msgstr ""
+
+#. type: Hash Value: tbl-agent-per-infection-rate total_only_footnote_one
+#: reports/common.yaml:1
+#, no-wrap
+msgid "{count} infectious agent is “Unidentifiable”, “Not listed”, or not in the released list. It counts in the Total only."
 msgstr ""
 
 #. type: Hash Value: tbl-agent-per-infection-rate type_columns_label
@@ -3172,13 +3184,13 @@ msgstr ""
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not counted: {count} SSIs after procedures during which an infection of the same depth was already found."
+msgid "Not counted, with their procedures: {count} SSIs after procedures during which an infection of the same depth was already found."
 msgstr ""
 
 #. type: Hash Value: tbl-ssi-rate-per-100-procedures not_counted_one
 #: reports/common.yaml:1
 #, no-wrap
-msgid "Not counted: {count} SSI after a procedure during which an infection of the same depth was already found."
+msgid "Not counted, with its procedure: {count} SSI after a procedure during which an infection of the same depth was already found."
 msgstr ""
 
 #. type: Hash Value: tbl-surgical-procedure-rates overall
@@ -3388,7 +3400,7 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary exempted_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and an exception list kept. Another rule can still have removed them, also in the rows “All rules”."
+msgid "{column}: Records that the rule flagged and an exception list kept. The rows “All rules” also count the admission and the patient that each belongs to. Another rule can still have removed them."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary forms
@@ -3472,7 +3484,7 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary removed_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and that are not in the analysis. In the rows “All rules”, the patient records are all patients removed; the admissions and forms are the flagged ones alone."
+msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient that each belongs to."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary rule_footnote
@@ -3958,19 +3970,37 @@ msgstr ""
 #. type: Hash Value: tbl-validation-summary warned_absent_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records that the rule flagged and that are not in the analysis. In the rows “All rules”, the patient records are all patients removed; the admissions and forms are the flagged ones alone. These data were built before the records a warning flags were counted apart, so such records were removed then and count here as well."
+msgid "{column}: Records that the rule flagged and that are not in the analysis. The rows “All rules” also count the admission and the patient that each belongs to. These data were built before the records a warning flags were counted apart, so such records were removed then and count here as well."
 msgstr ""
 
 #. type: Hash Value: tbl-validation-summary warned_footnote
 #: reports/common.yaml:1
 #, no-wrap
-msgid "{column}: Records flagged by a rule that is only a warning. They may be correct as entered. Another rule can still have removed them, also in the rows “All rules”."
+msgid "{column}: Records flagged by a rule that is only a warning. They may be correct as entered. The rows “All rules” also count the admission and the patient that each belongs to. Another rule can still have removed them."
 msgstr ""
 
 #. type: Hash Value: total
 #: reports/common.yaml:1
 #, no-wrap
 msgid "Total"
+msgstr ""
+
+#. type: Hash Value: validation_effect infection_alone
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A rule removes the whole patient record, with its admissions and forms. Where it flags an infection that came too early, too soon after another of its type, or outside the follow-up of a surgical procedure, it removes that infection alone. A rule that is only a warning removes nothing, and an exception list can keep a record."
+msgstr ""
+
+#. type: Hash Value: validation_effect patient_always
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A rule removes the whole patient record, with its admissions and forms. A rule that is only a warning removes nothing, and an exception list can keep a record."
+msgstr ""
+
+#. type: Hash Value: validation_effect patient_always_without_warnings
+#: reports/common.yaml:1
+#, no-wrap
+msgid "A rule removes the whole patient record, with its admissions and forms. An exception list can keep a record."
 msgstr ""
 
 #. type: Hash Value: vre_label
@@ -5416,7 +5446,7 @@ msgstr ""
 #. type: Hash Value: tbl-infectious-agent-detection-rate intro_engine
 #: reports/Partner-Report/content/_sR.yaml:1
 #, no-wrap
-msgid "@tbl-infectious-agent-detection-rate shows, for each infection type, the share of that type's infections that were tested and the positive share of those tested infections whose test recorded at least one infectious agent. Understanding these testing and positivity patterns helps in developing targeted surveillance strategies, appropriate empirical therapy guidelines, and infection prevention protocols tailored to your department."
+msgid "Understanding the testing and positivity patterns in @tbl-infectious-agent-detection-rate helps in developing targeted surveillance strategies, appropriate empirical therapy guidelines, and infection prevention protocols tailored to your department."
 msgstr ""
 
 #. type: Hash Value: tbl-infectious-agent-detection-rate n_footnote
@@ -5617,7 +5647,7 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "Unless stated otherwise below, the NeoIPC validation rules were applied to your department's data before any figure in this report was calculated.\n"
-"A rule removes the whole patient record, with its admissions and forms. Where it flags an infection that came too early, too soon after another of its type, or outside the follow-up of a surgical procedure, it removes that infection alone. A rule that is only a warning removes nothing, and an exception list can keep a record.\n"
+"`r validation_effect_text(benchmark_data$validationSummary$own, interval_engine_workings(benchmark_data, side = \"own\"), sR)`\n"
 "@tbl-validation-summary shows, for each rule that flagged a record, how many records of which kind it removed, exempted, or flagged as a warning, and the totals across all rules; where the report compares your department with reference data that carry a summary of their own, it is shown alongside.\n"
 msgstr ""
 
@@ -6439,7 +6469,7 @@ msgstr ""
 #, markdown-text, no-wrap
 msgid ""
 "Unless stated otherwise below, the NeoIPC validation rules were applied to the data of every department contributing to the reference data before any value in this report was calculated.\n"
-"A rule removes the whole patient record, with its admissions and forms. Where it flags an infection that came too early, too soon after another of its type, or outside the follow-up of a surgical procedure, it removes that infection alone. A rule that is only a warning removes nothing, and an exception list can keep a record.\n"
+"`r validation_effect_text(reference_data$validationSummary, interval_engine_workings(reference_data, side = \"reference\"), sR)`\n"
 "@tbl-validation-summary shows, for each rule that flagged a record, how many records of which kind it removed, exempted, or flagged as a warning, and the totals across all rules.\n"
 msgstr ""
 
