@@ -170,27 +170,20 @@ get_string_resources <- function(x) {
 
 #' The decimal mark gt prints for a locale
 #'
-#' One read, called where the report's gt locale is built: the prose carries
-#' the mark the gt tables print, and gt is the formatter that knows the comma
-#' that French, Turkish, Afrikaans, and Ukrainian take, and the dot that
-#' Spanish (Mexico) takes. A text formatter cannot read the mark from the
-#' session: the Windows output routines ignore LC_NUMERIC and R's formatting
-#' family follows options("OutDec") instead of the locale. The setups hand gt
-#' this very string as options(gt.locale), so prose and tables read one
-#' locale. Where gt is not installed or does not know the locale, the read
-#' stops with an error: no list of languages stands in for the formatter
-#' whose output this must equal.
-#' @param gt_locale The locale string the setups hand to options(gt.locale),
-#'   or NULL where the report's language gives gt no locale and its tables
-#'   print the string layer's own marks.
+#' One read, called where the report's gt locale is built: the text and the
+#' tables carry this mark, and gt is the formatter that knows the comma that
+#' French, Turkish, Afrikaans, and Ukrainian take, and the dot that Spanish
+#' (Mexico) takes. A text formatter cannot read the mark from the session:
+#' the Windows output routines ignore LC_NUMERIC and R's formatting family
+#' follows options("OutDec") instead of the locale. The tables take the mark
+#' from here and hand gt no locale, since a locale puts its own group mark and
+#' grouping over those a call names. Where gt is not installed or does not
+#' know the locale, the read stops with an error: no list of languages stands
+#' in for the formatter that knows them.
+#' @param gt_locale The report's language, or language and territory, as gt
+#'   writes a locale.
 #' @return The decimal mark gt's formatter prints.
 table_decimal_mark <- function(gt_locale) {
-  if (is.null(gt_locale)) {
-    # Such a report's tables print the string layer's marks; the dot is what
-    # gt prints for 0.5 with no locale at all, so the prose needs no
-    # formatter to know it.
-    return(".")
-  }
   if (!requireNamespace("gt", quietly = TRUE)) {
     rlang::abort(paste0("gt is not installed, and the report's decimal mark ",
                         "is the one gt prints for the report locale."))
@@ -1290,7 +1283,7 @@ format_countries <- function(countries) {
 #' Format a range filter (birthweight or gestational age) for display
 #' @param from Lower bound (NULL, NA or the empty string if no lower bound)
 #' @param to Upper bound (NULL, NA or the empty string if no upper bound)
-#' @param unit Unit string (e.g. "g" or sR$week_abbreviation)
+#' @param unit Unit string (e.g. sR$gramm_abbreviation or sR$week_abbreviation)
 #' @param all_label Label when both bounds are absent (e.g. sR$headerList$allBirthweights)
 #' @return Formatted filter string
 format_range_filter <- function(from, to, unit, all_label) {
@@ -1305,11 +1298,12 @@ format_range_filter <- function(from, to, unit, all_label) {
   if (!has_from && !has_to) {
     all_label
   } else if (!has_from) {
-    paste0("\u2264 ", format_integer(to), " ", unit)
+    paste0("\u2264 ", format_integer(to), sR$unit_separator, unit)
   } else if (!has_to) {
-    paste0("\u2265 ", format_integer(from), " ", unit)
+    paste0("\u2265 ", format_integer(from), sR$unit_separator, unit)
   } else {
-    paste0(format_integer(from), "\u2013", format_integer(to), " ", unit)
+    paste0(format_integer(from), "\u2013", format_integer(to),
+           sR$unit_separator, unit)
   }
 }
 
@@ -2000,7 +1994,7 @@ format_dataset_resources <- function(metadata, counts, sR) {
     birthweightFilter = format_range_filter(
       metadata$dataset_options$birth_weight_from,
       metadata$dataset_options$birth_weight_to,
-      "g", sR$headerList$allBirthweights
+      sR$gramm_abbreviation, sR$headerList$allBirthweights
     ),
     gestationalAgeFilter = format_range_filter(
       metadata$dataset_options$gestational_age_from,

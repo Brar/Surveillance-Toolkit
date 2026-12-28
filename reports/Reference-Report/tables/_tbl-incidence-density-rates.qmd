@@ -67,7 +67,7 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, locale = locale_gt, sep_mark = sR$digit_group_separator)
+fmt_ci <- function(x) format_ci_number(x, sR)
 tbl <- tbl |>
   dplyr::mutate(
     pooled_ci_text = interval_display(
@@ -105,7 +105,7 @@ gt_tbl <- tbl |>
     decimals = 1,
     sep_mark = sR$digit_group_separator,
     min_sep_threshold = 2,
-    locale = locale_gt) |>
+    dec_mark = sR$decimal_mark) |>
   fmt_integer(
     columns = sR$table_headers$count,
     sep_mark = sR$digit_group_separator,

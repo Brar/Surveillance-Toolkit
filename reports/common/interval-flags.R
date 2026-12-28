@@ -237,25 +237,18 @@ holds_reference_figures <- function(benchmark) {
 # A limit formatted as the merged column's own `gt::fmt_number()` renders the
 # figure beside it: the limits go through gt's own vector formatter, so the
 # marks and grouping the reader sees between them are those of the figure
-# they flank. Where a locale stands, gt's locale path takes both from the
-# locale's CLDR data — the threshold from `minimum_grouping_digits`, grouping
-# from 10^(that + 2) of the rounded value — and ignores the caller's
-# `min_sep_threshold` and `sep_mark` (gt 1.4.0); a grouping the reports
-# re-implemented printed a group mark the figure beside it lacks in every
-# locale whose marks differ from the string resource's. Where none stands —
-# an English report gives gt no locale, in the call or in its option — the
-# call's own `sep_mark` and the threshold-2 grouping the tables print hold.
-# `locale` is the report's `locale_gt` and `sep_mark` the string resource's
-# group mark, which every interval-bearing table has in scope. gt itself
-# prints the string "NA" for a missing limit, so a missing limit stays NA
-# here — `interval_display()` then voids the whole text and the cell keeps
+# they flank: the decimal mark and the group mark of the string resources
+# `sR`, and no group mark at four digits. No call hands gt a locale, which
+# would put the locale's own marks and grouping in their place (gt 1.4.0). gt
+# itself prints the string "NA" for a missing limit, so a missing limit stays
+# NA here — `interval_display()` then voids the whole text and the cell keeps
 # the bare figure.
-format_ci_number <- function(x, decimals = 1L, locale, sep_mark) {
+format_ci_number <- function(x, sR, decimals = 1L) {
   missing_limit <- is.na(x)
   text <- as.character(gt::vec_fmt_number(
     if (all(missing_limit)) numeric(0) else x[!missing_limit],
-    decimals = decimals, locale = locale, sep_mark = sep_mark,
-    min_sep_threshold = 2))
+    decimals = decimals, dec_mark = sR$decimal_mark,
+    sep_mark = sR$digit_group_separator, min_sep_threshold = 2))
   if (all(missing_limit)) {
     return(rep(NA_character_, length(x)))
   }

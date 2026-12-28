@@ -129,13 +129,9 @@ if (abx_prints) {
   # the engine stores it: an open lower limit as the minimum of this measure,
   # 0, and an open upper limit as open. A limit a row lacks without an open
   # flag — the older shape — leaves no text, and that cell stands with the
-  # bare figure.
-  # The marks between the limits are those of the figures these texts stand
-  # beside: `fmt_number()` follows the locale behind any explicit sep_mark
-  # wherever a locale stands, and an English report gives gt no locale at
-  # all, so there the resource's group mark the tables print holds between
-  # the limits too.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
+  # bare figure. The marks between the limits are those of the figures these
+  # texts stand beside.
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
   tbl$pooled_ci_text <- interval_display(
     tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
@@ -200,7 +196,7 @@ if (abx_prints) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = tidyselect::any_of(c(sR$table_headers$count, "share_count")),
       sep_mark = sR$digit_group_separator,

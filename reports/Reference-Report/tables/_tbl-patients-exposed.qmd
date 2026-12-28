@@ -91,7 +91,7 @@ if (is.null(pe_data)) {
   # and 1 for the mean days, an open upper as open; a table stored before
   # the interval engine has neither open flags nor a row without bounds,
   # and its texts are the plain intervals.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
   tbl_data$pooled_ci_text_exp <- interval_display(
     tbl_data$ci_lower_exp, tbl_data$ci_upper_exp, FALSE, FALSE,
     minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
@@ -149,7 +149,7 @@ if (is.null(pe_data)) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = tidyselect::all_of(c("count_exp", "count_days")),
       sep_mark = sR$digit_group_separator,

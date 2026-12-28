@@ -161,19 +161,13 @@ if(is.null(localeObj$territory)){
   locale_gt <- paste0(localeObj$language, "-", localeObj$territory)
   locale_stringi <- paste0(localeObj$language, "_", localeObj$territory)
 }
-# English prints the string layer's own marks and the tables' grouping rule.
-# gt follows its locale behind any explicit sep_mark and min_sep_threshold,
-# whether the locale comes from the call or from its option, so an English
-# report gives gt neither and the calls' own marks hold.
-if (identical(localeObj$language, "en")) {
-  locale_gt <- NULL
-}
-options(`gt.locale` = locale_gt)
 
 sR <- get_string_resources(localeObj)
 
-# The prose takes the decimal mark gt prints for this very locale, read once
-# here where the locale is built.
+# The text and the tables print the language's decimal mark, which gt knows
+# for this very locale, and the string resources' group mark from five digits
+# on. gt puts a locale's own marks and grouping over those a call names, so
+# the locale serves this one read, and no table and no option hands it to gt.
 sR$decimal_mark <- table_decimal_mark(locale_gt)
 
 # The reconciliation table labels each reconciliation neoipcr applies; a

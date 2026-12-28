@@ -368,13 +368,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The Patient Data Report's Surgical Procedures table names its group column
   "Procedure group" and lists every ICHI code a procedure records, not only the
   one that matched its body-site group.
-- The English reports print their figures and interval limits with the thin
-  group mark from five digits and no mark at four, the way their text already
-  formats the same numbers; the tables followed gt's English locale, which
-  grouped from 1,000 with a comma. An English report now gives gt no locale
-  at all, so the tables' own mark and grouping rule hold, and the limits of a
-  merged interval take the same mark the table gives the figure beside them.
-  Every other language keeps the marks and grouping gt knows for its locale.
+- In every language, the tables print their figures and interval limits with a
+  thin space between groups of three digits from five digits on and with none
+  at four, the way the text already formats the same numbers. They followed
+  gt's locale, which grouped with a comma in English and with a dot in German.
+  The decimal mark stays the language's own.
+- The space between a number and its unit, as in 1500 g, is the same thin space
+  in the texts, the figures, and the title of a report by birth weight or
+  gestational age, and no line breaks there.
 - What a table's figures count, over what, and per how many now stands in the
   optional methods text of that table: the texts of the incidence-density,
   device-associated, secondary-BSI, risk-factor, and antibiotic tables gained

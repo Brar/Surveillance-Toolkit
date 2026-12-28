@@ -1,9 +1,8 @@
-# The English tables print their figures at the string resource's group mark
-# from five digits and no mark at four, as the text formats them; gt's
-# locale path would replace that with the locale's own marks and group even
-# four digits. The merged interval takes the mark and the threshold of the
-# figure beside it, in every language: where a real locale stands, gt
-# ignores what the reports pass and the locale decides both.
+# In every language the tables print their figures at the string resources'
+# group mark from five digits and no mark at four, as the text formats them,
+# and at the language's own decimal mark; a limit of the merged interval takes
+# the marks of the figure beside it. A number and its unit stand one narrow
+# no-break space apart.
 
 if (!requireNamespace("gt", quietly = TRUE)) {
   rlang::abort("gt is required to build the Partner tables these tests read")
@@ -11,19 +10,23 @@ if (!requireNamespace("gt", quietly = TRUE)) {
 
 thin_mark <- "\u202F"
 
+# The languages stand for the ways in which gt would mark a long number if it
+# were told the locale: with a comma, a dot, or a no-break space, from four
+# digits (German) or from five (Spanish, Estonian).
+decimal_marks <- c(en = ".", de = ",", uk = ",", et = ",", es = ",")
+
 # The device table carries the shape the benchmark join hands the Partner
 # Report; its first row's own figures stand large enough to cross the
 # grouping's border, the second's print bare under the stored no-interval
 # flag, and the reference keeps its open upper quartile.
-test_that("the Partner device table groups its decimal and its interval at the resource's mark from five digits", {
-  n <- 3L
-  t <- tibble::tibble(
+device_table <- function() {
+  tibble::tibble(
     dev = c("cvc", "pvc", "inv"),
-    n_own = c(300L, 12L, 60L),
+    n_own = c(30000L, 1234L, 60L),
     pooled_own = c(50531.3, 9999.5, 2.0),
     ci_lower_own = c(1234.5, NA_real_, 1.4),
     ci_upper_own = c(60000.7, NA_real_, 2.8),
-    n_ref = c(900L, 40L, 200L),
+    n_ref = c(90000L, 40L, 200L),
     pooled_ref = c(3.5, 1.2, 2.4),
     ci_lower_ref = c(3.0, 0.6, 1.9),
     ci_upper_ref = c(4.1, 2.2, 3.0),
@@ -38,42 +41,125 @@ test_that("the Partner device table groups its decimal and its interval at the r
     q3_ci_upper_ref = c(NA_real_, 2.6, 4.0),
     q3_ci_upper_open_ref = c(TRUE, FALSE, FALSE)) |>
     cbind(flag_cols(list(sparse_data = c(FALSE, FALSE, TRUE),
-                         no_interval = c(FALSE, TRUE, FALSE)), n))
-  tbl <- render_case("Partner-Report", "all", "benchmark_data",
-                     c(stats::setNames(list(t),
-                                        "dev_ass_incidence_density_rate_table"),
-                       list(dataset_names = c("own", "ref"),
-                            sparse_threshold = 16)),
-                     "tbl-device-associated-incidence-density-rates")
-  # Five digits take the thin mark and four stand together, in the figure
-  # and in each limit of its merged interval alike; gt extracts the cells
-  # without footnote marks, so the texts compare as the page prints them.
-  expect_identical(body_cells(tbl, header_en$rate)[[1]],
-                   paste0("50", thin_mark, "531.3 (1234.5\u201360",
-                          thin_mark, "000.7)"))
-  expect_identical(body_cells(tbl, header_en$rate)[[2]], "9999.5")
+                         no_interval = c(FALSE, TRUE, FALSE)), 3L))
+}
+
+test_that("the Partner device table prints one group mark in every language, and the language's decimal mark", {
+  for (language in names(decimal_marks)) {
+    local({
+      before <- ls(globalenv())
+      withr::defer(rm(list = setdiff(ls(globalenv()), before),
+                      envir = globalenv()))
+      install_render_setup("Partner-Report", "all")
+      locale_gt <<- language
+      sR$decimal_mark <<- table_decimal_mark(locale_gt)
+      benchmark_data <<- c(
+        list(dev_ass_incidence_density_rate_table = device_table()),
+        list(dataset_names = c("own", "ref"), sparse_threshold = 16))
+      setup_definition("Partner-Report", "sparse_threshold")
+      tbl <- build_table_chunk("Partner-Report",
+                               "tbl-device-associated-incidence-density-rates")
+      mark <- decimal_marks[[language]]
+      # gt extracts the cells without footnote marks, so the texts compare as
+      # the page prints them.
+      rates <- body_cells(tbl, header_en$rate)
+      expect_identical(
+        rates[[1]],
+        paste0("50", thin_mark, "531", mark, "3 (1234", mark, "5\u201360",
+               thin_mark, "000", mark, "7)"),
+        info = language)
+      expect_identical(rates[[2]], paste0("9999", mark, "5"), info = language)
+      counts <- body_cells(tbl, sR$table_headers$count)
+      expect_identical(counts[[1]], paste0("30", thin_mark, "000"),
+                       info = language)
+      expect_identical(counts[[2]], "1234", info = language)
+    })
+  }
 })
 
-test_that("format_ci_number groups by the mark the table passes where no locale stands", {
-  install_render_setup("Partner-Report", "all")
-  # The English reports give gt no locale in the call or in its option; the
-  # limits then take the mark the table passes and the tables' threshold-2
-  # grouping: 999.96 rounds to 1000.0, four digits that stand together.
+test_that("format_ci_number takes both marks from the string resources", {
+  source(report_path("common", "interval-flags.R"), local = TRUE)
+  marks <- function(decimal_mark)
+    list(decimal_mark = decimal_mark, digit_group_separator = thin_mark)
+  # 999.96 rounds to 1000.0, four digits that stand together.
+  limits <- c(999.96, 1234.5, 9999.5, 12345.6)
   expect_identical(
-    format_ci_number(c(999.96, 1234.5, 9999.5, 12345.6), locale = NULL,
-                     sep_mark = thin_mark),
+    format_ci_number(limits, marks(".")),
     c("1000.0", "1234.5", "9999.5", paste0("12", thin_mark, "345.6")))
-  # Where a locale stands, it decides marks and grouping and gt ignores the
-  # passed mark, so the interval keeps the marks of the figure beside it in
-  # every language.
   expect_identical(
-    format_ci_number(c(2.5, 1234.5), locale = "de", sep_mark = thin_mark),
-    c("2,5", "1.234,5"))
+    format_ci_number(limits, marks(",")),
+    c("1000,0", "1234,5", "9999,5", paste0("12", thin_mark, "345,6")))
 })
 
-test_that("the decimal mark stands where the setups hand gt no locale", {
-  install_render_setup("Partner-Report", "all")
-  # An English setup hands gt no locale, and the dot is what gt prints
-  # without one; the reader answers it without consulting the formatter.
-  expect_identical(table_decimal_mark(NULL), ".")
+# Each call that formats a table's figures. gt puts a locale's own marks and
+# grouping over those a call names, and a call without the marks prints gt's
+# English ones, so every call names both marks and none a locale.
+test_that("no table of the two reports hands gt a locale, and each names its marks", {
+  formatters <- c("fmt_number", "fmt_integer", "fmt_percent", "vec_fmt_number")
+  files <- c(
+    list.files(report_path("Partner-Report"), "\\.(R|qmd)$", recursive = TRUE,
+               full.names = TRUE),
+    list.files(report_path("Reference-Report"), "\\.(R|qmd)$",
+               recursive = TRUE, full.names = TRUE),
+    report_path("common", "helpers.R"),
+    report_path("common", "interval-flags.R"))
+  calls_in <- function(x) {
+    if (!is.recursive(x)) return(list())
+    name <- if (is.call(x)) x[[1]] else NULL
+    if (is.call(name)) name <- name[[length(name)]]
+    c(if (is.symbol(name) && as.character(name) %in% formatters) list(x),
+      unlist(lapply(as.list(x), calls_in), recursive = FALSE))
+  }
+  # The code of every chunk, whether the render evaluates it or not.
+  code_of <- function(file) {
+    lines <- readLines(file, encoding = "UTF-8", warn = FALSE)
+    if (!grepl("qmd$", file)) return(lines)
+    inside <- FALSE
+    keep <- logical(length(lines))
+    for (i in seq_along(lines)) {
+      if (inside && grepl("^\\s*```\\s*$", lines[i])) inside <- FALSE
+      keep[i] <- inside
+      if (grepl("^\\s*```\\{r", lines[i])) inside <- TRUE
+    }
+    lines[keep]
+  }
+  found <- 0L
+  for (file in files) {
+    code <- parse(text = code_of(file), keep.source = FALSE, encoding = "UTF-8")
+    for (call in calls_in(as.list(code))) {
+      # The one call that reads the language's decimal mark out of gt.
+      if (identical(call$locale, quote(gt_locale))) next
+      found <- found + 1L
+      shown <- paste(basename(file), paste(deparse(call), collapse = " "))
+      expect_null(call$locale, info = shown)
+      expect_false(is.null(call$sep_mark), info = shown)
+      name <- if (is.call(call[[1]])) call[[1]][[3]] else call[[1]]
+      if (!identical(as.character(name), "fmt_integer"))
+        expect_false(is.null(call$dec_mark), info = shown)
+    }
+  }
+  # Two calls for each of the 26 rate tables, the two counts of the
+  # validation tables, and the interval's own.
+  expect_gte(found, 55L)
+})
+
+test_that("a number and the symbol of its unit stand one narrow no-break space apart", {
+  sR <- yaml::read_yaml(report_path("common.yaml"))
+  expect_identical(sR$unit_separator, thin_mark)
+  expect_identical(sR$digit_group_separator, thin_mark)
+  texts <- c(
+    list.files(report_path(), "\\.yaml$", full.names = TRUE),
+    unlist(lapply(
+      c("Partner-Report", "Reference-Report", "Partner-Certificate",
+        "Patient-Data-Report"),
+      function(report) list.files(report_path(report, "content"),
+                                  "\\.(yaml|Rmd|qmd)$", full.names = TRUE))))
+  expect_gt(length(texts), 5L)
+  for (file in texts) {
+    lines <- readLines(file, encoding = "UTF-8", warn = FALSE)
+    lines <- lines[!grepl("^\\s*#", lines)]
+    wide <- grep("[0-9}][ \u00a0](g|kg|mg|cm|mm|m[lL]|\u00b0C)(?![[:alnum:]_])",
+                 lines, perl = TRUE, value = TRUE)
+    expect_identical(wide, character(0), info = file)
+  }
 })

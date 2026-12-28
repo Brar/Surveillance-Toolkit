@@ -131,7 +131,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
   # helpers build the texts from the bounds as stored, over a minimum of 0
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt, sep_mark = sR$digit_group_separator)
+  fmt_ci <- function(x) format_ci_number(x, sR)
   rows_data <- partner_own_ci_text(rows_data, sR, fmt_ci, "own_ci_text")
   if (ssi_ref)
     rows_data <- partner_ref_ci_texts(rows_data, sR, fmt_ci)
@@ -157,7 +157,7 @@ if (!is.null(tbl_data) && "pooled_own" %in% names(tbl_data)) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = c(ssi_s$ssis, ssi_s$procedures, ssi_s$present),
       sep_mark = sR$digit_group_separator,

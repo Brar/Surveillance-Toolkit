@@ -168,12 +168,8 @@ if (abx_prints) {
   # single set keeps its full widths.
   half <- if (new_shape) 0.5 else 1
 
-  # The interval texts take both marks of the figure beside a merged text:
-  # `fmt_number()` follows the locale behind the explicit sep_mark the chunk
-  # hands it wherever a locale stands, and an English report gives gt no
-  # locale at all, so there the resource's group mark the tables print is
-  # what the reader sees between the limits too.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
+  # The interval texts take both marks of the figure beside a merged text.
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
   own_fig <- if ("pooled_own" %in% names(tbl_data))
     tbl_data$pooled_own else tbl_data$rate
 
@@ -307,7 +303,7 @@ if (abx_prints) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = tidyselect::any_of(c(sR$table_headers$count, "share_count")),
       sep_mark = sR$digit_group_separator,

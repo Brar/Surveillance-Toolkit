@@ -1222,7 +1222,7 @@ tbl-incidence-density-rates:
   n_footnote: "{column}: The aggregated number of infections in all infants."
   n_inf: "Number of infections"
   nec_kinds_footnote: >-
-    Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or
+    Surgical NEC has extensive bowel necrosis (> 2 cm of bowel affected) or
     pneumatosis intestinalis found at surgery or on pathology, or a
     pneumoperitoneum on imaging, which stands in for the intestinal
     perforation the form does not record. It is thus wider than the surgical
@@ -1714,7 +1714,10 @@ tbl-validation-summary:
     The validation rules were not applied to the reference data: they were
     built with the records the rules would remove kept in.
 total: "Total"
-unit_separator: " "
+# Translators: the narrow no-break space (U+202F) between a number and its
+# unit, as in 50 g; `digit_group_separator` is the same character between the
+# groups of a long number's digits. Please copy it from the source.
+unit_separator: " "
 methods:
   heading: "Methodology"
   pooled_rate: >-

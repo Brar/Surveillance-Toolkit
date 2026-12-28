@@ -78,10 +78,9 @@ Describe 'The group mark of the tables'' numbers' {
         $facts = & python $script:FactsScript (Join-Path $directory 'marks.pdf') | Out-String
         $LASTEXITCODE | Should -Be 0 -Because 'the page facts script reads the rendered document'
         $lines = @((ConvertFrom-Json $facts).pages.lines.text)
-        # A glyph that the font lacks extracts as a control character, and a
-        # space of LaTeX's own as a space or, being narrow, as nothing.
-        @($lines | Where-Object { $_ -match '10.{0,2}753$' }).Count | Should -Be 4 `
-            -Because 'the four numbers of the table stand in the PDF'
+        @($lines | Where-Object { $_ -match '10\s753$' }).Count | Should -Be 4 `
+            -Because 'the four numbers of the table stand in the PDF, each with a space between its groups'
+        # A glyph that the font lacks extracts as a control character.
         foreach ($line in $lines) {
             $line | Should -Not -Match '[\p{Cc}\uFFFD]' -Because "every character of '$line' has a glyph"
         }

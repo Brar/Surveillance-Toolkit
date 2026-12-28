@@ -61,10 +61,7 @@ install_render_setup <- function(report, ci) {
   if (identical(report, "Reference-Report"))
     source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
-  # What the English setups do: gt gets no locale, neither in a call nor in
-  # its option, so the tables' own marks hold here as they hold in a report.
-  locale_gt <<- NULL
-  options(`gt.locale` = NULL)
+  locale_gt <<- "en"
   ci_config <<- ci
   include_rate_ci <<- ci %in% c("all", "rate")
   include_pooled_ci <<- ci %in% c("all", "pooled")
@@ -135,6 +132,7 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
+  sR$decimal_mark <<- table_decimal_mark(locale_gt)
   # The names one install puts in the global environment are that file's
   # business and no other's: left standing, they let a later file read one
   # report's string layer, locale or slot list for its own. Each install

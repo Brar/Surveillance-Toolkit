@@ -138,9 +138,9 @@ test_that("the range filter joins its bounds with an en dash and one unit", {
   local((function() {
     install_render_setup("Reference-Report", "none")
     expect_identical(format_range_filter(1500, 2500, "g", "All eligible"),
-                     paste0("1500", intToUtf8(8211), "2500 g"))
+                     "1500\u20132500\u202Fg")
     expect_identical(format_range_filter(28, 32, "wk", "All eligible"),
-                     paste0("28", intToUtf8(8211), "32 wk"))
+                     "28\u201332\u202Fwk")
   })())
 })
 
@@ -158,11 +158,11 @@ test_that("the range filter reads a missing or empty bound as no bound", {
     expect_identical(format_range_filter(NA, NA, "g", "All eligible"),
                      "All eligible")
     expect_identical(format_range_filter(NA, 1500, "g", "All eligible"),
-                     paste0(intToUtf8(8804), " 1500 g"))
+                     "\u2264 1500\u202Fg")
     expect_identical(format_range_filter(1000, NA, "g", "All eligible"),
-                     paste0(intToUtf8(8805), " 1000 g"))
+                     "\u2265 1000\u202Fg")
     expect_identical(format_range_filter(1000, "", "g", "All eligible"),
-                     paste0(intToUtf8(8805), " 1000 g"))
+                     "\u2265 1000\u202Fg")
   })())
 })
 

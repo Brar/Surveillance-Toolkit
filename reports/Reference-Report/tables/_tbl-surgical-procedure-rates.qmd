@@ -70,7 +70,7 @@ if (!surgery_table_printed) {
   # and an open upper limit as open. A share reaches 0, while every patient
   # operated on had at least 1 operation. A limit a row lacks without an open
   # flag leaves no text, and that cell stands with the bare figure.
-  fmt_ci <- function(x, ...) format_ci_number(x, ..., locale = locale_gt, sep_mark = sR$digit_group_separator)
+  fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
   ci_text <- function(figure, measure, minimum, whole = FALSE) {
     column <- function(limit, mark = "") {
       paste0(if (figure != "pooled") paste0(figure, "_"), "ci_", limit, mark,
@@ -173,7 +173,7 @@ if (!surgery_table_printed) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = tidyselect::all_of(c("count_share", "count_operations")),
       sep_mark = sR$digit_group_separator,

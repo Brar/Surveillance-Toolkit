@@ -100,7 +100,7 @@ if (!is.null(tbl_data)) {
   # their bare figures, as the shared helpers give them
   # (NEOIPC-PERMANENT(dataset-format): see the marker at the head of
   # interval-flags.R).
-  fmt_ci <- function(x) format_ci_number(x, locale = locale_gt, sep_mark = sR$digit_group_separator)
+  fmt_ci <- function(x) format_ci_number(x, sR)
   if ("ci_lower" %in% names(rows_data))
     tbl <- tbl |>
       dplyr::mutate(
@@ -123,7 +123,7 @@ if (!is.null(tbl_data)) {
       decimals = 1,
       sep_mark = sR$digit_group_separator,
       min_sep_threshold = 2,
-      locale = locale_gt) |>
+      dec_mark = sR$decimal_mark) |>
     fmt_integer(
       columns = c(ssi_s$ssis, ssi_s$procedures, ssi_s$present),
       sep_mark = sR$digit_group_separator,
