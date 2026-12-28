@@ -253,7 +253,6 @@ Antibiotics	third-generation cephalosporin	цефалоспорин III поко
 Antibiotics	treatment course; course of treatment	курс лікування		1328, p. 43: «на початку курсу лікування»; 873 guideline, p. 30: «якомога коротший курс лікування»
 Devices and ventilation	care bundle	комплекс профілактичних заходів	“Ventilator care bundle” is «комплекс профілактичних заходів під час ШВЛ».	no source found; «бандл» is jargon
 Devices and ventilation	central line	ЦВК	The same catheter as the CVC under another English name; no word of its own such as «центральна лінія».	905, III.5: «центральних венозних катетерів (далі - ЦВК)»
-Devices and ventilation	central venous catheter	центральний венозний катетер		905, III.5: «центральних венозних катетерів (далі - ЦВК)»
 Devices and ventilation	CVC days	дні з ЦВК	The «катетер-дні» of 1614 would not tell the two kinds of catheter apart.	1614 surveillance, p. 6: «днів наявності встановленого катетера»
 Devices and ventilation	CVC-associated	повʼязаний із ЦВК	Of an infection in the feminine: «повʼязана з ЦВК».	905, III.5.1: «КАІК, повʼязана з ЦВК»
 Devices and ventilation	CVC-associated sepsis/BSI; PVC-associated sepsis/BSI	сепсис/інфекція кровотоку, повʼязані з ЦВК; сепсис/інфекція кровотоку, повʼязані з ПВК	The participle is in the plural, since two nouns stand before it; after «інфекція кровотоку» alone it is «повʼязана». The rate: «частота сепсису/інфекції кровотоку, повʼязаних із ЦВК».	905, III.5.1: «повʼязана з ЦВК»
@@ -272,16 +271,14 @@ Devices and ventilation	intubation	інтубація		905, III.10.1: «(нео�
 Devices and ventilation	INV days	дні інвазивної ШВЛ	Always with «інвазивної».	1614 measures, p. 1: «відсоток днів ШВЛ»
 Devices and ventilation	INV-associated pneumonia; ventilator-associated pneumonia	пневмонія, повʼязана з інвазивною ШВЛ	The abbreviation ВАП of the orders is not used.	905, III.11.2: «Пневмонія, повʼязана з інтубацією, або вентилятор-асоційована пневмонія»
 Devices and ventilation	invasive device	інвазивний пристрій		905, III.1.1: «пацієнту був встановлений інвазивний пристрій»
-Devices and ventilation	invasive ventilation	інвазивна ШВЛ; інвазивна штучна вентиляція легень	Always with «інвазивна»: «ШВЛ» alone would cover the non-invasive kind as well.	1614 surveillance, p. 34: «на інвазивну штучну вентиляцію легень»
 Devices and ventilation	NIV days	дні НДП		873 guideline, p. 7: «НДП – неінвазивна дихальна підтримка»
 Devices and ventilation	NIV-associated pneumonia	пневмонія, повʼязана з НДП		no source found; formed like «пневмонія, повʼязана з інтубацією»
 Devices and ventilation	non-device-associated	не повʼязаний із пристроєм		no source found; formed like «повʼязана з ЦВК»
-Devices and ventilation	non-invasive ventilatory support; non-invasive ventilation	неінвазивна дихальна підтримка		873 guideline, p. 7: «НДП – неінвазивна дихальна підтримка»
+Devices and ventilation	non-invasive ventilatory support	неінвазивна дихальна підтримка		873 guideline, p. 7: «НДП – неінвазивна дихальна підтримка»
 Devices and ventilation	not catheter-associated	не повʼязаний із катетером	Of an infection in the feminine: «не повʼязана з катетером».	905, III.5.1: «повʼязана з ЦВК»
 Devices and ventilation	not ventilatory support associated	не повʼязаний із дихальною підтримкою	Formed as the catheter-associated terms.	905, III.5.1: «повʼязана з ЦВК»
 Devices and ventilation	oxygen demand	потреба в кисні		905, III.10.1: «збільшення потреби у кисні»
 Devices and ventilation	peripheral line	ПВК	The same catheter as the PVC under another English name.	905, III.5: «периферичних венозних катетерів (далі - ПВК)»
-Devices and ventilation	peripheral venous catheter	периферичний венозний катетер		905, III.5: «периферичних венозних катетерів (далі - ПВК)»
 Devices and ventilation	PVC days	дні з ПВК	See CVC days.	1614 surveillance, p. 6: «днів наявності встановленого катетера»
 Devices and ventilation	PVC-associated	повʼязаний із ПВК	Of an infection in the feminine: «повʼязана з ПВК».	905, III.5.2: «КАІК, повʼязана з ПВК»
 Devices and ventilation	respiratory support; ventilatory support	дихальна підтримка	Covers the invasive and the non-invasive kind. Not «респіраторна підтримка».	182 protocol, p. 12: «збільшення потреби в дихальній підтримці»

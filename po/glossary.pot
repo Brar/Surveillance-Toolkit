@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: NeoIPC-Support@charite.de\n"
-"POT-Creation-Date: 2026-12-27 14:49+0000\n"
+"POT-Creation-Date: 2026-12-28 18:03+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Language-Team: none\n"
 "Language: en\n"
@@ -104,8 +104,8 @@ msgid "CARBR"
 msgstr ""
 
 #. The expansion of "CVC", printed beneath the abbreviation in a table's abbreviations footnote.
-#. Ukrainian: only the abbreviation «ЦВК» is sourced, order No. 905 (2015) of Ukraine's Ministry of
-#. Health; no full form was found there, so this wording is own wording.
+#. Ukrainian: «центральний венозний катетер», order No. 905 (2015) of Ukraine's Ministry of Health, which
+#. introduces «ЦВК» with it.
 #: glossary.yaml
 #, terminology
 msgctxt "central_venous_catheter"
@@ -323,8 +323,8 @@ msgid "Not classified"
 msgstr ""
 
 #. The expansion of "PVC", printed beneath the abbreviation in a table's abbreviations footnote.
-#. Ukrainian: only the abbreviation «ПВК» is sourced, order No. 905 (2015) of Ukraine's Ministry of
-#. Health; no full form was found there, so this wording is own wording.
+#. Ukrainian: «периферичний венозний катетер», order No. 905 (2015) of Ukraine's Ministry of Health, which
+#. introduces «ПВК» with it.
 #: glossary.yaml
 #, terminology
 msgctxt "peripheral_venous_catheter"

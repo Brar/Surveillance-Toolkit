@@ -124,8 +124,8 @@ bw: "BW"
 # flags: terminology
 carbr: "CARBR"
 # The expansion of "CVC", printed beneath the abbreviation in a table's abbreviations footnote.
-# Ukrainian: only the abbreviation «ЦВК» is sourced, order No. 905 (2015) of Ukraine's Ministry of
-# Health; no full form was found there, so this wording is own wording.
+# Ukrainian: «центральний венозний катетер», order No. 905 (2015) of Ukraine's Ministry of Health, which
+# introduces «ЦВК» with it.
 # flags: terminology
 central_venous_catheter: "central venous catheter"
 # Resistance category: colistin resistance.
@@ -245,8 +245,8 @@ non_invasive_ventilation: "non-invasive ventilation"
 # flags: terminology
 not_classified: "Not classified"
 # The expansion of "PVC", printed beneath the abbreviation in a table's abbreviations footnote.
-# Ukrainian: only the abbreviation «ПВК» is sourced, order No. 905 (2015) of Ukraine's Ministry of
-# Health; no full form was found there, so this wording is own wording.
+# Ukrainian: «периферичний венозний катетер», order No. 905 (2015) of Ukraine's Ministry of Health, which
+# introduces «ПВК» with it.
 # flags: terminology
 peripheral_venous_catheter: "peripheral venous catheter"
 # Ukrainian: «пневмонія», order No. 905 (2015) of Ukraine's Ministry of Health.

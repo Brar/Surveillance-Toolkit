@@ -179,9 +179,10 @@ the document is claiming, and this is the single most common thing corrected in 
 
 1. **A number that stands in the text** is yours: its decimal mark, its groups of digits, and the space before
    its unit or percent sign.
-2. **A number that a report computes** takes the mark between its groups of digits, the space before its unit,
-   and the form of a percentage from three strings of the reports, `digit_group_separator`, `unit_separator`,
-   and `percent_value`. Set each of them once for your language, and every number follows.
+2. **A number that a report computes** is put together by the program. The mark between its groups of digits and
+   the space before its unit are one string that every language copies from the English, the narrow no-break
+   space. The form of a percentage is yours to set, once for every report: `{value}%`, or with the space that your
+   language puts before the sign.
 
 Where a space belongs inside a number, before the symbol of a unit, before a percent sign, or inside an
 abbreviation of several words (German *z. B.*), use the **narrow no-break space**, U+202F: a line never breaks
