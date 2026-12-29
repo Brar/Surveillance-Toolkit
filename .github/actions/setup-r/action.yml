@@ -5,8 +5,8 @@
 name: Set up R, its packages, and neoipcr
 inputs:
   save-library:
-    # One job of a run saves the library: of several that end at the same time, all but one would
-    # be refused and leave a warning in the log that nobody can act on.
+    # One job of a run saves the library: the first one's stands, and every other would pack the
+    # same packages for nothing.
     description: Whether this job saves the installed packages to the cache, in a run on the default branch.
     default: 'false'
 runs:
@@ -90,6 +90,26 @@ runs:
         package_servers <- c(
           paste0("https://packagemanager.posit.co/cran/__linux__/", ubuntu, "/latest"),
           "https://cran.r-project.org")
+        # What still has to be installed for the packages to work: those of them
+        # that R does not load, and every requirement, down to the last one's,
+        # that is not installed. install.packages() copies a ready-made build
+        # without looking for its requirements, so a package can stand in the
+        # library, at the right version, whose requirement no server delivered.
+        # Loading alone does not show it: a package that names a requirement
+        # only where it calls it loads without it and fails in use. A new R does
+        # the loading, so that this one keeps no earlier version loaded.
+        missing_for <- function(packages) {
+          loads <- suppressWarnings(system2(
+            file.path(R.home("bin"), "Rscript"),
+            c("-e", shQuote("for (p in commandArgs(TRUE)) if (requireNamespace(p, quietly = TRUE)) cat(p, fill = TRUE)"),
+              packages),
+            stdout = TRUE, stderr = FALSE))
+          installed <- installed.packages(noCache = TRUE)
+          required <- unlist(tools::package_dependencies(
+            packages, installed, which = c("Depends", "Imports"), recursive = TRUE),
+            use.names = FALSE)
+          unique(c(setdiff(packages, loads), setdiff(required, rownames(installed))))
+        }
         install_from_servers <- function(what, done, install_at,
                                          addresses = package_servers,
                                          rounds = 2, between = 60,
@@ -104,11 +124,13 @@ runs:
           # times with a pause of between seconds between the rounds, for the
           # case that every server is down for a moment. A failed try prints
           # its one line naming what was wanted, which address was asked, and
-          # what it answered; nothing is swallowed. Where must is TRUE the call then ends the step with an
-          # error that names the package, as it does without this helper;
-          # where FALSE, the caller's own checks decide, as with gt and its
-          # pinned addresses below. A failure reaches this handler as a
-          # warning, and as the error the warn = 2 option turns it into.
+          # what it answered. Where must is TRUE the call then ends the step
+          # with an error that names the package, as it does without this
+          # helper; where FALSE, the caller's own checks decide, as with gt
+          # and its pinned addresses below. install.packages() reports a
+          # failure as a warning, which this handler takes before the warn = 2
+          # option makes an error of it, so that one failed package does not
+          # end the installation of the others.
           attempt <- 0L
           for (round in seq_len(rounds)) {
             for (i in seq_along(addresses)) {
@@ -191,8 +213,8 @@ runs:
         lib <- path.expand(Sys.getenv("R_LIBS_USER"))
         install_from_servers(
           "gt with its requirements",
-          done = function() nzchar(system.file(package = "gt")),
-          function(server) install.packages("gt", repos = server,
+          done = function() !length(missing_for("gt")),
+          function(server) install.packages(missing_for("gt"), repos = server,
                                             dependencies = NA, lib = lib, Ncpus = 4),
           must = FALSE)
         pinned <- unlist(lapply(package_servers, function(server) {
@@ -207,6 +229,13 @@ runs:
           rounds = 1L,
           must = FALSE)
         stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
+        # The version alone passes a gt without one of its requirements. A
+        # restored library is checked here like an installed one.
+        lacking <- missing_for("gt")
+        if (length(lacking)) {
+          stop("gt 1.4.0 stands, and these packages that it needs do not: ",
+               paste(lacking, collapse = ", "), ".", call. = FALSE)
+        }
         EOF
         Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "tidyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
 
@@ -292,9 +321,10 @@ runs:
         # tested at, and an older copy — Ubuntu's from the apt step, say —
         # answers no constraint of it. The helper's done() and its install
         # both ask this function, so what one address brought in and what now
-        # meets its constraints drops out of the next address's install.
+        # meets its constraints drops out of the next address's install. What
+        # one of them needs in turn and lacks counts as well.
         unmet <- function() {
-          need <- character(0)
+          need <- missing_for(deps)
           for (pkg in deps) {
             ent <- entries[vapply(entries, function(e) identical(e$name, pkg), logical(1))]
             have <- tryCatch(packageVersion(pkg), error = function(e) NULL)
@@ -318,7 +348,7 @@ runs:
             }, logical(1)))
             if (!ok) need <- c(need, pkg)
           }
-          need
+          unique(need)
         }
         need <- unmet()
         if (length(need)) {
@@ -339,12 +369,12 @@ runs:
         # reaches them; each is installed only where nothing
         # already loaded satisfies it.
         for (pkg in c("ggplot2", "patchwork")) {
-          if (!requireNamespace(pkg, quietly = TRUE)) {
+          if (length(missing_for(pkg))) {
             message("installing for the figure tests: ", pkg)
             install_from_servers(
               pkg,
-              done = function() requireNamespace(pkg, quietly = TRUE),
-              function(server) install.packages(pkg, repos = server,
+              done = function() !length(missing_for(pkg)),
+              function(server) install.packages(missing_for(pkg), repos = server,
                                                  lib = lib, Ncpus = 4))
           }
         }

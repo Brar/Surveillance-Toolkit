@@ -101,7 +101,7 @@ param([string]$OutputDirectory, [string]$Version, [switch]$RequireCompleteTransl
     }
 }
 
-Describe 'The build workflow gates the metadata release on the reports'' R tests' {
+Describe 'The build workflow gates the releases of the metadata and the reports on the reports'' R tests' {
     BeforeAll {
         Import-Module powershell-yaml -ErrorAction Stop
         $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
@@ -109,21 +109,35 @@ Describe 'The build workflow gates the metadata release on the reports'' R tests
 
     It 'waits for the reports'' R tests before releasing' {
         $release = $workflow['jobs']['release-assets']
-        @($release['needs']) | Should -Contain 'report-r-tests' -Because 'were the need lost, release-assets would ship a metadata release without ever waiting for the R tests'
-        [string]$release['if'] | Should -Match 'contains\(fromJSON\(''\["success","skipped"\]''\), needs\.report-r-tests\.result\)' -Because 'the clause must be the tolerance for exactly success and skipped: a mere mention of the result, or a comparison of another shape, would refuse every non-metadata release or let a red part pass'
+        @($release['needs']) | Should -Contain 'report-r-tests' -Because 'were the need lost, release-assets would ship a release without ever waiting for the R tests'
+        [string]$release['if'] | Should -Match 'contains\(fromJSON\(''\["success","skipped"\]''\), needs\.report-r-tests\.result\)' -Because 'the clause must be the tolerance for exactly success and skipped: a mere mention of the result, or a comparison of another shape, would refuse every release that runs no R tests or let a red part pass'
     }
 
-    It 'starts the reports'' R tests wherever build-metadata starts' {
-        $condition = [string]$workflow['jobs']['report-r-tests']['if']
-        $condition | Should -Match 'metadata-v' -Because 'were the job''s own condition narrowed so it never runs, every part would be skipped, the release gate would read the skips as passing, and the suite would silently stop running'
-        $condition | Should -Be ([string]$workflow['jobs']['build-metadata']['if']) -Because 'the reports'' R tests belong on every build build-metadata runs on and on no other, which is what the release gate''s skip tolerance is written for'
+    It 'starts the reports'' R tests on every push and pull request and on the release tags of the metadata and the reports' {
+        # The release gate reads a skipped job as passing, so what the condition
+        # leaves out is released untested. That makes the exact text the contract.
+        [string]$workflow['jobs']['report-r-tests']['if'] |
+            Should -BeExactly 'github.ref_type != ''tag'' || startsWith(github.ref_name, ''metadata-v'') || startsWith(github.ref_name, ''reports-v'')' -Because 'the reports'' R tests test the reports, and the metadata whose names they read'
+        [string]$workflow['jobs']['build-metadata']['if'] |
+            Should -BeExactly 'github.ref_type != ''tag'' || startsWith(github.ref_name, ''metadata-v'')' -Because 'a narrower condition would release metadata without its tests'
     }
 
     It 'runs the reports'' R tests as four parts, none cancelled by another''s failure' {
         $job = $workflow['jobs']['report-r-tests']
         $job | Should -Not -BeNullOrEmpty -Because 'the job is the suite the release waits on; losing it must read as a failed assertion here, not as an error about indexing a missing key'
         @($job['strategy']['matrix']['part']) | Should -Be @('1/4', '2/4', '3/4', '4/4') -Because 'the four parts together are the whole suite the release waits on; a dropped part would let a release ship green on a quarter less suite'
-        $job['strategy']['fail-fast'] | Should -BeFalse -Because 'one red part must not cancel the others and hide their failures behind the first'
+        $job['strategy']['fail-fast'] | Should -BeExactly $false -Because 'one red part must not cancel the others and hide their failures behind the first, and GitHub cancels them where the line is missing'
+    }
+
+    It 'runs each job''s own part of the suite, and lets a red one count' {
+        $job = $workflow['jobs']['report-r-tests']
+        $step = @($job['steps'] | Where-Object { [string]$_['run'] -match 'run-report-tests\.R' })
+        $step.Count | Should -Be 1 -Because 'the job runs its part once'
+        [string]$step[0]['run'] | Should -BeExactly 'Rscript reports/tests/run-report-tests.R ${{ matrix.part }}' -Because 'a part written out would run one quarter of the suite four times, and anything after the command could swallow its exit code'
+        $step[0]['env']['NOT_CRAN'] | Should -BeExactly 'true' -Because 'testthat skips a test whose package is missing without it, and a skipped test is green'
+        foreach ($place in @($job) + @($job['steps'])) {
+            $place.Contains('continue-on-error') | Should -BeFalse -Because 'the release and the branch protection would read a red part as passed'
+        }
     }
 }
 

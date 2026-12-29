@@ -7,8 +7,7 @@
 # suite: the parts divide the folder's listing by round-robin, so every file
 # stands in exactly one part and a new test file joins a part without anyone
 # entering it. A part that cannot be read, a part out of the form m/k, and a
-# part without a file are refused before anything runs, so a job that ran
-# nothing cannot report green.
+# part without a file are refused before anything runs.
 #
 # The helpers under test live in `reports/common/` and in the reports' own
 # directories — the outlier framework `metric-states.R` stands in
@@ -17,9 +16,9 @@
 # does, so what the tests prove here holds in the render for everything the
 # helpers do. The suite needs neoipcr at the commit
 # reports/tests/fixtures/neoipcr-commit names: the engine-oracle file answers
-# its case table against that installation and is not skipped, the CI
-# reports-test step installs the commit, and a local run installs it into any
-# library R sees, pointing R_LIBS at one of its own if need be.
+# its case table against that installation and is not skipped, the action
+# .github/actions/setup-r installs the commit on CI, and a local run installs
+# it into any library R sees, pointing R_LIBS at one of its own if need be.
 
 if (!requireNamespace("testthat", quietly = TRUE)) {
   rlang::abort(

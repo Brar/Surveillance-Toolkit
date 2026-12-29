@@ -983,7 +983,7 @@ jobs:
         # The metadata product: the NeoIPC-Tools module's tests, the data dictionary and the importable
         # metadata packages. Nothing here reads what build-docs renders, so it runs beside that job rather
         # than after its protocol build. On a release tag it runs for a metadata release only; build-docs
-        # still parses and validates every tag, and the release job waits for both.
+        # still parses and validates every tag, and the release job waits for both and for the reports' R tests.
         if: github.ref_type != 'tag' || startsWith(github.ref_name, 'metadata-v')
         # Pinned to an explicit image for reproducibility; 26.04 provides the .NET 10 / PowerShell 7.6
         # runtime the NeoIPC-Tools module and data-dictionary generator require.
@@ -1122,15 +1122,15 @@ jobs:
         # The suite runs as four jobs side by side. Each takes its part of the folder's
         # listing, which run-report-tests.R derives from the listing itself, so a new
         # test file joins a part without anyone entering it; the whole suite is the
-        # parts together, and a part that ran nothing refuses to pass. fail-fast stays
+        # parts together, and a part without a file is refused. fail-fast stays
         # off: one red part must not cancel the others, since a reader wants all
         # failures of a run at once. The job stands beside build-metadata rather than
         # inside it because its tests were that job's longest step by far; the steps
         # that stay there have their own tests, and take the same R and neoipcr setup
-        # through the shared action. The condition is build-metadata's:
-        # on a release tag this job runs for a metadata release only, so release-assets
-        # below keeps its meaning for every product's tag.
-        if: github.ref_type != 'tag' || startsWith(github.ref_name, 'metadata-v')
+        # through the shared action. On a release tag it runs for the reports, whose
+        # code it tests, and for the metadata, whose names the reports read; the
+        # other products' releases go out without it.
+        if: github.ref_type != 'tag' || startsWith(github.ref_name, 'metadata-v') || startsWith(github.ref_name, 'reports-v')
         runs-on: ubuntu-26.04
         # The R test step took 58 minutes serially on a pull-request run of 2026-12-29 and 32,
         # 43, and 52 minutes on three others; a part with the R and neoipcr setup leaves room
@@ -1144,9 +1144,10 @@ jobs:
         steps:
             - uses: actions/checkout@v7
               with:
-                # The suite reads only reports/ from this checkout and the neoipcr clone the
-                # action makes; tools/po4a, the repository's one submodule, plays no part, and
-                # no test consults this checkout's git history, so the shallow default stands.
+                # The suite reads reports/, docs/, and scripts/ from this checkout and the neoipcr
+                # clone the action makes; tools/po4a, the repository's one submodule, plays no
+                # part, and no test consults this checkout's git history, so the shallow default
+                # stands.
                 submodules: false
 
             - name: Set up R and neoipcr at the commit the fixtures' pointer names
@@ -1166,11 +1167,11 @@ jobs:
         # attach what build-docs and build-metadata rendered/staged. Exactly one product's attach step fires, keyed off the
         # product build-docs parsed from the tag.
         #
-        # build-metadata and report-r-tests run on a metadata release only and are
-        # skipped on the others, and a job that needs a skipped job is skipped with it
+        # build-metadata runs on a metadata release only, report-r-tests on that and on a
+        # release of the reports, and a job that needs a skipped job is skipped with it
         # unless its condition says otherwise. So the condition names the outcomes:
         # build-docs succeeded, and build-metadata and report-r-tests each succeeded or
-        # did not apply. A metadata release must not go out with red R tests either.
+        # did not apply. No release of the metadata or the reports goes out with red R tests.
         if: >-
           github.ref_type == 'tag' && !cancelled() &&
           needs.build-docs.result == 'success' &&
