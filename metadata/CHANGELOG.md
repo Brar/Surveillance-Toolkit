@@ -13,12 +13,18 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Added
+
+- German, complete: the texts of the forms, with their help texts and messages, the antimicrobial substances, and the
+  infectious agents, under the DHIS2 locale `de`. A user sees it after choosing German as the database language in the
+  DHIS2 user settings. Most of it is a machine translation; the English text is the authoritative one.
+
 ### Changed
 
 - The packages carry the translations of the languages that `package-languages.yml` lists, and of no other. A listed
   language brings the texts of the forms too, which no earlier package translated, beside the names of the antimicrobial
-  substances and the infectious agents, and in a release all of these are translated. The names of a part of the options,
-  which `0.4.0-alpha` carried in German and in Spanish, go in once their language is listed.
+  substances and the infectious agents, and in a release all of these are translated. German is listed. The names of a
+  part of the options, which `0.4.0-alpha` carried in Spanish as well, go in once Spanish is.
 - The list gives each language the DHIS2 locale under which its translations are written, since DHIS2 up to 2.41 can
   offer a language that it does not bring along only with a country. Ukrainian is `uk_UA`; an administrator adds that
   locale once on an instance, in the Maintenance app.

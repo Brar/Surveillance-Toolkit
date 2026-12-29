@@ -20,4 +20,5 @@
 # same name, the build of a release stops, and so does every other build from the change that raises VERSION until the
 # release's tag exists. At any other time a build warns, since a new or changed English text leaves every language
 # unfinished until it is translated.
-languages: {}
+languages:
+  de: de
