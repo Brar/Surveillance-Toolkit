@@ -138,7 +138,7 @@ Two data directories compile content from upstream sources whose terms are stric
 
 The two directories land on different Creative Commons terms because their upstream licences differ. The infectious-agent list is **no-derivatives** — its MycoBank source is CC BY-NC-ND, incorporated with permission. The antibiotic list is a **derivative** of the WHO AWaRe classification (CC BY-NC-SA 3.0 IGO); ShareAlike requires a derivative to keep the same licence, so it is CC BY-NC-SA 3.0 IGO (the ATC codes and group names it also carries are reproduced unchanged from the WHOCC ATC/DDD index, not adapted, and its substance names are display forms of International Nonproprietary Names). We apply the licence the upstream terms require, no stricter.
 
-Factual extracts of the infectious-agent list fall outside its directory's terms: outputs that carry nothing but its `Id`s, names and synonyms, ranks and lineage, source records, and the statuses NeoIPC assigns, such as the Core Protocol's list of infectious agents and neoipcr's tables. Those NeoIPC publishes must attribute the list's sources. Its [`LICENSE.md`](metadata/common/infectious-agents/LICENSE.md) § *Scope* says why.
+Factual extracts of the infectious-agent list fall outside its directory's terms: outputs that carry nothing but its `Id`s, names and synonyms, ranks and lineage, source records, the statuses, reporting groups, and attributes NeoIPC assigns, and the definitions of the groups with the evidence cited for them, such as the Core Protocol's list of infectious agents and neoipcr's tables. Those NeoIPC publishes must attribute the list's sources. Its [`LICENSE.md`](metadata/common/infectious-agents/LICENSE.md) § *Scope* says why.
 
 ### Logos and Marks
 
@@ -149,10 +149,8 @@ anyone else. Confirm any reuse beyond this repository with the NeoIPC/Penta team
 | Path | Rights holder |
 |------|---------------|
 | [`common/img/NeoIPC-Logo.svg`](common/img/NeoIPC-Logo.svg), [`common/img/NeoIPC-Logo-Horizontal.svg`](common/img/NeoIPC-Logo-Horizontal.svg) | Fondazione Penta ETS |
-| [`common/logos/LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png`](common/logos/) | Fondazione Penta ETS |
-| [`doc/protocol/img/`](doc/protocol/img/) `LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png` | Fondazione Penta ETS |
-| [`reports/logos/`](reports/logos/) `LOGO_NEOIPC.png`, `LOGO_NEOIPC_2.png` | Fondazione Penta ETS |
-| [`reports/logos/`](reports/logos/) `eu-flag.png`, `eu-flag-hr.jpg` | European Union — the emblem is governed by the [EU's own conditions of use](https://commission.europa.eu/about/visual-identity_en), not by this licence |
+| [`reports/logos/`](reports/logos/) `NeoIPC-Logo.pdf`, `NeoIPC-Logo-Horizontal.pdf` | Fondazione Penta ETS |
+| [`common/img/EU-Emblem.svg`](common/img/EU-Emblem.svg), [`reports/logos/`](reports/logos/) `EU-Emblem.pdf` | European Union — the emblem is governed by the EU's own conditions of use for its flag and emblem, not by this licence |
 | [`common/logos/`](common/logos/) `by.xlarge.png`, `cc.xlarge.png` | Creative Commons — its trademarks, used to mark licence terms, and not licensed by this repository |
 
 A mark is not content. Every entry here is present so that a NeoIPC document can identify itself or
@@ -164,7 +162,8 @@ Penta ONLUS*, which is the pre-2023 designation and still appears in older mater
 
 **The notice travels with each file, not only with this table** — and each names *its own* rights holder,
 not a blanket one. The SVGs carry it as a comment and a `<metadata>` element; the PNGs as a `Copyright`
-text chunk; the one JPEG as a comment segment. All are readable with any image tool.
+text chunk; each mark's built PDF as a comment at the top of the file. All are readable without rendering
+the image.
 That matters because a logo leaves this repository constantly — pasted into a slide, attached to an
 e-mail, lifted from a rendered PDF — and at that moment the README is not travelling with it. If a logo
 file is ever replaced, **re-apply the notice**: the chunk is spliced in after `IHDR` without re-encoding

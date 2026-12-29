@@ -64,16 +64,20 @@ test_that("ia_row_index refuses an identity more than one row carries", {
 })
 
 test_that("ia_metric_labels maps every identity to the label the table prints", {
-  labels <- ia_metric_labels(fixture_agent_per_infection_groups())
-  expect_identical(labels[["total"]], "Total")
+  # The Total takes the report's own word, every other row the dataset's name.
+  labels <- ia_metric_labels(fixture_agent_per_infection_groups(), "Insgesamt")
+  expect_identical(labels[["total"]], "Insgesamt")
   expect_identical(labels[["gram-positive-cocci"]], "Gram-positive cocci")
   expect_identical(labels[["gram_reaction|positive"]], "Gram-positive")
 
-  abr_labels <- ia_metric_labels(fixture_abr_infection_rate_groups())
+  abr_labels <- ia_metric_labels(
+    fixture_abr_infection_rate_groups(), "Insgesamt")
+  expect_identical(abr_labels[["3gcr:total"]], "Insgesamt")
   expect_identical(
     abr_labels[["3gcr:gram-negative-bacilli"]], "Gram-negative bacilli")
 
-  onto_labels <- ia_metric_labels(fixture_agent_per_infection_ontology())
+  onto_labels <- ia_metric_labels(
+    fixture_agent_per_infection_ontology(), "Insgesamt")
   expect_identical(
     onto_labels[["lpsn|genus/staphylococcus~n.o.s."]], "Staphylococcus n.o.s.")
 })
@@ -167,7 +171,7 @@ test_that("identifier folding maps ASCII letters only, so every fold agrees", {
   # capitals stand untouched where `tolower()` would change them in any
   # UTF-8 locale, Turkish casing in effect or not.
   expect_identical(ia_fold_identifier("NeoIPC|Äİ"), "neoipc|Äİ")
-  lab <- ia_metric_labels(fixture_agent_per_infection_ontology())
+  lab <- ia_metric_labels(fixture_agent_per_infection_ontology(), "Total")
   expect_true("neoipc|63" %in% names(lab))
 })
 

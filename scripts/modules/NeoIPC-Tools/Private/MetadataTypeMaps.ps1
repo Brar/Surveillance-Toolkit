@@ -400,17 +400,22 @@ $script:NeoIPCMetadataTranslatableProperties = [ordered]@{
 
 # (type -> tokens) deliberately NOT carried as translatable, even though the type's translations[] may contain
 # them: a translations[] entry on one of these is dropped from the PO WITHOUT the usual "token the type map
-# does not carry" warning, because the drop is intentional, not drift. Only FORM_NAME on the three nameable
-# config types (programs / programStages / trackedEntityTypes): in the live export their base `formName` is
-# empty and their FORM_NAME translation merely duplicates the NAME translation. DHIS2's getDisplayFormName()
-# falls back to the NAME translation when the base formName is empty (BaseNameableObject.getFormNameFallback ->
-# getDisplayName), so the displayed form name is identical with or without the FORM_NAME entry — carrying it
-# would only add a PO string duplicating NAME. (dataElements / trackedEntityAttributes DO carry a non-empty
-# base formName, so FORM_NAME stays translatable there and is not listed here.)
+# does not carry" warning, because the drop is intentional, not drift. Two cases:
+#   1. FORM_NAME on the three nameable config types (programs / programStages / trackedEntityTypes): in the live
+#      export their base `formName` is empty and their FORM_NAME translation merely duplicates the NAME translation.
+#      DHIS2's getDisplayFormName() falls back to the NAME translation when the base formName is empty
+#      (BaseNameableObject.getFormNameFallback -> getDisplayName), so the displayed form name is identical with or
+#      without the FORM_NAME entry — carrying it would only add a PO string duplicating NAME. (dataElements /
+#      trackedEntityAttributes DO carry a non-empty base formName, so FORM_NAME stays translatable there and is not
+#      listed here.)
+#   2. DESCRIPTION on userRoles, which DHIS2 never shows translated: UserRole declares its description itself, without
+#      @Translatable, and inherits only the translatable name (BaseIdentifiableObject; read at 2.40.12, 2.41.11,
+#      2.42.7, and 2.43.3).
 $script:NeoIPCMetadataTranslationIgnoredTokens = @{
     programs           = @('FORM_NAME')
     programStages      = @('FORM_NAME')
     trackedEntityTypes = @('FORM_NAME')
+    userRoles          = @('DESCRIPTION')
 }
 
 # Types whose texts are not translated at all, although DHIS2 marks them @Translatable. Only administrators see the
@@ -428,21 +433,27 @@ $script:NeoIPCMetadataUntranslatedTypes = @('programRules', 'programRuleVariable
 
 # Per-string Weblate PRIORITY for the metadata PO. The converter exports the @Translatable surface of every type but
 # those above (DHIS2 marks `name` @Translatable on every object — BaseIdentifiableObject.getDisplayName), and much of
-# it is internal labels no end-user sees (raw data-element / category / userRole names). So
-# every (type, TOKEN) listed below is ELEVATED to the given Weblate priority (higher = translated first); every
-# (type, TOKEN) NOT listed is DEPRIORITIZED to $NeoIPCMetadataLowTranslationPriority so translators clear the
-# user-facing strings first and the internal ones sink to the bottom of the queue. The bands: form-entry labels
-# (200) > option values / notifications (150) > user-facing titles + descriptions (100, the Weblate default — no
-# flag emitted) > the unlisted internal remainder (low). Retune as translation needs change.
+# it is internal labels no end-user sees (raw data-element / category / userRole names). Weblate offers a string with a
+# higher priority earlier. The bands follow what Tracker Capture and Capture show their users:
+#   300  a text that states an infection definition, by name: $NeoIPCMetadataDefinitionTexts
+#   200  what always stands on the screen: the names of fields, options, sections, stages, attributes, the program, and
+#        the patient, and the labels of dates
+#   150  what users read when they need it: help texts, descriptions of sections and stages, the messages of the rules,
+#        and notifications
+#   100  names in lists and analyses (the Weblate default, for which no flag is written)
+#   10   every (type, TOKEN) that is not listed, the internal names, which so sink to the bottom of the queue
+$script:NeoIPCMetadataDefinitionTranslationPriority = 300
 $script:NeoIPCMetadataLowTranslationPriority = 10
 $script:NeoIPCMetadataTranslationPriorities = [ordered]@{
-    dataElements                 = [ordered]@{ FORM_NAME = 200 }                                                   # data-entry field labels
-    trackedEntityAttributes      = [ordered]@{ FORM_NAME = 200; NAME = 150 }
-    programStageSections         = [ordered]@{ NAME = 200; DESCRIPTION = 100 }                                     # form section headers
+    dataElements                 = [ordered]@{ FORM_NAME = 200; DESCRIPTION = 150 }                                # data-entry field labels, their help texts
+    trackedEntityAttributes      = [ordered]@{ FORM_NAME = 200; NAME = 200; DESCRIPTION = 150 }
+    trackedEntityTypes           = [ordered]@{ NAME = 200 }
+    programStageSections         = [ordered]@{ NAME = 200; DESCRIPTION = 150 }                                     # form section headers
     programSections              = [ordered]@{ NAME = 200 }
-    programs                     = [ordered]@{ ENROLLMENT_DATE_LABEL = 200; INCIDENT_DATE_LABEL = 200; NAME = 100; SHORT_NAME = 100; DESCRIPTION = 100 }
-    programStages                = [ordered]@{ EXECUTION_DATE_LABEL = 200; NAME = 150; DESCRIPTION = 100 }
-    options                      = [ordered]@{ NAME = 150 }                                                        # dropdown values
+    programs                     = [ordered]@{ ENROLLMENT_DATE_LABEL = 200; INCIDENT_DATE_LABEL = 200; NAME = 200; SHORT_NAME = 100; DESCRIPTION = 150 }
+    programStages                = [ordered]@{ EXECUTION_DATE_LABEL = 200; NAME = 200; DESCRIPTION = 150 }
+    options                      = [ordered]@{ NAME = 200 }                                                        # dropdown values
+    programRuleActions           = [ordered]@{ CONTENT = 150 }                                                     # warnings and errors
     programNotificationTemplates = [ordered]@{ SUBJECT_TEMPLATE = 150; MESSAGE_TEMPLATE = 150 }                    # messages users receive
     organisationUnitGroups       = [ordered]@{ NAME = 100; SHORT_NAME = 100; DESCRIPTION = 100 }
     organisationUnitGroupSets    = [ordered]@{ NAME = 100; SHORT_NAME = 100; DESCRIPTION = 100 }

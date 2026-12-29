@@ -67,7 +67,7 @@ test_that("the Partner antibiotic utilization table states the rate at 1000
   # rate at the earlier per-100 would print "100.0" here, and this fails.
   amox <- which(as.character(tbl$`_data`$display_name) == "Amoxicillin")
   rate_cell <- body_cells(tbl, header_en$rate, nth = 1L)[amox]
-  expect_equal(sub(" \\(.*$", "", rate_cell), "1,000.0")
+  expect_equal(sub(" \\(.*$", "", rate_cell), "1000.0")
 })
 
 test_that("the Reference antibiotic utilization table states the rate at 1000
@@ -195,21 +195,20 @@ test_that("the earlier department's render prints the not-comparable callout ove
 
 # The days-of-therapy shape's `nc` and `access_share` codes ride on the Partner
 # risk-density table's factor recode: unmapped, they would reach the reader as
-# internal codes and the AWaRe rows would sit under "Antibiotics" with no scale
-# footnote distinguishing days-of-therapy from any-antibiotic rates. The shape
-# groups them under "Days of therapy"; the Access share, a share of days of
-# therapy, joins that group directly after "Not classified" — asserted in the
-# case below.
+# internal codes and the AWaRe rows would stand with no scale footnote
+# distinguishing days-of-therapy from any-antibiotic rates. The headings that
+# the rows stand under have their tests in `test-exposure-table-antibiotics.R`.
 
 test_that("the Partner risk-density table renders the days-of-therapy shape's nc and access_share
-           factors with their labels, and groups the AWaRe rows under 'Days of therapy'", {
+           factors with their labels and their footnotes", {
   tbl <- render_case("Partner-Report", "rate", "benchmark_data",
                      antibiotic_shape_benchmark(),
                      label = "tbl-risk-density-rates",
                      extras = list(includeAntibioticUtilisationTable = TRUE))
   factors <- as.character(tbl$`_data`$factor)
   expect_true("Not classified" %in% factors)
-  expect_true("Access share" %in% factors)
+  # The Access row and its share, each under its own heading.
+  expect_identical(sum(factors == "Access"), 2L)
   expect_false("nc" %in% factors)
   expect_false("access_share" %in% factors)
   # No column the chunk does not display prints under its internal name: the only
@@ -217,28 +216,13 @@ test_that("the Partner risk-density table renders the days-of-therapy shape's nc
   # count column behind the quartiles (quartile_departments_ref) stays out; a render
   # that leaves it shows that internal name among the labels.
   expect_equal(setdiff(shown_labels(tbl), unname(unlist(header_en))), character(0))
-  # grp_dot is the new row group; its label is `sR$days_of_therapy`. The Access
-  # share is a share of days of therapy, so it belongs in that group, directly
-  # after "Not classified" — not left ungrouped under the patient-days spanner.
-  expect_true("grp_dot" %in% as.character(tbl$`_row_groups`))
-  stub <- tbl$`_stub_df`
-  grp <- stub$group_id[match("Access share", as.character(stub$row_id))]
-  expect_equal(grp, "grp_dot")
-  ids <- as.character(stub$row_id)
-  expect_equal(ids[which(ids == "Not classified") + 1L], "Access share")
-  # All four AWaRe-category rows and the Access share stand in the group the
-  # days-of-therapy footnote explains.
-  expect_equal(sum(stub$group_id == "grp_dot"), 5L)
-  expect_setequal(ids[stub$group_id == "grp_dot"],
-                  c("Access", "Watch", "Reserve", "Not classified", "Access share"))
   # The days-of-therapy footnote names the category rows it covers; the
-  # Access-share footnote states the scale, the reason no target is shown, and
-  # the two sources by locator (the full citation for each source is given with
-  # the report's other sources, not in this table's footnote).
+  # share's footnote states the reason no target is shown and the two sources by
+  # locator (the full citation for each source is given with the report's other
+  # sources, not in this table's footnote).
   notes <- unlist(tbl$`_footnotes`$footnotes)
   joined <- paste(notes, collapse = "\n")
   expect_match(joined, "days of therapy per 100 patient-days", fixed = TRUE)
-  expect_match(joined, "Access days of therapy among all days of therapy", fixed = TRUE)
   expect_match(joined, "target 4b", fixed = TRUE)
   expect_match(joined, "paragraph 64", fixed = TRUE)
   expect_match(joined, "No target is shown", fixed = TRUE)
@@ -249,9 +233,9 @@ test_that("the Partner risk-density table renders the days-of-therapy shape's nc
   expect_no_match(joined, "\\{scale\\}")
   # The footnote stands on exactly the four AWaRe-category stub rows, read by where
   # gt placed it rather than by matching each label anywhere in the note (the note's
-  # own text says "Not classified: substances without an AWaRe category", and the
-  # Access-share note says "Access days of therapy", so a substring match passes even
-  # when the footnote drops a category or narrows its cells_stub to Access alone).
+  # own text says "Not classified: substances without an AWaRe category", so a
+  # substring match passes even when the footnote drops a category or narrows its
+  # cells_stub to Access alone).
   fnotes <- tbl$`_footnotes`
   dot <- fnotes[fnotes$locname == "stub" &
                   grepl("days of therapy per 100 patient-days",
@@ -351,7 +335,7 @@ test_that("the earlier department's render prints the not-comparable callout ove
 # or for a share of 0 or 100: the committed benchmark holds exactly these, the
 # Oxacillin rate at 1000 days of therapy per 1000 patient-days and the shares of
 # 100 and 0, whose bounds stand missing beside them. A pooled merge gated on the
-# point estimate alone then prints "1,000.0 (—–—)", the interval's place taken by
+# point estimate alone then prints "1000.0 (—–—)", the interval's place taken by
 # the dashes sub_missing() puts in. The merge stands or falls with its bounds:
 # such a figure prints alone, an interval that does stand stays merged. The
 # "pooled" display variant renders the pooled intervals, which no earlier case
@@ -367,12 +351,12 @@ test_that("a pooled reference figure without bounds prints alone and one with bo
   j01cf <- which(names == "Beta-lactamase resistant penicillins")
   carbapenems <- which(names == "Carbapenems")
   amoxicillin <- which(names == "Amoxicillin")
-  expect_equal(rate_pooled[oxacillin], "1,000.0")
+  expect_equal(rate_pooled[oxacillin], "1000.0")
   expect_equal(rate_pooled[carbapenems], "0.0")
-  expect_equal(rate_pooled[j01cf], "1,000.0 (873.5–1,139.7)")
+  expect_equal(rate_pooled[j01cf], "1000.0 (936.6–1066.6)")
   expect_equal(share_pooled[oxacillin], "100.0")
   expect_equal(share_pooled[carbapenems], "0.0")
-  expect_equal(share_pooled[amoxicillin], "54.3 (27.1–79.7)")
+  expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
   # No cell anywhere in either pooled column carries the bound dashes.
   expect_false(any(grepl("\u2014\u2013", c(rate_pooled, share_pooled))))
 })
@@ -418,11 +402,11 @@ test_that("the Partner risk-density table prints a boundless pooled figure alone
       ci_upper_ref = dplyr::if_else(.data$factor == "cvc", NA_real_, .data$ci_upper_ref))
   tbl <- render_case("Partner-Report", "pooled", "benchmark_data", bnch,
                      label = "tbl-risk-density-rates")
-  factors <- as.character(tbl$`_data`$factor)
+  factors <- as.character(bnch$usage_density_rate_table$factor)
   pooled <- body_cells(tbl, header_en$pooled, 1L)
-  expect_equal(pooled[factors == "CVC"], "1,000.0")
-  expect_equal(pooled[factors == "Reserve"], "0.0")
-  expect_equal(pooled[factors == "Access"], "54.3 (31.8–86.5)")
+  expect_equal(pooled[factors == "cvc"], "1000.0")
+  expect_equal(pooled[factors == "r"], "0.0")
+  expect_equal(pooled[factors == "a"], "54.3 (43.0–67.6)")
   expect_false(any(grepl("\u2014\u2013", pooled)))
 })
 
@@ -437,10 +421,10 @@ test_that("the Partner risk-density table prints a boundless own rate alone and 
                                     .data$ci_upper_own))
   tbl <- render_case("Partner-Report", "rate", "benchmark_data", bnch,
                      label = "tbl-risk-density-rates")
-  factors <- as.character(tbl$`_data`$factor)
+  factors <- as.character(bnch$usage_density_rate_table$factor)
   own_rate <- body_cells(tbl, header_en$rate, 1L)
-  expect_equal(own_rate[factors == "Access"], "100.0")
-  expect_equal(own_rate[factors == "CVC"], "30.0 (2.3–79.1)")
+  expect_equal(own_rate[factors == "a"], "100.0")
+  expect_equal(own_rate[factors == "cvc"], "30.0 (2.3–79.1)")
   expect_false(any(grepl("\u2014\u2013", own_rate)))
 })
 
@@ -456,19 +440,19 @@ test_that("the Reference antibiotic table prints boundless pooled figures alone 
   share_pooled <- body_cells(tbl, header_en$pooled, 2L)
   oxacillin <- which(names == "Oxacillin")
   amoxicillin <- which(names == "Amoxicillin")
-  expect_equal(rate_pooled[oxacillin], "1,000.0")
-  expect_equal(rate_pooled[amoxicillin], "542.9 (270.5–797.4)")
+  expect_equal(rate_pooled[oxacillin], "1000.0")
+  expect_equal(rate_pooled[amoxicillin], "542.9 (416.6–665.2)")
   expect_equal(share_pooled[oxacillin], "100.0")
-  expect_equal(share_pooled[amoxicillin], "54.3 (27.1–79.7)")
+  expect_equal(share_pooled[amoxicillin], "54.3 (41.6–66.6)")
   expect_false(any(grepl("\u2014\u2013", c(rate_pooled, share_pooled))))
 })
 
 # The same gate on the Reference table's merge, on the figure at the scale's
 # top. The fixture holds no rate at the scale's top with its bounds missing,
-# so the CVC rate stands in as the engine builds it: 1,000.0 pooled, bounds
+# so the CVC rate stands in as the engine builds it: 1000.0 pooled, bounds
 # missing. Such a figure prints alone. The fixture's own Reserve row — a rate
-# of 0 with no interval stored — prints alone too, and the Access share row,
-# whose bounds the fixture carries, keeps the merged form.
+# of 0 with no interval stored — prints alone too, and the Access share, whose
+# bounds the fixture carries, keeps the merged form.
 test_that("the Reference risk-density table prints a boundless pooled figure alone and keeps its intervals merged", {
   bnch <- antibiotic_shape_reference()
   bnch$usage_density_rate_table <- bnch$usage_density_rate_table |>
@@ -480,9 +464,10 @@ test_that("the Reference risk-density table prints a boundless pooled figure alo
                      label = "tbl-risk-density-rates")
   factors <- as.character(tbl$`_data`$factor)
   pooled <- body_cells(tbl, header_en$pooled, 1L)
-  expect_equal(pooled[factors == "CVC"], "1,000.0")
+  expect_equal(pooled[factors == "CVC"], "1000.0")
   expect_equal(pooled[factors == "Reserve"], "0.0")
-  expect_equal(pooled[factors == "Access share"], "25.0 (14.2–38.8)")
+  expect_equal(pooled[bnch$usage_density_rate_table$factor == "access_share"],
+               "25.0 (19.7–31.0)")
   expect_false(any(grepl("\u2014\u2013", pooled)))
 })
 
@@ -496,7 +481,8 @@ test_that("the Reference risk-density table renders the days-of-therapy shape an
                      antibiotic_shape_reference(),
                      label = "tbl-risk-density-rates")
   factors <- as.character(tbl$`_data`$factor)
-  expect_true(all(c("Not classified", "Access share") %in% factors))
+  expect_true("Not classified" %in% factors)
+  expect_identical(sum(factors == "Access"), 2L)
   expect_false(any(c("nc", "access_share") %in% factors))
   expect_equal(setdiff(shown_labels(tbl), unname(unlist(header_en))), character(0))
   # The Reference Report leaves the table of antibiotic use out by default, so
@@ -555,8 +541,8 @@ test_that("the Partner risk-density footnote names the antibiotic table's scale 
 # The same risk-density table on a STORED earlier-shape dataset keeps the
 # grouping it rendered before the days-of-therapy shape: the Access, Watch, and Reserve
 # rows sit under the single "Antibiotics" row group with the aware footnote, not
-# under the days-of-therapy "Days of therapy" group with its footnote naming "Not
-# classified" and the per-1000 scale, and no Access-share row appears. Both
+# under the heading of the days of therapy with its footnote naming "Not
+# classified" and the per-1000 scale, and the Access row stands once. Both
 # shapes reach a report as stored data, so the earlier one renders unchanged.
 # NEOIPC-PERMANENT(dataset-format): a stored dataset holds the earlier shape.
 test_that("an earlier-shape risk-density table groups the AWaRe rows under Antibiotics with the aware footnote, not the days-of-therapy shape", {
@@ -565,17 +551,17 @@ test_that("an earlier-shape risk-density table groups the AWaRe rows under Antib
                      label = "tbl-risk-density-rates")
   factors <- as.character(tbl$`_data`$factor)
   expect_false("Not classified" %in% factors)
-  expect_false("Access share" %in% factors)
+  expect_identical(sum(factors == "Access"), 1L)
   rg <- as.character(tbl$`_row_groups`)
   expect_true("grp_ab" %in% rg)
-  expect_false("grp_dot" %in% rg)
+  expect_false(any(c("grp_dot", "grp_share") %in% rg))
   # any antibiotic, Access, Watch, and Reserve all fold into the Antibiotics group
   stub <- tbl$`_stub_df`
   expect_gte(sum(stub$group_id == "grp_ab"), 4L)
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
   expect_match(notes, "WHO AWaRe group", fixed = TRUE)
   expect_false(grepl("days of therapy per 100 patient-days", notes, fixed = TRUE))
-  expect_false(grepl("Access days of therapy among all days of therapy", notes, fixed = TRUE))
+  expect_false(grepl("No target is shown", notes, fixed = TRUE))
 })
 
 # The Reference Report's own stored-shape branch of the same decision: a stored
@@ -590,10 +576,10 @@ test_that("the Reference risk-density table renders a stored earlier-shape refer
                      label = "tbl-risk-density-rates")
   factors <- as.character(tbl$`_data`$factor)
   expect_false("Not classified" %in% factors)
-  expect_false("Access share" %in% factors)
+  expect_identical(sum(factors == "Access"), 1L)
   rg <- as.character(tbl$`_row_groups`)
   expect_true("grp_ab" %in% rg)
-  expect_false("grp_dot" %in% rg)
+  expect_false(any(c("grp_dot", "grp_share") %in% rg))
   stub <- tbl$`_stub_df`
   expect_gte(sum(stub$group_id == "grp_ab"), 4L)
   notes <- paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
@@ -602,26 +588,35 @@ test_that("the Reference risk-density table renders a stored earlier-shape refer
                   fixed = TRUE)
 })
 
-# The small-count rule tests a row's own count and a share on its denominator.
-# The Access share row's own count is the share's numerator — the Access days —
-# and the denominator stands on no row of the risk-density table, so the rule
-# does not reach the row: with the row's count driven below the threshold, an
-# ordinary sparse row still takes the footnote and the Access share does not.
-test_that("the sparse-count footnote reaches an ordinary sparse row but not the Access share row, whose count is a numerator", {
+# A rate is sparse in its events and a share in its denominator. The count that
+# the dataset stores for the Access share is the share's numerator, the Access
+# days, so the row takes no note by that count, and the note that its flag gives
+# speaks of the denominator.
+test_that("the Access share is called sparse by its flag, never by its stored count, which is a numerator", {
   bnch <- antibiotic_shape_benchmark()
-  rd <- bnch$usage_density_rate_table
-  rd$days_own[as.character(rd$factor) == "access_share"] <- 4
-  bnch$usage_density_rate_table <- rd
-  tbl <- render_case("Partner-Report", "none", "benchmark_data", bnch,
-                     label = "tbl-risk-density-rates")
-  factors <- as.character(tbl$`_data`$factor)
-  count_notes <- cell_footnotes(tbl, header_en$count)
-  access_row <- as.character(which(factors == "Access share"))
-  cvc_row <- as.character(which(factors == "CVC"))
-  expect_true(cvc_row %in% names(count_notes))
-  expect_match(count_notes[[cvc_row]], "fewer than 16 independent events",
+  access <- as.character(bnch$usage_density_rate_table$factor) == "access_share"
+  bnch$usage_density_rate_table$days_own[access] <- 4
+  count_note <- function(flag, factor) {
+    table <- bnch$usage_density_rate_table
+    if (is.null(flag)) table$sparse_data_own <- NULL
+    else table$sparse_data_own[access] <- flag
+    bnch$usage_density_rate_table <- table
+    tbl <- render_case("Partner-Report", "none", "benchmark_data", bnch,
+                       label = "tbl-risk-density-rates")
+    notes <- cell_footnotes(tbl, header_en$count)
+    row <- which(as.character(table$factor) == factor)
+    paste(notes[names(notes) == row], collapse = " ")
+  }
+  expect_match(count_note(FALSE, "cvc"), "fewer than 16 independent events",
                fixed = TRUE)
-  expect_false(access_row %in% names(count_notes))
+  expect_identical(count_note(FALSE, "access_share"), "")
+  expect_match(
+    count_note(TRUE, "access_share"),
+    "fewer than 16 independent days of therapy in the denominator",
+    fixed = TRUE)
+  # NEOIPC-PERMANENT(dataset-format): a dataset stored before the flags leaves
+  # the counts alone to decide, for a share that of its denominator.
+  expect_identical(count_note(NULL, "access_share"), "")
 })
 
 # A substance whose aware value is `nc` (no category) takes the plain text
@@ -672,15 +667,20 @@ test_that("the Partner antibiotic-utilization table names the group of no ATC co
 # NA row_id the classifier folds its key on, never a bare "NA".
 test_that("the antibiotic outlier callout names the fixture's group of no ATC code when its share is outside the reference", {
   aut <- antibiotic_shape_benchmark()$antibiotic_utilization_table
+  # Every infant of the department received a substance of that group, and in a
+  # quarter of the reference's departments every infant did too, so its third
+  # quartile is 100, which no share exceeds. Below that, the share classifier
+  # marks the group an outlier above the reference.
+  no_atc_row <- which(aut$row_type == "atc5" & is.na(aut$row_id))
+  expect_length(no_atc_row, 1L)
+  aut$q3_share_ref[no_atc_row] <- 90
   atc5_rows <- aut[aut$row_type == "atc5", ]
-  no_atc <- atc5_rows[is.na(atc5_rows$row_id), ]
-  expect_equal(nrow(no_atc), 1L)
+  no_atc <- aut[no_atc_row, ]
   label <- as.character(no_atc$display_name)
-  # The fixture places that group's own share above the reference's third
-  # quartile, so the share classifier marks it an outlier above the reference.
   expect_gt(no_atc$pooled_share_own, no_atc$q3_share_ref)
   sections <- antibiotic_outlier_sections(
-    classify_antibiotic_share(aut), atc5_rows, "above the reference", "below the reference")
+    classify_antibiotic_share(aut), atc5_rows,
+    stats::setNames(names(outlier_directions), names(outlier_directions)))
   text <- paste(sections, collapse = "\n")
   expect_match(text, label, fixed = TRUE)
   expect_false(grepl("(^|[^A-Za-z])NA([^A-Za-z]|$)", text))
@@ -981,18 +981,17 @@ test_that("the Partner antibiotic-utilization table words the share's open quart
   below <- rep(FALSE, nrow(t))
   below[[row_j]] <- TRUE
   # The fixture carries the engine's share-interval columns as the merge
-  # stores them, and the engine's Q₁ sits open below on every row here — a
-  # quartile that can only start at zero. The test words one row's upper side
-  # open and gives the other row's engine-open lower side a closed upper
-  # bound; on the side that opens, the bound stands NA, as the engine stores
-  # it.
+  # stores them, and its 21 departments leave no side of a Q₁ open. The test
+  # opens one row's upper side and the other row's lower one; on the side that
+  # opens, the bound stands NA, as the engine stores it.
   payload$antibiotic_utilization_table <- t |>
     dplyr::mutate(
       q1_share_ref = ifelse(bounds | below, 62.5, q1_share_ref),
-      q1_ci_lower_share_ref = ifelse(bounds, 55.0, q1_ci_lower_share_ref),
+      q1_ci_lower_share_ref = ifelse(below, NA_real_,
+                                ifelse(bounds, 55.0, q1_ci_lower_share_ref)),
       q1_ci_upper_share_ref = ifelse(below, 70.0,
                                 ifelse(bounds, NA_real_, q1_ci_upper_share_ref)),
-      q1_ci_lower_open_share_ref = ifelse(bounds, FALSE,
+      q1_ci_lower_open_share_ref = ifelse(bounds | below, below,
                                           q1_ci_lower_open_share_ref),
       q1_ci_upper_open_share_ref = ifelse(bounds | below, bounds,
                                           q1_ci_upper_open_share_ref))
@@ -1015,19 +1014,19 @@ test_that("the Reference antibiotic-utilization table words the share's open qua
   row_j <- setdiff(which(!is.na(t$q1_share)), row_i)[[1]]
   below <- rep(FALSE, nrow(t))
   below[[row_j]] <- TRUE
-  # The fixture carries the engine's share-interval columns as the merge
-  # stores them, and the engine's Q₁ sits open below on every row here — a
-  # quartile that can only start at zero. The test words one row's upper side
-  # open and gives the other row's engine-open lower side a closed upper
-  # bound; on the side that opens, the bound stands NA, as the engine stores
-  # it.
+  # The fixture carries the engine's share-interval columns as it stores them,
+  # and its 21 departments leave no side of a Q₁ open. The test opens one
+  # row's upper side and the other row's lower one; on the side that opens,
+  # the bound stands NA, as the engine stores it.
   payload$antibiotic_utilization_table <- t |>
     dplyr::mutate(
       q1_share = ifelse(bounds | below, 62.5, q1_share),
-      q1_ci_lower_share = ifelse(bounds, 55.0, q1_ci_lower_share),
+      q1_ci_lower_share = ifelse(below, NA_real_,
+                            ifelse(bounds, 55.0, q1_ci_lower_share)),
       q1_ci_upper_share = ifelse(below, 70.0,
                             ifelse(bounds, NA_real_, q1_ci_upper_share)),
-      q1_ci_lower_open_share = ifelse(bounds, FALSE, q1_ci_lower_open_share),
+      q1_ci_lower_open_share = ifelse(bounds | below, below,
+                                      q1_ci_lower_open_share),
       q1_ci_upper_open_share = ifelse(bounds | below, bounds,
                                       q1_ci_upper_open_share))
   tbR <- render_case("Reference-Report", "all", "reference_data", payload,

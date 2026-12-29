@@ -11,8 +11,9 @@ does, what would.
 
 The inventory is hand-maintained. It describes the protocol at `doc/protocol/VERSION` 1.3.0-preview2
 together with the changes under [Unreleased] in its changelog, the 61 rules and the six
-reconciliations of neoipcr v0.0.0.9008 (rule ids 1 to 62, with id 16 withdrawn), and the program
-rules, compulsory flags, and option sets of `metadata/common/`. A change to any of the three has to be
+reconciliations of neoipcr v0.0.0.9008 (rule ids 1 to 62, with id 16 withdrawn), rules 74 and 75 of
+its development version, whose rules 63 to 73 are not entered yet, and the program rules, compulsory
+flags, and option sets of `metadata/common/`. A change to any of the three has to be
 reflected here: a new protocol constraint gets a row, a new rule is entered in the rows it covers, a
 new reconciliation in the gap entry it closes, and a program rule that starts or stops enforcing
 something changes the enforcement column. `docs/validation-report.md` describes how a rule threads
@@ -106,12 +107,12 @@ which cannot fire at all.
 
 | Class | Rows |
 |---|---|
-| Covered | 38 |
-| Partial | 62 |
-| Capture time | 44 |
+| Covered | 44 |
+| Partial | 65 |
+| Capture time | 38 |
 | Interface only | 9 |
 | Not covered | 7 |
-| Not checkable | 122 |
+| Not checkable | 119 |
 | All | 282 |
 
 The counts are of the rows in the tables below, so they can be recomputed from the file. A row may
@@ -136,8 +137,9 @@ and 2: home 1 as the validation rules, home 2 as the reconciliations of `import_
    record the analyses cannot use as recorded, removes the record from the analyses until fixed and
    is counted in the validation summary as removed or exempted. A warning, which flags a record the
    analyses can use as it stands although it may hide a mistake the record cannot prove, leaves it
-   in the analyses and is counted as a warning or exempted; rules 43, 44, and 54 are warnings
-   (`neoipcr::validation_rule_severities()`).
+   in the analyses and is counted as a warning or exempted; so does one that flags a missing value
+   only some of the analyses need. `neoipcr::validation_rule_severities()` names the warnings, rules
+   43, 44, 54, 74, and 75 among them.
 2. **Reconciliation by the NeoIPC coordinating centre.** The inconsistency is invisible, or not of
    the team's making, or one the client itself removes without asking once it processes the
    reopened form, and the intended state can be inferred reliably. It belongs to a class of its own
@@ -302,7 +304,7 @@ reconciliations by the coordinating centre repair the rest:
 A type-1 or type-2 admission on an enrolment dated after another enrolment of the patient that the
 import read, whether or not a reporting period keeps that enrolment, is left as stored: its type is
 what is wrong, which rule 47 reports where the dataset holds both enrolments (G4). An admission
-without a type is left alone. The client's assign rule sets day 1 in that case too, once the reopened
+without a type is left alone, and rule 75 warns of the missing type (G11). The client's assign rule sets day 1 in that case too, once the reopened
 form is processed, but its condition reads a missing type as type 1 or 2, and nothing on such a
 record says which admission it was.
 
@@ -324,19 +326,17 @@ enrolment's date; two enrolments on one day are rule 17's overlap, not a readmis
 
 `sec-collect-progress-chart`, `sec-collect-pseudonymization-table`, `dd-surveillance-end-reason`.
 
-A patient who leaves the department for up to two days (for surgery, say) is not treated as
-discharged; only an absence of more than 48 hours ends the surveillance and starts a new enrolment on
-return. Rule 17 flags overlapping enrolments, and its intervals include both end days, so a
+A patient who leaves the department for up to two days (for surgery or an examination elsewhere, say)
+is not treated as discharged; only an absence of more than 48 hours or a discharge home ends the
+surveillance and starts a new enrolment on return. Rule 17 flags overlapping enrolments, and its intervals include both end days, so a
 re-enrolment on the day of the previous surveillance end is already flagged; a re-enrolment one or two
 days after the previous end, exactly the short absence the protocol says not to split, is flagged by
-nothing. The reason value that section names for the longer absence, "transfer", does not exist as
-such: the data dictionary (`dd-surveillance-end-reason`) offers "Discharge or transfer" and "Death",
-and the option set mirrors it, so that half of the statement cannot be checked.
+nothing. The reason value that section names for the longer absence, "Discharge/Transfer", covers a
+discharge as well, so that half of the statement cannot be checked.
 
 Proposal: an enrolment-level plausibility rule flagging an enrolment that starts one or two days
 after the same patient's previous surveillance end, exemptible like rules 43 and 44 since dates
-cannot resolve 48 hours exactly. Whether the dictionary should split the merged value or the
-collection section quote it is a question for the protocol authority. Who acts: the partner, who merges the two enrolments or
+cannot resolve 48 hours exactly and the dataset does not tell a discharge home from a transfer. Who acts: the partner, who merges the two enrolments or
 confirms the absence through an exception. Decided: documented only.
 
 ### G6 — Records after death
@@ -383,8 +383,8 @@ across the patient's enrolments, with the later event of each pair as the findin
 `sec-analysis-device-associated-infections`.
 
 An infection is device-associated when the device had been in place for at least three consecutive
-days on the day of infection or the day before; a device-associated pneumonia additionally requires
-ventilation for at least four calendar days. The dataset records no daily device timeline, only the
+days on the day of infection or the day before, the day of placement counting as day 1 and the count
+starting anew after a full calendar day without the device. The dataset records no daily device timeline, only the
 association on the infection form (`sepsisData$dev_ass`, `pneumoniaData$dev_ass`) and the enrolment's
 cumulative device days on the surveillance-end form, so the day-level criterion itself cannot be
 re-derived. Its necessary consequence can: a CVC-associated BSI on an enrolment whose CVC days are
@@ -396,18 +396,16 @@ to the surveillance-end form.
 
 Proposal: an event-level rule on the sepsis and pneumonia forms flagging an association whose device
 has zero or missing days on the enrolment's surveillance-end form. Whether the bound should be the
-protocol's three days (four for a ventilated pneumonia) rather than one is for the protocol authority:
+protocol's three days rather than one is for the protocol authority:
 a device placed before a transfer contributes days this enrolment does not count, and a day below the
 hour threshold (at least twelve hours for a catheter, more than twelve for ventilation) is not a
 device day, so the higher bound can flag legitimate records.
 The rule skips an enrolment without a completed surveillance-end form. Who acts: the partner; the
 association and the day counts are both on their forms. Decided: rule 50, with the bound at one day —
 an association whose device has zero or no days on the enrolment's completed surveillance-end form;
-the higher bound waits on the protocol authority's answer. The protocol's instruction to record a
-pneumonia under intermittent use of both ventilation modes as INV-associated stays as written:
-ventilation of either kind raises the infection risk, so the assignment is sound, and a pneumonia so
-assigned on a stay without an INV day is not expected in practice; where it occurs, the rule's
-finding stands, since one infection per zero device-days is a contradiction in the record.
+the higher bound waits on the protocol authority's answer. A pneumonia is INV-associated only where
+INV itself meets the criteria, also where NIV meets them too, so one recorded as INV-associated on a
+stay without an INV day contradicts the record, and the rule's finding stands.
 
 ### G9 — A cumulative day count exceeding the patient days
 
@@ -472,19 +470,38 @@ first overwritten with the last slot that holds a substance, which is then clear
 
 The data dictionary's required fields are enforced by the compulsory flag in
 `programStageDataElements.csv` and by mandatory-field program rules, which an API import bypasses.
-Post hoc only rule 18 flags a missing count (the patient days); the other eight day counts, the
-surgery form's main procedure code and description, the SSI type, the secondary-BSI item, the
-pneumonia imaging and respiratory-support booleans, a pathogen's source once a pathogen is set, and every other compulsory
-value can be absent from a completed form unseen. Rule 22 filters missing codes out before its
-grammar check; rule 19 deliberately tolerates a missing SSI type, and rule 61 judges a form without
-one against no definition; rule 26 flags a missing admission
-form only on a completed enrolment, although the form is auto-generated at enrolment.
+Post hoc the day counts of the surveillance-end form are checked: rule 18 flags missing patient days,
+on a completed form that stores no value at all too, and rule 74, a warning, each of the other eight
+counts that a completed form leaves blank (CVC, PVC, INV, NIV, antibiotic, human milk, probiotic, and
+kangaroo care days). A blank is no 0: nobody can tell whether there were no such days or they were
+not recorded, so the usage rate of that count cannot count the stay. Rule 75, a warning too, flags
+each of the 15 other compulsory answers that the analyses read, as a figure or in what the import's
+validation pass removes: the admission type; the main procedure code, the wound class, the implant,
+the primary closure, and the revision of a surgical procedure; the device association of a sepsis and
+of a pneumonia; the secondary-BSI item of a NEC, a pneumonia, and an SSI; the pneumonia's test
+result; the SSI's type and whether it was present at surgery; and the reason for the end of
+surveillance. Without one, the analyses leave the infection or the procedure out of a figure or take
+the blank for a No. An admission form that stores no value at all takes its stay out of the analyses.
+
+The other 10 compulsory answers can be absent from a completed form unseen: the day of life on the 4
+infection forms, which the onset rules derive from the dates; the procedure's description, ASA score,
+duration, and endoscopic flag; and the pneumonia's imaging finding and respiratory support. So can
+what a program rule makes mandatory, such as an infectious agent's source once an infectious agent is
+set. The three rules nearest to these answers leave a blank to rule 75: rule 22 filters missing codes
+out before its grammar check, rule 19 deliberately tolerates a missing SSI type, and rule 61 judges a
+form without one against no definition. Rule 26 flags a missing admission form only on a completed
+enrolment, although the form is auto-generated at enrolment.
 
 Proposal: one event-level completeness rule flagging a completed form that lacks a value its stage
 marks compulsory, with the form and field as context. The rule needs the compulsory flags in the
 dataset, which the import does not carry today, or a list fixed in the package that the metadata
 tests keep aligned. Who acts: the partner; the form refuses to save without the value once it is
-opened. Decided: documented only, until the import carries the compulsory flags of the data elements.
+opened. Decided: rule 74 for the day counts and rule 75 for the other compulsory answers that the
+analyses read, one finding per blank, with the list fixed in neoipcr; the answers that no analysis
+reads are documented only. A test of the Validation Report's strings
+(`scripts/modules/NeoIPC-Tools/Tests/ReportStringResources.Tests.ps1`) holds the list to
+`programStageDataElements.csv`, so an answer that becomes compulsory there fails it until somebody has
+sorted it into one of the two.
 
 ### G12 — Secondary bloodstream infection consistency
 
@@ -493,13 +510,17 @@ opened. Decided: documented only, until the import carries the compulsory flags 
 The protocol sets two requirements:
 
 1. Secondary-BSI organisms are recorded only when the secondary-BSI item is Yes, and then at least one.
-2. At least one of them matches an organism identified at the primary infection site.
+2. At least one of them matches an infectious agent identified at the primary infection site, where one
+   was identified there. Where none was, as always for NEC, the finding from the blood meets one of the
+   definitions of a laboratory-confirmed bloodstream infection instead.
 
 Requirement 1 is enforced at capture by hide and mandatory-field program rules only; the dataset holds
 both sides (`infectiousAgentFindings$secondary_bsi` against the form's `sec_bsi`), which rule 55
 compares post hoc. Requirement 2 is enforced at capture nowhere and post hoc by no rule yet; a
-pneumonia's or an SSI's primary and secondary findings sit on the same event, while NEC records no
-primary-site organisms, so the match could not be assessed there. The shapes that break requirement 1
+pneumonia's or an SSI's primary and secondary findings sit on the same event, so the match can be
+assessed there. A recognized pathogen from the blood always meets a definition; whether a common
+commensal does cannot be assessed, since the secondary-BSI section records neither features nor
+repeated specimens. The shapes that break requirement 1
 differ in who can see them. On an SSI the organisms recorded while the item is No, No follow-up or
 unanswered sit in a section the rule hides together with its fields, so they are invisible while the
 event is completed and removed once the client processes the reopened form. On a pneumonia or a NEC
@@ -514,8 +535,8 @@ Proposal:
    organisms);
 2. an event-level rule flagging the same shape on a pneumonia or a NEC, and Yes without an organism on
    any of the three forms;
-3. an event-level rule flagging a pneumonia or SSI whose secondary findings share no organism with its
-   primary findings. The match compares catalogue keys; a genus-level entry against a species-level one
+3. an event-level rule flagging a pneumonia or SSI whose primary findings name an infectious agent and
+   whose secondary findings share none with them. The match compares catalogue keys; a genus-level entry against a species-level one
    does not match, which is a limit to state on the rule.
 
 Who acts: the coordinating centre for proposal 1, the partner for proposals 2 and 3. Decided: proposal
@@ -523,9 +544,8 @@ Who acts: the coordinating centre for proposal 1, the partner for proposals 2 an
 unanswered, a form of which only infectious agents are stored included) it removes the whole
 secondary-BSI section, as the reopened form would blank it: every findings row in it, those that hold
 only a resistance or name companion as well as the infectious agents, and the names entered for them,
-counting the form once. Proposal 2 is rule 55. Proposal 3 waits on the protocol revision that
-settles whether requirement 2 applies when no infectious agent was identified (see the questions for
-the protocol authority below), and on production carrying the canonical metadata.
+counting the form once. Proposal 2 is rule 55. Proposal 3 waits on production carrying the
+canonical metadata.
 The package's infectious-agent tables come from one release of the canonical list,
 `infectious-agents-v0.2.0-alpha`, pinned by commit and by each file's SHA-256 in neoipcr's
 `data-raw/sysdata.R` (the pin, and the `neoipcr_unknown_infectious_agent_code` warning named below, are neoipcr's since
@@ -866,68 +886,27 @@ changed here; the protocol is normative and a conflict between it and the code i
   open enrolment should instead count as still ongoing is for the authority to say. That reading
   would flag every later enrolment of the patient as overlapping it, so an abandoned enrolment that
   never got its surveillance-end form would flag every later stay.
-- **The eligibility wording** in the introduction ("above 1500 g", "greater than 32 weeks") assigns
-  an infant of exactly 1500 g or exactly 32 weeks 0 days to no module, while the criteria section and
-  the examples table exclude such an infant from the core module (`sec-intro-what-you-reading-here`
-  against `sec-collect-case-eligibility-criteria-core`).
-- **The readmission type** is named "transferred to your centre ≥ 24h postnatal" in
-  `sec-collect-progress-chart`, an hours criterion, while `dd-admission-type` and the option set
-  define it as "the day after birth or later", a calendar-day criterion, with the middle value "on the
-  day of birth"; the two readings diverge around midnight, and the collection section should quote
-  the dictionary's value.
-- **The secondary-BSI window** is defined twice: `sec-collect-secondary-bloodstream-infection`
-  counts it from the day of first symptoms or of the first positive culture at the primary site,
-  `dd-secondary-bloodstream-infection` from the first symptoms only.
-- **The secondary-BSI match** (G12, requirement 2) is stated unconditionally in
-  `sec-collect-secondary-bloodstream-infection`, so a pneumonia without an identified infectious agent
-  could never have a secondary BSI. `dd-secondary-bloodstream-infection` admits any secondary sepsis
-  that meets a NeoIPC definition, clinical sepsis included, for which the match cannot be met either.
-  Whether the match applies only when an infectious agent was identified, and whether a secondary BSI
-  may be a clinical sepsis, decides the capture configuration's mandatory first slot, rule 55's "Yes
-  without an agent" arm, and G12's proposal 3. Under discussion for a protocol revision in
-  <https://github.com/NeoIPC/Surveillance-Toolkit/issues/156>.
 - **"Within 120 days of birth"** admits day of life 121 on a literal reading, which the examples
   table excludes (G2).
 - **The SSI follow-up overview** states 30 or 90 days by implant alone (`sec-collect`,
   `sec-collect-surgical-procedure-data-collection`), while the definitions restrict the 90 days to deep
   incisional and organ/space infections; rule 19 follows the definitions.
 - **Rule 50's bound** flags a device association only when the enrolment counts zero days of that
-  device, not fewer than three (four for a ventilated pneumonia): a device placed before a transfer
+  device, not fewer than three: a device placed before a transfer
   contributes days the enrolment does not count, and a day below the hour threshold is not a device
   day, so the protocol's bound could flag legitimate records. Whether the higher bound is intended
   for a stay's cumulative count is open (G8).
-- **Device association** is counted cumulatively in the example table ("≥ 3 CVC days on the day of
-  infection", `tbl-infection-device-relationship`) and as consecutive days in the data dictionary
-  (`dd-cvc-associated-bsi` and its siblings); the readings diverge when a device is removed and
-  re-inserted.
-- **A device-associated pneumonia** requires ventilation for at least four calendar days in
-  `sec-def-pneumonia` and `dd-respiratory-support-increase`, while `dd-inv-associated-pneumonia`,
-  `dd-niv-associated-pneumonia` and the data element's own description require three consecutive days
-  on the day of infection or the day before; the dictionary carries both readings.
 - **The NEC section** says the dataset records whether the patient has an intestinal perforation
   (`sec-def-necrotizing-enterocolitis`); no element of that name exists, and the nearest, the
   pneumoperitoneum imaging finding, is itself a definition criterion. The authority should say whether
-  that is the referent, add the element, or drop the sentence. The same section's symptom-based
-  criteria admit a spontaneous intestinal perforation (pneumoperitoneum with distension) that the
-  prose says not to record as NEC.
+  that is the referent, add the element, or drop the sentence.
 - **The admission date** is defined as the day of admission to the hospital (`dd-admission-date`),
   while patient days count the stay in the department (`dd-patient-days`); the two diverge for an
   infant admitted to the unit after a stay elsewhere in the hospital, and rules 3 and 18 hold the
   admission date and the patient days to the enrolment date. The dictionary also leaves open whether
   the days of a short absence of up to two days count as patient days; rule 18 counts them.
-- **The surveillance-end reason** that `sec-collect-progress-chart` names for a long absence,
-  "transfer", is not a distinct value in the protocol's own dictionary, which offers "Discharge or
-  transfer" and "Death", nor in the option set that mirrors it; the collection section should quote
-  the merged value or the dictionary should split it (G5).
 - **The NeoIPC-ID's scope** is platform-wide in one place and department-wide in another (G21).
 - **The 72-hour cut-off** is applied as days of life 1 to 3 (G23).
-- **The birth-weight strata** are written as below 500 g, 500 to 999 g, 1000 to 1499 g and above
-  1500 g, which leaves exactly 1500 g in no stratum (`sec-analysis`), and the standardized infection
-  rate section speaks of three classes where the chapter lists four
-  (`sec-analysis-standardized-infection-rate`).
-- **The antibiotic-use formulas** multiply by 100 where the prose says per 1000 patient days, and the
-  proportion of patients receiving a substance is written as therapy days over patient days where the
-  prose defines patients over patients (`sec-analysis-antibiotic-use`).
 
 ## Defects in the capture-time configuration
 
@@ -966,7 +945,7 @@ record; none is checkable.
 
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
-| `sec-intro-what-you-reading-here` | *(derived)* Infants with a birth weight above 1500 g and a gestational age greater than 32 weeks are outside the core module and belong to other NeoIPC modules. | Capture time | — | `NEOIPC_PATIENT_BW_1500_GRAMS_AND_GA_32_PLUS_WEEKS` | G1 |
+| `sec-intro-what-you-reading-here` | *(derived)* Infants with a birth weight of 1500 g or more and a gestational age of 32 weeks or more are outside the core module and belong to other NeoIPC modules. | Capture time | — | `NEOIPC_PATIENT_BW_1500_GRAMS_AND_GA_32_PLUS_WEEKS` | G1 |
 
 ### 1.4 Advice for Use and Requirements for Participation (`sec-intro-participation`)
 
@@ -1044,7 +1023,7 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `sec-collect-master-data-collection-sheet` | Each admission or readmission of an eligible patient to the neonatology department results in an enrolment. | Partial | 1 | program `NEOIPC_CORE` onlyEnrollOnce=false | G24 |
-| `sec-collect-master-data-collection-sheet` | An enrolled patient has admission information entered and follow-up data collected on patient progress charts. | Partial | 5, 26 | `NEOIPC_STG_ADM` autoGenerateEvent, openAfterEnrollment; `NEOIPC_ADMISSION_TYPE` compulsory; `NEOIPC_ADM_TYPE_2_PLUS` | G11 |
+| `sec-collect-master-data-collection-sheet` | An enrolled patient has admission information entered and follow-up data collected on patient progress charts. | Partial | 5, 26, 75 | `NEOIPC_STG_ADM` autoGenerateEvent, openAfterEnrollment; `NEOIPC_ADMISSION_TYPE` compulsory; `NEOIPC_ADM_TYPE_2_PLUS` | G11 |
 | `sec-collect-master-data-collection-sheet` | Follow-up is ended when the patient is discharged, transferred to another hospital or dies. | Partial | 43, 44, 48 | — | G24 |
 | `sec-collect-master-data-collection-sheet` | The surveillance-end data on the master data sheet or in the online system equals the totals of the patient progress chart (the chart is not submitted; rules 18 and 21 check the entered totals against the dates and each other, not against the chart). | Not checkable | — | `NEOIPC_SURV_END_*_DAYS_VR`, `NEOIPC_SURV_END_AB_SUBST_DAYS_VR` |  |
 | `sec-collect-master-data-collection-sheet` | When data is submitted to NeoIPC, all information collected on the master data collection sheet is entered into the online data entry system. | Not checkable | — | — |  |
@@ -1054,16 +1033,16 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `sec-collect-progress-chart` | An enrolled eligible patient is followed up with patient progress charts until death, transfer or discharge. | Partial | 43, 44, 48 | — | G24 |
-| `sec-collect-progress-chart` | Patient days, device days and antibiotic days are recorded in the progress chart, on a daily basis where possible. | Partial | 18 | the nine `NEOIPC_SURVEILLANCE_END_*_DAYS` counts compulsory | G11 |
+| `sec-collect-progress-chart` | Patient days, device days and antibiotic days are recorded in the progress chart, on a daily basis where possible. | Partial | 18, 74 | the nine `NEOIPC_SURVEILLANCE_END_*_DAYS` counts compulsory | G11 |
 | `sec-collect-progress-chart` | The patient progress chart is kept at the facility. | Not checkable | — | — |  |
 | `sec-collect-progress-chart` | A patient progress chart exists for every eligible infant throughout the surveillance period. | Not checkable | — | — |  |
 | `sec-collect-progress-chart` | One progress chart holds at most six antibiotic substances and further substances are documented on an additional chart. | Not checkable | — | `NEOIPC_SURVEILLANCE_END_AB_SUBST_01` to `_09` |  |
 | `sec-collect-progress-chart` | A patient's surveillance-end data is the sum of the data in the patient progress charts (the charts are not submitted; rules 18 and 21 check the entered totals, not the charts). | Not checkable | — | `NEOIPC_SURV_END_*_DAYS_VR`, `NEOIPC_SURV_END_PATIENT_DAYS_SET` |  |
 | `sec-collect-progress-chart` | Surveillance-end data is entered in the online reporting platform under the "surveillance end" event. | Partial | 6, 25, 43, 44 | `NEOIPC_STG_SURV_END` | G24 |
-| `sec-collect-progress-chart` | A patient who leaves the department for up to two days (e.g. for surgery) is not treated as transferred or discharged. | Partial | 17 | — | G5 |
+| `sec-collect-progress-chart` | A patient who leaves the department for up to two days (e.g. for surgery or an examination elsewhere), but is not discharged home, is not treated as transferred or discharged. | Partial | 17 | — | G5 |
 | `sec-collect-progress-chart` | The data for days spent outside the department during a short absence is recorded when the patient returns. | Not checkable | — | — |  |
-| `sec-collect-progress-chart` | When more than 48 hours pass between transfer and re-admission, data collection ends with "transfer" as the surveillance-end reason. | Not covered | — | option set `NEOIPC_SURVEILLANCE_END_REASON` (no distinct transfer value) | G5 |
-| `sec-collect-progress-chart` | A readmission after a more-than-48-hour absence is recorded as a new admission with admission type "transferred to your centre ≥ 24h postnatal". | Covered | 47 | `NEOIPC_ADMISSION_TYPE` compulsory, `NEOIPC_ADM_DOL_1` | G4 |
+| `sec-collect-progress-chart` | When more than 48 hours pass between transfer and re-admission, data collection ends with "Discharge/Transfer" as the surveillance-end reason. | Not covered | — | option set `NEOIPC_SURVEILLANCE_END_REASON` (no distinct transfer value) | G5 |
+| `sec-collect-progress-chart` | A readmission after a more-than-48-hour absence is recorded as a new admission with admission type "Transferred/readmitted to your hospital the day after birth or later". | Covered | 47 | `NEOIPC_ADMISSION_TYPE` compulsory, `NEOIPC_ADM_DOL_1` | G4 |
 
 ### 3.3 Surgical Procedure Data Collection (`sec-collect-surgical-procedure-data-collection`)
 
@@ -1101,12 +1080,12 @@ publications. None constrains a record; none is checkable.
 |---|---|---|---|---|---|
 | `sec-collect-device-associated-infection` | *(derived)* Infections following intravenous therapy or mechanical ventilation are recorded as device-associated with the vascular catheter or intubation. | Not checkable | — | `NEOIPC_BSI_DEV_ASS` compulsory, `NEOIPC_HAP_DEVICE_ASSOCIATION` compulsory |  |
 | `sec-collect-device-associated-infection` | A recorded device association is one of invasive ventilation (INV), non-invasive ventilation (NIV), central venous catheter (CVC) or peripheral venous catheter (PVC). | Capture time | — | option sets `NEOIPC_BSI_DEVICE_ASS`, `NEOIPC_HAP_DEVICE_ASS` |  |
-| `sec-collect-device-associated-infection` | Device association is purely time-based: an infection is device-associated only when the device was in use for the defined period before the infection. | Partial | 50 | — | G8 |
+| `sec-collect-device-associated-infection` | Device association is purely time-based: an infection is associated with a device that was in place on the day of infection or the day before, that day being at least the device's day 3, the day of placement counting as day 1. | Partial | 50 | — | G8 |
+| `sec-collect-device-associated-infection` | A device's days are counted anew from day 1 when it is placed again after a full calendar day without it; a shorter gap does not interrupt the count, nor does the exchange of one catheter or tube for another of the same kind. | Not checkable | — | — |  |
 | `sec-collect-device-associated-infection` | A bloodstream infection meeting both PVC and CVC association criteria is recorded as CVC-associated. | Not checkable | — | — |  |
-| `sec-collect-device-associated-infection` | A pneumonia during intermittent use of both invasive and non-invasive ventilation is recorded as INV-associated. | Not checkable | — | — |  |
-| `tbl-infection-device-relationship` | *(derived)* The example table counts device days cumulatively ("≥ 3 CVC days on the day of infection") whereas the data dictionary requires three consecutive days on the day of infection or the day before; the readings diverge when a device is removed and re-inserted. | Not checkable | — | — |  |
-| `tbl-infection-device-relationship` | An infection is device-associated when the device is in place on the day of infection with at least 3 device days accumulated on that day, and not when fewer than 3 device days have accumulated. | Partial | 50 | — | G8 |
-| `tbl-infection-device-relationship` | An infection is device-associated when no device is in place on the day of infection but at least 3 device days had accumulated on the day before infection. | Partial | 50 | — | G8 |
+| `sec-collect-device-associated-infection` | A pneumonia meeting both INV and NIV association criteria is recorded as INV-associated. | Not checkable | — | — |  |
+| `tbl-infection-device-relationship` | An infection is device-associated when the day of infection is at least day 3 of a device in place on that day, and not when it is day 1 or 2 of the device. | Partial | 50 | — | G8 |
+| `tbl-infection-device-relationship` | An infection is device-associated when no device is in place on the day of infection but the day before was at least day 3 of the device. | Partial | 50 | — | G8 |
 | `tbl-infection-device-relationship` | An infection is not device-associated when the device was in place neither on the day of infection nor on the day before. | Partial | 50 | — | G8 |
 
 ### 3.4.6 Secondary Bloodstream Infection (`sec-collect-secondary-bloodstream-infection`)
@@ -1115,9 +1094,10 @@ publications. None constrains a record; none is checkable.
 |---|---|---|---|---|---|
 | `sec-collect-secondary-bloodstream-infection` | A secondary bloodstream infection is recorded only against a pneumonia, NEC or SSI as its primary infection. | Capture time | — | the secondary-BSI item and slots exist on the pneumonia, NEC and SSI stages only; `NEOIPC_HAP_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_NEC_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_SSI_NO_SEC_BSI` |  |
 | `sec-collect-secondary-bloodstream-infection` | The secondary-BSI item of a pneumonia, NEC or SSI record may be "No follow-up" when the centre does not follow patients for secondary BSI. | Capture time | — | option set `NEOIPC_YES_NO_NO_FOLLOWUP` |  |
-| `sec-collect-secondary-bloodstream-infection` | A secondary BSI's blood specimen is collected between 3 days before and 13 days after the day of the primary infection. | Not checkable | — | — |  |
-| `sec-collect-secondary-bloodstream-infection` | The day of the primary infection is the day of first symptoms or of the first positive culture at the primary infection site. | Not checkable | — | — |  |
-| `sec-collect-secondary-bloodstream-infection` | At least one organism from the secondary BSI blood specimen matches an organism identified at the primary infection site. | Not covered | — | `NEOIPC_HAP_SEC_BSI_VAL_1_PLUS`, `NEOIPC_NEC_SEC_BSI_VAL_1_PLUS`, `NEOIPC_SSI_HAS_SEC_BSI` (slot 1 mandatory only) | G12 |
+| `sec-collect-secondary-bloodstream-infection` | A secondary BSI has an infectious agent identified from a blood specimen. | Covered | 55 | `NEOIPC_HAP_SEC_BSI_VAL_1_PLUS`, `NEOIPC_NEC_SEC_BSI_VAL_1_PLUS`, `NEOIPC_SSI_HAS_SEC_BSI` | G12 |
+| `sec-collect-secondary-bloodstream-infection` | A secondary BSI's blood specimen is collected between 3 days before and 13 days after the infection date of the primary infection. | Not checkable | — | — |  |
+| `sec-collect-secondary-bloodstream-infection` | Where no infectious agent was identified from the primary infection site, as always for NEC, the finding from the blood meets one of the definitions of a laboratory-confirmed bloodstream infection. | Not checkable | — | — |  |
+| `sec-collect-secondary-bloodstream-infection` | Where an infectious agent was identified from the primary infection site, at least one infectious agent from the secondary BSI blood specimen matches one identified there. | Not covered | — | `NEOIPC_HAP_SEC_BSI_VAL_1_PLUS`, `NEOIPC_NEC_SEC_BSI_VAL_1_PLUS`, `NEOIPC_SSI_HAS_SEC_BSI` (slot 1 mandatory only) | G12 |
 
 ### 4.1 Primary Sepsis / Bloodstream Infection (`sec-def-primary-sepsis-bloodstream-infection`)
 
@@ -1133,12 +1113,12 @@ publications. None constrains a record; none is checkable.
 
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
-| `sec-def-clinical-sepsis` | An intravenous antibiotic treatment day count includes both the day of the first dose and the day of the last dose. | Not checkable | — | — |  |
+| `sec-def-clinical-sepsis` | A systemic antibiotic treatment day count includes both the day of the first dose and the day of the last dose. | Not checkable | — | — |  |
 | `sec-def-clinical-sepsis` | Days without a dose between the first and the last dose count as antibiotic treatment days. | Not checkable | — | — |  |
 | `sec-def-clinical-sepsis` | Days after the last dose are not counted as antibiotic treatment days. | Not checkable | — | — |  |
-| `sec-def-clinical-sepsis` | For a patient who died, was discharged or was transferred before completing five days of intravenous antibiotics, the five-day criterion is met when treatment was scheduled for five days or more. | Not checkable | — | — |  |
+| `sec-def-clinical-sepsis` | For a patient who died, was discharged or was transferred before completing five days of systemic antibiotics, the five-day criterion is met when treatment was scheduled for five days or more. | Not checkable | — | — |  |
 | `def-clinical-sepsis` | A clinical sepsis has no positive microbiological blood or cerebrospinal fluid culture. | Partial | 59 | `NEOIPC_BSI_IF_NO_POS_CULTURE`, `NEOIPC_BSI_CLIN_SEPSIS_VR` | G15 |
-| `def-clinical-sepsis` | A clinical sepsis has intravenous antibiotic treatment of five or more days initiated. | Partial | 59 | `NEOIPC_BSI_IF_NO_POS_CULTURE`, `NEOIPC_BSI_CLIN_SEPSIS_VR` | G15 |
+| `def-clinical-sepsis` | A clinical sepsis has systemic antibiotic treatment of five or more days initiated. | Partial | 59 | `NEOIPC_BSI_IF_NO_POS_CULTURE`, `NEOIPC_BSI_CLIN_SEPSIS_VR` | G15 |
 | `def-clinical-sepsis` | A clinical sepsis has at least two of the listed clinical or laboratory features of generalized infection. | Partial | 59 | `NEOIPC_BSI_CLIN_SEPSIS_VR`, `NEOIPC_BSI_SET_FIRST_FINDING_COUNTS`, `NEOIPC_BSI_SET_COMMON_LAB_FINDINGS_COUNT`, `NEOIPC_BSI_SET_TOTAL_COMMON_FINDING_COUNTS`, the per-finding `NEOIPC_BSI_*_SET_COUNT` rules | G15 |
 
 ### 4.1.2 LCBSI caused by a Recognized Pathogen (`sec-def-lcbsi-caused-recognized-pathogen`, `def-lcbsi-pathogen`)
@@ -1162,7 +1142,7 @@ publications. None constrains a record; none is checkable.
 | `def-lcbsi-cc-lab-finding` | An LCBSI with common commensal and laboratory finding has at least one of the listed laboratory findings. | Capture time | — | `NEOIPC_BSI_LCBSI_CC_ONCE_NO_AB_VR`, `NEOIPC_BSI_SET_FIRST_FINDING_COUNTS` | G15 |
 | `def-lcbsi-cc-lab-finding` | An LCBSI with common commensal and laboratory finding has at least two of the listed clinical or laboratory features of generalized infection. | Capture time | — | `NEOIPC_BSI_LCBSI_CC_ONCE_NO_AB_VR` | G15 |
 | `def-lcbsi-cc-treatment` | An LCBSI with common commensal and five-day treatment has a common commensal recovered from one blood and/or CSF culture specimen (the branch that applies when the treatment flag is set and no multiple-specimen flag; nothing is refused). | Not checkable | — | `NEOIPC_BSI_AGENT_IF_NCC_OR_RECOVERED_MULT`, `NEOIPC_BSI_LCBSI_CC_MULT_OR_AB_5D_VR` |  |
-| `def-lcbsi-cc-treatment` | An LCBSI with common commensal and five-day treatment has intravenous antibiotic treatment of five or more days initiated. | Capture time | — | `NEOIPC_BSI_AB_TREATMENT`, `NEOIPC_BSI_LCBSI_CC_MULT_OR_AB_5D_VR` | G15 |
+| `def-lcbsi-cc-treatment` | An LCBSI with common commensal and five-day treatment has systemic antibiotic treatment of five or more days initiated. | Capture time | — | `NEOIPC_BSI_AB_TREATMENT`, `NEOIPC_BSI_LCBSI_CC_MULT_OR_AB_5D_VR` | G15 |
 | `def-lcbsi-cc-treatment` | An LCBSI with common commensal and five-day treatment has at least two of the listed clinical or laboratory features of generalized infection. | Capture time | — | `NEOIPC_BSI_LCBSI_CC_MULT_OR_AB_5D_VR` | G15 |
 
 ### 4.2 Necrotizing Enterocolitis (`sec-def-necrotizing-enterocolitis`, `def-nec-symptom`, `def-nec-surgical`)
@@ -1172,11 +1152,12 @@ publications. None constrains a record; none is checkable.
 | `sec-def-necrotizing-enterocolitis` | Intestinal perforation is recorded in the NEC dataset but is not a surveillance definition criterion, so its presence is neither required for nor by itself sufficient for recording an NEC. | Not checkable | — | — (no data element records it) |  |
 | `sec-def-necrotizing-enterocolitis` | An NEC meets either a combination of radiological findings and clinical signs or a diagnosis based on surgical and/or pathological evidence. | Covered | 60 | `NEOIPC_NEC_VR`, `NEOIPC_NEC_SET_FINDING_COUNTS`, `NEOIPC_NEC_IMG_CLIN_FINDINGS_CRIT_FULFILLED_TRUE`, `NEOIPC_NEC_SURG_FINDINGS_CRIT_FULFILLED_TRUE` | G15 |
 | `sec-def-necrotizing-enterocolitis` | An NEC record states whether the patient has an intestinal perforation. | Not checkable | — | — (no data element records it) |  |
-| `sec-def-necrotizing-enterocolitis` | A case with surgical evidence of intestinal perforation but no evidence of primary necrosis or pneumatosis intestinalis (e.g. spontaneous bowel perforation) is not recorded as NEC. | Not checkable | — | `NEOIPC_NEC_VR` |  |
+| `sec-def-necrotizing-enterocolitis` | A case with surgical evidence of intestinal perforation but no evidence of primary necrosis or pneumatosis intestinalis (e.g. spontaneous intestinal perforation or iatrogenic injury) is not recorded as NEC, nor is an intestinal perforation diagnosed without surgery that has another recognized cause and no evidence of pneumatosis intestinalis. | Not checkable | — | `NEOIPC_NEC_VR` |  |
 | `sec-def-necrotizing-enterocolitis` | An NEC meets either the symptom-based definition or the surgical definition. | Covered | 60 | `NEOIPC_NEC_VR`, `NEOIPC_NEC_IMG_CLIN_FINDINGS_CRIT_FULFILLED_TRUE`, `NEOIPC_NEC_SURG_FINDINGS_CRIT_FULFILLED_TRUE` | G15 |
 | `def-nec-symptom` | A symptom-based NEC has at least one of the listed radiological signs. | Covered | 60 | `NEOIPC_NEC_VR`, `NEOIPC_NEC_SET_FINDING_COUNTS` | G15 |
 | `def-nec-symptom` | A radiological sign for NEC is obtained by X-ray, CT, MRI or ultrasound. | Not checkable | — | — |  |
 | `def-nec-symptom` | A symptom-based NEC has at least one of the listed clinical signs. | Covered | 60 | `NEOIPC_NEC_VR`, `NEOIPC_NEC_SET_FINDING_COUNTS` | G15 |
+| `def-nec-symptom` | The clinical signs of a symptom-based NEC have no other recognized cause. | Not checkable | — | — (the description of the section `NEOIPC_NEC_STG_SECT_CLIN_SIGNS_SYMPTOMS` asks for it) |  |
 | `def-nec-surgical` | A surgical NEC has at least one surgical or pathological finding of extensive bowel necrosis or pneumatosis intestinalis. | Covered | 60 | `NEOIPC_NEC_VR`, `NEOIPC_NEC_SURG_FINDINGS_CRIT_FULFILLED_TRUE`, `NEOIPC_NEC_SET_FINDING_COUNTS`, `NEOIPC_NEC_EXTENSIVE_BOWEL_NECROSIS_VAL_TRUE`, `NEOIPC_NEC_PNEUMAT_INT_SURG_VAL_TRUE` | G15 |
 | `def-nec-surgical` | Extensive bowel necrosis qualifies as a surgical NEC finding only when more than 2 cm of bowel is affected. | Not checkable | — | — |  |
 
@@ -1184,17 +1165,16 @@ publications. None constrains a record; none is checkable.
 
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
-| `sec-def-pneumonia` | *(derived)* This section requires ventilation for at least 4 calendar days for a device-associated pneumonia, whereas the data dictionary requires 3 consecutive ventilation days on the day of infection or the day before; a pneumonia on ventilation day 3 with ventilation ending that day meets one and not the other. | Not checkable | — | `NEOIPC_HAP_DEFINITION_VR`, `NEOIPC_HAP_DEVICE_ASSOCIATION` |  |
 | `sec-def-pneumonia` | An escalation of respiratory support includes an increase in FiO2 need of at least 0.25 within 24 hours, judged on daily minimum FiO2 values. | Not checkable | — | — |  |
 | `sec-def-pneumonia` | Beginning non-invasive ventilatory support counts as new initiation of respiratory support, except when it is a switch from invasive ventilation. | Not checkable | — | — |  |
 | `sec-def-pneumonia` | Beginning invasive mechanical ventilation counts as escalation of respiratory support, including a switch from non-invasive support. | Not checkable | — | — |  |
-| `sec-def-pneumonia` | The respiratory-support initiation or escalation of a pneumonia does not improve within two days. | Not checkable | — | — |  |
+| `sec-def-pneumonia` | The respiratory-support initiation or escalation of a pneumonia lasts at least 2 days, until the end of the calendar day after the one it began on, or had not improved when the infant died, was discharged, or was transferred before. | Not checkable | — | — |  |
 | `sec-def-pneumonia` | A stable or improving baseline of at least two days precedes the respiratory-support initiation or escalation of a pneumonia. | Not checkable | — | — |  |
 | `sec-def-pneumonia` | A pneumonia organism counts only when identified from the respiratory tract by a testing method performed for clinical diagnosis or treatment, not by active surveillance culture/testing. | Not checkable | — | `NEOIPC_HAP_MICROBIOLOGICAL_TEST_RESULT` compulsory |  |
 | `sec-def-pneumonia`, `dd-organisms-lower-rt`, `dd-organisms-upper-rt` | A fungal or bacterial pneumonia pathogen counts only when identified from secretions of the lower respiratory tract; a viral one from the upper or lower tract. | Interface only | — | `NEOIPC_HAP_LOW_RESP_TRACT_SAMPLE_POS_INFER_TRUE`, `NEOIPC_HAP_LOW_RESP_TRACT_SAMPLE_POS_INFER_FALSE`, `NEOIPC_HAP_SET_VIRUS`, `NEOIPC_HAP_VIRUS_DETECTED_OR_LOW_RESP_SAMPLE_POS` (assignments that feed the definition count; nothing refuses a bacterium recorded from an upper-tract sample), option set `NEOIPC_HAP_RESPIRATORY_TRACT_SAMPLE_SOURCES` | G15 |
 | `sec-def-pneumonia` | A viral pneumonia pathogen is identified by gene, antigen or antibody (the detection method is not recorded). | Not checkable | — | — |  |
 | `sec-def-pneumonia` | Interleukin counts as a pneumonia laboratory criterion only when the laboratory's specification for a pathological value is fulfilled. | Not checkable | — | — |  |
-| `sec-def-pneumonia` | A pneumonia recorded as device-associated occurs in a patient ventilated (invasively or non-invasively) for at least 4 calendar days, counting the day ventilation starts as day 1. | Partial | 50 | `NEOIPC_HAP_DEVICE_ASSOCIATION` compulsory | G8 |
+| `sec-def-pneumonia` | A pneumonia is device-associated by the rule for every device (`sec-collect-device-associated-infection`), counting the day invasive or non-invasive ventilation starts as day 1. | Partial | 50 | `NEOIPC_HAP_DEVICE_ASSOCIATION` compulsory | G8 |
 | `sec-def-pneumonia` | The onset date of a device-associated pneumonia is no earlier than day 3 of ventilation. | Partial | 50 | — | G8 |
 | `def-pneumonia` | A pneumonia has at least one imaging finding showing new changes suggestive of pneumonia. | Capture time | — | `NEOIPC_HAP_DEFINITION_VR`, `NEOIPC_HAP_IMG_FINDINGS_CRIT_FULFILLED_TRUE`, `NEOIPC_HAP_IMG_FINDINGS_CRIT_FULFILLED_FALSE`, `NEOIPC_HAP_IMAGING_FINDINGS` compulsory | G15 |
 | `def-pneumonia` | A pneumonia imaging finding is obtained by X-ray, CT, MRI or ultrasound. | Not checkable | — | — |  |
@@ -1216,7 +1196,7 @@ publications. None constrains a record; none is checkable.
 | `sec-def-surgical-site-infection` | SSI follow-up for a surgical procedure ends early on death, transfer or discharge of the patient. | Not covered | — | — | G6 |
 | `sec-def-surgical-site-infection` | A revision procedure in the same area ends the SSI follow-up of the earlier procedure and starts a new follow-up period for the revision procedure. | Not covered | — | `NEOIPC_SURGERY_REVISION_PROCEDURE` compulsory | G13 |
 | `sec-def-surgical-site-infection` | A minor intervention such as a simple puncture of a hematoma/seroma is not a revision procedure and neither terminates SSI surveillance nor starts a new follow-up period. | Not checkable | — | — |  |
-| `sec-def-surgical-site-infection` | A surgical procedure record carries the main procedure and its associated ICHI code. | Capture time | — | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory, `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
+| `sec-def-surgical-site-infection` | A surgical procedure record carries the main procedure and its associated ICHI code. | Partial | 75 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory, `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
 | `sec-def-surgical-site-infection` | A surgical procedure record carries at most two further ICHI codes beyond the main procedure, and only for complex interventions that one main procedure cannot adequately describe (the cap is structural; the complexity condition is a judgement and not checkable). | Capture time | — | two side-code data elements exist |  |
 | `sec-def-surgical-site-infection`, `dd-ssi-type` | The reported SSI type (superficial incisional, deep incisional or organ/space) is the deepest tissue level at which SSI criteria are met during the surveillance period, so no finding of a deeper level is recorded beside a shallower type. | Interface only | — | `NEOIPC_SSI_INFECTION_TYPE_SUPERFICIAL`, `NEOIPC_SSI_INFECTION_TYPE_DEEP`, `NEOIPC_SSI_INFECTION_TYPE_ORGAN_SPACE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G15 |
 | `sec-def-surgical-site-infection` | *(derived)* When an SSI deepens during the surveillance period, its recorded infection day is the day the deepest-level criteria are met. | Not checkable | — | — |  |
@@ -1261,7 +1241,7 @@ publications. None constrains a record; none is checkable.
 | `sec-dd-enrolment` | The patient ID and the patient name are not part of the NeoIPC dataset and are never submitted to the data collection platform; the NeoIPC-ID is never the hospital patient ID or the patient name. | Not checkable | — | — |  |
 | `dd-ga` | Gestational age is recorded as completed weeks plus days at birth in the form weeks+days (e.g. 25+4). | Partial | 58 | `NEOIPC_PATIENT_GA_FORMAT_VR`, `NEOIPC_PATIENT_SET_GESTATION_DAYS_AND_WEEKS`, `NEOIPC_PATIENT_SET_TOTAL_GESTATION_DAYS`, `NEOIPC_PATIENT_WARN_GESTATION_DAYS_0_160_OR_310` (warning only) | G17 |
 | `dd-ga` | *(derived)* Gestational age is the obstetrician's calculated or estimated value; only where that is unavailable may the treating physician's assessment (e.g. Ballard score) be recorded. | Not checkable | — | — |  |
-| `dd-bw` | Birthweight is recorded in grams as the infant's weight immediately after birth; where it is unknown or highly pathological, the treating physician's estimate may be entered instead. | Not checkable | — | `NEOIPC_TEA_BIRTH_WEIGHT` INTEGER_POSITIVE, `NEOIPC_PATIENT_WARN_BW_1_299_OR_5000_PLUS` (warning only) |  |
+| `dd-bw` | Birth weight is recorded in grams as the infant's weight immediately after birth; where it is unknown or highly pathological, the treating physician's estimate may be entered instead. | Not checkable | — | `NEOIPC_TEA_BIRTH_WEIGHT` INTEGER_POSITIVE, `NEOIPC_PATIENT_WARN_BW_1_299_OR_5000_PLUS` (warning only) |  |
 | `dd-sex` | Sex is recorded as the phenotypic sex, and as undetermined when it cannot be determined from phenotype or genotype or the genotype is neither XX nor XY. | Not checkable | — | option set `NEOIPC_SEX_VALUES` |  |
 | `dd-delivery-mode` | Delivery mode takes exactly one value from the enumerated list of delivery modes. | Capture time | — | option set `NEOIPC_DELIVERY_MODES`, mandatory |  |
 | `dd-multiple-birth` | Multiple birth is flagged when the infant is part of a multiple birth. | Not checkable | — | `NEOIPC_TEA_MULTIPLE_BIRTH` TRUE_ONLY |  |
@@ -1274,7 +1254,7 @@ publications. None constrains a record; none is checkable.
 |---|---|---|---|---|---|
 | `dd-admission-date` | The admission form records the admission date as the day the patient is admitted to the hospital. | Partial | 3, 26 | DHIS2: the event date is required; `NEOIPC_ADM_DATE_MUST_MATCH_ENR_ADM_DATE` | G11 |
 | `dd-admission-date` | For an infant born in the hospital, the admission date equals the date of birth (no date of birth is collected; the checkable proxy is the admission day of life below). | Not checkable | — | `NEOIPC_ADM_TYPE_1` |  |
-| `dd-admission-type` | Admission type is one of: admitted from the delivery room (delivered in the hospital), transferred or readmitted on the day of birth, transferred or readmitted the day after birth or later. | Capture time | — | `NEOIPC_ADMISSION_TYPE` compulsory, option set `NEOIPC_ADMISSION_TYPES` | G3 |
+| `dd-admission-type` | Admission type is one of: admitted from the delivery room (delivered in the hospital), transferred or readmitted on the day of birth, transferred or readmitted the day after birth or later. | Covered | 75 | `NEOIPC_ADMISSION_TYPE` compulsory, option set `NEOIPC_ADMISSION_TYPES` | G3, G11 |
 | `dd-admission-on-day-of-life` | For an infant not delivered in the hospital, the day of life on the day of admission is recorded; for an inborn infant it is not (the configuration records 1). | Partial | 46 | `NEOIPC_ADM_TYPE_2_PLUS`, `NEOIPC_ADM_TYPE_1` | G3 |
 | `dd-admission-on-day-of-life` | Day of life counts from 1 on the day of birth, and each following calendar day starting at 00:00 is the next day of life, so admission on day of life is an integer of at least 1. | Partial | 46 | `NEOIPC_ADMISSION_DOL` INTEGER_POSITIVE, `NEOIPC_ADM_DOL_1`, `NEOIPC_ADM_DOL_VAL_150_PLUS` (warning only) | G3 |
 
@@ -1283,7 +1263,7 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `dd-surveillance-end-date` | The surveillance end form records the surveillance end date as the day data collection and follow-up for the patient stopped. | Partial | 4, 12, 13, 14, 15, 18, 25, 43, 44 | DHIS2: the event date is required | G24 |
-| `dd-surveillance-end-reason` | Surveillance end reason is one of "Discharge or transfer" and "Death". | Capture time | — | `NEOIPC_SURVEILLANCE_END_REASON` compulsory, option set `NEOIPC_SURVEILLANCE_END_REASON` |  |
+| `dd-surveillance-end-reason` | Surveillance end reason is one of "Discharge/Transfer" and "Death". | Covered | 75 | `NEOIPC_SURVEILLANCE_END_REASON` compulsory, option set `NEOIPC_SURVEILLANCE_END_REASON` | G11 |
 | `dd-patient-days` | Patient days count every day of the stay in the department including both the day of admission and the day of discharge/transfer/death, with no minimum duration of stay. | Covered | 18 | `NEOIPC_SURV_END_PATIENT_DAYS_SET`, `NEOIPC_SURVEILLANCE_END_PATIENT_DAYS` compulsory |  |
 | `dd-patient-days` | *(derived)* Patient days is at least 1, at most the number of calendar days from admission date to surveillance end date inclusive, and no other cumulative day count exceeds it. | Covered | 4, 18, 51 | the nine `NEOIPC_SURV_END_*_DAYS_VR` rules | G9 |
 | `dd-cvc-days`, `dd-pvc-days`, `dd-inv-days`, `dd-niv-days` | CVC and PVC days count each day on which the catheter was in place for at least 12 hours; INV and NIV days count each day on which the ventilation was given for more than 12 hours. | Not checkable | — | the four counts compulsory; `NEOIPC_SURV_END_CVC_DAYS_VR`, `NEOIPC_SURV_END_PVC_DAYS_VR`, `NEOIPC_SURV_END_INV_DAYS_VR`, `NEOIPC_SURV_END_NIV_DAYS_VR`, `NEOIPC_SURV_END_NIV_INV_DAYS_VR` |  |
@@ -1303,12 +1283,12 @@ publications. None constrains a record; none is checkable.
 | `dd-procedure-date` | A surgical procedure form records the procedure date as the day of the surgical procedure. | Partial | 15, 39, 40 | DHIS2: the event date is required | G24 |
 | `dd-procedure-description` | A surgical procedure form records a human-readable name or description of the procedure as used by surgeons in the institution. | Capture time | — | `NEOIPC_SURGERY_PROCEDURE_DESCRIPTION` compulsory | G11 |
 | `dd-procedure-description` | The procedure description holds the name or description of the procedure only, and nothing that could identify the patient or another person, such as a name, a date, a bed or a room, or a hospital record number. The dataset holds the text, but whether a free text identifies a person is a matter of judgement. | Not checkable | — | — |  |
-| `dd-main-procedure-code` | The main procedure code is an ICHI (International Classification of Health Interventions) code. | Partial | 22 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory | G24 |
+| `dd-main-procedure-code` | The main procedure code is an ICHI (International Classification of Health Interventions) code. | Partial | 22, 75 | `NEOIPC_SURGERY_MAIN_PROCEDURE_CODE` compulsory | G11, G24 |
 | `dd-main-procedure-code` | When several different procedures are performed in one surgery, the surgeon decides which is the main procedure (typically the most complex or the one with the highest infection risk). | Not checkable | — | — |  |
 | `dd-side-procedure-code` | Each side procedure code is an ICHI code. | Partial | 23, 24 | — | G24 |
 | `dd-side-procedure-code` | A surgical procedure form carries at most two side procedure codes. | Capture time | — | two side-code data elements exist |  |
 | `dd-duration` | Duration is the length of the surgical procedure in minutes (incision-to-suture time where available). | Capture time | — | `NEOIPC_SURGERY_DURATION` compulsory, INTEGER_POSITIVE |  |
-| `dd-wound-class` | Wound class is one of the four CDC wound classifications, assigned by a person involved in the procedure. | Capture time | — | `NEOIPC_SURGERY_WOUND_CLASS` compulsory, option set `NEOIPC_WOUND_CLASSES` |  |
+| `dd-wound-class` | Wound class is one of the four CDC wound classifications, assigned by a person involved in the procedure. | Covered | 75 | `NEOIPC_SURGERY_WOUND_CLASS` compulsory, option set `NEOIPC_WOUND_CLASSES` | G11 |
 | `dd-asa-score` | ASA score is a value of the American Society of Anesthesiologists' Physical Status Classification System. | Capture time | — | `NEOIPC_SURGERY_ASA_SCORE` compulsory, option set `NEOIPC_ASA_SCORE` |  |
 | `dd-endoscopic-procedure` | The endoscopic-procedure flag is Yes when the operation was performed entirely endoscopically and No otherwise. | Capture time | — | `NEOIPC_SURGERY_ENDOSCOPIC_PROCEDURE` compulsory |  |
 | `dd-emergency-procedure` | The emergency-procedure item is Yes, No or Unknown (no information available). | Capture time | — | `NEOIPC_SURGERY_EMERGENCY_PROCEDURE`, an optional boolean whose empty value stands for Unknown |  |
@@ -1325,13 +1305,13 @@ publications. None constrains a record; none is checkable.
 
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
-| `dd-infection-date` | An infection form records the infection date as the day the first infection symptoms appeared, or, when no symptoms occur, the day of the first positive culture at the primary infection site. | Partial | 12, 13, 14, 19, 27 to 38, 41, 42 | DHIS2: the event date is required; `NEOIPC_*_SET_DOL`, `NEOIPC_*_SET_LOS`; `NEOIPC_*_LOS_LESS_THAN_2`; `NEOIPC_*_DOL_VAL_LESS_THAN_4` (warnings only) | G24 |
+| `dd-infection-date` | An infection form records the infection date as the day the first infection symptoms appeared, or, when no symptoms occur, the day the specimen of the first positive culture or other microbiological test at the primary infection site was collected, or, without either, the day of the imaging, operation, or pathological examination that showed the infection; for an SSI that reaches a deeper level, the day the criteria for the reported level were first met. | Partial | 12, 13, 14, 19, 27 to 38, 41, 42 | DHIS2: the event date is required; `NEOIPC_*_SET_DOL`, `NEOIPC_*_SET_LOS`; `NEOIPC_*_LOS_LESS_THAN_2`; `NEOIPC_*_DOL_VAL_LESS_THAN_4` (warnings only) | G24 |
 | `dd-common-commensal` | A common commensal is a micro-organism commonly present on epithelium-covered body surfaces (e.g. coagulase-negative staphylococci), as designated in the Master Organism List. | Not checkable | — | `NEOIPC_BSI_AGENT_n_SET_NCC` |  |
 | `dd-mdros` | For each isolated organism, the applicable multidrug-resistant organism categories are selected. | Capture time | — | per slot and stage: `NEOIPC_*_AGENT_n_SET_<category>`, `NEOIPC_*_AGENT_n_MAYBE_<category>`, `NEOIPC_*_AGENT_n_NOT_<category>` | G16 |
 | `sec-dd-general-infection-data` | Each resistance category of an isolated organism takes exactly one of Yes (resistant), No (not resistant) or Not tested. | Capture time | — | option set `NEOIPC_YES_NO_NOT_TESTED` | G16 |
-| `sec-dd-general-infection-data` | Collecting secondary BSI data is optional, and a department not following patients for secondary BSI records No follow-up; Yes is recorded only when the patient developed a secondary sepsis meeting the definition. | Not checkable | — | option set `NEOIPC_YES_NO_NO_FOLLOWUP` |  |
-| `sec-dd-general-infection-data` | The secondary BSI field of an infection takes exactly one of Yes, No or No follow-up. | Capture time | — | `NEOIPC_NEC_SECONDARY_BSI`, `NEOIPC_HAP_SECONDARY_BSI`, `NEOIPC_SSI_SEC_BSI` compulsory, option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G11 |
-| `dd-secondary-bloodstream-infection` | A secondary BSI is a BSI seeded from a site-specific infection at another body site (not a catheter) and is attributed to a NEC, pneumonia or SSI when it occurs within the 17-day period from 3 days before to 13 days after the day of that infection's first symptoms. | Not checkable | — | — |  |
+| `sec-dd-general-infection-data` | Collecting secondary BSI data is optional, and a department not following patients for secondary BSI records No follow-up; Yes is recorded only when the patient developed a secondary BSI that meets the criteria. | Partial | 55 | option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G12 |
+| `sec-dd-general-infection-data` | The secondary BSI field of an infection takes exactly one of Yes, No or No follow-up. | Covered | 75 | `NEOIPC_NEC_SECONDARY_BSI`, `NEOIPC_HAP_SECONDARY_BSI`, `NEOIPC_SSI_SEC_BSI` compulsory, option set `NEOIPC_YES_NO_NO_FOLLOWUP` | G11 |
+| `dd-secondary-bloodstream-infection` | A secondary BSI is a BSI seeded from a site-specific infection at another body site (not a catheter) and is attributed to a NEC, pneumonia or SSI by the criteria of `sec-collect-secondary-bloodstream-infection`. | Partial | 55 | — | G12 |
 | `sec-dd-general-infection-data` | Secondary BSI organisms are recorded only when secondary BSI is Yes. | Partial | 55 | `NEOIPC_HAP_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_NEC_SEC_BSI_VAL_NO_VAL_OR_0`, `NEOIPC_SSI_NO_SEC_BSI`, `NEOIPC_HAP_SEC_BSI_VAL_1_PLUS`, `NEOIPC_NEC_SEC_BSI_VAL_1_PLUS`, `NEOIPC_SSI_HAS_SEC_BSI` | G12 |
 
 ### 5.3.2 BSI Specific Data (`sec-dd-bsi-specific-data`)
@@ -1339,11 +1319,11 @@ publications. None constrains a record; none is checkable.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `dd-cvc`, `dd-pvc` | A CVC is an intravascular catheter terminating at or close to the heart or in a great vessel; a PVC is a catheter placed into a peripheral vein that does not reach one of the great vessels. | Not checkable | — | — |  |
-| `dd-cvc-associated-bsi` | A primary BSI recorded as CVC-associated has the CVC in place for at least three consecutive days on the day of infection (first symptoms or first positive diagnostic test) or the day before. | Partial | 50 | — | G8 |
+| `dd-cvc-associated-bsi` | A primary BSI recorded as CVC-associated has the CVC in place for at least three consecutive days on the infection date or the day before. | Partial | 50 | — | G8 |
 | `dd-cvc-day`, `dd-pvc-day` | A CVC-day or PVC-day is a day on which the patient had the catheter in place for at least 12 hours cumulatively. | Not checkable | — | — |  |
-| `dd-pvc-associated-bsi` | A primary BSI recorded as PVC-associated has the PVC present for at least three consecutive days on the day of infection or the day before and does not meet the CVC-associated criteria. | Partial | 50 | — | G8 |
+| `dd-pvc-associated-bsi` | A primary BSI recorded as PVC-associated has the PVC present for at least three consecutive days on the infection date or the day before and does not meet the CVC-associated criteria. | Partial | 50 | — | G8 |
 | `dd-pvc-associated-bsi` | A BSI meeting both the PVC- and the CVC-association criteria is recorded as CVC-associated, not PVC-associated. | Not checkable | — | option set `NEOIPC_BSI_DEVICE_ASS` |  |
-| `dd-iv-antibiotic-initiated` | The intravenous antibiotic therapy criterion is met when antibiotic treatment for at least five days was initiated. | Not covered | — | `NEOIPC_BSI_AB_TREATMENT` TRUE_ONLY (a flag; the course length is not recorded) | G15 |
+| `dd-iv-antibiotic-initiated` | The systemic antibiotic therapy criterion is met when antibiotic treatment for at least five days was initiated. | Not covered | — | `NEOIPC_BSI_AB_TREATMENT` TRUE_ONLY (a flag; the course length is not recorded) | G15 |
 | `dd-iv-antibiotic-initiated` | In counting the five-day course, the day of the first dose, the day of the last dose and any dose-free days between them all count; days after the last dose do not; a course cut short by death, discharge or transfer counts when treatment was scheduled for five days or more. | Not checkable | — | — |  |
 | `dd-apnoea-or-oxygen-increase` | The apnoea/oxygen criterion is met by new or more frequent apnoea episodes lasting more than 20 seconds, an increased oxygen requirement, or an escalation of ventilatory support. | Not checkable | — | — |  |
 | `dd-enteral-feeding-intolerance` | The enteral feeding intolerance/abdominal distension/ileus criterion applies only without imaging or surgical findings suggesting NEC or spontaneous intestinal perforation. | Not checkable | — | — |  |
@@ -1356,17 +1336,17 @@ publications. None constrains a record; none is checkable.
 | `dd-portal-venous-gas` | Portal venous gas is the accumulation of gas bubbles in the portal vein and its branches. | Not checkable | — | — |  |
 | `dd-respiratory-support-increase` | A pneumonia form carries a Beginning or Increase in Respiratory Support criterion field. | Capture time | — | `NEOIPC_HAP_RESPIRATORY_SUPPORT` compulsory, `NEOIPC_HAP_RESP_SUPP_CRIT_FULFILLED_TRUE`, `NEOIPC_HAP_RESP_SUPP_CRIT_FULFILLED_FALSE` | G11 |
 | `dd-inv`, `dd-niv` | Invasive mechanical ventilation is ventilation via an endotracheal or tracheostomy tube; non-invasive ventilatory support is support via CPAP or high-flow nasal cannula. | Not checkable | — | — |  |
-| `dd-inv-associated-pneumonia` | A pneumonia recorded as INV-associated has the patient with an endotracheal or tracheostomy tube for at least 3 consecutive days on the day of infection (first symptoms or first positive culture) or the day before. | Partial | 50 | — | G8 |
+| `dd-inv-associated-pneumonia` | A pneumonia recorded as INV-associated has the patient with an endotracheal or tracheostomy tube for at least 3 consecutive days on the infection date or the day before. | Partial | 50 | — | G8 |
 | `dd-inv-day`, `dd-niv-day` | An INV-day or NIV-day is a day on which the patient received that ventilation for more than 12 hours cumulatively. | Not checkable | — | — |  |
 | `dd-inv-day`, `dd-niv-day`, `dd-inv-days`, `dd-niv-days` | *(derived)* No day is both an INV day and an NIV day, so INV days and NIV days together cannot exceed the patient days. | Covered | 51 | `NEOIPC_SURV_END_NIV_INV_DAYS_VR` | G9 |
-| `dd-niv-associated-pneumonia` | A pneumonia recorded as NIV-associated has the patient receiving non-invasive ventilatory support for at least 3 consecutive days on the day of infection or the day before. | Partial | 50 | — | G8 |
+| `dd-niv-associated-pneumonia` | A pneumonia recorded as NIV-associated has the patient receiving non-invasive ventilatory support for at least 3 consecutive days on the infection date or the day before and does not meet the INV-associated criteria. | Partial | 50 | — | G8 |
 | `dd-organisms-respiratory-tract`, `dd-organism-surgical-site` | Organisms identified from the respiratory tract or the surgical site count only when identified by a culture or non-culture microbiologic test performed for clinical diagnosis or treatment, not by active surveillance culture/testing. | Not checkable | — | — |  |
 | `dd-infection-at-surgery` | Infection Present at Time of Surgery is YES only when the sign of infection identified during the procedure applies to the depth of the SSI attributed to that procedure. | Not checkable | — | `NEOIPC_SSI_INFECTION_PRESENT` compulsory |  |
-| `dd-ssi-type` | An SSI form records the SSI type (depth). | Capture time | — | `NEOIPC_SSI_INFECTION_TYPE` compulsory, option set `NEOIPC_SSI_TYPE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G11 |
+| `dd-ssi-type` | An SSI form records the SSI type (depth). | Covered | 75 | `NEOIPC_SSI_INFECTION_TYPE` compulsory, option set `NEOIPC_SSI_TYPE`, `NEOIPC_SSI_NO_INFECTION_TYPE` | G11 |
 
 The text under `dd-respiratory-support-increase` and `dd-ssi-type` repeats the criteria inventoried
-under 4.3 and 4.4, including the four-calendar-day ventilation requirement of a device-associated
-pneumonia and the deepest-level rule for the SSI type.
+under 4.3 and 4.4, including the earliest infection date of a device-associated pneumonia and the
+deepest-level rule for the SSI type.
 
 ### 6 Data Analysis (`sec-analysis`)
 
@@ -1374,7 +1354,7 @@ pneumonia and the deepest-level rule for the SSI type.
 |---|---|---|---|---|---|
 | `sec-analysis` | *(derived)* Surveillance data from a department feeds both the department's own report and the reference reports, so a department's submitted data is pooled into the reference data set. | Not checkable | — | — |  |
 | `sec-analysis` | *(derived)* Every patient carries a birth weight in grams that places the record in one of four birth-weight strata used for core-module rates. | Partial | 57 | `NEOIPC_PATIENT_WARN_BW_EMPTY_REGULAR` (warning only), `NEOIPC_PATIENT_BW_MANDATORY_IF_GA_MISSING_REGULAR`, `NEOIPC_PATIENT_BW_AND_GA_MANDATORY_NEODECO` | G1 |
-| `sec-analysis` | *(derived)* The birth-weight strata boundaries are 500 g, 1000 g and 1500 g, written as < 500 g, 500–999 g, 1000–1499 g and > 1500 g (as written, a birth weight of exactly 1500 g falls in no stratum). | Not checkable | — | — |  |
+| `sec-analysis` | *(derived)* The birth-weight strata boundaries are 500 g, 1000 g and 1500 g, written as < 500 g, 500–999 g, 1000–1499 g and ≥ 1500 g. | Not checkable | — | — |  |
 
 ### 6.1.1 Device Utilization (`sec-analysis-device-utilization`)
 
@@ -1394,10 +1374,9 @@ pneumonia and the deepest-level rule for the SSI type.
 | `sec-analysis-antibiotic-use` | *(derived)* Antibiotic use is recorded per individual substance (therapy days per substance), not only as an overall antibiotic-day total. | Partial | 21, 52 | `NEOIPC_SURV_END_AB_SUBST_01_REQUIRE`, `NEOIPC_SURV_END_AB_SUBST_01_DAYS_REQUIRE` | G10 |
 | `sec-analysis-antibiotic-use` | *(derived)* Each recorded antibiotic substance is an entry of the List of Antibiotics, whose entries carry a WHO Anatomical Therapeutic Chemical (ATC) code from which the substance groups are derived, except for the substances the ATC index does not list, which carry a placeholder code. | Capture time | — | the generated option set `NEOIPC_ANTIMICROBIAL_SUBSTANCES` | G19 |
 | `sec-analysis-antibiotic-use` | *(derived)* Substances are grouped at ATC levels 1, 2, 4 and 5 only. | Not checkable | — | — |  |
-| `sec-analysis-antibiotic-use` | *(derived)* Substance and substance-group use rates are expressed per 1000 patient days according to the prose, while the formula that follows multiplies by 100. | Not checkable | — | — |  |
+| `sec-analysis-antibiotic-use` | *(derived)* Substance and substance-group use rates are expressed per 1000 patient days. | Not checkable | — | — |  |
 | `sec-analysis-antibiotic-use` | *(derived)* Total therapy days for a substance is a count of patient days and cannot exceed the patient days. | Covered | 53, 54, 62 | — | G10 |
 | `sec-analysis-antibiotic-use` | *(derived)* A patient counted as receiving a specific substance is also a patient receiving any antibiotic, so a record with any substance recorded has antibiotic days of at least one. | Covered | 52, 53 | `NEOIPC_SURV_END_AB_SUBST_01_HIDE` to `NEOIPC_SURV_END_AB_SUBST_09_HIDE` (slot 1 is hidden until the antibiotic days exceed zero, each later slot until the previous one holds a substance) | G10 |
-| `sec-analysis-antibiotic-use` | *(derived)* The stated formula for the proportion of patients receiving a substance divides therapy days by patient days, contradicting the prose definition (patients over patients) immediately before it. | Not checkable | — | — |  |
 
 ### 6.1.3 Protective Factor Implementation (`sec-analysis-protective-factor-implementation`)
 
@@ -1438,7 +1417,7 @@ pneumonia and the deepest-level rule for the SSI type.
 | Anchor | Constraint | Enforcement | Rules | Capture-time | Gap |
 |---|---|---|---|---|---|
 | `sec-analysis-standardized-infection-rate` | A standardized infection rate greater than one means more infections were observed than expected from the department's patient composition, exactly one the same number, and less than one fewer. | Not checkable | — | — |  |
-| `sec-analysis-standardized-infection-rate` | *(derived)* This paragraph refers to 3 birthweight classes whereas the chapter introduction lists 4 birth-weight groups. | Not checkable | — | — |  |
+| `sec-analysis-standardized-infection-rate` | *(derived)* Rates by birth weight are observed for the 4 birth-weight classes that the chapter introduction lists. | Not checkable | — | — |  |
 | `sec-analysis-standardized-infection-rate` | *(derived)* Patient days accrue to the department in which they were spent, so a transferred infant is surveilled per department stay and each department accounts only for its own days. | Partial | 17 | — | G24 |
 | `sec-analysis-standardized-infection-rate` | *(derived)* The SIR requires each patient's birth weight and the day of life of each surveilled day, so birth weight and the admission day of life are recorded for every patient (no date of birth is collected). | Partial | 46, 57 | `NEOIPC_ADMISSION_TYPE` compulsory, `NEOIPC_ADM_TYPE_2_PLUS`, `NEOIPC_ADM_TYPE_1`, `NEOIPC_PATIENT_BW_MANDATORY_IF_GA_MISSING_REGULAR`, `NEOIPC_PATIENT_BW_AND_GA_MANDATORY_NEODECO` | G1, G3 |
 | `sec-analysis-standardized-infection-rate` | *(derived)* The standardized infection rate is calculated for BSI and pneumonia only, from reference-database risks per day of life and birth weight. | Not checkable | — | — |  |

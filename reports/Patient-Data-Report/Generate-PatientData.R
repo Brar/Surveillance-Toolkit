@@ -4,7 +4,7 @@ script_dir <- dirname(
   sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))
 suppressPackageStartupMessages({
   source(file.path(script_dir, "../common/load-neoipcr.R"))
-  load_neoipcr(dev_pkg_path = file.path(script_dir, "../../neoipcr"))
+  load_neoipcr()
   source(file.path(script_dir, "../common/parse-args.R"))
   source(file.path(script_dir, "../common/logging.R"))
   source(file.path(script_dir, "../common/helpers.R"))
@@ -113,6 +113,8 @@ ds_opt <- neoipcr::dhis2_dataset_options(
   include_invalid_patients = TRUE,
   include_ineligible_patients = TRUE,
   include_incomplete = c("enrollments", "events"),
+  # The import returns a cancelled enrolment only when asked; an Article 15 copy must show it.
+  include_cancelled_enrollments = TRUE,
   # A copy of the stored record under GDPR Article 15 shows every value as stored.
   reconcile = FALSE,
   translate = TRUE

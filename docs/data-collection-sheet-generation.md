@@ -121,7 +121,7 @@ appears. A construct that hides something must never be a mask here.
 block, a mark or a run of text.
 
 The relative-`href` rule is why a raster referenced from a generated SVG is named relative to *that SVG*
-rather than to the document: an `xlink:href="img/LOGO_NEOIPC_2.png"` written from inside `img/` sends the
+rather than to the document: an `xlink:href="img/Example.png"` written from inside `img/` sends the
 renderer looking for `img/img/…`.
 
 **The artwork is read with an XML parser**, like every other SVG input here, and the body it inlines is
@@ -858,7 +858,7 @@ soft hyphen — no mapping entry, no exception list, and nothing to keep in step
 on the ASCII space alone, so U+00A0 is simply not a place a break can be taken — one mechanism says a
 word *may* divide here and the other says these two *may not*, and neither is the layout's decision to
 make. A threshold is where it earns its keep: `< 32 weeks` and `< 1500 g` are single terms, and a line
-ending on `Birthweight <` reads as a truncated sentence rather than as a comparison. The rule against
+ending on `Birth weight <` reads as a truncated sentence rather than as a comparison. The rule against
 non-breaking spaces in string resources is a rule against making a *layout* decision inside translatable
 text, and it admits a documented exception for exactly this; the documentation is in
 `common/figure-strings.yaml`, beside the strings that carry them.

@@ -35,6 +35,7 @@ report_path <- function(...) {
 # discards debug lines as the stand-ins of `helper-report-common.R` and
 # `render_case` do.
 install_render_setup <- function(report, ci) {
+  before <- ls(globalenv())
   suppressMessages(library(gt))
   # The Partner Report's setup loads patchwork for the `/` composition that
   # ends its case-mix figure chunks; the harness loads it the same way, so
@@ -49,12 +50,16 @@ install_render_setup <- function(report, ci) {
   source("../common/interval-flags.R")
   source("../common/withheld.R")
   source("../common/antibiotic-table-shape.R")
+  source("../common/legacy-dataset.R")
   # The Partner Report's setup sources its outlier framework whole at the top,
   # so every table chunk can classify measures with `classify_metrics()`; the
   # harness sources it the same way the render does, standing in the global
   # environment like the files above. The Reference Report has no such file.
   if (identical(report, "Partner-Report"))
     source("metric-states.R")
+  # Only the Reference Report has editions.
+  if (identical(report, "Reference-Report"))
+    source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
   locale_gt <<- "en"
   ci_config <<- ci
@@ -78,6 +83,11 @@ install_render_setup <- function(report, ci) {
   # recomputing the assignment through `setup_definition()`.
   nosocomial_severe_withheld <<- withheld_is_withheld(
     list(), "incidence_density_rate_table", part = "n", keys = c(inf = "si"))
+  # So do the opening on infectious agents and the methods text on the
+  # resistance rates, which name a withheld count and a withheld table.
+  infectious_agent_counts_withheld <<- FALSE
+  abr_table_withheld <<- FALSE
+  refer_to_ast_table <<- FALSE
   infectious_agent_rows <<- "groups"
   # The Partner Report's _setup.qmd always defines the reference dataset the
   # tables read their comparison columns from, NULL where no reference file
@@ -92,15 +102,25 @@ install_render_setup <- function(report, ci) {
     setup_definition(report, name, src = setup_src, optional = optional)
   }
   setup_def("compute_col_widths")
+  # The Partner Report alone prints a department's second share.
+  setup_def("share_col_widths", optional = TRUE)
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")
+  setup_def("summary_table_font_size")
   # The Reference header's licence imprint reads the copyright holder and the
   # citation its _setup.qmd defines; the Partner setup defines neither, so
   # these two reads install where the report's file has them and pass over
   # where it has none.
   setup_def("copyright_holder", optional = TRUE)
   setup_def("citation_text", optional = TRUE)
+  # The Reference Report's three infectious-agent table chunks read the slots
+  # they try from the slot lists its `_setup.qmd` assigns; the Partner setup
+  # names none of these, so these reads install where the report's file
+  # assigns them and pass over where it does not.
+  setup_def("abr_rate_slots", optional = TRUE)
+  setup_def("infectious_agent_resistance_slots", optional = TRUE)
+  setup_def("agent_per_infection_slots", optional = TRUE)
   setup_def("ci_pattern_text_wrap")
   setup_def("ci_pattern_text_default")
   setup_def("ci_pattern_text")
@@ -113,6 +133,20 @@ install_render_setup <- function(report, ci) {
     setup_def("join_group_names")
   }
   sR <<- get_string_resources(localeObj)
+  sR$decimal_mark <<- table_decimal_mark(locale_gt)
+  # The names one install puts in the global environment are that file's
+  # business and no other's: left standing, they let a later file read one
+  # report's string layer, locale or slot list for its own. Each install
+  # removes what it itself added, at the end of the file whose test called
+  # it, so nothing a test binds afterwards is touched and the second install
+  # of a file, adding nothing new, defers nothing.
+  added <- setdiff(ls(globalenv()), before)
+  if (length(added) > 0L) {
+    withr::defer({
+      present <- intersect(added, ls(globalenv()))
+      if (length(present) > 0L) rm(list = present, envir = globalenv())
+    }, envir = testthat::teardown_env())
+  }
   invisible(TRUE)
 }
 
@@ -143,6 +177,48 @@ setup_definition <- function(report, name, src = NULL, optional = FALSE) {
       i = "_setup.qmd must assign the name read once, for the harness to read it."))
   }
   eval(e[[1]], envir = globalenv())
+}
+
+# One labelled chunk of a report .qmd, whole, evaluated in the global
+# environment as the render evaluates it. The label is sought two ways, as
+# purl renders each: a chunk labelled in its fence header opens a `## ----`
+# separator of that name — the way `_setup.qmd` holds its chunks, which the
+# stored-path tests read, because `setup_definition` reads assignments
+# assigned exactly once at the top level and a stored path assigns its name
+# on two branches — while a chunk labelled with a `#|` line carries it as a
+# comment inside its region, the way `build_labelled_chunk` finds its table
+# chunk. A label matched other than exactly once, or opening a region
+# without code, refuses loudly.
+qmd_chunk <- function(path, label) {
+  src <- knitr::purl(path, quiet = TRUE, output = tempfile(fileext = ".R"))
+  lines <- readLines(src, warn = FALSE)
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) {
+    starts <- startsWith(lines[sep[i]], paste0("## ----", label, "----"))
+    any(starts || any(grepl(
+      paste0("^#\\|[[:space:]]*label:[[:space:]]*", label, "[[:space:]]*$"),
+      lines[(sep[i] + 1L):(ends[i] - 1L)])))
+  }, logical(1)))
+  if (length(region) != 1L || ends[region] - 1L < sep[region] + 1L) {
+    rlang::abort(c(
+      paste0("`", label, "` does not open exactly one region of the purled file"),
+      i = paste0(
+        "the .qmd file must hold the labelled chunk once, ",
+        "for the harness to read it.")))
+  }
+  body <- parse(text = paste(
+    lines[(sep[region] + 1L):(ends[region] - 1L)], collapse = "\n"))
+  if (length(body) == 0L) {
+    rlang::abort(c(
+      paste0("the region of `", label, "` holds no code"),
+      i = "an emptied chunk would leave its names unassigned; the test would fail on 'object not found'."))
+  }
+  eval(body, envir = globalenv())
+}
+
+setup_chunk <- function(report, label) {
+  qmd_chunk(report_path(report, "_setup.qmd"), label)
 }
 
 # The English table headers, read the way a render reads them: the shared
@@ -214,9 +290,30 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   # report computes rather than a copy the harness keeps.
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
-    setup_definition(report, "not_comparable_tables")
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    setup_definition(report, "not_comparable_tables", src = src)
+    # The surgery chunk reads whether its table prints from `_setup.qmd`
+    # (the section's prose reads the derived `surgery_prose_names_table`
+    # there), as does the chunk on infectious-agent detection, which the
+    # comparison texts name; the harness pulls the same readings so a case
+    # built through it sees the state the render would.
+    setup_definition(report, "surgery_table_state", src = src)
+    setup_definition(report, "detection_table_printed", src = src)
   }
   stem <- if (is.null(table)) label else table
+  # The infectious-agent table's state and the antibiotic table's layout now
+  # stand before their sections' headings, which the landscape page carries;
+  # the fold cannot reach them across the localized heading chunks, so the
+  # driven chunk reads them through their own labelled chunks, as the render
+  # has them.
+  stem_key <- sub("^tbl-", "", stem)
+  if (identical(stem_key, "agent-per-infection-rate"))
+    qmd_chunk(report_path(report, "_content.qmd"), "agent_table_state")
+  if (identical(stem_key, "antibiotic-utilization"))
+    qmd_chunk(
+      report_path(report, "tables", "_tbl-antibiotic-utilization.qmd"),
+      "abx_table_state")
   build_labelled_chunk(
     report_path(report, "tables",
                 paste0("_tbl-", sub("^tbl-", "", stem), ".qmd")),
@@ -295,6 +392,17 @@ render_case <- function(report, ci, data_name, data_value, label,
   # environment; `data_name` is the name that assignment reads, which every
   # render case gives it.
   setup_definition(report, "sparse_threshold")
+  # The Reference Report's surgery chunk reads whether its table prints from
+  # `_setup.qmd` (the section's prose reads the derived
+  # `surgery_prose_names_table` there); the harness pulls that same reading so
+  # a surgery case built through it sees the state the render would. The
+  # Partner Report's reading sits beside the `not_comparable_tables`
+  # derivation in `build_table_chunk`, which evaluates it for every Partner
+  # chunk.
+  if (identical(report, "Reference-Report") &&
+      exists("reference_data", envir = globalenv(), inherits = FALSE)) {
+    setup_definition(report, "surgery_table_printed")
+  }
   build_table_chunk(report, label, table = table, preceding = preceding)
 }
 
@@ -321,14 +429,14 @@ spanner_members <- function(gt_tbl) {
 }
 
 # The workings the interval engine stores beside the figures — effective
-# values, degrees of freedom, flags, open-side marks, zero-note marks,
+# values, degrees of freedom, design effects, flags, open-side marks, zero-note marks,
 # department counts, and the utilization table's unconsumed share columns —
 # and the interval text columns the merges consume are never printed, under
 # whatever prefix or suffix the table's naming gives them.
 engine_workings_shown <- function(gt_tbl) {
   shown <- shown_labels(gt_tbl)
   shown[grepl(
-    "effective_value|ci_df|no_interval|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
+    "effective_value|ci_df|design_effect|no_interval|few_departments|sparse_data|df_low|few_patients|n_contributing_patients|zero_departments|entering_departments|quartile_departments|q1_zero_note|_ci_lower_open|_ci_upper_open|_share|n_receiving|n_any_antibiotic|ci_text|_open$",
     shown)]
 }
 

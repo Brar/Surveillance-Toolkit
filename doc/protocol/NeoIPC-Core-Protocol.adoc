@@ -10,7 +10,7 @@ The text of this protocol is © The NeoIPC Project Consortium and is licensed un
 
 * The *<<sec-ab-list>>* is a NeoIPC compilation derived from the WHO AWaRe classification of antibiotics, 2025 (WHO. https://doi.org/10.2471/B09489[The selection and use of essential medicines, 2025: WHO AWaRe (access, watch, reserve) classification of antibiotics for evaluation and monitoring of use]. Geneva: World Health Organization; 2025. Licence: CC BY-NC-SA 3.0 IGO), and every systemic substance it carries is an entry of that classification. As an adaptation of the ShareAlike-licensed AWaRe classification it is licensed under the Creative Commons https://creativecommons.org/licenses/by-nc-sa/3.0/igo/[Attribution-NonCommercial-ShareAlike 3.0 IGO (CC BY-NC-SA 3.0 IGO)] licence. The ATC codes and group names it carries are reproduced verbatim from the WHO Collaborating Centre for Drug Statistics Methodology https://www.whocc.no/[ATC/DDD index] (© World Health Organization); the substance names are International Nonproprietary Names.
 
-* The *<<sec-agent-list>>* lists organism names and their taxonomic classification, compiled from the CDC https://www.cdc.gov/nhsn/index.html[NHSN Organism List], the https://lpsn.dsmz.de/[List of Prokaryotic names with Standing in Nomenclature (LPSN)], https://www.mycobank.org/[MycoBank] and the https://ictv.global/taxonomy/[International Committee on Taxonomy of Viruses (ICTV)]. It reproduces only taxonomic facts, which are not subject to copyright, and is provided under this protocol's CC BY 4.0 licence with attribution to those sources. (The full infectious-agent ontology in the source repository, which incorporates more than nomenclature, is separately licensed CC BY-NC-ND 4.0.)
+* The *<<sec-agent-list>>* lists the names of infectious agents and their taxonomic classification, the reporting groups into which the NeoIPC Surveillance sorts them, and the Gram reaction and oxygen requirement of the bacteria. It is compiled from the CDC https://www.cdc.gov/nhsn/index.html[NHSN Organism List], the https://lpsn.dsmz.de/[List of Prokaryotic names with Standing in Nomenclature (LPSN)], the https://doi.org/10.1099/ijsem.0.006943[List of Recommended Names for bacteria of medical importance (LoRN)], https://www.mycobank.org/[MycoBank], the https://ictv.global/taxonomy/[International Committee on Taxonomy of Viruses (ICTV)], the https://doi.org/10.2900/7455254[HAI-Net ICU protocol] of the European Centre for Disease Prevention and Control (ECDC), whose categories the reporting groups follow, and https://bacdive.dsmz.de/[BacDive] (licence: CC BY 4.0). Of these sources it reproduces only facts and the names of ECDC's categories, and it cites its evidence by identifier; the groups and their definitions are NeoIPC's own. It is provided under this protocol's CC BY 4.0 licence with attribution to those sources. (The full infectious-agent ontology in the source repository, which incorporates more than nomenclature, is separately licensed CC BY-NC-ND 4.0.)
 
 Because the List of Antibiotics is CC BY-NC-SA 3.0 IGO, the compiled PDF **as a whole** may be used and shared for **non-commercial purposes only**, and any adaptation of that list must be shared under the same terms (ShareAlike).
 
@@ -20,7 +20,7 @@ Because the List of Antibiotics is CC BY-NC-SA 3.0 IGO, the compiled PDF **as a 
 === What are you reading here?
 This document is the surveillance protocol for the core module of the NeoIPC surveillance which covers surveillance of nosocomial infections in Very Low Birth Weight (VLBW)/ Very Preterm (VPT) Infants.
 It is part of a toolkit for the surveillance of healthcare-associated infections (HAI) in neonatology that we developed within the NeoIPC project.
-If you want to perform surveillance of early-onset infections or of healthcare-associated infections in infants with a birth weight above 1500 g and a gestational age greater than 32 weeks, the toolkit provides additional methods that are covered in separate protocols.
+If you want to perform surveillance of early-onset infections or of healthcare-associated infections in infants with a birth weight of 1500 g or more and a gestational age of 32 weeks or more, the toolkit provides additional methods that are covered in separate protocols.
 
 This protocol provides methodological reference and support for HAI surveillance in neonatal departments or for those planning to develop an HAI surveillance programme.
 By adhering to the methods and definitions we specify here, you can ensure that the surveillance data you generate is comparable to the reference data in the NeoIPC project, even if you are not actively participating in the project.
@@ -73,8 +73,8 @@ If you collect and submit data, and are responsible for quality improvement, it 
 You should make sure that the whole data collection team in your centre accept the data definitions contained in this protocol and submit their data accordingly.
 To be able to generate up-to-date reference reports on a regular schedule, NeoIPC requires participants to regularly submit data via the web-based interface and to ensure that their software and hardware systems meet the minimum requirements.
 
-Your center's policies and procedures must ensure patient privacy and data security.
-It is important to protect patients' personal information and other information that can lead to their identification in accordance with the laws and policies applicable to your center.
+Your centre's policies and procedures must ensure patient privacy and data security.
+It is important to protect patients' personal information and other information that can lead to their identification in accordance with the laws and policies applicable to your centre.
 Do not send patient personal information to the NeoIPC network.
 
 We will ensure to keep the disaggregated data submitted by each department strictly confidential and provide you with regular standardized and stratified reference reports that contain aggregated data so that no individual patient or department can be identified.
@@ -153,7 +153,7 @@ A third data collection sheet must also be fulfilled, if the patient undergoes a
 
 In addition, if an eligible infant develops a healthcare-associated infection within the NeoIPC follow-up period, the corresponding infection data collection sheet/sheets should also be fulfilled:
 
-* Blood stream infection
+* Bloodstream infection
 * Pneumonia
 * Necrotizing enterocolitis
 * Surgical site infection
@@ -204,7 +204,7 @@ Whenever an eligible patient is admitted or readmitted to one of the wards in yo
 ==== Pseudonymization Table
 If you have a legal or other requirement to unambiguously identify patients in the online reporting platform, you must assign each patient a NeoIPC-ID at the time of enrolment.
 The NeoIPC-ID is a unique random identifier, which allows you to identify that patient within your department.
-This makes it possible for you to use the anonymous data stored in the system to refer to specific patients, e.g. in case of readmission or data correction, but makes it impossible for third parties to do the same.
+This makes it possible for you to use the pseudonymized data stored in the system to refer to specific patients, e.g. in case of readmission or data correction, but makes it impossible for third parties to do the same.
 
 Each patient can only have one NeoIPC identification number.
 When a patient is discharged and then readmitted, the initial follow-up ends at the time of discharge, and a new enrolment must be made using the same NeoIPC ID number when the patient is readmitted.
@@ -249,7 +249,7 @@ image::NeoIPC-Core-Master-Sheet.svg[Master data collection sheet,{full-width},pd
 ==== Patient Progress Chart
 Eligible patients who have been enrolled in the system must be followed up using patient progress charts until death, transfer, or discharge.
 Cumulative risk and protective factors such as patient days, device days, and antibiotic days are recorded in the chart, if possible on a daily basis.
-This chart must be kept at your facility and to simplify data collection and patient follow-up.
+This chart must be kept at your facility and serves to simplify data collection and patient follow-up.
 You must maintain patient progress chart(s) for every eligible infant during the surveillance period.
 It is possible to enter up to six different antibiotic substances in one chart.
 If your patient has received more than six types of antibiotics, please use an additional chart to document them.
@@ -258,10 +258,11 @@ When a patient is discharged, transferred to another hospital, or dies, you need
 This data must be ultimately entered into the online reporting platform under the event “surveillance end”.
 You can use the master data collection sheet to save this data locally.
 
-For simplicity, patients who leave their department for up to two days (i.e., for surgery) are not considered transferred or discharged.
+For simplicity, patients who leave their department for up to two days (e.g., for surgery or an examination elsewhere) are not considered transferred or discharged.
+This does not apply to patients who are discharged home.
 You should record the data for days not spent in the department upon re-admission.
-If there are more than 48 hours between transfer and re-admission, you must end data collection for that patient and select "transfer" as the reason for the end of surveillance.
-In this case, any readmission should be recorded as a new admission, and the admission type must be selected as “transferred to your centre ≥ 24h postnatal”.
+If there are more than 48 hours between transfer and re-admission, you must end data collection for that patient and select “Discharge/Transfer” as the reason for the end of surveillance.
+In this case, any readmission should be recorded as a new admission, and the admission type must be selected as “Transferred/readmitted to your hospital the day after birth or later”.
 
 [#fig-progress-chart]
 .Patient progress chart
@@ -290,7 +291,7 @@ Since only the latter are immediately actionable for the healthcare professional
 Although a fixed time-based cut-off value does not exactly capture whether an infection was acquired from the NICU environment, there is a relatively broad international consensus that a 72-hour cut-off value serves as a good estimator for nosocomial infections in neonatology.
 For this reason, infections, where the first symptoms occur within a 72-hour window after birth, should not be considered nosocomial infections and therefore should not be recorded in the NeoIPC core module.
 It is, however, possible to record them separately as early-onset infections if you opt into the NeoIPC early-onset infection module.
-If an infection begins before 72 hours and is clearly hospital-acquired (i.e., there are clear signs of infection on the catheter entry site) or starts after 72 hours and is clearly vertical (e.g., all transplacental infections that are not evident at birth, like toxoplasmosis, CMV, HIV, rubella, and syphilis), this cut-off value can be ignored.
+If an infection begins before 72 hours and is clearly hospital-acquired (e.g., there are clear signs of infection on the catheter entry site) or starts after 72 hours and is clearly vertical (e.g., all transplacental infections that are not evident at birth, like toxoplasmosis, CMV, HIV, rubella, and syphilis), this cut-off value can be ignored.
 
 For patients that are transferred or re-admitted to a ward in your neonatology department, there is an additional cut-off value that needs to be applied.
 In this case, an infection is only considered a nosocomial infection if the day of symptom onset is greater than or equal to day 3 of the patient’s hospital stay, where the day of admission is regarded as day 1.
@@ -350,7 +351,11 @@ In NeoIPC the following device associations are recorded:
 . Peripheral venous catheter (PVC) associated infections
 
 Since the establishment of a causative relationship between a device and a hospital-acquired infection is difficult and infeasible in many neonatology settings, NeoIPC focuses on a time-based association only.
-To create an association between a device and infection, the device must have been in use for a defined period prior to infection.
+An infection is associated with a device if the device was in place on the day of infection (the <<dd-infection-date,infection date>>) or on the day before, and on that day it was at least the device's day 3, the day of placement counting as day 1.
+
+If a full calendar day passes without the device, its days are counted anew from day 1 when it is placed again.
+A shorter gap does not interrupt the count.
+The device here is the kind of device (CVC, PVC, INV, or NIV), not the single catheter or tube: a CVC replaced by another CVC on the same or the next day, such as an umbilical venous catheter by a PICC, continues the count.
 
 [#tbl-infection-device-relationship]
 .Example showing the relationship between infection and device for device associated infections
@@ -358,17 +363,18 @@ To create an association between a device and infection, the device must have be
 |===
 |Days |Device in Place |Device Association (if this is the day of infection) |Comments
 
-|Day 1 |CVC |No [.red]#☐# |< 3 CVC days on the day of infection
-|Day 2 |CVC |No [.red]#☐# |< 3 CVC days on the day of infection
-|Day 3 |CVC |Yes [.green]#☑# |≥ 3 CVC days on the day of infection
-|Day 4 |No device |Yes [.green]#☑# |No CVC on the day of infection but ≥ 3 CVC days on the Day 3 (the day before infection)
-|Day 5 |No device |No [.red]#☐# |No CVC on the day of infection or on day before infection
-|Day 6 |No device |No [.red]#☐# |No CVC on the day of infection or on day before infection
+|Day 1 |CVC |No [.red]#☐# |Day 1 of the CVC, the day of placement
+|Day 2 |CVC |No [.red]#☐# |Day 2 of the CVC
+|Day 3 |CVC |Yes [.green]#☑# |Day 3 of the CVC
+|Day 4 |No device |Yes [.green]#☑# |No CVC on the day of infection, but day 3 of the CVC on the day before
+|Day 5 |No device |No [.red]#☐# |No CVC on the day of infection or on the day before
+|Day 6 |No device |No [.red]#☐# |No CVC on the day of infection or on the day before
+|Day 7 |CVC |No [.red]#☐# |Day 1 of the new CVC, since at least 1 full calendar day passed without one
 |===
 
 If a patient developing a bloodstream infection meets the criteria for both, PVC and CVC association, the CVC is considered as the device with the relatively higher infection risk and the BSI should be recorded as CVC-associated BSI.
 
-If both invasive and non-invasive ventilation were used intermittently, pneumonia should be recorded as INV-associated pneumonia.
+If a patient developing a pneumonia meets the criteria for both, INV and NIV association, the pneumonia should be recorded as INV-associated pneumonia.
 
 <<<
 [#sec-collect-secondary-bloodstream-infection]
@@ -378,10 +384,14 @@ Collecting data on secondary BSI is optional; therefore, it is possible to selec
 
 To assign a secondary bloodstream infection to a pneumonia, NEC, or an SSI, the following criteria must be met:
 
-. The blood specimen is collected in the period between 3 days prior and 13 days after the day of primary infection (day of primary infection=first symptoms or first positive culture at the primary infection site).
+. An infectious agent was identified from a blood specimen.
 +
 **AND**
-. At least one organism from the blood specimen matches an organism identified from the primary infection site.
+. The blood specimen was collected in the 17-day period from 3 days before to 13 days after the <<dd-infection-date,infection date>> of the pneumonia, NEC, or SSI.
++
+**AND**
+. If an infectious agent was also identified from the primary infection site, at least one infectious agent from the blood specimen matches one identified there.
+If none was identified there, which is always so for NEC, since its form records none, the finding from the blood meets one of the definitions of a laboratory-confirmed bloodstream infection (xref:sec-def-lcbsi-caused-recognized-pathogen[LCBSI caused by a Recognized Pathogen] or xref:sec-def-lcbsi-caused-common-commensals[LCBSI caused by Common Commensals]).
 
 [#sec-def]
 == Infection Definitions
@@ -432,7 +442,8 @@ include::{locale-dir}/definitions/NeoIPC-Core-LCBSI-With-Common-Commensal-Defini
 Necrotizing Enterocolitis (NEC) surveillance criteria consist of either a combination of radiological findings and clinical signs or a diagnosis based on surgical and/or pathological evidence.
 The NEC dataset includes information on whether the patient has an intestinal perforation.
 However, this is not one of the surveillance definition criteria.
-This means that you should not report cases where you have surgical evidence of intestinal perforation without evidence of primary necrosis or pneumatosis intestinalis (e.g. spontaneous bowel perforation) as NEC.
+This means that you should not report cases where you have surgical evidence of intestinal perforation without evidence of primary necrosis or pneumatosis intestinalis (e.g., spontaneous intestinal perforation or iatrogenic injury) as NEC.
+The same applies to an intestinal perforation that was diagnosed without surgery if it has another recognized cause and there is no evidence of pneumatosis intestinalis.
 
 include::{locale-dir}/definitions/NeoIPC-Core-Necrotizing-Enterocolitis-Definition.adoc[]
 
@@ -442,8 +453,8 @@ Pneumonia in neonates is an entity that is very difficult to define for surveill
 
 include::{locale-dir}/definitions/NeoIPC-Core-Pneumonia-Definition.adoc[]
 
-NOTE: To meet the criteria of device associated hospital-acquired pneumonia, patients must be ventilated for at least 4 calendar days (day 1 is the day invasive/non-invasive ventilation starts).
-The earliest date of the event is day 3 of ventilation.
+NOTE: A pneumonia is associated with a device by the rule that holds for every device (see xref:sec-collect-device-associated-infection[Device-associated Infection]).
+The earliest infection date of an INV-associated pneumonia is therefore day 3 of INV, and that of an NIV-associated pneumonia day 3 of NIV; the days of INV and NIV are counted separately.
 
 **Examples**
 
@@ -451,7 +462,7 @@ The earliest date of the event is day 3 of ventilation.
 .Hospital-acquired pneumonia - no device association
 [%unbreakable, cols=">1,1,2"]
 |===
-|Patient day |Patient´s condition |Comments
+|Patient day |Patient's condition |Comments
 
 |1 |No device, stable |
 |2 |No device, stable |Baseline day 1
@@ -464,7 +475,7 @@ The earliest date of the event is day 3 of ventilation.
 .Hospital-acquired pneumonia - device associated
 [%unbreakable, cols=">1,1,2"]
 |===
-|NIV/INV Day |Daily minimum FiO~2~ (oxygen concentration, %) |Comments
+|Day of INV or of NIV (the same kind throughout) |Daily minimum FiO~2~ (fraction of inspired oxygen) |Comments
 
 |1 |1.00 |
 |2 |1.00 |
@@ -486,7 +497,7 @@ The following surveillance times apply in detail (day 1 = the procedure date):
 * Deep incisional SSI: 30 days or 90 days if an implant has been left in place
 * Organ/Space SSI: 30 days or 90 days if an implant has been left in place
 
-Follow-up for SSIs can be terminated preliminarily for a surgical procedure for two reasons:
+Follow-up for SSIs can be terminated prematurely for a surgical procedure for two reasons:
 
 * Death, transfer, or discharge of the patient.
 * A revision procedure in the same area. +
@@ -535,7 +546,7 @@ NOTE: A companion machine-readable *data dictionary* — a spreadsheet listing e
 === Patient Master Data
 [#sec-dd-enrolment]
 ==== Enrolment
-[[dd-enrolling-organization-unit]]Enrolling organization unit:: The unit you want to register the new patient.
+[[dd-enrolling-organization-unit]]Enrolling organization unit:: The unit you want to register the new patient in.
 [[dd-neoipc-id]]NeoIPC-ID (NeoIPC patient identifier):: The unique id you assign to the patient for tracking in the reporting platform.
 We advise you to store this information in a pseudonymization list.
 +
@@ -552,7 +563,7 @@ They are available on the data collection paper sheets so that you can identify 
 
 [[dd-ga]]Gestational age (GA):: The gestational age, expressed in completed weeks and days (e.g., 25 weeks and 4 days: 25+4) at the time of birth.
 Typically this refers to the gestational age as it was calculated or estimated by the mother's obstetrician but where this is not available (e.g. in unobserved pregnancies) the gestational age assessed by the treating physician (e.g. via the Ballard score) may be recorded.
-[[dd-bw]]Birthweight (BW):: The infant’s weight immediately after birth in grams.
+[[dd-bw]]Birth weight (BW):: The infant’s weight immediately after birth in grams.
 Typically this value is based on a measurement but in case the birth weight is unknown or has a highly pathological value that does not reflect the maturity of the infant (e.g. hydrops fetalis) you can enter the birth weight that is estimated by the treating physician.
 [[dd-sex]]Sex:: Typically the phenotypic sex of the patient.
 If sex cannot be determined from the patient's phenotype or genotype, or if the genotype is neither XX nor XY, it is considered undetermined for purposes of surveillance.
@@ -588,11 +599,11 @@ The next day, starting at 00:00, is the second day of life.)
 [[dd-surveillance-end-reason]]Surveillance end reason:: The reason for ending data collection.
 One of the following:
 +
-* Discharge or transfer
+* Discharge/Transfer
 * Death.
 [[dd-patient-days]]Patient days:: The cumulative number of days the patient stayed in the department, including the day of admission and the day of discharge/transfer/death (no minimum duration of stay).
 [[dd-cvc-days]]CVC days:: The cumulative number of days when a central venous catheter was in place for at least 12 hours/day.
-[[dd-pvc-days]]PVC days:: The cumulative number of days when a peripheral vascular catheter was in place for at least 12 hours/day.
+[[dd-pvc-days]]PVC days:: The cumulative number of days when a peripheral venous catheter was in place for at least 12 hours/day.
 [[dd-inv-days]]INV days:: The cumulative number of days when the infant was on invasive ventilation (intubated) for more than 12 hours/day.
 [[dd-niv-days]]NIV days:: The cumulative number of days when the infant was on non-invasive ventilation (not intubated; e.g. high flow nasal cannulae or CPAP) for more than 12 hours/day.
 [[dd-human-milk-days]]Human milk days:: The cumulative number of days the patient’s enteral feeding exclusively consists of (own mother’s or donor) breast milk.
@@ -604,7 +615,7 @@ Days where no doses were applied between the first and the last dose (e.g., skip
 Days after the last dose are not counted irrespective of the measured or assumed drug level in the patient.] when the infant received (any) systemic antibiotics.
 Only one antibiotic day can be recorded per day, which means that a day when the patient received multiple antibiotics is still counted as one antibiotic day.
 [[dd-antibiotic-days-per-substance]]Antibiotic days, per substance 1, 2, 3, …:: The cumulative number of daysfootnote:ab-days-comment[] when the infant received a specified systemic antibiotic substance.
-Exp.: Gentamicin days
+Example: Gentamicin days
 
 [#sec-dd-surgical-procedure]
 === Surgical Procedure
@@ -623,11 +634,11 @@ It is assigned by a person involved in the surgical procedure (for example, surg
 The four wound classifications are:
 [[dd-class-i-clean]]Class I/Clean::: An uninfected operative wound in which no inflammation is encountered, and the respiratory, alimentary, genital, or uninfected urinary tract is not entered.
 In addition, clean wounds are primarily closed and, if necessary, drained with closed drainage.
-Operative incisional wounds that follow no penetrating (blunt) trauma should be included in this category if they meet the criteria.
+Operative incisional wounds that follow nonpenetrating (blunt) trauma should be included in this category if they meet the criteria.
 [[dd-class-ii-clean-contaminated]]Class II/Clean-Contaminated::: An operative wound in which the respiratory, alimentary, genital, or urinary tracts are entered under controlled conditions and without unusual contamination.
 Specifically, operations involving the biliary tract, appendix, vagina, and oropharynx are included in this category, provided no evidence of infection or major break in a sterile technique is encountered.
 [[dd-class-iii-contaminated]]Class III/Contaminated::: Open, fresh, accidental wounds.
-In addition, operations with major breaks in a sterile technique (eg, open cardiac massage) or gross spillage from the gastrointestinal tract, and incisions in which acute or no purulent inflammation is encountered are included in this category.
+In addition, operations with major breaks in a sterile technique (eg, open cardiac massage) or gross spillage from the gastrointestinal tract, and incisions in which acute, nonpurulent inflammation is encountered are included in this category.
 [[dd-class-iv-dirty-infected]]Class IV/Dirty-Infected::: Old traumatic wounds with retained devitalized tissue and those that involve existing clinical infection or perforated viscera.
 This definition suggests that the organisms causing postoperative infection were present in the operative field before the operation.
 
@@ -684,7 +695,9 @@ Do not enter anything that could identify the patient or another person, such as
 [#sec-dd-general-infection-data]
 ==== General Infection Data
 [[dd-infection-date]]Infection date:: The day the first infection symptoms appeared.
-If no symptoms occur, the day of first positive culture at the primary infection site.
+If no symptoms occur, the day on which the specimen of the first positive culture or other microbiological test at the primary infection site was collected.
+If the infection was found without either, the day of the imaging, operation, or pathological examination that showed it.
+For an SSI that reaches a deeper level during the SSI surveillance period, the day on which the criteria for the reported level were first met.
 
 [[dd-common-commensal]]Common commensal:: A type of micro-organism (e.g., coagulase-negative staphylococci), that is commonly present on epithelium-covered body surfaces (e.g., skin).
 When one or multiple of these species grow in a blood culture, a contamination is more likely than when a recognized pathogen grows.
@@ -705,13 +718,12 @@ Options for each group:
 * Not tested: the isolated organism was not tested for resistance to the specified antibiotic group(s).
 
 [[dd-secondary-bloodstream-infection]]Secondary bloodstream infection:: A BSI that is seeded from a site-specific infection at another body site (except for vascular catheter-associated infections).
-A BSI can be attributed to a site-specific infection (NEC, PN or SSI) if it occurs in a 17-day period that includes the day of infection (=first symptoms of site-specific infection), 3 days prior, and 13 days after.
+A BSI can be attributed to a site-specific infection (NEC, PN or SSI) if it meets the criteria listed in xref:sec-collect-secondary-bloodstream-infection[Secondary Bloodstream Infection].
 
 Collecting data about the secondary BSI is optional; therefore, it is possible to select “No follow-up” if you are not following patients for secondary BSI.
-For detailed information, please see Secondary bloodstream infection.
 
-* Yes: if you are following patients for secondary BSI and the patient has developed a secondary sepsis that meets the definition of NeoIPC (activates a field below where you can enter identified organisms)
-* No: if you are following patients for secondary BSI and the patient has not developed a secondary sepsis that meets the definition of NeoIPC
+* Yes: if you are following patients for secondary BSI and the patient has developed a secondary bloodstream infection that meets these criteria (activates a field below where you can enter identified infectious agents)
+* No: if you are following patients for secondary BSI and the patient has not developed a secondary bloodstream infection that meets these criteria
 * No follow-up: if you are not following patients for secondary BSI.
 
 [#sec-dd-bsi-specific-data]
@@ -740,22 +752,24 @@ The following are considered great vessels for the purpose of reporting CVCs:
 * Umbilical artery/vein
 --
 
-[[dd-cvc-associated-bsi]]CVC-associated BSI:: A primary bloodstream infection is considered <<dd-cvc,CVC>>-associated if the CVC has been in place for at least three consecutive days on the day of infection (=first symptoms or first positive diagnostic test; e.g. culture) or the day before.
+[[dd-cvc-associated-bsi]]CVC-associated BSI:: A primary bloodstream infection is considered <<dd-cvc,CVC>>-associated if the CVC has been in place for at least three consecutive days on the <<dd-infection-date,infection date>> or the day before.
+For the counting of the days, see xref:sec-collect-device-associated-infection[Device-associated Infection].
 
 [[dd-cvc-day]]CVC-day:: A day in which the patient had a <<dd-cvc,CVC>> placed for at least 12 hours cumulatively.
 
-[[dd-pvc]]Peripheral vascular catheter (PVC):: A PVC is a catheter placed into a peripheral vein and does not reach one of the great vessels mentioned under CVC.
+[[dd-pvc]]Peripheral venous catheter (PVC):: A PVC is a catheter placed into a peripheral vein and does not reach one of the great vessels mentioned under CVC.
 
-[[dd-pvc-associated-bsi]]PVC-associated BSI:: A primary bloodstream infection is considered <<dd-pvc,PVC>>-associated if the PVC has been present for at least three consecutive days on the day of infection (=first symptoms or first positive diagnostic test; e.g. culture) or the day before and does not meet the criteria for CVC-associated BSI.
+[[dd-pvc-associated-bsi]]PVC-associated BSI:: A primary bloodstream infection is considered <<dd-pvc,PVC>>-associated if the PVC has been present for at least three consecutive days on the <<dd-infection-date,infection date>> or the day before and does not meet the criteria for CVC-associated BSI.
 That means, if a patient developing a bloodstream infection meets the criteria for both, PVC- and CVC-association, the CVC is considered as the device with the relatively higher infection risk and the BSI should be recorded as CVC-associated BSI.
+For the counting of the days, see xref:sec-collect-device-associated-infection[Device-associated Infection].
 
 [[dd-pvc-day]]PVC-day:: A day in which the patient had a <<dd-pvc,PVC>> placed for at least 12 hours cumulatively.
 
-[[dd-iv-antibiotic-initiated]]Intravenous antibiotic therapy for five or more days initiated:: Antibiotic treatment for at least five days was initiated.
+[[dd-iv-antibiotic-initiated]]Systemic antibiotic therapy for five or more days initiated:: Antibiotic treatment for at least five days was initiated.
 The day of the first dose and the day of the last dose are counted.
 Days where no dose was administered between the first and the last dose (e.g., skipped doses because of high drug levels in therapeutic drug monitoring) are counted as if a dose had been administered.
 Days after the last dose are not counted regardless of the patient's measured or assumed drug level.
-If the infant died, was discharged, or transferred before the end of the five-day course of intravenous antibiotics, this condition is met if treatment was scheduled for five days or more.
+If the infant died, was discharged, or transferred before the end of the five-day course of systemic antibiotics, this condition is met if treatment was scheduled for five days or more.
 
 [[dd-apnoea-or-oxygen-increase]]New/more frequent episodes of apnoea or increases in oxygen demand or ventilatory support:: New or increased frequency of episodes of apnea lasting more than 20 seconds, or an increase in the amount of oxygen required to maintain adequate oxygenation, or an escalation of ventilatory support, such as increased flow with high-flow therapy or intubation for invasive ventilation.
 
@@ -774,30 +788,34 @@ If the infant died, was discharged, or transferred before the end of the five-da
 --
 New initiation of respiratory support or escalation of existing level of respiratory support …:::
 +
-* Increase in need for FiO2 ≥ 0.25 (25 points) within 24 hours (daily minimum FiO2 values must be taken into account here)
+* Increase in the need for FiO~2~ by ≥ 0.25 (25 points) within 24 hours (daily minimum FiO~2~ values must be taken into account here)
 +
 OR
-* begin of non-invasive ventilatory support (excluding switch from invasive ventilation)
+* start of non-invasive ventilatory support (excluding switch from invasive ventilation)
 +
 OR
-* begin of invasive mechanical ventilation (including switch from non-invasive ventilatory support)
+* start of invasive mechanical ventilation (including switch from non-invasive ventilatory support)
 
-… that does not improve within less than 2 days::: The above-mentioned condition should not improve within two days.
+… that lasts at least 2 days::: The above-mentioned condition begins on one day and persists, or escalates further, until the end of the following calendar day.
+If the infant died, was discharged, or was transferred before the end of the second day, this condition is met if the respiratory support had not improved until then.
 
 … after at least 2 days of stability or improvement::: A stable or improving baseline period of at least two days is required before the above condition occurs.
 
-NOTE: To meet the criteria of device associated hospital-acquired pneumonia, patients must be ventilated for at least 4 calendar days (day 1 is the day invasive/non-invasive ventilation starts). The earliest date of the event is day 3 of ventilation.
+NOTE: A pneumonia is associated with a device by the rule that holds for every device (see xref:sec-collect-device-associated-infection[Device-associated Infection]).
+The earliest infection date of an INV-associated pneumonia is therefore day 3 of INV, and that of an NIV-associated pneumonia day 3 of NIV; the days of INV and NIV are counted separately.
 --
 
 [[dd-inv]]Invasive mechanical ventilation (INV):: Ventilation via endotracheal or tracheostomy tube.
 
-[[dd-inv-associated-pneumonia]]INV-Associated Pneumonia:: A pneumonia is associated with <<dd-inv,INV>> if the patient had an endotracheal or tracheostomy tube for at least 3 consecutive days on the day of infection (=first symptoms or first positive culture) or on the day before.
+[[dd-inv-associated-pneumonia]]INV-Associated Pneumonia:: A pneumonia is associated with <<dd-inv,INV>> if the patient had an endotracheal or tracheostomy tube for at least 3 consecutive days on the <<dd-infection-date,infection date>> or on the day before.
+For the counting of the days, see xref:sec-collect-device-associated-infection[Device-associated Infection].
 
 [[dd-inv-day]]INV-Day:: A day in which the patient was ventilated invasively via endotracheal or tracheostomy tube for more than 12 hours cumulatively.
 
 [[dd-niv]]Non-invasive ventilatory support (NIV):: Ventilatory support via CPAP or High-Flow Nasal Cannula.
 
-[[dd-niv-associated-pneumonia]]NIV-Associated Pneumonia:: A pneumonia is associated with <<dd-niv,NIV>> if the patient received non-invasive ventilatory support (e.g., CPAP or High-Flow Nasal Cannula) for at least 3 consecutive days on the day of infection (=first symptoms or first positive culture) or on the day before.
+[[dd-niv-associated-pneumonia]]NIV-Associated Pneumonia:: A pneumonia is associated with <<dd-niv,NIV>> if the patient received non-invasive ventilatory support (e.g., CPAP or High-Flow Nasal Cannula) for at least 3 consecutive days on the <<dd-infection-date,infection date>> or on the day before and the pneumonia does not meet the criteria for INV-associated pneumonia.
+For the counting of the days, see xref:sec-collect-device-associated-infection[Device-associated Infection].
 
 [[dd-niv-day]]NIV-Day:: A day in which the patient received non-invasive ventilatory support via CPAP or High-Flow Nasal Cannula for more than 12 hours cumulatively.
 
@@ -842,7 +860,7 @@ For the core module, the rates are generally stratified into 4 groups according 
 . < 500 g
 . 500 g ‑ 999 g
 . 1000 g ‑ 1499 g
-. > 1500 g
+. ≥ 1500 g
 
 [#sec-analysis-risk-factors-protective-factors]
 === Risk Factors and Protective Factors
@@ -876,11 +894,11 @@ Currently the ATC 1st, 2nd, 4th and 5th level are used for grouping substances.
 
 Since the numbers in the individual groups usually get very small, the substance and group specific use rates are calculated by dividing the number of substance (group) days by the number of patient days and multiplying the result by 1000.
 
-stem:["Substance Group Use Rate" = "Total Therapy Days for Substance Group" / "Total Patient Days" xx 100]
+stem:["Substance Group Use Rate" = "Total Therapy Days for Substance Group" / "Total Patient Days" xx 1000]
 
 The proportion of patients receiving any specific substance(s) of a substance group is calculated as ratio between the total number of patients receiving a specific substance or group of antibiotics and the total number of patients receiving any kind of antibiotic multiplied by 100.
 
-stem:["Proportion of Patients Receiving an AB Substance or Group" = "Total Therapy Days for that Substance or Group" / "Total Patient Days" xx 100]
+stem:["Proportion of Patients Receiving an AB Substance or Group" = "Total Patients Receiving that Substance or Group" / "Total Patients Receiving Any Antibiotic" xx 100]
 
 [#sec-analysis-protective-factor-implementation]
 ==== Protective Factor Implementation
@@ -909,15 +927,15 @@ stem:["NEC Incidence Density" = "Total NEC Cases" / "Total Patient Days" xx 1000
 [#sec-analysis-device-associated-infections]
 ==== Device-associated Infections
 A device-associated infection rate is an important quality management metric and describes how many device-associated infections occur per 1000 device days.
-In this process called standardization, infections (e.g., BSI) occurring in the presence of a certain risk factor (e.g., CVC) are associated with the total number of days at risk (e.g., CVC Days) and the result is multiplied by 1000.
+In this process called standardization, the infections associated with a device (see xref:sec-collect-device-associated-infection[Device-associated Infection]), e.g., the CVC-associated BSIs, are divided by the total number of days at risk (e.g., CVC Days) and the result is multiplied by 1000.
 
-stem:["CVC-associated BSI Rate" = "Total BSI Cases in Patients With CVC" / "Total CVC Days" xx 1000]
+stem:["CVC-associated BSI Rate" = "Total CVC-associated BSI Cases" / "Total CVC Days" xx 1000]
 
-stem:["PVC-associated BSI Rate" = "Total BSI Cases in Patients With PVC" / "Total PVC Days" xx 1000]
+stem:["PVC-associated BSI Rate" = "Total PVC-associated BSI Cases" / "Total PVC Days" xx 1000]
 
-stem:["INV-associated Pneumonia Rate" = "Total Pneumonia Cases in Patients With INV" / "Total INV Days" xx 1000]
+stem:["INV-associated Pneumonia Rate" = "Total INV-associated Pneumonia Cases" / "Total INV Days" xx 1000]
 
-stem:["NIV-associated Pneumonia Rate" = "Total Pneumonia Cases in Patients With NIV" / "Total NIV Days" xx 1000]
+stem:["NIV-associated Pneumonia Rate" = "Total NIV-associated Pneumonia Cases" / "Total NIV Days" xx 1000]
 
 [#sec-analysis-surgical-site-infections]
 ==== Surgical Site Infections
@@ -932,7 +950,7 @@ stem:["Grouped SSI Rate" = "Total SSI Cases Observed After the Procedures in Thi
 
 [#sec-analysis-standardized-infection-rate]
 ==== Standardized Infection Rate
-With the infection rates described above, it is possible to observe risk factors and infections for the 3 birthweight classes in detail.
+With the infection rates described above, it is possible to observe risk factors and infections for the 4 birth-weight classes in detail.
 However, 500 g birth weight is a relatively crude stratification for neonatal infection risk, and it also does not account the fact that infants may be transferred to other departments (e.g., for surgery or to a department closer to the parents’ home) long before they would normally be discharged and that the high-risk days of the stabilization phase would accumulate in some neonatology departments while others would accumulate the low risk days of already stabilized infants.
 To account for this, NeoIPC calculates a standardized infection rate (SIR) , which compares infection frequencies between departments based on their patient population composition.
 
@@ -962,7 +980,7 @@ When the standardized infection rate is less than one, you observed less infecti
 [[abbr-asa]]ASA:: American Society of Anaesthesiologists
 [[abbr-be]]BE:: Base Excess
 [[abbr-bsi]]BSI:: Bloodstream Infection
-[[abbr-bw]]BW:: Birthweight
+[[abbr-bw]]BW:: Birth Weight
 [[abbr-cdc]]CDC:: Centers for Disease Control and Prevention
 [[abbr-cmv]]CMV:: Cytomegalovirus
 [[abbr-crp]]CRP:: C-reactive Protein
@@ -995,7 +1013,7 @@ When the standardized infection rate is less than one, you observed less infecti
 [[abbr-uvc]]UVC:: Umbilical Venous Catheter
 [[abbr-vae]]VAE:: Ventilator Associated Event
 [[abbr-vap]]VAP:: Ventilator Associated Pneumonia
-[[abbr-vlbw]]VLBW:: Very Low Birthweight
+[[abbr-vlbw]]VLBW:: Very Low Birth Weight
 [[abbr-vpt]]VPT:: Very Preterm
 [[abbr-vre]]VRE:: Vancomycin-resistant Enterococcus
 [[abbr-wbc]]WBC:: White Blood Cells
@@ -1035,6 +1053,56 @@ include::{locale-dir}/NeoIPC-Antibiotics.adoc[]
 [#sec-agent-list]
 == List of Infectious Agents
 
-_Organism names and taxonomy compiled from NHSN, LPSN, MycoBank and ICTV (taxonomic facts) — see <<sec-licence>>._
+_Names and taxonomy of the infectious agents compiled from NHSN, LPSN, LoRN, MycoBank, and ICTV; reporting groups after ECDC's categories, with evidence from the literature and BacDive — see <<sec-licence>>._
 
 include::{locale-dir}/NeoIPC-Infectious-Agents.adoc[]
+
+//po4a: entry agents-group-label
+:agents-group-label: Group
+//po4a: entry agents-group-above-label
+:agents-group-above-label: Group Above
+//po4a: entry agents-ecdc-category-label
+:agents-ecdc-category-label: ECDC Category
+//po4a: entry agents-definition-label
+:agents-definition-label: Definition (Evidence)
+//po4a: entry agents-evidence-label
+:agents-evidence-label: Evidence
+//po4a: entry agents-name-label
+:agents-name-label: Name
+//po4a: entry agents-type-label
+:agents-type-label: Type
+
+[#sec-agent-groups]
+=== Reporting Groups
+
+The reports of the NeoIPC Surveillance sort the infectious agents into groups.
+The groups follow the categories of Annex 1 of the https://doi.org/10.2900/7455254[HAI-Net ICU protocol] of the European Centre for Disease Prevention and Control (ECDC), its protocol for the surveillance of healthcare-associated infections in intensive care units, and divide some of these categories further.
+
+The table _<<tbl-agent-groups>>_ defines the groups and names the ECDC category that the figures of each are compared with.
+The table _<<tbl-agent-group-members>>_ lists the members of each group that is not divided further.
+An infectious agent that is not listed itself belongs to the group of the nearest listed taxon or group of infectious agents above it, and a synonym belongs to the group of the current name.
+An infectious agent recorded as not listed or as unidentifiable belongs to no group.
+The evidence is cited by its digital object identifier (DOI), which begins with "10.", or by its PubMed identifier (PMID).
+
+.Reporting groups of the infectious agents
+[#tbl-agent-groups]
+include::{locale-dir}/NeoIPC-Infectious-Agent-Reporting-Groups.adoc[tag=groups]
+
+.Members of the reporting groups
+[#tbl-agent-group-members]
+include::{locale-dir}/NeoIPC-Infectious-Agent-Reporting-Groups.adoc[tag=members]
+
+[#sec-agent-attributes]
+=== Gram Reaction and Oxygen Requirement of the Bacteria
+
+Independently of its group, every bacterium is assigned a Gram reaction and an oxygen requirement.
+A bacterium that is not listed itself takes those of the nearest listed taxon or group of infectious agents above it, and a synonym takes those of the current name.
+An oxygen requirement is given as not determined where no single value describes the bacteria concerned or where the sources state none.
+
+.Gram reaction of the bacteria
+[#tbl-agent-gram-reaction]
+include::{locale-dir}/NeoIPC-Infectious-Agent-Reporting-Groups.adoc[tag=attribute-gram-reaction]
+
+.Oxygen requirement of the bacteria
+[#tbl-agent-oxygen-requirement]
+include::{locale-dir}/NeoIPC-Infectious-Agent-Reporting-Groups.adoc[tag=attribute-oxygen-requirement]

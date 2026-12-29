@@ -201,6 +201,7 @@ Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroupSet|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|opt|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|optionSet|shape
+Public/Auth.ps1|Resolve-NeoIPCAuth|server|splat
 Public/BuildReport.ps1|Get-NeoIPCParameterSnapshot|snapshot|shape
 Public/BuildReport.ps1|Write-NeoIPCBuildReport|buildReport|shape
 Public/DataElements.ps1|Get-NeoIPCDataElementCodes|getParams|query
@@ -281,8 +282,13 @@ Public/PlayData.ps1|Export-NeoIPCPlayDataCsv|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|endpoint|splat
 Public/PlayData.ps1|Import-NeoIPCPlayData|query|query
 Public/PlayData.ps1|New-NeoIPCPlayDataPackage|endpoint|splat
+Public/RecordedOptionCodes.ps1|Find-NeoIPCUnresolvedOptionValue|endpoint|splat
+Public/RecordedOptionCodes.ps1|Remove-NeoIPCUnlistedOption|endpoint|splat
+Public/RecordedOptionCodes.ps1|Update-NeoIPCRecordedOptionCode|endpoint|splat
 Public/Regeneration.ps1|Update-NeoIPCGeneratedMetadataDirectory|genArgs|splat
 Public/ReportEdition.ps1|Get-NeoIPCReportPreset|parameters|shape
+Public/ReportEdition.ps1|Resolve-NeoIPCReferenceEditionDoi|dois|handle
+Public/ReportEdition.ps1|Resolve-NeoIPCReferenceEditionDoi|given|handle
 Public/ReportHelpers.ps1|Invoke-WithNeoIPCAuth|saved|handle
 Public/Tracker.ps1|Read-EnrolmentInfo|dates|query
 Public/Tracker.ps1|Read-EnrolmentInfo|endpoint|splat
@@ -364,6 +370,7 @@ Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
         $script:ComparisonRegistry = @'
 Private/DataDictionary.ps1|Get-NeoIPCSectionName|DataElementId|key
 Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryProgramStage|programId|key
+Private/DatasetText.ps1|Read-NeoIPCDatasetText|exitCode|number
 Private/DHIS2Http.ps1|Get-NeoIPCDhis2TokenHint|StatusCode|number
 Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCReportingGroupStructureFinding|conceptId|null
 Private/InfectiousAgentValidation.ps1|Get-NeoIPCInfectiousAgentUidFinding|script:NeoIPCPathogenOptionSetUid|key
@@ -385,6 +392,12 @@ Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|ProgramId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|Resolve-NeoIPCPatientMatch|DepartmentId|key
 Private/PatientRemoval.ps1|ConvertFrom-NeoIPCTrackerImportResponse|StatusCode|null
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramId|key
+Private/RecordedOptionCodes.ps1|Assert-NeoIPCCoreEvent|ProgramStageId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCCompleteTrackedEntityList|ProgramId|key
+Private/RecordedOptionCodes.ps1|Get-NeoIPCEventSnapshot|ProgramId|key
+Private/RecordedOptionCodes.ps1|ConvertFrom-NeoIPCTrackerEventImportResponse|StatusCode|null
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|TrackedEntityTypeId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key
 Private/TrackerDialect.ps1|Get-NeoIPCTrackedEntityList|OrgUnitId|key

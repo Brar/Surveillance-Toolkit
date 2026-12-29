@@ -81,6 +81,11 @@ function Resolve-NeoIPCFileSystemPath {
         Resolve the path to the item it names, which must exist, as Resolve-Path does; otherwise to where the
         item would be, as for a file still to be written.
 
+    .PARAMETER SessionState
+        The session state to resolve a path without Existing in. A public function gives $PSCmdlet.SessionState,
+        which is its caller's, so that a drive counts that the caller made in a scope of their own; without it,
+        only the drives count that this module sees, those of the global scope.
+
     .OUTPUTS
         [string] The absolute file-system path.
 
@@ -98,7 +103,9 @@ function Resolve-NeoIPCFileSystemPath {
         [Parameter(Mandatory)]
         [string]$Noun,
 
-        [switch]$Existing
+        [switch]$Existing,
+
+        [System.Management.Automation.SessionState]$SessionState
     )
 
     $provider = $null
@@ -107,6 +114,19 @@ function Resolve-NeoIPCFileSystemPath {
             $item = Resolve-Path -LiteralPath $Path -ErrorAction Stop
             $provider = $item.Provider
             $resolved = $item.ProviderPath
+        }
+        elseif ($SessionState) {
+            # The method looks for a drive in the session state that runs, whichever it is called on, so the call
+            # itself has to run in the given one, which a module object without a module takes it into.
+            $given = [psmoduleinfo]::new($false)
+            $given.SessionState = $SessionState
+            $resolved, $provider = & $given {
+                param($Path)
+                $provider = $null
+                $drive = $null
+                $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path, [ref]$provider, [ref]$drive)
+                $provider
+            } $Path
         }
         else {
             $drive = $null
@@ -121,6 +141,63 @@ function Resolve-NeoIPCFileSystemPath {
         throw "The $Noun '$Path' is on a drive of the $($provider.Name) provider, not in the file system."
     }
     else { $resolved }
+}
+
+
+function Confirm-NeoIPCOutputPath {
+    <#
+    .SYNOPSIS
+        Refuse an output path that is one of the files the output is made from.
+
+    .DESCRIPTION
+        Compares the output path with each source's, ignoring letter case where the file system does, and what an
+        existing output file holds with each source's SHA-256, where it is given: a link to a source, or a path
+        through a linked directory, names it by another path, which no comparison of paths tells from another file,
+        while every such alias reads back its very bytes. An identical copy of a source is refused with it. Returns
+        nothing for a path that may be written.
+
+    .PARAMETER OutputPath
+        The path to be written, as the caller was given it, which the messages name.
+
+    .PARAMETER Source
+        The files read, each as @{ File; Noun; Sha256 }: its file-system path, what it is, as the messages name it,
+        and, optionally, the SHA-256 of its bytes in lower-case hexadecimal.
+
+    .PARAMETER Product
+        What is made from the files, with its verb, as the messages name it, such as 'the code sets are'.
+
+    .EXAMPLE
+        Confirm-NeoIPCOutputPath -OutputPath $OutputPath -Source @{ File = $list.Path; Noun = 'list' } -Product 'the code sets are'
+
+        Refuses an output path that names the list.
+    #>
+    [CmdletBinding()]
+    [OutputType([void])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$OutputPath,
+
+        [Parameter(Mandatory)]
+        [hashtable[]]$Source,
+
+        [Parameter(Mandatory)]
+        [string]$Product
+    )
+
+    $target = [System.IO.Path]::GetFullPath((Resolve-NeoIPCFileSystemPath -Path $OutputPath -Noun 'output path'))
+    $comparison = if ($IsLinux) { [System.StringComparison]::Ordinal } else { [System.StringComparison]::OrdinalIgnoreCase }
+    foreach ($read in $Source) {
+        if ([string]::Equals([System.IO.Path]::GetFullPath($read.File), $target, $comparison)) {
+            throw "The output path '$OutputPath' is the $($read.Noun) $Product read from; name another file."
+        }
+    }
+    if (-not [System.IO.File]::Exists($target)) { return }
+    $held = [System.Convert]::ToHexStringLower([System.Security.Cryptography.SHA256]::HashData([System.IO.File]::ReadAllBytes($target)))
+    foreach ($read in $Source) {
+        if ($held -ceq $read.Sha256) {
+            throw "The output path '$OutputPath' holds the very bytes of the $($read.Noun) $Product read from, as a link to it does; name another file."
+        }
+    }
 }
 
 

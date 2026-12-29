@@ -27,8 +27,8 @@ notes_text <- function(tbl) {
   paste(unlist(tbl$`_footnotes`$footnotes), collapse = "\n")
 }
 
-test_that("the Reference SSI table prints the overall row and its depths,
-           the rate with its interval and the SSIs present at surgery", {
+test_that("the Reference SSI table prints the overall row and its depths and
+           the rate with its interval", {
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
     ssi_rate_table = fixture_ssi_rate_reference()),
     label = "tbl-ssi-rate-per-100-procedures")
@@ -39,8 +39,7 @@ test_that("the Reference SSI table prints the overall row and its depths,
                c("Overall", "Superficial incisional", "Deep incisional",
                  "Organ/space"))
 
-  expect_equal(shown_labels(tbl),
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery"))
+  expect_equal(shown_labels(tbl), c("SSIs", "Procedures", "Rate"))
 
   # The counts print whole; the rate prints with one decimal and its gamma
   # interval spliced beside it. The interval bounds stand closed: the SSI
@@ -49,8 +48,6 @@ test_that("the Reference SSI table prints the overall row and its depths,
   expect_equal(unname(body_cells(tbl, "Procedures")), rep("30", 4L))
   expect_equal(unname(body_cells(tbl, "Rate")),
                c("26.7 (8.2–64.1)", "26.7 (8.2–64.1)", "0.0", "0.0"))
-  expect_equal(unname(body_cells(tbl, "SSIs present at surgery")),
-               rep("0", 4L))
 
   # The stored flags choose the footnotes: every flagged row here stands at
   # or above nothing — all four rows carry the flag — but the note names an
@@ -117,6 +114,137 @@ test_that("the Reference SSI parameter prints the groups and the stratum in
   expect_true(all(c("3", "4") %in% names(rate_fn)))
 })
 
+test_that("the notes on the counts speak of a row's own procedures only where
+           the table prints the procedure groups", {
+  sides <- list(
+    list(report = "Reference-Report", name = "reference_data",
+         table = fixture_ssi_rate_reference(), whose = "a surgical procedure"),
+    list(report = "Partner-Report", name = "benchmark_data",
+         table = fixture_ssi_rate_benchmark(),
+         whose = "one of your department's surgical procedures"))
+  for (side in sides) {
+    notes <- lapply(c(default = FALSE, groups = TRUE), function(groups) {
+      column_footnotes(render_case(
+        side$report, "all", side$name, list(ssi_rate_table = side$table),
+        "tbl-ssi-rate-per-100-procedures",
+        extras = list(includeSsiRateGroupsAndStrata = groups)))
+    })
+    expect_length(grep("of this row", notes$default, fixed = TRUE), 0L)
+    expect_length(grep(
+      paste0("SSIs: The surgical site infections of the row's type that are ",
+             "attributed to ", side$whose, "."),
+      notes$default, fixed = TRUE), 1L)
+    expect_length(grep(
+      "surgical procedures, the same for every type of SSI; the rate stands",
+      notes$default, fixed = TRUE), 1L)
+    expect_length(grep("of this row", notes$groups, fixed = TRUE), 2L)
+    expect_length(grep(
+      "procedures of this row; the row of a type counts that type alone.",
+      notes$groups, fixed = TRUE), 1L)
+    expect_length(grep("of the row's type|every type of SSI", notes$groups), 0L)
+  }
+})
+
+test_that("the overall row and the groups stand bold, and the rows that divide
+           them indented beneath", {
+  beneath <- c("Superficial incisional", "Deep incisional", "Organ/space",
+               "Clean", "Clean with an implant", "Clean-contaminated",
+               "Contaminated or dirty", "Remaining procedures")
+  bold_rows <- function(tbl, part, column = NULL) {
+    styles <- tbl$`_styles`
+    hit <- styles$locname == part &
+      vapply(styles$styles, function(style)
+        identical(style$cell_text$weight, "bold"), logical(1))
+    if (!is.null(column)) hit <- hit & styles$colname == column
+    sort(unique(styles$rownum[hit]))
+  }
+  for (groups in c(FALSE, TRUE)) {
+    extras <- list(includeSsiRateGroupsAndStrata = groups)
+    tables <- list(
+      render_case("Reference-Report", "all", "reference_data", list(
+        ssi_rate_table = fixture_ssi_rate_reference_pooled()),
+        "tbl-ssi-rate-per-100-procedures", extras = extras),
+      render_case("Partner-Report", "all", "benchmark_data", list(
+        ssi_rate_table = fixture_ssi_rate_benchmark_pooled()),
+        "tbl-ssi-rate-per-100-procedures", extras = extras))
+    for (tbl in tables) {
+      divides <- as.character(tbl$`_data`$ssi_row) %in% beneath
+      expect_true(any(divides) && !all(divides))
+      expect_identical(!is.na(tbl$`_stub_df`$indent), divides)
+      expect_equal(bold_rows(tbl, "stub"), which(!divides))
+      columns <- tbl$`_boxhead`$var[tbl$`_boxhead`$type == "default"]
+      expect_gte(length(columns), 3L)
+      for (column in columns)
+        expect_equal(bold_rows(tbl, "data", column), which(!divides),
+                     info = column)
+    }
+  }
+})
+
+test_that("the note on the SSIs says how many the rate leaves out because the
+           infection was found during the procedure", {
+  sentence <- c(
+    "1" = "Not counted, with its procedure and every other SSI after it: 1 SSI after a procedure during which an infection of the same depth was already found.",
+    "2" = "Not counted, with their procedures and every other SSI after them: 2 SSIs after procedures during which an infection of the same depth was already found.")
+  note_with <- function(side, n, groups = FALSE, withheld = NULL) {
+    table <- side$table
+    # The groups hold some, too: the note gives the overall row's number.
+    table[[side$count]] <- ifelse(table$row_kind == "overall", n, 7L)
+    tbl <- render_case(
+      side$report, "all", side$name,
+      c(list(ssi_rate_table = table),
+        if (!is.null(withheld)) list(withheld = withheld)),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = groups))
+    notes <- column_footnotes(tbl)
+    counted <- grep("Not counted", notes_text(tbl), fixed = TRUE)
+    list(ssis = unname(notes[names(notes) == "SSIs"]), any = length(counted) > 0L)
+  }
+  sides <- list(
+    list(report = "Reference-Report", name = "reference_data",
+         table = fixture_ssi_rate_reference(), count = "n_present_at_surgery"),
+    list(report = "Partner-Report", name = "benchmark_data",
+         table = fixture_ssi_rate_benchmark(),
+         count = "n_present_at_surgery_own"))
+  for (side in sides) {
+    for (groups in c(FALSE, TRUE)) {
+      expect_false(note_with(side, 0L, groups)$any, info = side$report)
+      for (n in 1:2) {
+        note <- note_with(side, n, groups)$ssis
+        expect_length(note, 1L)
+        expect_true(startsWith(note, "SSIs: The surgical site infections"),
+                    info = side$report)
+        expect_true(endsWith(note, paste0(". ", sentence[[n]])),
+                    info = paste(side$report, note))
+      }
+    }
+  }
+
+  # The reference prints its rate alone in the Partner Report, so its number
+  # of them stands nowhere there.
+  partner <- sides[[2L]]
+  partner$count <- "n_present_at_surgery_ref"
+  expect_false(note_with(partner, 2L)$any)
+
+  # The number prints only where the dataset does not withhold it: neither by
+  # a mark of the count, on the overall row or over every row, nor by one of
+  # the whole row. A mark on another row leaves it standing.
+  overall <- c(row_kind = "overall", level = NA_character_,
+               parent_group = NA_character_)
+  depth <- c(row_kind = "depth", level = "deep_incisional",
+             parent_group = NA_character_)
+  mark <- function(...)
+    withheld_mark_cells(withheld_mark_cells_empty_index(), "ssi_rate_table", ...)
+  for (index in list(mark(part = "n_present_at_surgery", keys = overall),
+                     mark(part = "n_present_at_surgery"),
+                     mark(keys = overall))) {
+    expect_false(note_with(sides[[1L]], 2L, withheld = index)$any)
+  }
+  expect_true(note_with(
+    sides[[1L]], 2L,
+    withheld = mark(part = "n_present_at_surgery", keys = depth))$any)
+})
+
 test_that("the Reference SSI table of the pooled import prints the pooled
            row naming its members, under §13.10.2 item 3", {
   tbl <- render_case("Reference-Report", "all", "reference_data", list(
@@ -129,7 +257,7 @@ test_that("the Reference SSI table of the pooled import prints the pooled
   # label.
   stubs <- as.character(tbl$`_data`$ssi_row)
   expect_equal(stubs[9L],
-               "Pooled: Abdominal surgery, Inguinal and umbilical hernia repair")
+               "Pooled: Abdominal surgery; Inguinal and umbilical hernia repair")
   expect_equal(stubs[c(6L, 11L, 14L)], rep("Remaining procedures", 3L))
 
   # The pooled row carries the union's figures: sixteen procedures, five
@@ -162,7 +290,6 @@ test_that("an empty group row prints 0 procedures and no rate", {
   expect_equal(unname(body_cells(tbl, "SSIs")[5L]), "0")
   expect_equal(unname(body_cells(tbl, "Procedures")[5L]), "0")
   expect_equal(unname(body_cells(tbl, "Rate")[5L]), "—")
-  expect_equal(unname(body_cells(tbl, "SSIs present at surgery")[5L]), "0")
 
   # The stored flag on the empty rows follows no printed figure and
   # footnotes nothing — rows 5 to 7 print no rate to explain; the rows that
@@ -245,7 +372,7 @@ test_that("the Partner SSI table of the pooled join prints the pooled row
   # reference's stored string.
   stubs <- as.character(tbl$`_data`$ssi_row)
   expect_equal(stubs[9L],
-               "Pooled: Abdominal surgery, Inguinal and umbilical hernia repair")
+               "Pooled: Abdominal surgery; Inguinal and umbilical hernia repair")
   expect_equal(unname(body_cells(tbl, "Rate")[9L]), "—")
   expect_equal(unname(body_cells(tbl, "Rate", nth = 2L)[9L]),
                "31.2 (0.3–212.4)")
@@ -344,11 +471,9 @@ test_that("the Partner SSI table prints the department beside the reference", {
   # cannot share a variable name.
   expect_equal(names(spanner_members(tbl)), c("Your data", "Reference data"))
   expect_equal(spanner_members(tbl)[["Your data"]],
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery"))
+               c("SSIs", "Procedures", "Rate"))
   expect_equal(spanner_members(tbl)[["Reference data"]], "pooled_ref")
-  expect_equal(shown_labels(tbl),
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery",
-                 "Rate"))
+  expect_equal(shown_labels(tbl), c("SSIs", "Procedures", "Rate", "Rate"))
 
   # The two sides' fixture figures differ, so a table reading the wrong
   # side of the join could not print both cells below.
@@ -357,8 +482,6 @@ test_that("the Partner SSI table prints the department beside the reference", {
   expect_equal(unname(body_cells(tbl, "Rate", nth = 1L)),
                c("100.0 (24.1–272.2)", "0.0 (0.0–61.5)",
                  "100.0 (24.1–272.2)", "0.0 (0.0–61.5)"))
-  expect_equal(unname(body_cells(tbl, "SSIs present at surgery")),
-               rep("0", 4L))
   expect_equal(unname(body_cells(tbl, "Rate", nth = 2L)),
                c("26.7 (8.2–64.1)", "26.7 (8.2–64.1)", "0.0", "0.0"))
 
@@ -368,7 +491,7 @@ test_that("the Partner SSI table prints the department beside the reference", {
                fixed = TRUE)
 
   # The formula footnote names the rate and its parts on this side too,
-  # and the widths over the five data columns fill the page.
+  # and the widths over the four data columns fill the page.
   expect_match(notes_text(tbl),
                "\\frac{\\text{SSIs}}{\\text{Surgical Procedures}}",
                fixed = TRUE)
@@ -383,13 +506,12 @@ test_that("the Partner SSI table of a benchmark without a reference prints
     "tbl-ssi-rate-per-100-procedures")
 
   expect_equal(names(spanner_members(tbl)), "Your data")
-  expect_equal(shown_labels(tbl),
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery"))
+  expect_equal(shown_labels(tbl), c("SSIs", "Procedures", "Rate"))
   expect_equal(unname(body_cells(tbl, "Rate")),
                c("100.0 (24.1–272.2)", "0.0 (0.0–61.5)",
                  "100.0 (24.1–272.2)", "0.0 (0.0–61.5)"))
 
-  # Four data columns now: the widths still fill the page.
+  # Three data columns now: the widths still fill the page.
   expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
 
   # The benchmark holds no reference dataset at all: nothing says a
@@ -413,8 +535,7 @@ test_that("the Partner SSI table stands own-only and calls out a join the
   tbl <- render_case("Partner-Report", "all", "benchmark_data", bm,
                      label = "tbl-ssi-rate-per-100-procedures")
   expect_equal(names(spanner_members(tbl)), "Your data")
-  expect_equal(shown_labels(tbl),
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery"))
+  expect_equal(shown_labels(tbl), c("SSIs", "Procedures", "Rate"))
   expect_equal(unname(body_cells(tbl, "Rate")),
                c("100.0 (24.1–272.2)", "0.0 (0.0–61.5)",
                  "100.0 (24.1–272.2)", "0.0 (0.0–61.5)"))
@@ -434,8 +555,7 @@ test_that("the Partner SSI table stands own-only and calls out a join the
                      label = "tbl-ssi-rate-per-100-procedures",
                      extras = list(includeSsiRateGroupsAndStrata = TRUE))
   expect_equal(names(spanner_members(tbl)), "Your data")
-  expect_equal(shown_labels(tbl),
-               c("SSIs", "Procedures", "Rate", "SSIs present at surgery"))
+  expect_equal(shown_labels(tbl), c("SSIs", "Procedures", "Rate"))
   expect_equal(length(grep("withholds", tbl$`_footnotes`$footnotes,
                            fixed = TRUE)), 0L)
   expect_equal(length(unlist(tbl$`_source_notes`)), 0L)
@@ -498,10 +618,9 @@ test_that("the Reference SSI table prints its no-data note for a stored
 test_that("the Partner SSI table names that the reference dataset lacks the
            table when the reference took part in the benchmark", {
   # The join of a benchmark whose reference dataset was stored before the
-  # table existed: get_benchmark_data() joins the slot only from a dataset
-  # that holds it (R/calc-api.R:1269-1280 at the neoipcr commit the SSI
-  # fixtures' header names), so the table stands own-only and says why, the
-  # way the other benchmarked Partner tables do.
+  # table existed: `get_benchmark_data()` in neoipcr's R/calc-api.R joins the
+  # slot only from a dataset that holds it, so the table stands own-only and
+  # says why, the way the other benchmarked Partner tables do.
   own_only <- fixture_ssi_rate_benchmark_without_reference()
   tbl <- render_case("Partner-Report", "all", "benchmark_data", list(
     ssi_rate_table = own_only,
@@ -542,8 +661,8 @@ test_that("the Partner SSI table names that the reference dataset lacks the
 })
 
 # The withheld readings' keys of this slot are the row's public triple, as
-# `.withheld_key_columns` registers them (R/calc-api.R:3016 at the commit
-# the fixture header names). The whole-row cases below stand on the index
+# `.withheld_key_columns` in neoipcr's R/calc-api.R registers them. The
+# whole-row cases below stand on the index
 # the engine recorded for the pooled import, beside the table it blanked.
 
 test_that("the Reference SSI table notes the rows its dataset withholds,
@@ -556,11 +675,11 @@ test_that("the Reference SSI table notes the rows its dataset withholds,
 
   # The four marked rows stand blanked and noted: the two thin procedure
   # groups of §13.10.2 item 3 and their remainders. The engine blanks the
-  # row's counts together with its rate (R/calc-api.R:3129-3135 at the
-  # commit the fixture header names), so the note stands on each figure
-  # the row blanks — in all four columns the table prints.
+  # row's counts together with its rate (`.withheld_blank_cell()` in neoipcr's
+  # R/calc-api.R), so the note stands on each figure
+  # the row blanks — in all three columns the table prints.
   note <- "This report withholds this row."
-  columns <- c("SSIs", "Procedures", "Rate", "SSIs present at surgery")
+  columns <- c("SSIs", "Procedures", "Rate")
   for (column in columns) {
     fn <- cell_footnotes(tbl, column)
     expect_equal(names(fn[fn == note]), c("10", "11", "13", "14"),
@@ -593,10 +712,10 @@ test_that("the Reference SSI table notes the rows its dataset withholds,
 })
 
 test_that("the Reference SSI table notes a wholly withheld rate column at
-           its label, keeps the interval marks to the display, and answers a
-           whole-table mark over every printed row", {
+           its label, keeps the interval marks to the display, and gives way
+           to a sentence under a whole-table mark", {
   # The engine's reference builder withholds whole rows of this slot alone
-  # (R/calc-api.R:389-394 at the commit the fixture header names); the
+  # (`calculate_reference_data()` in neoipcr's R/calc-api.R); the
   # keyless part marks here are matcher cases vouched by
   # `test-withheld-matcher.R`, coordinates the format allows rather than
   # cells withheld from a captured dataset.
@@ -627,24 +746,18 @@ test_that("the Reference SSI table notes a wholly withheld rate column at
   expect_equal(length(grep("withholds this column",
                            column_footnotes(tbl), fixed = TRUE)), 0L)
 
-  # A whole-table mark reads as every cell withheld: the note stands at the
-  # column and on every printed row, each row once — no cell adds a second
-  # note where the row note already speaks.
+  # A whole-table mark withholds every figure: the sentence that says so
+  # stands in place of the table.
   table_index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
                                      "ssi_rate_table")
-  tbl <- render_case("Reference-Report", "all", "reference_data", list(
-    ssi_rate_table = fixture_ssi_rate_reference_pooled(),
-    withheld = table_index),
-    "tbl-ssi-rate-per-100-procedures",
-    extras = list(includeSsiRateGroupsAndStrata = TRUE))
-  row_note <- "This report withholds this row."
-  fn <- cell_footnotes(tbl, "Rate")
-  expect_equal(names(fn[fn == row_note]),
-               as.character(seq_len(nrow(tbl$`_data`))))
-  tfn <- column_footnotes(tbl)
-  expect_true(note %in% tfn[names(tfn) == "Rate"])
-  expect_equal(sum(cell_footnotes(tbl, "Rate") ==
-                     "This report withholds this figure."), 0L)
+  expect_output(
+    expect_null(render_case("Reference-Report", "all", "reference_data", list(
+      ssi_rate_table = fixture_ssi_rate_reference_pooled(),
+      withheld = table_index),
+      "tbl-ssi-rate-per-100-procedures",
+      extras = list(includeSsiRateGroupsAndStrata = TRUE))),
+    "This report withholds this table, so that no department's figures",
+    fixed = TRUE)
 })
 
 test_that("the Reference SSI table notes a single withheld figure, not the
@@ -722,10 +835,9 @@ test_that("the Reference SSI table keeps the column note alone where the
 
 test_that("the Reference SSI table notes a withheld count on its own column",
            {
-  # `withhold_cells()` takes the three counts as parts of this slot — a
-  # withholdable part is any numeric column that is not the row's key
-  # (R/calc-api.R:1767-1778 at the neoipcr commit the SSI fixtures' header
-  # names) — and a keyed part mark is a matcher case the format allows, as
+  # `withhold_cells()` in neoipcr's R/calc-api.R takes the counts as parts of
+  # this slot — a withholdable part is any numeric column that is not
+  # the row's key — and a keyed part mark is a matcher case the format allows, as
   # in the tests above: the engine's builder writes whole-row marks only.
   part_cases <- list(
     list(part = "n_ssi", column = "SSIs",
@@ -733,11 +845,7 @@ test_that("the Reference SSI table notes a withheld count on its own column",
                   parent_group = NA_character_), at = "1"),
     list(part = "n_procedures", column = "Procedures",
          keys = c(row_kind = "depth", level = "superficial_incisional",
-                  parent_group = NA_character_), at = "2"),
-    list(part = "n_present_at_surgery",
-         column = "SSIs present at surgery",
-         keys = c(row_kind = "depth", level = "deep_incisional",
-                  parent_group = NA_character_), at = "3"))
+                  parent_group = NA_character_), at = "2"))
   note <- "This report withholds this figure."
   for (case in part_cases) {
     index <- withheld_mark_cells(
@@ -751,8 +859,7 @@ test_that("the Reference SSI table notes a withheld count on its own column",
     fn <- cell_footnotes(tbl, case$column)
     expect_equal(names(fn[fn == note]), case$at, info = case$part)
     # The mark names one part: no other column carries a withheld note.
-    for (other in setdiff(c("SSIs", "Procedures", "Rate",
-                            "SSIs present at surgery"), case$column)) {
+    for (other in setdiff(c("SSIs", "Procedures", "Rate"), case$column)) {
       expect_equal(length(grep("withholds", cell_footnotes(tbl, other),
                                fixed = TRUE)), 0L, info = other)
     }
@@ -768,8 +875,7 @@ test_that("the Reference SSI table notes a wholly withheld count column at
   note <- "This report withholds this column."
   for (case in list(
       list(part = "n_ssi", column = "SSIs"),
-      list(part = "n_procedures", column = "Procedures"),
-      list(part = "n_present_at_surgery", column = "SSIs present at surgery"))) {
+      list(part = "n_procedures", column = "Procedures"))) {
     index <- withheld_mark_cells(withheld_mark_cells_empty_index(),
                                  "ssi_rate_table", part = case$part)
     tbl <- render_case("Reference-Report", "all", "reference_data", list(
@@ -931,8 +1037,7 @@ test_that("the Partner SSI table notes the reference rows the benchmark
   # The department's own block stands unnoted in every column of it: the
   # reference withheld, not the department. The groups the reference simply
   # does not operate print their dashes without this note.
-  for (own_column in c(header_en$rate, "SSIs", "Procedures",
-                       "SSIs present at surgery")) {
+  for (own_column in c(header_en$rate, "SSIs", "Procedures")) {
     expect_equal(length(grep("withholds", cell_footnotes(tbl, own_column),
                              fixed = TRUE)), 0L, info = own_column)
   }
@@ -1163,6 +1268,35 @@ test_that("the Partner SSI table keeps a sparse reference row's own note
   ref3 <- as.character(ref_notes[names(ref_notes) == "3"])
   expect_match(ref3, "the rate is uncertain.", fixed = TRUE)
   expect_equal(length(grep("cannot be estimated", ref3, fixed = TRUE)), 0L)
+})
+
+test_that("a department's infection rate takes the notes of its own flags", {
+  table <- fixture_ssi_rate_benchmark()
+  rows <- which(!is.na(table$pooled_own))[1:3]
+  flags <- c("sparse_data_own", "no_interval_own", "few_patients_own",
+             "df_low_own")
+  table[flags] <- FALSE
+  table$no_interval_own[rows[1]] <- TRUE
+  table$few_patients_own[rows[2]] <- TRUE
+  table$df_low_own[rows[3]] <- TRUE
+  notes <- function(ci) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data",
+                       list(ssi_rate_table = table),
+                       "tbl-ssi-rate-per-100-procedures")
+    found <- cell_footnotes(tbl, header_en$rate)
+    vapply(as.character(rows), function(row) {
+      paste(found[names(found) == row], collapse = " ")
+    }, character(1), USE.NAMES = FALSE)
+  }
+  with_interval <- notes("all")
+  expect_match(with_interval[1], "so it has no confidence interval",
+               fixed = TRUE)
+  # For a department, whose clusters are its infants, both flags say that few
+  # of them carry the figure.
+  expect_match(with_interval[2:3], "Fewer than 9 infants", fixed = TRUE)
+  without <- notes("none")
+  expect_match(without[1], "cannot be estimated from the data.", fixed = TRUE)
+  expect_identical(without[2:3], c("", ""))
 })
 
 test_that("the surgical section shows when either of its tables prints", {

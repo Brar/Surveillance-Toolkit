@@ -6,8 +6,9 @@
 
 .DESCRIPTION
     These read the real committed files under the authored metadata directory, its CSVs and the infectious-agent
-    list, and catch content drift that a synthetic fixture cannot. That is the distinction from Metadata.Tests.ps1
-    and InfectiousAgentValidation.Tests.ps1, which exercise module logic against fixtures they construct themselves.
+    list, and the translation template built from them, and catch content drift that a synthetic fixture cannot. That
+    is the distinction from Metadata.Tests.ps1 and InfectiousAgentValidation.Tests.ps1, which exercise module logic
+    against fixtures they construct themselves.
 
     The motivating defect is worth keeping in view: six SSI organism rules were attached to the BSI program
     stage rather than the SSI one. They were dead — they could never fire — yet every offline gate and the
@@ -358,15 +359,105 @@ Describe 'User roles, groups, and sharing (metadata/common)' {
 }
 
 Describe 'Expressions (metadata/common)' {
+    BeforeAll {
+        $package = (New-NeoIPCMetadataPackage -MetadataDirectory (Resolve-Path (Join-Path $PSScriptRoot '../../../../metadata')).Path -PassThru -WarningAction SilentlyContinue).Package
+    }
+
     # Deploy-NeoIPCMetadata warns about these findings on every deployment, where nobody acts on them; here a new one
     # fails the suite instead.
     It 'gives the expression lint no warning on the package' {
-        $package = (New-NeoIPCMetadataPackage -MetadataDirectory (Resolve-Path (Join-Path $PSScriptRoot '../../../../metadata')).Path -PassThru -WarningAction SilentlyContinue).Package
         @(Test-NeoIPCMetadataExpression -Package $package -MinimumSeverity Warning | ForEach-Object { "$($_.Rule): $($_.ObjectType) $($_.ObjectName)" }) | Should -BeNullOrEmpty
+    }
+
+    It 'keeps wording out of the expressions of program rule actions' {
+        # DHIS2 translates an action's content and never its expression, so words that an expression adds to a message
+        # reach every user in English. PowerShell has no parser for the expressions: the pattern skips the references
+        # (#{...}, A{...}, V{...}), whose names hold words too, and reads the string literals.
+        $actions = @($package['programRuleActions'] | Where-Object { $_['data'] })
+        $actions.Count | Should -BeGreaterThan 0
+        @($actions | Where-Object {
+                $literals = [regex]::Matches(($_['data'] -replace '[#AVC]\{[^}]*\}', ''), "'[^']*'|""[^""]*""")
+                @($literals | Where-Object { $_.Value -match '\p{L}{2,}' }).Count -gt 0
+            } | ForEach-Object { [string]$_['id'] }) | Should -BeNullOrEmpty
+    }
+
+    It 'appends the admission date recorded with the enrolment, which the rule compares' {
+        $directory = Join-Path $PSScriptRoot '../../../../metadata/common/expressions/programRules/NEOIPC_ADM_DATE_MUST_MATCH_ENR_ADM_DATE'
+        $message = (Get-Content -LiteralPath (Join-Path $directory 'FZ3kcGyokUb.data.dhis2') -Raw).Trim()
+        $condition = (Get-Content -LiteralPath (Join-Path $directory 'condition.dhis2') -Raw).Trim()
+        $condition | Should -BeExactly "V{event_date} != $message"
     }
 }
 
 InModuleScope 'NeoIPC-Tools' {
+    Describe 'Definition texts that translators are offered first (metadata/common, po/metadata.pot)' {
+        # $NeoIPCMetadataDefinitionTexts names the texts, and only a person can say whether a text states a definition. So
+        # every text of the four infections' forms stands in that list or matches an exception here, and a new field,
+        # section, option, or message fails the second test until somebody has decided.
+        BeforeAll {
+            $common = Join-Path $script:NeoIPCRepoRoot 'metadata' 'common'
+            $script:Template = Read-NeoIPCMetadataPoText -Text ([System.IO.File]::ReadAllText((Join-Path $script:NeoIPCRepoRoot 'po' 'metadata.pot')))
+
+            $infectionStages = 'NEOIPC_STG_BSI', 'NEOIPC_STG_HAP', 'NEOIPC_STG_NEC', 'NEOIPC_STG_SSI'
+            $script:StageIds = @(Import-Csv (Join-Path $common 'programStages.csv') | Where-Object { $_.code -cin $infectionStages } | ForEach-Object { $_.id })
+            # The objects of the four forms, each as the <type>/<key> its texts are named by.
+            $script:FormObjects = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+            $elements = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+            foreach ($row in Import-Csv (Join-Path $common 'dataElements.csv')) { $elements[$row.id] = $row.code }
+            foreach ($row in Import-Csv (Join-Path $common 'programStageDataElements.csv')) {
+                if ($row.programStage -cin $script:StageIds) { [void]$script:FormObjects.Add("dataElements/$($elements[$row.dataElement])") }
+            }
+            foreach ($row in Import-Csv (Join-Path $common 'programStageSections.csv')) {
+                if ($row.programStage -cin $script:StageIds) { [void]$script:FormObjects.Add("programStageSections/$($row.code)") }
+            }
+            $rules = @(Import-Csv (Join-Path $common 'programRules.csv') | Where-Object { $_.programStage -cin $script:StageIds } | ForEach-Object { $_.id })
+            foreach ($row in Import-Csv (Join-Path $common 'programRuleActions.csv')) {
+                if ($row.programRule -cin $rules) { [void]$script:FormObjects.Add("programRuleActions/$($row.id)") }
+            }
+
+            # What the forms show: a data element by its form name and help text, never by its internal names. An option
+            # belongs to an infection by its set's code, since the sets that several forms share state no definition.
+            $script:FormTexts = @($script:Template | ForEach-Object { $_.Msgctxt } | Where-Object {
+                    $object = $_.Substring(0, $_.LastIndexOf('/'))
+                    ($script:FormObjects.Contains($object) -and $_ -cnotmatch '^dataElements/.*/(NAME|SHORT_NAME)$') -or
+                    $_ -cmatch '^options/NEOIPC_(BSI|HAP|NEC|SSI)_'
+                })
+
+            # The texts of the forms that state nothing of a definition.
+            $script:NoDefinition = @(
+                '^dataElements/NEOIPC_(BSI|HAP|NEC|SSI)_(DOL|LOS)/'                                                       # computed: the day of life and of the stay
+                '^dataElements/NEOIPC_(BSI|HAP|SSI|(HAP|NEC|SSI)_SEC_BSI)_PATHOGEN_\d(_(NAME|SOURCE|3GCR|CAR|COR|MRSA|VRE))?/' # the infectious agents, their source, and their resistance
+                '^programStageSections/NEOIPC_(BSI|HAP|SSI)_STG_SECT_AGENTS/NAME$'                                        # the heading above them
+            )
+        }
+
+        It 'names only texts that the template has, and the template puts just these first' {
+            $present = [System.Collections.Generic.HashSet[string]]::new([string[]]@($script:Template | ForEach-Object { $_.Msgctxt }), [System.StringComparer]::Ordinal)
+            @($script:NeoIPCMetadataDefinitionTexts | Where-Object { -not $present.Contains($_) }) | Should -BeNullOrEmpty
+            @($script:Template | Where-Object { $_.Priority -eq $script:NeoIPCMetadataDefinitionTranslationPriority } | ForEach-Object { $_.Msgctxt } | Sort-Object) |
+                Should -BeExactly @($script:NeoIPCMetadataDefinitionTexts | Sort-Object)
+        }
+
+        It 'names every text of the forms of the four infections, but for the exceptions' {
+            $script:StageIds.Count | Should -Be 4
+            foreach ($type in 'dataElements', 'programStageSections', 'programRuleActions', 'options') {
+                @($script:FormTexts | Where-Object { $_.StartsWith("$type/", [System.StringComparison]::Ordinal) }).Count | Should -BeGreaterThan 0 -Because "the forms have texts of $type"
+            }
+            $undecided = @($script:FormTexts | Where-Object {
+                    $text = $_
+                    -not $script:NeoIPCMetadataDefinitionTexts.Contains($text) -and -not @($script:NoDefinition | Where-Object { $text -cmatch $_ }).Count
+                })
+            $undecided | Should -BeNullOrEmpty -Because 'each belongs into $NeoIPCMetadataDefinitionTexts, or into the exceptions of this test where it states nothing of a definition'
+        }
+
+        It 'has no exception that a listed text matches or that matches no text of the forms' {
+            foreach ($pattern in $script:NoDefinition) {
+                @($script:NeoIPCMetadataDefinitionTexts | Where-Object { $_ -cmatch $pattern }) | Should -BeNullOrEmpty
+                @($script:FormTexts | Where-Object { $_ -cmatch $pattern }).Count | Should -BeGreaterThan 0 -Because "$pattern stands for texts that exist"
+            }
+        }
+    }
+
     Describe 'Infectious-agent list (metadata/common/infectious-agents)' {
         # The checks of Private/InfectiousAgentValidation.ps1, applied to the committed list. The release check reads
         # the infectious-agents-v* tags, so it needs a clone with its tags, as a full history has them; it fails rather

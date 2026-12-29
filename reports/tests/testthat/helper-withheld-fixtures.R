@@ -18,8 +18,7 @@
 
 # The index-row builder of the shared rule table of
 # `helper-withheld-rule.R`, in the shape neoipcr's `withheld_mark()` records
-# (R/calc-api.R:3013-3030 of the commit named in
-# reports/tests/fixtures/neoipcr-commit): one row per key column of each
+# (neoipcr's R/calc-api.R): one row per key column of each
 # withheld cell, cells numbered in mark order, a cell with no row key one row
 # carrying an `NA` `key_column`, and a key with a missing value keeping its
 # `key_column` under an `NA` `key_value`. Those case rows are coordinates the
@@ -171,14 +170,33 @@ withheld_index_marks <- function(index) {
   })
 }
 
+# The marks the engine records for `marks`: these, and behind a mark that
+# covers the number of patient records in the birth-weight figure one of the
+# count of records without a birth weight, which would give that number back,
+# unless the index holds one already.
+withheld_marks_recorded <- function(marks) {
+  count <- withheld_mark_defaults(
+    list(table = "n_patients_without_birth_weight"))
+  recorded <- list()
+  for (m in lapply(marks, withheld_mark_defaults)) {
+    recorded <- c(recorded, list(m))
+    if (m$table == "birth_weight_figure" &&
+        m$part %in% c("", "location_parameters") &&
+        !any(vapply(recorded, identical, logical(1), count))) {
+      recorded <- c(recorded, list(count))
+    }
+  }
+  recorded
+}
+
 # A suite must never stand green over a dead mark: the engine's index must
-# carry exactly the marks that were asked for, the marked reference figures
-# must stand blank in the joined tables, and no marker column may survive
-# the engine's own stripping. The marked state is built as the tests run,
-# so these checks run on every build.
+# carry exactly the marks that were asked for and those that it adds to them,
+# the marked reference figures must stand blank in the joined tables, and no
+# marker column may survive the engine's own stripping. The marked state is
+# built as the tests run, so these checks run on every build.
 withheld_marked_benchmark_check <- function(bnch, marks) {
   recorded <- withheld_index_marks(bnch$withheld$ref)
-  wanted <- lapply(marks, withheld_mark_defaults)
+  wanted <- withheld_marks_recorded(marks)
   if (!identical(length(recorded), length(wanted)) ||
       !all(vapply(seq_along(wanted), function(i) {
         identical(recorded[[i]]$table, wanted[[i]]$table) &&
@@ -212,15 +230,14 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
         all(vapply(slot, is.data.frame, logical(1)))) {
       # A figure slot holds a list of pieces, the shape the engine's
       # blanking and the benchmark join leave each figure in for the
-      # reference comparison: `withhold_cells()` blanks the measures of
-      # every covered piece and keeps the x axis of the density and
-      # frequency pieces, and the join stamps a `dataset` column in front
-      # of each piece, named for the argument its side was passed under,
-      # the same home as `bnch$withheld$ref` above. The reference rows of a
-      # piece therefore stand with their measures missing rather than gone;
-      # the kept axis is the piece's first original column, at position 2
-      # once joined. A table's `_ref` selection would answer empty here and
-      # let a withheld figure stand.
+      # reference comparison: `withhold_cells()` takes the rows of a covered
+      # density or frequency piece out and blanks the measures of the other
+      # pieces, and the join stamps a `dataset` column in front of each
+      # piece, named for the argument its side was passed under, the same
+      # home as `bnch$withheld$ref` above. Every column a reference row
+      # still holds must therefore be missing, the x values of a curve or of
+      # bars among them. A table's `_ref` selection would answer empty here
+      # and let a withheld figure stand.
       pieces <- if (nzchar(m$part)) intersect(m$part, names(slot)) else
         names(slot)
       for (piece_name in pieces) {
@@ -235,10 +252,7 @@ withheld_marked_benchmark_check <- function(bnch, marks) {
           rows <- rows &
             (is.na(piece[[kc]]) & is.na(m$keys[[kc]]) |
              !is.na(piece[[kc]]) & as.character(piece[[kc]]) == m$keys[[kc]])
-        keep <- names(piece) == "dataset"
-        if (piece_name %in% c("density", "frequency") && ncol(piece) > 1L)
-          keep[[2]] <- TRUE
-        measures <- names(piece)[!keep]
+        measures <- setdiff(names(piece), "dataset")
         if (!all(vapply(measures,
                         function(col) all(is.na(piece[[col]][rows])),
                         logical(1)))) {
@@ -402,8 +416,7 @@ withheld_stand_quartiles <- function(joined, suffix, skip_part = NULL,
 # lacks that table, derived from the engine itself with the slot taken out of
 # the reference: `get_benchmark_data()` joins a side it finds without the
 # slot's stamp by emitting the own side suffixed `_own` alone
-# (R/calc-api.R:724-767 of the commit named in
-# reports/tests/fixtures/neoipcr-commit) — never an unsuffixed dataset table.
+# (neoipcr's R/calc-api.R) — never an unsuffixed dataset table.
 # The fixed engine grids hold every table in a complete reference, so no mark
 # coordinate can produce this shape; the derived join is the state a chunk
 # really meets where the table lacks a reference. On the fixtures at the

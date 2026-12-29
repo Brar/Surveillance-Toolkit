@@ -16,8 +16,10 @@
 
     Generation is an in-place transform of the master, NOT a fixed template, so
     any extra front matter (e.g. Partner-Report's top-level `subtitle:`) and the
-    document body are preserved verbatim. Only three things change:
+    document body are preserved verbatim. Only four things change:
       * the `lang:` value           -> the target locale
+      * a `language:` reference     -> added for languages Quarto has no translations
+                                       for, wiring reports/common/_language.yml
       * the params block            -> annotation comments and blank lines stripped
       * the LC_ALL in the setup chunk -> the locale's POSIX locale
 
@@ -69,6 +71,15 @@ $LcAllByLanguage = @{
     it = 'it_IT.UTF-8'
 }
 
+# Languages Quarto has no translations for, so the wrapper must carry its own language
+# file: Quarto merges the file named by `language:` over its bundled defaults, and it
+# ships no `_language-<lang>.yml` for these. The list MUST stay in sync with Quarto:
+# QuartoInterfaceTexts.Tests.ps1 compares it against the language files of the Quarto in
+# use. po4a writes a generated sibling for the gap languages its [po4a_langs] names
+# (po/reports.po4a.cfg); a target for a language that line omits is inert, and the same
+# test fails if a committed wrapper ever wires one.
+$QuartoLanguageGap = @('af', 'et', 'ne', 'uk')
+
 # Reports whose wrappers are generated: those with a locale profile group
 # whose master .qmd carries the annotated params block.
 $reports = @('Partner-Report', 'Reference-Report', 'Validation-Report')
@@ -106,7 +117,8 @@ function Build-LocaleQmd {
     param(
         [Parameter(Mandatory)] [string] $MasterText,
         [Parameter(Mandatory)] [string] $Locale,
-        [Parameter(Mandatory)] [string] $LcAll
+        [Parameter(Mandatory)] [string] $LcAll,
+        [Parameter(Mandatory)] [string[]] $QuartoLanguageGap
     )
     $out = [System.Collections.Generic.List[string]]::new()
     $dash = 0
@@ -124,7 +136,13 @@ function Build-LocaleQmd {
         }
 
         if ($inFrontMatter) {
-            if ($line -match '^lang:\s*') { $out.Add("lang: $Locale"); continue }
+            if ($line -match '^lang:\s*') {
+                $out.Add("lang: $Locale")
+                if ($QuartoLanguageGap -contains ($Locale -split '[-_]')[0]) {
+                    $out.Add('language: ../common/_language.yml')
+                }
+                continue
+            }
             if ($line -match '^params:\s*$') { $inParams = $true; $out.Add($line); continue }
             if ($inParams) {
                 # A non-indented, non-blank line ends the params block (e.g. a
@@ -172,7 +190,8 @@ foreach ($report in $reports) {
         if (-not $LcAllByLanguage.ContainsKey($loc)) {
             throw "No LC_ALL mapping for locale '$loc' ($report). Add it to `$LcAllByLanguage and ensure the Docker image generates it."
         }
-        $content = Build-LocaleQmd -MasterText $masterText -Locale $loc -LcAll $LcAllByLanguage[$loc]
+        $content = Build-LocaleQmd -MasterText $masterText -Locale $loc -LcAll $LcAllByLanguage[$loc] `
+                                   -QuartoLanguageGap $QuartoLanguageGap
         $outPath = Join-Path $reportDir "$report.$loc.qmd"
 
         if ($Check) {

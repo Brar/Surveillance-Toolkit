@@ -281,6 +281,55 @@ test_that("the Partner testing table stands on infections alone: a
   expect_equal(sum(declared_widths(tbl)), 100, tolerance = 1e-6)
 })
 
+test_that("the comparison texts name the testing table where it prints, and only there", {
+  local((function() {
+    before <- ls(globalenv())
+    on.exit(rm(list = setdiff(ls(globalenv()), before), envir = globalenv()))
+    install_render_setup("Partner-Report", "none")
+    src <- knitr::purl(report_path("Partner-Report", "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    named <- function(table, include = TRUE) {
+      params <<- list(includeInfectiousAgentDetectionRateTable = include)
+      benchmark_data <<- list(infectious_agent_detection_rate_per_inf_type_table = table)
+      for (name in c("detection_table_printed", "ref_detection_table"))
+        setup_definition("Partner-Report", name, src = src)
+      ref_detection_table
+    }
+    # The sentence that stands in the table's place is caught, not printed.
+    prints <- function(table) {
+      utils::capture.output(built <- render_case(
+        "Partner-Report", "none", "benchmark_data",
+        list(infectious_agent_detection_rate_per_inf_type_table = table),
+        label = "tbl-infectious-agent-detection-rate"))
+      inherits(built, "gt_tbl")
+    }
+    without <- function(table, column, rows = TRUE, count = 0L) {
+      table[[column]][rows] <- count
+      table
+    }
+    reference <- " (@tbl-infectious-agent-detection-rate)"
+    # A dataset from before the engine counts the infections with an agent alone.
+    cases <- list(
+      "with positives" = list(fixture_detection_own(), TRUE),
+      "all tests negative" = list(fixture_detection_own_no_positives(), TRUE),
+      "no infection" = list(without(fixture_detection_own(), "total_own"), FALSE),
+      # A type without a count takes nothing from the others.
+      "one count missing" = list(without(
+        fixture_detection_own(), "total_own", 3L, NA_integer_), TRUE),
+      "every count missing" = list(without(
+        fixture_detection_own(), "total_own", count = NA_integer_), FALSE),
+      "before the engine" = list(fixture_detection_old(), TRUE),
+      "before the engine, no agent" = list(without(fixture_detection_old(), "n_own"), FALSE),
+      "no table" = list(NULL, FALSE))
+    for (case in names(cases)) {
+      table <- cases[[case]][[1L]]
+      expect_identical(named(table), if (cases[[case]][[2L]]) reference else "", info = case)
+      expect_identical(prints(table), cases[[case]][[2L]], info = case)
+      expect_identical(named(table, include = FALSE), "", info = case)
+    }
+  })())
+})
+
 test_that("the blood-culture note marks the reference's Tested cell on the
            BSI row alone, and a mark blanking another row's Tested cell
            stands under the withheld-cell note", {
@@ -307,8 +356,8 @@ test_that("the blood-culture note marks the reference's Tested cell on the
   # lost its share tested on the SSI row, where the department never had a
   # share to lose, and the blood-culture explanation belongs to the BSI
   # row alone — the engine computes a Tested share only for the types
-  # beside it (R/calc-tables.R:2773-2777 and :2816, at the pinned commit),
-  # so on any other row a blank Tested cell has another cause to
+  # beside it (`get_infectious_agent_detection_rate_per_inf_type_table()` in
+  # neoipcr's R/calc-tables.R), so on any other row a blank Tested cell has another cause to
   # speak for it.
   ref_notes <- tbl$`_footnotes`
   ref_notes <- ref_notes[ref_notes$locname == "data" &
@@ -403,4 +452,25 @@ test_that("a Reference testing table from before the engine prints no
                fixed = TRUE)
 
   expect_equal(sum(declared_widths(gt_tbl)), 100, tolerance = 1e-6)
+})
+
+test_that("a Partner table with a second share leaves the reference's columns their room", {
+  tables <- list(
+    `tbl-infectious-agent-detection-rate` = list(
+      infectious_agent_detection_rate_per_inf_type_table = fixture_detection_own()),
+    `tbl-secondary-bsi-rates` = list(
+      secondary_bsi_rate_table = fixture_secbsi_own()))
+  # In per cent of the text's width, a column holds the head "Pooled" in bold
+  # with its mark from 6.5 on, and "(100.0-100.0)" on a line of its own from 10
+  # on in the smaller type of the table with every interval.
+  needs <- c(none = 6.5, rate = 6.5, all = 10)
+  for (label in names(tables)) for (ci in names(needs)) {
+    tbl <- render_case("Partner-Report", ci, "benchmark_data", tables[[label]],
+                       label = label)
+    info <- paste(label, ci)
+    widths <- declared_widths(tbl)
+    expect_equal(sum(widths), 100, tolerance = 1e-6, info = info)
+    reference <- c(header_en$pooled, header_en$q1, header_en$q2, header_en$q3)
+    expect_true(all(widths[reference] >= needs[[ci]]), info = info)
+  }
 })

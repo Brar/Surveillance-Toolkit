@@ -9,6 +9,7 @@ Typefaces the build **embeds**, kept here rather than taken from the machine or 
 | `NotoSansDevanagari-Regular.ttf`, `NotoSansDevanagari-Bold.ttf` | Noto Sans Devanagari | [notofonts/devanagari](https://github.com/notofonts/devanagari) |
 | `NotoSansHebrew-Regular.ttf`, `NotoSansHebrew-Bold.ttf` | Noto Sans Hebrew | [notofonts/hebrew](https://github.com/notofonts/hebrew) |
 | `NotoSansMath-Regular.ttf` | Noto Sans Math (v2.001) | [notofonts/math](https://github.com/notofonts/math) |
+| `NotoSansSymbols2-Regular.ttf` | Noto Sans Symbols 2 (v2.008) | [notofonts/symbols](https://github.com/notofonts/symbols) |
 
 **The italics are a release behind the uprights, and that is checked rather than tolerated.** Noto builds
 and versions its italics separately, so v2.015 uprights and v2.008 italics is the pairing upstream
@@ -31,6 +32,9 @@ two differently. It harmonizes rather than merely coexisting, and that is measur
 x-height 536 and ascent 1069, identical to Noto Sans, so a symbol sits on the same optical line as the
 digits beside it. Its descent is deeper — 423 against 293 — which costs nothing here, because a row's
 height is measured from its label rather than from the symbols in its cells.
+
+**Noto Sans Symbols 2 serves the review documents alone** (`scripts/build-review-document.py`): the protocol's example
+tables mark a met and an unmet condition with ☑ and ☐, which none of the other families has. It ships a single weight.
 
 Every family is **SIL Open Font License 1.1**, which the licence guardrail requires. The `OFL-*.txt` files
 are the upstream licence texts, one per family: they are separate because the families come from

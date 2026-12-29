@@ -5,8 +5,9 @@
 
 ### Hinzufügen eines Ereignis-Formulars {#sec-solution-14}
 
-Um ein Ereignisformular zu öffnen, müssen Sie zuerst die entsprechende Patientenregistrierung im Tracked Entity Dashboard öffnen (siehe @sec-solution-10).
-Klicken sie anschließend auf die Schaltfläche mit dem "+"-Symbol am rechten Rand der Ereignis-Zeitleiste (siehe @fig-add-event).
+To add an event form, you must first open the corresponding enrolment in the Tracked Entity Dashboard (see @sec-solution-10).
+If the enrolment has already been completed, you must reopen it before you can add a form (see @sec-solution-5), and complete it again afterwards (see @sec-solution-4).
+Then click the '+' button on the right side of the event timeline (see @fig-add-event).
 
 ![Die Schaltfläche mit dem "+"-Symbol am rechten Rand der Ereignis-Zeitleiste des Tracked Entity Instance Dashboards](img/fig-add-event.png){#fig-add-event fig-alt="Ein Screenshot des Tracked Entity Instance Dashboards, in dem die Schaltfläche mit dem \"+\"-Symbol am rechten Rand der Ereignis-Zeitleiste hervorgehoben ist"}
 

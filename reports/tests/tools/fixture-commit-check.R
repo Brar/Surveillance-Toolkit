@@ -1,4 +1,5 @@
-# Source-side helper of the fixture generators in this directory. Reads the one
+# Source-side helper of the fixture generators, those in this directory and
+# generate-datasets.R beside the fixtures. Reads the one
 # pointer file reports/tests/fixtures/neoipcr-commit, refuses a file that does
 # not name exactly one commit, and refuses a source checkout that is not exactly
 # at the commit it names with a clean tree, so a regeneration and the CI

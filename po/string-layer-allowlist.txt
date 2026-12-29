@@ -20,7 +20,6 @@
 # Both need their own copy because they serve different structural roles
 # (fallback vs primary paired label) in their respective pairing definitions.
 Partner-Report:outlier.pairing_hap.fallback_paired_label
-Partner-Report:outlier.pairing_hap.fallback_paired_label_sc
 
 # "Number of infections" stands in two structural roles: the infections
 # column header of the incidence-density table and the denominator term of
@@ -84,6 +83,20 @@ common:contributors.unitsPatients
 common:tbl-patients-exposed.sparse_units
 common:tbl-surgical-procedure-rates.patients
 
+# "days of therapy" as the counted unit under two keys of the exposure table's
+# Access share row: its contributors' clause, where the unit follows a number,
+# and its sparse-data footnote, where it follows an adjective ("independent
+# days of therapy"). An inflected language can need another form in each, so
+# each keeps its own key. po4a keys gettext by the message, so while both read
+# the same text, it gives the two keys the one catalogue entry.
+common:contributors.unitsDaysOfTherapy
+common:tbl-risk-density-rates.access_share_sparse_units
+
+# The name of the share of Access in the Partner Report's list of rows outside
+# the reference range, where no heading tells it from the Access row's rate.
+# `localize_metric_name()` reads it by the row's own code in the dataset.
+dead:common:tbl-risk-density-rates.access_share
+
 # "patients operated on in the group" under two keys of the surgery table: its
 # contributors-clause unit for the operations measure, and the counted-operations
 # term of the operations-formula footnote — one table's note and one of its
@@ -92,3 +105,13 @@ common:tbl-surgical-procedure-rates.patients
 # gettext by the message, so it gives the two keys the one catalogue entry.
 common:contributors.unitsPatientsOperatedInGroup
 common:tbl-surgical-procedure-rates.counted_operations
+
+# "Admission type" and "Reason" each name two things: the field of a form that
+# the Validation Report's warning of a blank answer names, which has to read as
+# the form shows it, and the label the Patient Data Report prints before the
+# value. The keys stay separate so the label can change where the form does not;
+# while both read the same text, po4a gives the two keys the one catalogue entry.
+Validation-Report:compulsory_answers.admission_type
+Patient-Data-Report:field.admission_type
+Validation-Report:compulsory_answers.surveillance_end_reason
+Patient-Data-Report:field.surveillance_end_reason

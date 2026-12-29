@@ -7,8 +7,8 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 
 # A rehearsal run of the withheld-figure audit. It reads, per edition, the
 # published serialized dataset the render read and the unwithheld twin of the
-# same calculation — the same build with no cell withheld, which a file that
-# carries withheld marks of its own cannot be — and reports every withheld
+# same calculation, which `calculate_unwithheld_reference_data()` returns and
+# stamps, and reports every withheld
 # figure the printed figures
 # give back exactly: first through the declared sum identities, whose every
 # component must stand printed, and then — under its own status — through the
@@ -16,9 +16,16 @@ source(file.path(script_dir, "..", "reports", "common", "audit-withheld.R"))
 # coordinate. Each identity reads one printed total less its printed
 # components; a recovery that would add two printed figures, one drawn from
 # two divisions combined, is beyond this form. Case-mix figures are compared
-# bin by bin. An edition whose
+# bin by bin. The twin keeps the minimum cell of the surgical site infection
+# rate and what the engine withholds beside it, so the audit has no true value
+# for these: it counts them as not checked. A figure that no identity stands
+# for is counted apart from one that an identity does not give back, since
+# nothing was asked about it: the audit checks the arithmetic it was given and
+# is no proof that nothing can be worked out, which its output says with the
+# number of figures it did not weigh. An edition whose
 # files cannot be read, whose published file holds a malformed withheld
-# index, or whose twin does not match its published dataset, is reported
+# index or still holds a figure that it withholds, or whose twin does not
+# match its published dataset, is reported
 # unusable — by name and file, with what the reading refused — and dropped, rather than have its figures read
 # as true values or the refusal end the run: the other editions keep their
 # findings, and a run with an unusable edition ends non-zero. Recoveries are
@@ -28,25 +35,30 @@ print_usage <- function() {
   cat(
     "Usage: Rscript --vanilla scripts/Audit-WithheldRecoveries.R [options]\n\n",
     "Audit the rehearsal's datasets for withheld figures the printed\n",
-    "figures give back exactly. Reads datasets as the renders read them\n",
-    "(jsonlite serialized JSON); never calls DHIS2.\n\n",
+    "figures give back exactly. Checks the arithmetic of the identities it\n",
+    "is given and is no proof that nothing can be worked out. Reads\n",
+    "datasets as the renders read them (jsonlite serialized JSON); never\n",
+    "calls DHIS2.\n\n",
     "Options:\n",
     "  --edition <name>=<published.json>[,<twin.json>]\n",
     "  --edition=<name>=<published.json>[,<twin.json>]\n",
     "      One rehearsal edition, repeatable; a name given twice is\n",
     "      refused. The published file is the dataset the render read;\n",
-    "      the twin is the same calculation without withholding, which\n",
-    "      the published file's withheld marks are measured against — a\n",
-    "      twin that carries withheld marks of its own is refused, as\n",
-    "      marks would answer every true value as missing and such a\n",
-    "      file is no unwithheld calculation. The\n",
+    "      the twin is what neoipcr's\n",
+    "      calculate_unwithheld_reference_data() returns for the same\n",
+    "      import and edition, which the published file's withheld marks\n",
+    "      are measured against — a twin that carries withheld marks is\n",
+    "      refused without that function's stamp, or where the published\n",
+    "      dataset does not withhold the same. What both withhold is\n",
+    "      counted as not checked. The\n",
     "      first comma after the name separates the published path from\n",
     "      the twin path, so a published path carries no comma; a twin\n",
     "      path keeps any it holds. An edition without a twin is\n",
     "      reported as no-unwithheld-twin wherever it withholds. A\n",
     "      published file or twin that cannot be read, a twin that does\n",
     "      not match its published dataset, or a published file whose\n",
-    "      withheld index is malformed, reports that edition as\n",
+    "      withheld index is malformed or that still holds a figure its\n",
+    "      index withholds, reports that edition as\n",
     "      unusable, naming the edition, the file and what was refused;\n",
     "      the other editions are audited as before and the run ends\n",
     "      with a non-zero status.\n",
@@ -143,14 +155,12 @@ for (spec in specs) {
     } else {
       NULL
     }
-    if (!is.null(twin)) {
-      mismatches <- audit_twin_mismatches(published, twin)
-      if (length(mismatches) > 0L) {
-        audit_abort_twin_mismatch(list(name = spec$name), mismatches)
-      }
-    }
-    edition <- list(name = spec$name, published = published, twin = twin,
-                    index = index)
+    read <- list(name = spec$name, published = published, twin = twin,
+                 index = index)
+    audit_check_edition(read, declarations$slot_keys,
+                        declarations$layout_columns,
+                        declarations$figure_axis_pieces)
+    edition <- read
   }, audit_named_file_refusal = function(cnd) {
     reason <<- sprintf("edition '%s': %s", spec$name, conditionMessage(cnd))
   }, error = function(cnd) {
@@ -231,6 +241,49 @@ if (nrow(findings) == 0L) {
                   format(recovered$true_value[[row_number]]),
                   recovered$given_by[[row_number]],
                   recovered$identity[[row_number]]))
+    }
+  }
+  withheld <- !findings$status %in% c("rounded", "unusable-edition")
+  # An identity weighs a figure only where the figures it calculates with are
+  # printed, and then leaves the value it gives.
+  weighed <- withheld & findings$status != "not-checked" &
+    !is.na(findings$candidate)
+  cat(sprintf(
+    paste0("\nThis audit checks the arithmetic it was given and is no proof ",
+           "that nothing can be\nworked out. It weighed %d of the %d withheld ",
+           "figures against an identity, and %d not.\n"),
+    sum(weighed), sum(withheld), sum(withheld & !weighed)))
+  rounded <- findings[findings$status == "rounded", ]
+  if (nrow(rounded) > 0L) {
+    cat("\nPublished at 1 decimal, since the figure in full would tell more:\n")
+    for (row_number in seq_len(nrow(rounded))) {
+      cat(sprintf("  %s %s %s: %s for %s\n",
+                  rounded$edition[[row_number]],
+                  rounded$table[[row_number]],
+                  rounded$row[[row_number]],
+                  format(rounded$candidate[[row_number]]),
+                  format(rounded$true_value[[row_number]], digits = 7)))
+    }
+  }
+  not_checked <- findings[findings$status == "not-checked", ]
+  if (nrow(not_checked) > 0L) {
+    cat(sprintf(
+      paste0("\nNot checked: %d withheld figures, tables, or rows that the ",
+             "twin withholds as well,\nso that their true values are not ",
+             "known here.\n"),
+      nrow(not_checked)))
+    reached <- not_checked[!is.na(not_checked$identity), ]
+    if (nrow(reached) > 0L) {
+      cat("Printed figures yield a value for these of them:\n")
+    }
+    for (row_number in seq_len(nrow(reached))) {
+      cat(sprintf("  %s %s %s: %s from %s (%s)\n",
+                  reached$edition[[row_number]],
+                  reached$table[[row_number]],
+                  reached$measure[[row_number]],
+                  format(reached$candidate[[row_number]]),
+                  reached$given_by[[row_number]],
+                  reached$identity[[row_number]]))
     }
   }
   printed_equal <- findings[findings$status == "printed-equal", ]

@@ -5,11 +5,18 @@ An entry holds a substance together with its days.
 A substance day is an antibiotic day and an antibiotic day is a patient day, so the days of one substance can exceed neither the total antibiotic days nor the patient days.
 The protocol counts a substance's days cumulatively: one entry holds the days of all the treatment courses in which the infant received the substance.
 
-Five messages report a violation of these rules: a substance recorded without its days or days recorded without a substance; a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero; the same substance recorded in two entries; a substance whose entries together record more days than the total antibiotic days; and a substance whose entries together record more days than the patient days.
+Five messages report a violation of these rules:
+
+1. a substance recorded without its days, or days recorded without a substance;
+2. a substance whose days exceed the total antibiotic days or the patient days, which includes a substance recorded on a form whose total antibiotic days are zero;
+3. the same substance recorded in two entries;
+4. a substance whose entries together record more days than the total antibiotic days; and
+5. a substance whose entries together record more days than the patient days.
+
 The form shows the first entry once antibiotic days are entered and each further entry once the previous one holds a substance.
 It asks for the substance of the first entry and for the days of every entry whose substance is chosen, and it insists on what it asks for only when the form is completed.
 It does not ask for the substance of entries 2 to 9 when their days are entered, so days without a substance can be recorded on any form, and a substance without its days on a form that is not completed yet or that was written by a tool that does not apply these checks.
-The other four shapes are not checked when the data is entered.
+What messages 2 to 5 report is not checked when the data is entered.
 
 A substance recorded in two entries is most often one entry for each treatment course.
 The analyses add up a substance's entries, so such entries do not distort the results, and the message is a warning, although the protocol asks for one entry.

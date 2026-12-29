@@ -29,18 +29,25 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
-    environment variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, the build prompts for a
-    DHIS2 username and password. Online set; DataFile mode needs no credentials.
+    environment variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, or with one that does
+    not work, the build prompts for a DHIS2 username and password. Online set; DataFile mode needs no credentials.
 
 .PARAMETER OutputDir
     Directory the reports, data files, and build report are written to. A relative path resolves against the
-    caller's current location, and the directory is created when it does not exist yet. Defaults to the
-    report's _output directory.
+    caller's current location, a tilde at its start stands for the home folder, and the directory is created
+    when it does not exist yet. Defaults to the report's _output directory.
 
 .PARAMETER ReferenceDataFile
     Path to the reference data JSON passed to data generation and to the report as the reference data set the
     report compares against. Resolved against the caller's current location before the build enters the
     report directory.
+
+.PARAMETER OverallReferenceDataFile
+    Path to the overall reference's data JSON, of the same edition as -ReferenceDataFile, where that is the
+    reference of a birth-weight class or gestational-age range. A department's figures that few of its infants
+    carry take the network's design effects for their confidence intervals, which the reference of a class or
+    range does not hold; the report compares with -ReferenceDataFile alone. Without it, such intervals can be
+    too narrow, and the build warns. Resolved like -ReferenceDataFile, which it needs. Online set.
 
 .PARAMETER ReportingPeriodFrom
     Earliest date of the reporting period: surveillance data before it stays out of the report. Passed to the
@@ -67,7 +74,7 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER ValidationExceptionFile
     CSV file listing patients to include despite failed validation, passed to the data generation and the
-    report. Resolved against the caller's current location.
+    report. Resolved against the caller's current location. Without it, no list applies.
 
 .PARAMETER IncludeTestData
     Include the patients of test departments in the report data; without it, patients of departments flagged
@@ -136,6 +143,11 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 .NOTES
 - Cleans Quarto temporary files before each render to avoid cross-iteration contamination.
 - Streams and parses Quarto output to detect and report errors and warnings.
+- NEOIPCR_DEV_PATH must be set in the shell before starting the builder when a render is to
+  read a neoipcr checkout: this builder starts its R generators with R --vanilla, which skips
+  the user's .Renviron, and starts Quarto without it, so a variable set in .Renviron reaches
+  the document and not the figures. Each render names in the build log which neoipcr it
+  loaded.
 
 .EXAMPLE
     .\Build-PartnerReport.ps1 -SiteCodeFilter 'NEO_.*' -OutputLocales @('en','de') -OutputDir 'C:\tmp\partner-reports' -ReferenceDataFile '2026-01-28_124237Z.Reference-Report.json' -IncludeNonCorePatients -Verbose
@@ -199,6 +211,10 @@ param(
     [Parameter()]
     [string]
     $ReferenceDataFile = $null,
+
+    [Parameter(ParameterSetName='Online')]
+    [string]
+    $OverallReferenceDataFile = $null,
 
     [Parameter(ParameterSetName='Online')]
     [Nullable[System.DateOnly]]
@@ -341,10 +357,25 @@ param(
     [switch]$Quiet
 )
 
+# Makes every refusal below final. Without it, a throw does not stop the build of a caller whose
+# ErrorAction or session silences errors, and the build would go on with other settings than those asked
+# for. Thrown again, a refusal also stops a script that calls this one, unless its session silences errors.
+trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
+
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
-# One host for every part of the build, the department list and the report data alike. Resolved inside a try, so
-# that a blank host stops the build even where the caller's SilentlyContinue would let the resolver's error pass.
-try { $Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname } catch { $PSCmdlet.ThrowTerminatingError($_) }
+# One host for every part of the build, the department list and the report data alike.
+$Dhis2Hostname = Resolve-NeoIPCReportHostname -Hostname $Dhis2Hostname
+
+# "all" and "none" are the whole setting, not components: naming one beside
+# another value asks for every interval and a part of it at once. The render
+# refuses such a value through resolve_ci_components(); refuse it here, so
+# the build stops before its first data step.
+if ($ConfidenceIntervals) {
+    Assert-NeoIPCConfidenceIntervalsValue -Value $ConfidenceIntervals
+}
 
 # --- Runtime validation ---
 $isDataFileMode = $PSCmdlet.ParameterSetName -eq 'DataFile'
@@ -385,55 +416,63 @@ $reportDirPath = Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..' 'report
 # then make it relative to partnerReportDir for Quarto
 $resolvedReferenceDataFilePath = $null
 if ($ReferenceDataFile) {
-    # Resolve absolute path from current directory
-    $absoluteRefFilePath = Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue
+    # Resolve absolute path from current directory. The provider's path, here and below, since R and Quarto do not
+    # know a drive that the caller made with New-PSDrive.
+    $absoluteRefFilePath = (Resolve-Path -LiteralPath $ReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteRefFilePath) {
         throw "Reference data file not found: $ReferenceDataFile"
     }
-    $absoluteRefFilePath = $absoluteRefFilePath.Path
 
     # Convert to path relative to partnerReportDir for Quarto
     $resolvedReferenceDataFilePath = Resolve-Path -LiteralPath $absoluteRefFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
+# The overall reference in the same two forms: absolute for the R script, relative to the
+# report's directory for Quarto.
+$absoluteOverallRefFilePath = $null
+$resolvedOverallRefFilePath = $null
+if ($OverallReferenceDataFile) {
+    if (-not $ReferenceDataFile) {
+        throw '-OverallReferenceDataFile lends its design effects to a comparison with the reference of a class or range, which -ReferenceDataFile names.'
+    }
+    $absoluteOverallRefFilePath = (Resolve-Path -LiteralPath $OverallReferenceDataFile -ErrorAction SilentlyContinue).ProviderPath
+    if (-not $absoluteOverallRefFilePath) {
+        throw "Overall reference data file not found: $OverallReferenceDataFile"
+    }
+    $resolvedOverallRefFilePath = Resolve-Path -LiteralPath $absoluteOverallRefFilePath -Relative -RelativeBasePath $reportDirPath
+}
+
 # Resolve DataFile if provided
 $resolvedDataFilePath = $null
 if ($DataFile) {
-    $absoluteDataFilePath = Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue
+    $absoluteDataFilePath = (Resolve-Path -LiteralPath $DataFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absoluteDataFilePath) {
         throw "Data file not found: $DataFile"
     }
-    $absoluteDataFilePath = $absoluteDataFilePath.Path
     $resolvedDataFilePath = Resolve-Path -LiteralPath $absoluteDataFilePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # Resolve OutputDir BEFORE changing directory (it's relative to the caller's CWD)
 $outputDirPath = $null
 if ($OutputDir) {
-    # Resolve a relative -OutputDir against the caller's location ($PWD), not .NET's
-    # [Environment]::CurrentDirectory (PowerShell does not keep them in sync). Fall
-    # back to the .NET CWD only when $PWD has no filesystem path (a non-FileSystem
-    # PSDrive). GetFullPath creates nothing (stays -WhatIf-safe); New-Item makes the dir.
-    $base = if ([System.IO.Path]::IsPathFullyQualified($PWD.ProviderPath)) { $PWD.ProviderPath } else { [Environment]::CurrentDirectory }
-    $outputDirPath = [System.IO.Path]::GetFullPath($OutputDir, $base)
-    if (-not (Test-Path -LiteralPath $outputDirPath -PathType Container)) {
-        New-Item -ItemType Directory -Path $outputDirPath -Force | Out-Null
-    }
+    $outputDirPath = Resolve-NeoIPCReportFolder -Path $OutputDir
+    Initialize-NeoIPCReportFolder -Path $outputDirPath -Parameter '-OutputDir' -WhatIf:$WhatIfPreference
 }
 
 # Resolve ValidationExceptionFile BEFORE changing directory (relative to caller's CWD)
 $resolvedValidationExceptionFilePath = $null
 if ($ValidationExceptionFile) {
-    $absolutePath = Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue
+    $absolutePath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
     if (-not $absolutePath) {
         throw "Validation exception file not found: $ValidationExceptionFile"
     }
-    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath.Path -Relative -RelativeBasePath $reportDirPath
+    $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath -Relative -RelativeBasePath $reportDirPath
 }
 
 # In DataFile mode no DHIS2 auth is needed, but we still scope LC_ALL.
 # Pass a dummy auth hashtable that clears env vars without setting new ones.
-$authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-NeoIPCAuth -Token $Token }
+$authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } }
+else { Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path }
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the child processes two ways: the NEOIPC_LOG_LEVEL environment variable (read
@@ -442,8 +481,9 @@ $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } } else { Resolve-Neo
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 # Snapshot whether the switches below were named at all, for the forwarding to the
 # children in the scriptblock below: there $PSBoundParameters is the scriptblock's
 # own empty dictionary, so mere presence cannot be asked from inside it.
@@ -462,10 +502,8 @@ $logLevel =
 # -Quiet silences everything below a warning. SilentlyContinue does not: it leaves
 # Write-Host lines on screen, this script's own as well as the module functions'. Ignore
 # silences the script's own, the build scriptblock below included; a module function's
-# lines need -InformationAction Ignore at the call, which the data step and the report call
-# take from $moduleInformationAction. The render this script runs itself, outside the
-# helpers, already writes a failed child's error lines to the error stream, which quiet
-# runs keep.
+# lines need -InformationAction Ignore at the call, which the data step, the render, and the
+# report call take from $moduleInformationAction.
 $moduleInformationAction = 'SilentlyContinue'
 if ($Quiet) {
     $VerbosePreference       = 'SilentlyContinue'
@@ -557,6 +595,15 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
     }
 
+    # The class or range compared with, which tells apart the files of one department's reports against
+    # several references. A stored comparison holds its own reference, and the report prints that one.
+    $editionTableFilePath = Join-Path $reportDirPath '..' 'common' 'reference-editions.R'
+    $referenceName = if ($isDataFileMode) { Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteDataFilePath -EditionTableFilePath $editionTableFilePath } else { 'none' }
+    if ($referenceName -eq 'none' -and $ReferenceDataFile) {
+        $referenceName = Get-NeoIPCComparedReferenceName -DatasetFilePath $absoluteRefFilePath -EditionTableFilePath $editionTableFilePath
+    }
+    $referenceSuffix = if ($referenceName -in 'none', 'overall') { '' } else { ".$referenceName" }
+
     # $outputDirPath already resolved before Set-Location
 
     # Step counts depend on $siteCodes which is resolved inside the try block
@@ -571,8 +618,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
         }
 
         foreach ($siteCode in $siteCodes) {
-            $jsonTimestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-            $jsonFileName = "${jsonTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}.json"
+            $jsonFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Partner-Data_${siteCode}${referenceSuffix}.json"
             $jsonOutFilePath = if ($outputDirPath) {
                 Join-Path $outputDirPath $jsonFileName
             } else {
@@ -594,6 +640,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     $absRefFilePathForR = Join-Path $reportDirPath $resolvedReferenceDataFilePath
                     $rArgs += @('--referenceDataFile', $absRefFilePathForR)
                 }
+                if ($absoluteOverallRefFilePath) { $rArgs += @('--overallReferenceDataFile', $absoluteOverallRefFilePath) }
                 if ($ReportingPeriodFrom -ne $null) { $rArgs += @('--reportingPeriodFrom', $ReportingPeriodFrom.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
                 if ($ReportingPeriodTo -ne $null) { $rArgs += @('--reportingPeriodTo', $ReportingPeriodTo.ToString('yyyy-MM-dd', [cultureinfo]::InvariantCulture)) }
                 if ($BirthWeightFrom -ne $null) { $rArgs += @('--birthWeightFrom', $BirthWeightFrom) }
@@ -659,9 +706,6 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
             foreach ($siteCode in $siteCodes) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."
 
-                # Build file name and paths
-                $timestamp = [datetime]::Now.ToString('yyyy-MM-dd_HHmmss', [cultureinfo]::InvariantCulture)
-
                 # Build -P parameter list (only supported QMD params)
                 $qmdParams = @{}
 
@@ -692,6 +736,7 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 }
 
                 if ($resolvedReferenceDataFilePath) { $qmdParams['referenceDataFile'] = $resolvedReferenceDataFilePath }
+                if ($resolvedOverallRefFilePath) { $qmdParams['overallReferenceDataFile'] = $resolvedOverallRefFilePath }
                 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false
                 # names the parameter explicitly and must forward the keeping value rather
                 # than be ignored, so the call wins in both directions.
@@ -730,13 +775,17 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                 # For each requested output format, render a report
                 foreach ($format in $renderFormats) {
                     # QUARTO requires the -o value to be filename-only (no path component). Use GetFileName just to be safe.
-                    $outFileName = [System.IO.Path]::GetFileName("${timestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}.${locale}.${format}")
+                    $outFileName = [System.IO.Path]::GetFileName("${scriptTimestamp}_NeoIPC-Surveillance-Partner-Report_${siteCode}${referenceSuffix}.${locale}.${format}")
 
                     # Prepare log entry for this run/format
                     $currentEntry = New-NeoIPCBuildStep -SiteCode $siteCode -OutputLocale $lang -OutputFormat $format -OutputFileName $outFileName -QmdFilePath $qmdFilePath -QmdParams $qmdParams
 
                     # Build Quarto argument list for this format
                     $quartoArgs = @('render', '--profile', $lang, $qmdFilePath, '--to', $format, '-o', $outFileName)
+                    # Quarto names an HTML report's figure files after the .qmd, not after the
+                    # output, so the reports of several departments in one folder would all show
+                    # the figures of the department rendered last.
+                    if ($format -eq 'html') { $quartoArgs += '--embed-resources' }
                     if ($outputDirPath) {
                         $quartoArgs += '--output-dir'
                         $quartoArgs += $outputDirPath
@@ -753,64 +802,17 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
                     Write-Progress -Activity 'Partner Report Build' -Status "Rendering $format for $siteCode ($lang)" -PercentComplete $pct
 
                     $target = "$outFileName for site $siteCode (lang: $lang, format: $format)"
-                    $currentMessages = New-Object System.Collections.Generic.List[string]
                     if ($PSCmdlet.ShouldProcess($target, "Render Partner Report")) {
-                        # Execute the render and collect messages
-                        $errorLine = ''
-                        $isError = $false
-
-                        # Debug: show full Quarto command as it will be executed (args with spaces quoted)
-                        $quartoArgsQuoted = $quartoArgs | ForEach-Object {
-                            if ($_ -match '\s') { '"' + ($_.ToString().Replace('"', '\"')) + '"' } else { $_.ToString() }
-                        }
-                        Write-Debug "Quarto command: quarto $($quartoArgsQuoted -join ' ')"
-
-                        & quarto @quartoArgs 2>&1 | ForEach-Object -Process {
-                            $s = "$_"
-                            if ($s -eq 'System.Management.Automation.RemoteException') { $s = '' }
-
-                            $currentMessages.Add($s) | Out-Null
-
-                            if ($isError) {
-                                if ($errorLine.Length -gt 0) { Write-Error -Message $errorLine; $errorLine = '' }
-                                Write-Error -Message $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Error') {
-                                # This wrapper classifies its own Quarto output
-                                # rather than going through Invoke-QuartoRender,
-                                # so it shares that function's classifier instead
-                                # of keeping a second copy of the patterns.
-                                $isError = $true
-                                $errorLine = $s
-                            }
-                            elseif ((Get-NeoIPCRenderLogLevel -Line $s) -eq 'Warning') {
-                                $s | Write-Warning
-                            }
-                            else {
-                                $s | Write-Verbose
-                            }
-                        }
-
-                        # The last line can be the error: flush the pending line the way
-                        # the helpers do, or a failure's reason reaches neither stream.
-                        if ($isError -and $errorLine.Length -gt 0) { Write-Error -Message $errorLine }
-
-                        # Record exit status
-                        $currentEntry.exitCode = $LASTEXITCODE
-                        $currentEntry.messages += $currentMessages
-
-                        if (-not $isError -and $LASTEXITCODE -eq 0) {
-                            Write-Host "done." -ForegroundColor Green
-                            $currentEntry.status = 'success'
+                        $result = Invoke-QuartoRender -Arguments $quartoArgs -Description $target -InformationAction $moduleInformationAction
+                        $currentEntry = $currentEntry | Complete-NeoIPCBuildStep -Result $result
+                        if ($result.Status -eq 'Success') {
                             $outFilePath = if ($outputDirPath) { Join-Path $outputDirPath $outFileName } else { Join-Path $reportDirPath '_output' $outFileName }
                             $outputFiles += $outFilePath
                         }
-                        elseif ($LASTEXITCODE -ne 0 -or $isError) {
-                            $errMsg = "Quarto returned exit code $LASTEXITCODE for site $siteCode (lang: $lang, format: $format)."
+                        else {
+                            $errMsg = "Quarto returned exit code $($result.ExitCode) for site $siteCode (lang: $lang, format: $format)."
                             Write-Error $errMsg
                             $errors += $errMsg
-                            $currentEntry.status = 'error'
-                            if ($LASTEXITCODE -ne 0) { $currentEntry.messages += "Quarto exit code $LASTEXITCODE" }
                         }
                     }
                     else {

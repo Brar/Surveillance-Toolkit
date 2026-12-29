@@ -1,1 +1,1 @@
-`r paste(if (abr_rate_engine) sR$methods$resistant_pathogens_engine else sR$methods$resistant_pathogens, if (params$includeAntibioticResistanceTestRateTable) sR$methods$resistant_pathogens_ast_ref)`
+`r paste(if (abr_rate_engine) sR$methods$resistant_pathogens_engine else sR$methods$resistant_pathogens, if (abr_rate_engine && !abr_table_withheld) sR$methods$resistant_pathogens_empty_table, if (refer_to_ast_table) sR$methods$resistant_pathogens_ast_ref)`

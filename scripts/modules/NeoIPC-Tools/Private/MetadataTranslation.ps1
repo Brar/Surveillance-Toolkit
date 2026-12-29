@@ -32,8 +32,9 @@
 function Get-NeoIPCMetadataTranslatableField {
     # The ordered (property, token) pairs translatable on a type: the INTERSECTION of the type map's mapped
     # Properties with $NeoIPCMetadataTranslatableProperties, so the set auto-tracks the type maps (a property
-    # that isn't structurally carried is not translated either — base value and translation stay in lockstep). None
-    # for the types in $NeoIPCMetadataUntranslatedTypes, so that extraction and injection leave them out alike.
+    # that isn't structurally carried is not translated either — base value and translation stay in lockstep), less
+    # the type's $NeoIPCMetadataTranslationIgnoredTokens. None for the types in $NeoIPCMetadataUntranslatedTypes. So
+    # extraction and injection leave both out alike.
     [CmdletBinding()]
     [OutputType([System.Collections.Generic.List[object]])]
     param([Parameter(Mandatory)][string]$Type)
@@ -43,7 +44,9 @@ function Get-NeoIPCMetadataTranslatableField {
     if (-not $map) { return , $fields }
     foreach ($prop in $map.Properties.Keys) {
         if ($script:NeoIPCMetadataTranslatableProperties.Contains($prop)) {
-            $fields.Add([ordered]@{ Property = $prop; Token = $script:NeoIPCMetadataTranslatableProperties[$prop] })
+            $token = $script:NeoIPCMetadataTranslatableProperties[$prop]
+            if ($script:NeoIPCMetadataTranslationIgnoredTokens[$Type] -ccontains $token) { continue }
+            $fields.Add([ordered]@{ Property = $prop; Token = $token })
         }
     }
     return , $fields
@@ -202,7 +205,8 @@ function Get-NeoIPCMetadataTranslationUnit {
         $fields = Get-NeoIPCMetadataTranslatableField -Type $type
         if ($fields.Count -eq 0) { continue }
         if ($script:NeoIPCMetadataExcludedTypes -contains $type -or $script:NeoIPCMetadataDeferredTypes -contains $type) { continue }
-        # Elevated-priority tokens for this type ($null if none); unlisted (type, token) deprioritise to LOW.
+        # Elevated-priority tokens for this type ($null if none); an unlisted (type, token) gets the low priority, and a
+        # text that states a definition the highest, whatever its type.
         $priorities = $script:NeoIPCMetadataTranslationPriorities[$type]
         $tokens = [System.Collections.Generic.HashSet[string]]::new([string[]]@($fields | ForEach-Object { $_.Token }), [System.StringComparer]::Ordinal)
         # Decorate each unit with its (key, field-index) so the type's units can be emitted ordinally by key (field
@@ -223,8 +227,8 @@ function Get-NeoIPCMetadataTranslationUnit {
             if (Test-NeoIPCMetadataVariableAssignment -Type $type -Object $obj) { continue }
             # NOTE — the ontology/matrix-GENERATED families (Test-NeoIPCMetadataGeneratedExcluded: per-slot pathogen /
             # substance DEs, resistance / field-gating / substance rule actions) are deliberately NOT excluded
-            # here, unlike the directory emit + comparator. The generators do not copy translations[] and
-            # New-NeoIPCMetadataPackage drops translations, so this PO is their SOLE translation source on the
+            # here, unlike the directory emit + comparator. Neither the generators nor the directory carry
+            # translations[] for them, so this PO is their SOLE translation source on the
             # importable package — mirroring the directory exclusion here would permanently drop every generated-family
             # translation. Do NOT add the generated predicate to the PO path.
             # Which TOKENS this object already carries a translation for. Only the token set is needed — the
@@ -240,7 +244,10 @@ function Get-NeoIPCMetadataTranslationUnit {
             foreach ($field in $fields) {
                 $base = $obj[$field.Property]
                 if ($null -eq $base -or [string]$base -eq '') { continue }
-                $priority = if ($priorities -and $priorities.Contains($field.Token)) { [int]$priorities[$field.Token] } else { $script:NeoIPCMetadataLowTranslationPriority }
+                $msgctxt = "$type/$key/$($field.Token)"
+                $priority = if ($script:NeoIPCMetadataDefinitionTexts.Contains($msgctxt)) { $script:NeoIPCMetadataDefinitionTranslationPriority }
+                elseif ($priorities -and $priorities.Contains($field.Token)) { [int]$priorities[$field.Token] }
+                else { $script:NeoIPCMetadataLowTranslationPriority }
                 $typeDecorated.Add([pscustomobject]@{
                         SortKey   = $key
                         SortField = $fieldIndex
@@ -249,7 +256,7 @@ function Get-NeoIPCMetadataTranslationUnit {
                             Key          = $key
                             Property     = $field.Property
                             Token        = $field.Token
-                            Msgctxt      = "$type/$key/$($field.Token)"
+                            Msgctxt      = $msgctxt
                             Msgid        = [string]$base
                             ObjectId     = [string]$obj['id']
                             Priority     = $priority
@@ -455,7 +462,8 @@ function Read-NeoIPCMetadataPoText {
 function Add-NeoIPCMetadataTranslationToPackage {
     # Inject per-locale PO translations onto a package's objects as translations[] = [{ property, locale, value }].
     # PoByLocale is { locale -> parsed entry list (Read-NeoIPCMetadataPoText output) }. Fuzzy and empty entries
-    # are skipped (unreviewed / untranslated). For each translatable object/field the msgctxt is recomputed
+    # are skipped (unreviewed / untranslated), and so is one whose msgid is not the object's present English: it
+    # translates an earlier text. For each translatable object/field the msgctxt is recomputed
     # (identical scheme to extraction) and matched against each locale's PO; a kept msgstr becomes a translations[]
     # entry. The rebuilt array is sorted (locale, then token) for deterministic output, and replaces whatever
     # translations[] the object carried. Mutates and returns $Package.
@@ -465,14 +473,14 @@ function Add-NeoIPCMetadataTranslationToPackage {
         [Parameter(Mandatory)]$Package,
         [Parameter(Mandatory)][hashtable]$PoByLocale
     )
-    # locale -> { msgctxt -> msgstr } over the kept (non-fuzzy, non-empty) translations only. The outer map
+    # locale -> { msgctxt -> entry } over the kept (non-fuzzy, non-empty) translations only. The outer map
     # keys are locale codes and the inner ones msgctxt tokens, both case-sensitive: ordinal (the inner $map
     # below is already built Ordinal explicitly, which is why this map is not left to the literal default).
     $byLocale = [System.Collections.Hashtable]::new([System.StringComparer]::Ordinal)
     foreach ($locale in $PoByLocale.Keys) {
-        $map = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+        $map = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
         foreach ($e in $PoByLocale[$locale]) {
-            if ($e.Msgctxt -and -not $e.Fuzzy -and -not [string]::IsNullOrEmpty([string]$e.Msgstr)) { $map[[string]$e.Msgctxt] = [string]$e.Msgstr }
+            if ($e.Msgctxt -and -not $e.Fuzzy -and -not [string]::IsNullOrWhiteSpace([string]$e.Msgstr)) { $map[[string]$e.Msgctxt] = $e }
         }
         $byLocale[$locale] = $map
     }
@@ -515,8 +523,9 @@ function Add-NeoIPCMetadataTranslationToPackage {
                 $localeMap = $byLocale[$locale]
                 foreach ($field in $orderedFields) {
                     $ctx = "$type/$key/$($field.Token)"
-                    $val = if ($localeMap.ContainsKey($ctx)) { $localeMap[$ctx] } else { $null }
-                    if ([string]::IsNullOrEmpty($val)) { continue }
+                    if (-not $localeMap.ContainsKey($ctx)) { continue }
+                    if ([string]$localeMap[$ctx].Msgid -cne [string]$obj[$field.Property]) { continue }
+                    $val = [string]$localeMap[$ctx].Msgstr
                     # Skip a translation identical to the base value: DHIS2 falls back to the base field when a
                     # locale has no translation, so storing the same string again changes nothing a client sees
                     # and only inflates the package. This is not the catalogue's business — a translator marking a

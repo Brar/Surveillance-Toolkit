@@ -3,7 +3,7 @@
 #| warning: false
 #| include: false
 source("../common/load-neoipcr.R")
-load_neoipcr(dev_pkg_path = "../../../neoipcr")
+load_neoipcr()
 library(tidyverse, warn.conflicts = FALSE, quietly = TRUE)
 library(smplot2, warn.conflicts = FALSE, quietly = TRUE)
 library(scales, warn.conflicts = FALSE, quietly = TRUE)
@@ -21,6 +21,8 @@ source("../common/infectious-agent-rows.R")
 source("../common/interval-flags.R")
 source("../common/withheld.R")
 source("../common/antibiotic-table-shape.R")
+source("../common/legacy-dataset.R")
+source("../common/reference-editions.R")
 configure_logging(report = "reference-report")
 
 labels_bw <- function(x) {
@@ -45,15 +47,57 @@ labels_wk <- function(x) {
     sR$week_abbreviation,
     sep = sR$unit_separator)
 }
+
+# One value of a case-mix figure as the screen-reader description states it,
+# in this report's own copy of the Partner Report's pair: a gestational age
+# stored at its week's middle read as completed weeks and no day, every
+# other one to whole days first and then into whole weeks and the days left;
+# a birth weight spelled out where the axis abbreviates, and — as every
+# value this report states is the reference's — read "about" at a multiple
+# of 50 grams, where it may stand on a stored bin's centre. The Partner
+# Report's comment gives the reasoning, the reference side among it.
+gestational_age_words <- function(x) {
+  # The week-middle test reads the stored value before rounding, as the
+  # Partner Report's copy explains.
+  if (x %% 7 == 3.5) {
+    interpolate_translation(sR$`fig-alt`$data$`weeks_completed`,
+                            weeks = format_integer((x - 3.5) %/% 7))
+  } else {
+    days <- round(x)
+    rest <- days %% 7
+    weeks <- format_integer(days %/% 7)
+    # Each branch passes its own template's placeholders alone, as the
+    # Partner Report's copy gives.
+    if (rest == 0) {
+      interpolate_translation(sR$`fig-alt`$data$weeks, weeks = weeks)
+    } else if (rest == 1) {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days_day_one`,
+                              weeks = weeks, days = format_integer(rest))
+    } else {
+      interpolate_translation(sR$`fig-alt`$data$`weeks-days`,
+                              weeks = weeks, days = format_integer(rest))
+    }
+  }
+}
+
+birth_weight_words <- function(x) {
+  if (!is.na(x) && x %% 50 == 0) {
+    interpolate_translation(sR$`fig-alt`$data$about_grams,
+                            grams = format_integer(x))
+  } else {
+    interpolate_translation(sR$`fig-alt`$data$grams,
+                            grams = format_integer(x))
+  }
+}
 breaks_wk <- function(x) {
   # The weeks stand at their middles (neoipcr's ga7, 7 * weeks + 3.5 days),
   # so the breaks are shifted by the 3.5 days off the week's first day:
   # "25 wk" then stands under the 25th completed week, not at its start.
-  # The reference figure draws no bars: its curve's points come from the
-  # scale's bounds and its marks stand on the records' days, in every stored
-  # format, so its labels hold on the completed weeks' middles for every
-  # dataset; only a figure with bars has a grid to follow, and that read is
-  # in the Partner Report's figure.
+  # The bars that this report draws stand at these middles, its curve's points
+  # come from the scale's bounds, and its marks stand on the records' days, so
+  # the labels hold there for every dataset. The bars of an older stored
+  # format, which stand on whole weeks, are drawn in the Partner Report alone,
+  # whose figure follows them.
   pretty(
     (x - 3.5) / 7,
     as.integer((as.integer((x[2] - 3.5) / 7) + 1 - as.integer((x[1] - 3.5) / 7)) / 2)
@@ -117,12 +161,13 @@ if(is.null(localeObj$territory)){
   locale_gt <- paste0(localeObj$language, "-", localeObj$territory)
   locale_stringi <- paste0(localeObj$language, "_", localeObj$territory)
 }
-options(`gt.locale` = locale_gt)
 
 sR <- get_string_resources(localeObj)
 
-# The prose takes the decimal mark gt prints for this very locale, read once
-# here where the locale is built.
+# The text and the tables print the language's decimal mark, which gt knows
+# for this very locale, and the string resources' group mark from five digits
+# on. gt puts a locale's own marks and grouping over those a call names, so
+# the locale serves this one read, and no table and no option hands it to gt.
 sR$decimal_mark <- table_decimal_mark(locale_gt)
 
 # The reconciliation table labels each reconciliation neoipcr applies; a
@@ -131,20 +176,21 @@ check_reconciliation_labels(sR)
 
 # ── Confidence interval display ─────────────────────────────────────
 # Composable CI components: "pooled", "quartiles".
+# "rate" selects the pooled interval: this report's only rate column IS the
+# pooled rate, and no separate "own" rate column exists.
 # Pass individually or combined (comma-separated).
 # Convenience values: "all" (= pooled,quartiles), "none" (= empty).
+# A part the report does not know stops the render, naming it and the
+# accepted values; resolve_ci_components() checks that.
 # Default: "all" (Reference Report shows everything).
 ci_config <- params$includeConfidenceIntervals
 if (is.null(ci_config)) ci_config <- "all"
 
-# Expand convenience values and split comma-separated components
-ci_components <- if (identical(ci_config, "all")) {
-  c("pooled", "quartiles")
-} else if (identical(ci_config, "none")) {
-  character(0)
-} else {
-  trimws(unlist(strsplit(as.character(ci_config), ",")))
-}
+ci_components <- resolve_ci_components(
+  ci_config,
+  accepted = c("pooled", "quartiles"),
+  aliases = c(rate = "pooled")
+)
 
 # Granular flags — Reference Report has no separate "own" rate column.
 # The only rate column IS the pooled rate, controlled by include_pooled_ci.
@@ -189,8 +235,7 @@ compute_col_widths <- function(tbl_data, stub_min = 25,
                                bare_w = 15, n_w = 8) {
   pooled_has_ci <- include_pooled_ci &&
     "ci_lower" %in% names(tbl_data) && any(!is.na(tbl_data$ci_lower))
-  q_has_ci <- include_quartile_ci &&
-    "q1_ci_lower" %in% names(tbl_data) && any(!is.na(tbl_data$q1_ci_lower))
+  q_has_ci <- include_quartile_ci && any_quartile_interval(tbl_data)
 
   n_data_cols <- 4L  # pooled + q1 + q2 + q3
   n_ci      <- sum(pooled_has_ci) + 3 * sum(q_has_ci)
@@ -235,29 +280,36 @@ if(!exists("params")) params <- list()
 if (!is.null(params$referenceDataFile)) {
   if (!file.exists(params$referenceDataFile))
     rlang::abort(sprintf("The file '%s' does not exist.", params$referenceDataFile))
-  reference_data <- jsonlite::unserializeJSON(
+  reference_data <- rename_legacy_antibiotic_table(jsonlite::unserializeJSON(
     readChar(
         params$referenceDataFile,
-        file.info(params$referenceDataFile)$size))
+        file.info(params$referenceDataFile)$size)))
+  refuse_unwithheld_dataset(reference_data)
 } else {
+  # The bounds of a class or range narrow the calculation and not the import.
+  reference_edition <- reference_edition_from_bounds(
+    birth_weight_from = params$birthWeightFrom,
+    birth_weight_to = params$birthWeightTo,
+    gestational_age_from = params$gestationWeeksFrom,
+    gestational_age_to = params$gestationWeeksTo)
+  if (!is.null(reference_edition)) require_withholding_neoipcr()
   reference_data <- with_error_trace(
-    neoipcr::import_dhis2(
+    import_pseudonymized(
       connection_options = get_connection_options(
         scheme = params$dhis2Scheme, hostname = params$dhis2Hostname,
         port = params$dhis2Port, path = params$dhis2Path),
       dataset_options = get_dataset_options(
         reportingPeriodFrom = params$reportingPeriodFrom,
         reportingPeriodTo = params$reportingPeriodTo,
-        birthWeightFrom = params$birthWeightFrom,
-        birthWeightTo = params$birthWeightTo,
-        gestationWeeksFrom = params$gestationWeeksFrom,
-        gestationWeeksTo = params$gestationWeeksTo,
         reportingCountries = params$reportingCountries,
         departmentFilter = params$departmentFilter,
         testUnitFilter = params$testUnitFilter,
         defaultPatientFilter = params$defaultPatientFilter,
         validationExceptionFile = params$validationExceptionFile)) |>
-      neoipcr::calculate_reference_data())
+      neoipcr::calculate_reference_data(edition = reference_edition))
+}
+if (reference_edition_slug_of(reference_data) == "other") {
+  rlang::warn(unpublished_edition_caution())
 }
 
 # The threshold the sparse footnotes name is the one the calculation stored
@@ -283,26 +335,79 @@ sparse_threshold <- sparse_threshold_from(reference_data)
 # NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
 # these checks, whatever the compatibility list says: a stored dataset
 # outlives every release, as stated at `_tbl-abr-infection-rate.qmd`.
-abr_rate_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "abr_infection_rate_ontology_table",
-    "abr_infection_rate_table"))
-organism_rate_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_resistance_rate_ontology_table",
-    "infectious_agent_resistance_rate_table",
-    "organism_resistance_rate_table"))
+# The slot lists name the slots each table tries, in the order it tries them,
+# from one place: the shape checks below, the sources-section flags, and the
+# tables' own chunk reads all answer to these names.
+abr_rate_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "abr_infection_rate_ontology_table",
+  "abr_infection_rate_table")
+infectious_agent_resistance_slots <- c(if (identical(infectious_agent_rows, "ontology"))
+  "infectious_agent_resistance_rate_ontology_table",
+  "infectious_agent_resistance_rate_table",
+  "organism_resistance_rate_table")
+agent_per_infection_slots <- c(
+  if (identical(infectious_agent_rows, "ontology"))
+    "infectious_agent_detection_rate_per_agent_ontology_table",
+  "infectious_agent_detection_rate_per_agent_table")
+abr_rate_engine <- ia_engine_table(reference_data, abr_rate_slots)
+organism_rate_engine <- ia_engine_table(reference_data, infectious_agent_resistance_slots)
 detection_rate_engine <- local({
   iad <- reference_data$infectious_agent_detection_rate_per_inf_type_table
   !is.null(iad) && "tested_pooled" %in% names(iad)
 })
 agent_per_infection_engine <- ia_engine_table(
-  reference_data,
-  c(if (identical(infectious_agent_rows, "ontology"))
-      "infectious_agent_detection_rate_per_agent_ontology_table",
-    "infectious_agent_detection_rate_per_agent_table"))
+  reference_data, agent_per_infection_slots)
+
+# Whether the stored slot holds a table this chunk can print stands here,
+# before the table's chunk reads it: the chunk must not abort on a stored
+# dataset that predates the two-measure shape. The section's opening names
+# the table only where that state and the table's own switch both hold, from
+# `surgery_prose_names_table` derived below this block.
+# The table stands in a slot of its own of the calculated datasets, in the
+# two-measure shape of the shared engine; the report release that reads it
+# pins the neoipcr release that computes it. A dataset without the slot, or
+# holding the single-rate table an older engine stored under it, offers
+# nothing the table can read, and the table prints its no-data note then. The
+# slot is read directly: the engine's getter hands a stored reference dataset's
+# own table back unchanged, and the only shape this reading prints is the one
+# the slot itself holds.
+# NEOIPC-PERMANENT(dataset-format): never let this read fail on such a
+# dataset. A stored reference dataset outlives every release, and this report
+# renders one saved before the two-measure table existed no matter how far
+# compatibility moves on.
+# The check names the renames, the one drop the reading cannot skip, and the
+# operations quartiles the two-measure note reads — so a slot holding any
+# other shape, a two-measure table of the department edition without the
+# quartiles or one of an older engine release without the sparse-data flags,
+# prints the note instead of aborting. The operations department count is not
+# named: the engine writes it in the same release as the operations quartiles,
+# so the columns this check already requires carry it, and the per-row note
+# reads it wherever they are present.
+surgery_table_printed <- local({
+  sr_data <- reference_data$surgery_rate_table
+  !is.null(sr_data) && all(c(
+    "pro_cat", "n_patients_operated", "n_operations",
+    "pooled_share", "q1_share", "q2_share", "q3_share",
+    "q1_ci_lower_share", "q1_ci_upper_share",
+    "q2_ci_lower_share", "q2_ci_upper_share",
+    "q3_ci_lower_share", "q3_ci_upper_share",
+    "pooled_operations", "q1_operations", "q2_operations", "q3_operations",
+    "sparse_data_share", "sparse_data_operations",
+    "quartile_departments_share") %in% names(sr_data))
+})
+
+# Whether the section's prose may name this table is the switch and the
+# dataset read together: the surgery section opens on either of its two
+# tables' switches (`show_section_surgical`), while `_content.qmd` hides this
+# table's chunk by `includeSurgicalProcedureRateTable` alone. With that switch
+# off and the SSI rate table's on, the section stands and the dataset can
+# carry a printable table, so prose reading the dataset alone would name a
+# table the reader never gets. The opening sentence of `content/_surgery.Rmd`
+# prints its cross-reference from this alone; this table's chunk needs no
+# such read, as it stands inside the switch's `.show()` already.
+surgery_prose_names_table <- surgery_table_printed &&
+  table_prints_figures(params$includeSurgicalProcedureRateTable,
+                       reference_data, "surgery_rate_table")
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the table's shape: the days-of-therapy shape counts days of therapy per
@@ -324,6 +429,30 @@ antibiotic_methods <- if (antibiotic_rate_engine)
   if (isTRUE(params$includeRiskDensityRateTable))
     sR$methods$antibiotic_utilization_stored else
     sR$methods$antibiotic_utilization_stored_no_risk_factors_table
+
+# The methods texts of the risk-factor and secondary-BSI tables state the
+# measures of the table they stand under, so they follow its shape: a table
+# stored before the days-of-therapy shape carries neither the Not classified
+# category nor the Access share, and the earlier secondary-BSI table no
+# follow-up column. The checks mirror `rd_new_shape` at
+# `_tbl-risk-density-rates.qmd` and the follow-up marker at
+# `_tbl-secondary-bsi-rates.qmd`.
+# NEOIPC-PERMANENT(dataset-format): never drop the earlier-wording branch of
+# these checks, whatever the compatibility list says: a stored dataset
+# outlives every release.
+risk_density_rate_engine <- local({
+  rd <- reference_data$usage_density_rate_table
+  !is.null(rd) && risk_density_access_share %in% as.character(rd$factor)
+})
+secondary_bsi_rate_engine <- local({
+  sb <- reference_data$secondary_bsi_rate_table
+  !is.null(sb) && "followup_pooled" %in% names(sb)
+})
+
+# Whether the dataset gives a quartile for any table that the report's
+# parameters show; the methods texts that speak of quartiles print only then.
+quartiles_shown <- report_shows_quartiles(reference_data, params,
+                                          rows = infectious_agent_rows)
 ```
 
 ```{r Department minimum check}
@@ -342,10 +471,9 @@ if (withheld_is_withheld(reference_data, "n_departments", part = "n")) {
     "to read."))
 } else if (reference_data$n_departments < 5L) {
   rlang::warn(sprintf(
-    paste0("Reference data contains only %d department(s). ",
-           "Publishing reference reports based on fewer than 5 departments ",
-           "is not recommended due to organizational data protection ",
-           "concerns."),
+    paste0("Reference data contains only %d department(s). No Reference ",
+           "Report is published from fewer than 5: do not publish this one ",
+           "or its dataset."),
     reference_data$n_departments))
 }
 ```
@@ -361,42 +489,31 @@ if (withheld_is_withheld(reference_data, "n_departments", part = "n")) {
 # table whose rows the section's own table needs guards its use there, in
 # `_tbl-agent-per-infection-rate.qmd`.
 ia_agent_table <- reference_data$infectious_agent_detection_rate_per_agent_table
-# The engine computes the departments' quartiles for every reference
-# dataset, whatever its division: a class or range edition prints no
-# quartile line, so the edition decides and the dataset's stored
-# quartiles stand unused. The edition is the dataset's own, read from the
-# birth-weight and gestation bounds it was built with in its stored
-# dataset options, so it answers the data, not the render invocation: a
-# stored reference dataset prints no quartiles however it is passed in,
-# whether the caller's bounds stand beside it or not. The bounds sit in a
-# list so each keeps its own length, and a bound counts only as a single
-# non-empty value: a multi-element or empty bound answers unset, as the
-# period guards elsewhere read it.
-overview_range_edition <- any(vapply(
-  list(reference_data$metadata$dataset_options$birth_weight_from,
-       reference_data$metadata$dataset_options$birth_weight_to,
-       reference_data$metadata$dataset_options$gestational_age_from,
-       reference_data$metadata$dataset_options$gestational_age_to),
-  function(bound) length(bound) == 1L && !is.na(bound) &&
-    nzchar(as.character(bound)), logical(1L)))
+# The row of the engine's Total, which is keyed by its identity and not by its
+# printed label. A table whose every row the calculation took out has none.
+ia_total_row <- if ("node_id" %in% names(ia_agent_table) &&
+                    nrow(ia_agent_table) > 0L)
+  ia_row_index(ia_agent_table, "total", "infectious-agent table") else
+  integer(0)
+# Whether the dataset withholds the counts that open the section on infectious
+# agents: with the whole table, or on its Total.
+infectious_agent_counts_withheld <- withheld_table_whole(
+  reference_data, "infectious_agent_detection_rate_per_agent_table") ||
+  any(vapply(c("n", "total"), function(part) any(withheld_reference_measure(
+    reference_data, "infectious_agent_detection_rate_per_agent_table", part,
+    as.list(ia_agent_table[ia_total_row,
+                           intersect(c("node_id", "group"),
+                                     names(ia_agent_table))]))),
+    logical(1)))
+# The counts of the whole dataset alone: a stored dataset may hold the
+# departments' quartiles of its patients and patient-days beside them, which
+# come close to a single department's size, so the report prints none.
 ref_counts <- list(
   n_departments = reference_data$n_departments,
   n_patients = reference_data$n_patients$total,
+  n_patients_without_birth_weight = reference_data$n_patients_without_birth_weight,
   n_enrollments = reference_data$n_enrollments$total,
   n_patient_days = reference_data$n_patient_days$total,
-  # The departments' quartiles of patient records and of patient-days,
-  # handed to the introduction list only where the display rule prints
-  # them: in an overall edition, from 5 departments, and where the
-  # dataset stores them — a stored dataset predating the engine's
-  # quartiles does not.
-  # NEOIPC-PERMANENT(dataset-format): see the overview-quartiles marker in
-  # common/helpers.R; never drop the NULL read.
-  n_patients_quartiles = overview_quartiles(
-    reference_data$n_patients, reference_data$n_departments,
-    overview_range_edition),
-  n_patient_days_quartiles = overview_quartiles(
-    reference_data$n_patient_days, reference_data$n_departments,
-    overview_range_edition),
   n_patients_with_severe_infection = reference_data$n_patients_with_severe_infection,
   n_severe_infections = reference_data$incidence_density_rate_table |>
     dplyr::filter(inf == "si") |> dplyr::pull("n"),
@@ -404,15 +521,13 @@ ref_counts <- list(
   # value rather than stopping the render: dplyr::filter cannot see NULL,
   # and the flag below hides the opening on a missing value.
   # NEOIPC-PERMANENT(dataset-format): see the marker in common/helpers.R.
-  # The engine's Total row is keyed by its identity, not its printed label.
   # NEOIPC-PERMANENT(dataset-format): never drop the label branch. A stored
   # dataset outlives every release, and this report renders a dataset saved
   # before the engine arrived no matter how far compatibility moves on.
   n_infectious_agents = if (is.null(reference_data$infectious_agent_detection_rate_per_agent_table))
     NULL
     else if ("node_id" %in% names(ia_agent_table)) {
-      ia_data <- ia_agent_table
-      ia_data[["n"]][ia_row_index(ia_data, "total", "infectious-agent table")]
+      ia_agent_table[["n"]][ia_total_row]
     } else {
       ia_agent_table |>
         dplyr::filter(group == "Total") |> dplyr::pull("n")
@@ -426,9 +541,7 @@ ref_counts <- list(
   # a dataset saved before the engine arrived no matter how far compatibility
   # moves on.
   n_infections_with_agent = if ("node_id" %in% names(ia_agent_table)) {
-    ia_data <- ia_agent_table
-    ia_data[["total"]][
-      ia_row_index(ia_data, "total", "infectious-agent table")]
+    ia_agent_table[["total"]][ia_total_row]
   } else if (is.null(reference_data$infectious_agent_detection_rate_per_inf_type_table))
     NULL
     else {
@@ -445,21 +558,6 @@ dR <- c(
     lubridate::now("UTC"), sR)),
   format_dataset_resources(reference_data$metadata, ref_counts, sR)
 )
-
-# The reporting period the build passed, stated beside the instant the import
-# finished; a build that passed none has no period to state. The dates arrive
-# as the caller's text and state none by standing absent, empty, zero-length
-# or missing; only a single value that says something is a date.
-dR$reportingPeriod <- format_reporting_period(
-  if (length(params$reportingPeriodFrom) == 1L &&
-      !is.na(params$reportingPeriodFrom) &&
-      nzchar(params$reportingPeriodFrom))
-    lubridate::as_date(params$reportingPeriodFrom) else NULL,
-  if (length(params$reportingPeriodTo) == 1L &&
-      !is.na(params$reportingPeriodTo) &&
-      nzchar(params$reportingPeriodTo))
-    lubridate::as_date(params$reportingPeriodTo) else NULL,
-  sR)
 
 # The overview list's terms whose count the dataset stores as withheld, keyed
 # by the term's own name, which is how `_introduction-list.qmd` reads them:
@@ -549,6 +647,110 @@ show_section_patient_population <- params$includeIntroductionTexts ||
   params$includeBirthWeightFigure ||
   params$includeGestationalAgeFigure
 
+# The methods text on the resistance rates says what an empty table means and
+# points to the section on resistance testing. Neither holds for a table that
+# the dataset withholds whole: it is not empty for want of such infections,
+# and a section without its table tells nothing of the testing.
+abr_table_withheld <- withheld_table_whole(
+  reference_data, "abr_infection_rate_table")
+refer_to_ast_table <- params$includeAntibioticResistanceTestRateTable &&
+  !withheld_table_whole(reference_data, "resistance_test_rate_table")
+
+# The tables that the texts of their sections and the introduction speak of,
+# each where the report prints figures in it.
+incidence_table_prints <- table_prints_figures(
+  params$includeIncidenceDensityTable, reference_data,
+  "incidence_density_rate_table")
+device_table_prints <- table_prints_figures(
+  params$includeDeviceAssociatedIncidenceDensityTable, reference_data,
+  "dev_ass_incidence_density_rate_table")
+risk_table_prints <- table_prints_figures(
+  params$includeRiskDensityRateTable, reference_data,
+  "usage_density_rate_table")
+
+# The closing sources section prints the half whose tables print: the
+# infectious-agent sources name the rows of the three tables that carry the
+# shared source note and the kinds of primary sepsis/BSI of the incidence
+# table, and the antibiotic sources those of the risk and the
+# antibiotic-utilization tables. The tables of infectious agents render from
+# the first of their slots the dataset carries, so each of these asks that
+# slot, read through `ia_stored_slot` from the lists above. Within the
+# infectious-agent half the NHSN list follows the half, while the catalogues
+# behind the printed names and groups follow the three tables alone, on
+# `show_infectious_agent_name_sources`; the incidence table's kinds rest on
+# the NHSN list's common-commensal marks without printing a name. Two entries
+# cite one table alone — the ATC index the utilization table and the Access
+# share targets the risk table — and stand on flags of their own; of those
+# targets, a stored earlier-shape risk table prints no share row (at
+# `_tbl-risk-density-rates.qmd`), so its footnote and the two documents behind
+# it leave together.
+antibiotic_utilization_prints <- table_prints_figures(
+  params$includeAntibioticUtilisationTable, reference_data,
+  "antibiotic_utilization_table")
+access_share_prints <- "access_share" %in%
+  as.character(reference_data$usage_density_rate_table$factor)
+agent_per_infection_prints <- local({
+  slot <- ia_stored_slot(reference_data, agent_per_infection_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeAgentPerInfectionRateTable, reference_data, slot)
+})
+resistant_prints <- local({
+  slot <- ia_stored_slot(reference_data, abr_rate_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeResistantPathogenInfectionRateTable, reference_data, slot)
+})
+infectious_agent_resistance_prints <- local({
+  slot <- ia_stored_slot(reference_data, infectious_agent_resistance_slots)
+  !is.null(slot) && table_prints_figures(
+    params$includeOrganismResistanceRateTable, reference_data, slot)
+})
+# The incidence table prints the three kinds of primary sepsis/BSI beside
+# the infection types, each row the dataset leaves standing; the recognized
+# pathogens and the common commensals are the list's classification, so the
+# two list-named kinds pull the NHSN list in even where none of the three
+# infectious-agent tables prints. The keys answer to the stored `inf` column
+# the table's chunk recodes, not to the display labels.
+incidence_bsi_kinds_prints <- incidence_table_prints && any(vapply(
+  c("bsi_recognized", "bsi_commensal"), function(kind) {
+    kind %in% as.character(
+      reference_data$incidence_density_rate_table$inf)
+  }, logical(1)))
+show_infectious_agent_name_sources <- agent_per_infection_prints ||
+  resistant_prints || infectious_agent_resistance_prints
+show_infectious_agent_sources <- show_infectious_agent_name_sources ||
+  incidence_bsi_kinds_prints
+show_antibiotic_sources <- risk_table_prints || antibiotic_utilization_prints
+show_atc_source <- antibiotic_utilization_prints
+show_access_share_sources <- risk_table_prints && access_share_prints
+# The entry for WHO's International Classification of Health Interventions
+# (ICHI) stands where the footnote of the table of surgical procedures names
+# one of its codes, which is where the section's prose may name the table. The
+# entry for the World Bank stands where the title page names an income group
+# beside the countries, from which the box on mixed groups takes its own.
+show_ichi_source <- surgery_prose_names_table
+show_world_bank_source <-
+  names_an_income_group(reference_data$metadata$countries)
+
+# What the introduction says of the report's contents and of the rates'
+# denominators. It names infectious agents only where the report has a table on
+# them, and patient-days, infections, and surgical procedures as denominators
+# only where the report prints a rate over each, which that of a class or range
+# does not.
+introduction_contents <- if (show_section_infectious || show_section_diagnostics)
+  sR$introduction_contents else sR$introduction_contents_no_agents
+rates_denominators <- local({
+  over_patient_days <- incidence_table_prints || risk_table_prints
+  over_infections <- agent_per_infection_prints || table_prints_figures(
+    params$includeSecondaryBsiRateTable, reference_data,
+    "secondary_bsi_rate_table") || table_prints_figures(
+      params$includeInfectiousAgentDetectionRateTable, reference_data,
+      "infectious_agent_detection_rate_per_inf_type_table")
+  over_procedures <- table_prints_figures(
+    params$includeSsiRateTable, reference_data, "ssi_rate_table")
+  if (over_patient_days && over_infections && over_procedures)
+    sR$rates_denominators else sR$rates_denominators_unnamed
+})
+
 # Each opening prints only where the section shows it, the introduction
 # texts are asked for, and the dataset carries its counts: a dataset
 # calculated before neoipcr added the infectious-agent columns, or one
@@ -567,8 +769,10 @@ show_section_patient_population <- params$includeIntroductionTexts ||
 show_nosocomial_opening <- params$includeIntroductionTexts &&
   show_section_nosocomial && length(ref_counts$n_severe_infections) >= 1L
 show_infectious_opening <- params$includeIntroductionTexts &&
-  show_section_infectious && length(ref_counts$n_infectious_agents) >= 1L &&
-  length(ref_counts$n_infections_with_agent) >= 1L
+  show_section_infectious &&
+  (infectious_agent_counts_withheld ||
+     length(ref_counts$n_infectious_agents) >= 1L &&
+     length(ref_counts$n_infections_with_agent) >= 1L)
 
 # The count the opening's severe sentence gives decides like every opening
 # count. The patients' counts belong to the clause the opening adds after
@@ -621,11 +825,15 @@ nosocomial_severe_infections_clause <- if (!show_nosocomial_opening) "" else
           patient_count = dR$numberOfPatients) else ""
     } else opening_omitted(sR, opening_flags_records, "clause")
 infectious_agents_recorded <- if (!show_infectious_opening) "" else
-  if (infectious_opening_printable)
-    infectious_agents_opening(
-      ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
-      dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR) else
-    opening_omitted(sR, opening_flags_records, "opening")
+  if (!infectious_opening_printable && infectious_agent_counts_withheld)
+    sR$infectious_agent_counts_withheld else
+    interpolate_translation(
+      sR$infectious_opening_overall,
+      counts = if (infectious_opening_printable)
+        infectious_agents_opening(
+          ref_counts$n_infectious_agents, ref_counts$n_infections_with_agent,
+          dR$numberOfInfectiousAgents, dR$numberOfInfectionsWithAgent, sR) else
+        opening_omitted(sR, opening_flags_records, "opening"))
 
 # The clause the section's opening adds after the severe infections: the
 # patients with at least one among all patients, where the opening prints
@@ -674,6 +882,30 @@ nosocomial_overall_sentence <- if (!show_nosocomial_opening ||
                           clauses = paste0(nosocomial_severe_infections_clause,
                                            nosocomial_patients_clause))
 
+# The surgery section's opening sentence, in the form that agrees with the
+# patient count it reports; the helper holds the selection, and the dataset's
+# formatted figures fill it. The assignment stands empty where the
+# section closes with both surgical tables' switches off or the
+# introduction texts are off, because the content file still
+# evaluates the expression in it under `.show(FALSE)`'s inclusion, and
+# the helper answers empty wherever a figure is missing or NA, so the section
+# opens with its table rather than a sentence with holes.
+surgical_procedures_recorded <- if (!show_section_surgical ||
+    !params$includeIntroductionTexts) "" else
+  surgical_section_opening(
+    ref_counts$n_surgical_patients,
+    list(department_count = dR$numberOfSurgicalDepartments,
+         department_total = dR$numberOfDepartments,
+         department_share = dR$proportionOfSurgicalDepartments,
+         patient_count = dR$numberOfSurgicalPatients,
+         patient_total = dR$numberOfPatients,
+         patient_share = dR$proportionOfOperatedPatients,
+         operations_per_patient = dR$numberOfSurgicalProceduresPerPatient),
+    sR,
+    if (surgery_prose_names_table)
+      sR[["tbl-surgical-procedure-rates"]]$opening_cross_reference
+    else "")
+
 # The per-infection-type figures and their clauses print where the section's
 # opening prints, and fall back with it: a render that keeps the opening out
 # never reads the per-infection-type table's counts, and neither does a
@@ -703,6 +935,10 @@ dR$agentTypes <- infectious_opening_types
 dR$agentTypeClauses <- infectious_opening_clauses
 
 # ── Conditional block helpers ────────────────────────────────────
+# `.show(FALSE)` hides what stands before the next `.end()`, but the chunks
+# there still run. The chunks that build a table therefore carry the parameter
+# that shows it as their `eval` option: a dataset may lack a table that its
+# report does not print.
 .show <- function(flag) cat('::: {.content-',
   if (flag) 'visible' else 'hidden',
   ' when-meta="alwaysTrue"}\n', sep = '')
@@ -722,18 +958,21 @@ mixed_wb_classes <- detect_mixed_wb_classes(
 # The page-1 imprint's fixed proper names: the copyright holder, and the citation's
 # author and publisher. They are proper names, printed unchanged in every language —
 # only the labels beside them are string resources.
-copyright_holder <- "© The NeoIPC Surveillance Network"
+# The network is no legal entity, so the holder names the institution that runs it,
+# which is the publisher, too.
+copyright_holder <- "© The NeoIPC Surveillance Network at Charité – Universitätsmedizin Berlin"
 citation_author <- "NeoIPC Surveillance Network"
-citation_publisher <- "NeoIPC Surveillance Network"
+citation_publisher <- "Charité – Universitätsmedizin Berlin"
 
 # The citation is set in the form of the AMA Manual of Style, which puts no period
 # after the DOI. The title is the report's, which the build hands in (no documented
 # route reaches a Quarto profile's merged metadata from here), with the edition's
 # narrowed ranges after it in the header's own words; the overall edition carries
-# the edition label the build gave it. AMA's year is that of publication, and an
-# edition publishes for the year its analysis period ends in, so the citation's year
-# is the period's end year, falling back to the current date when the dataset names
-# no period end. The DOI and the edition label ride only when the render was given
+# the edition label the build gave it. AMA's year is that of publication, which the
+# dataset does not know and the day of the render does not give, since a stored
+# dataset renders again later: the build names it. Without it, the citation prints the
+# year in which the analysis period ends, or the current one when the dataset names no
+# period end. The DOI and the edition label ride only when the render was given
 # one. Without a title from the build, the citation is left out.
 citation_text <- NULL
 # A Quarto -P value is YAML-parsed from the text after the first ':' or '=', so a title
@@ -771,8 +1010,8 @@ if (!is.null(citation_title)) {
     if (bw_narrowed) dR$birthweightFilter,
     if (ga_narrowed) dR$gestationalAgeFilter)
   # The narrowed editions carry their narrowed ranges after the title; the
-  # overall edition carries the edition label the build gave it ("December
-  # 2026"), and without one the title stands alone.
+  # overall edition carries the edition label the build gave it ("January
+  # 2027"), and without one the title stands alone.
   cite_title <- if (length(range_terms) > 0L) {
     paste0(citation_title, ": ", paste(range_terms, collapse = sR$headerList$and))
   } else if (!is.null(citation_edition)) {
@@ -780,12 +1019,36 @@ if (!is.null(citation_title)) {
   } else {
     citation_title
   }
-  eap <- reference_data$metadata$effective_analysis_period
-  year <- if (!is.null(eap$to)) format(eap$to, "%Y") else format(Sys.Date(), "%Y")
+  period_end <- reference_data$metadata$effective_analysis_period$to
+  year <- params$citationYear
+  if (is.null(year)) {
+    year <- format(if (is.null(period_end)) Sys.Date() else period_end, "%Y")
+  } else if (!rlang::is_integerish(year, n = 1L, finite = TRUE) ||
+             (!is.null(period_end) && year < as.integer(format(period_end, "%Y")))) {
+    # A report cannot appear before the period it reports on has ended.
+    rlang::abort(
+      paste0("The render parameter `citationYear` must be the year of publication, a whole ",
+             "number not before the year in which the analysis period ends",
+             if (!is.null(period_end)) paste0(" (", format(period_end), ")"),
+             ". It holds: ", paste(utils::capture.output(str(year)), collapse = " ")),
+      class = "neoipcr_citation_year_refused")
+  }
   doi_clause <- if (!is.null(citation_doi)) paste0(" doi:", citation_doi) else ""
   citation_text <- paste0(
     citation_author, ". *", cite_title, "*. ",
     citation_publisher, "; ", year, ".", doi_clause)
+}
+```
+
+```{r Title of a class or range}
+#| include: false
+
+# The reports of the classes and ranges lie beside the overall one, so the cover and
+# the file's own title name the class or range as the citation does. Quarto prefers a
+# title in the knitted front matter to that of the profile, but knitr evaluates the
+# front matter before the dataset is read: the title is put there at the end.
+if (!is.null(citation_text) && length(range_terms) > 0L) {
+  knitr::knit_hooks$set(document = function(text) with_document_title(text, cite_title))
 }
 ```
 
@@ -808,6 +1071,141 @@ figure_record_count <- function(figure) {
     return(0)
   }
   sum(counts$n, na.rm = TRUE)
+}
+
+# The bars that a case-mix figure draws, or NULL where it draws none: the
+# reference's counts per bin, which the engine stores for the bins between the
+# two points at which its curve begins and ends.
+#
+# NEOIPC-PERMANENT(dataset-format): never remove this. Records serialized in
+# two earlier formats outlive every deployment. The later one stores no counts
+# per bin, and its curve stands alone. The earlier one stores the counts of
+# every bin, those at both ends included, which no report prints; its marks
+# carry no record count, which tells it from the present format.
+figure_bars <- function(figure) {
+  if (!("n" %in% names(figure$location_parameters)) ||
+      NROW(figure$frequency) == 0L) {
+    return(NULL)
+  }
+  figure$frequency
+}
+
+# The key of the sentences that name what a case-mix figure draws beside its
+# box plot, in the caption's panels and the screen-reader texts alike: bars and
+# a curve, a curve alone, or neither. Below the ten records its figure needs,
+# nothing draws.
+case_mix_figure_panel <- function(figure) {
+  if (figure_record_count(figure) < 10L || NROW(figure$density) <= 1L) {
+    "reference-no-curve"
+  } else if (is.null(figure_bars(figure))) {
+    "reference"
+  } else {
+    "reference-bars"
+  }
+}
+
+# Which end of its axis a case-mix figure of bars and a curve leaves out, as
+# "both", "lowest", "highest", or NULL where it leaves out nothing. The
+# curve, not the bars, tells it: the outermost bins of the part shown can be
+# empty, and the bars then stop short of an end that is not left out.
+# An end that is shown has the curve's outermost point on the axis end; one
+# that is left out has it at least a bin further in. Half the spacing of the
+# curve's points separates the two.
+case_mix_figure_trim <- function(figure) {
+  grid <- figure$density[[1L]]
+  axis_min <- min(unlist(figure$scale$min))
+  axis_max <- max(unlist(figure$scale$max))
+  tol <- (max(grid) - min(grid)) / (length(grid) - 1L) / 2
+  low_out <- min(grid) > axis_min + tol
+  high_out <- max(grid) < axis_max - tol
+  if (low_out && high_out) {
+    "both"
+  } else if (low_out) {
+    "lowest"
+  } else if (high_out) {
+    "highest"
+  } else {
+    NULL
+  }
+}
+
+# The hatched parts of a case-mix figure, one row of `from` and `to` per end
+# left out: from the panel's border on that side to the stored curve's own
+# end, where nothing more is drawn. NULL, so nothing is hatched, for a figure
+# without bars or without a curve, and where the curve reaches both ends. The
+# part left out stands hatched rather than empty, so an empty place within the
+# figure means the bins hold none.
+case_mix_figure_hatch <- function(figure) {
+  verdict <- if (case_mix_figure_panel(figure) == "reference-bars") {
+    case_mix_figure_trim(figure)
+  }
+  if (is.null(verdict)) {
+    return(NULL)
+  }
+  grid <- figure$density[[1L]]
+  if (verdict == "both") {
+    data.frame(from = c(-Inf, max(grid)), to = c(min(grid), Inf))
+  } else if (verdict == "lowest") {
+    data.frame(from = -Inf, to = min(grid))
+  } else {
+    data.frame(from = max(grid), to = Inf)
+  }
+}
+
+# A part of a panel that is left out, hatched over the panel's whole height.
+# annotation_custom() gives the grob a viewport of its own, which does not
+# clip, so the lines stand in one within it. The grey has a contrast of 3.4 to
+# 1 against the panel's, above the 3 to 1 that WCAG 1.4.11 asks of a graphic
+# that carries meaning, and stays lighter than the bars' outline.
+hatched <- function(from, to) {
+  at <- seq(-300, 300, 1.6)
+  annotation_custom(
+    grid::grobTree(grid::gTree(children = grid::gList(grid::segmentsGrob(
+      x0 = grid::unit(at, "mm"), y0 = grid::unit(0, "npc"),
+      x1 = grid::unit(at, "mm") + grid::unit(300, "mm"),
+      y1 = grid::unit(0, "npc") + grid::unit(300, "mm"),
+      gp = grid::gpar(col = "grey50", lwd = .6))),
+      vp = grid::viewport(clip = "on"))),
+    xmin = from, xmax = to, ymin = -Inf, ymax = Inf)
+}
+
+# The screen-reader description of a case-mix figure: the construction
+# sentence naming what draws, then the drawn dataset's quartiles and mean.
+# What this report draws is the reference data, which is what that sentence
+# names; the patient count belongs to the caption and stands in no sentence,
+# and a drawn curve spans none either: the stored ends of a trimmed density
+# read narrower than the figure's own claim. Below the ten records its
+# figure needs, a note stands in its place, and a note states no values. The
+# numbers are the figure's own stored numbers read under its value
+# formatters, each rounded whole first.
+case_mix_figure_description <- function(figure, label, figure_key,
+                                        round_values) {
+  panel <- case_mix_figure_panel(figure)
+  sentences <- list(sR$`fig-alt`[[figure_key]][[panel]])
+  if (figure_record_count(figure) < 10L) {
+    return(chunk_option_text(sentences[[1]]))
+  }
+  if (panel == "reference-bars") {
+    trim <- case_mix_figure_trim(figure)
+    if (!is.null(trim)) {
+      sentences <- c(sentences, list(sR$`fig-alt`$trims[[trim]]))
+    }
+  }
+  data <- sR$`fig-alt`$data
+  value <- function(x) {
+    label(if (round_values) round(x) else x)
+  }
+  row <- figure$location_parameters[1, , drop = FALSE]
+  sentences <- c(
+    sentences,
+    list(
+      interpolate_translation(
+        data[["values-reference"]],
+        q1 = value(row$q1),
+        q2 = value(row$q2),
+        q3 = value(row$q3),
+        mean = value(row$mean))))
+  chunk_option_text(paste(sentences, collapse = " "))
 }
 
 ```

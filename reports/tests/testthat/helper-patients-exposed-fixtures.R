@@ -1,6 +1,11 @@
-# The exposed-patients table slots as neoipcr's own builders produce them,
-# for the render tests of both reports' `_tbl-patients-exposed.qmd`. The
-# literals carry the builders' values and column types, captured with
+# The exposed-patients table slots as neoipcr's own builders produced them at
+# an earlier commit, for the render tests of both reports'
+# `_tbl-patients-exposed.qmd`. This is neither the shape of the present engine
+# nor that of any release: it has no `few_departments`, its limits carry every
+# decimal, and its quartiles stand from 5 departments on. The tests take the
+# rendering of given values from it. What the present engine stores renders in
+# the tests over the bases in `fixtures/withheld/`, this table's among them.
+# The literals carry the builders' values and column types, captured with
 # `dput()` and written in `tibble()` form — a transcription that names the
 # values at `dput`'s 15 digits and lets the engine's table classes stand
 # outside it, which no report code reads. They come from neoipcr at
@@ -43,9 +48,8 @@
 # Two different datasets stand on the two sides of the benchmark join on
 # purpose: one department's own figures differ from the pool's, so a join
 # that read the wrong side could not hide behind equal columns. To
-# regenerate, check out neoipcr at the commit named by `neoipcr-commit`
-# beside this directory and run those calls in its `tests/testthat`
-# directory — the builders are testthat helpers that read the package's own
+# regenerate, check out neoipcr at the commit wanted, name it above, and run
+# those calls in its `tests/testthat` directory — the builders are testthat helpers that read the package's own
 # fixtures, so a test file has to run inside the package, not a bare
 # script — and replace the literals with `dput()` of the four tables in the
 # tibble() form described above. Never shape a fixture by hand: the table

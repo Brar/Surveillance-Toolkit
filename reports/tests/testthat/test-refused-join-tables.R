@@ -55,7 +55,12 @@ render_refusal_case <- function(slot, data, label, table_file) {
   benchmark_data <<- c(
     stats::setNames(list(data), slot),
     list(dataset_names = c("own", "ref"),
-         not_comparable = data.frame(table = slot, dataset = "ref")))
+         not_comparable = data.frame(table = slot, dataset = "ref"),
+         # The benchmark carries the reference's contributors whatever became
+         # of the join.
+         table_contributors = list(ref = data.frame(
+           table = slot, abr = NA_character_, row = NA_character_,
+           n_departments = 15L, n_patients = 500L))))
   # The refusals come out of the benchmark through the setup's own
   # statement, so the render's single derivation is what the case reads; a
   # change to that statement reaches these tests.
@@ -68,8 +73,8 @@ render_refusal_case <- function(slot, data, label, table_file) {
 
 # A joined table in which the reference's columns stand empty: the refusal
 # adds the refused dataset's columns beyond the join keys and leaves them
-# empty (`.benchmark_empty_columns()`, R/calc-api.R:2482-2488 at the pinned
-# commit), keeping them.
+# empty (`.benchmark_empty_columns()` in neoipcr's R/calc-api.R), keeping
+# them.
 refused_join <- function(data)
   data |> dplyr::mutate(dplyr::across(dplyr::ends_with("_ref"), ~ NA_real_))
 
@@ -99,11 +104,11 @@ refused_join_cases <- list(
   list(label = "tbl-surgical-procedure-rates",
        file = "_tbl-surgical-procedure-rates.qmd",
        slot = "surgery_rate_table",
-       # The surgery table's two measures print their department's count and
-       # Pooled for both, under internal names; the reference columns print
-       # under internal names too, so they are named as absent variables
-       # rather than through the `_ref` suffix.
-       own_headers = c(header_en$count_no, header_en$pooled),
+        # The surgery table's two measures print their department's count and
+        # Rate for both, under internal names; the reference columns print
+        # under internal names too, so they are named as absent variables
+        # rather than through the `_ref` suffix.
+        own_headers = c(header_en$count_no, header_en$rate),
        own_vars = c("count_share", "pooled", "count_operations",
                     "pooled_operations"),
        absent_vars = c("pooled_ref", "q1", "q2", "q3",
@@ -118,6 +123,11 @@ refused_join_cases <- list(
        file = "_tbl-antibiotic-utilization.qmd",
        slot = "antibiotic_utilization_table",
        own_headers = c(header_en$count, header_en$rate),
+       own_vars = character(0), absent_vars = character(0)),
+  list(label = "tbl-ssi-rate-per-100-procedures",
+       file = "_tbl-ssi-rate-per-100-procedures.qmd",
+       slot = "ssi_rate_table",
+       own_headers = c("SSIs", header_en$rate),
        own_vars = character(0), absent_vars = character(0)),
   list(label = "tbl-secondary-bsi-rates",
        file = "_tbl-secondary-bsi-rates.qmd",
@@ -170,8 +180,9 @@ test_that("each Partner table with a refused join prints its department's rows
 
     # No reference column prints, nor stands in the built table under any
     # name: no header prints that the department's own block does not
-    # legitimately carry — the surgery table's own measures print Pooled
-    # themselves — and no variable carries the `_ref` suffix the join gave
+    # legitimately carry — the surgery table's own measures print Rate
+    # themselves, like every other Partner table's — and no variable carries
+    # the `_ref` suffix the join gave
     # it; the testing table's Tested share and the secondary-BSI follow-up
     # share keep their engine names under the shared header, and the exposed
     # table's pivot renames them.
@@ -186,6 +197,10 @@ test_that("each Partner table with a refused join prints its department's rows
     notes <- paste(unlist(res$tbl$`_source_notes`), collapse = "\n")
     expect_equal(length(grep("carries only the tables|does not carry this table",
                              notes)), 0L, info = case$slot)
+
+    # Who contributed to the reference says nothing of a table that shows none
+    # of its figures.
+    expect_no_match(notes, "departments", fixed = TRUE, info = case$slot)
 
     # The callout the setup promises stands under the table, naming the
     # refusal in words.

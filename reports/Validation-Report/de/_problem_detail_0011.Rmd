@@ -22,7 +22,7 @@ Dafür kann es verschiedene Gründe geben:
     If you still believe that this is a surgical site infection, please contact us (e.g. via our [support email address](mailto:`r support_email_address`)).
     If you have verified that it is not a surgical site infection, please delete the event form (see @sec-solution-12).
 
-2. Es wurde kein Formular für den operativen Eingriff angelegt
+2. No form has been created for the surgical procedure.
 
 
     Bitte legen sie ein Ereignis-Formular für den operativen Eingriff in der NeoIPC Surveillance-Plattform an (siehe @sec-solution-14), füllen Sie es aus und schließen Sie es ab (siehe @sec-solution-8).

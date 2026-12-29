@@ -22,6 +22,12 @@ params:
   # @type character
   citationEdition: NULL
 
+  # The year of publication, printed in the citation; NULL prints the year in
+  # which the analysis period ends.
+  # @type integer
+  # @range 1000..9999
+  citationYear: NULL
+
   # Start of the reporting period (inclusive).
   # @type Date
   reportingPeriodFrom: NULL
@@ -99,7 +105,8 @@ params:
   # @values [groups, ontology]
   infectiousAgentRows: "groups"
 
-  # Confidence-interval display mode.
+  # Confidence-interval display mode. Comma-joined combinations of "pooled"
+  # and "quartiles" are accepted too, with "rate" as an alias for "pooled".
   # @type character
   # @values [all, rate, none]
   includeConfidenceIntervals: "all"
