@@ -409,7 +409,8 @@ class TestCopilotRequestVerification:
         assert not sync_weblate.copilot_was_requested({"requested_reviewers": []})
 
     def test_another_reviewer_alone_is_not_a_request(self):
-        assert not sync_weblate.copilot_was_requested({"requested_reviewers": [{"login": "Brar"}]})
+        assert not sync_weblate.copilot_was_requested(
+            {"requested_reviewers": [{"login": "another-reviewer"}]})
 
     def test_a_response_without_the_field_is_not_a_request(self):
         assert not sync_weblate.copilot_was_requested({})
