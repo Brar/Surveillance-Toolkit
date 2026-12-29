@@ -876,7 +876,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             # copy would run its R checks where no version line refuses a
             # missing gt.
             $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw
-            $setup | Should -Match 'function\(\) install\.packages\("gt"' -Because 'the shared R setup installs gt through its CRAN-retry helper, so the R checks read what gt prints'
+            $setup | Should -Match 'function\(server\) install\.packages\("gt"' -Because 'the shared R setup installs gt through its CRAN-retry helper, which asks both CRAN servers, so the R checks read what gt prints'
             $setup | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
             $setup | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the setup pins the gt version the gate reads are written against'
             $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml

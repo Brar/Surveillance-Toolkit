@@ -69,62 +69,79 @@ runs:
         # test-infectious-agent-rows.R skips its case under Turkish casing without this locale.
         sudo locale-gen tr_TR.UTF-8
         mkdir -p "$(Rscript -e 'cat(path.expand(Sys.getenv("R_LIBS_USER")))')"
-        # CRAN's delivery network answers 503 and 404 for individual files for
-        # minutes at a time, and options(warn = 2) turns the first such answer
-        # into an end of the step. One helper, sourced by both R steps from the
-        # runner's temporary directory, tries the installation again; the text
-        # stands here alone so the two steps cannot drift apart.
+        # CRAN's delivery network answers some files at an address ending in a
+        # slash — a redirect to a folder that does not exist — and keeps that
+        # wrong answer in the region that received it for at least twenty
+        # minutes, so a pause on the same server only meets it again. One
+        # helper, sourced by both R steps from the runner's temporary
+        # directory, walks both CRAN servers instead; the text stands here
+        # alone so the two steps cannot drift apart.
         cat > "${RUNNER_TEMP}/install-cran.R" <<'RSCRIPT'
-        install_cran_with_retries <- function(what, done, install_missing,
-                                              pauses = c(20, 60, 120),
+        install_cran_with_retries <- function(what, done, install_at, addresses,
+                                              rounds = 2, between = 60,
                                               must = TRUE) {
-          # One installation from CRAN, tried up to length(pauses) + 1 times
-          # with a pause before each new try. The caller's done() decides when
-          # the installation has succeeded; install_missing() performs the
-          # install and takes only what is still missing, so a package one
-          # attempt already brought in is not built twice — which goes for a
+          # One installation from CRAN. install_at(address) installs from one
+          # address and takes only what is still missing, so a package one
+          # try already brought in is not built twice — which goes for a
           # dependency too, since install.packages() builds only the
-          # requirements it does not find installed. A failed try prints its
-          # one line naming what was wanted, what CRAN answered, and that it
-          # tries again; nothing is swallowed. Where must is TRUE the call
-          # then ends the step with an error that names the package, as it
-          # does without this helper; where FALSE, the caller's own checks
-          # decide, as with gt and its pinned addresses below. A failure
-          # reaches this handler as a warning, and as the error the warn = 2
-          # option turns it into.
-          problems <- character()
-          for (attempt in seq_len(length(pauses) + 1L)) {
-            if (done()) {
-              if (attempt > 1L) {
-                message(what, ": installed after attempt ", attempt, ".")
+          # requirements it does not find installed. The caller's done()
+          # decides when the installation has succeeded. The addresses are
+          # gone through back to back, and the whole list at most rounds
+          # times with a pause of between seconds between the rounds, for the
+          # case that a server is down for a moment; the wrong answers the
+          # delivery network caches for a region are met by the next server,
+          # not by the pause. A failed try prints its one line naming what was
+          # wanted, which address was asked, and what it answered; nothing is
+          # swallowed. Where must is TRUE the call then ends the step with an
+          # error that names the package, as it does without this helper;
+          # where FALSE, the caller's own checks decide, as with gt and its
+          # pinned addresses below. A failure reaches this handler as a
+          # warning, and as the error the warn = 2 option turns it into.
+          attempt <- 0L
+          for (round in seq_len(rounds)) {
+            for (i in seq_along(addresses)) {
+              address <- addresses[[i]]
+              attempt <- attempt + 1L
+              if (done()) {
+                if (attempt > 1L) {
+                  message(what, ": installed after attempt ", attempt, ".")
+                }
+                return(invisible(TRUE))
               }
-              return(invisible(TRUE))
-            }
-            problems <<- character()
-            withCallingHandlers(
-              tryCatch(
-                install_missing(),
-                error = function(e) problems <<- c(problems, conditionMessage(e))),
-              warning = function(w) {
-                problems <<- c(problems, conditionMessage(w))
-                invokeRestart("muffleWarning")
-              })
-            if (done()) {
-              message(what, ": installed after attempt ", attempt, ".")
-              return(invisible(TRUE))
-            }
-            if (attempt <= length(pauses)) {
-              message(what, ": ", paste(problems, collapse = " ; "),
-                      " — trying again in ", pauses[[attempt]], " s.")
-              Sys.sleep(pauses[[attempt]])
-            } else {
-              message(what, ": ", paste(problems, collapse = " ; "),
-                      " — this was the last attempt.")
+              # A plain assignment: <<- from here looks past this function's
+              # own frame, so it would create a global and leave this
+              # variable standing with the earlier tries' answers, which each
+              # later line would then print again.
+              problems <- character()
+              withCallingHandlers(
+                tryCatch(
+                  install_at(address),
+                  error = function(e) problems <<- c(problems, conditionMessage(e))),
+                warning = function(w) {
+                  problems <<- c(problems, conditionMessage(w))
+                  invokeRestart("muffleWarning")
+                })
+              if (done()) {
+                message(what, ": installed after attempt ", attempt, ".")
+                return(invisible(TRUE))
+              }
+              line <- paste0(what, " from ", address, ": ",
+                             paste(problems, collapse = " ; "))
+              if (round == rounds && i == length(addresses)) {
+                message(line, " — this was the last attempt.")
+              } else if (i == length(addresses)) {
+                message(line, " — trying the addresses again in ",
+                        between, " s.")
+                Sys.sleep(between)
+              } else {
+                message(line, " — trying the next address.")
+              }
             }
           }
           if (must) {
             stop(paste0("CRAN did not deliver ", what, " after ",
-                        length(pauses) + 1L, " attempts."), call. = FALSE)
+                        rounds * length(addresses), " attempts."),
+                 call. = FALSE)
           }
           invisible(FALSE)
         }
@@ -135,28 +152,33 @@ runs:
         # The tests are written against gt 1.4.0's built table, read from its internals.
         # dependencies = NA takes gt's own requirements, not its Suggests; the yaml12
         # build of the yaml-reader-agreement job installs into this same user library.
-        # gt is pinned as yaml12 is, at the current address and then in the archive.
-        # The CRAN answer that names a 503 for one of gt's files for a moment is
-        # retried by the helper; a version other than 1.4.0 is not, and the check
-        # below stays behind the tries.
+        # gt is pinned as yaml12 is, at each server's present address and then its
+        # archive, one round through all four: once CRAN carries a newer gt, the
+        # present address of 1.4.0 answers 404 for good, and the pause between
+        # rounds would only be spent there. The helper meets the momentary
+        # answers of the delivery network by changing server; a version other
+        # than 1.4.0 is not retried, and the check below stays behind the tries.
         lib <- path.expand(Sys.getenv("R_LIBS_USER"))
         install_cran_with_retries(
-          "gt from cloud.r-project.org",
+          "gt from CRAN",
           done = function() nzchar(system.file(package = "gt")),
-          function() install.packages("gt", repos = "https://cloud.r-project.org",
-                                      dependencies = NA, lib = lib, Ncpus = 4),
+          function(server) install.packages("gt", repos = server,
+                                            dependencies = NA, lib = lib, Ncpus = 4),
+          addresses = c("https://cloud.r-project.org",
+                        "https://cran.r-project.org"),
           must = FALSE)
         pinned <- sprintf(c("https://cloud.r-project.org/src/contrib/gt_%s.tar.gz",
-                             "https://cloud.r-project.org/src/contrib/Archive/gt/gt_%s.tar.gz"), "1.4.0")
-        for (source in pinned) {
+                             "https://cloud.r-project.org/src/contrib/Archive/gt/gt_%s.tar.gz",
+                             "https://cran.r-project.org/src/contrib/gt_%s.tar.gz",
+                             "https://cran.r-project.org/src/contrib/Archive/gt/gt_%s.tar.gz"), "1.4.0")
+        install_cran_with_retries(
+          "gt 1.4.0",
+          done = function() identical(try(format(packageVersion("gt", lib.loc = lib)), silent = TRUE), "1.4.0"),
           # install.packages() reports a download that fails, as at the address a release has left, and carries on.
-          install_cran_with_retries(
-            source,
-            done = function() identical(try(format(packageVersion("gt", lib.loc = lib)), silent = TRUE), "1.4.0"),
-            function() install.packages(source, type = "source", repos = NULL, lib = lib),
-            must = FALSE)
-          if (identical(try(format(packageVersion("gt", lib.loc = lib)), silent = TRUE), "1.4.0")) break
-        }
+          function(url) install.packages(url, type = "source", repos = NULL, lib = lib),
+          addresses = pinned,
+          rounds = 1L,
+          must = FALSE)
         stopifnot(identical(format(packageVersion("gt", lib.loc = lib)), "1.4.0"))
         EOF
         Rscript -e 'cat(R.version.string, "\n"); for (p in c("glue", "yaml", "stringr", "knitr", "tibble", "dplyr", "tidyr", "purrr", "lubridate", "jsonlite", "testthat", "rlang", "gt")) cat(p, as.character(packageVersion(p)), "\n")'
@@ -186,7 +208,7 @@ runs:
       # reports release that names an unreleased neoipcr. The checkout's own
       # DESCRIPTION names its hard dependencies with the version constraints
       # it tests at, and only those missing or failing one of their constraints
-      # build from cloud.r-project.org into the user library: the apt step
+      # build from CRAN into the user library: the apt step
       # above carries several of them, and installing a dependency from
       # CRAN regardless puts a newer CRAN build in front of the apt one
       # the job was provisioned with, which the version line then hides
@@ -238,43 +260,47 @@ runs:
         }
         deps <- unique(vapply(entries, function(e) e$name, character(1)))
         deps <- setdiff(deps, "R")
-        need <- character(0)
-        for (pkg in deps) {
-          ent <- entries[vapply(entries, function(e) identical(e$name, pkg), logical(1))]
-          have <- tryCatch(packageVersion(pkg), error = function(e) NULL)
-          # Every constraint the package carries is evaluated, all
-          # entries of its name together; an entry whose version R's
-          # reader left as text is one this step will not evaluate,
-          # and sends the package to CRAN.
-          ok <- !is.null(have) && all(vapply(ent, function(e) {
-            if (is.null(e$op)) return(TRUE)
-            if (!inherits(e$version, "package_version")) return(FALSE)
-            ver <- e$version
-            switch(e$op,
-                   "<"  = have < ver,
-                   "<=" = have <= ver,
-                   ">"  = have > ver,
-                   ">=" = have >= ver,
-                   "==" = have == ver,
-                   "="  = have == ver,
-                   "!=" = have != ver,
-                   FALSE)
-          }, logical(1)))
-          if (!ok) need <- c(need, pkg)
+        # A package that is installed but too old for a constraint counts
+        # here, not as present: the constraints are the versions neoipcr is
+        # tested at, and an older copy — Ubuntu's from the apt step, say —
+        # answers no constraint of it. The helper's done() and its install
+        # both ask this function, so what one address brought in and what now
+        # meets its constraints drops out of the next address's install.
+        unmet <- function() {
+          need <- character(0)
+          for (pkg in deps) {
+            ent <- entries[vapply(entries, function(e) identical(e$name, pkg), logical(1))]
+            have <- tryCatch(packageVersion(pkg), error = function(e) NULL)
+            # Every constraint the package carries is evaluated, all
+            # entries of its name together; an entry whose version R's
+            # reader left as text is one this step will not evaluate,
+            # and sends the package to CRAN.
+            ok <- !is.null(have) && all(vapply(ent, function(e) {
+              if (is.null(e$op)) return(TRUE)
+              if (!inherits(e$version, "package_version")) return(FALSE)
+              ver <- e$version
+              switch(e$op,
+                     "<"  = have < ver,
+                     "<=" = have <= ver,
+                     ">"  = have > ver,
+                     ">=" = have >= ver,
+                     "==" = have == ver,
+                     "="  = have == ver,
+                     "!=" = have != ver,
+                     FALSE)
+            }, logical(1)))
+            if (!ok) need <- c(need, pkg)
+          }
+          need
         }
+        need <- unmet()
         if (length(need)) {
           message("installing from CRAN: ", paste(need, collapse = ", "))
-          # Each attempt takes only what is still missing, so the packages one
-          # attempt brought in are not built again while the rest try.
-          still_missing <- function() {
-            need[!vapply(need, function(p) nzchar(system.file(package = p)), logical(1))]
-          }
           install_cran_with_retries(
             paste(need, collapse = ", "),
-            done = function() !length(still_missing()),
-            function() install.packages(still_missing(),
-                                        repos = "https://cloud.r-project.org",
-                                        lib = lib, Ncpus = 4))
+            done = function() !length(unmet()),
+            function(server) install.packages(unmet(), repos = server,
+                                              lib = lib, Ncpus = 4))
         }
         # ggplot2 and patchwork ride along: the withheld case-mix
         # figure tests render the birth-weight and gestational-age
@@ -291,8 +317,8 @@ runs:
             install_cran_with_retries(
               pkg,
               done = function() requireNamespace(pkg, quietly = TRUE),
-              function() install.packages(pkg, repos = "https://cloud.r-project.org",
-                                         lib = lib, Ncpus = 4))
+              function(server) install.packages(pkg, repos = server,
+                                                 lib = lib, Ncpus = 4))
           }
         }
         for (pkg in sort(unique(c(deps, "ggplot2", "patchwork")))) {
