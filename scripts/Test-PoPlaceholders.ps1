@@ -22,10 +22,11 @@
     still carries an old placeholder is Weblate's to flag while it waits for review.
 
     Active entries whose msgid the family template no longer carries — the catalogue lagging the
-    English source — are reported as warnings naming catalogue and msgid line, and never affect the
-    exit code, -ReportOnly or not: they say a catalogue regeneration is owed, not that a translation
-    is wrong. The comparison keys the msgid together with its msgctxt where one is present; see
-    Get-PoEntries for what the parser reads.
+    English source — are reported as warnings naming catalogue and msgid line, under a per-catalogue
+    line ("metadata, de: 1,204 stale active entries") listing at most ten of them with the rest behind
+    -Verbose. They never affect the exit code, -ReportOnly or not: they say a catalogue regeneration
+    is owed, not that a translation is wrong. The comparison keys the msgid together with its msgctxt
+    where one is present; see Get-PoEntries for what the parser reads.
 
     The script reports violations with file paths, line numbers, and context. It returns the
     count of violations as the exit code (capped at 255).
@@ -119,8 +120,11 @@ function Get-PoEntries {
         rather than translations. Obsolete (#~) entries never appear: the expression reads only
         uncommented entries. msgid_plural entries never appear either, as msgstr must follow msgid
         directly; the repository's catalogues carry no msgid_plural. A msgctxt is read only in its
-        one-line form; no committed catalogue or template wraps one across lines, and a wrapped one
-        would read as none.
+        one-line form: the msgid is keyed with the msgctxt line directly above it, so one wrapped
+        across lines leaves the entry with an empty context. Against its own template pair that empty
+        context reads as a false stale. It reads as fresh only where the template also carries a
+        context-free entry of the same msgid, whose key the empty context then matches and so masks
+        the genuinely stale one. No committed catalogue or template wraps one across lines.
     #>
     param(
         [Parameter(Mandatory)]
@@ -782,6 +786,18 @@ function Get-StringPreview {
     return $preview
 }
 
+function Format-EntryCount {
+    param(
+        [Parameter(Mandatory)]
+        [int]$Count
+    )
+    
+    # Invariant culture, not the machine's: these counts appear on consoles and CI logs around the
+    # world, and a thousands separator that follows the locale makes the same run print two different
+    # reports.
+    [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0:#,0}', $Count)
+}
+
 #endregion
 
 #region Main Logic
@@ -862,8 +878,8 @@ foreach ($file in $filesToValidate) {
     $fileEmptyEntries = 0
 
     foreach ($entry in $entries) {
-        # The parser used to drop untranslated entries before the caller saw them; they stay out of
-        # every count below, and only the stale-entry check after the loop reads them.
+        # Untranslated entries stay out of every count below; only the stale-entry check after
+        # the loop reads them.
         if ([string]::IsNullOrWhiteSpace($entry.MsgStr)) {
             $fileEmptyEntries++
             continue
@@ -897,7 +913,10 @@ foreach ($file in $filesToValidate) {
 # warning, not a violation: the translation may be impeccable and the catalogue merely lag the
 # English source, and the placeholder verdict stays a statement about the translation. A warning
 # never reaches the violation count or the exit code, -ReportOnly or not.
-$staleLines = [System.Collections.ArrayList]::new()
+# Stale entries are kept per catalogue, in the order the catalogues were validated: the display
+# gives each one its own summary line, and a flat list would lose which catalogue the thousands of
+# warnings are coming from.
+$staleByCatalogue = [ordered]@{}
 $templateKeys = @{}
 foreach ($file in $filesToValidate) {
     $fileName = Split-Path -Leaf $file
@@ -951,16 +970,52 @@ foreach ($file in $filesToValidate) {
         $suffix = if ([string]::IsNullOrWhiteSpace($entry.MsgStr)) { ' (untranslated)' } else { '' }
         $preview = Get-StringPreview -Text $entry.MsgId
         $templateName = Split-Path -Leaf $templateFile
-        $null = $staleLines.Add("${file}:$($entry.MsgIdLine):1: warning: msgid `"$preview`" stands active but $templateName no longer carries it$suffix.")
+        if (-not $staleByCatalogue.Contains($file)) {
+            # The family and the language from the catalogue's own name -- the same split that found
+            # its template beside it -- so the summary says "metadata, de" and not a path.
+            $catalogueLeaf = Split-Path -Leaf $file
+            $null = ($catalogueLeaf -match '^(.+)\.([^.]+)\.po$')
+            $staleByCatalogue[$file] = @{
+                Label = "$($Matches[1]), $($Matches[2])"
+                Lines = [System.Collections.ArrayList]::new()
+            }
+        }
+        $null = $staleByCatalogue[$file].Lines.Add(
+            "${file}:$($entry.MsgIdLine):1: warning: msgid `"$preview`" stands active but $templateName no longer carries it$suffix.")
     }
 }
 
 # Display violations
 $output = [System.Text.StringBuilder]::new()
 
-foreach ($staleLine in $staleLines) {
-    Write-Host $staleLine -ForegroundColor Yellow
-    $null = $output.AppendLine($staleLine)
+# One summary line per catalogue with stale entries, then at most ten of its entries; a catalogue
+# regenerating hundreds of strings would otherwise bury the violations under a wall of warnings.
+# The rest goes to the verbose stream, which -Verbose turns on. Entries stand beneath their own
+# catalogue's line, so that line carries no note; the "not listed" note belongs to the total at the
+# end alone, where it says the entries behind that count are listed above only up to ten each.
+$staleTotal = 0
+foreach ($staleCatalogue in $staleByCatalogue.Keys) {
+    $catalogue = $staleByCatalogue[$staleCatalogue]
+    $entryCount = $catalogue.Lines.Count
+    $staleTotal += $entryCount
+    $header = "$($catalogue.Label): $(Format-EntryCount $entryCount) stale active entries (warning only)"
+    Write-Host $header -ForegroundColor Yellow
+    $null = $output.AppendLine($header)
+    $shown = [Math]::Min(10, $entryCount)
+    for ($i = 0; $i -lt $shown; $i++) {
+        Write-Host $catalogue.Lines[$i] -ForegroundColor Yellow
+        $null = $output.AppendLine($catalogue.Lines[$i])
+    }
+    if ($entryCount -gt $shown) {
+        if ($VerbosePreference -eq 'SilentlyContinue') {
+            $moreLine = "… and $(Format-EntryCount ($entryCount - $shown)) more; -Verbose lists all"
+            Write-Host $moreLine -ForegroundColor Yellow
+            $null = $output.AppendLine($moreLine)
+        }
+        for ($i = $shown; $i -lt $entryCount; $i++) {
+            Write-Verbose $catalogue.Lines[$i]
+        }
+    }
 }
 
 foreach ($violation in $allViolations) {
@@ -972,6 +1027,11 @@ foreach ($violation in $allViolations) {
     $null = $output.AppendLine()
 }
 
+# The note flags that the listing above is capped at ten entries per catalogue, so the total may name
+# more than it shows. It is off at zero stale, where nothing is listed at all, and under -Verbose,
+# which lists every entry.
+$notListed = if ($staleTotal -gt 0 -and $VerbosePreference -eq 'SilentlyContinue') { ', not listed' } else { '' }
+
 # Summary
 if (-not $Quiet) {
     Write-Host ("=" * 80) -ForegroundColor Cyan
@@ -980,7 +1040,7 @@ if (-not $Quiet) {
     Write-Host
     Write-Host "Total entries validated: $($totalEntries - $fuzzyEntries)"
     Write-Host "Fuzzy entries not checked: $fuzzyEntries"
-    Write-Host "Stale active entries (warning only): $($staleLines.Count)" -ForegroundColor $(if ($staleLines.Count -eq 0) { 'Green' } else { 'Yellow' })
+    Write-Host "Stale active entries (warning only): $(Format-EntryCount $staleTotal)$notListed" -ForegroundColor $(if ($staleTotal -eq 0) { 'Green' } else { 'Yellow' })
     Write-Host "Total violations found: $($allViolations.Count)" -ForegroundColor $(if ($allViolations.Count -eq 0) { 'Green' } else { 'Red' })
     Write-Host
     
@@ -1013,7 +1073,7 @@ if (-not $Quiet) {
     $null = $output.AppendLine()
     $null = $output.AppendLine("Total entries validated: $($totalEntries - $fuzzyEntries)")
     $null = $output.AppendLine("Fuzzy entries not checked: $fuzzyEntries")
-    $null = $output.AppendLine("Stale active entries (warning only): $($staleLines.Count)")
+    $null = $output.AppendLine("Stale active entries (warning only): $(Format-EntryCount $staleTotal)$notListed")
     $null = $output.AppendLine("Total violations found: $($allViolations.Count)")
     $null = $output.AppendLine()
     

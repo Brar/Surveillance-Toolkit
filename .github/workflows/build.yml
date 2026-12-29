@@ -891,8 +891,12 @@ jobs:
               # run over the whole config the file cannot be recovered from the line alone. One
               # document per run, so the run that dies names its master.
               # --translate-only narrows the config to that one document and updates neither the
-              # .pot nor the .po; --force renders even where po4a would skip for equal timestamps,
-              # which in a fresh checkout would leave the master never read.
+              # .pot nor the .po. --force regenerates the localized file even where po4a would
+              # otherwise skip it as up to date on equal timestamps — the state a reused runner or
+              # a developer's tree leaves, and the case po4a's own --force note flags for masters
+              # that include files; a fresh checkout has no localized file yet, so there po4a reads
+              # the master regardless. Re-parsing the master is what surfaces a line po4a's YAML
+              # module cannot read (see above), so the run must not skip it.
               # A --translate-only name that matches no document leaves po4a processing nothing at
               # exit code 0, so the run's own "Document <master> kept for update" message is
               # required as evidence po4a selected the document; the render that reads the master

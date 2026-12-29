@@ -283,3 +283,102 @@ Describe 'Summary counts across catalogues with untranslated entries' {
         }
     }
 }
+
+Describe 'Stale entries listed per catalogue, capped at ten' {
+    # A family whose catalogues lag their template by thousands of entries would otherwise list every
+    # one of them and drown the run in warnings. So: one summary line per catalogue, at most ten
+    # entries beneath it, the rest behind -Verbose; the entry lines themselves are unchanged.
+
+    BeforeAll {
+        # Writes one family: a template with a single kept entry, a German catalogue whose $Stale
+        # msgids the template has dropped (plus the kept one, translated, so the catalogue parses
+        # clean of violations), and a French catalogue carrying only the kept entry. Runs the
+        # checker over the directory and returns its exit code and full output text; -Verbose from
+        # the caller rides through because the run collects every stream.
+        function Invoke-CappedStaleRun {
+            param([int]$Stale, [switch]$VerboseRun)
+            $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            try {
+                $utf8 = [Text.UTF8Encoding]::new($false)
+                $header = "msgid `"`"`nmsgstr `"Content-Type: text/plain; charset=UTF-8\n`"`n`n"
+                $kept = 'msgid "kept source"' + "`n" + 'msgstr "uebersetzt"' + "`n"
+                $pot = $header + 'msgid "kept source"' + "`n" + 'msgstr ""' + "`n"
+                $gone = ($null = [System.Text.StringBuilder]::new())
+                for ($i = 1; $i -le $Stale; $i++) {
+                    $null = $gone.AppendLine("msgid `"vanished $i`"`nmsgstr `"uebersetzt $i`"`n")
+                }
+                [IO.File]::WriteAllText((Join-Path $dir 'family.pot'), $pot, $utf8)
+                [IO.File]::WriteAllText((Join-Path $dir 'family.de.po'), $header + $kept + $gone, $utf8)
+                [IO.File]::WriteAllText((Join-Path $dir 'family.fr.po'), $header + $kept, $utf8)
+                $pwshArgs = @('-NoProfile', '-File', $checker, '-Path', $dir)
+                if ($VerboseRun) { $pwshArgs += '-Verbose' }
+                $output = & pwsh @pwshArgs *>&1 | Out-String
+                [pscustomobject]@{
+                    ExitCode = $LASTEXITCODE
+                    Output   = $output
+                    Lines    = $output -split '\r?\n'
+                }
+            } finally {
+                Remove-Item -LiteralPath $dir -Recurse -Force
+            }
+        }
+    }
+
+    It 'gives each catalogue with stale entries one summary line, and none to the catalogue without' {
+        $result = Invoke-CappedStaleRun -Stale 3
+        @($result.Lines | Where-Object { $_ -match '^family, de: 3 stale active entries \(warning only\)$' }) |
+            Should -HaveCount 1
+        @($result.Lines | Where-Object { $_ -match '^family, fr:' }) | Should -HaveCount 0
+        # Entries stand beneath each catalogue's line, so no catalogue line carries the "not listed"
+        # note; the note belongs to the total at the end alone, where it says the entries behind that
+        # total are listed above only up to ten per catalogue.
+        @($result.Lines | Where-Object {
+            $_ -match '^Stale active entries \(warning only\): 3, not listed$' }) |
+            Should -HaveCount 1
+    }
+
+    It 'lists all ten entries when the catalogue holds exactly ten, with no continuation line' {
+        $result = Invoke-CappedStaleRun -Stale 10
+        @($result.Lines | Where-Object { $_ -match ': warning: ' }) | Should -HaveCount 10
+        $result.Output | Should -Not -Match 'lists all'
+        $result.ExitCode | Should -Be 0
+    }
+
+    It 'lists ten of eleven and sends the rest behind -Verbose' {
+        $result = Invoke-CappedStaleRun -Stale 11
+        @($result.Lines | Where-Object { $_ -match ': warning: ' }) | Should -HaveCount 10
+        $result.Output | Should -Not -Match '"vanished 11"'
+        @($result.Lines | Where-Object { $_ -match '^… and 1 more; -Verbose lists all$' }) |
+            Should -HaveCount 1
+        $result.ExitCode | Should -Be 0
+    }
+
+    It 'lists every entry when run with -Verbose, and drops the continuation line' {
+        $result = Invoke-CappedStaleRun -Stale 11 -VerboseRun
+        $result.Output | Should -Match '"vanished 11"'
+        $result.Output | Should -Not -Match 'lists all'
+        @($result.Lines | Where-Object { $_ -match '^family, de: 11 stale active entries' }) |
+            Should -HaveCount 1
+    }
+
+    It 'separates a four-figure count so a wall of thousands reads as one number' {
+        $result = Invoke-CappedStaleRun -Stale 1001
+        @($result.Lines | Where-Object {
+            $_ -match '^family, de: 1,001 stale active entries \(warning only\)$' }) |
+            Should -HaveCount 1
+        @($result.Lines | Where-Object { $_ -match '^… and 991 more; -Verbose lists all$' }) |
+            Should -HaveCount 1
+    }
+
+    It 'counts no stale entries without the not-listed note, since nothing is counted' {
+        # The note marks that the summary counts stale entries beyond those listed; at zero stale it
+        # qualifies nothing, so the line reads as a plain zero and the run leaves the note off.
+        $result = Invoke-CappedStaleRun -Stale 0
+        @($result.Lines | Where-Object {
+            $_ -match '^Stale active entries \(warning only\): 0$' }) |
+            Should -HaveCount 1
+        $result.Output | Should -Not -Match 'not listed'
+        $result.ExitCode | Should -Be 0
+    }
+}
