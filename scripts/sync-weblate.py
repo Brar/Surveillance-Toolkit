@@ -111,9 +111,11 @@ IDENTITIES_REPO = "NeoIPC/Surveillance-Toolkit"
 _GITHUB_REPO = re.compile(r"github\.com[:/](?P<owner>[^/]+?)/(?P<name>[^/]+?)(?:\.git)?/?$")
 
 # How long to wait for the forge to finish running checks on a freshly pushed branch, and how often to
-# ask. The slowest of 80 builds took 44 minutes, half of them more than 18, so an hour leaves a margin. A
-# drain is interactive and rare, so a slow poll costs nothing and a rate limit costs a retry.
-CHECK_TIMEOUT_SECONDS = 3600
+# ask. The median of recent green builds is about 57 minutes, a third now exceed an hour, and the slowest
+# reached 84, so two hours leaves a margin and an hour no longer does -- a limit at an hour ended healthy
+# drains with a false failure. A drain is interactive and rare, so a slow poll and a high give-up limit
+# cost nothing.
+CHECK_TIMEOUT_SECONDS = 7200
 # How long to wait for the forge to report the first check. It takes seconds unless no workflow has started,
 # and then no wait helps, so the component is not kept locked for as long as builds may take.
 CHECK_APPEARANCE_SECONDS = 900
