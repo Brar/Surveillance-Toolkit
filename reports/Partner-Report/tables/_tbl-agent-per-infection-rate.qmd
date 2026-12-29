@@ -140,8 +140,7 @@ if (!is.null(tbl_data) &&
 
   tbl <- tbl_data |>
     # NEOIPC-PERMANENT(dataset-format): see `_tbl-abr-infection-rate.qmd`.
-    dplyr::select(-tidyselect::any_of(c(
-      "n_ref", ".ontology_path", ".ontology_path_own"))) |>
+    dplyr::select(-tidyselect::any_of(c("n_ref", ".ontology_path"))) |>
     dplyr::mutate(
       group = ia_printed_names(tbl_data, sR$total),
       group = dplyr::if_else(

@@ -6,7 +6,8 @@
 #
 # It needs no Quarto. The include shortcodes and the parameters of the front
 # matter are resolved here, and a table prints a line with its caption, one
-# naming its number of rows, and one per footnote it carries, since the
+# naming its number of rows, one per footnote it carries, and one that names the
+# columns that its code does not know, since the
 # package gt needs for a formula in HTML is not a requirement of the reports'
 # tests. The knit runs in a process of its own: the report's
 # setup attaches packages and assigns into the global environment, where gt
@@ -130,6 +131,16 @@ knit_report_here <- function(dir, file, changed, to = "html",
           vapply(note_text,
                  function(f) gsub("\n", " ", as.character(f), fixed = TRUE),
                  character(1))), collapse = "")
+      # A column that prints under the name that the dataset gives it, such as
+      # `taxon`, is one that the table's code does not know. Every head of a
+      # table is a string resource, none of which looks like such a name.
+      head <- x[["_boxhead"]]
+      shown <- as.character(unlist(head$column_label[head$type == "default"]))
+      unknown <- grep("^[a-z0-9._]+$", shown, value = TRUE)
+      if (length(unknown) > 0L)
+        note_lines <- paste0(note_lines, sprintf(
+          "[unknown columns %s: %s]\n", options$label,
+          paste(unknown, collapse = " ")))
       knitr::asis_output(sprintf(
         "\n[caption %s: %s]\n[table %s: %d rows]\n%s", options$label,
         trimws(options[["tbl-cap"]]), options$label, nrow(x[["_data"]]),

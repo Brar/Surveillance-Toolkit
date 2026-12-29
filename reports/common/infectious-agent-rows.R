@@ -306,9 +306,12 @@ few_departments_resistance <- function(gt_tbl, sR, suffix = "",
 room_for_few_departments <- function(gt_tbl, sR, suffix = "",
                                      column = sR$table_headers$pooled) {
   rows <- gt_tbl$`_data`[[paste0("resistant_in_few_departments", suffix)]]
+  if (!any(rows %in% TRUE)) {
+    return(gt_tbl)
+  }
   widths <- column_widths(gt_tbl)
   least <- 3 + 0.72 * nchar(sR$resistant_in_few_departments)
-  if (!any(rows %in% TRUE) || widths[[column]] >= least) {
+  if (is.null(widths) || widths[[column]] >= least) {
     return(gt_tbl)
   }
   set_column_widths(

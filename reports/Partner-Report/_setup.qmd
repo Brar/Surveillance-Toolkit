@@ -1817,6 +1817,7 @@ if (!is.null(params$partnerDataFile)) {
     neoipcr::get_benchmark_data(own = unit_data, ref = reference_data)
   }
 }
+benchmark_data <- restore_legacy_agent_tables(benchmark_data)
 
 effects_caution <- network_effects_caution(benchmark_data)
 if (!is.null(effects_caution)) logWarn(effects_caution)

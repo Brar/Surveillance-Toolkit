@@ -378,15 +378,27 @@ shown_quartile_departments <- function(data, suffix = "",
 single_head_width <- 15
 
 # The widths of a built table's printed columns, in percent and named by the
-# columns.
+# columns, or NULL where a column has none. That one is a column of the dataset
+# that the table's code does not know, and the widths are layout alone, so the
+# table keeps those that it has: no dataset ends a render over them. The log
+# names the column, which should not print at all.
 column_widths <- function(gt_tbl) {
   head <- gt_tbl$`_boxhead`
   visible <- head$type %in% c("default", "stub")
-  percent <- as.numeric(sub("%$", "", unlist(head$column_width[visible])))
-  if (length(percent) != sum(visible) || anyNA(percent)) {
-    rlang::abort("a table gives no width of a column in percent")
+  percent <- vapply(head$column_width[visible], function(width) {
+    width <- unlist(width)
+    if (length(width) == 1L && grepl("^[0-9.]+%$", width))
+      as.numeric(sub("%", "", width, fixed = TRUE)) else NA_real_
+  }, numeric(1L))
+  names(percent) <- head$var[visible]
+  if (anyNA(percent)) {
+    logWarn(logger::skip_formatter(paste0(
+      "A table prints a column without a width in percent: ",
+      paste(names(percent)[is.na(percent)], collapse = ", "))),
+      namespace = "report-common")
+    return(NULL)
   }
-  stats::setNames(percent, head$var[visible])
+  percent
 }
 
 # The widths `percent` with `least` for each of the columns `narrow`. The other
@@ -423,6 +435,10 @@ leave_out_empty_quartiles <- function(
     return(gt_tbl)
   }
   widths <- column_widths(gt_tbl)
+  gt_tbl <- gt::cols_hide(gt_tbl, columns = tidyselect::all_of(empty))
+  if (is.null(widths)) {
+    return(gt_tbl)
+  }
   percent <- widths[!names(widths) %in% empty]
   percent <- percent * sum(widths) / sum(percent)
   alone <- unlist(Filter(function(beneath) length(beneath) == 1L, lapply(
@@ -431,8 +447,7 @@ leave_out_empty_quartiles <- function(
   if (any(narrow)) {
     percent <- widen_columns(percent, narrow, single_head_width)
   }
-  gt::cols_hide(gt_tbl, columns = tidyselect::all_of(empty)) |>
-    set_column_widths(percent)
+  set_column_widths(gt_tbl, percent)
 }
 
 # The tables of both reports that print quartiles, by the parameter that shows
