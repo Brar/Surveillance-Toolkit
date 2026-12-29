@@ -11,6 +11,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-30
+
 ### Added
 
 - A complete Ukrainian catalogue, `po/antibiotics.uk.po`: the substances after the lists of the Ministry of Health of

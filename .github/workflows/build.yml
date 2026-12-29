@@ -586,8 +586,9 @@ jobs:
               # heading or at a Keep a Changelog link-reference definition (`[x.y.z]: url`), so trailing
               # definitions never join the last version's notes.
               #
-              # A metadata release's notes end with metadata/RELEASE-NOTICE.md: how to deploy the packages, and
-              # why a plain metadata import is no substitute, which every release needs whatever its section says.
+              # A metadata release's notes end with metadata/RELEASE-NOTICE.md: how to deploy the packages, why a
+              # plain metadata import is no substitute, and what the translations are, with the disclaimer that
+              # WHO asks of a translation of its classification. Every release needs it, whatever its section says.
               if: github.ref_type == 'tag'
               shell: bash
               run: |
