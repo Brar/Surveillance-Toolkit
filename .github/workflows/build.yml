@@ -426,13 +426,15 @@ jobs:
 
             - name: Install the readers
               shell: bash
-              # yaml12 is not packaged for Ubuntu, so CRAN's source package is built here, as the runner user, with
+              # yaml12 is not packaged for Ubuntu, so its source package is built here, as the runner user, with
               # the Rust toolchain the runner image keeps in that user's home: under sudo, HOME and PATH would lead its
               # build to no toolchain. It goes into the user library, which R puts on its library path once it exists,
               # and warn = 2 fails the step on a failed build, which install.packages() reports only as a warning.
               # jsonlite carries each reading out of R. yaml12, ruamel.yaml, and powershell-yaml are pinned to the
-              # versions whose typing the portability check models; CRAN serves yaml12's current release at one
-              # address and an earlier one in its archive, so both are tried, and yaml12 imports no R package.
+              # versions whose typing the portability check models; a server has yaml12's current release at one
+              # address and an earlier one in its archive, so both are tried, at Posit's public package server and
+              # then at CRAN's own machine, for the reason at .github/actions/setup-r/action.yml, and yaml12 imports
+              # no R package.
               run: |
                 python -m pip install 'ruamel.yaml==0.19.1'
                 sudo apt-get update -qq
@@ -441,8 +443,10 @@ jobs:
                 Rscript - <<'EOF'
                 options(warn = 2)
                 lib <- path.expand(Sys.getenv("R_LIBS_USER"))
-                sources <- sprintf(c("https://cloud.r-project.org/src/contrib/yaml12_%s.tar.gz",
-                                     "https://cloud.r-project.org/src/contrib/Archive/yaml12/yaml12_%s.tar.gz"), "0.2.0")
+                sources <- sprintf(c("https://packagemanager.posit.co/cran/latest/src/contrib/yaml12_%s.tar.gz",
+                                     "https://packagemanager.posit.co/cran/latest/src/contrib/Archive/yaml12/yaml12_%s.tar.gz",
+                                     "https://cran.r-project.org/src/contrib/yaml12_%s.tar.gz",
+                                     "https://cran.r-project.org/src/contrib/Archive/yaml12/yaml12_%s.tar.gz"), "0.2.0")
                 for (source in sources) {
                   # install.packages() reports a download that fails, as at the address a release has left, and carries on.
                   try(install.packages(source, lib = lib, repos = NULL, type = "source"))
@@ -1000,6 +1004,8 @@ jobs:
 
             - name: Set up R and neoipcr for this job's tests
               uses: ./.github/actions/setup-r
+              with:
+                save-library: 'true'
 
             - name: Provision and test NeoIPC-Tools
               shell: pwsh

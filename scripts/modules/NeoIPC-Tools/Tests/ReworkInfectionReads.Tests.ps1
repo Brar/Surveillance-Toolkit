@@ -867,7 +867,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             # The decimal-mark reads check what gt prints and skip where gt is
             # absent; the version line below the install makes that skip
             # impossible in the jobs that take this setup, which installs gt
-            # from CRAN and names it where packageVersion refuses the step if
+            # and names it where packageVersion refuses the step if
             # the install did not take. The gate's mark expectations are
             # written against gt 1.4.0, so the setup pins that version. The
             # assertions read the composite action, where the install now
@@ -876,7 +876,7 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
             # copy would run its R checks where no version line refuses a
             # missing gt.
             $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw
-            $setup | Should -Match 'function\(server\) install\.packages\("gt"' -Because 'the shared R setup installs gt through its CRAN-retry helper, which asks both CRAN servers, so the R checks read what gt prints'
+            $setup | Should -Match 'function\(server\) install\.packages\("gt"' -Because 'the shared R setup installs gt through its helper, which asks one package server after the other, so the R checks read what gt prints'
             $setup | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
             $setup | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the setup pins the gt version the gate reads are written against'
             $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
@@ -884,6 +884,18 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
                 @($workflow.jobs.$job.steps | Where-Object { $_.uses -eq './.github/actions/setup-r' }).Count |
                     Should -Be 1 -Because "$job runs its R checks through the shared setup, so it cannot drift to an R without the pinned gt"
             }
+        }
+
+        It 'one job alone saves the installed packages, and one that runs once' {
+            # Jobs that save the same cache at the same time refuse each other, with a warning that nobody can act on.
+            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
+            $saving = @(foreach ($job in $workflow.jobs.Keys) {
+                    foreach ($step in $workflow.jobs.$job.steps) {
+                        if ($step.uses -eq './.github/actions/setup-r' -and $step.with -and $step.with['save-library'] -eq 'true') { $job }
+                    }
+                })
+            $saving | Should -Be @('build-metadata') -Because 'without a saving job no run finds a library, and report-r-tests has several jobs at once'
+            $workflow.jobs.'build-metadata'.strategy | Should -BeNullOrEmpty -Because 'the job that saves runs once in a run'
         }
     }
 }
