@@ -35,8 +35,9 @@
 
 BeforeDiscovery {
     # Whether R can load gt, which the decimal-mark reads need: the metadata
-    # job installs gt, so this gate's R half runs there on every push; where a
-    # local R has no gt, the tests that need gt skip.
+    # job installs gt through the shared R setup, so this gate's R half runs
+    # there on every push; where a local R has no gt, the tests that need gt
+    # skip.
     $rscriptPath = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
     $hasGt = [bool]$rscriptPath -and
         ((& $rscriptPath --vanilla -e 'cat(requireNamespace("gt", quietly = TRUE))' 2>$null) -eq 'TRUE')
@@ -860,19 +861,29 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
 
     }
 
-    Context 'the job that runs these tests installs gt' {
+    Context 'the shared R setup these checks run through installs gt' {
 
-        It 'the R install step installs gt and its version line fails the step without it' {
+        It 'the R setup installs gt and its version line fails the step without it' {
             # The decimal-mark reads check what gt prints and skip where gt is
             # absent; the version line below the install makes that skip
-            # impossible in the metadata job, which installs gt from CRAN and
-            # names it where packageVersion refuses the step if the install did
-            # not take. The gate's mark expectations are written against
-            # gt 1.4.0, so the step pins that version.
-            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'workflows' 'build.yml') -Raw
-            $workflow | Should -Match 'install\.packages\("gt"' -Because 'the metadata job installs gt, so its R tests read what gt prints'
-            $workflow | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
-            $workflow | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the step pins the gt version the gate reads are written against'
+            # impossible in the jobs that take this setup, which installs gt
+            # from CRAN and names it where packageVersion refuses the step if
+            # the install did not take. The gate's mark expectations are
+            # written against gt 1.4.0, so the setup pins that version. The
+            # assertions read the composite action, where the install now
+            # stands, and the workflow, where both jobs that read R must take
+            # the setup through that action: a job installing R by a second
+            # copy would run its R checks where no version line refuses a
+            # missing gt.
+            $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw
+            $setup | Should -Match 'function\(\) install\.packages\("gt"' -Because 'the shared R setup installs gt through its CRAN-retry helper, so the R checks read what gt prints'
+            $setup | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
+            $setup | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the setup pins the gt version the gate reads are written against'
+            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
+            foreach ($job in 'build-metadata', 'report-r-tests') {
+                @($workflow.jobs.$job.steps | Where-Object { $_.uses -eq './.github/actions/setup-r' }).Count |
+                    Should -Be 1 -Because "$job runs its R checks through the shared setup, so it cannot drift to an R without the pinned gt"
+            }
         }
     }
 }

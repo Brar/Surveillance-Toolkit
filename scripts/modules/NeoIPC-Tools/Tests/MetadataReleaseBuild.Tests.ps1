@@ -3,13 +3,16 @@
 <#
 .SYNOPSIS
     Pester v6 tests for what makes a build of the metadata packages a release: the step of the build workflow that
-    decides it, and the build script that hands the decision to both packages.
+    decides it, the workflow links that make the release wait on the reports' R tests, and the build script that hands
+    the decision to both packages.
 .DESCRIPTION
     A release refuses a language that is not finished, any other build warns of it. Were either link lost, every build
     would pass, a release with an unfinished language among them, so both are run here as they stand: the step's own
     text, taken from .github/workflows/build.yml and run the way GitHub runs a pwsh step, against a repository made for
     the test and a build script that only notes what it is given; and the build script itself, beside a module that only
-    notes how it is called. Each runs in a process of its own, since the build script imports its module by name.
+    notes how it is called. Each runs in a process of its own, since the build script imports its module by name. The
+    same silent-passing loss would let a release ship over red R tests, so the workflow's own links — the new job's
+    matrix and its need from the release job — are held from the same parsed file.
 
     Run: Invoke-Pester ./scripts/modules/NeoIPC-Tools/Tests/MetadataReleaseBuild.Tests.ps1
 #>
@@ -95,6 +98,32 @@ param([string]$OutputDirectory, [string]$Version, [switch]$RequireCompleteTransl
         $run = Invoke-TestStep $dir 'branch'
         $run.ExitCode | Should -Not -Be 0
         $run.Output | Should -Not -BeLike '*built*'
+    }
+}
+
+Describe 'The build workflow gates the metadata release on the reports'' R tests' {
+    BeforeAll {
+        Import-Module powershell-yaml -ErrorAction Stop
+        $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
+    }
+
+    It 'waits for the reports'' R tests before releasing' {
+        $release = $workflow['jobs']['release-assets']
+        @($release['needs']) | Should -Contain 'report-r-tests' -Because 'were the need lost, release-assets would ship a metadata release without ever waiting for the R tests'
+        [string]$release['if'] | Should -Match 'contains\(fromJSON\(''\["success","skipped"\]''\), needs\.report-r-tests\.result\)' -Because 'the clause must be the tolerance for exactly success and skipped: a mere mention of the result, or a comparison of another shape, would refuse every non-metadata release or let a red part pass'
+    }
+
+    It 'starts the reports'' R tests wherever build-metadata starts' {
+        $condition = [string]$workflow['jobs']['report-r-tests']['if']
+        $condition | Should -Match 'metadata-v' -Because 'were the job''s own condition narrowed so it never runs, every part would be skipped, the release gate would read the skips as passing, and the suite would silently stop running'
+        $condition | Should -Be ([string]$workflow['jobs']['build-metadata']['if']) -Because 'the reports'' R tests belong on every build build-metadata runs on and on no other, which is what the release gate''s skip tolerance is written for'
+    }
+
+    It 'runs the reports'' R tests as four parts, none cancelled by another''s failure' {
+        $job = $workflow['jobs']['report-r-tests']
+        $job | Should -Not -BeNullOrEmpty -Because 'the job is the suite the release waits on; losing it must read as a failed assertion here, not as an error about indexing a missing key'
+        @($job['strategy']['matrix']['part']) | Should -Be @('1/4', '2/4', '3/4', '4/4') -Because 'the four parts together are the whole suite the release waits on; a dropped part would let a release ship green on a quarter less suite'
+        $job['strategy']['fail-fast'] | Should -BeFalse -Because 'one red part must not cancel the others and hide their failures behind the first'
     }
 }
 
