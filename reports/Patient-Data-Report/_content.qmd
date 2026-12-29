@@ -31,12 +31,18 @@ ga_days <- patient$total_gestation_days %% 7
 ga_display <- if (!is.na(patient$total_gestation_days)) {
   interpolate_translation(sR$gestational_age_format, weeks = ga_weeks, days = ga_days)
 } else {
-  sR$not_available
+  sR$not_recorded
 }
 
 sex_code <- as.character(patient$sex)
 sex_key <- switch(sex_code, f = "female", m = "male", u = "undetermined", sex_code)
-sex_display <- sR$sex[[sex_key]] %||% sex_code
+sex_display <- if (is.na(sex_code)) {
+  # A sex the record does not hold reads as not recorded, as every other
+  # missing value does; the lookup of an unknown code keeps its words.
+  as.character(sR$not_recorded)
+} else {
+  sR$sex[[sex_key]] %||% sex_code
+}
 
 dept_name <- if (nrow(department) > 0) department$displayName else ""
 hosp_name <- if (nrow(hospital) > 0) hospital$displayName else ""
@@ -53,7 +59,8 @@ demo_df <- tibble::tibble(
   Value = c(
     patient$patient_id,
     sex_display,
-    as.character(patient$birth_weight),
+    if (is.na(patient$birth_weight)) as.character(sR$not_recorded) else
+      as.character(patient$birth_weight),
     as.character(ga_display),
     dept_name,
     hosp_name
@@ -85,16 +92,23 @@ date_or_not_recorded <- function(dates) {
   })
 }
 
-stay_from_line <- function(heading) {
+stay_from_line <- function(heading, number = NA_integer_) {
   if (is.na(heading)) {
-    as.character(interpolate_translation(sR$stay_without_date))
+    if (is.na(number)) {
+      as.character(interpolate_translation(sR$stay_without_date))
+    } else {
+      # More than one stay stands without an admission date: plain words
+      # would name them alike, so they carry the number the setup gave them.
+      as.character(interpolate_translation(
+        sR$stay_without_date_numbered, number = number))
+    }
   } else {
     as.character(interpolate_translation(sR$stay_from, date = heading))
   }
 }
 
-print_stay_line <- function(heading, cancelled) {
-  cat("\n**", stay_from_line(heading), "**\n\n", sep = "")
+print_stay_line <- function(heading, cancelled, number = NA_integer_) {
+  cat("\n**", stay_from_line(heading, number), "**\n\n", sep = "")
   if (cancelled) cat(sR$stay_cancelled_notice, "\n\n", sep = "")
 }
 
@@ -104,13 +118,18 @@ print_notes <- function(notes, label = NULL) {
   for (j in seq_len(nrow(notes))) {
     # The note's own text is what somebody typed: it enters the document
     # escaped, with its line breaks kept. A stamp that was not stored says
-    # so in words, and never "NA".
+    # so in words, and never "NA". A note stored without a text says the
+    # same words in place of the text: neither an "NA" nor a bare stamp.
+    text <- notes$value[[j]]
+    if (is.na(text) || !nzchar(trimws(text))) {
+      text <- sR$not_recorded
+    }
     stamp <- if (is.na(notes$storedAt[[j]])) sR$not_recorded else
       format_timestamp_named(notes$storedAt[[j]], sR)
-    cat("- ", escape_markdown_lines(notes$value[[j]]), " (", stamp, ")\n",
-        sep = "")
+    # An empty line after each note: the next note, or whatever follows
+    # the list, stands clear of the one before it.
+    cat("- ", escape_markdown_lines(text), " (", stamp, ")\n\n", sep = "")
   }
-  cat("\n")
 }
 
 # The label of one form's notes, naming the stage's form and its date, so a
@@ -141,32 +160,26 @@ if (any(grepl(" \\([0-9]+\\)$", stay_headings$heading))) {
   cat(sR$stays_numbered, "\n\n", sep = "")
 }
 
-# The stay heading and cancellation an event's record belongs to.
-stay_for_event <- function(wanted_event_key) {
-  ev <- events[events$event_key == wanted_event_key, ][1, ]
-  enr <- enrollment[enrollment$enrollment_key == ev$enrollment_key, ][1, ]
-  list(
-    heading = stay_headings$heading[
-      stay_headings$enrollment_key == ev$enrollment_key][[1]],
-    cancelled = identical(as.character(enr$status), "CANCELLED"))
-}
-
 if (nrow(enrollment) > 0) {
   # The copy answers the whole person: every stay of theirs renders under a
   # heading of its own, each with its own admission form reached through the
   # form's event, so a value can never stand at the wrong stay. The stays
   # stand in the one order the setup built, and a cancelled stay is named as
   # such in words, beside the stays that ended.
-  forms_by_stay <- admission |>
-    dplyr::inner_join(
-      events |> dplyr::select("event_key", "enrollment_key"),
-      dplyr::join_by("event_key"))
+  # The forms are the admission events, and the stored values join them: a
+  # form whose record holds no value row at all is still a form, and the
+  # copy has to show it rather than drop it with the join.
+  forms_by_stay <- events |>
+    dplyr::filter(.data$event_type_key == "adm") |>
+    dplyr::select("event_key", "enrollment_key", "occurredAt") |>
+    dplyr::left_join(admission, by = "event_key")
 
   for (stay_index in seq_len(nrow(stay_headings))) {
     enr <- enrollment |>
       dplyr::filter(.data$enrollment_key ==
         stay_headings$enrollment_key[[stay_index]])
-    cat("\n### ", stay_from_line(stay_headings$heading[[stay_index]]),
+    cat("\n### ", stay_from_line(stay_headings$heading[[stay_index]],
+      stay_headings$stay_number[[stay_index]]),
       "\n\n", sep = "")
     if (identical(as.character(enr$status), "CANCELLED")) {
       cat(sR$stay_cancelled_notice, "\n\n", sep = "")
@@ -178,32 +191,62 @@ if (nrow(enrollment) > 0) {
 
     adm_forms <- forms_by_stay |>
       dplyr::filter(.data$enrollment_key == enr$enrollment_key)
-    # A row index into a zero-row tibble yields one padded row of `NA`s,
-    # not the empty row a data frame would, so the test below reads
-    # `nrow(adm_forms)` and never this row.
-    adm <- adm_forms[1, ]
-    if (nrow(adm_forms) > 0) {
+    # The values one admission form stored, as the two-column table the
+    # copy prints: only the fields it holds, never the padded NA of a
+    # missing one.
+    admission_form_values <- function(form) {
       adm_fields <- c()
       adm_values <- c()
-      if ("type" %in% names(adm) && !is.na(adm$type)) {
-        type_code <- as.character(adm$type)
+      if ("type" %in% names(form) && !is.na(form$type)) {
+        type_code <- as.character(form$type)
         type_key <- switch(type_code, "1" = "delivery_room", "2" = "day_of_birth",
                            "3" = "after_day_of_birth", type_code)
         type_label <- sR$admission_type[[type_key]] %||% type_code
         adm_fields <- c(adm_fields, sR$field$admission_type)
         adm_values <- c(adm_values, type_label)
       }
-      if ("dol" %in% names(adm) && !is.na(adm$dol)) {
+      if ("dol" %in% names(form) && !is.na(form$dol)) {
         adm_fields <- c(adm_fields, sR$field$day_of_life)
-        adm_values <- c(adm_values, as.character(adm$dol))
+        adm_values <- c(adm_values, as.character(form$dol))
       }
-      if (length(adm_fields) > 0) {
-        enr_df <- dplyr::bind_rows(enr_df,
-          tibble::tibble(Field = adm_fields, Value = adm_values))
-      }
+      tibble::tibble(Field = adm_fields, Value = adm_values)
     }
 
-    print(knitr::kable(enr_df, col.names = NULL))
+    # A row index into a zero-row tibble yields one padded row of `NA`s,
+    # not the empty row a data frame would, so the tests below read
+    # `nrow(adm_forms)` and never this row.
+    if (nrow(adm_forms) <= 1) {
+      if (nrow(adm_forms) == 1) {
+        enr_df <- dplyr::bind_rows(enr_df,
+          admission_form_values(adm_forms[1, ]))
+      }
+      print(knitr::kable(enr_df, col.names = NULL))
+    } else {
+      # More than one admission form stands on this stay: their values
+      # cannot read as one form's, so each form's own values print under a
+      # line naming the form's date, and the reader learns which form
+      # stored which value.
+      print(knitr::kable(enr_df, col.names = NULL))
+      for (form_index in seq_len(nrow(adm_forms))) {
+        form <- adm_forms[form_index, ]
+        form_line <- if (is.na(form$occurredAt)) {
+          as.character(interpolate_translation(
+            sR$admission_form_without_date))
+        } else {
+          as.character(interpolate_translation(sR$admission_form_of,
+            date = format_date_named(form$occurredAt, sR)))
+        }
+        cat("\n**", form_line, "**\n\n", sep = "")
+        form_values <- admission_form_values(form)
+        if (nrow(form_values) == 0) {
+          # A form with nothing stored says so: a table of empty cells
+          # would show the reader nothing and name nothing.
+          cat(sR$no_form_values, "\n\n", sep = "")
+        } else {
+          print(knitr::kable(form_values, col.names = NULL))
+        }
+      }
+    }
 
     # A note stored on an admission form belongs to the stay and prints
     # under its heading, whichever of the stay's admission forms the values
@@ -357,7 +400,8 @@ for (stay_index in seq_len(nrow(stay_headings))) {
     ev <- stay_events[i, ]
     print_stay_line(stay_headings$heading[[stay_index]],
       identical(as.character(enrollment$status[
-        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"))
+        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"),
+      stay_headings$stay_number[[stay_index]])
     cat("**", sR$field$event_date, ":** ",
         date_or_not_recorded(ev$occurredAt), "\n\n", sep = "")
 
@@ -420,7 +464,8 @@ for (stay_index in seq_len(nrow(stay_headings))) {
     ev <- stay_events[i, ]
     print_stay_line(stay_headings$heading[[stay_index]],
       identical(as.character(enrollment$status[
-        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"))
+        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"),
+      stay_headings$stay_number[[stay_index]])
     cat("**", sR$field$event_date, ":** ",
         date_or_not_recorded(ev$occurredAt), "\n\n", sep = "")
 
@@ -465,7 +510,8 @@ for (stay_index in seq_len(nrow(stay_headings))) {
     ev <- stay_events[i, ]
     print_stay_line(stay_headings$heading[[stay_index]],
       identical(as.character(enrollment$status[
-        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"))
+        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"),
+      stay_headings$stay_number[[stay_index]])
     cat("**", sR$field$event_date, ":** ",
         date_or_not_recorded(ev$occurredAt), "\n\n", sep = "")
 
@@ -519,7 +565,8 @@ for (stay_index in seq_len(nrow(stay_headings))) {
     ev <- stay_events[i, ]
     print_stay_line(stay_headings$heading[[stay_index]],
       identical(as.character(enrollment$status[
-        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"))
+        enrollment$enrollment_key == ev$enrollment_key]), "CANCELLED"),
+      stay_headings$stay_number[[stay_index]])
     cat("**", sR$field$event_date, ":** ",
         date_or_not_recorded(ev$occurredAt), "\n\n", sep = "")
 
@@ -619,7 +666,8 @@ if (!any(events$event_type_key == "pro")) {
       dplyr::filter(.data$enrollment_key ==
         stay_headings$enrollment_key[[stay_index]])
     if (nrow(rows) == 0) next
-    cat("\n### ", stay_from_line(stay_headings$heading[[stay_index]]),
+    cat("\n### ", stay_from_line(stay_headings$heading[[stay_index]],
+      stay_headings$stay_number[[stay_index]]),
       "\n\n", sep = "")
     if (identical(as.character(enrollment$status[
         enrollment$enrollment_key ==
@@ -679,7 +727,7 @@ format_days_value <- function(n) paste0(n, sR$unit_separator, sR$days)
 
 for (se_index in seq_len(nrow(se_forms))) {
   se <- se_forms[se_index, ]
-  cat("\n### ", stay_from_line(se$heading), "\n\n", sep = "")
+  cat("\n### ", stay_from_line(se$heading, se$stay_number), "\n\n", sep = "")
   if (identical(as.character(se$stay_status), "CANCELLED")) {
     cat(sR$stay_cancelled_notice, "\n\n", sep = "")
   }
@@ -829,22 +877,31 @@ if (nrow(events) > 0 && "createdAt" %in% names(events)) {
     # prints, its admission date missing or not.
     dplyr::left_join(
       stay_headings |>
-        dplyr::select("enrollment_key", "heading") |>
+        dplyr::select("enrollment_key", "heading", "stay_number") |>
         dplyr::mutate(has_stay = TRUE),
       dplyr::join_by("enrollment_key")) |>
     dplyr::transmute(
       !!sR$field$event_type := type_label,
       !!sR$field$stay := dplyr::if_else(
         dplyr::coalesce(.data$has_stay, FALSE),
-        dplyr::coalesce(.data$heading, as.character(interpolate_translation(
-          sR$stay_without_date))),
+        purrr::map2_chr(.data$heading, .data$stay_number, stay_from_line),
         ""
       ),
       !!sR$field$event_date := date_or_not_recorded(occurredAt),
-      !!sR$headerList$created := format_timestamp_named(createdAt, sR),
-      !!sR$field$updated_at := format_timestamp_named(updatedAt, sR)
+      !!sR$headerList$created := purrr::map_chr(
+        createdAt,
+        \(t) if (is.na(t)) as.character(sR$not_recorded) else
+          format_timestamp_named(t, sR)),
+      !!sR$field$updated_at := purrr::map_chr(
+        updatedAt,
+        \(t) if (is.na(t)) as.character(sR$not_recorded) else
+          format_timestamp_named(t, sR))
     )
   knitr::kable(audit_rows)
+} else if (nrow(events) == 0) {
+  # A stay of the record stands, but no form was ever stored on it: the
+  # copy says there is nothing to list, not that times are unreadable.
+  cat(as.character(sR$audit_no_forms), "\n")
 } else {
   cat(sR$no_audit_data, "\n")
 }

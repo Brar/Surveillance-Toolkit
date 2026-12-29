@@ -45,7 +45,7 @@
     Silences the build down to warnings: no line reaches the console, not the notices of what
     the build is generating, not the build summary the report writer prints — the verbose,
     debug, and information streams and the progress bar go quiet, and the R child runs with
-    its quiet flag. Quarto's lines go into the build's log rather than the console, and the
+    its quiet flag. Quarto's lines are neither shown nor kept, and the
     render is not asked to be quiet itself: under Quarto's quiet flag a render that succeeds
     drops the engine's messages, and the warning that the copy of a record with notes carries
     rides on those messages. Warnings and errors stay visible: a build that fails gives its
@@ -231,7 +231,7 @@ $rscriptVerbosityArgs = switch ($logLevel) {
 # that the copy of a record with notes carries rides on those messages — it
 # has to reach whoever hands the copy out, in every way of calling the
 # wrapper. The build's own console silence stands: under -Quiet the render's
-# plain lines reach the build's log, not the screen. The other report
+# plain lines are neither shown nor kept. The other report
 # wrappers keep the mapping; they announce nothing that has to be seen.
 $quartoVerbosityArgs = switch ($logLevel) {
     'quiet'   { @() }
@@ -250,6 +250,7 @@ Invoke-WithNeoIPCAuth -Auth $auth -ExtraEnvVars @{ 'LC_ALL' = $null; 'NEOIPC_LOG
 $errors = @()
 $outputFiles = @()
 $recordNotes = 0
+$unrenderableTexts = 0
 $buildCompleted = $false
 $startedAt = (Get-Date -AsUTC).ToString('o')
 $scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'", [cultureinfo]::InvariantCulture)
@@ -329,18 +330,37 @@ try {
     # ran and there is no result to read.
     $childResult = if ($OutputFormat -eq 'json') { $rResult } else { $result }
     if ($childResult -and $childResult.Status -eq 'Success') {
+        # Free text outside the scripts the PDF's fonts cover shows there as
+        # empty boxes; the HTML copy shows it whole. The render weighs the
+        # record and announces the count, and the reader of the copy has to
+        # learn which PDFs need the HTML copy read with them.
         $noteLines = @($childResult.Messages |
             Where-Object { Test-NeoIPCRecordNotesAnnouncement -Line $_ })
+        $textLines = @($childResult.Messages |
+            Where-Object { Test-NeoIPCUnrenderableTextAnnouncement -Line $_ })
+        # Both announced counts ride into the build report, read back from the
+        # lines that announced them, and both readings stand before every
+        # warning below: a caller whose $WarningPreference is Stop ends the
+        # try block at the first warning, and the finally block still writes
+        # the report — that caller relies on it for what the warnings after
+        # the stopped one could no longer tell them.
+        if ($noteLines.Count -gt 0 -and
+            $noteLines[0] -match 'The record holds ([1-9][0-9]*) free-text note') {
+            $recordNotes = [int]$Matches[1]
+        }
+        if ($textLines.Count -gt 0 -and
+            $textLines[0] -match 'The record holds free text in ([1-9][0-9]*) place') {
+            $unrenderableTexts = [int]$Matches[1]
+        }
         if ($noteLines.Count -gt 0) {
             # A warning, not an information line or a console write: `-Quiet`
-            # silences everything below a warning, and whoever hands the copy
-            # out must learn of the notes whatever the caller asked for.
+            # keeps the warning, since everything below a warning is
+            # silenced, and the build report holds the number of notes in
+            # every case — also where the caller stops at this warning.
             Write-Warning 'This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
-            # The announced count itself rides into the build report, read
-            # back from the line that announced it.
-            if ($noteLines[0] -match 'The record holds ([1-9][0-9]*) free-text note') {
-                $recordNotes = [int]$Matches[1]
-            }
+        }
+        if ($textLines.Count -gt 0) {
+            Write-Warning 'This record holds free text the PDF cannot show. Hand out the HTML copy with it: the HTML copy shows that text whole.'
         }
     }
 
@@ -370,7 +390,7 @@ finally {
         -GeneratedDataFile $generatedDataFile `
         -ParameterHash $paramSnapshot.hash -Parameters $paramSnapshot.source `
         -ExtraFields ([ordered]@{ patientId = $PatientId; departmentCode = $DepartmentCode;
-            recordNotes = $recordNotes }) `
+            recordNotes = $recordNotes; unrenderableTexts = $unrenderableTexts }) `
         -InformationAction $moduleInformationAction
 
     if ($status -ne 'success') {

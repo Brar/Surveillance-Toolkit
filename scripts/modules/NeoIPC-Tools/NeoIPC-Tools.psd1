@@ -49,6 +49,7 @@
         'Get-NeoIPCRenderLogLevel',
         'Test-NeoIPCRenderAnnouncement'
         'Test-NeoIPCRecordNotesAnnouncement'
+        'Test-NeoIPCUnrenderableTextAnnouncement'
         'Test-NeoIPCRenderWarningHead'
         'Resolve-NeoIPCReportHostname'
         'Invoke-WithNeoIPCAuth'

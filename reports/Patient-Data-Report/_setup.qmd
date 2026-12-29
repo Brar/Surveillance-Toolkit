@@ -95,14 +95,27 @@ if (patient_found) {
   # admissions on the same day of different years into one numbered group.
   stay_dates <- as.character(stays_ordered$enrolledAt)
   shared <- duplicated(stay_dates) | duplicated(stay_dates, fromLast = TRUE)
+  # A stay whose admission date the record does not hold keeps the NA
+  # heading, which the printers turn into words: a paste0 would turn that
+  # NA into the string "NA", which no copy may print. Two such stays would
+  # print the same words, so they carry their position in this column, and
+  # the printers number them with the `*_numbered` string.
+  stay_headings$stay_number <- NA_integer_
+  dateless <- is.na(stay_dates)
+  # `duplicated()` takes missing values for equal, so from the second
+  # dateless stay on `shared` is true for them, while `ave()` leaves the
+  # missing group and gives those rows their position over all stays: the
+  # missing-heading test below keeps them out of the paste, and their
+  # number is their position among the dateless rows themselves, set
+  # separately, which the order of the stays already gives.
   if (any(shared)) {
     position <- ave(seq_along(stay_dates), stay_dates, FUN = seq_along)
-    # A stay whose admission date the record does not hold keeps the NA
-    # heading, which the printers turn into words: a paste0 would turn that
-    # NA into the string "NA", which no copy may print.
     numbered <- which(shared & !is.na(stay_headings$heading))
     stay_headings$heading[numbered] <-
       paste0(stay_headings$heading[numbered], " (", position[numbered], ")")
+  }
+  if (sum(dateless) > 1) {
+    stay_headings$stay_number[dateless] <- seq_len(sum(dateless))
   }
 
   events <- ds$events |>
@@ -189,6 +202,34 @@ if (patient_found) {
       dplyr::semi_join(pathogens, dplyr::join_by(agent_finding_key))
   } else {
     dplyr::tibble(agent_finding_key = integer(), name = character())
+  }
+
+  # Noto Sans and the three fallback fonts of the PDF format cover the
+  # letters of no other script and the signs without a script of their own;
+  # Hebrew, Arabic, Chinese, Japanese, and emoji stand outside them and
+  # would print as empty boxes — silently, and at the cost of the PDF/A
+  # declaration the file carries. The HTML copy shows such text whole, so
+  # the build says, for a PDF, which records need the HTML copy read with
+  # them. The free texts the copy prints are the notes and the names typed
+  # for infectious agents; no text of the record itself enters the message,
+  # which may reach a log.
+  # PCRE compiles a plain-ASCII pattern outside UTF mode, where a \\x{…}
+  # beyond U+00FF is refused and `enc2utf8()` cannot mark an all-ASCII
+  # string. The emoji range therefore stands written with its real code
+  # points, which makes the pattern UTF-8 on every platform.
+  unrenderable_re <- paste0(
+    "[^\\p{Latin}\\p{Greek}\\p{Cyrillic}\\p{Devanagari}\\p{Common}\\p{Inherited}]",
+    "|[", intToUtf8(0x1F000), "-", intToUtf8(0x1FAFF), "]")
+  n_unrenderable <- sum(grepl(unrenderable_re,
+    c(stay_notes$value, form_notes$value, unknown_names$name),
+    perl = TRUE))
+  if (n_unrenderable > 0 && knitr::is_latex_output()) {
+    logWarn("The record holds free text in {n_unrenderable} place(s) that the PDF cannot show; the HTML copy shows it whole.")
+    if (nzchar(Sys.getenv("NEOIPC_LOG_FILE"))) {
+      writeLines(sprintf(
+        "WARN [patient-data-report] The record holds free text in %d place(s) that the PDF cannot show; the HTML copy shows it whole.",
+        n_unrenderable), stderr())
+    }
   }
 
   # The copy is handed out as complete, so every form of the record must

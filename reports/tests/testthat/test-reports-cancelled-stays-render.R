@@ -1527,6 +1527,502 @@ test_that("free text enters the document escaped and keeps its lines", {
   expect_lt(pos_earlier, pos_later)
 })
 
+# The Pandoc that the installed Quarto ships — the one the render runs —
+# or the one on the PATH; NULL when neither is found, which the tests that
+# read a rendered document name as skipped.
+find_pandoc <- function() {
+  exe <- unname(Sys.which("pandoc"))
+  if (nzchar(exe)) return(exe)
+  quarto <- unname(Sys.which("quarto"))
+  if (nzchar(quarto)) {
+    side <- file.path(dirname(quarto), "tools", "pandoc")
+    for (cand in c(paste0(side, ".exe"), side)) {
+      if (file.exists(cand)) return(cand)
+    }
+  }
+  NULL
+}
+
+# A Markdown fragment converted to a full document in the given format by
+# that Pandoc, read in and back through files so that no text rides on the
+# shell's encoding. The output comes back as one string.
+pandoc_convert <- function(exe, md, to) {
+  md_file <- tempfile(fileext = ".md")
+  out_file <- tempfile(fileext = if (identical(to, "html")) ".html" else ".tex")
+  con <- file(md_file, open = "wb")
+  writeBin(charToRaw(paste0(enc2utf8(md), "\n")), con)
+  close(con)
+  status <- suppressWarnings(system2(exe,
+    c(shQuote(md_file), "-f", "markdown", "-t", to,
+      "-o", shQuote(out_file)),
+    stdout = NULL, stderr = NULL))
+  expect_identical(status, 0L)
+  paste(readLines(out_file, encoding = "UTF-8", warn = FALSE), collapse = "\n")
+}
+
+# The two notes of one stay, with the indices of their rows in the
+# dataset's own table: the earlier plain one and the later `<clean>` one.
+# Their values are rewritten to the shape a test needs — the record drives
+# the report through the import's mock, which is the harness's one
+# sanctioned replacement.
+pdr_note_pair <- function(ds) {
+  notes <- ds$enrollment_notes
+  markup_at <- which(grepl("<clean>", notes$value, fixed = TRUE))
+  expect_equal(length(markup_at), 1L)
+  twin_at <- which(notes$enrollment_key == notes$enrollment_key[[markup_at]] &
+    notes$storedAt < notes$storedAt[[markup_at]])
+  expect_equal(length(twin_at), 1L)
+  c(twin = twin_at[[1]], markup = markup_at[[1]])
+}
+
+# The section of the admission copy one stay's notes stand in, by the
+# heading the report itself gave the stay.
+stay_note_section <- function(page, heading) {
+  section_of(page$stays, stay_from_line(heading, page$sR))
+}
+
+test_that("a note whose text is missing or empty reads as not recorded", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  note_key <- ds$enrollment_notes$enrollment_key[[pair_at[["twin"]]]]
+  ds$enrollment_notes$value[[pair_at[["twin"]]]] <- NA_character_
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <- ""
+  page <- pdr_page("PAT_1", ds)
+
+  rows <- page$stay_notes[page$stay_notes$enrollment_key == note_key, ]
+  expect_equal(nrow(rows), 2L)
+  section <- stay_note_section(page, rows$heading[[1]])
+  expect_false(is.null(section))
+  # Neither the bare NA of the import's missing text nor the bare stamp of
+  # the empty one: both say what is missing in the copy's own words.
+  expect_no_match(section, "- NA", fixed = TRUE)
+  recorded <- as.character(h$escape_markdown(as.character(page$sR$not_recorded)))
+  expect_match(section, paste0("- ", recorded, " (", rows$stamp[[1]], ")"),
+    fixed = TRUE)
+  expect_match(section, paste0("- ", recorded, " (", rows$stamp[[2]], ")"),
+    fixed = TRUE)
+})
+
+test_that("a note with an empty line between its paragraphs keeps its shape", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  # The earlier note carries blank lines at both ends, which stand for
+  # nothing; the later one an empty line inside, which stands for the
+  # paragraph break its author typed, with trailing blank lines to drop.
+  note_key <- ds$enrollment_notes$enrollment_key[[pair_at[["twin"]]]]
+  ds$enrollment_notes$value[[pair_at[["twin"]]]] <- "\nAlpha note.\n"
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    "First paragraph.\n\nSecond paragraph.\n\n\n"
+  page <- pdr_page("PAT_1", ds)
+
+  rows <- page$stay_notes[page$stay_notes$enrollment_key == note_key, ]
+  expect_equal(nrow(rows), 2L)
+  # The harness keeps the table's own row order while the copy prints the
+  # notes in the order they were stored: the stamp of each note is read
+  # from its row by its text, never by a row position.
+  alpha_stamp <- rows$stamp[grepl("Alpha", rows$value, fixed = TRUE)]
+  multi_stamp <- rows$stamp[grepl("First paragraph", rows$value, fixed = TRUE)]
+  expect_equal(length(alpha_stamp), 1L)
+  expect_equal(length(multi_stamp), 1L)
+  section <- stay_note_section(page, rows$heading[[1]])
+  expect_false(is.null(section))
+  # The note's lines are a list item: an empty line ends a paragraph and
+  # no hard break stands before it; every further line stands indented so
+  # it stays inside the item; and an empty line after each note.
+  expect_match(section, paste0(
+    "- ", h$escape_markdown("Alpha note."),
+    " (", alpha_stamp[[1]], ")\n\n",
+    "- ", h$escape_markdown("First paragraph."), "\n\n  ",
+    h$escape_markdown("Second paragraph."),
+    " (", multi_stamp[[1]], ")"),
+    fixed = TRUE)
+})
+
+test_that("Pandoc keeps a note with paragraphs inside one list item", {
+  exe <- find_pandoc()
+  if (is.null(exe)) {
+    skip("no Pandoc found in an installed Quarto or on the PATH")
+  }
+  skip_if_not_installed("xml2")
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  note_key <- ds$enrollment_notes$enrollment_key[[pair_at[["twin"]]]]
+  ds$enrollment_notes$value[[pair_at[["twin"]]]] <- "\nAlpha note.\n"
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    "First paragraph.\n\nSecond paragraph.\n\n\n"
+  page <- pdr_page("PAT_1", ds)
+  rows <- page$stay_notes[page$stay_notes$enrollment_key == note_key, ]
+  section <- stay_note_section(page, rows$heading[[1]])
+  html <- pandoc_convert(exe, section, "html")
+
+  doc <- xml2::read_html(html, encoding = "UTF-8")
+  items <- xml2::xml_find_all(doc, ".//li")
+  texts <- xml2::xml_text(items)
+  # Both notes stand in the list, each in one item of its own: a second
+  # paragraph must not fall out of the item and carry the later notes into
+  # the text around the list.
+  alpha <- items[grepl("Alpha note", texts, fixed = TRUE)]
+  expect_equal(length(alpha), 1L)
+  second <- items[grepl("Second paragraph", texts, fixed = TRUE)]
+  expect_equal(length(second), 1L)
+  paragraphs <- xml2::xml_find_all(second[[1]], ".//p")
+  expect_equal(length(paragraphs), 2L)
+  outside <- xml2::xml_find_all(doc,
+    ".//p[contains(text(), 'Second paragraph')]/parent::*")
+  expect_equal(length(outside), 1L)
+  expect_identical(xml2::xml_name(outside[[1]]), "li")
+})
+
+test_that("a word too long for one LaTeX line gets break points in a PDF only", {
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  # A 59-character word whose 40th escaped character is the backslash of
+  # the escaped period: the break must step back over the escape rather
+  # than cut between the backslash and the period.
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    paste0(strrep("a", 39), ".", strrep("a", 20), " tail.")
+  page <- pdr_page("PAT_1", ds)
+  expect_no_match(page$stays, "allowbreak", fixed = TRUE)
+
+  old_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old_to))
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+  page_tex <- pdr_page("PAT_1", ds)
+  span <- "`\\allowbreak{}`{=latex}"
+  expect_match(page_tex$stays, paste0(
+    strrep("a", 39), span, "\\.", strrep("a", 20)), fixed = TRUE)
+})
+
+test_that("Pandoc carries the break points into LaTeX and drops them elsewhere", {
+  exe <- find_pandoc()
+  if (is.null(exe)) {
+    skip("no Pandoc found in an installed Quarto or on the PATH")
+  }
+  h <- report_helpers_env()
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    paste0(strrep("a", 39), ".", strrep("a", 20), " tail.")
+  old_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+  on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old_to))
+  knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+  page_tex <- pdr_page("PAT_1", ds)
+  span <- "`\\allowbreak{}`{=latex}"
+  note_lines <- grep("allowbreak",
+    strsplit(page_tex$stays, "\n", fixed = TRUE)[[1]], fixed = TRUE,
+    value = TRUE)
+  expect_gte(length(note_lines), 1L)
+
+  tex <- pandoc_convert(exe, note_lines[[1]], "latex")
+  expect_match(tex, "\\allowbreak{}", fixed = TRUE)
+  expect_no_match(tex, "{=latex}", fixed = TRUE)
+  html <- pandoc_convert(exe, note_lines[[1]], "html")
+  expect_no_match(html, "allowbreak", fixed = TRUE)
+  expect_match(html, paste0(strrep("a", 39), ".", strrep("a", 20)),
+    fixed = TRUE)
+})
+
+test_that("a missing demographic or audit value reads as not recorded", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  # The copy's own words stand for every value the record does not hold.
+  # The fixture's first patient already lacks a sex; the birth weight, the
+  # gestational age, and the stored moments of two audit rows are taken
+  # away for the test.
+  ds$patients$sex[[1]] <- NA
+  ds$patients$birth_weight[[1]] <- NA
+  ds$patients$total_gestation_days[[1]] <- NA
+  own_events <- which(ds$events$patient_key == 1L)
+  ds$events$createdAt[[own_events[[1]]]] <- as.POSIXct(NA)
+  ds$events$updatedAt[[own_events[[2]]]] <- as.POSIXct(NA)
+  page <- pdr_page("PAT_1", ds)
+  not_recorded <- as.character(page$sR$not_recorded)
+  # A table cell with the given label and value, with the label and value
+  # escaped: a label like "Birth weight (g)" would otherwise open a
+  # capturing group, and an unescaped pipe would open an empty alternation
+  # that matches every string.
+  cell_pattern <- function(label) {
+    esc <- function(x) gsub("([]|[{}()+*^$|?.\\\\])", "\\\\\\1", x)
+    paste0("\\| *", esc(label), " *\\| *", esc(not_recorded), " *\\|")
+  }
+
+  # No bare NA and no "N/A" in either table: every missing value speaks.
+  expect_no_match(page$demographics, "\\| *NA *\\|")
+  expect_no_match(page$demographics, "N/A", fixed = TRUE)
+  expect_match(page$demographics, cell_pattern(page$sR$field$sex))
+  expect_match(page$demographics, cell_pattern(page$sR$field$birth_weight))
+  expect_match(page$demographics, cell_pattern(page$sR$field$gestational_age))
+
+  expect_no_match(page$audit, "\\| *NA *\\|")
+  expect_gte(
+    lengths(regmatches(page$audit,
+      gregexpr(not_recorded, page$audit, fixed = TRUE)))[[1]], 2)
+})
+
+test_that("a missing text is shaped as an empty one", {
+  # A stored note can arrive as a missing value through the JSON shapes;
+  # the shaper turns it into the empty text it stands for, never into the
+  # string "NA" the copy exists to keep out.
+  h <- report_helpers_env()
+  expect_equal(h$escape_markdown_lines(NA_character_), "")
+  expect_equal(h$escape_markdown_lines(c("kept", NA)), c("kept", ""))
+})
+
+test_that("two stays without an admission date take numbers and one alone stays plain", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  h <- report_helpers_env()
+  # Stays 4 and 3 of the first patient, the second created before the
+  # first: their admission dates are taken away together, so the copy must
+  # number them in the order it lists stays.
+  ds$enrollments$enrolledAt[
+    ds$enrollments$enrollment_key %in% c(3L, 4L)] <- NA
+  page <- pdr_page("PAT_1", ds)
+  numbered <- function(n) as.character(h$interpolate_translation(
+    page$sR$stay_without_date_numbered, number = n))
+  plain <- as.character(h$interpolate_translation(page$sR$stay_without_date))
+
+  first <- section_of(page$stays, numbered(1))
+  second <- section_of(page$stays, numbered(2))
+  expect_false(is.null(first))
+  expect_false(is.null(second))
+  # The order is the listing's: stay 4, created first and cancelled, takes
+  # number 1; stay 3, the birth stay standing complete, takes number 2.
+  expect_lt(regexpr(numbered(1), page$stays, fixed = TRUE)[[1]],
+    regexpr(numbered(2), page$stays, fixed = TRUE)[[1]])
+  expect_match(first, page$sR$stay_cancelled_notice, fixed = TRUE)
+  expect_no_match(first, page$sR$admission_type$day_of_birth, fixed = TRUE)
+  expect_match(second, page$sR$admission_type$day_of_birth, fixed = TRUE)
+  # The audit trail names the numbered stay of every event it lists; the
+  # stay without a form of its own stands in no trail row.
+  expect_match(page$audit, numbered(2), fixed = TRUE)
+  expect_no_match(page$audit, numbered(1), fixed = TRUE)
+
+  # One stay alone without a date keeps the plain words: a lone stay needs
+  # no number, and the old string stays for it.
+  ds_single <- fixture_import_pdr_cancelled_stays()
+  ds_single$enrollments$enrolledAt[
+    ds_single$enrollments$enrollment_key == 5L] <- NA
+  page_single <- pdr_page("PAT_2", ds_single)
+  expect_match(page_single$stays, plain, fixed = TRUE)
+  expect_no_match(page_single$stays, "Stay 1 (", fixed = TRUE)
+})
+
+test_that("a record whose stay holds no form says so, and a record read without times keeps the old words", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  # The third patient's one form goes with its one event: the stay stands,
+  # and the copy must say that no form is recorded.
+  own_events <- ds$events$event_key[ds$events$patient_key == 3L]
+  expect_gte(length(own_events), 1L)
+  ds$events <- dplyr::filter(ds$events, !.data$event_key %in% own_events)
+  ds$admissionData <- dplyr::filter(
+    ds$admissionData, !.data$event_key %in% own_events)
+  page <- pdr_page("PAT_3", ds)
+  expect_match(page$audit, page$sR$audit_no_forms, fixed = TRUE)
+  expect_no_match(page$audit, page$sR$no_audit_data, fixed = TRUE)
+
+  # The old sentence stands where the record was read without its stored
+  # times: there the copy cannot tell a form from none.
+  ds_notimes <- fixture_import_pdr_cancelled_stays()
+  ds_notimes$events$createdAt <- NULL
+  ds_notimes$events$updatedAt <- NULL
+  page_notimes <- pdr_page("PAT_1", ds_notimes)
+  expect_match(page_notimes$audit, page_notimes$sR$no_audit_data,
+    fixed = TRUE)
+})
+
+test_that("every admission form of a stay prints its values under its own date", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  h <- report_helpers_env()
+  # A second admission form on the birth stay: the same fields, a different
+  # type and date. The copy must print both forms' values, each under a
+  # line naming its date, and the second form here stands without a date
+  # for the form's own words to show.
+  birth_adm <- ds$events |>
+    dplyr::filter(.data$enrollment_key == 3L,
+      .data$event_type_key == "adm")
+  expect_equal(nrow(birth_adm), 1L)
+  second_form <- birth_adm
+  second_form$event_key <- 901L
+  second_form$occurredAt <- as.Date(NA)
+  form_rows <- ds$admissionData |>
+    dplyr::filter(.data$event_key == birth_adm$event_key[[1]])
+  expect_gte(nrow(form_rows), 1L)
+  form_rows$event_key <- 901L
+  form_rows$type <- "3"
+  ds$events <- dplyr::bind_rows(ds$events, second_form)
+  ds$admissionData <- dplyr::bind_rows(ds$admissionData, form_rows)
+  page <- pdr_page("PAT_1", ds)
+
+  heading <- h$format_date_named(as.Date("2024-01-01"), page$sR)
+  section <- stay_note_section(page, heading)
+  expect_false(is.null(section))
+  # The two forms' types stand apart: the one the record holds and the
+  # type of the second form, which today prints nowhere.
+  first_label <- page$sR$admission_type$day_of_birth
+  second_label <- page$sR$admission_type$after_day_of_birth
+  expect_match(section, first_label, fixed = TRUE)
+  expect_match(section, second_label, fixed = TRUE)
+  # With more than one form, a line stands above each: the date of the one
+  # whose event carries a date, the plain words for the one whose event
+  # does not.
+  first_line <- as.character(h$interpolate_translation(
+    page$sR$admission_form_of, date = heading))
+  second_line <- as.character(h$interpolate_translation(
+    page$sR$admission_form_without_date))
+  expect_match(section, first_line, fixed = TRUE)
+  expect_match(section, second_line, fixed = TRUE)
+
+  # A single form needs no line: it stands under the stay's own heading as
+  # before, with the date line's words nowhere in the section.
+  page_single <- pdr_page("PAT_2", fixture_import_pdr_cancelled_stays())
+  heading_single <- h$format_date_named(as.Date("2024-02-01"),
+    page_single$sR)
+  section_single <- stay_note_section(page_single, heading_single)
+  expect_false(is.null(section_single))
+  expect_no_match(section_single, as.character(h$interpolate_translation(
+    page_single$sR$admission_form_of, date = heading_single)),
+    fixed = TRUE)
+})
+
+test_that("an admission form without values says so under its date", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  h <- report_helpers_env()
+  # Two further admission forms on the birth stay: one whose record holds
+  # no value row at all, one whose value row holds neither a type nor a day
+  # of life. Each is a form, so each stands under a line of its own and
+  # says what it lacks; none may vanish, and none may leave a table of
+  # empty cells.
+  birth_adm <- ds$events |>
+    dplyr::filter(.data$enrollment_key == 3L,
+      .data$event_type_key == "adm")
+  expect_equal(nrow(birth_adm), 1L)
+  form_rows <- ds$admissionData |>
+    dplyr::filter(.data$event_key == birth_adm$event_key[[1]])
+  empty_no_row <- birth_adm
+  empty_no_row$event_key <- 902L
+  empty_no_row$occurredAt <- as.Date("2024-03-05")
+  empty_fields <- birth_adm
+  empty_fields$event_key <- 903L
+  empty_fields$occurredAt <- as.Date(NA)
+  empty_row <- form_rows
+  empty_row$event_key <- 903L
+  empty_row$type <- NA
+  empty_row$dol <- NA
+  ds$events <- dplyr::bind_rows(ds$events, empty_no_row, empty_fields)
+  ds$admissionData <- dplyr::bind_rows(ds$admissionData, empty_row)
+  page <- pdr_page("PAT_1", ds)
+
+  heading <- h$format_date_named(as.Date("2024-01-01"), page$sR)
+  section <- stay_note_section(page, heading)
+  expect_false(is.null(section))
+  dated_form <- as.character(h$interpolate_translation(
+    page$sR$admission_form_of,
+    date = h$format_date_named(as.Date("2024-03-05"), page$sR)))
+  expect_match(section, dated_form, fixed = TRUE)
+  expect_match(section, as.character(h$interpolate_translation(
+    page$sR$admission_form_without_date)), fixed = TRUE)
+  # Both empty forms speak; no third statement stands anywhere else.
+  expect_equal(
+    lengths(regmatches(section, gregexpr(
+      as.character(page$sR$no_form_values), section, fixed = TRUE)))[[1]], 2)
+  # Exactly the two tables the stay always holds — the heading table and
+  # the one form's values — and no third: an empty form leaves no table of
+  # empty cells. Separator lines are counted whole, one per table, so the
+  # column count of a table does not enter.
+  table_separators <- grep("^\\|(:?-+\\|)+$",
+    strsplit(section, "\n", fixed = TRUE)[[1]])
+  expect_equal(length(table_separators), 2L)
+})
+
+test_that("free text the PDF cannot show is announced for a PDF render only", {
+  # The PDF's fonts cover the Latin, Greek, Cyrillic, and Devanagari
+  # letters and the signs without a script of their own; Hebrew, Arabic,
+  # Chinese, Japanese, and emoji stand outside them and would print as
+  # empty boxes. The build names such texts for a PDF alone: the HTML copy
+  # shows them whole. Devanagari is covered by a fallback font and the
+  # mathematical signs by theirs, so neither is announced.
+  withr::local_envvar(NEOIPC_LOG_FILE = tempfile())
+  announce <- function(patient_id, ds, latex) {
+    old_to <- knitr::opts_knit$get("rmarkdown.pandoc.to")
+    on.exit(knitr::opts_knit$set(rmarkdown.pandoc.to = old_to))
+    if (latex) knitr::opts_knit$set(rmarkdown.pandoc.to = "latex")
+    capture.output(
+      type = "message",
+      page <- pdr_page(patient_id, ds))
+  }
+
+  ds <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds)
+  ds$enrollment_notes$value[[pair_at[["twin"]]]] <- "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d3\u05d9\u05d9\u05dd"
+  ds$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    paste0("\u4e2d\u6587 ", "\U0001F600")
+  line <- sprintf(
+    "WARN [patient-data-report] The record holds free text in %d place(s) that the PDF cannot show; the HTML copy shows it whole.",
+    2)
+  expect_match(paste(announce("PAT_1", ds, latex = TRUE), collapse = "\n"),
+    line, fixed = TRUE)
+  # The very record renders in silence for the HTML copy.
+  expect_no_match(
+    paste(announce("PAT_1", ds, latex = FALSE), collapse = "\n"),
+    "the PDF cannot show", fixed = TRUE)
+
+  # Covered scripts and signs stay unannounced: Devanagari through its
+  # fallback font, the mathematical and symbol signs through theirs.
+  ds_covered <- fixture_import_pdr_cancelled_stays()
+  pair_at <- pdr_note_pair(ds_covered)
+  ds_covered$enrollment_notes$value[[pair_at[["twin"]]]] <-
+    "\u0915\u092e\u0932 \u0935\u0923"
+  ds_covered$enrollment_notes$value[[pair_at[["markup"]]]] <-
+    "WBC \u2265 12, lines \u2192 \u2713"
+  expect_no_match(
+    paste(announce("PAT_1", ds_covered, latex = TRUE), collapse = "\n"),
+    "the PDF cannot show", fixed = TRUE)
+})
+
+test_that("the announced number of notes holds for every shape of the record", {
+  # The number the build announces covers both note tables: a note on a
+  # stay, a note on a form, and both together must announce their true
+  # count, and a record without notes must announce nothing. The wrapper
+  # reads this line back, so the shape of the line stands here too.
+  line <- function(n) sprintf(
+    "WARN [patient-data-report] The record holds %d free-text note(s).", n)
+  all_notes <- fixture_import_pdr_cancelled_stays()
+  expect_equal(nrow(all_notes$enrollment_notes |>
+    dplyr::filter(.data$enrollment_key %in% c(1L, 3L, 4L, 6L, 7L))), 5L)
+  expect_equal(nrow(all_notes$eventNotes), 7L)
+
+  withr::local_envvar(NEOIPC_LOG_FILE = tempfile())
+
+  announce <- function(patient_id, ds) {
+    msgs <- capture.output(
+      type = "message",
+      page <- pdr_page(patient_id, ds))
+    list(page = page, text = paste(msgs, collapse = "\n"))
+  }
+
+  both <- announce("PAT_1", fixture_import_pdr_cancelled_stays())
+  expect_match(both$text, line(12), fixed = TRUE)
+
+  ds_form_only <- fixture_import_pdr_cancelled_stays()
+  ds_form_only$enrollment_notes <- NULL
+  form_only <- announce("PAT_1", ds_form_only)
+  expect_match(form_only$text, line(7), fixed = TRUE)
+  expect_no_match(form_only$text, line(12), fixed = TRUE)
+
+  ds_stay_only <- fixture_import_pdr_cancelled_stays()
+  ds_stay_only$eventNotes <- NULL
+  stay_only <- announce("PAT_1", ds_stay_only)
+  expect_match(stay_only$text, line(5), fixed = TRUE)
+  expect_no_match(stay_only$text, line(12), fixed = TRUE)
+
+  # A record with no notes at all — its own, and its neighbour's: the
+  # third patient holds none in the fixture.
+  none <- announce("PAT_3", fixture_import_pdr_cancelled_stays())
+  expect_no_match(none$text, "free-text note", fixed = TRUE)
+})
+
 test_that("the name typed for an unlisted infectious agent stands in the copy", {
   h <- report_helpers_env()
   ds <- fixture_import_pdr_cancelled_stays()
