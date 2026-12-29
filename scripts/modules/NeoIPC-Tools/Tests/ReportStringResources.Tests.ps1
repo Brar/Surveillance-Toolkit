@@ -173,7 +173,6 @@ stopifnot(
   is.character(sR$sourcesAttributions$intro),
   is.character(sR$sourcesAttributions$infectiousAgentSources),
   is.character(sR$sourcesAttributions$antibioticSources),
-  is.character(sR$sourcesAttributions$translationCatalogue),
   is.character(sR$infectious_agents_source_note))
 cat(interpolate_translation(sR$headerList$thirdPartyTermsNote,
     section = sR$headings$sources_and_attributions))
@@ -201,7 +200,6 @@ stopifnot(
   is.character(sR$sourcesAttributions$intro),
   is.character(sR$sourcesAttributions$infectiousAgentSources),
   is.character(sR$sourcesAttributions$antibioticSources),
-  is.character(sR$sourcesAttributions$translationCatalogue),
   is.character(sR$infectious_agents_source_note))
 cat(interpolate_translation(sR$infectious_agents_source_note,
   section = sR$headings$sources_and_attributions))

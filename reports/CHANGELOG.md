@@ -70,8 +70,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   sources of the names of infectious agents (LPSN, MycoBank, and ICTV) stand only
   in a report whose tables go down to the species and print a name of theirs; in
   every other, the NeoIPC list of infectious agents stands for them, with its
-  release and a link to the sources that it names. A translated edition notes in
-  the section that its names come from the list's translation catalogue. The
+  release and a link to the sources that it names. The
   infectious-agent tables of both reports say where their groups and names come
   from, with the release of the list and a link to its page where the dataset
   stores the release. The Reference Report's

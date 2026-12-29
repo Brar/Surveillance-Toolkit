@@ -7,11 +7,11 @@
 # source. The tests cover both reports the section stands in: every source's
 # name and terms, the Creative Commons entries' link requirement, the sentence
 # on what the report uses a source for and the tables that do, the entry of the
-# NeoIPC list, the translation-catalogue note's gate, and the refusal of a
-# source that the section or its directory does not know. Beside the section,
-# they hold where a report uses a source, read off the rows its tables print,
-# the source notes under the tables of infectious agents, and the PDF rights
-# statement against the page-1 sentence.
+# NeoIPC list, the silence on a translation of the infectious agents' names, and
+# the refusal of a source that the section or its directory does not know.
+# Beside the section, they hold where a report uses a source, read off the rows
+# its tables print, the source notes under the tables of infectious agents, and
+# the PDF rights statement against the page-1 sentence.
 
 # Every source of the section in use, by the tables that a report can print it
 # in, as `places_of_sources()` gives them.
@@ -37,8 +37,8 @@ all_places <- list(
 # language is set after the harness installs, since installing resets it to
 # English; a non-English run keeps the English string resources because the
 # harness builds sR while the locale is still English and the chunk reads sR,
-# not the language — the gate the run drives is the chunk's, not the
-# translation's. `places` and `release` are what the report's setup hands the
+# not the language — what the run shows is what the chunk makes of the language,
+# not a translation. `places` and `release` are what the report's setup hands the
 # chunk; `places = NULL` leaves them out. `strings` changes the string resources,
 # as a translation does. Names the chunk leaves behind are removed again, as
 # `render_case` does.
@@ -79,8 +79,7 @@ section_strings <- yaml::read_yaml(common_yaml_path)$sourcesAttributions
 # follow, up to the next bullet or heading — or, for the section's last entry, to
 # the section's end, so anything printed after the last bullet belongs to its
 # block. A field is thus asserted on the entry it names, not merely somewhere
-# in the section, where another entry's equal licence or the translation note
-# could stand in for it. NA when the name's bullet is missing or doubled.
+# in the section, where another entry's equal licence could stand in for it. NA when the name's bullet is missing or doubled.
 section_block <- function(section, name) {
   lines <- strsplit(section, "\n", fixed = TRUE)[[1]]
   starts <- which(startsWith(lines, "* ") & grepl(name, lines, fixed = TRUE))
@@ -283,26 +282,16 @@ test_that("the section refuses what it cannot print", {
                class = "neoipcr_source_not_in_directory")
 })
 
-test_that("only a translated edition that prints translated names says so", {
-  # The note's resource carries a {licence} placeholder; the section's chunk
-  # fills it with the licence designation linked to the licence text, so the
-  # translatable string holds no markdown. The expectation composes the same
-  # fill the chunk performs.
-  licence_link <- "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
-  expect_no_match(section_strings$translationCatalogue, licence_link, fixed = TRUE)
-  note <- gsub("{licence}", licence_link, section_strings$translationCatalogue,
-               fixed = TRUE)
-  expect_no_match(run_section_chunk(), note, fixed = TRUE)
-  expect_match(run_section_chunk(language = "de"), note, fixed = TRUE)
-  # The names of the groups are translated as those of the infectious agents are.
-  for (id in c("neoipc_list", "lpsn", "mycobank", "ictv")) {
-    expect_match(run_section_chunk(language = "de", places = all_places[id]),
-                 note, fixed = TRUE, info = id)
+test_that("no edition says that the infectious agents' names are translated", {
+  # Every edition prints the names that neoipcr's tables hold, which are English.
+  # The harness gives each language the English strings, so a word that the
+  # section adds in one language alone tells the two runs apart.
+  for (places in c(list(all_places), lapply(names(all_places), \(id) all_places[id]))) {
+    expect_identical(run_section_chunk(language = "de", places = places),
+                     run_section_chunk(places = places),
+                     info = paste(names(places), collapse = " "))
   }
-  expect_no_match(
-    run_section_chunk(language = "de",
-                      places = all_places[c("nhsn", "aware", "atc", "ichi")]),
-    note, fixed = TRUE)
+  expect_no_match(unlist(section_strings), "translated from|Weblate")
 })
 
 test_that("the World Bank's entry speaks of a translation where one prints", {

@@ -5,8 +5,8 @@
 # file, so its third-party names, citations, URLs, and licence terms are never sent to
 # translators) and prints each verbatim. The translatable words come from sR: the
 # section's intro, the three subsection headings, the sentence on what the report uses
-# a source for, the entry of the NeoIPC list, the "Licence" label, and the
-# translation-catalogue note. A source states no licence or terms where its directory
+# a source for, the entry of the NeoIPC list, the "Licence" label, and the note on the
+# names of the income groups. A source states no licence or terms where its directory
 # states none, and then its linked citation alone carries the attribution; no licence
 # is invented. A source stands here only where the report prints something of it,
 # which the report's setup reads off its own tables and pages with
@@ -148,18 +148,6 @@ if (length(source_places) > 0L) {
   }
   cat(source_part(sR$sourcesAttributions$infectiousAgentSources,
                   section_parts$infectious_agents), sep = "")
-  # The names of groups and infectious agents are translated through the catalogue.
-  if (!identical(localeObj$language, "en") &&
-      !is.null(sR$sourcesAttributions$translationCatalogue) &&
-      any(c("neoipc_list", "lpsn", "mycobank", "ictv") %in% names(source_places))) {
-    # The licence's own designation and its URI are not translated; the
-    # resource carries the {licence} placeholder and this chunk fills it, so
-    # the link stands in rendering code and never in a translatable string.
-    cat(interpolate_translation(
-          sR$sourcesAttributions$translationCatalogue,
-          licence = "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"),
-        "\n\n", sep = "")
-  }
   cat(source_part(sR$sourcesAttributions$antibioticSources,
                   section_parts$antibiotics), sep = "")
   cat(source_part(sR$sourcesAttributions$otherClassificationSources,

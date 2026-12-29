@@ -2264,14 +2264,6 @@ sourcesAttributions:
   # Shown under the World Bank's entry only where the names of its income groups
   # stand translated in the report.
   incomeGroupsTranslated: "The names of the groups are translated here; the translation is not the World Bank's."
-  # Shown only in a translated edition. The citations and licence notices stand in
-  # their original wording; what a reader reads here was translated from English.
-  # Translators: the {licence} placeholder is filled with the licence's own
-  # designation, CC BY 4.0, linked to the licence text; do not translate those
-  # letters.
-  translationCatalogue: >-
-    The infectious-agent names of this edition were translated from English through
-    Weblate and are published under the terms of the translation catalogue ({licence}).
 # Translators: what the validation rules did to the records that they flagged,
 # in the text above the table of these records in the Partner and Reference
 # Reports. The first text is for present data, the second for data of an earlier
