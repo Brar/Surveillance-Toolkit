@@ -117,3 +117,169 @@ Describe 'Printf placeholders in a translation' {
         (Invoke-Checker '%s: 5%d of %-8.2f' '%s: %-8.2f').ExitCode | Should -Be 1
     }
 }
+
+Describe 'Active entries whose msgid the family template no longer carries' {
+
+    BeforeAll {
+        # Writes a family with its template and a German catalogue, plus a catalogue of no family at
+        # all, where an entry with its translation, an entry still untranslated, an obsolete entry,
+        # and a fuzzy entry all carry a msgid the template has dropped and only the two active
+        # translated-and-untranslated entries are named by. Returns the checker's exit code, its
+        # warning lines, the summary line counting them, and the msgid line numbers of the two
+        # entries the warnings must point at, read off the catalogue as written.
+        function Invoke-StaleChecker {
+            param([switch]$ReportOnly, [switch]$WithMsgctxt, [switch]$BrokenTemplate)
+            $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            try {
+                $utf8 = [Text.UTF8Encoding]::new($false)
+                $header = "msgid `"`"`nmsgstr `"Content-Type: text/plain; charset=UTF-8\n`"`n`n"
+                $potExtra = if ($WithMsgctxt) {
+                    'msgctxt "ctx.shared"' + "`n" + 'msgid "shared wording"' + "`n" + 'msgstr ""' + "`n"
+                } else { '' }
+                $pot = if ($BrokenTemplate) {
+                    'Not a gettext file: a template this script cannot read.' + "`n"
+                } else {
+                    $header + 'msgid "kept source"' + "`n" + 'msgstr ""' + "`n`n" +
+                    'msgid "another kept"' + "`n" + 'msgstr ""' + "`n" + $potExtra
+                }
+                [IO.File]::WriteAllText((Join-Path $dir 'family.pot'), $pot, $utf8)
+                $po = $header +
+                      'msgid "kept source"' + "`n" + 'msgstr "Uebersetzt"' + "`n`n" +
+                      '#~ msgid "vanished obsolete"' + "`n" + '#~ msgstr "Veraltet"' + "`n`n" +
+                      'msgid "vanished translated"' + "`n" + 'msgstr "Verschwunden"' + "`n`n" +
+                      'msgid "vanished untranslated"' + "`n" + 'msgstr ""' + "`n`n" +
+                      '#, fuzzy' + "`n" + 'msgid "vanished fuzzy"' + "`n" + 'msgstr "Unscharf"' + "`n"
+                if ($WithMsgctxt) {
+                    # The first pair's context and msgid both stand in the template; the second's
+                    # msgid does, under the other context, while its own context is gone.
+                    $po += "`n" +
+                           'msgctxt "ctx.shared"' + "`n" + 'msgid "shared wording"' + "`n" +
+                           'msgstr "Geteilter Wortlaut"' + "`n`n" +
+                           'msgctxt "ctx.gone"' + "`n" + 'msgid "shared wording"' + "`n" +
+                           'msgstr "Entfallener Wortlaut"' + "`n"
+                }
+                [IO.File]::WriteAllText((Join-Path $dir 'family.de.po'), $po, $utf8)
+                if ($BrokenTemplate) {
+                    # A second catalogue of the same family: an unreadable template that is not
+                    # remembered as such is re-read and re-reported once per member.
+                    [IO.File]::WriteAllText((Join-Path $dir 'family.fr.po'), $po, $utf8)
+                }
+                [IO.File]::WriteAllText((Join-Path $dir 'lonely.de.po'), $header, $utf8)
+                $physical = $po -split "`n"
+                $pwshArgs = @('-NoProfile', '-File', $checker, '-Path', $dir)
+                if ($ReportOnly) { $pwshArgs += '-ReportOnly' }
+                $output = & pwsh @pwshArgs *>&1 | Out-String
+                $lines = $output -split '\r?\n'
+                [pscustomobject]@{
+                    ExitCode          = $LASTEXITCODE
+                    Warnings          = @($lines | Where-Object { $_ -match ': warning: ' })
+                    Summary           = @($lines | Where-Object { $_ -match '^Stale active entries' })
+                    Errors            = @($lines | Where-Object { $_ -match ':1:1: error: ' })
+                    InspectedLine     = @($lines | Where-Object { $_ -match 'could not be inspected' })
+                    TranslatedLine    = [Array]::IndexOf($physical, 'msgid "vanished translated"') + 1
+                    UntranslatedLine  = [Array]::IndexOf($physical, 'msgid "vanished untranslated"') + 1
+                }
+            } finally {
+                Remove-Item -LiteralPath $dir -Recurse -Force
+            }
+        }
+    }
+
+    It 'names the translated entry whose msgid the template dropped, at its msgid line' {
+        $result = Invoke-StaleChecker
+        $warning = @($result.Warnings | Where-Object { $_ -match 'vanished translated' })
+        $warning | Should -HaveCount 1
+        $warning[0] | Should -Match ('family\.de\.po:' + $result.TranslatedLine + ':1: warning: msgid "')
+        $warning[0] | Should -Match 'family\.pot no longer carries it\.$'
+        $warning[0] | Should -Not -Match 'untranslated'
+    }
+
+    It 'names the stale entry that is still untranslated, marked as such' {
+        $result = Invoke-StaleChecker
+        $warning = @($result.Warnings | Where-Object { $_ -match 'vanished untranslated' })
+        $warning | Should -HaveCount 1
+        $warning[0] | Should -Match ('family\.de\.po:' + $result.UntranslatedLine + ':1: warning: msgid "')
+        $warning[0] | Should -Match '\(untranslated\)'
+    }
+
+    It 'leaves the obsolete and the fuzzy entry unreported, as neither is active' {
+        $result = Invoke-StaleChecker
+        $result.Warnings | Should -HaveCount 2
+        $result.Warnings | Should -Not -Match 'vanished obsolete'
+        $result.Warnings | Should -Not -Match 'vanished fuzzy'
+    }
+
+    It 'counts the stale entries in the summary and passes the run without -ReportOnly' {
+        $result = Invoke-StaleChecker
+        $result.ExitCode | Should -Be 0
+        $result.Summary | Should -HaveCount 1
+        $result.Summary[0] | Should -Match 'Stale active entries \(warning only\): 2'
+    }
+
+    It 'passes the run with -ReportOnly too' {
+        (Invoke-StaleChecker -ReportOnly).ExitCode | Should -Be 0
+    }
+
+    It 'compares the msgid together with its msgctxt, as one key''s vanished pair stays gone under another key''s equal text' {
+        $result = Invoke-StaleChecker -WithMsgctxt
+        $warnings = @($result.Warnings | Where-Object { $_ -match 'shared wording' })
+        $warnings | Should -HaveCount 1
+        $result.Warnings | Should -HaveCount 3
+        $result.ExitCode | Should -Be 0
+    }
+
+    It 'reports an unreadable family template once for the whole family, and fails the run under -ReportOnly' {
+        $result = Invoke-StaleChecker -BrokenTemplate -ReportOnly
+        $result.ExitCode | Should -Be 1
+        $result.Errors | Should -HaveCount 1
+        $result.Errors[0] | Should -Match 'family\.pot:1:1: error: parsed no entries'
+        $result.InspectedLine | Should -HaveCount 1
+        $result.InspectedLine[0] | Should -Match '^1 catalogue\(s\) could not be inspected'
+    }
+}
+
+Describe 'Summary counts across catalogues with untranslated entries' {
+    # The parser keeps untranslated entries for the stale-entry check, so the counting loop must
+    # leave them out of every file's count — including the first file's, where a count left over
+    # from a previous file would subtract nothing.
+    It 'counts every translated entry once, no untranslated one, and no fuzzy one twice' {
+        # The violation entry pins the per-file count in the "Files with violations" footer, which
+        # is printed only for a file with at least one violation.
+        $dir = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+        New-Item -ItemType Directory -Path $dir | Out-Null
+        try {
+            $header = "msgid `"`"`nmsgstr `"Content-Type: text/plain; charset=UTF-8\n`"`n`n"
+            $utf8 = [Text.UTF8Encoding]::new($false)
+            $first = $header +
+                "msgid `"first`"`nmsgstr `"erster`"`n`n" +
+                "msgid `"second`"`nmsgstr `"zweiter`"`n`n" +
+                "msgid `"Hello {name} and {count}`"`nmsgstr `"Hallo {name}`"`n`n" +
+                "msgid `"open`"`nmsgstr `"`"`n"
+            $second = $header +
+                "msgid `"open2`"`nmsgstr `"`"`n`n" +
+                "#, fuzzy`nmsgid `"third`"`nmsgstr `"dritter`"`n"
+            [IO.File]::WriteAllText((Join-Path $dir 'reports.de.po'), $first, $utf8)
+            [IO.File]::WriteAllText((Join-Path $dir 'reports.fr.po'), $second, $utf8)
+            $output = & pwsh -NoProfile -File $checker -Path $dir *>&1 | Out-String
+            $lines = $output -split '\r?\n'
+            $totals = @($lines | Where-Object { $_ -match '^Total entries validated: ' } |
+                ForEach-Object { [int]($_ -replace '^Total entries validated: ', '') })
+            $fuzzy = @($lines | Where-Object { $_ -match '^Fuzzy entries not checked: ' } |
+                ForEach-Object { [int]($_ -replace '^Fuzzy entries not checked: ', '') })
+            # reports.de.po: the header plus two plain and one violating translated entries;
+            # reports.fr.po: the header only. Both catalogues carry an untranslated entry: a count
+            # that subtracts the previous file's empties only loses what the last file's are worth.
+            $totals | Should -HaveCount 1
+            $totals[0] | Should -Be 5
+            $fuzzy[0] | Should -Be 1
+            # The exit code is the violation count: the dropped {count} placeholder.
+            $LASTEXITCODE | Should -Be 1
+            @($lines | Where-Object { $_ -match 'reports\.de\.po: 1 violation\(s\) in 4 entries' }) |
+                Should -HaveCount 1
+            @($lines | Where-Object { $_ -match 'reports\.fr\.po' }) | Should -HaveCount 0
+        } finally {
+            Remove-Item -LiteralPath $dir -Recurse -Force
+        }
+    }
+}

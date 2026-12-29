@@ -21,6 +21,12 @@
     A fuzzy entry is counted but not checked: po4a renders only translated entries, and a draft that
     still carries an old placeholder is Weblate's to flag while it waits for review.
 
+    Active entries whose msgid the family template no longer carries — the catalogue lagging the
+    English source — are reported as warnings naming catalogue and msgid line, and never affect the
+    exit code, -ReportOnly or not: they say a catalogue regeneration is owed, not that a translation
+    is wrong. The comparison keys the msgid together with its msgctxt where one is present; see
+    Get-PoEntries for what the parser reads.
+
     The script reports violations with file paths, line numbers, and context. It returns the
     count of violations as the exit code (capped at 255).
 
@@ -107,15 +113,26 @@ function Get-PoEntries {
     <#
     .SYNOPSIS
         Parses a PO file and extracts msgid/msgstr pairs with metadata.
+
+    .DESCRIPTION
+        Untranslated entries are skipped unless -KeepUntranslated, for callers that compare msgids
+        rather than translations. Obsolete (#~) entries never appear: the expression reads only
+        uncommented entries. msgid_plural entries never appear either, as msgstr must follow msgid
+        directly; the repository's catalogues carry no msgid_plural. A msgctxt is read only in its
+        one-line form; no committed catalogue or template wraps one across lines, and a wrapped one
+        would read as none.
     #>
     param(
         [Parameter(Mandatory)]
-        [string]$FilePath
+        [string]$FilePath,
+
+        [switch]$KeepUntranslated
     )
     
     $content = Get-Content -Path $FilePath -Raw -Encoding UTF8
     # Normalize line endings to Unix style for consistent parsing
     $content = $content -replace "`r`n", "`n"
+    $physicalLines = $content -split "`n"
     $entries = @()
     
     # Regex to match PO entries with comments, msgid, and msgstr
@@ -136,14 +153,31 @@ function Get-PoEntries {
         $msgid = Get-PoString -Block $msgidBlock
         $msgstr = Get-PoString -Block $msgstrBlock
         
-        # Skip if msgstr is empty (untranslated)
-        if ([string]::IsNullOrWhiteSpace($msgstr)) {
+        # Skip if msgstr is empty (untranslated). A caller that compares msgids against a template
+        # wants the untranslated ones too: a stale entry nobody has translated yet is stale as well.
+        if (-not $KeepUntranslated -and [string]::IsNullOrWhiteSpace($msgstr)) {
             continue
         }
         
         # Calculate line numbers
         $textBeforeMatch = $content.Substring(0, $match.Index)
         $entryStartLine = ($textBeforeMatch -split "`n").Count
+
+        # The msgid's own line, which a caller pointing at the entry needs: an entry may begin with
+        # comment lines, and an obsolete entry consists of nothing but comment lines ('#~'), which
+        # the expression above folds into the next live entry's comment block — so the entry start
+        # is not always the msgid's line.
+        $msgidLine = $entryStartLine + ($comments -split "`n").Count - 1
+
+        # A msgctxt line sits directly above the msgid and the expression does not capture it; the
+        # stale-entry check needs it to tell two keys' equal English text apart.
+        $msgCtxt = ''
+        if ($msgidLine -ge 2) {
+            $lineAbove = $physicalLines[$msgidLine - 2]
+            if ($lineAbove -match '^msgctxt ("(?:[^"\\]|\\.)*")\s*$') {
+                $msgCtxt = $matches[1]
+            }
+        }
         
         # Calculate where msgstr starts within the match
         $textBeforeMsgstr = $match.Groups[1].Value + $match.Groups[2].Value
@@ -168,6 +202,8 @@ function Get-PoEntries {
         
         $entries += [PSCustomObject]@{
             LineNumber = $msgstrLine
+            MsgIdLine = $msgidLine
+            MsgCtxt = $msgCtxt
             Column = $msgstrColumn
             SourceRef = $sourceRef
             IsFuzzy = $isFuzzy
@@ -801,12 +837,16 @@ $fileStats = @{}
 # A catalogue this script could not parse. Kept apart from the violations because it is a statement
 # about the run rather than about a translation, and so must fail even under -ReportOnly.
 $unparseable = [System.Collections.Generic.List[string]]::new()
+# Each catalogue's parsed entries, untranslated included, kept for the stale-entry check below so no
+# catalogue is parsed twice — these files run to tens of thousands of lines.
+$parsedByFile = @{}
 
 foreach ($file in $filesToValidate) {
     $fileName = Split-Path -Leaf $file
     Write-Verbose "Processing $fileName..."
 
-    $entries = Get-PoEntries -FilePath $file
+    $entries = @(Get-PoEntries -FilePath $file -KeepUntranslated)
+    $parsedByFile[$file] = $entries
     # Every well-formed catalogue yields at least its own header entry, whose msgstr holds the header
     # fields — measured across all 49 committed catalogues, the smallest of which still parses to one.
     # So zero entries means the file could not be read or parsed, and without this the two states are
@@ -816,12 +856,18 @@ foreach ($file in $filesToValidate) {
         $unparseable.Add($file)
         continue
     }
-    $totalEntries += $entries.Count
 
     $fileViolations = 0
     $fileFuzzyEntries = 0
+    $fileEmptyEntries = 0
 
     foreach ($entry in $entries) {
+        # The parser used to drop untranslated entries before the caller saw them; they stay out of
+        # every count below, and only the stale-entry check after the loop reads them.
+        if ([string]::IsNullOrWhiteSpace($entry.MsgStr)) {
+            $fileEmptyEntries++
+            continue
+        }
         if ($entry.IsFuzzy) {
             $fuzzyEntries++
             $fileFuzzyEntries++
@@ -836,8 +882,9 @@ foreach ($file in $filesToValidate) {
         }
     }
     
+    $totalEntries += $entries.Count - $fileEmptyEntries
     $fileStats[$file] = @{
-        Entries = $entries.Count - $fileFuzzyEntries
+        Entries = $entries.Count - $fileFuzzyEntries - $fileEmptyEntries
         Violations = $fileViolations
     }
     
@@ -846,8 +893,75 @@ foreach ($file in $filesToValidate) {
     }
 }
 
+# Entries still active in a catalogue whose msgid the family template no longer carries. They are a
+# warning, not a violation: the translation may be impeccable and the catalogue merely lag the
+# English source, and the placeholder verdict stays a statement about the translation. A warning
+# never reaches the violation count or the exit code, -ReportOnly or not.
+$staleLines = [System.Collections.ArrayList]::new()
+$templateKeys = @{}
+foreach ($file in $filesToValidate) {
+    $fileName = Split-Path -Leaf $file
+    # The family template sits beside the catalogue and shares its name up to the language segment:
+    # po/reports.de.po is checked against po/reports.pot. Catalogues named by language alone
+    # (scripts/po/<lang>.po) have no such sibling and go to the placeholder checks alone.
+    if ($fileName -notmatch '^(.+)\.[^.]+\.po$') {
+        continue
+    }
+    $templateFile = Join-Path (Split-Path -Parent $file) ($Matches[1] + '.pot')
+    if (-not (Test-Path -LiteralPath $templateFile -PathType Leaf)) {
+        continue
+    }
+    if (-not $templateKeys.ContainsKey($templateFile)) {
+        $templateEntries = @(Get-PoEntries -FilePath $templateFile -KeepUntranslated)
+        # A template that parses to no entries is unreadable. Built on its empty key set, every
+        # entry of the family would be called stale, so this is the run's own failure, not the
+        # translations'.
+        if ($templateEntries.Count -eq 0) {
+            # Remembered as unparseable, not left uncached: the family's next catalogue would
+            # otherwise re-parse the template and report the same unreadable file once per member.
+            $templateKeys[$templateFile] = $null
+            $null = $unparseable.Add($templateFile)
+            continue
+        }
+        $keys = [System.Collections.Generic.HashSet[string]]::new()
+        foreach ($templateEntry in $templateEntries) {
+            # The header entry's msgid is empty; [char]0 separates context from msgid because the
+            # glossary and the metadata family carry a msgctxt and English text alone could tell
+            # two keys' identical strings apart as one.
+            if ($templateEntry.MsgId -ne '') {
+                $null = $keys.Add($templateEntry.MsgCtxt + [char]0 + $templateEntry.MsgId)
+            }
+        }
+        $templateKeys[$templateFile] = $keys
+    }
+    $keys = $templateKeys[$templateFile]
+    if ($null -eq $keys) {
+        # The family's template is the unparseable one; the catalogue's entries cannot be judged.
+        continue
+    }
+    foreach ($entry in $parsedByFile[$file]) {
+        # Active means not fuzzy (po4a renders no fuzzy entry) and not the header; obsolete entries
+        # never reach the parser at all.
+        if ($entry.IsFuzzy -or $entry.MsgId -eq '') {
+            continue
+        }
+        if ($keys.Contains($entry.MsgCtxt + [char]0 + $entry.MsgId)) {
+            continue
+        }
+        $suffix = if ([string]::IsNullOrWhiteSpace($entry.MsgStr)) { ' (untranslated)' } else { '' }
+        $preview = Get-StringPreview -Text $entry.MsgId
+        $templateName = Split-Path -Leaf $templateFile
+        $null = $staleLines.Add("${file}:$($entry.MsgIdLine):1: warning: msgid `"$preview`" stands active but $templateName no longer carries it$suffix.")
+    }
+}
+
 # Display violations
 $output = [System.Text.StringBuilder]::new()
+
+foreach ($staleLine in $staleLines) {
+    Write-Host $staleLine -ForegroundColor Yellow
+    $null = $output.AppendLine($staleLine)
+}
 
 foreach ($violation in $allViolations) {
     $formattedViolation = Format-Violation -Violation $violation
@@ -866,6 +980,7 @@ if (-not $Quiet) {
     Write-Host
     Write-Host "Total entries validated: $($totalEntries - $fuzzyEntries)"
     Write-Host "Fuzzy entries not checked: $fuzzyEntries"
+    Write-Host "Stale active entries (warning only): $($staleLines.Count)" -ForegroundColor $(if ($staleLines.Count -eq 0) { 'Green' } else { 'Yellow' })
     Write-Host "Total violations found: $($allViolations.Count)" -ForegroundColor $(if ($allViolations.Count -eq 0) { 'Green' } else { 'Red' })
     Write-Host
     
@@ -898,6 +1013,7 @@ if (-not $Quiet) {
     $null = $output.AppendLine()
     $null = $output.AppendLine("Total entries validated: $($totalEntries - $fuzzyEntries)")
     $null = $output.AppendLine("Fuzzy entries not checked: $fuzzyEntries")
+    $null = $output.AppendLine("Stale active entries (warning only): $($staleLines.Count)")
     $null = $output.AppendLine("Total violations found: $($allViolations.Count)")
     $null = $output.AppendLine()
     

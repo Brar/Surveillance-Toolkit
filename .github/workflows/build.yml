@@ -885,6 +885,78 @@ jobs:
               # PERL_UNICODE=SDA and --no-update: see the infectious-agents po4a step above (keep the two sites in sync).
               run: PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a --verbose --no-update po/documentation.po4a.cfg
 
+            - name: Run po4a (reports, one YAML document at a time)
+              # po4a's YAML module dies on any raw line containing ': {' or ': [', comments
+              # included, and its message names only the offending line, never the file — in one
+              # run over the whole config the file cannot be recovered from the line alone. One
+              # document per run, so the run that dies names its master.
+              # --translate-only narrows the config to that one document and updates neither the
+              # .pot nor the .po; --force renders even where po4a would skip for equal timestamps,
+              # which in a fresh checkout would leave the master never read.
+              # A --translate-only name that matches no document leaves po4a processing nothing at
+              # exit code 0, so the run's own "Document <master> kept for update" message is
+              # required as evidence po4a selected the document; the render that reads the master
+              # follows, over the committed first-language catalogue. One document per run, so the
+              # message's "kept for update" fragment is matched without the path, which po4a's own
+              # line wrapping could break apart for a long master.
+              if: github.ref_type != 'tag'
+              shell: bash
+              # PERL_UNICODE=SDA and PERLLIB: see the infectious-agents po4a step above. The run's
+              # verbose output is kept and printed only when it fails or names nothing: po4a prints
+              # one skip line per remaining document otherwise.
+              run: |
+                first_lang=$(awk '/^\[po4a_langs\]/{print $2; exit}' po/reports.po4a.cfg)
+                failed=0
+                documents=0
+                while read -r master spec _; do
+                  documents=$((documents + 1))
+                  translated=${spec//\$lang/$first_lang}
+                  translated=${translated#*:}
+                  if out=$(PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a --verbose --force --no-update \
+                             --translate-only "$translated" po/reports.po4a.cfg 2>&1); then
+                    if printf '%s' "$out" | tr '\n' ' ' | grep -Fq 'kept for update'; then
+                      echo "po4a: $master"
+                    else
+                      echo "$out"
+                      echo "::error::po4a selected no document for $master; this guard inspected nothing."
+                      failed=1
+                    fi
+                  else
+                    echo "$out"
+                    echo "::error::po4a failed for $master; the line it died on is printed above."
+                    failed=1
+                  fi
+                done < <(awk '/^\[type:[[:space:]]*yaml[[:space:]]*\]/{ rest=$0; sub(/^[^]]*\][[:space:]]*/, "", rest); print rest }' po/reports.po4a.cfg)
+                if [ "$documents" -eq 0 ]; then
+                  echo "::error::no [type: yaml] line found in po/reports.po4a.cfg; this guard inspected nothing."
+                  failed=1
+                fi
+                exit $failed
+
+            - name: Check the reports config's key lists against the masters
+              # po4a's YAML module extracts only the keys the config's keys option names: a key added
+              # to a master whose list was not refreshed goes untranslated in silence.
+              if: github.ref_type != 'tag'
+              shell: pwsh
+              run: ./scripts/Update-Po4aYamlKeys.ps1 -ConfigFile po/reports.po4a.cfg -Check
+
+            - name: Check the reports template against the masters
+              # The committed po/reports.pot must carry every English string the reports masters
+              # hold and nothing they have dropped. An update run must leave the template and the
+              # config as committed: Invoke-Localization -Update restores every Weblate-owned .po
+              # from HEAD and reverts a date-only template change, so whatever a diff still shows
+              # is real drift.
+              if: github.ref_type != 'tag'
+              shell: bash
+              run: |
+                pwsh -NoProfile -File ./scripts/Invoke-Localization.ps1 -Update -Config reports
+                if ! git diff --stat --exit-code -- po/reports.pot po/reports.po4a.cfg; then
+                  echo "::error::po/reports.pot or po/reports.po4a.cfg is out of date against the reports masters. Refresh them with:"
+                  echo "  ./scripts/Update-Po4aYamlKeys.ps1 -ConfigFile po/reports.po4a.cfg"
+                  echo "  ./scripts/Invoke-Localization.ps1 -Update -Config reports"
+                  exit 1
+                fi
+
             - name: Build
               if: github.ref_type != 'tag' || steps.rel.outputs.product == 'protocol'
               shell: pwsh
