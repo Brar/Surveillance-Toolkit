@@ -110,6 +110,10 @@ disclaimer that WHO asks of a translation of its classification, whose citation 
 
 ### The German Names
 
+Artificial intelligence (machine translation) wrote most of `po/antibiotics.de.po`: the names of the ATC groups, the AWaRe
+descriptions, the labels, and most of the substances, whose names were compared with those in the official German ATC
+index of 2026. Only the English text is authoritative.
+
 The substances have their German International Nonproprietary Names, an ester's in one word, and combinations take a
 solidus as in the English list. The names of the ATC groups are chosen by NeoIPC and not taken from the official German
 ATC index, which forbids reprinting any part of it without permission. Where a class has only one usual German name, such

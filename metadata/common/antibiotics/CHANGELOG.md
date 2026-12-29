@@ -18,7 +18,7 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   own wording, and the AWaRe categories with their descriptions. It is an unofficial machine translation that no expert
   has reviewed yet. `README.md` records each name's source.
 - The rest of the German catalogue, `po/antibiotics.de.po`: the remaining substances, the ATC groups under names
-  that NeoIPC chose, and the descriptions of the AWaRe categories.
+  that NeoIPC chose, and the descriptions of the AWaRe categories. It is a machine translation.
 - `README.md` carries the disclaimer that WHO asks of a translation of its classification, in English, German, and
   Ukrainian.
 

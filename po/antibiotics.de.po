@@ -926,7 +926,7 @@ msgstr ""
 "• Access-Antibiotika, die gegen ein breites Spektrum häufig vorkommender empfindlicher Erreger wirksam sind und ein geringeres Resistenzpotenzial haben als die Antibiotika der anderen Gruppen; ausgewählte Access-Antibiotika sind unentbehrliche Mittel der ersten oder zweiten Wahl für die empirische Therapie häufiger Infektionssyndrome.\n"
 "• Watch-Antibiotika, die ein höheres Resistenzpotenzial haben, darunter die meisten Mittel mit höchster Priorität unter den für die Humanmedizin besonders wichtigen antimikrobiellen Mitteln (Critically Important Antimicrobials for Human Medicine); sie sind Hauptziele von Stewardship-Programmen und Überwachung.\n"
 "• Reserve-Antibiotika, die bestätigten oder vermuteten Infektionen durch multiresistente Erreger vorbehalten sind und als letzte Behandlungsoption gelten sollten.\n"
-"Diese Klassifikation kann als indirekter Hinweis auf die Angemessenheit des Antibiotikaeinsatzes dienen. Die politische Erklärung der Generalversammlung der Vereinten Nationen zur antimikrobiellen Resistenz von 2024 strebt an, dass bis 2030 weltweit mindestens 70 % des Antibiotikaeinsatzes beim Menschen auf die Access-Gruppe entfallen."
+"Diese Klassifikation kann als indirekter Hinweis auf die Angemessenheit des Antibiotikaeinsatzes dienen. Die politische Erklärung der Generalversammlung der Vereinten Nationen zur antimikrobiellen Resistenz von 2024 strebt an, dass bis 2030 weltweit mindestens 70 % des Antibiotikaeinsatzes beim Menschen auf die Access-Gruppe entfallen."
 
 msgid "ATC-Code"
 msgstr "ATC-Code"
