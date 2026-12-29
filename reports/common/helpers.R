@@ -1017,7 +1017,10 @@ escape_markdown <- function(x)
 #' nothing and go. Lines of one paragraph are joined with Markdown hard
 #' breaks (two trailing spaces). `escape_markdown()` cannot stand in: it
 #' collapses a line break into a space first, so the author's lines would
-#' come out as one.
+#' come out as one. Control characters, which neither the PDF nor the HTML
+#' may carry, go, and the signs that end a line without being the newline
+#' (U+0085, U+2028, U+2029) become line ends; the JSON copy is written from
+#' what was stored and never passes through this shaping.
 #' A word longer than one LaTeX line is given break points, but only where
 #' the render is the LaTeX one: see `allow_latex_word_breaks()`.
 #' @param x character vector
@@ -1026,6 +1029,13 @@ escape_markdown_lines <- function(x) {
   # A missing entry stands for text that is not there: coerced, it would
   # become the string "NA" and print as a value.
   x[is.na(x)] <- ""
+  # Text pasted from Word or a PDF carries invisible control characters,
+  # and the PDF engine ends the build on a C0 control or DEL; neither
+  # character is allowed in the HTML either. Nothing readable is lost on
+  # the way. The three signs that end a line without being the newline
+  # become real line ends before the split, which is what they mean.
+  x <- gsub("[\u0001-\u0008\u000E-\u001F\u007F]", "", x, perl = TRUE)
+  x <- gsub("[\u0085\u2028\u2029]", "\n", x, perl = TRUE)
   vapply(strsplit(x, "\n", fixed = TRUE),
     function(lines) {
       lines <- allow_latex_word_breaks(escape_markdown(lines))
@@ -1052,11 +1062,17 @@ escape_markdown_lines <- function(x) {
 # and runs off the LaTeX page, where a word is set on one line.
 .LATEX_WORD_BREAK_LIMIT <- 40L
 
-# Break points for LaTeX inside over-long words, as raw-LaTeX spans that
-# Pandoc hands the engine and drops elsewhere, so a very long word a note
-# or a typed name holds — a web address, a file name — still wraps in the
-# PDF. On already-escaped text only: a span must never fall between an
-# escape's backslash and the character it escapes, so the word is walked
+# Break points for LaTeX inside over-long words, as raw-LaTeX spans: Pandoc
+# hands them to the engine and drops them elsewhere (the pair of tests in
+# test-reports-cancelled-stays-render.R holds that text-level fact), so a
+# very long word a note or a typed name holds — a web address, a file name —
+# can wrap in the PDF. That the pair written into the span does make it wrap
+# — a bare \allowbreak being only a permission, which TeX refuses where the
+# line before would come out too short, and \hfil with \hfilneg{} making the
+# permission taken wherever it is needed without leaving stretch when the
+# word stays on one line — is a hypothesis until a machine that can render
+# measures it. On already-escaped text only: a span must never fall between
+# an escape's backslash and the character it escapes, so the word is walked
 # in escape pairs.
 allow_latex_word_breaks <- function(escaped) {
   if (!knitr::is_latex_output()) return(escaped)
@@ -1081,7 +1097,7 @@ allow_latex_word_breaks <- function(escaped) {
         i <- i + unit_len
       }
       chunks <- c(chunks, current)
-      paste(chunks, collapse = "`\\allowbreak{}`{=latex}")
+      paste(chunks, collapse = "`\\hfil\\allowbreak\\hfilneg{}`{=latex}")
     }, character(1), USE.NAMES = FALSE), collapse = " ")
   }, character(1), USE.NAMES = FALSE)
 }

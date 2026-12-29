@@ -15,9 +15,11 @@
 
     A record can hold free-text notes on its stays and forms. Notes are staff text and can name other
     people, whose rights limit what the copy may contain (Article 15, paragraph 4), so a build whose child
-    reports notes on the record raises one warning to whoever hands the copy out, asking them to read every
-    note first. -Quiet keeps the warning, since everything below a warning is silenced and the notes must be
-    read regardless; -JsonReport records the number of notes, and -WhatIf never reaches either.
+    reports notes on the record raises a warning to whoever hands the copy out, asking them to read every
+    note first. A record can also hold free text the PDF's fonts cannot show, and the build then warns to
+    build the copy again with -OutputFormat html and hand out both. -Quiet keeps both warnings, since
+    everything below a warning is silenced and both must be heeded regardless; -JsonReport records the
+    number of notes and the count of unrenderable texts, and -WhatIf never reaches either.
 
 .PARAMETER PatientId
     The NeoIPC patient identifier whose records the report covers.
@@ -47,8 +49,9 @@
     debug, and information streams and the progress bar go quiet, and the R child runs with
     its quiet flag. Quarto's lines are neither shown nor kept, and the
     render is not asked to be quiet itself: under Quarto's quiet flag a render that succeeds
-    drops the engine's messages, and the warning that the copy of a record with notes carries
-    rides on those messages. Warnings and errors stay visible: a build that fails gives its
+    drops the engine's messages, and the warnings that the copy of a record
+    with notes or with text the fonts cannot show carry ride on those
+    messages. Warnings and errors stay visible: a build that fails gives its
     reason on the error stream. Takes precedence over -Verbose and -Debug.
 
 .PARAMETER JsonReport
@@ -360,7 +363,10 @@ try {
             Write-Warning 'This record holds notes. Read every note before handing out a copy: notes are free text and can name other people, whose rights limit what the copy may contain (Article 15, paragraph 4).'
         }
         if ($textLines.Count -gt 0) {
-            Write-Warning 'This record holds free text the PDF cannot show. Hand out the HTML copy with it: the HTML copy shows that text whole.'
+            # The build has made no HTML copy to hand out beside this one,
+            # so the advisory names the way to get it: build the record
+            # again for HTML and give both copies.
+            Write-Warning 'This record holds free text that the PDF cannot show. Build the copy again with -OutputFormat html and hand out both.'
         }
     }
 

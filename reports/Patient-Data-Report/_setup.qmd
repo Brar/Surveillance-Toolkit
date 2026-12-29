@@ -204,7 +204,7 @@ if (patient_found) {
     dplyr::tibble(agent_finding_key = integer(), name = character())
   }
 
-  # Noto Sans and the three fallback fonts of the PDF format cover the
+  # Noto Sans and the four fallback fonts of the PDF format cover the
   # letters of no other script and the signs without a script of their own;
   # Hebrew, Arabic, Chinese, Japanese, and emoji stand outside them and
   # would print as empty boxes — silently, and at the cost of the PDF/A
@@ -215,11 +215,23 @@ if (patient_found) {
   # which may reach a log.
   # PCRE compiles a plain-ASCII pattern outside UTF mode, where a \\x{…}
   # beyond U+00FF is refused and `enc2utf8()` cannot mark an all-ASCII
-  # string. The emoji range therefore stands written with its real code
-  # points, which makes the pattern UTF-8 on every platform.
+  # string. The ranges beyond U+00FF therefore stand written with their
+  # real code points, which makes the pattern UTF-8 on every platform.
+  # The second class names the emoji rows; the third names the signs that
+  # carry no script of their own and so slip through the class of letters,
+  # yet stand in none of the four fonts: the alarm clock, the box-drawing
+  # lines, the heavy tick and cross and their boxed forms, the white
+  # question and exclamation marks, and the CJK and enclosed blocks — a
+  # green tick and a red cross there become the same empty box. The smiley
+  # and its like stand in Noto Sans Symbols, which the fallback list names.
   unrenderable_re <- paste0(
     "[^\\p{Latin}\\p{Greek}\\p{Cyrillic}\\p{Devanagari}\\p{Common}\\p{Inherited}]",
-    "|[", intToUtf8(0x1F000), "-", intToUtf8(0x1FAFF), "]")
+    "|[", intToUtf8(0x1F000), "-", intToUtf8(0x1FAFF), "]",
+    "|[", intToUtf8(0x23F0),
+    intToUtf8(0x2500), "-", intToUtf8(0x257F),
+    intToUtf8(0x2705), intToUtf8(0x274C), intToUtf8(0x274E),
+    intToUtf8(0x2754), intToUtf8(0x2755),
+    intToUtf8(0x3000), "-", intToUtf8(0x33FF), "]")
   n_unrenderable <- sum(grepl(unrenderable_re,
     c(stay_notes$value, form_notes$value, unknown_names$name),
     perl = TRUE))

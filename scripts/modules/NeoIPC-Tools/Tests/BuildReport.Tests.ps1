@@ -520,11 +520,12 @@ Describe 'Build-PatientDataReport.ps1, run with its import, authentication, and 
     BeforeAll {
         $script:PatientDataReportScript = Join-Path $PSScriptRoot '..' '..' '..' 'Build-PatientDataReport.ps1'
         # Free text outside the scripts the PDF's fonts cover stands in the
-        # PDF as empty boxes, which the file's reader learns of nowhere else;
-        # the HTML copy shows it whole, so whoever hands the copy out has to
-        # give that copy with the PDF. A warning, not an information line,
-        # because `-Quiet` keeps warnings.
-        $script:TextAdvisory = 'This record holds free text the PDF cannot show. Hand out the HTML copy with it: the HTML copy shows that text whole.'
+        # PDF as empty boxes, which the file's reader learns of nowhere else.
+        # A build for the PDF has made no HTML copy it could hand out, so the
+        # advisory names the way to get one: rebuild the record as HTML and
+        # give both copies. A warning, not an information line, because
+        # `-Quiet` keeps warnings.
+        $script:TextAdvisory = 'This record holds free text that the PDF cannot show. Build the copy again with -OutputFormat html and hand out both.'
         function global:quarto { param([Parameter(ValueFromRemainingArguments)] $Arguments) }
         function global:Rscript { param([Parameter(ValueFromRemainingArguments)] $Arguments) }
     }

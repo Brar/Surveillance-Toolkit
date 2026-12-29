@@ -275,13 +275,20 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
    holds no form says that no form is recorded rather than offer a missing
    audit. Every infection, procedure,
    and audit-trail row names the stay it belongs to, and stays of one admission
-   date number in the order in which their records were created. The PDF of this
-   report now falls back to Noto Sans Math, Noto Sans Symbols 2, and Noto Sans
-   Devanagari for what Noto Sans has no letter or sign for, so the signs of
-   mathematics and the Devanagari letters print instead of standing as empty
-   boxes; the build of a record holding free text no font of the PDF can show —
-   Hebrew and Arabic, Chinese and Japanese, emoji — says so, for the HTML copy
-   shows that text whole, and the warning stands with the one for notes. The
+    date number in the order in which their records were created. The PDF of this
+    report now falls back to Noto Sans Math, Noto Sans Symbols, Noto Sans
+    Symbols 2, and Noto Sans Devanagari for what Noto Sans has no letter or
+    sign for, so the signs of mathematics, the everyday signs of the symbol
+    ranges, and the Devanagari letters print instead of standing as empty
+    boxes; the build of a record holding free text no font of the PDF can
+    show — Hebrew and Arabic, Chinese and Japanese, and emoji and other
+    signs that no fallback carries — says so and asks for the copy to be
+    built again as HTML so that both are handed out together, since the HTML
+    copy shows that text whole, and the warning stands with the one for
+    notes. Over-long words — web addresses, file names — now carry break
+    points into the PDF; a note whose whole text is invisible space
+    reads as not recorded, and one stored with control characters or the
+    line ends of other systems prints as its author meant it. The
    JSON copy carries
    the notes likewise, without whoever entered them: no staff attribution
    stands anywhere in it, and a note's moment carries its zone. A build that

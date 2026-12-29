@@ -149,9 +149,9 @@ sex:
 stay_cancelled_notice: "The department cancelled this stay's entry in the surveillance."
 # Names a stay by itself: the bold line above a form and the headings under
 # Admission. Says in plain words that the stay goes on from the day named.
-# Translators: {date} is the day of admission, and the stay goes on from
-# there; a number in brackets can follow the date, so the words must keep
-# the date (with its possible number) readable wherever it stands.
+# Translators: the day of admission replaces {date}, and the stay goes on
+# from there; a number in brackets can follow the date, so the words must
+# keep the date (with its possible number) readable wherever it stands.
 stay_from: "Stay from {date}"
 # Translators: prints in place of `stay_from` for a stay whose admission date
 # the record does not hold; the copy still hands the stay out.

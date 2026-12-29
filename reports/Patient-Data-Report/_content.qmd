@@ -120,8 +120,12 @@ print_notes <- function(notes, label = NULL) {
     # escaped, with its line breaks kept. A stamp that was not stored says
     # so in words, and never "NA". A note stored without a text says the
     # same words in place of the text: neither an "NA" nor a bare stamp.
+    # A text of nothing visible — spaces, non-breaking spaces, format
+    # characters — stands for nothing typed and says so in the same words;
+    # trimmers alone would let a non-breaking space print as a blank with
+    # its stamp.
     text <- notes$value[[j]]
-    if (is.na(text) || !nzchar(trimws(text))) {
+    if (is.na(text) || !grepl("[^\\p{Z}\\p{C}]", text, perl = TRUE)) {
       text <- sR$not_recorded
     }
     stamp <- if (is.na(notes$storedAt[[j]])) sR$not_recorded else
@@ -221,11 +225,19 @@ if (nrow(enrollment) > 0) {
           admission_form_values(adm_forms[1, ]))
       }
       print(knitr::kable(enr_df, col.names = NULL))
+      # A note standing on the stay's one admission form belongs to the
+      # stay and prints under its heading.
+      print_notes(form_notes |>
+        dplyr::filter(.data$event_key %in% adm_forms$event_key),
+        sR$notes_on_admission)
     } else {
       # More than one admission form stands on this stay: their values
-      # cannot read as one form's, so each form's own values print under a
-      # line naming the form's date, and the reader learns which form
-      # stored which value.
+      # cannot read as one form's, so each form's own values and notes
+      # print under a line naming the form's date, and the reader learns
+      # which form stored which value and holds which note. The words
+      # saying that nothing is recorded stand only under a form holding
+      # neither, as in the infection sections: a note is an answer the
+      # copy shows.
       print(knitr::kable(enr_df, col.names = NULL))
       for (form_index in seq_len(nrow(adm_forms))) {
         form <- adm_forms[form_index, ]
@@ -238,22 +250,18 @@ if (nrow(enrollment) > 0) {
         }
         cat("\n**", form_line, "**\n\n", sep = "")
         form_values <- admission_form_values(form)
-        if (nrow(form_values) == 0) {
+        own_notes <- form_notes |>
+          dplyr::filter(.data$event_key == form$event_key)
+        if (nrow(form_values) == 0 && nrow(own_notes) == 0) {
           # A form with nothing stored says so: a table of empty cells
           # would show the reader nothing and name nothing.
           cat(sR$no_form_values, "\n\n", sep = "")
-        } else {
+        } else if (nrow(form_values) > 0) {
           print(knitr::kable(form_values, col.names = NULL))
         }
+        print_notes(own_notes, sR$notes_on_admission)
       }
     }
-
-    # A note stored on an admission form belongs to the stay and prints
-    # under its heading, whichever of the stay's admission forms the values
-    # were read from: the note of a second form must not print nowhere.
-    print_notes(form_notes |>
-      dplyr::filter(.data$event_key %in% adm_forms$event_key),
-      sR$notes_on_admission)
 
     # The stay's internal notes stand under its own heading, each with the
     # moment it was stored and no author named.
@@ -862,9 +870,12 @@ if (nrow(events) > 0 && "createdAt" %in% names(events)) {
     ssi = sR$surgical_site_infection_sc
   )
 
-  # The stay's heading stands beside the event: two stays sharing an
-  # admission date would otherwise leave the admission rows of the one and
-  # the other word for word alike.
+  # The stay's date stands beside the event: two stays sharing an admission
+  # date would otherwise leave the admission rows of the one and the other
+  # word for word alike. The column already reads "Stay", so the cell names
+  # a dated stay by its date alone, number beside it where the copy
+  # numbers one day's stays; only a stay without an admission date needs
+  # words, and it keeps the numbered words of its headings.
   audit_rows <- events |>
     dplyr::mutate(
       type_label = purrr::map_chr(
@@ -873,8 +884,8 @@ if (nrow(events) > 0 && "createdAt" %in% names(events)) {
     # A left join: an event whose stay is not among the copy's keeps its
     # trail row with an empty Stay cell, since the trail lists stored
     # events. An empty cell means only an event outside the copy's stays:
-    # a stay that is among them prints here what its section's heading
-    # prints, its admission date missing or not.
+    # a stay that is among them prints its date where it has one, and the
+    # words its section's heading prints where it has none.
     dplyr::left_join(
       stay_headings |>
         dplyr::select("enrollment_key", "heading", "stay_number") |>
@@ -884,7 +895,8 @@ if (nrow(events) > 0 && "createdAt" %in% names(events)) {
       !!sR$field$event_type := type_label,
       !!sR$field$stay := dplyr::if_else(
         dplyr::coalesce(.data$has_stay, FALSE),
-        purrr::map2_chr(.data$heading, .data$stay_number, stay_from_line),
+        purrr::map2_chr(.data$heading, .data$stay_number,
+          \(h, n) if (is.na(h)) stay_from_line(h, n) else h),
         ""
       ),
       !!sR$field$event_date := date_or_not_recorded(occurredAt),
