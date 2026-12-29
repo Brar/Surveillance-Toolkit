@@ -57,7 +57,7 @@ test_that("a stored department's report prints its infections, whatever stands b
       if (is.null(report$text)) next
       expect_setequal(intersect(knitted_tables(report), names(agent_tables)),
                       names(agent_tables))
-      expect_no_match(report$text, "[unknown columns", fixed = TRUE, info = info)
+      expect_identical(column_faults(report), "", info = info)
       expect_no_match(report$text, "No resistant infectious agents were detected",
                       fixed = TRUE, info = info)
     }

@@ -148,9 +148,8 @@ ref_trim_ga <- c(133, 140, 231, 238, 245, 252, NA,
                  237, 246, 255, 264, 301, 315)
 
 # The curve-less reference: one department's 20 birth weights and 18
-# gestational ages. No tail spans three departments at any edge, so no trim
-# point exists, the density piece stores no rows, and the marks and the scale
-# stand.
+# gestational ages. With one department, the engine finds no trim point, the
+# density piece stores no rows, and the marks and the scale stand.
 ref_empty_dept <- rep(1L, 20L)
 ref_empty_bw <- seq(2300L, 3250L, by = 50L)
 ref_empty_ga <- c(seq(203L, 322L, by = 7L), NA_real_, NA_real_)

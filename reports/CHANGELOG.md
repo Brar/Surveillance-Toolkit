@@ -22,7 +22,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Italian ones yet, so check them before you give out a report in one of these languages. So far, the
   Reference Report comes in German, Greek, Spanish, Estonian, and Italian, the Partner Certificate in German
   and Italian, and the other three reports in German; asked for another language, a builder writes the report
-  in English.
+  in English. The names of the infectious agents, of the antibiotics, and of the groups of both are in English
+  in every language.
 - The validation rules now have a public page, `docs/validation-rules.md`:
   every rule with its name, number, and one-sentence summary, what a failing
   rule takes out of the analyses — the flagged infection alone, the whole
@@ -150,10 +151,13 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   which only the audit of the withheld figures reads, into a folder outside the output
   directory, and the build ends with the audit's command for these files. No report is
   rendered from a twin.
-- `Build-ReferenceReport.ps1` takes `-CitationYear`, the year of publication that the
-  citation of the Reference Report prints. Without it, the citation prints the year in which
-  the analysis period ends, as before, which is wrong for an edition that appears in the year
-  after.
+- A Reference Report that `Build-ReferenceReport.ps1` writes gives its citation on the first
+  page: the author, the report's title, the publisher, and the year. Three parameters add what
+  the dataset does not hold. `-CitationYear` is the year of publication; without it, the
+  citation prints the year in which the analysis period ends, which is wrong for an edition
+  that appears in the year after. `-CitationDoi` is the DOI. `-CitationEdition` is a label
+  behind the title, such as "January 2027", which the overall report alone prints, since the
+  title of a report of a birth-weight class or gestational-age range names that.
 - `Build-ReferenceReport.ps1` takes `-Preset`: a named preset of the report's
   `presets.json`, applied beneath the parameters named on the command line, so an explicit
   parameter wins over the preset's value for it. The file adds `class-range-edition`, the
@@ -200,11 +204,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   without the column.
 - `infectiousAgentRows`, a parameter of both reports and of their builders, chooses the version of
   the two tables of resistances by infectious agent: `"groups"`, the reporting groups of the
-  released classification, or `"ontology"`, the full infectious-agent ontology. A neoipcr that
-  predates the engine has only the groups version.
+  released classification, or `"ontology"`, the full infectious-agent ontology. A dataset that an
+  earlier neoipcr stored has one version alone, which goes down to the species.
 - A new table, "Infectious Agents Detected in Microbiologically Confirmed Nosocomial Infections, Down
   to the Species", gives the infectious agents of both reports at every rank of their classification.
-  It is left out by default: the parameter `includeInfectiousAgentSpeciesTable`, the element
+  In 0.3.0-alpha, the default table itself went down to the species (see "Changed"). The new one is
+  left out by default: the parameter `includeInfectiousAgentSpeciesTable`, the element
   `InfectiousAgentSpecies` of both builders' `-EnableElements`, or the preset "full" adds it. A dataset
   from before neoipcr classified the infectious agents has no such table, and the report then has none.
 - What few departments of a reference found stands without a number of its own, since its dataset holds
@@ -224,10 +229,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   percutaneous abdominal drainage, which is no surgical procedure (rule 69). A new problem detail
   explains the four together and points at the existing solutions for the procedure form.
 - The Validation Report lists two further findings: the entries of one antibiotic substance
-  together recording more days than the patient days of the surveillance end form (rule 63), and a
-  patient record holding no birth weight although its gestational age is recorded (rule 73). The
-  problem detail on the antibiotic substance entries explains rule 63 beside the sum above the
-  total antibiotic days, and a new problem detail explains the missing birth weight.
+  together recording more days than the patient days of the surveillance end form (rule 63), which
+  removes the patient record from the analyses, and a patient record holding no birth weight
+  although its gestational age is recorded (rule 73), which is only a warning. The problem detail
+  on the antibiotic substance entries explains rule 63 beside the sum above the total antibiotic
+  days, and a new problem detail explains the missing birth weight.
 - The Validation Report lists two department warnings: an event recorded under a department other
   than its stay's (rule 64), and a patient record standing under a department none of the patient's
   stays stands under (rule 65). A new problem detail explains the two together and says why the
@@ -304,6 +310,23 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Changed
 
+- **Datasets stored with 0.3.0-alpha have to be imported and calculated again.** neoipcr 0.0.0.9009 has
+  redefined the rates, so it joins no table of a reference or a department's dataset that an earlier version
+  calculated with one that it calculates now. Beside a reference kept from then, the Partner Report shows the
+  department's figures alone and says so beneath the tables. By itself, such a dataset still renders, with the
+  figures that it holds. What else existing datasets need stands in
+  [neoipcr's release notes](https://github.com/NeoIPC/neoipcr/releases/tag/v0.0.0.9009) under "What Existing
+  Code and Stored Datasets Need".
+- The same records can give other figures than with 0.3.0-alpha. Among the reasons are these: 8 validation rules
+  (19, 29, 30, 33, 34, 37, 38, and 49) now take only the infection that they flag out of the analyses and keep
+  the patient, whose whole record they removed; the new rule 63 removes the patient record; and a stay without
+  an antibiotic entry counts in the patient-days, in which it was missing. The release notes of neoipcr describe
+  every rate as it is now calculated.
+- The table of the infectious agents found in infections and the two tables of resistances by infectious agent
+  went down to the species. Without a further setting, they now give the reporting groups of the released
+  classification, such as Enterobacterales or yeasts. `includeInfectiousAgentSpeciesTable` adds a table of the
+  infectious agents found that goes down to the species, and `infectiousAgentRows` with the value `"ontology"`
+  brings the species back into the two tables of resistances.
 - The reports' builder scripts and the localization driver leave the caller's
   environment as they found it. A value that a build sets for one step, such
   as the locale, reaches the processes of that step alone, and the caller's

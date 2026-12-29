@@ -6,10 +6,10 @@
 #
 # It needs no Quarto. The include shortcodes and the parameters of the front
 # matter are resolved here, and a table prints a line with its caption, one
-# naming its number of rows, one per footnote it carries, and one that names the
-# columns that its code does not know, since the
-# package gt needs for a formula in HTML is not a requirement of the reports'
-# tests. The knit runs in a process of its own: the report's
+# naming its number of rows, one per footnote it carries, and one each that
+# names the columns that its code does not know and those that it gives no width,
+# since the package gt needs for a formula in HTML is not a requirement of the
+# reports' tests. The knit runs in a process of its own: the report's
 # setup attaches packages and assigns into the global environment, where gt
 # reads the variables of a table's column widths.
 
@@ -141,6 +141,16 @@ knit_report_here <- function(dir, file, changed, to = "html",
         note_lines <- paste0(note_lines, sprintf(
           "[unknown columns %s: %s]\n", options$label,
           paste(unknown, collapse = " ")))
+      # A printed column that the table's code gives no width takes what the
+      # others leave, which can be too little for its figures.
+      printed <- head$type %in% c("default", "stub")
+      unsized <- printed & !vapply(head$column_width, function(width) {
+        any(nzchar(unlist(width)))
+      }, logical(1))
+      if (any(unsized))
+        note_lines <- paste0(note_lines, sprintf(
+          "[columns without a width %s: %s]\n", options$label,
+          paste(head$var[unsized], collapse = " ")))
       knitr::asis_output(sprintf(
         "\n[caption %s: %s]\n[table %s: %d rows]\n%s", options$label,
         trimws(options[["tbl-cap"]]), options$label, nrow(x[["_data"]]),
@@ -160,6 +170,15 @@ knit_report_here <- function(dir, file, changed, to = "html",
 knitted_tables <- function(knitted) {
   hits <- gregexpr("(?<=\\[table )[^:]+(?=: )", knitted$text, perl = TRUE)
   regmatches(knitted$text, hits)[[1]]
+}
+
+# The lines that name a printed column which its table's code does not know, or
+# gives no width, as one string, which a failed comparison shows whole. A report
+# has none, whatever its dataset and its parameters: the string is empty.
+column_faults <- function(knitted) {
+  paste(grep("^\\[(unknown columns|columns without a width) ",
+             strsplit(knitted$text, "\n", fixed = TRUE)[[1]], value = TRUE),
+        collapse = "\n")
 }
 
 # The captions of those tables, each under its table's label.

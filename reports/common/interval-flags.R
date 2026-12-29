@@ -378,10 +378,11 @@ shown_quartile_departments <- function(data, suffix = "",
 single_head_width <- 15
 
 # The widths of a built table's printed columns, in percent and named by the
-# columns, or NULL where a column has none. That one is a column of the dataset
-# that the table's code does not know, and the widths are layout alone, so the
-# table keeps those that it has: no dataset ends a render over them. The log
-# names the column, which should not print at all.
+# columns, or NULL where a column has none, as one of the dataset that the
+# table's code does not know. The widths are layout alone, so the table then
+# keeps those that it has, and no dataset ends a render over them. The log names
+# the column, but only here: a table whose widths nothing sets anew, such as a
+# department's own or one that shows its quartiles, can print it without a word.
 column_widths <- function(gt_tbl) {
   head <- gt_tbl$`_boxhead`
   visible <- head$type %in% c("default", "stub")

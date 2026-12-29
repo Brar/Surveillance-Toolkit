@@ -47,8 +47,7 @@ test_that("such a reference prints none of its columns by their own name, whiche
     expect_null(report$message, label = intervals)
     if (is.null(report$text)) next
     expect_in("tbl-secondary-bsi-rates", knitted_tables(report))
-    expect_no_match(report$text, "[unknown columns", fixed = TRUE,
-                    info = intervals)
+    expect_identical(column_faults(report), "", info = intervals)
   }
   # The report's log exists only where it has a line.
   said <- if (file.exists(log)) readLines(log) else character(0)
