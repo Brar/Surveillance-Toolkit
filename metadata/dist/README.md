@@ -19,7 +19,8 @@ are produced from source on every CI build and published two ways:
   with the data dictionary (every push / PR; retained for that run).
 - **Release asset** — attached to a **GitHub Release** when a maintainer **manually** publishes one. Releasing the
   product and choosing its version is a deliberate human step, and the release is marked **pre-release (alpha)**; CI
-  only attaches the rendered packages to it, and ends its notes with how to deploy them
+  only attaches the rendered packages to it, and ends its notes with how to deploy them and what their translations
+  are, with the disclaimer that WHO asks of a translation of its AWaRe classification
   ([`metadata/RELEASE-NOTICE.md`](../RELEASE-NOTICE.md)).
 
 To render them locally (to inspect or deploy), pass an explicit version — the `metadata/VERSION` file holds the
