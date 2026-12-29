@@ -950,14 +950,17 @@ few_departments_note_short: "Fewer than 5 departments contribute to this figure.
 # interval from fewer, and the short one stands where the table prints no
 # confidence intervals.
 # Translators: whole numbers replace {infections}, {departments}, and
-# {procedures}. "The figure" is the one that the note stands at, and the
-# network all departments whose data the reference holds.
+# {procedures}. "The figure" is the one that the note stands at. In the first
+# three notes, the departments and procedures are those of the figure's own row.
+# In the last three, they are those behind the overall rate of surgical site
+# infections: the departments that operated and their procedures, not every
+# department of the reference.
 ssi_rate_interval_note: "A confidence interval needs at least {departments} departments and {procedures} procedures."
 ssi_rate_interval_note_reference: "The reference gives this rate a confidence interval only from {departments} departments and {procedures} procedures on."
 ssi_rate_interval_note_short: "Fewer than {departments} departments or fewer than {procedures} procedures contribute to this figure."
-ssi_interval_note: "A confidence interval needs at least {infections} surgical site infections in the figure, from a network with at least {departments} departments and {procedures} procedures."
-ssi_interval_note_reference: "The reference gives a confidence interval only for at least {infections} surgical site infections in the figure, from a network with at least {departments} departments and {procedures} procedures."
-ssi_interval_note_short: "Fewer than {infections} surgical site infections stand in this figure, or its network has fewer than {departments} departments or {procedures} procedures."
+ssi_interval_note: "A confidence interval needs at least {infections} surgical site infections in the figure, and at least {departments} departments and {procedures} procedures behind the overall rate of these infections."
+ssi_interval_note_reference: "The reference gives this figure a confidence interval only from {infections} surgical site infections on, with at least {departments} departments and {procedures} procedures behind the overall rate of these infections."
+ssi_interval_note_short: "Fewer than {infections} surgical site infections stand in this figure, or fewer than {departments} departments or {procedures} procedures stand behind the overall rate of these infections."
 # Translators: these words stand in place of a rate or share of the reference
 # data in the tables of resistances, where only 1 or 2 departments found the
 # resistance of the row, which then gives no number of it.
