@@ -1388,7 +1388,43 @@ class TestDrainRefusesWhileAnotherComponentIsBusy:
             self.draining(monkeypatch, state(slug=self.OWN, needs_push=True),
                           sync_weblate.requests.RequestException("no route to host"), calls)
         assert self.OTHER in str(refusal.value) and "could not" in str(refusal.value)
+        # The refusal names the kind of error too, so an outage reads apart from a fault of our own
+        # reading that the scan still refused on: the three classes all end in "could not be read", and
+        # the name is what says which one it was.
+        assert "RequestException" in str(refusal.value)
         assert calls == []
+
+    def test_an_unexpected_sibling_read_error_keeps_its_traceback_and_names_both(
+            self, monkeypatch: pytest.MonkeyPatch):
+        # A KeyError is not one of the three classes this scan (or main()) names, so it must travel out
+        # with its traceback. main() turns a DrainError into a message printed alone, and a DrainError
+        # hides where and of what kind the fault is; the sibling read is exactly where a fault of our own
+        # reading of a Weblate or forge answer surfaces -- it is not an outage to settle -- so it keeps its
+        # traceback, and a note is hung on the error to say which sibling and which drain it broke on.
+        calls: list = []
+        reads: list = []
+        monkeypatch.setattr(sync_weblate, "repository_components",
+                            lambda client: [record(self.OWN), record(self.OTHER)])
+        monkeypatch.setattr(sync_weblate, "operable",
+                            lambda client, rec: RecordingComponent(rec["slug"], calls))
+        monkeypatch.setattr(sync_weblate, "forge_identity", lambda: "someone")
+
+        def fake_read_state(client, rec):
+            reads.append(rec["slug"])
+            if rec["slug"] == self.OTHER:
+                raise KeyError("revision")
+            return state(slug=rec["slug"], needs_push=True)
+
+        monkeypatch.setattr(sync_weblate, "read_state", fake_read_state)
+        arguments = argparse.Namespace(component=self.OWN, no_lock=True, admin=False, despite=[])
+        with pytest.raises(KeyError) as escaped:
+            sync_weblate.command_drain(None, arguments)
+        assert self.OTHER in reads                 # the sibling whose read broke was really read
+        assert self.OWN not in reads               # the scan passes over the drain's own component;
+                                                   # it reads the sibling's state, never its own
+        assert calls == []                          # it was not locked or written before the scan broke
+        assert any(self.OTHER in note and self.OWN in note
+                   for note in escaped.value.__notes__)
 
     def test_the_drain_goes_on_while_the_others_are_quiet(self, monkeypatch: pytest.MonkeyPatch):
         # Guards the refusals from the other side: with every other component idle, the drain has to

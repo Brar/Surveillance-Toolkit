@@ -960,10 +960,14 @@ def command_status(client: Weblate, args: argparse.Namespace) -> int:
     for record in records:
         try:
             state = read_state(client, record)
-        except Exception as error:  # noqa: BLE001 - broad on purpose, as the unlock above is: naming the
-            # classes here is incomplete the moment an answer changes shape, and a read that dies on an
-            # unnamed one takes the rows after it and the exit code's meaning with it. The row names the
-            # kind of error, which tells a fault of our own reading apart from an outage of the component.
+        except Exception as error:  # noqa: BLE001 - broad on purpose, as the unlock in components_locked
+            # is. status is a read-only survey: a component it cannot read costs a row, never a change it
+            # would have made, so a broad catch can only misdiagnose in the report and never do harm --
+            # which is why this survey reads wide while the state reads on the write paths keep their
+            # three narrow classes. Naming the classes
+            # would be incomplete the moment an answer changes shape, and a read that dies on an unnamed
+            # one would take the rows after it and the exit code's meaning with it. The row names the kind
+            # of error, which tells a fault of our own reading apart from an outage of the component.
             problems += 1
             priority = record.get("priority") or DEFAULT_PRIORITY
             print(f"{record['slug']:<38}{render_priority(priority, priority_width)}"
@@ -1018,7 +1022,15 @@ def command_drain(client: Weblate, args: argparse.Namespace) -> int:
             other_state = read_state(client, other)
         except (DrainError, WeblateException, requests.RequestException) as error:
             raise DrainError(f"cannot drain {record['slug']} while {other['slug']}'s state could not be "
-                             f"read ({error}); settle that before starting this one") from None
+                             f"read ({type(error).__name__}: {error}); settle that before starting this one") from None
+        except Exception as error:  # noqa: BLE001 - everything outside the three classes, on purpose.
+            # The three classes are the states to settle (an outage, a refusal); anything else here is a
+            # defect in our own reading of the sibling's answer, and must keep its traceback: main() turns
+            # a DrainError into its message printed alone, which hides where and of what kind the fault is.
+            # So the error is re-raised unchanged, with only a note naming the sibling this read broke on
+            # and the drain it happened in. add_note is Python 3.11; the toolchain runs 3.13.
+            error.add_note(f"while reading the state of {other['slug']}, before draining {record['slug']}")
+            raise
         if other_state.merge_failure:
             raise DrainError(f"cannot drain {record['slug']} while {other['slug']} is in merge failure; "
                              f"run 'repair {other['slug']}' first")
