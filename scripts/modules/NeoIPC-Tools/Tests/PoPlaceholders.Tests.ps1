@@ -330,11 +330,10 @@ Describe 'Stale entries listed per catalogue, capped at ten' {
         @($result.Lines | Where-Object { $_ -match '^family, de: 3 stale active entries \(warning only\)$' }) |
             Should -HaveCount 1
         @($result.Lines | Where-Object { $_ -match '^family, fr:' }) | Should -HaveCount 0
-        # Entries stand beneath each catalogue's line, so no catalogue line carries the "not listed"
-        # note; the note belongs to the total at the end alone, where it says the entries behind that
-        # total are listed above only up to ten per catalogue.
+        # All three entries stand beneath the catalogue's line, so none is unlisted and the total names no
+        # hidden count: the note would be a lie here, as every stale entry in this run is really listed.
         @($result.Lines | Where-Object {
-            $_ -match '^Stale active entries \(warning only\): 3, not listed$' }) |
+            $_ -match '^Stale active entries \(warning only\): 3$' }) |
             Should -HaveCount 1
     }
 
@@ -342,6 +341,9 @@ Describe 'Stale entries listed per catalogue, capped at ten' {
         $result = Invoke-CappedStaleRun -Stale 10
         @($result.Lines | Where-Object { $_ -match ': warning: ' }) | Should -HaveCount 10
         $result.Output | Should -Not -Match 'lists all'
+        @($result.Lines | Where-Object {
+            $_ -match '^Stale active entries \(warning only\): 10$' }) |
+            Should -HaveCount 1
         $result.ExitCode | Should -Be 0
     }
 
@@ -350,6 +352,21 @@ Describe 'Stale entries listed per catalogue, capped at ten' {
         @($result.Lines | Where-Object { $_ -match ': warning: ' }) | Should -HaveCount 10
         $result.Output | Should -Not -Match '"vanished 11"'
         @($result.Lines | Where-Object { $_ -match '^… and 1 more; -Verbose lists all$' }) |
+            Should -HaveCount 1
+        $result.ExitCode | Should -Be 0
+    }
+
+    It 'names in the total the count hidden behind -Verbose when a catalogue overflows ten' {
+        # Fourteen stale entries: ten listed, four behind -Verbose. The total counts all fourteen and
+        # names the four it does not show, so the reader is not left to subtract. A catalogue of ten or
+        # fewer lists every entry, so its total names no hidden count -- the exactly-ten test and the
+        # three-entry one hold that case.
+        $result = Invoke-CappedStaleRun -Stale 14
+        @($result.Lines | Where-Object { $_ -match ': warning: ' }) | Should -HaveCount 10
+        @($result.Lines | Where-Object {
+            $_ -match '^Stale active entries \(warning only\): 14, of which 4 not listed$' }) |
+            Should -HaveCount 1
+        @($result.Lines | Where-Object { $_ -match '^… and 4 more; -Verbose lists all$' }) |
             Should -HaveCount 1
         $result.ExitCode | Should -Be 0
     }

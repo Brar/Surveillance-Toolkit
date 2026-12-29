@@ -116,8 +116,8 @@ function Get-PoEntries {
         Parses a PO file and extracts msgid/msgstr pairs with metadata.
 
     .DESCRIPTION
-        Untranslated entries are skipped unless -KeepUntranslated, for callers that compare msgids
-        rather than translations. Obsolete (#~) entries never appear: the expression reads only
+        Every entry it reads is returned, untranslated ones with an empty MsgStr. Obsolete (#~)
+        entries never appear: the expression reads only
         uncommented entries. msgid_plural entries never appear either, as msgstr must follow msgid
         directly; the repository's catalogues carry no msgid_plural. A msgctxt is read only in its
         one-line form: the msgid is keyed with the msgctxt line directly above it, so one wrapped
@@ -128,16 +128,20 @@ function Get-PoEntries {
     #>
     param(
         [Parameter(Mandatory)]
-        [string]$FilePath,
-
-        [switch]$KeepUntranslated
+        [string]$FilePath
     )
     
     $content = Get-Content -Path $FilePath -Raw -Encoding UTF8
     # Normalize line endings to Unix style for consistent parsing
     $content = $content -replace "`r`n", "`n"
     $physicalLines = $content -split "`n"
-    $entries = @()
+    $entries = [System.Collections.Generic.List[object]]::new()
+    # Line numbers come from counting newlines from the last entry counted to this one. Re-splitting all
+    # the text before every match is quadratic in the file's size and turns a large catalogue into a
+    # minutes-long run. $countedTo is the character already accounted for and $lineAtCounted the 1-based
+    # line that character begins; both advance to each kept entry below.
+    $countedTo = 0
+    $lineAtCounted = 1
     
     # Regex to match PO entries with comments, msgid, and msgstr
     $pattern = '(?ms)^(#.*?\n)?(msgid\s+"(?:[^"\\]|\\.)*"(?:\n"(?:[^"\\]|\\.)*")*)\s+(msgstr\s+"(?:[^"\\]|\\.)*"(?:\n"(?:[^"\\]|\\.)*")*)'
@@ -157,15 +161,13 @@ function Get-PoEntries {
         $msgid = Get-PoString -Block $msgidBlock
         $msgstr = Get-PoString -Block $msgstrBlock
         
-        # Skip if msgstr is empty (untranslated). A caller that compares msgids against a template
-        # wants the untranslated ones too: a stale entry nobody has translated yet is stale as well.
-        if (-not $KeepUntranslated -and [string]::IsNullOrWhiteSpace($msgstr)) {
-            continue
-        }
-        
-        # Calculate line numbers
-        $textBeforeMatch = $content.Substring(0, $match.Index)
-        $entryStartLine = ($textBeforeMatch -split "`n").Count
+        # Line numbers. The interval from $countedTo to this match spans every earlier match, because
+        # the counters advance only here; the line of each entry is therefore right whatever stands
+        # between two entries.
+        $between = $content.Substring($countedTo, $match.Index - $countedTo)
+        $lineAtCounted += $between.Length - $between.Replace("`n", '').Length
+        $countedTo = $match.Index
+        $entryStartLine = $lineAtCounted
 
         # The msgid's own line, which a caller pointing at the entry needs: an entry may begin with
         # comment lines, and an obsolete entry consists of nothing but comment lines ('#~'), which
@@ -204,7 +206,7 @@ function Get-PoEntries {
             $sourceRef = $matches[1].Trim()
         }
         
-        $entries += [PSCustomObject]@{
+        $entries.Add([PSCustomObject]@{
             LineNumber = $msgstrLine
             MsgIdLine = $msgidLine
             MsgCtxt = $msgCtxt
@@ -215,7 +217,7 @@ function Get-PoEntries {
             MsgStr = $msgstr
             MsgStrBlock = $msgstrBlock
             Comments = $comments
-        }
+        })
     }
     
     return $entries
@@ -861,7 +863,7 @@ foreach ($file in $filesToValidate) {
     $fileName = Split-Path -Leaf $file
     Write-Verbose "Processing $fileName..."
 
-    $entries = @(Get-PoEntries -FilePath $file -KeepUntranslated)
+    $entries = @(Get-PoEntries -FilePath $file)
     $parsedByFile[$file] = $entries
     # Every well-formed catalogue yields at least its own header entry, whose msgstr holds the header
     # fields — measured across all 49 committed catalogues, the smallest of which still parses to one.
@@ -931,7 +933,7 @@ foreach ($file in $filesToValidate) {
         continue
     }
     if (-not $templateKeys.ContainsKey($templateFile)) {
-        $templateEntries = @(Get-PoEntries -FilePath $templateFile -KeepUntranslated)
+        $templateEntries = @(Get-PoEntries -FilePath $templateFile)
         # A template that parses to no entries is unreadable. Built on its empty key set, every
         # entry of the family would be called stale, so this is the run's own failure, not the
         # translations'.
@@ -991,9 +993,11 @@ $output = [System.Text.StringBuilder]::new()
 # One summary line per catalogue with stale entries, then at most ten of its entries; a catalogue
 # regenerating hundreds of strings would otherwise bury the violations under a wall of warnings.
 # The rest goes to the verbose stream, which -Verbose turns on. Entries stand beneath their own
-# catalogue's line, so that line carries no note; the "not listed" note belongs to the total at the
-# end alone, where it says the entries behind that count are listed above only up to ten each.
+# catalogue's line, so that line carries no note. $notListedCount counts the stale entries of every
+# catalogue that overflowed the ten and so stand behind -Verbose: the end total's note names that count,
+# and appears only where at least one catalogue overflowed -- never where every stale entry is listed.
 $staleTotal = 0
+$notListedCount = 0
 foreach ($staleCatalogue in $staleByCatalogue.Keys) {
     $catalogue = $staleByCatalogue[$staleCatalogue]
     $entryCount = $catalogue.Lines.Count
@@ -1007,6 +1011,7 @@ foreach ($staleCatalogue in $staleByCatalogue.Keys) {
         $null = $output.AppendLine($catalogue.Lines[$i])
     }
     if ($entryCount -gt $shown) {
+        $notListedCount += $entryCount - $shown
         if ($VerbosePreference -eq 'SilentlyContinue') {
             $moreLine = "… and $(Format-EntryCount ($entryCount - $shown)) more; -Verbose lists all"
             Write-Host $moreLine -ForegroundColor Yellow
@@ -1027,10 +1032,10 @@ foreach ($violation in $allViolations) {
     $null = $output.AppendLine()
 }
 
-# The note flags that the listing above is capped at ten entries per catalogue, so the total may name
-# more than it shows. It is off at zero stale, where nothing is listed at all, and under -Verbose,
-# which lists every entry.
-$notListed = if ($staleTotal -gt 0 -and $VerbosePreference -eq 'SilentlyContinue') { ', not listed' } else { '' }
+# The total counts every stale entry, but the listing above shows at most ten per catalogue. The note
+# names how many stand behind -Verbose, and only when at least one catalogue overflowed ten -- never
+# where every stale entry is listed. It is off at zero stale and under -Verbose, which lists every entry.
+$notListed = if ($notListedCount -gt 0 -and $VerbosePreference -eq 'SilentlyContinue') { ", of which $(Format-EntryCount $notListedCount) not listed" } else { '' }
 
 # Summary
 if (-not $Quiet) {
