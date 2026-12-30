@@ -653,6 +653,99 @@ def test_only_a_text_that_one_later_face_draws_whole_names_it_first() -> None:
     assert module._css_families(typeface) == "'Noto Sans', 'Noto Sans Devanagari'"
 
 
+# ── Dividing a word ─────────────────────────────────────────────────────────────────────────────────
+
+
+def hyphenator_for(language: str, *texts: str):
+    module = generator_module()
+    stem = module.HYPHENATION.get(language, language)
+    return module.Hyphenator(REPO / "common" / "hyphenation" / f"hyph-{stem}.tex", texts)
+
+
+def divisions(text: str) -> str:
+    return text.replace("\u00ad", "-")
+
+
+@pytest.mark.parametrize("language, word, expected", [
+    # What the same files give TeX, less the pieces of fewer than four letters: förloss-nings-rum-met,
+    # Da-ten-er-fas-sungs-bo-gen, мер-тво-на-ро-дже-ння, and so on.
+    ("sv", "förlossningsrummet", "förloss-nings-rummet"),
+    ("de", "Datenerfassungsbogen", "Daten-er-fas-sungs-bogen"),
+    ("nl", "Registratieformulier", "Regi-stra-tie-for-mu-lier"),
+    ("uk", "мертвонародження", "мертво-на-ро-дження"),
+    ("el", "παρακολούθησης", "παρα-κο-λού-θησης"),
+    ("lt", "mikroorganizmui", "mikro-or-ga-nizmui"),
+])
+def test_the_patterns_divide_a_word_as_tex_does(language: str, word: str, expected: str) -> None:
+    assert divisions(hyphenator_for(language).mark(word)) == expected
+
+
+def test_every_language_of_the_protocol_that_has_patterns_ships_them() -> None:
+    """TeX has none for Nepali, and a language that joins the protocol should bring its file along."""
+    module = generator_module()
+    first = (REPO / "po" / "documentation.po4a.cfg").read_text(encoding="utf-8").splitlines()[0]
+    assert first.startswith("[po4a_langs]")
+    for language in set(first.split()[1:]) - {"ne"}:
+        assert hyphenator_for(language).patterns, language
+    for path in (REPO / "common" / "hyphenation").glob("hyph-*.tex"):
+        assert re.search(r"^% licence:\n%.*(?:MIT|LPPL|any of the following|both these)", path.read_text(encoding="utf-8"), re.M), (
+            f"{path.name} does not state a licence that this repository takes")
+
+
+def test_a_compound_divides_between_its_parts() -> None:
+    """The patterns alone would write resistenska-tegori and мертвонаро-дження."""
+    swedish = hyphenator_for("sv", "Resistens mot kolistin", "kategori", "ingen avdelning")
+    assert divisions(swedish.mark("resistenskategori", joins_only=True)) == "resistens-kategori"
+    assert divisions(swedish.mark("avdelningen", joins_only=True)) == "avdelningen", (
+        "an ending that is also a word was taken for a part, though neither the front part is a word nor "
+        "the patterns divide there")
+    ukrainian = hyphenator_for("uk", "живонародження та народження")
+    assert divisions(ukrainian.mark("мертвонародження", joins_only=True)) == "мертво-народження", (
+        "the patterns permit this division, so the front part need not be a word")
+
+
+def test_a_word_is_divided_by_hint_then_join_then_pattern_and_only_if_it_must_be() -> None:
+    module = generator_module()
+    face = module.Face(REPO / "common" / "fonts" / "NotoSans-Regular.ttf")
+    typeface = module.Typeface([face], "sv", hyphenator_for("sv", "resistens", "kategori"))
+    plain = module.Typeface([face], "sv")
+    word, size = "resistenskategori", 300
+    whole = round(typeface.width(word, size)) + 1
+    parts = round(typeface.width("resistens-", size)) + 1
+
+    assert typeface.wrap(f"en {word}", size, whole) == ["en", word], "a word that fits a line was divided"
+    assert not typeface.hyphenated
+    assert typeface.wrap(word, size, parts) == ["resistens-", "kategori"]
+    assert typeface.hyphenated == {word}
+    assert plain.wrap(word, size, parts) == [word], "a word was divided without patterns or a mark"
+
+    marked = "resi\u00adstenskategori"
+    assert typeface.wrap(marked, size, whole - 2)[0] == "resi-", "the translator's mark was not the only place"
+
+    room = module.Typeface([face], "sv", hyphenator_for("sv", "förlossnings", "rummet"))
+    narrow = round(room.width("förlossnings-", size))
+    assert room.wrap("förlossningsrummet", size, narrow + 1) == ["förlossnings-", "rummet"]
+    assert room.wrap("förlossningsrummet", size, narrow - 1)[0] == "förloss-", (
+        "a part wider than the line was not divided by the patterns")
+
+
+def test_a_run_names_the_words_it_divided(tmp_path: Path) -> None:
+    """Nobody has marked them, so somebody who reads the language should look at them."""
+    long = "Säuglingsintensivstationsaufnahmebesprechung"
+    strings = chrome_at(tmp_path / "chrome", de={"decision_not_admitted": f"{long} und Besprechung"})
+    result = generate(tmp_path / "de", "--language", "de", "--strings", str(strings))
+    figure = (tmp_path / "de" / "NeoIPC-Core-Decision-Flow.svg")
+    assert result.returncode == 0, result.stderr
+    notes = [line for line in result.stdout.splitlines() if line.startswith("note: divided by")]
+    assert notes and all("NeoIPC-Core-Decision-Flow.svg: Säuglings" in line for line in notes), result.stdout
+    assert long not in figure.read_text(encoding="utf-8"), "the word is still whole in the figure"
+
+    none = generate(tmp_path / "none", "--language", "de", "--strings", str(strings),
+                    "--hyphenation", str(tmp_path / "nowhere"))
+    assert none.returncode != 0 and "decision-flow-not-admitted" in none.stderr, (
+        "the same text fitted without patterns, so the first half of this test shows nothing")
+
+
 # ── The AWaRe badges ────────────────────────────────────────────────────────────────────────────────
 #
 # Exercised through the functions rather than through rendered files, and deliberately: the committed
