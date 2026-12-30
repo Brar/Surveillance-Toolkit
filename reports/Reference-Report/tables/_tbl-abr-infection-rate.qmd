@@ -60,13 +60,16 @@ ia_bold <- if (ia_engine) {
 ia_italic <- if (ia_engine)
   tbl_data$rank %in% ia_italic_ranks else
   tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
+ia_italic <- ia_italic &
+  !ia_translated_rows(tbl_data, list_names$infectious_agents)
 
 tbl <- tbl_data |>
   dplyr::select(-tidyselect::any_of(c(
     ".ontology_path", "node_id", "parent_id", "rank",
     "quartile_departments", "n_total_only", "total"))) |>
   dplyr::mutate(
-    group = ia_printed_names(tbl_data, sR$total),
+    group = ia_printed_names(
+      tbl_data, sR$total, translated = list_names$infectious_agents),
     # `gt::tab_stub_indent()` caps its per-level indent at five levels, so
     # the engine's deeper tree rows take their indent beyond the cap from
     # the label itself; see `ia_indent_labels()`.
@@ -101,10 +104,11 @@ ci_pattern_text <- ci_pattern_text_inline
 # the engine stores it: an open lower limit as the minimum of this measure, 0,
 # and an open upper limit as open. A limit a row lacks without an open flag —
 # the older shape — leaves no text, and that cell stands with the bare figure.
-fmt_ci <- function(x) format_ci_number(x, sR)
+fmt_ci <- function(x, ...) format_ci_number(x, sR, ...)
 tbl$pooled_ci_text <- interval_display(
   tbl_data$ci_lower, tbl_data$ci_upper, FALSE, FALSE,
-  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci)
+  minimum = 0, open_text = sR$interval_open, fmt = fmt_ci,
+  reference_ratio = rounded_ratios(reference_data$metadata))
 tbl$q1_ci_text <- interval_display(
   tbl_data$q1_ci_lower, tbl_data$q1_ci_upper,
   stored_flag(tbl_data, "q1_ci_lower_open"),
@@ -124,6 +128,7 @@ tbl$q3_ci_text <- interval_display(
 gt_tbl <- tbl |>
   gt(rowname_col = "group") |>
   sub_missing() |>
+  few_departments_resistance(sR) |>
   gt::tab_options(
     latex.header_repeat = TRUE,
     latex.use_longtable = TRUE,
@@ -369,7 +374,9 @@ if (ia_engine) {
       gt_tbl <- gt_tbl |>
         gt::tab_footnote(
           footnote = interpolate_translation(
-            sR$`tbl-abr-infection-rate`$block_total_only_footnote,
+            if (is_count_one(ia_total_only[ia_row_i]))
+              sR$`tbl-abr-infection-rate`$block_total_only_footnote_one
+            else sR$`tbl-abr-infection-rate`$block_total_only_footnote,
             count = format_integer(ia_total_only[ia_row_i])),
           locations = gt::cells_body(
             columns = sR$table_headers$count,
@@ -378,7 +385,8 @@ if (ia_engine) {
   }
 }
 
-gt_tbl <- add_infectious_agents_source_note(gt_tbl, list(reference_data$metadata))
+gt_tbl <- add_infectious_agents_source_note(
+  gt_tbl, list(reference_data$metadata), tbl_data)
 
 # Resistance category overlap source note
 gt_tbl <- gt_tbl |>
@@ -386,10 +394,11 @@ gt_tbl <- gt_tbl |>
     source_note = sR$`tbl-abr-infection-rate`$resistance_overlap_footnote)
 
 # The summary block counts the same infections as the groups, apart from
-# them; it is a property of the engine's groups version.
+# them; it is a property of the engine's groups version. The categories differ
+# in the rows of theirs, so the note names none.
 if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE))
   gt_tbl <- gt_tbl |>
-    gt::tab_source_note(source_note = sR$summary_block_note)
+    gt::tab_source_note(source_note = sR$summary_block_note_unnamed)
 
 # n.o.s. definition source note
 ia_residual <- if (ia_engine)
@@ -432,6 +441,7 @@ gt_tbl <- gt_tbl |>
 # stand beside the figures it stores and are never printed.
 gt_tbl <- hide_engine_columns(gt_tbl) |>
   leave_out_empty_quartiles(sR) |>
+  room_for_few_departments(sR) |>
   open_limit_note(sR)
 
 row_keys <- withheld_key_values(tbl_data, ia_slot)

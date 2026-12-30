@@ -9,6 +9,9 @@
 #
 # Language: en
 
+# Beneath the table of risk and protective factors for a dataset stored before
+# the days of therapy, whose one heading "Antibiotics" does not say what its rows
+# count.
 aware_combination_therapy_footnote: >-
   Days with any antibiotic represents the number of patient-days during which
   at least one antibiotic was administered, expressed per 100 patient-days.
@@ -64,9 +67,7 @@ nosocomial_severe_infections_withheld_clause_one: >-
 # Translators: this sentence stands in the place of the one that opens with
 # "In total," and gives the numbers of infectious agents and of infections
 # with one.
-infectious_agent_counts_withheld: >-
-  This report withholds the counts of infectious agents, so that no
-  department's figures can be worked out from them.
+infectious_agent_counts_withheld: This report does not show the counts of infectious agents.
 # Translators: the sentence that opens the section on infectious agents. The
 # placeholder {counts} holds the rest of the sentence with its full stop: the
 # text whose key begins with "infectious_agents_recorded" or, without figures,
@@ -93,13 +94,11 @@ overview_withheld_last_join: ", and "
 # The one sentence under the overview list, printed where any of its counts
 # is withheld; {names} stands for exactly the counts that left the list,
 # each named by the name the list gives it, so that the reader learns what
-# left the list and why.
+# left the list.
 # Translators: the placeholder names is replaced by the list of withheld
 # counts, composed with the header list's list separator and the join
 # string above; keep the sentence's own enumeration out of it.
-overview_withheld_lead: >-
-  This report withholds {names}, so that no department's figures can be
-  worked out from them.
+overview_withheld_lead: "This report does not show {names}."
 # The name the sentence above gives a withheld count, lowercase and without
 # a period, as it stands inside the enumeration; the mean surveillance time
 # is the ratio over the admissions, so it leaves with either count of that
@@ -110,31 +109,17 @@ overview_withheld_names:
   numberOfDepartments: the number of departments
   numberOfPatients: the number of patient records
   sumOfPatientDays: the sum of patient days
-# Translators: the introduction says what the rates of the report are expressed
-# per. Each of the sentences below prints only where the report shows the table
-# it speaks of, so any of them can stand without the others. The keys with
-# "_engine" speak of the tables as they are calculated today; the ones with the
-# same name without it speak of the same tables in a dataset of an earlier
-# release.
-rates_denominators_incidence: Incidence density rates are expressed per patient-days.
-rates_denominators_devices: Device-associated incidence density rates are expressed per device-days.
-# Translators: the two sentences above in one, for a report with both tables.
-rates_denominators_incidence_and_devices: >-
-  Incidence density rates are expressed per patient-days, device-associated
-  ones per device-days.
-rates_denominators_risk: Risk and protective factor rates are expressed per patient-days.
-rates_denominators_detection: Infectious agent detection rates are expressed per infections.
-rates_denominators_detection_engine: >-
-  The infectious-agent figures give, for each infection type, the positive
-  share: the share of the tested infections whose test recorded at least one
-  infectious agent.
-rates_denominators_resistance: >-
-  Infection rates with resistant infectious agents are expressed per
-  infections in which an infectious agent was detected.
-rates_denominators_resistance_engine: >-
-  Infection rates with resistant infectious agents are expressed per 1000
-  patient-days.
-rates_denominators_surgery: Surgical procedure rates are expressed per patient.
+# Translators: a paragraph of the introduction, on what the report's rates are
+# divided by.
+rates_denominators: >-
+  The rates in this report have different denominators, such as patient-days,
+  infections, or surgical procedures. The text and the notes of each table name
+  them.
+# Translators: the same paragraph in a report that has no rate per infection or
+# per surgical procedure.
+rates_denominators_unnamed: >-
+  The rates in this report have different denominators. The text and the notes of
+  each table name them.
 # Translators: the placeholder {department_count} stands for the departments
 # where surgical procedures were recorded, of {department_total} departments
 # in the dataset ({department_share} of them); {patient_count} are the
@@ -163,7 +148,13 @@ tbl-antibiotic-utilization:
   n_footnote_stored: >-
     {column}: The aggregated number of substance-days recorded in all infants.
 tbl-risk-density-rates:
-  n_footnote: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
+  n_footnote: >-
+    {column}: The days with the factor; for the AWaRe categories, their days of
+    therapy; for the share, all days of therapy.
+  # The same note for a dataset stored before the days of therapy.
+  n_footnote_stored: "{column}: The aggregated number of days the risk/protective factor was present in all infants."
 tbl-surgical-procedure-rates:
   # Translators: the closing clause of the surgery section's opening
   # sentence, printed only where the surgery table prints. "@tbl-surgical-
@@ -182,14 +173,8 @@ withheld_column_note: This report withholds this column.
 withheld_row_note: This report withholds this row.
 # Translators: each of these two sentences stands in the place of a figure that
 # the report withholds, above the figure's caption.
-withheld_birth_weight_figure_note: >-
-  This report withholds the distribution of birth weights, so that no
-  department's figures can be worked out from it.
-withheld_gestational_age_figure_note: >-
-  This report withholds the distribution of gestational ages, so that no
-  department's figures can be worked out from it.
+withheld_birth_weight_figure_note: This report does not show the distribution of birth weights.
+withheld_gestational_age_figure_note: This report does not show the distribution of gestational ages.
 # Translators: this sentence stands beneath the table's caption, in place of a
 # table of which the report withholds every row.
-withheld_table_note: >-
-  This report withholds this table, so that no department's figures can be
-  worked out from it.
+withheld_table_note: This report does not show this table.

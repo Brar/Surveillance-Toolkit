@@ -3,9 +3,8 @@
 #
 # Regenerates the case-mix figure fixtures the reports' case-mix figure tests
 # render: a department dataset, a reference dataset whose stored curve is
-# trimmed at both ends because single departments own its tails, a
-# single-department reference dataset for which the engine stores no curve at
-# all, each of these references joined to the department dataset through
+# trimmed at both ends, a single-department reference dataset for which the
+# engine stores no curve at all, each of these references joined to the department dataset through
 # get_benchmark_data(), and the reference dataset of the gestational-age range
 # of 24 to 27 weeks. The datasets go through the public pipeline —
 # calculate_department_data(), calculate_reference_data(), get_benchmark_data() —
@@ -131,9 +130,8 @@ own_ga <- c(161, 168, 175, 182, 189, 196, 203, 210, 217,
 # The trimmed reference: five departments, 31 birth weights and 27
 # gestational ages over them. The lowest birth weights and the two highest
 # stand in department 1 and department 5 alone, as the lowest and highest
-# gestational ages do, so each tail past those points fails the department
-# test and the stored curve keeps only the middle — trimmed at both ends,
-# well inside the scale.
+# gestational ages do, and the stored curve is trimmed at both ends, well
+# inside the scale.
 ref_trim_dept <- c(rep(1L, 7L), rep(2L, 6L), rep(3L, 6L), rep(4L, 6L),
                    rep(5L, 6L))
 ref_trim_bw <- c(900, 1100, 2200, 2350, 2500, 2650, 2800,
@@ -148,17 +146,16 @@ ref_trim_ga <- c(133, 140, 231, 238, 245, 252, NA,
                  237, 246, 255, 264, 301, 315)
 
 # The curve-less reference: one department's 20 birth weights and 18
-# gestational ages. No tail spans three departments at any edge, so no trim
-# point exists, the density piece stores no rows, and the marks and the scale
-# stand.
+# gestational ages. With one department, the engine finds no trim point, the
+# density piece stores no rows, and the marks and the scale stand.
 ref_empty_dept <- rep(1L, 20L)
 ref_empty_bw <- seq(2300L, 3250L, by = 50L)
 ref_empty_ga <- c(seq(203L, 322L, by = 7L), NA_real_, NA_real_)
 
 # The import of the gestational-age range: in each of 5 departments the same
 # infants, 2, 3, 4, and 5 of them in weeks 24 to 27 and one in each of weeks 28
-# to 31 and 33. Within the range every tail spans all departments, so that its
-# figure leaves out weeks 24 and 27 alone, the fullest week among them.
+# to 31 and 33. The range's figure shows week 27, at its own bound, and leaves
+# out week 24.
 range_weeks <- c(rep(24:27, times = 2:5), 28:31, 33L)
 range_dept <- rep(1:5, each = length(range_weeks))
 range_ga <- rep(7 * range_weeks + 2, times = 5L)
@@ -256,10 +253,10 @@ carried_states <- c(
     NROW(empty_ga$density) == 0L && identical(nrow(empty_ga$frequency), 0L),
   "the curve-less reference's gestational-age density piece keeps its columns" =
     all(c("gestational_age", "density") %in% names(empty_ga$density)),
-  "the range's gestational-age figure stores the counts of weeks 25 and 26 alone" =
+  "the range's gestational-age figure stores the counts of weeks 25 to 27, its highest among them" =
     identical(as.numeric(
       ref_range_ds$gestational_age_figure$frequency$gestational_age_cat),
-      7 * c(25, 26) + 3.5))
+      7 * 25:27 + 3.5))
 lost_states <- names(carried_states)[!carried_states]
 if (length(lost_states) > 0L) {
   rlang::abort(c("the calculated fixtures lost a state the tests render:",

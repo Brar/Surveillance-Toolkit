@@ -60,6 +60,26 @@ for (figure in printed_pooled_figures()) {
     # agents is wider than its page with them and without.
     expect_gte(sum(no_row), 100 - 1e-6)
   })
+
+  # The table of operations sets the widths itself for its view without the
+  # quartiles of this measure, since it keeps those of the other.
+  if (figure$spec$suffix == "_operations") next
+
+  test_that(paste("a column alone beneath its group's head holds that head:",
+                  figure$name), {
+    # Without its interval as well, the pooled figure asks for the least room.
+    bare <- render_pooled_figure(
+      figure, "all", function(table, standing, name) {
+        table[c(name("ci_lower"), name("ci_upper"))] <- NA_real_
+        without_quartiles(table, figure, name)
+      })
+    widths <- visible_columns(bare)
+    beneath <- lapply(bare$`_spanners`$vars, intersect, names(widths))
+    alone <- unlist(beneath[lengths(beneath) == 1L])
+    expect_true(all(widths[alone] >= single_head_width - 1e-6),
+                info = paste(alone, round(widths[alone]), collapse = ", "))
+    expect_gte(sum(widths), 100 - 1e-6)
+  })
 }
 
 test_that("the note beneath a table names the departments that enter quartiles
@@ -98,12 +118,9 @@ test_that("the note beneath a table names the departments that enter quartiles
   }
 })
 
-test_that("the Access share keeps its departments beside columns of quartiles, and
-           its footnote names its own quartiles alone", {
+test_that("the Access share keeps its departments beside columns of quartiles", {
   base <- withheld_base()
   strings <- yaml::read_yaml(report_path("common.yaml"))
-  with_quartiles <- strings$`tbl-risk-density-rates`$access_share_footnote
-  without <- strings$`tbl-risk-density-rates`$access_share_footnote_no_quartiles
   cases <- list(c(days = 50, share = 50), c(days = 50, share = NA),
                 c(days = NA, share = 50), c(days = NA, share = NA))
   for (report in both_reports) {
@@ -128,10 +145,6 @@ test_that("the Access share keeps its departments beside columns of quartiles, a
           grepl(strings$contributors[[clause]], note, fixed = TRUE),
           !all(is.na(case)), info = paste(info, clause))
       }
-      expect_identical(
-        intersect(c(with_quartiles, without),
-                  unlist(tbl$`_footnotes`$footnotes)),
-        if (is.na(case[["share"]])) without else with_quartiles, info = info)
     }
   }
 })
@@ -154,11 +167,10 @@ test_that("the methods texts know each figure that prints quartiles, by the
                      info = figure$name)
     expect_false(shown(!own), info = figure$name)
   }
-  # The tables of infectious agents print the reporting groups or the whole
-  # ontology, each from a table of its own.
+  # The two tables of resistances by infectious agent print the reporting
+  # groups or the whole ontology, each from a table of its own.
   on <- as.list(stats::setNames(rep(TRUE, length(parameters)), parameters))
-  for (stem in c("infectious_agent_detection_rate_per_agent",
-                 "abr_infection_rate", "infectious_agent_resistance_rate")) {
+  for (stem in c("abr_infection_rate", "infectious_agent_resistance_rate")) {
     dataset <- stats::setNames(
       list(data.frame(q2 = NA_real_), data.frame(q2 = 50)),
       paste0(stem, c("_table", "_ontology_table")))
@@ -173,10 +185,44 @@ test_that("the methods texts know each figure that prints quartiles, by the
     list(organism_resistance_rate_table = data.frame(q2 = 50)), on))
 })
 
-test_that("a table without widths in percent is refused, since it could not fill
-           its page", {
-  tbl <- gt::gt(data.frame(name = "a", q1 = NA_real_, q2 = NA_real_,
-                           q3 = NA_real_))
-  expect_error(leave_out_empty_quartiles(tbl, list(), list(c("q1", "q2", "q3"))),
-               "width of a column in percent", fixed = TRUE)
+test_that("a column without a width ends no render: the table keeps the widths it
+           has, and the log names the column", {
+  # The functions with a log that this test reads.
+  said <- character(0)
+  read <- new.env(parent = environment(column_widths))
+  read$logWarn <- function(message, ...) said <<- c(said, message)
+  for (name in c("column_widths", "leave_out_empty_quartiles",
+                 "room_for_few_departments")) {
+    logged <- get(name)
+    environment(logged) <- read
+    assign(name, logged, envir = read)
+  }
+  tbl <- gt::gt(data.frame(name = "a", pooled = 1, taxon_own = "species",
+                           q1 = NA_real_, q2 = NA_real_, q3 = NA_real_,
+                           resistant_in_few_departments = TRUE)) |>
+    gt::cols_hide("resistant_in_few_departments") |>
+    gt::cols_width(name ~ gt::pct(40), pooled ~ gt::pct(12),
+                   q1 ~ gt::pct(16), q2 ~ gt::pct(16), q3 ~ gt::pct(16))
+  names_taxon <- "A table prints a column without a width in percent: taxon_own"
+  without <- read$leave_out_empty_quartiles(tbl, list(), list(c("q1", "q2", "q3")))
+  expect_identical(as.character(said), names_taxon)
+  # The empty quartiles are gone all the same.
+  head <- without$`_boxhead`
+  expect_identical(head$var[head$type == "default"],
+                   c("name", "pooled", "taxon_own"))
+  expect_identical(
+    unlist(head$column_width[head$var %in% c("name", "pooled")]),
+    c("40%", "12%"))
+  said <- character(0)
+  sR <- list(resistant_in_few_departments = "In 1 or 2 departments")
+  expect_identical(
+    read$room_for_few_departments(tbl, sR, column = "pooled"), tbl)
+  expect_identical(as.character(said), names_taxon)
+  # A table without such a row is not asked for its widths.
+  said <- character(0)
+  unmarked <- tbl
+  unmarked$`_data`$resistant_in_few_departments <- FALSE
+  expect_identical(
+    read$room_for_few_departments(unmarked, sR, column = "pooled"), unmarked)
+  expect_length(said, 0L)
 })

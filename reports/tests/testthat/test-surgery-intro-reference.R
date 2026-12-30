@@ -104,9 +104,10 @@ test_that("the Reference Report tells from the stored slot whether its surgery
 # still carries the table, so an opening reading the dataset alone would name
 # a table the render never prints. Each `_setup.qmd` therefore derives, beside
 # its dataset gate, whether the prose may name the procedure table — the
-# switch and the dataset read together — and the Reference Report's opening
-# and the Partner Report's introduction to the table choose from that one fact. These cases drive the derivation
-# and the prose from it, as a render does, params and dataset alike.
+# switch and the dataset read together — and the Reference Report's opening and
+# both reports' text on what the table gives choose from that one fact. These
+# cases drive the derivation and the prose from it, as a render does, params and
+# dataset alike.
 test_that("the Partner surgery prose stays silent when its switch leaves the
            table out and the SSI rate table opens the section", {
   local((function() {
@@ -130,29 +131,20 @@ test_that("the Partner surgery prose stays silent when its switch leaves the
     expect_identical(
       collapse_ws(prose_text("Partner-Report", "_surgery.Rmd")),
       "Surgical interventions in neonates carry inherent infection risks.")
-    intro <- prose_text("Partner-Report",
-                        "_tbl-intro-surgical-procedure.Rmd")
-    expect_no_match(collapse_ws(intro), "@tbl-surgical-procedure-rates",
-                    fixed = TRUE)
-    expect_no_match(collapse_ws(intro), "share of patients operated on",
-                    fixed = TRUE)
-    # The case-mix sentences, which say nothing about it either, keep their
-    # place.
-    expect_match(collapse_ws(intro), "surgical case mix", fixed = TRUE)
-    # The derivation's own words stay out of the text.
-    expect_no_match(collapse_ws(intro), "surgery_prose_names_table",
-                    fixed = TRUE)
+    expect_identical(
+      collapse_ws(prose_text("Partner-Report",
+                             "_methods-surgical-procedures.Rmd")), "")
     # The switches on, as the report's QMD default has them: the same drive
-    # names the table again.
+    # speaks of the table again.
     params <<- list(includeSurgicalProcedureRateTable = TRUE,
                     includeSsiRateTable = TRUE)
     setup_definition("Partner-Report", "surgery_table_state")
     setup_definition("Partner-Report", "surgery_prose_names_table")
     expect_true(surgery_prose_names_table)
-    shown_intro <- prose_text("Partner-Report",
-                              "_tbl-intro-surgical-procedure.Rmd")
-    expect_match(collapse_ws(shown_intro), "@tbl-surgical-procedure-rates",
-                 fixed = TRUE)
+    expect_match(
+      collapse_ws(prose_text("Partner-Report",
+                             "_methods-surgical-procedures.Rmd")),
+      "The table gives the share of patients operated on", fixed = TRUE)
   })())
 })
 
@@ -211,36 +203,24 @@ test_that("the Reference surgery prose stays silent when its switch leaves the
   })())
 })
 
-test_that("the Partner surgery introduction names the table only where it
-           prints", {
-  local((function() {
-    leaked <- c("surgery_prose_names_table")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    surgery_prose_names_table <<- TRUE
-    shown <- prose_text("Partner-Report",
-                        "_tbl-intro-surgical-procedure.Rmd")
-    surgery_prose_names_table <<- FALSE
-    note <- prose_text("Partner-Report",
-                       "_tbl-intro-surgical-procedure.Rmd")
-    expect_match(collapse_ws(shown), "@tbl-surgical-procedure-rates",
-                 fixed = TRUE)
-    expect_match(collapse_ws(shown), "share of patients operated on",
-                 fixed = TRUE)
-    # The reference is the only difference between the states: the case-mix
-    # prose stands whether or not the table prints.
-    expect_match(collapse_ws(note), "surgical case mix", fixed = TRUE)
-    expect_match(collapse_ws(shown), "surgical case mix", fixed = TRUE)
-    expect_no_match(collapse_ws(note), "@tbl-surgical-procedure-rates",
-                    fixed = TRUE)
-    # Neither state leaks the gate's own words or a null into the text: the
-    # inline expression evaluated, it did not pass through.
-    expect_no_match(collapse_ws(note), "surgery_prose_names_table",
-                    fixed = TRUE)
-    expect_no_match(collapse_ws(note), "NULL", fixed = TRUE)
-    expect_no_match(collapse_ws(shown), "surgery_prose_names_table",
-                    fixed = TRUE)
-  })())
+test_that("both reports say what the surgery table gives only where it prints", {
+  for (report in c("Partner-Report", "Reference-Report")) {
+    local((function() {
+      leaked <- c("surgery_prose_names_table")
+      on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
+      install_render_setup(report, "none")
+      surgery_prose_names_table <<- TRUE
+      expect_identical(
+        collapse_ws(prose_text(report, "_methods-surgical-procedures.Rmd")),
+        collapse_ws(sR$methods$surgical_procedures), info = report)
+      # Neither the gate's own words nor a null come into the text: the inline
+      # expression evaluated, it did not pass through.
+      surgery_prose_names_table <<- FALSE
+      expect_identical(
+        collapse_ws(prose_text(report, "_methods-surgical-procedures.Rmd")),
+        "", info = report)
+    })())
+  }
 })
 
 test_that("the Reference surgery opening names the table only where it prints", {

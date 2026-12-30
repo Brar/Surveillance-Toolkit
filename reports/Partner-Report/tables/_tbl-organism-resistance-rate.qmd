@@ -154,12 +154,13 @@ if (!is.null(tbl_data) &&
     tbl_data$rank %in% ia_italic_ranks
   else
     tbl_data$taxon %in% c("species")
+  ia_italic <- ia_italic &
+    !ia_translated_rows(tbl_data, list_names$infectious_agents)
 
   tbl <- tbl_data |>
     # NEOIPC-PERMANENT(dataset-format): see `_tbl-abr-infection-rate.qmd`.
     dplyr::select(-tidyselect::any_of(c(
-      "n_ref", ".ontology_path", ".ontology_path_own", ".ontology_path_ref",
-      "ia_tst_tot_own",
+      "n_ref", ".ontology_path", "ia_tst_tot_own",
       "ia_tst_tot_ref", "node_id", "parent_id", "rank",
       "quartile_departments_ref",
       "total_own", "total_ref",
@@ -173,6 +174,8 @@ if (!is.null(tbl_data) &&
       if (ia_engine) character(0) else
         paste0("tested_", c("pooled", "ci_lower", "ci_upper"), "_own")))) |>
     dplyr::mutate(
+      group = ia_printed_names(
+        tbl_data, sR$total, translated = list_names$infectious_agents),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -249,6 +252,7 @@ if (!is.null(tbl_data) &&
     dplyr::group_by(.data$abr) |>
     gt(rowname_col = "group") |>
     sub_missing() |>
+    few_departments_resistance(sR, "_ref") |>
     gt::tab_options(
       latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
@@ -510,7 +514,8 @@ if (!is.null(tbl_data) &&
 
   tbl <- add_infectious_agents_source_note(
     tbl,
-    list(benchmark_data$metadata$own, benchmark_data$metadata$ref))
+    list(benchmark_data$metadata$own, benchmark_data$metadata$ref),
+    tbl_data)
 
   # Resistance category overlap source note
   tbl <- tbl |>
@@ -518,10 +523,11 @@ if (!is.null(tbl_data) &&
       source_note = sR$`tbl-abr-infection-rate`$resistance_overlap_footnote)
 
   # The summary block counts the same infections as the groups, apart from
-  # them; it is a property of the engine's groups version.
+  # them; it is a property of the engine's groups version. The categories differ
+  # in the rows of theirs, so the note names none.
   if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE))
     tbl <- tbl |>
-      gt::tab_source_note(source_note = sR$summary_block_note)
+      gt::tab_source_note(source_note = sR$summary_block_note_unnamed)
 
   # n.o.s. definition source note
   ia_residual <- if (ia_engine)
@@ -534,6 +540,23 @@ if (!is.null(tbl_data) &&
                          na.rm = TRUE))
       tbl <- tbl |>
         gt::tab_source_note(source_note = sR$residual_above_genus_footnote)
+  }
+
+  # A row that the reference lacks says why it holds no figure of it.
+  if (has_reference) {
+    ref_lacks_row <- reference_lacks_rows(
+      tbl_data, benchmark_data$metadata$ref, ref_withheld_rows,
+      ref_withheld_columns)
+    if (any(ref_lacks_row))
+      tbl <- tbl |>
+        gt::tab_footnote(
+          footnote = interpolate_translation(
+            sR$`tbl-abr-infection-rate`$reference_not_shown_footnote,
+            departments = format_integer(
+              benchmark_data$metadata$ref$infectious_agent_minimum_departments)),
+          locations = cells_body(
+            columns = sR$table_headers$pooled, rows = ref_lacks_row),
+          placement = "right")
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at
@@ -643,6 +666,7 @@ if (!is.null(tbl_data) &&
   tbl <- hide_engine_columns(
     tbl, prefixes = c("", "tested_"), suffixes = c("_own", "_ref")) |>
     leave_out_empty_quartiles(sR) |>
+    room_for_few_departments(sR, "_ref") |>
     open_limit_note(sR)
 
   tbl

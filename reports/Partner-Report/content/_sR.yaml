@@ -805,6 +805,14 @@ reference_lacking_table_note: >-
 # note above gives the edition's reason instead.
 reference_lacking_dataset_note: The reference dataset does not carry this table.
 
+tbl-validation-summary:
+  # Translators:
+  # A note beneath the table of the records the validation rules flagged, in the Partner Report.
+  # Each name in the table is a link to a web page with the rule's explanation.
+  rule_footnote: >-
+    Each name leads to the explanation of its rule. Your department's Validation
+    Report lists the records under the same numbers.
+
 tbl-abr-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with resistant infectious agents in your department's infants."
   n_footnote_engine: >-
@@ -819,17 +827,24 @@ tbl-abr-infection-rate:
   rate_footnote_engine: >-
     {column}: The infections in your department per 1000 patient-days with at
     least one infectious agent recorded resistant in this category.
+  # Translators: the note at the empty figure of the reference, in the two
+  # tables of resistances, for a row that the reference data do not have beneath
+  # its resistance category, while the department does. A whole number replaces
+  # {departments}.
+  reference_not_shown_footnote: >-
+    Fewer than {departments} departments in the reference found an infectious
+    agent of the row to which its resistance category applies.
   ast_table_note: >-
     {reference} reports how completely susceptibility testing was performed;
     the detected resistant infectious agents and the completeness of testing
     are both needed to interpret resistance burden.
 
 tbl-organism-resistance-rate:
-  n_footnote: "{column}: The number of resistant detections of this organism in your department's infants."
+  n_footnote: "{column}: The number of resistant detections of this infectious agent in your department's infants."
   n_footnote_engine: >-
     {column}: The infections in your department with at least one infectious
     agent at or beneath the row recorded resistant in this category.
-  rate_footnote: "{column}: The organism-specific resistance rate for your department (percentage of tested detections that are resistant)."
+  rate_footnote: "{column}: The infectious-agent-specific resistance rate for your department (percentage of tested detections that are resistant)."
   rate_footnote_engine: >-
     {column}: The percentage of your department's infections with a result for
     an infectious agent of the row in which at least one was recorded resistant
@@ -838,17 +853,16 @@ tbl-organism-resistance-rate:
 tbl-agent-per-infection-rate:
   n_footnote: "{column}: The aggregated number of infections with this infectious agent detected in your department's infants."
   n_footnote_engine: >-
-    {column}: The microbiologically confirmed infections in your
-    department's infants in which an infectious agent at or beneath the row
-    was found. The Total counts the infectious agents in all
-    microbiologically confirmed infections.
+    {column}: The infections in your department with an infectious agent of
+    the row; in the Total, the number of infectious agents.
   rate_footnote: "{column}: The percentage of infections in your department where this infectious agent was detected."
-  rate_footnote_engine: >-
-    {column}: The percentage of your department's microbiologically confirmed
-    infections with an infectious agent other than Unidentifiable, Not
-    listed, or a code the released list lacks in which an infectious agent at
-    or beneath the row was found. The Total gives the infectious agents per
-    100 microbiologically confirmed infections.
+  rate_footnote_engine: "{column}: The Agent-per-Infection Rate for your department."
+  # Translators: the note at the empty figure of the reference for an infectious
+  # agent that the reference data give no row, while the department has one. A
+  # whole number replaces {departments}.
+  reference_not_shown_footnote: >-
+    Fewer than {departments} departments in the reference found an infectious
+    agent of the row.
 
 tbl-device-associated-incidence-density-rates:
   n_footnote: "{column}: The aggregated number of device-associated infections in your department's infants."
@@ -878,13 +892,10 @@ tbl-infectious-agent-detection-rate:
   # frequency. Keep the anchor "@tbl-infectious-agent-detection-rate"
   # untranslated and exactly where it stands.
   intro_engine: >-
-    @tbl-infectious-agent-detection-rate shows, for each infection type, the
-    share of that type's infections that were tested and the positive share of
-    those tested infections whose test recorded at least one infectious agent.
-    Understanding these testing and positivity patterns helps in developing
-    targeted surveillance strategies, appropriate empirical therapy
-    guidelines, and infection prevention protocols tailored to your
-    department.
+    Understanding the testing and positivity patterns in
+    @tbl-infectious-agent-detection-rate helps in developing targeted
+    surveillance strategies, appropriate empirical therapy guidelines, and
+    infection prevention protocols tailored to your department.
   n_footnote: "{column}: The aggregated number of infections with identified infectious agents in your department's infants."
   rate_footnote: "{column}: The Infectious Agent Detection Rate for your department (percentage of infections with identified agent)."
   n_footnote_engine: "{column}: The aggregated number of your department's infections of the type whose test recorded an infectious agent."
@@ -911,36 +922,67 @@ tbl-antibiotic-utilization:
   rate_footnote_stored: >-
     {column}: The Antibiotic Exposure Density Rate calculated for your department's
     infants.
+tbl-patients-exposed:
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
+  n_footnote: "{column}: The patients in your department with at least one day of the factor."
 tbl-risk-density-rates:
+  # Translators: the introduction to the table of risk and protective factors.
+  # "@tbl-risk-density-rates" is a cross-reference anchor that Quarto replaces
+  # with the table's number; keep it untranslated and whole.
+  intro: >-
+    @tbl-risk-density-rates shows how often your department's infants were exposed
+    to invasive devices, ventilatory support, and antibiotics, and to protective
+    measures such as human milk, kangaroo care, and probiotics. The comparison
+    with the reference shows where your department differs from the others.
+  # Translators: the same introduction where the table shows no reference.
+  intro_no_reference: >-
+    @tbl-risk-density-rates shows how often your department's infants were exposed
+    to invasive devices, ventilatory support, and antibiotics, and to protective
+    measures such as human milk, kangaroo care, and probiotics.
+  # Translators: "the factor" is the device, support, or measure that a row of
+  # the table names, or any antibiotic.
   n_footnote: >-
+    {column}: The days with the factor in your department; for the AWaRe
+    categories, their days of therapy; for the share, all days of therapy.
+  # The same note for a dataset stored before the days of therapy.
+  n_footnote_stored: >-
     {column}: The aggregated number of days the risk/protective factor was present in
     your department's infants.
   rate_footnote: >-
     {column}: The Exposure Density Rate calculated for your department's infants.
 
 tbl-secondary-bsi-rates:
-  n_footnote: "{column}: The aggregated number of infections with secondary bloodstream infection in your department's infants."
+  n_footnote: "{column}: The infections in your department with a secondary BSI that names an infectious agent."
   rate_footnote: "{column}: The Secondary Bloodstream Infection Rate for your department (percentage of infections with secondary BSI)."
 
 tbl-ssi-rate-per-100-procedures:
   # Translators: in the footnotes beginning {column}, {column} is replaced by
   # the column's own heading from this table, already translated; keep it as
   # written.
-  n_footnote: "{column}: The surgical site infections attributed to your department's procedures of this row."
-  procedures_footnote: "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
+  n_footnote: "{column}: The surgical site infections of the row's type that are attributed to one of your department's surgical procedures."
+  procedures_footnote: "{column}: Your department's surgical procedures, the same for every type of SSI; the rate stands per 100 of them."
+  # The same two notes in the view with the procedure groups and their strata,
+  # each of whose rows counts procedures of its own.
+  n_footnote_groups: "{column}: The surgical site infections attributed to your department's procedures of this row; the row of a type counts that type alone."
+  procedures_footnote_groups: "{column}: Your department's surgical procedures of this row; the rate stands per 100 of them."
   rate_footnote: "{column}: The Surgical Site Infection Rate for your department."
 
 tbl-surgical-procedure-rates:
-  # Translators: the sentence introducing the surgery table, printed only
-  # where the table prints; where it does not, the section's remaining
-  # introduction stands alone. "@tbl-surgical-procedure-rates" is a
-  # cross-reference anchor Quarto replaces with the table's number; keep it
-  # untranslated and exactly where its sentence places it, as moving or
-  # altering it breaks the reference.
+  # Translators: the introduction to the table of surgical procedures.
   intro: >-
-    @tbl-surgical-procedure-rates shows, for your department, the share of
-    patients operated on and the operations per patient operated on, per
-    procedure group.
+    The kinds of operations in a department bear on its infection rates. The
+    reference shows how your department's differ from those of the others.
+  # Translators: the same introduction where the table shows no reference.
+  intro_no_reference: >-
+    The kinds of operations in a department bear on its infection rates.
+  # Translators: the note at the empty figures of the reference for a procedure
+  # group that it gives together with others; {row} is the label of the row that
+  # has them, `joined_groups`. Put it in your language's own quotation marks.
+  joined_group_note: "The reference gives this group within “{row}”."
+  # Translators: this sentence follows the note that names those groups, at the
+  # label of the row that has them together.
+  joined_groups_own_note: "Your department's figures stand in the rows of these groups."
   # The department's own figures for the two measures; the "No." counts use the
   # shared per-measure footnotes in `common.yaml`.
   share_rate_footnote: >-

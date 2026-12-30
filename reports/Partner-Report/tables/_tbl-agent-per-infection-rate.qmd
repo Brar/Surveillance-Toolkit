@@ -32,7 +32,7 @@ include_localised("_methods-agent-per-infection.Rmd")
 
 ```{r}
 #| output: asis
-#| eval: !expr 'isTRUE(params$includeAgentPerInfectionRateTable) && ia_landscape_calls("ia_landscape")'
+#| eval: !expr 'isTRUE(params$includeAgentPerInfectionRateTable) && ia_landscape_calls("ia_landscape") && !ia_landscape_calls("ia_landscape_with_headings")'
 cat(ia_landscape_open())
 ```
 
@@ -99,6 +99,10 @@ if (!is.null(tbl_data) &&
   # show department rows only, as the not-comparable callout says it does.
   if (!has_reference)
     tbl_data <- tbl_data |> dplyr::select(!dplyr::ends_with("_ref"))
+  # The table shows the reference's share of a type nowhere, and the join can
+  # bring those of types that the department's own table does not have.
+  tbl_data <- tbl_data |> dplyr::select(!dplyr::ends_with(
+    paste0("_", names(ia_type_headers), "_ref")))
 
   cw <- compute_col_widths(tbl_data, stub_min = 32, has_reference = has_reference, base_font_size = 9)
 
@@ -123,7 +127,10 @@ if (!is.null(tbl_data) &&
     partner_own_ci_text(sR, fmt_ci, "pooled_own_ci_text") |>
     partner_ref_ci_texts(
       sR, fmt_ci, quartile_minimum = ia_ref_q_min,
-      share = if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE)
+      share = if ("level" %in% names(tbl_data)) tbl_data$level != 0 else TRUE,
+      ratio = rounded_ratios(
+        benchmark_data$metadata$ref,
+        if ("level" %in% names(tbl_data)) tbl_data$level == 0 else FALSE))
   for (ia_type in names(ia_types)) {
     tbl_data <- partner_own_ci_text(
       tbl_data, sR, fmt_ci, paste0("ci_text_", ia_type),
@@ -133,10 +140,10 @@ if (!is.null(tbl_data) &&
 
   tbl <- tbl_data |>
     # NEOIPC-PERMANENT(dataset-format): see `_tbl-abr-infection-rate.qmd`.
-    dplyr::select(-tidyselect::any_of(c(
-      "n_ref", ".ontology_path", ".ontology_path_own"))) |>
+    dplyr::select(-tidyselect::any_of(c("n_ref", ".ontology_path"))) |>
     dplyr::mutate(
-      group = ia_printed_names(tbl_data, sR$total),
+      group = ia_printed_names(
+        tbl_data, sR$total, translated = list_names$infectious_agents),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -188,20 +195,13 @@ if (!is.null(tbl_data) &&
   # Columns no cell shows: the engine's tree bookkeeping and the per-row
   # denominators. `level` stays, hidden, for the stub indent; `rank`,
   # `node_id`, and `parent_id` are consumed below as precomputed row vectors.
-  # The benchmark join has suffixed every measure: the infection-type
-  # measures appear for the reference too, and only the department's pooled
-  # share of a type is ever shown.
   if (ia_engine) {
     ia_type_own <- paste0(
       as.vector(outer(c("n_", "total_"), names(ia_types), paste0)), "_own")
-    ia_type_ref <- paste0(
-      as.vector(outer(
-        c("n_", "total_", "pooled_", "ci_lower_", "ci_upper_"),
-        names(ia_types), paste0)), "_ref")
     tbl <- tbl |> dplyr::select(-tidyselect::any_of(c(
       "node_id", "parent_id", "rank", "quartile_departments_ref",
       "n_total_only_own", "n_total_only_ref", "total_own", "total_ref",
-      ia_type_own, ia_type_ref)))
+      ia_type_own)))
   }
 
   # Row styling: the engine styles by `rank` and the row identity; the older
@@ -223,6 +223,8 @@ if (!is.null(tbl_data) &&
     tbl_data$rank %in% ia_italic_ranks
   else
     tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
+  ia_italic <- ia_italic &
+    !ia_translated_rows(tbl_data, list_names$infectious_agents)
 
   tbl <- tbl |>
     gt(rowname_col = "group") |>
@@ -429,7 +431,9 @@ if (!is.null(tbl_data) &&
         level = if (has_reference) 2 else 1
       ) |>
       tab_footnote(
-        footnote = sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$type_share_footnote,
+          column = sR$`tbl-agent-per-infection-rate`$type_columns_label),
         locations = cells_column_spanners(spanners = "agent_type_shares"),
         placement = "right"
       )
@@ -452,6 +456,17 @@ if (!is.null(tbl_data) &&
     )
 
   if (ia_engine) {
+    tbl <- tbl |>
+      tab_footnote(
+        footnote = sR$`tbl-agent-per-infection-rate`$identified_footnote,
+        locations = cells_column_spanners(spanners = "infectious_agent_detection_rate"),
+        placement = "right") |>
+      tab_footnote(
+        footnote = interpolate_translation(
+          sR$`tbl-agent-per-infection-rate`$total_footnote, row = sR$total),
+        locations = cells_stub(rows = tbl_data$level == 0),
+        placement = "right")
+
     # A share is flagged where its denominator is sparse; the Total, a count
     # and not a share, is flagged on its own count. The denominators are not
     # printed, so the footnote marks the share itself. The stored flag
@@ -476,8 +491,8 @@ if (!is.null(tbl_data) &&
     # stored without one carries the no-interval note alone.
     ia_few_infants <- ia_flag_fig & few_infants_rows(tbl_data) &
       !ia_no_interval
-    # A group or agent row prints a share over microbiologically confirmed
-    # infections, so its footnote takes the share form.
+    # A group or agent row prints a share over the infections with an identified
+    # infectious agent, so its footnote takes the share form.
     sparse_note <- interpolate_translation(
       if (include_rate_ci) sR$sparse_data_share_footnote
       else sR$sparse_data_share_footnote_no_ci,
@@ -549,7 +564,9 @@ if (!is.null(tbl_data) &&
       tbl <- tbl |>
         gt::tab_footnote(
           footnote = interpolate_translation(
-            sR$`tbl-agent-per-infection-rate`$total_only_footnote,
+            if (is_count_one(ia_total_only))
+              sR$`tbl-agent-per-infection-rate`$total_only_footnote_one
+            else sR$`tbl-agent-per-infection-rate`$total_only_footnote,
             count = format_integer(ia_total_only)),
           locations = cells_body(
             columns = sR$table_headers$count,
@@ -590,7 +607,8 @@ if (!is.null(tbl_data) &&
 
   tbl <- add_infectious_agents_source_note(
     tbl,
-    list(benchmark_data$metadata$own, benchmark_data$metadata$ref))
+    list(benchmark_data$metadata$own, benchmark_data$metadata$ref),
+    tbl_data)
 
   # n.o.s. definition source note: the engine marks a residual row by its
   # identity, the older table by its taxon. The footnote beside `nos_footnote`
@@ -612,7 +630,25 @@ if (!is.null(tbl_data) &&
   if (ia_engine && ia_groups && any(ia_summary, na.rm = TRUE)) {
     tbl <- tbl |>
       gt::tab_source_note(
-        source_note = sR$summary_block_note)
+        source_note = ia_summary_note(
+          tbl_data, ia_summary, sR, list_names$infectious_agents))
+  }
+
+  # A row that the reference lacks says why it holds no figure of it.
+  if (has_reference) {
+    ref_lacks_row <- reference_lacks_rows(
+      tbl_data, benchmark_data$metadata$ref, ref_withheld_rows,
+      ref_withheld_columns)
+    if (any(ref_lacks_row))
+      tbl <- tbl |>
+        gt::tab_footnote(
+          footnote = interpolate_translation(
+            sR$`tbl-agent-per-infection-rate`$reference_not_shown_footnote,
+            departments = format_integer(
+              benchmark_data$metadata$ref$infectious_agent_minimum_departments)),
+          locations = cells_body(
+            columns = sR$table_headers$pooled, rows = ref_lacks_row),
+          placement = "right")
   }
 
   # The reference's withheld rows stand noted on their blanked figures, at
@@ -704,26 +740,27 @@ if (!is.null(tbl_data) &&
   # benchmark saved without them prints none. The rendered rows stand in
   # the stored order, so the built table's labels name the rows when their
   # counts differ.
-  ia_contrib <- contributors_note(benchmark_data, ia_slot, sR, rule = "count",
-                                  units = sR$contributors$unitsConfirmedInfections,
-                                  row_labels = as.character(tbl$`_data`$group))
+  ia_contrib <- contributors_note(
+    benchmark_data, ia_slot, sR,
+    measures = agent_quartile_measures(
+      tbl_data, as.character(tbl$`_data`$group), sR, "_ref"))
   if (has_reference && length(ia_contrib))
     tbl <- tbl |>
       gt::tab_source_note(source_note = ia_contrib)
 
   # The engine's workings stand beside the figures and are never printed:
-  # each infection type's own figures and reference workings under their
-  # family suffixes, and the department's under `_own`.
+  # those of the department's share of each infection type under the type's
+  # suffix, and those of the pooled figures under `_own` and `_ref`.
   tbl <- hide_engine_columns(
     tbl, suffixes = c(
-      as.vector(outer(paste0("_", names(ia_types)),
-                      c("_own", "_ref"), paste0)),
+      if (length(ia_types) > 0) paste0("_", names(ia_types), "_own"),
       "_own", "_ref")) |>
     leave_out_empty_quartiles(sR) |>
     open_limit_note(sR)
 
   gt_explain_abbreviations(
-    tbl, sR, show = !isFALSE(params$includeAgentPerInfectionRateTable))
+    tbl, sR,
+    show = !ia_groups || !isFALSE(params$includeAgentPerInfectionRateTable))
 } else {
   no_data_table()
 }
@@ -737,6 +774,7 @@ cat(ia_landscape_close())
 
 ```{r}
 #| output: asis
+#| label: agent_table_not_comparable
 if (not_comparable_here(ia_slot, not_comparable_tables)) {
   cat("\n\n::: {.callout-warning}\n")
   cat(sR$not_comparable_note, "\n")
@@ -751,6 +789,7 @@ if (not_comparable_here(ia_slot, not_comparable_tables)) {
 
 ```{r}
 #| output: asis
+#| label: agent_table_outliers
 if (check_outlier_interpretation) {
   states <- metric_registry[[ia_slot]]
   if (has_outliers(states)) {

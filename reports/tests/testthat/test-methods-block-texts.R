@@ -89,8 +89,8 @@ expected_texts <- list(
     "The confidence intervals of the quartiles come from a parametric",
     "bootstrap of the departments' rates."),
   surgical_procedures = paste(
-    "The table gives the share of patients with at least one surgical",
-    "procedure of the group and the operations per patient operated on, by",
+    "The table gives the share of patients operated on and the operations per",
+    "patient operated on, for all surgical procedures together and for each",
     "procedure group."),
   incidence_density = paste(
     "Incidence density rates count the episodes of the infection type of",
@@ -151,14 +151,12 @@ expected_texts <- list(
     "received intensive skin-to-skin contact for at least 2 hours on a",
     "given calendar day. Antibiotic days are counted from the first dose to",
     "the last dose of a therapy inclusive, including days where doses were",
-    "skipped, but not days after the last dose. Antibiotic exposure is",
-    "recorded per individual substance. For reporting, substance-days are",
-    "aggregated into the 2025 WHO AWaRe categories (Access, Watch, Reserve,",
-    "and Not classified); the row of each category counts its substance-days",
-    "per 100 patient-days, and the Access share gives the Access",
-    "substance-days as a percentage of all substance-days, the Not",
-    "classified included; combination therapy means a single patient-day",
-    "may contribute substance-days to multiple categories."),
+    "skipped, but not days after the last dose. Antibiotics are counted in",
+    "two ways. The patient-days with treatment count a day once, however many",
+    "antibiotics were given. The days of therapy count each antibiotic by",
+    "itself, so that a day with two antibiotics counts twice. They are given",
+    "for the WHO's AWaRe categories of 2025, per 100 patient-days and, for",
+    "Access, Watch, and Reserve, as a share of all days of therapy."),
   risk_density_stored = paste(
     "Exposure density rates measure the number of days a risk or protective",
     "factor was present per 100 patient-days. A catheter day or a day of",
@@ -183,18 +181,24 @@ expected_texts <- list(
     "per {scale} patient-days, and the patients receiving a substance or",
     "group are given as a share of the patients given any antibiotic",
     "(NeoIPC Core Protocol version 1.2, p. 44). Antibiotic days are counted",
-    "from the first dose to the last dose of a therapy inclusive. Each",
-    "substance is counted separately; a patient receiving two antibiotics",
-    "on the same day contributes one day to each substance's tally."),
+    "from the first dose to the last dose of a therapy inclusive."),
   ssi_rate = paste(
-    "The table gives, per 100 surgical procedures of the row, the surgical",
-    "site infections attributed to a surgical procedure the row counts. An",
-    "infection is attributed by date to the most recent surgical procedure",
-    "whose follow-up window holds it; an infection already present at the",
-    "time of surgery leaves the rate together with its procedure, and its",
-    "number stands in a column of its own. The rate counts only infections",
-    "recorded during the stay of the procedure or a later stay in the same",
-    "department."),
+    "The table gives the surgical site infections (SSIs) per 100 surgical",
+    "procedures, for all SSIs together and for each type: superficial",
+    "incisional, deep incisional, and organ/space. Each of these rows counts",
+    "the same surgical procedures."),
+  ssi_rate_groups = paste(
+    "Below them, the row of a procedure group gives all SSIs of that group",
+    "per 100 of its procedures. The rows beneath a group divide its procedures",
+    "by infection risk."),
+  ssi_rate_attribution = paste(
+    "An SSI is attributed by date to the most recent surgical procedure whose",
+    "follow-up window holds it. Where signs of infection were already found",
+    "during that procedure, at the depth of the later SSI, the rate counts",
+    "neither the procedure nor any SSI attributed to it. Nor does it count a",
+    "procedure on the day of the patient's death. The rate counts only",
+    "infections recorded during the stay of the procedure or a later stay in",
+    "the same department."),
   patients_exposed = paste(
     "For each factor, the table gives the share of all patients with at",
     "least one day of the factor and the mean days of the factor per",
@@ -202,16 +206,18 @@ expected_texts <- list(
     "the mean above the typical exposed patient's days.")
 )
 
-# Which methods file prints each unbranched text; the risk-density and
+# Which methods file prints each unbranched text, that on the surgical
+# procedures where the table of them prints; the risk-density and
 # secondary-BSI files branch on their shape and stand in their own test, and
-# so do the interval texts of `_methods.Rmd`, which branch on the CI flags,
-# the reference, and the shape of the data — they stand in the tests below.
+# so do the SSI file, which has a sentence for the view with the procedure
+# groups, and the interval texts of `_methods.Rmd`, which branch on the CI
+# flags, the reference, and the shape of the data — they stand in the tests
+# below.
 methods_printed_in <- list(
   "_methods-patient-population.Rmd" = "crude_rates",
   "_methods-surgical-procedures.Rmd" = "surgical_procedures",
   "_methods-incidence-density.Rmd" = "incidence_density",
   "_methods-device-associated.Rmd" = "device_associated",
-  "_methods-ssi-rate.Rmd" = "ssi_rate",
   "_methods-patients-exposed.Rmd" = "patients_exposed"
 )
 
@@ -229,7 +235,9 @@ test_that("the shared resources hold the decided wording of every methods text h
 test_that("both reports print every methods text entire", {
   for (report in methods_files) {
     local((function() {
+      on.exit(rm(list = "surgery_prose_names_table", envir = globalenv()))
       install_render_setup(report, "none")
+      surgery_prose_names_table <<- TRUE
       for (file in names(methods_printed_in)) {
         out <- collapse_ws(methods_text(report, file))
         for (key in methods_printed_in[[file]]) {
@@ -242,6 +250,27 @@ test_that("both reports print every methods text entire", {
       surgery <- collapse_ws(
         methods_text(report, "_methods-surgical-procedures.Rmd"))
       expect_no_match(surgery, "calculated per 100 patients", fixed = TRUE)
+    })())
+  }
+})
+
+test_that("the SSI text speaks of the procedure groups only where the table prints them", {
+  for (report in methods_files) {
+    local((function() {
+      install_render_setup(report, "none")
+      printed <- function(value) {
+        params <<- list(includeSsiRateGroupsAndStrata = value)
+        trimws(collapse_ws(methods_text(report, "_methods-ssi-rate.Rmd")))
+      }
+      expect_identical(
+        printed(FALSE),
+        paste(expected_texts$ssi_rate, expected_texts$ssi_rate_attribution),
+        info = report)
+      expect_identical(
+        printed(TRUE),
+        paste(expected_texts$ssi_rate, expected_texts$ssi_rate_groups,
+              expected_texts$ssi_rate_attribution),
+        info = report)
     })())
   }
 })
@@ -303,11 +332,11 @@ test_that("the risk-density and secondary-BSI texts follow their table's shape",
           expect_match(sb, stored_sb, fixed = TRUE,
                        info = paste(report, "secondary_bsi_stored"))
           # The stored tables carry neither the Not classified category nor
-          # the Access share nor a Followed up column; the texts name none,
+          # the share of Access nor a Followed up column; the texts name none,
           # and the stored secondary-BSI text gives the rate's follow-up
           # denominator without the share beside it.
           expect_no_match(rd, "Not classified", fixed = TRUE)
-          expect_no_match(rd, "Access share", fixed = TRUE)
+          expect_no_match(rd, "days of therapy", fixed = TRUE)
           expect_no_match(sb, "beside it, the share", fixed = TRUE)
         }
         # Each variant stands on its own: the other variant's text is
@@ -424,8 +453,9 @@ test_that("both reports' risk-factor methods name the AWaRe classification's 202
         setup_definition(report, "risk_density_rate_engine")
         setup_definition(report, "secondary_bsi_rate_engine")
         out <- collapse_ws(methods_text(report, "_methods-risk-density.Rmd"))
-        expect_match(out, "aggregated into the 2025 WHO AWaRe categories",
-                     fixed = TRUE, info = paste(report, engine))
+        expect_match(out, if (engine) "the WHO's AWaRe categories of 2025" else
+          "aggregated into the 2025 WHO AWaRe categories",
+          fixed = TRUE, info = paste(report, engine))
         # The methods name the classification and print nothing more of it:
         # no digital object identifier, no licence terms.
         expect_no_match(out, "10.2471", fixed = TRUE)

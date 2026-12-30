@@ -28,18 +28,8 @@ table_switches <- c(
   "tbl-reconciliation-summary" = "includeValidationSummaryTable")
 
 # The calls of gt_explain_abbreviations() in the chunks of a table's file.
-# knitr leaves out the code of a chunk whose `eval` option is not true, which it
-# reads in the global environment, so every table is switched on there.
 explaining_calls <- function(report, table) {
-  before <- get0("params", envir = globalenv(), inherits = FALSE)
-  assign("params", as.list(stats::setNames(
-    rep(TRUE, length(table_switches)), table_switches)), envir = globalenv())
-  on.exit(if (is.null(before)) rm("params", envir = globalenv())
-          else assign("params", before, envir = globalenv()))
-  code <- knitr::purl(
-    report_path(report, "tables", paste0("_", table, ".qmd")), quiet = TRUE,
-    documentation = 0L, output = tempfile(fileext = ".R"))
-  on.exit(unlink(code), add = TRUE)
+  code <- written_code(report_path(report, "tables", paste0("_", table, ".qmd")))
   found <- list()
   walk <- function(node) {
     if (!is.call(node)) return(invisible())
@@ -47,8 +37,7 @@ explaining_calls <- function(report, table) {
       found[[length(found) + 1L]] <<- node
     for (part in as.list(node)[-1L]) if (!missing(part)) walk(part)
   }
-  for (statement in as.list(parse(code, encoding = "UTF-8", keep.source = FALSE)))
-    walk(statement)
+  for (statement in as.list(code)) walk(statement)
   found
 }
 
@@ -71,9 +60,12 @@ test_that("each table that prints an abbreviation explains it, under the switch 
     # The Partner Report runs it and hides the table afterwards.
     calls <- explaining_calls("Partner-Report", table)
     expect_length(calls, 1L)
-    expect_identical(
-      deparse(calls[[1L]]$show),
-      sprintf("!isFALSE(params$%s)", table_switches[[table]]), label = table)
+    shown <- sprintf("!isFALSE(params$%s)", table_switches[[table]])
+    # The table down to the species runs the same chunk, and only where it is
+    # shown.
+    if (table == "tbl-agent-per-infection-rate")
+      shown <- paste("!ia_groups ||", shown)
+    expect_identical(deparse(calls[[1L]]$show), shown, label = table)
   }
   for (report in c("Reference-Report", "Partner-Report"))
     for (table in setdiff(names(table_switches), explaining))

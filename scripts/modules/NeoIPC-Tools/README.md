@@ -51,6 +51,7 @@ principles, the capability matrix, and the verification gates — lives in
 | `Public/UserRoleMigration.ps1` | **Move users to the current roles** (`Update-NeoIPCUserRoleAssignment`): after a deployment that carries the roles of `metadata/common/README.md`, take the retired roles from every user in one update of the user, which marks its sessions as expired, adding the reopen role to the delete role's holders when asked to, disable instead an account they would leave without a role, and delete the retired roles and groups, asking once, after DHIS2 has validated each role change without writing it ([Moving Users to the Current Roles](#moving-users-to-the-current-roles)) |
 | `Public/PatientRemoval.ps1` + `Private/PatientRemoval.ps1` | **Remove patients** entered in error (`Remove-NeoIPCPatient`): select them by department and patient ID or by UID, refuse what a deletion would take with it unseen, preview with DHIS2's own dry run, confirm once, delete one patient per request, and prove each deletion by reading it back; the planning half is free of I/O ([Removing Patients](#removing-patients)) |
 | `Public/RecordedOptionCodes.ps1` + `Private/RecordedOptionCodes.ps1` + `NeoIPC-Tools.format.ps1xml` | **Check and correct recorded option codes** (`Find-NeoIPCUnresolvedOptionValue`, `Update-NeoIPCRecordedOptionCode`, `Remove-NeoIPCUnlistedOption`): every value recorded under an option-set data element or attribute of `NEOIPC_CORE` that resolves to no current option of its set, read as a superuser in every org unit, in pages or by UID, and checked against an inventory of the records' UIDs; the rewrite of event values from old codes to new ones, validated by DHIS2 before one confirmation, written in requests of 100 events, and read back; and the delete of options no set lists, refused while a set, an option group, a program rule action, or a recorded value names them, and read back; the reader, the metadata scope, the tally of recorded values, the event-update payload, the reading of DHIS2's import report, and the reads of options and what names them live in the private half ([Checking and Correcting Recorded Option Codes](#checking-and-correcting-recorded-option-codes)) |
+| `Public/EnvironmentScoping.ps1` | The one place the module writes the process environment (`Use-ScopedEnvironment`): it applies the given variables for a script block and restores the caller's own in a `finally`, a `$null` value removing the variable rather than leaving it present and empty |
 | `Public/ReportHelpers.ps1` | Report-build helpers — scoped auth env vars, Quarto/Rscript invocation, locale resolution, build summaries |
 | `Public/BuildReport.ps1` | The build report every report wrapper writes (`Write-NeoIPCBuildReport`), its steps, and the parameters it records, with the report's JSON schema owned in one place |
 | `Public/ReportEdition.ps1` + `Private/DatasetText.ps1` | The report edition surface: the render parameters of one preset in a report's `presets.json` (`Get-NeoIPCReportPreset`), the preset parameters an edition-set build cannot forward (`Get-NeoIPCReferenceEditionPresetConflict`, which `Build-ReferenceReport.ps1 -EditionSet` refuses on), the DOI given for each report of an edition set (`Resolve-NeoIPCReferenceEditionDoi`), the number of departments a serialized reference dataset was built from (`Get-NeoIPCReferenceDatasetDepartmentCount`), which R decodes with `jsonlite::unserializeJSON` and which `Build-ReferenceReport.ps1` gates its floor of contributing departments on, the published report that such a dataset is, if any (`Get-NeoIPCReferenceDatasetEdition`), the class or range that a Partner Report's file name gives for its reference (`Get-NeoIPCComparedReferenceName`), and whether a path lies in a directory, links followed (`Test-NeoIPCPathWithin`), or a folder that exists in another, in whatever spelling (`Test-NeoIPCFolderWithin`) |
@@ -166,12 +167,14 @@ committed metadata is stale, or was hand-edited in another form, and must be com
 `build-metadata` job fails when the build changed anything under `metadata/`.
 `Compare-NeoIPCGeneratedMetadata` reports the generator drift without writing.
 
-> **Additive-writer limit.** `ConvertFrom-NeoIPCMetadataJson` writes/overwrites files for the objects it
-> is given but never **deletes** the expression files (or prunes the CSV rows) of a generated object that
-> regeneration **drops or renames** (lowering the slot count, or an ontology change that removes/renames a
-> rule). Those orphaned `expressions/<rule>/*.dhis2` files linger as unchanged tracked files that
-> `git status` does not flag, so the automatic drift-as-git-diff guarantee covers **additions and content
-> changes but not removals/renames** — the orphaned files must currently be deleted by hand.
+> **Removals and renames.** `ConvertFrom-NeoIPCMetadataJson` itself only writes the files its own rows name — a partial
+> caller never deletes a file it was not given. `Update-NeoIPCGeneratedMetadataDirectory` closes that gap for the full
+> re-materialize: after the tables are written it sweeps `expressions/` against them, deleting every `.dhis2` no cell
+> names and pruning the directories that then stand empty. So a generated object that regeneration **drops or renames**
+> (lowering the slot count, or an ontology change that removes/renames a rule) leaves no orphan, and the automatic
+> drift-as-git-diff guarantee covers **additions, content changes, and removals/renames alike** — except a whole family
+> that drops to zero rows: its `.csv` is not rewritten, its stale references keep their expression files in place, and
+> retiring it is a hand decision.
 
 **The rule this enforces: a program-rule expression that _enumerates an externally-sourced set_ is
 GENERATED from that source, never hand-authored.** The membership sets — the ontology's viruses
@@ -1224,14 +1227,19 @@ catalogue onto a package removes any translation that the package carries of the
 
 DHIS2 marks `name` translatable on every object, so the surface is large even so, and
 much of it is internal labels. Each string gets a Weblate
-**priority** (`#, priority:NNN`) from `$NeoIPCMetadataTranslationPriorities`, so
-translators clear the user-facing strings first: form-entry labels (`200`) > option
-values / notifications (`150`) > user-facing titles (`100`, the default) > the internal
-remainder (such as data-element names, `10`). Org units are not in the catalogue
-at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never reach it. Retune
-that table as needs change. The flag goes in the template and nowhere else: Weblate
-treats `po/metadata.pot` as this bilingual component's source translation, reads the
-flag there, and strips it when writing each language.
+**priority** (`#, priority:NNN`), and Weblate offers the higher number first: the texts
+that state an infection definition (`300`, named in `$NeoIPCMetadataDefinitionTexts`) >
+what always stands on the screen, the names of fields, options, sections, and stages
+(`200`) > help texts, messages of the rules, and notifications (`150`) > names in lists
+and analyses (`100`, the default) > the internal remainder (such as data-element names,
+`10`), the bands below the first by `$NeoIPCMetadataTranslationPriorities`. Org units are
+not in the catalogue at all: the excluded types (`$NeoIPCMetadataExcludedTypes`) never
+reach it. Retune that table as needs change, and name a new field of a definition in the
+list. The flag goes in the template and nowhere else: Weblate treats `po/metadata.pot` as
+this bilingual component's source translation, reads the flag there, and strips it when
+writing each language. It reaches only a language that is added to Weblate afterwards; for
+the others the same priorities are set on Weblate
+([`docs/weblate-component-configuration.md`](../../../docs/weblate-component-configuration.md)).
 
 **Direction matters, and it is not symmetric.** This module **writes** `po/metadata.pot`
 and reads it back nowhere; it **reads** `po/metadata.<lang>.po` and writes them never.
@@ -1311,6 +1319,7 @@ runs `msgfmt -c` (via WSL on Windows) when gettext is available.
 | DataElements | `Get-NeoIPCDataElementCodes` |
 | PAT | `Read-DHIS2PersonalAccessToken`, `Remove-DHIS2PersonalAccessToken`, `Clear-DHIS2PersonalAccessTokens` |
 | User | `Read-UserInfo`, `Update-NeoIPCUserRoleAssignment` |
+| Environment | `Use-ScopedEnvironment` |
 | Quarto | `Resolve-NeoIPCReportHostname`, `Invoke-WithNeoIPCAuth`, `Invoke-QuartoRender`, `Invoke-Rscript`, `Build-QmdParamPairs`, `Format-QmdParamValue`, `Write-NeoIPCBuildReport`, `New-NeoIPCBuildStep`, `Complete-NeoIPCBuildStep`, `Get-NeoIPCParameterSnapshot`, `Get-NeoIPCRenderLogLevel`, `Test-NeoIPCRenderAnnouncement`, `Test-NeoIPCRenderWarningHead`, `Test-QuartoInstallation`, `Split-NeoIPCLocale`, `Resolve-NeoIPCLocaleQmd`, `Resolve-NeoIPCReportFolder`, `Initialize-NeoIPCReportFolder` |
 | InfectiousAgents | `Find-NextFreeInfectiousAgentId`, `Add-NeoIPCInfectiousAgentUid`, `Get-NeoIPCInfectiousAgentCodeSet`, `Export-NeoIPCInfectiousAgentCodeSet`, `Build-NeoIPCReportingGroupDefinition` |
 | Metadata pipeline | `ConvertFrom-NeoIPCMetadataJson`, `ConvertTo-NeoIPCMetadataJson`, `Compare-NeoIPCMetadata`, `Test-NeoIPCMetadataRoundTrip`, `Merge-NeoIPCMetadataJson`, `Select-NeoIPCMetadataClosure`, `Test-NeoIPCMetadataExpression`, `Update-NeoIPCMetadata`, `New-NeoIPCMetadataPackage`, `Export-NeoIPCMetadataTranslation`, `Import-NeoIPCMetadataTranslation`, `Update-NeoIPCMetadataDirectory` |

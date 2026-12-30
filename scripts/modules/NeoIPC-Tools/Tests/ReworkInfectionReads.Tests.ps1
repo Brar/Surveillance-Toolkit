@@ -35,8 +35,9 @@
 
 BeforeDiscovery {
     # Whether R can load gt, which the decimal-mark reads need: the metadata
-    # job installs gt, so this gate's R half runs there on every push; where a
-    # local R has no gt, the tests that need gt skip.
+    # job installs gt through the shared R setup, so this gate's R half runs
+    # there on every push; where a local R has no gt, the tests that need gt
+    # skip, and on CI they fail.
     $rscriptPath = (Get-Command Rscript -ErrorAction SilentlyContinue)?.Source
     $hasGt = [bool]$rscriptPath -and
         ((& $rscriptPath --vanilla -e 'cat(requireNamespace("gt", quietly = TRUE))' 2>$null) -eq 'TRUE')
@@ -154,7 +155,7 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             $out | Should -MatchExactly '\bPASS\b' -Because 'the opening gives counts, the mean of infections per patient has no time base, and a dataset without the slot leaves the field out'
         }
 
-        It 'the setups take the decimal mark from gt through table_decimal_mark' -Skip:(-not $hasGt) {
+        It 'the setups take the decimal mark from gt through table_decimal_mark' -Skip:(-not $env:CI -and -not $hasGt) {
             # The mark is read once, where the report's gt locale is already at
             # hand, through the formatter that prints the tables, and prose and
             # tables both take it: French, Turkish,
@@ -667,11 +668,11 @@ cat(if (refused_null && refused_absent && stood) "PASS" else "FAIL", "\n")
                 $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "opening"\)') -Because "$setup puts the opening-form note, the lower-case clause the code closes, in the infectious-agent opening's place: the opening's lead-in stands before it, so a capital sentence would read wrong after the comma"
                 $text | Should -Match 'infectious_opening_clauses <- if \(!show_infectious_opening \|\|\s+!infectious_opening_printable\) "" else' -Because "$setup prints the per-type clause block only where the opening itself prints: a note already standing in the opening's place says the figures are missing, and the block would only repeat it"
                 $text | Should -Match ('else\s*\r?\n\s+opening_omitted\(sR, ' + $flagName + ', "types"\)') -Because "$setup puts the per-type figures' own sentence in the clause block's place where an opening that prints loses its type counts"
-                $flagIndex = $text.IndexOf('show_section_infectious  <-')
+                $flag = [regex]::Match($text, '(?m)^show_section_infectious +<-')
                 $selectorIndex = $text.IndexOf('severe_infections_clause(')
-                $flagIndex | Should -BeGreaterOr 0 -Because "$setup keeps the aligned section-flag block the opening flags read"
+                $flag.Success | Should -BeTrue -Because "$setup defines the section flag the opening flags read"
                 $selectorIndex | Should -BeGreaterOr 0 -Because "$setup carries the severe-infections selector call"
-                $flagIndex | Should -BeLessThan $selectorIndex -Because "$setup computes the section flags before the selectors that read them"
+                $flag.Index | Should -BeLessThan $selectorIndex -Because "$setup computes the section flags before the selectors that read them"
             }
             foreach ($content in 'Partner-Report/_content.qmd', 'Reference-Report/_content.qmd') {
                 $text = Get-ReportSource $content
@@ -860,19 +861,95 @@ cat(if (shown(present) && !shown(gone) && !shown(norow) &&
 
     }
 
-    Context 'the job that runs these tests installs gt' {
+    Context 'the shared R setup these checks run through installs gt' {
 
-        It 'the R install step installs gt and its version line fails the step without it' {
-            # The decimal-mark reads check what gt prints and skip where gt is
-            # absent; the version line below the install makes that skip
-            # impossible in the metadata job, which installs gt from CRAN and
-            # names it where packageVersion refuses the step if the install did
-            # not take. The gate's mark expectations are written against
-            # gt 1.4.0, so the step pins that version.
-            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'workflows' 'build.yml') -Raw
-            $workflow | Should -Match 'install\.packages\("gt"' -Because 'the metadata job installs gt, so its R tests read what gt prints'
-            $workflow | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
-            $workflow | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the step pins the gt version the gate reads are written against'
+        It 'the R setup installs gt and its version line fails the step without it' {
+            # The decimal-mark reads check what gt prints; the version line
+            # below the install names a missing gt at the step that should have
+            # brought it, in the jobs that take this setup, which installs gt
+            # and names it where packageVersion refuses the step if
+            # the install did not take. The gate's mark expectations are
+            # written against gt 1.4.0, so the setup pins that version. The
+            # assertions read the composite action, where the install now
+            # stands, and the workflow, where both jobs that read R must take
+            # the setup through that action: a job installing R by a second
+            # copy would run its R checks where no version line refuses a
+            # missing gt.
+            $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw
+            $setup | Should -Match 'function\(server\) install\.packages\(missing_for\("gt"\)' -Because 'the shared R setup installs gt through its helper, which asks one package server after the other, so the R checks read what gt prints'
+            $setup | Should -Match 'for \(p in c\([^\r\n]*"gt"' -Because 'the version line names gt, and packageVersion fails the step when gt is missing'
+            $setup | Should -Match 'identical\(format\(packageVersion\("gt"' -Because 'the setup pins the gt version the gate reads are written against'
+            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
+            foreach ($job in 'build-metadata', 'report-r-tests') {
+                @($workflow.jobs.$job.steps | Where-Object { $_.uses -eq './.github/actions/setup-r' }).Count |
+                    Should -Be 1 -Because "$job runs its R checks through the shared setup, so it cannot drift to an R without the pinned gt"
+            }
+        }
+
+        It 'the R setup is done with gt once nothing that gt needs is missing, from the cache as from a server' {
+            # A ready-made build is copied into the library without a look at
+            # its requirements, so the version line alone passes a gt that no
+            # test can use, and the cache would keep it for a week.
+            $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw | ConvertFrom-Yaml
+            $step = @($setup.runs.steps | Where-Object { $_.run -match 'install\.packages\(missing_for\("gt"\)' })
+            $step.Count | Should -Be 1
+            $step[0].run | Should -Match 'done = function\(\) !length\(missing_for\("gt"\)\)' -Because 'a server that sent gt without one of its requirements has not delivered it, and the next one is asked'
+            $step[0].run | Should -Match '(?m)^stopifnot\(identical\(format\(packageVersion\("gt", lib\.loc = lib\)\), "1\.4\.0"\)\)\r?\n(#[^\n]*\n)*lacking <- missing_for\("gt"\)\r?\nif \(length\(lacking\)\) \{\r?\n\s+stop\(' -Because 'the step ends red where gt stands at its version and lacks what it needs'
+            $step[0].if | Should -BeNullOrEmpty -Because 'a restored library is checked as well'
+        }
+
+        It 'a package is missing what it needs until every requirement stands, whether or not it loads' -Skip:(-not $env:CI -and -not (Get-Command Rscript -ErrorAction SilentlyContinue)) {
+            $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw | ConvertFrom-Yaml
+            $run = @($setup.runs.steps | Where-Object { $_.run -match "<<'RSCRIPT'" })[0].run
+            $helper = Join-Path $TestDrive 'install-packages.R'
+            [System.IO.File]::WriteAllText($helper, [regex]::Match($run, "(?s)<<'RSCRIPT'\r?\n(.*?)\r?\nRSCRIPT").Groups[1].Value + "`n")
+            $probe = Join-Path $TestDrive 'probe.R'
+            # `importing` does not load without `needed`; `calling`, which names
+            # it in its DESCRIPTION alone as gt does some of its requirements,
+            # loads and would fail in use; `outer` needs `calling`.
+            [System.IO.File]::WriteAllText($probe, @'
+args <- commandArgs(TRUE)
+for (e in as.list(parse(args[[1]], keep.source = FALSE)))
+  if (is.call(e) && identical(e[[1]], as.name("<-")) && identical(e[[2]], as.name("missing_for"))) eval(e)
+root <- file.path(args[[2]], "packages")
+lib <- file.path(args[[2]], "library")
+dir.create(lib)
+needs <- c(needed = "", importing = "needed", calling = "needed", outer = "calling")
+for (package in names(needs)) {
+  dir.create(file.path(root, package), recursive = TRUE)
+  writeLines(c(paste("Package:", package), "Version: 1.0", "Title: T", "Description: D.", "Author: A", "Maintainer: A <a@example.org>",
+               "License: MIT", if (nzchar(needs[[package]])) paste("Imports:", needs[[package]])), file.path(root, package, "DESCRIPTION"))
+  writeLines(if (package == "importing") "import(needed)" else character(), file.path(root, package, "NAMESPACE"))
+}
+Sys.setenv(R_LIBS = lib)
+.libPaths(c(lib, .libPaths()))
+install.packages(file.path(root, names(needs)), lib = lib, repos = NULL, type = "source", quiet = TRUE)
+answer <- function(...) sprintf("[%s]", paste(missing_for(c(...)), collapse = " "))
+cat("complete:", answer(names(needs), "stats"), "\n")
+unlink(file.path(lib, "needed"), recursive = TRUE)
+cat("standing:", format(packageVersion("calling", lib.loc = lib)), "\n")
+cat("importing:", answer("importing"), "calling:", answer("calling"), "outer:", answer("outer"),
+    "others:", answer("stats", "neverinstalled"), "\n")
+'@ + "`n")
+            $out = & $rscript --vanilla $probe $helper ($TestDrive -replace '\\', '/') 2>&1 | Out-String
+            $out | Should -Match 'complete: \[\] \r?\n(?s:.*)standing: 1\.0 \r?\n(?s:.*)importing: \[importing needed\] calling: \[needed\] outer: \[needed\] others: \[neverinstalled\]' -Because 'neither the version of a package nor that it loads says that what it needs is there'
+        }
+
+        It 'one job alone saves the installed packages, one that runs once, and from the default branch alone' {
+            # Every other job would pack the same packages for nothing, and a cache that a pull request saved would
+            # take the room of those that every pull request reads.
+            $setup = Get-Content -LiteralPath (Join-Path $repoRoot '.github' 'actions' 'setup-r' 'action.yml') -Raw | ConvertFrom-Yaml
+            $setup.inputs.'save-library'.default | Should -BeExactly 'false' -Because 'a job saves only where it says so'
+            $setup.runs.steps[-1].uses | Should -Match '^actions/cache/save@' -Because 'the library is saved once every step before has checked it'
+            $setup.runs.steps[-1].if | Should -BeExactly "inputs.save-library == 'true' && github.ref == 'refs/heads/main' && steps.library.outputs.cache-hit != 'true'"
+            $workflow = Get-Content -LiteralPath (Join-Path $repoRoot '.github/workflows/build.yml') -Raw | ConvertFrom-Yaml
+            $saving = @(foreach ($job in $workflow.jobs.Keys) {
+                    foreach ($step in $workflow.jobs.$job.steps) {
+                        if ($step.uses -eq './.github/actions/setup-r' -and $step.with -and $step.with['save-library'] -eq 'true') { $job }
+                    }
+                })
+            $saving | Should -Be @('build-metadata') -Because 'without a saving job no run finds a library, and report-r-tests has several jobs at once'
+            $workflow.jobs.'build-metadata'.strategy | Should -BeNullOrEmpty -Because 'the job that saves runs once in a run'
         }
     }
 }
@@ -910,7 +987,8 @@ Describe 'The sepsis and NEC kinds are rows of the incidence-density table' {
             $common = Get-EnglishStringLayer 'common.yaml'
             $block = $common.'tbl-incidence-density-rates'
             foreach ($key in 'bsi_recognized', 'bsi_commensal', 'bsi_clinical',
-                             'nec_surgical', 'nec_medical', 'bsi_kinds_footnote', 'nec_kinds_footnote') {
+                             'nec_surgical', 'nec_medical', 'bsi_kinds_footnote', 'bsi_kinds_footnote_one',
+                             'nec_kinds_footnote') {
                 $block.$key | Should -Not -BeNullOrEmpty -Because "common.yaml labels the $key row or footnotes the kinds"
             }
         }
@@ -957,14 +1035,12 @@ Describe 'The exposed patients and their days are a table of their own' {
             $block.total_days | Should -Not -BeNullOrEmpty -Because 'the days count column is headed for the days it sums'
         }
 
-        It 'the mean days print the intervals their quartiles carry, and the pooled means print bare' {
-            # The engine stores order-statistic intervals for the quartiles of
-            # the mean days, and both tables merge them beside the quartile
-            # figures. No interval exists for the pooled mean days: the
-            # Reference drops their bounds before the table, and no rename
-            # gives the Partner's means an interval column. Bound columns and
-            # merged texts enter the table only to be merged and hidden, never
-            # to print as columns of their own.
+        It 'the mean days print their own intervals and those of their quartiles' {
+            # The engine stores an interval for each mean of days and
+            # order-statistic intervals for its quartiles, and both tables merge
+            # them beside the figures. Bound columns and merged texts enter the
+            # table only to be merged and hidden, never to print as columns of
+            # their own.
             foreach ($file in 'Reference-Report/tables/_tbl-patients-exposed.qmd',
                               'Partner-Report/tables/_tbl-patients-exposed.qmd') {
                 $text = Get-ReportSource $file
@@ -972,14 +1048,15 @@ Describe 'The exposed patients and their days are a table of their own' {
                     $text | Should -Match 'paste0\("q", q, "_days"\), paste0\("q", q, "_days_ci_text"\)' -Because "$file merges the mean quartiles' stored intervals beside their figures"
                     $text | Should -Match '"q1_days_ci_text", "q2_days_ci_text", "q3_days_ci_text"' -Because 'the merged texts hide again, so no interval column stands in the rendered table'
                     $text | Should -Match 'rep\(c\("lower", "upper"\), 3\), "_days"' -Because 'the mean-days bounds hide again after the merge'
+                    $text | Should -Match 'for \(figure in c\("rate_exp", "pooled_exp", "rate_days", "pooled_days"\)\)' -Because "$file merges the means' stored intervals beside their figures"
+                    $text | Should -Match '"rate_days_ci_text", "pooled_days_ci_text"' -Because "the means' merged texts hide again"
                 } else {
                     $text | Should -Match 'c\(q1_days, q1_ci_text_days\)' -Because "$file merges the mean quartiles' stored intervals beside their figures"
                     $text | Should -Match '"q1_ci_text_days", "q2_ci_text_days", "q3_ci_text_days"' -Because 'the merged texts hide again, so no interval column stands in the rendered table'
                     $text | Should -Match '"q1_ci_lower_mean_days", "q1_ci_upper_mean_days"' -Because 'the mean-days bounds hide again after the merge'
-                    $text | Should -Match '"ci_lower_mean_days", "ci_upper_mean_days"' -Because 'the pooled mean drops its bounds before the table and prints bare'
+                    $text | Should -Match 'c\(pooled_days, pooled_ci_text_days\)' -Because "$file merges the mean's stored interval beside its figure"
+                    $text | Should -Match '"ci_lower_days", "ci_upper_days", "pooled_ci_text_days"' -Because "the mean's bounds and its merged text hide again"
                 }
-                $text | Should -Not -Match 'c\((rate|pooled)_days, [^)\r\n]*ci_' -Because "$file merges no interval beside the pooled mean days"
-                $text | Should -Not -Match 'ci_lower_rate_days|ci_lower_pooled_days' -Because "$file leaves the pooled means no interval columns"
             }
         }
 
@@ -1236,7 +1313,7 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             # drop list applies: naming them by their pre-rename names lets
             # the membership filter skip them and leaves the bounds in the
             # table with their internal names.
-            $table | Should -Match 'own_ci_cols <- c\(\s*\n\s*"ci_lower_rate_exp", "ci_upper_rate_exp"\s*\)' -Because 'the department bounds are listed for dropping under the post-rename names the membership filter sees'
+            $table | Should -Match 'own_ci_cols <- c\(\s*\n\s*"ci_lower_rate_exp", "ci_upper_rate_exp",\s*\n\s*"ci_lower_rate_days", "ci_upper_rate_days"\s*\)' -Because 'the department bounds are listed for dropping under the post-rename names the membership filter sees'
             $dropIndex = $table.IndexOf('own_ci_cols <- c(')
             $useIndex = $table.IndexOf('cols_to_drop <- c(cols_to_drop, own_ci_cols)')
             $dropIndex | Should -BeGreaterOr 0 -Because 'the drop list stands in the file'

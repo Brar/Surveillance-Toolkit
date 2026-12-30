@@ -5,7 +5,9 @@ _quarto-*.yml
 !_quarto-audit.yml
 common.*.yaml
 common-basics.*.yaml
+list-names.*.yaml
 _language-*.yml
 content.*/
 *.tex
 !before-body.tex
+!filters/*.tex

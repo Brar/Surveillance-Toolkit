@@ -14,7 +14,7 @@ validation_strings <- sR$`tbl-validation-summary`
 # Each side's metadata travels on its summary: the stamp the stored dataset
 # carries is the only witness to whether a rule its summary does not list
 # ran on it and found nothing, and `format_validation_summary_table()`
-# reads the attribute to decide the cell.
+# reads the attribute to decide the cell and the notes on the counts.
 own_summary <- benchmark_data$validationSummary$own
 if (!is.null(own_summary))
   attr(own_summary, "neoipcr_metadata") <- benchmark_data$metadata$own
@@ -48,8 +48,8 @@ if (length(validation_shown$summaries) == 0L) {
   if (is.null(tbl))
     no_data_table(validation_shown$zero_note)
   else
-    gt_explain_abbreviations(
-      tbl, sR, show = !isFALSE(params$includeValidationSummaryTable))
+    narrow_column_gaps(gt_explain_abbreviations(
+      tbl, sR, show = !isFALSE(params$includeValidationSummaryTable)))
 }
 ```
 

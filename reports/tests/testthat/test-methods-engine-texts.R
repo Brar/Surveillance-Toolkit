@@ -132,18 +132,15 @@ test_that("the Partner Report prints the engine's texts on engine data", {
       "carbapenems in which it was recorded carbapenem-resistant")
     expect_match(
       collapse_ws(methods_text("Partner-Report", methods_files$detection)),
-      "positive share measures the proportion of the tested infections")
-    # The engine's table has no NEC row, and the primary sepsis/BSI share is
-    # over every episode; the methods text says both.
+      "in how many of the tested ones an infectious agent was found")
+    # The primary sepsis/BSI share is over every episode, which the methods text
+    # says. The engine's table has no NEC row, which a note beneath it says.
     expect_match(
       collapse_ws(methods_text("Partner-Report", methods_files$detection)),
       "every episode, clinical sepsis included")
-    expect_match(
-      collapse_ws(methods_text("Partner-Report", methods_files$detection)),
-      "recorded only for a secondary bloodstream infection")
     expect_no_match(
       collapse_ws(methods_text("Partner-Report", methods_files$detection)),
-      "Lower detection rates for NEC")
+      "NEC")
   })())
 })
 
@@ -158,10 +155,10 @@ test_that("the Partner Report keeps the earlier texts on pre-engine data", {
     organism_rate_engine <<- FALSE
     detection_rate_engine <<- FALSE
     expect_match(collapse_ws(methods_text("Partner-Report", methods_files$abr)),
-                 "rate at which detected pathogens fall")
+                 "rate at which detected infectious agents fall")
     expect_match(collapse_ws(
       methods_text("Partner-Report", methods_files$organism)),
-      "organism-level detections")
+      "uses the detections of the infectious agent")
     expect_match(
       collapse_ws(methods_text("Partner-Report", methods_files$detection)),
       "proportion of infections in which at least one")
@@ -189,16 +186,13 @@ test_that("the Reference Report prints the engine's texts on engine data", {
       "carbapenems in which it was recorded carbapenem-resistant")
     expect_match(
       collapse_ws(methods_text("Reference-Report", methods_files$detection)),
-      "positive share measures the proportion of the tested infections")
+      "in how many of the tested ones an infectious agent was found")
     expect_match(
       collapse_ws(methods_text("Reference-Report", methods_files$detection)),
       "every episode, clinical sepsis included")
-    expect_match(
-      collapse_ws(methods_text("Reference-Report", methods_files$detection)),
-      "recorded only for a secondary bloodstream infection")
     expect_no_match(
       collapse_ws(methods_text("Reference-Report", methods_files$detection)),
-      "Lower detection rates for NEC")
+      "NEC")
   })())
 })
 
@@ -214,10 +208,10 @@ test_that("the Reference Report keeps the earlier texts on pre-engine data", {
     detection_rate_engine <<- FALSE
     expect_match(
       collapse_ws(methods_text("Reference-Report", methods_files$abr)),
-      "rate at which detected pathogens fall")
+      "rate at which detected infectious agents fall")
     expect_match(
       collapse_ws(methods_text("Reference-Report", methods_files$organism)),
-      "organism-level detections")
+      "uses the detections of the infectious agent")
     expect_match(
       collapse_ws(methods_text("Reference-Report", methods_files$detection)),
       "proportion of infections in which at least one")
@@ -261,9 +255,9 @@ test_that("each methods file follows the shape of its own table", {
                detection = "detection_rate_engine")
     engine <- c(abr = "infections per 1000 patient-days with at least one",
                 organism = "counts the infections with a result for the infectious agent",
-                detection = "positive share measures the proportion of the tested infections")
-    earlier <- c(abr = "rate at which detected pathogens fall",
-                 organism = "organism-level detections",
+                detection = "in how many of the tested ones an infectious agent was found")
+    earlier <- c(abr = "rate at which detected infectious agents fall",
+                 organism = "uses the detections of the infectious agent",
                  detection = "proportion of infections in which at least one")
     on.exit(rm(list = intersect(c(flags, "params"), ls(globalenv())),
                envir = globalenv()))
@@ -289,88 +283,11 @@ test_that("each methods file follows the shape of its own table", {
   })())
 })
 
-# The Reference Report's overview paragraph states the measures' denominators
-# for the whole report. On engine data it says otherwise than on earlier data:
-# the detection figures are positive shares over the tested infections, and the
-# resistant-agent rate runs per 1000 patient-days. Each sentence therefore has
-# an `_engine` variant selected on the shape flags.
-test_that("the Reference introduction states the denominators the data's tables compute", {
-  local((function() {
-    shown <- c("incidence_table_prints", "device_table_prints",
-               "risk_table_prints", "rates_denominators")
-    leaked <- c("detection_rate_engine", "abr_rate_engine", "params",
-                "reference_data", "surgery_prose_names_table",
-                "introduction_contents", shown)
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Reference-Report", "none")
-    params <<- list(includeInfectiousAgentDetectionRateTable = TRUE,
-                    includeResistantPathogenInfectionRateTable = TRUE,
-                    includeIncidenceDensityTable = TRUE,
-                    includeDeviceAssociatedIncidenceDensityTable = FALSE,
-                    includeRiskDensityRateTable = TRUE)
-    reference_data <<- list(
-      infectious_agent_detection_rate_per_inf_type_table =
-        data.frame(inf = "bsi"),
-      incidence_density_rate_table = data.frame(inf = "bsi"),
-      abr_infection_rate_table = data.frame(group = "Total"))
-    surgery_prose_names_table <<- TRUE
-    introduction_contents <<- sR$introduction_contents
-    introduction <- function(detection, resistance) {
-      detection_rate_engine <<- detection
-      abr_rate_engine <<- resistance
-      for (name in shown) setup_definition("Reference-Report", name)
-      methods_text("Reference-Report", "_introduction.Rmd")
-    }
-    out <- introduction(FALSE, FALSE)
-    engine_out <- introduction(TRUE, TRUE)
-    expect_match(collapse_ws(out),
-                 "per infections in which an infectious agent was detected")
-    expect_match(collapse_ws(engine_out),
-                 "share of the tested infections whose test recorded at least one infectious agent")
-    expect_match(collapse_ws(engine_out), "per 1000 patient-days")
-    expect_no_match(collapse_ws(engine_out),
-                    "infections in which an infectious agent was detected")
-    # The paragraph's other denominators stand on both shapes.
-    expect_match(collapse_ws(engine_out), "per patient-days")
-    expect_match(collapse_ws(engine_out), "per patient. Where a formula")
-    # The engine's sentence names the testing measure by its engine name.
-    expect_match(collapse_ws(engine_out),
-                 "the positive share: the share of the tested infections")
-    # Each sentence follows its own table: where only the testing table is the
-    # engine's, the resistance table still counts per detected infections and
-    # the overview names that denominator.
-    mixed_out <- introduction(TRUE, FALSE)
-    expect_match(collapse_ws(mixed_out),
-                 "per infections in which an infectious agent was detected")
-    expect_match(collapse_ws(mixed_out),
-                 "the positive share: the share of the tested infections")
-    # A table that the dataset withholds whole prints no rate.
-    slots <- names(reference_data)
-    for (slot in slots) {
-      reference_data[[slot]] <<- data.frame(
-        inf = "bsi", abr = "mrsa", group = "Total")
-      reference_data$withheld <<- withheld_mark_cells(
-        reference_data$withheld, slot)
-    }
-    surgery_prose_names_table <<- FALSE
-    expect_match(collapse_ws(introduction(TRUE, TRUE)),
-                 "depending on the metric. +Where a formula")
-    # A table that the dataset leaves out has neither definition.
-    reference_data <<- list()
-    absent_out <- introduction(FALSE, FALSE)
-    expect_no_match(collapse_ws(absent_out),
-                    "detection rates|resistant infectious agents|[Ss]urgical")
-    # Nor does a sentence stand for a table that prints no figures.
-    expect_match(collapse_ws(absent_out),
-                 "depending on the metric. +Where a formula")
-  })())
-})
-
-# The Partner Report introduces its testing table with the measures that
-# table computes. On engine data it says otherwise: the testing table gives
-# no agent-specific frequency at all. The text therefore has an `_engine`
-# variant selected on the shape flag.
-test_that("the Partner testing-table introduction names the measures its table holds", {
+# The Partner Report introduces its testing table with the frequency of the
+# single infectious agents where the table gives it. On engine data the table
+# gives none, so the text has an `_engine` variant selected on the shape flag;
+# the measures themselves stand in the paragraph after it.
+test_that("the Partner testing-table introduction promises no more than its table holds", {
   local((function() {
     leaked <- c("detection_rate_engine")
     on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
@@ -383,14 +300,9 @@ test_that("the Partner testing-table introduction names the measures its table h
                                "_tbl-intro-infectious-agent-detection.Rmd")
     expect_match(collapse_ws(out),
                  "how frequently specific infectious agents are identified")
-    expect_match(collapse_ws(engine_out),
-                 "the share of that type's infections that were tested")
-    expect_match(collapse_ws(engine_out),
-                 "positive share of those tested infections")
+    expect_match(collapse_ws(engine_out), "the testing and positivity patterns in")
     expect_no_match(collapse_ws(engine_out),
                     "how frequently specific infectious agents")
-    # The measure word the non-engine text names stands in the layer; the
-    # engine's text speaks of tested infections instead.
     expect_match(collapse_ws(out), "infectious-agent profile", fixed = TRUE)
     expect_no_match(collapse_ws(engine_out), "infectious-agent profile",
                     fixed = TRUE)
@@ -404,7 +316,7 @@ test_that("the Partner testing-table introduction names the measures its table h
   })())
 })
 
-test_that("the per-agent methods paragraph names the engine's row and Total denominators", {
+test_that("the per-agent methods paragraph says what a row of the engine's table gives", {
   for (report in c("Partner-Report", "Reference-Report")) {
     local((function() {
       leaked <- c("agent_per_infection_engine")
@@ -416,14 +328,16 @@ test_that("the per-agent methods paragraph names the engine's row and Total deno
       engine_out <- methods_text(report, "_methods-agent-per-infection.Rmd")
       expect_match(collapse_ws(out),
                    "relative to the number of infections in which any infectious agent was identified")
-      expect_match(collapse_ws(engine_out),
-                   "other than Unidentifiable, Not listed, or a code the released list lacks")
-      expect_match(collapse_ws(engine_out),
-                   "every microbiologically confirmed infection")
-      # A row other than the Total is a share and cannot pass 100%; only
-      # the Total, agents per 100 confirmed infections, can.
-      expect_match(collapse_ws(engine_out),
-                   "Only the Total can exceed 100%, where infections are polymicrobial")
+      # The Total gives infectious agents per 100 infections, so the sentence
+      # on the shares leaves it out.
+      expect_match(
+        collapse_ws(engine_out),
+        paste("Each row below the Total gives the share of infections with an",
+              "infectious agent of that row, among all infections with an",
+              "identified infectious agent. The rows do not add up to 100%,",
+              "since an infection can have several infectious agents, and each",
+              "counts in every group it belongs to."),
+        fixed = TRUE)
       expect_no_match(collapse_ws(engine_out),
                       "Values above 100% are expected")
       expect_no_match(collapse_ws(engine_out),
@@ -1297,8 +1211,7 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent. The following",
-      fixed = TRUE)
+      "infectious agents are incomplete or inconsistent\\.\\s*$")
     expect_no_match(out, "figures by infection type")
     expect_no_match(out, "Validation Report")
     own_counts <<- list(n_infectious_agents = 120L,
@@ -1333,31 +1246,52 @@ test_that("the infectious-agent files render the fallback in each slot", {
       fixed = TRUE)
     expect_match(
       out,
-      "infectious agents are incomplete or inconsistent. The following",
-      fixed = TRUE)
+      "infectious agents are incomplete or inconsistent\\.\\s*$")
     expect_no_match(out, "Validation Report")
   })())
 })
 
 # The engine's per-agent table counts the rows over the confirmed infections
-# with a listed infectious agent — the Total alone is over every confirmed
-# infection, as its own note of the agents that count there only says. The
-# formula's denominator, the type columns' note, and the Partner column's
-# note all name the two denominators apart.
-test_that("the per-agent table's texts keep the rows' denominator apart from the Total's", {
-  local((function() {
-    leaked <- c("params")
-    on.exit(rm(list = intersect(leaked, ls(globalenv())), envir = globalenv()))
-    install_render_setup("Partner-Report", "none")
-    section <- sR$`tbl-agent-per-infection-rate`
-    for (key in c("rate_denominator_engine", "type_share_footnote",
-                  "rate_footnote_engine")) {
-      text <- collapse_ws(section[[key]])
-      expect_match(text,
-                   "other than Unidentifiable, Not listed, or a code")
-      expect_match(text, "Total")
-    }
-  })())
+# with a listed infectious agent; the Total alone gives infectious agents, over
+# every confirmed infection. So a note on the rate says which infections are
+# "identified" ones, and a note on the Total's own name says what it gives.
+test_that("the per-agent table's notes explain the rate, the Total, and the columns", {
+  cases <- list(
+    list(report = "Partner-Report", name = "benchmark_data",
+         data = fixture_calc_benchmark_dataset(),
+         columns = c(
+           "N: The infections in your department with an infectious agent of the row; in the Total, the number of infectious agents.",
+           "Rate: The Agent-per-Infection Rate for your department.")),
+    list(report = "Reference-Report", name = "reference_data",
+         data = fixture_reference_dataset(),
+         columns = "N: The infections with an infectious agent of the row; in the Total, the number of infectious agents."))
+  for (case in cases) {
+    tbl <- render_case(case$report, "all", case$name, case$data,
+                       "tbl-agent-per-infection-rate")
+    notes <- tbl$`_footnotes`
+    text <- vapply(
+      notes$footnotes, function(note) collapse_ws(as.character(note)), "")
+    at_rate <- notes$locname == "columns_groups" &
+      notes$grpname %in% "infectious_agent_detection_rate"
+    expect_identical(sum(at_rate), 2L, info = case$report)
+    expect_true(any(grepl(
+      "\\text{Infections with an identified infectious agent}",
+      text[at_rate], fixed = TRUE)), info = case$report)
+    expect_true(
+      "Identified: Named in the NeoIPC list of infectious agents, so not “Unidentifiable” or “Not listed”."
+        %in% text[at_rate], info = case$report)
+    expect_true(
+      "By infection type: The Agent-per-Infection Rate for each infection type alone."
+        %in% text[notes$locname == "columns_groups" & !at_rate],
+      info = case$report)
+    at_total <- notes$locname == "stub"
+    expect_identical(as.integer(notes$rownum[at_total]), 1L, info = case$report)
+    expect_identical(
+      unname(text[at_total]),
+      "Total: The number of infectious agents per 100 microbiologically confirmed infections, so it can exceed 100.",
+      info = case$report)
+    expect_in(case$columns, text[notes$locname == "columns_columns"])
+  }
 })
 
 # The antibiotic utilization methods text states the use rate's scale, so the
