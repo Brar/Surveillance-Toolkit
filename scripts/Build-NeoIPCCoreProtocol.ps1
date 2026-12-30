@@ -353,7 +353,8 @@ foreach ($targetCulture in $targetCultures)
         $sheetGenerator
     ) + @(Get-ChildItem -Path $figuresDir -Filter '*.svg' -File | Select-Object -ExpandProperty FullName) +
         @(Get-LocalisedPath $commonDir 'figure-strings.yaml' $targetCulture -All -Existing) +
-        @(Get-LocalisedPath $poDir 'metadata.po' $targetCulture -All -Existing)
+        @(Get-LocalisedPath $poDir 'metadata.po' $targetCulture -All -Existing) +
+        @(Get-LocalisedPath $poDir 'glossary.po' $targetCulture -All -Existing)
     Build-Target (Join-Path $cultureImgDir 'NeoIPC-Core-Master-Sheet.svg') $sheetInputs {
         Write-Verbose "Generating the data collection sheets"
         $sheetArgs = @('--out', $cultureImgDir, '--format', 'svg')

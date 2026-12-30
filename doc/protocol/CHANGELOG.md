@@ -159,6 +159,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   ends the example of a pseudonymization list, the "∑" over the totals of the Patient Progress Chart,
   and in German the raised nine of the platelet and leukocyte counts. The build of the PDF stops at a
   character of the text that no font has.
+- A translated protocol prints its glossary terms in its own language, where it had the English ones
+  though they were translated: the funding statement on the title page in every language, the letters of
+  the AWaRe badges in Spanish and Ukrainian, and the resistance terms on four of the data collection
+  sheets in Spanish and French (SARM, and in French ERV).
 
 ## [1.3.0-preview2] - 2026-09-07
 
