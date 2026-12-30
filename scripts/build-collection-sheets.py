@@ -677,13 +677,11 @@ class LayoutRules:
 def load_localized(path: Path, language: str | None) -> dict[str, str]:
     """A YAML string resource, taking the localized sibling its pipeline writes when there is one.
 
-    Two files arrive this way and neither is looked up in the metadata catalogue. The figure text is
-    extracted from common/figure-strings.yaml into the documentation catalogue, and po4a writes the
-    translation back as a sibling YAML; the glossary is extracted by its own generator into its own
-    component and written back the same way. So a translation arrives as a file, not as a msgctxt. An
-    earlier version keyed the figure text `sheetStrings/<key>`, a context that appears in no catalogue in
-    this repository, so every localized run silently emitted English chrome while looking like it had
-    tried.
+    The figure text arrives this way: it is extracted from common/figure-strings.yaml into the
+    documentation catalogue, where an entry carries no key, and po4a writes the translation back as a
+    sibling YAML. So its translation arrives as a file, not as a msgctxt. The glossary does not: its
+    catalogue names each term by its key and is read like the metadata's, so no other tool has to have run
+    first for a term to print in the language.
 
     **The localized file is laid OVER the English one rather than replacing it**, which is the cascade
     every other string resource here uses: a level supplies only the keys it overrides. Replacing it makes
@@ -3512,8 +3510,10 @@ def main(argv: list[str] | None = None) -> int:
     if po_path is not None and not po_path.exists():
         return _fail(f"no catalogue at {po_path}; --language must name a culture the metadata catalogue has")
     catalogue = Catalogue(po_path, drafts=args.include_drafts)
+    terms_path = args.po / f"glossary.{args.language}.po"
+    terms = Catalogue(terms_path if args.language and terms_path.exists() else None, drafts=args.include_drafts)
     chrome = load_localized(args.strings, args.language)
-    glossary = load_localized(args.glossary, args.language)
+    glossary = {key: terms.get(key, term) for key, term in load_localized(args.glossary, None).items()}
     rules = LayoutRules(args.layout)
     logo = Logo(args.logo)
 
@@ -3658,11 +3658,11 @@ def main(argv: list[str] | None = None) -> int:
         # The patterns know the letters of a word and not its parts, so a compound can come out divided
         # in the middle of one. Whoever reads the language sees it at a glance, if they are told to look.
         print(f"note: divided by the hyphenation patterns, no translator having marked the word: {word}")
-    if catalogue.drafted:
+    if drafted := catalogue.drafted + terms.drafted:
         # Said on every run that used one, because nothing in the artifact shows it. A form drawn partly
         # from drafts is finished-looking and is not finished, and the person holding it is the only one
         # who can tell the difference -- so they have to be told.
-        print(f"note: {catalogue.drafted} label(s) came from translations no reviewer has confirmed; "
+        print(f"note: {drafted} label(s) came from translations no reviewer has confirmed; "
               f"these forms are for review, not for publication")
     return 1 if failures else 0
 

@@ -179,6 +179,49 @@ def test_localized_chrome_reaches_the_page_and_is_measured(tmp_path: Path) -> No
         f"\n{refused.stdout}\n{refused.stderr}")
 
 
+def test_glossary_terms_reach_the_page_from_the_catalogue(tmp_path: Path) -> None:
+    """The terms print in the language although no other tool has written a localized glossary.
+
+    The protocol build runs po4a and not the writer of `glossary.<lang>.yaml`, so a generator that waits
+    for that file draws the English terms there and the translated ones on a machine where the pipeline has
+    run. The sibling this writes is stale on purpose: a file left behind by an earlier run must decide
+    nothing. The catalogue is the test's own, since the committed one is Weblate's to change.
+    """
+    po = tmp_path / "po"
+    po.mkdir()
+    (po / "metadata.de.po").write_bytes((REPO / "po" / "metadata.de.po").read_bytes())
+    terms = {"h2020_funding_statement": "Gefördert von der Prüfstelle.", "watch": "Überwacht", "mrsa": "XRSA"}
+    catalogue = polib.pofile(str(REPO / "po" / "glossary.pot"))
+    for entry in catalogue:
+        entry.msgstr = terms.get(entry.msgctxt, "")
+    catalogue.save(str(po / "glossary.de.po"))
+    glossary = tmp_path / "glossary.yaml"
+    glossary.write_bytes((REPO / "glossary.yaml").read_bytes())
+    (tmp_path / "glossary.de.yaml").write_text(
+        "".join(f'{key}: "stale"\n' for key in terms), encoding="utf-8", newline="\n")
+
+    out = tmp_path / "de"
+    run = ("--language", "de", "--strings", str(chrome_at(tmp_path / "chrome")),
+           "--glossary", str(glossary), "--po", str(po))
+    result = generate(out, *run)
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+
+    def words(name: str) -> str:
+        return " ".join(" ".join(ET.parse(out / name).getroot().itertext()).split())
+
+    assert terms["h2020_funding_statement"] in words("NeoIPC-Core-Title-Page.svg"), (
+        "the title page prints the funding statement in English though its translation is in the catalogue")
+    assert "Ü" in words("AWaRe-Watch.svg"), "the badge draws the initial of the English category"
+    assert "XRSA/VRE" in words("NeoIPC-Core-BSI-Sheet.svg"), (
+        "the resistance row must take the terms that are translated and keep the English of the others")
+
+    # A language that nobody has translated a term into prints the English ones.
+    (po / "glossary.de.po").unlink()
+    result = generate(out, *run)
+    assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
+    assert "European Union's Horizon 2020" in words("NeoIPC-Core-Title-Page.svg")
+
+
 def test_regenerating_produces_identical_bytes(english: Path, tmp_path: Path) -> None:
     again = tmp_path / "again"
     assert generate(again).returncode == 0
@@ -748,9 +791,9 @@ def test_a_run_names_the_words_it_divided(tmp_path: Path) -> None:
 
 # ── The AWaRe badges ────────────────────────────────────────────────────────────────────────────────
 #
-# Exercised through the functions rather than through rendered files, and deliberately: the committed
-# glossaries translate none of the three categories, so every catalogue here yields A, W and R and a test
-# reading the output would pass whether or not the derivation worked at all.
+# Exercised through the functions rather than through rendered files, and deliberately: what the committed
+# glossaries say is their translators' business, and in most languages the letters come out as A, W and R,
+# so a test reading the output could pass whether or not the derivation worked at all.
 
 
 def badge_rules(letters: dict | None = None):
@@ -764,7 +807,7 @@ def badge_rules(letters: dict | None = None):
 
 @pytest.mark.parametrize("term, language, expected, why", [
     ("Precaución", "es", "P", "WHO's own Spanish for Watch, whose badge reads P and not W"),
-    ("Access", "en", "A", "the untranslated case, which every committed glossary is in"),
+    ("Access", "en", "A", "the untranslated case"),
     ("ihtiyat", "tr", "İ", "Turkish capitalises i with its dot; the Unicode default gives a plain I"),
     ("ihtiyat", "en", "I", "and the same word in a language without that rule keeps the plain capital"),
     ("पहुँच", "ne", "प", "Devanagari is caseless, so the initial comes back exactly as written"),

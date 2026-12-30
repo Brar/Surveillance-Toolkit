@@ -268,12 +268,19 @@ make it. Doing that would mean asking the API for each unit's state — which is
 that deliberately has none, and a different design from the one this file describes. State the guarantee
 that holds: **fuzzy entries are skipped by default**; approval is not visible from here.
 
-**A sheet's two kinds of text arrive by different routes, and only one of them is committed.** The labels
-are the metadata's, translated in `po/metadata.<lang>.po`, which is in git — so a German sheet's labels
-build from a clean checkout. The chrome is `common/figure-strings.yaml`, extracted into the documentation
-catalogue and written back by po4a as a sibling YAML that is **build output and gitignored**. So the same
-command draws German labels under English chrome on a fresh checkout and both in German where the pipeline
-has run, with nothing in the output saying which happened.
+**A sheet's three kinds of text arrive by two routes, and only one of them is committed.** The labels are
+the metadata's, translated in `po/metadata.<lang>.po`, and the terms are the glossary's, translated in
+`po/glossary.<lang>.po`; both are in git and read directly — so a German sheet's labels and terms build
+from a clean checkout, and a term prints in English only where it has no translation. The chrome is
+`common/figure-strings.yaml`, extracted into the documentation catalogue and written back by po4a as a
+sibling YAML that is **build output and gitignored**. So the same command draws German labels under English
+chrome on a fresh checkout and both in German where the pipeline has run, with nothing in the output saying
+which happened.
+
+**The `glossary.<lang>.yaml` that the localization pipeline writes is the reports' alone.** The protocol's
+build runs po4a and not that writer, so a generator that read the file would print the English funding
+statement, badge letters, and resistance terms in every language there, and the translated ones on a
+machine where the pipeline has run.
 
 That is why the chrome is gated separately rather than riding along with the labels: the protocol build
 runs po4a and then generates a sheet per culture, so an overflowing translation of a form's own words
@@ -917,9 +924,10 @@ it does not require reading this one:
 - **A `<use>` in the group is a mark**, and it reserves the top of the region; the label takes what is
   left underneath. That is what lets a terminal carry both a tick and a word without a second mechanism.
 - **A `<text>`'s content is a pattern of `{key}` placeholders**, resolved against
-  `common/figure-strings.yaml` — the same mechanism as the resistance label on the sheets, and for the
-  same reason: it needs no naming convention, it survives a key appearing three times on one page, and
-  the template carries no second copy of the English.
+  `common/figure-strings.yaml` and, for a term that other documents print too, the glossary — the same
+  mechanism as the resistance label on the sheets, and for the same reason: it needs no naming convention,
+  it survives a key appearing three times on one page, and the template carries no second copy of the
+  English.
 
 A box holds three lines in a question where German needs two, seven in the note where Spanish needs five,
 and one in a branch label, which must never wrap. Those figures are what the geometry was chosen against;
@@ -1142,12 +1150,12 @@ as a whole-file re-wrap. Regenerating identically is a check, not an aspiration.
 
 The generator is Python, and the argument is the **catalogue**.
 
-A localized sheet is assembled from `po/metadata.<lang>.po` and two YAML files, so the generator is
-localization tooling and sits where this repository already reserves a place for Python on a library
-argument: `polib` for gettext, `ruamel.yaml` for YAML, `tinycss2` for the stylesheet a drawn figure
-declares its type scale in. PowerShell has no gettext parser, and hand-rolling one over a `.po` is what
-the parse-a-format-with-its-own-parser rule exists to prevent. Reading the CSVs is the trivial part of
-the job and drives nothing.
+A localized sheet is assembled from two catalogues, `po/metadata.<lang>.po` and `po/glossary.<lang>.po`,
+and from YAML files, so the generator is localization tooling and sits where this repository already
+reserves a place for Python on a library argument: `polib` for gettext, `ruamel.yaml` for YAML, `tinycss2`
+for the stylesheet a drawn figure declares its type scale in. PowerShell has no gettext parser, and
+hand-rolling one over a `.po` is what the parse-a-format-with-its-own-parser rule exists to prevent.
+Reading the CSVs is the trivial part of the job and drives nothing.
 
 The CSS one earns its place on the same argument rather than on size. The subset a skeleton uses is
 tiny — a type selector, class selectors, nothing nested — but the first thing a `selector { … }` regex
