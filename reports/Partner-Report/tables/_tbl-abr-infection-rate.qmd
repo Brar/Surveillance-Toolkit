@@ -137,7 +137,7 @@ if (!is.null(tbl_data) &&
   else
     tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
   ia_italic <- ia_italic &
-    !ia_translated_rows(tbl_data, sR$list_names$infectious_agents)
+    !ia_translated_rows(tbl_data, list_names$infectious_agents)
 
   ci_pattern_text <- ci_pattern_text_inline
 
@@ -160,7 +160,7 @@ if (!is.null(tbl_data) &&
       "total_own", "total_ref"))) |>
     dplyr::mutate(
       group = ia_printed_names(
-        tbl_data, sR$total, translated = sR$list_names$infectious_agents),
+        tbl_data, sR$total, translated = list_names$infectious_agents),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),

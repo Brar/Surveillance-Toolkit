@@ -1427,13 +1427,14 @@ if(is.null(localeObj$territory)){
 }
 
 sR <- get_string_resources(localeObj)
-sR$list_names <- read_list_names(localeObj)
 
 # The text and the tables print the language's decimal mark, which gt knows
 # for this very locale, and the string resources' group mark from five digits
 # on. gt puts a locale's own marks and grouping over those a call names, so
 # the locale serves this one read, and no table and no option hands it to gt.
 sR$decimal_mark <- table_decimal_mark(locale_gt)
+
+list_names <- read_list_names(localeObj)
 
 # The reconciliation table labels each reconciliation neoipcr applies; a
 # reconciliation without a label is shown by its number, and the log says so.
@@ -1822,7 +1823,7 @@ if (!is.null(params$partnerDataFile)) {
   }
 }
 benchmark_data <- restore_legacy_agent_tables(benchmark_data) |>
-  name_antibiotics(sR$list_names)
+  name_antibiotics(list_names)
 
 effects_caution <- network_effects_caution(benchmark_data)
 if (!is.null(effects_caution)) logWarn(effects_caution)
@@ -2023,6 +2024,13 @@ source_places <- places_of_sources(
        names_an_income_group(benchmark_data$metadata$ref$countries)))
 infectious_agents_release <- stored_infectious_agents_release(
   list(benchmark_data$metadata$own, benchmark_data$metadata$ref))
+# Which names the section says to be translated: those of which a table prints
+# one. A language can have names and a dataset no row that takes any.
+names_translated <- c(
+  antibiotic_groups = antibiotic_groups_translated(
+    benchmark_data$antibiotic_utilization_table, list_names),
+  infectious_agents = ia_any_translated(
+    printed_agent_tables, list_names$infectious_agents))
 
 # The antibiotic utilization table's methods text states the use rate's scale, so
 # it follows the department's own shape: the days-of-therapy shape counts days of
@@ -2115,7 +2123,7 @@ for (ia_table in ia_identity_tables) {
       list(identifiers = ia_row_identities(ia_data))
   }
   metric_labels[[ia_table]] <- ia_metric_labels(
-    ia_data, sR$total, sR$list_names$infectious_agents)
+    ia_data, sR$total, list_names$infectious_agents)
 }
 
 # The slots of the tables `get_benchmark_data()` did not join with the

@@ -19,7 +19,7 @@ invisible(Sys.setlocale(category = "LC_ALL", locale = locale))
 invisible(Sys.setLanguage(localeObj$language))
 language <- localeObj$language
 sR <- get_string_resources(localeObj)
-sR$list_names <- read_list_names(localeObj)
+list_names <- read_list_names(localeObj)
 
 departmentFilter <- params$departmentFilter
 support_email_address <- "NeoIPC-Support@charite.de"

@@ -168,7 +168,7 @@ validation_findings_render <- function(locale_name = "en", list_names = list()) 
   source("../common/list-names.R")
   localeObj <<- list(language = "en")
   sR <<- get_string_resources(localeObj)
-  sR$list_names <<- list_names
+  list_names <<- list_names
   locale <<- locale_name
   localeObj <<- parse_locales(locale_name)[[1]]
   language <<- localeObj$language

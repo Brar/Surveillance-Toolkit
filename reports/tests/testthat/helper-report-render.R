@@ -62,6 +62,7 @@ install_render_setup <- function(report, ci) {
   if (identical(report, "Reference-Report"))
     source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
+  list_names <<- list()
   locale_gt <<- "en"
   ci_config <<- ci
   include_rate_ci <<- ci %in% c("all", "rate")
@@ -396,7 +397,7 @@ render_case <- function(report, ci, data_name, data_value, label,
   })
   install_render_setup(report, ci)
   if (length(extras) > 0L) params <<- modifyList(params, extras)
-  sR$list_names <<- list_names
+  list_names <<- list_names
   assign(data_name, data_value, envir = globalenv())
   # The report's own read of the threshold, the top-level _setup.qmd
   # assignment evaluated as the render runs it once the data stands in the

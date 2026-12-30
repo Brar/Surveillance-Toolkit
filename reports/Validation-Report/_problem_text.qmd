@@ -132,7 +132,7 @@ problem_primary_detail <- function(rule_id)
 # is escaped.
 problem_text <- function(rule_id, context, sR, warning_rule_ids = integer()) {
   context <- fall_back_context(
-    rule_id, name_context_substance(context, sR$list_names))
+    rule_id, name_context_substance(context, list_names))
   values <- decorate_context(rule_id, format_context(context, sR), context, sR)
   sentence <- do.call(
     interpolate_translation,

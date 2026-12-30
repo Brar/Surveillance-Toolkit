@@ -164,13 +164,14 @@ if(is.null(localeObj$territory)){
 }
 
 sR <- get_string_resources(localeObj)
-sR$list_names <- read_list_names(localeObj)
 
 # The text and the tables print the language's decimal mark, which gt knows
 # for this very locale, and the string resources' group mark from five digits
 # on. gt puts a locale's own marks and grouping over those a call names, so
 # the locale serves this one read, and no table and no option hands it to gt.
 sR$decimal_mark <- table_decimal_mark(locale_gt)
+
+list_names <- read_list_names(localeObj)
 
 # The reconciliation table labels each reconciliation neoipcr applies; a
 # reconciliation without a label is shown by its number, and the log says so.
@@ -314,7 +315,7 @@ if (!is.null(params$referenceDataFile)) {
 if (reference_edition_slug_of(reference_data) == "other") {
   rlang::warn(unpublished_edition_caution())
 }
-reference_data <- name_antibiotics(reference_data, sR$list_names)
+reference_data <- name_antibiotics(reference_data, list_names)
 
 # The threshold the sparse footnotes name is the one the calculation stored
 # in the dataset (API-DESIGN.md §13.1.2)
@@ -722,6 +723,13 @@ source_places <- places_of_sources(
   income_groups = names_an_income_group(reference_data$metadata$countries))
 infectious_agents_release <-
   stored_infectious_agents_release(list(reference_data$metadata))
+# Which names the section says to be translated: those of which a table prints
+# one. A language can have names and a dataset no row that takes any.
+names_translated <- c(
+  antibiotic_groups = antibiotic_groups_translated(
+    reference_data$antibiotic_utilization_table, list_names),
+  infectious_agents = ia_any_translated(
+    printed_agent_tables, list_names$infectious_agents))
 
 # What the introduction says of the report's contents and of the rates'
 # denominators. It names infectious agents only where the report has a table on

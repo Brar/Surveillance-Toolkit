@@ -10,7 +10,7 @@ function Get-NeoIPCReportNameList {
     param([Parameter(Mandatory)][string]$ListDirectory)
 
     $antibiotics = Join-Path $ListDirectory 'antibiotics'
-    $entry = [ordered]@{}
+    $entry = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
     foreach ($group in @(Get-NeoIPCAntibioticGroup -Path (Join-Path $antibiotics 'NeoIPC-Antibiotic-Groups.csv'))) {
         $entry[[string]$group.Code] = [string]$group.Name
     }

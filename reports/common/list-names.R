@@ -12,13 +12,15 @@
 #'
 #' A name that the file does not hold is the same in the language or not
 #' translated yet, and the report prints the dataset's. So it does with every
-#' name where the language has no file, and the log says so.
+#' name where the language has no file, or its file holds none, and the log says
+#' so.
 #' @param locale The report's locale, as `parse_locales()` gives one. The file of
 #'   the language in its territory, where there is one, goes before that of the
 #'   language, as with the string resources.
 #' @param dir The folder of the files.
 #' @return A list by the names of the lists, each a named character vector from
-#'   the keys to the names; an empty list for an English report.
+#'   the keys to the names, without a list that has no translation; an empty list
+#'   for an English report.
 read_list_names <- function(locale, dir = "../common") {
   if (identical(locale$language, "en")) {
     return(list())
@@ -28,20 +30,27 @@ read_list_names <- function(locale, dir = "../common") {
               paste0(locale$language, "_", locale$territory))
   paths <- file.path(dir, paste0("list-names.", tags, ".yaml"))
   paths <- paths[file.exists(paths)]
-  if (length(paths) == 0L) {
-    logWarn(logger::skip_formatter(paste0(
-      "The names of the antibiotics and the infectious agents print in English: ",
-      "there is no file reports/common/list-names.", locale$language, ".yaml, ",
-      "which scripts/Invoke-Localization.ps1 -Update writes.")),
-      namespace = "report-common")
-    return(list())
-  }
-  names <- list()
+  read <- list()
   for (path in paths) {
-    names <- utils::modifyList(
-      names, yaml::read_yaml(path, handlers = string_resource_handlers()))
+    read <- utils::modifyList(
+      read, yaml::read_yaml(path, handlers = string_resource_handlers()))
   }
-  lapply(names, unlist)
+  read <- Filter(length, lapply(read, unlist))
+  lists <- c(antibiotics = "the antibiotics",
+             infectious_agents = "the infectious agents")
+  untranslated <- lists[setdiff(names(lists), names(read))]
+  if (length(untranslated) > 0L) {
+    logWarn(logger::skip_formatter(paste0(
+      "The names of ", paste(untranslated, collapse = " and "),
+      " print in English: ",
+      if (length(paths) == 0L) paste0(
+        "there is no file reports/common/list-names.", locale$language,
+        ".yaml, which scripts/Invoke-Localization.ps1 -Update writes.") else
+          paste0("reports/common/", basename(paths[[1L]]),
+                 " holds no translation of them."))),
+      namespace = "report-common")
+  }
+  read
 }
 
 #' Names in the report's language
@@ -56,21 +65,17 @@ names_in_language <- function(names, keys, translated) {
   names
 }
 
-#' Whether the report names a group of antibiotics in a translation
+#' Whether the table of antibiotic use names a group in a translation
 #'
 #' A group's code is that of the ATC classification's 4th level, of five
 #' characters; a substance's is longer.
+#' @param table The rows of the table, or NULL where the dataset has none.
 #' @param list_names What `read_list_names()` gives.
 #' @return TRUE or FALSE.
-antibiotic_groups_translated <- function(list_names) {
-  any(nchar(names(list_names$antibiotics)) == 5L)
-}
-
-#' Whether the report names infectious agents or their groups in a translation
-#' @param list_names What `read_list_names()` gives.
-#' @return TRUE or FALSE.
-infectious_agents_translated <- function(list_names) {
-  length(list_names$infectious_agents) > 0L
+antibiotic_groups_translated <- function(table, list_names) {
+  translated <- intersect(as.character(table$row_id),
+                          names(list_names$antibiotics))
+  any(nchar(translated) == 5L)
 }
 
 #' A dataset whose antibiotics have their names in the report's language

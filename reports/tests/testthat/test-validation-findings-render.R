@@ -299,13 +299,15 @@ test_that("a report in German asks DHIS2 for German names and names each substan
   queries <- lapply(out$requests, \(url) httr2::url_parse(url)$query)
   locales <- unlist(lapply(queries, `[[`, "locale"))
   expect_identical(unique(locales), "de")
-  # The sentences are those of the English report but for the names.
+  # The sentences are those of the English report but for the names. The findings
+  # of one rule stand in the order of the import's keys, which neoipcr gives at
+  # random, so that two imports can order them otherwise.
   english <- as.character(findings_render()$findings$problem_text)
   renamed <- gsub("Talampicillin", "Talampicillin\\-Salz", fixed = TRUE,
                   gsub("Amoxicillin", "Amoxicillin\\-Trihydrat", english,
                        fixed = TRUE))
   expect_gt(sum(renamed != english), 3L)
-  expect_identical(as.character(out$findings$problem_text), renamed)
+  expect_identical(sort(as.character(out$findings$problem_text)), sort(renamed))
 })
 
 test_that("the exceptions entry reports the missing exception list", {

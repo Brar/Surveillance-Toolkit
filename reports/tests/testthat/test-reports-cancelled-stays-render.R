@@ -142,7 +142,7 @@ pdr_page <- function(patient_id, ds, list_names = list()) {
   locale <<- "en"
   localeObj <<- list(language = "en")
   sR <<- get_string_resources(localeObj)
-  sR$list_names <<- list_names
+  list_names <<- list_names
   setwd(old)
   params <<- list(patientId = patient_id, departmentCode = "DEP_1",
     dhis2Scheme = "https", dhis2Hostname = "dhis2.example.org",

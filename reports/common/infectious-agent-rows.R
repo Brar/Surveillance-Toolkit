@@ -155,10 +155,7 @@ ia_printed_names <- function(table_data, total, not_shown = NULL,
                              translated = NULL) {
   labels <- as.character(table_data$group)
   if (length(translated) > 0L) {
-    # neoipcr names a residual row by the row above it (`paste(name, "n.o.s.")`
-    # in its `.infectious_agent_layout()`), and the notes beneath the tables
-    # explain the letters, which every language keeps.
-    named <- sub(" n[.]o[.]s[.]$", "", labels)
+    named <- ia_listed_names(table_data)
     residual <- which(named != labels)
     labels <- names_in_language(named, named, translated)
     labels[residual] <- paste(labels[residual], "n.o.s.")
@@ -188,11 +185,26 @@ ia_metric_labels <- function(table_data, total, translated = NULL) {
     ia_fold_identifier(identities))
 }
 
+# The English names under which the NeoIPC list has the rows. neoipcr names a
+# residual row by the row above it (`paste(name, "n.o.s.")` in its
+# `.infectious_agent_layout()`), and the notes beneath the tables explain the
+# letters, which every language keeps.
+ia_listed_names <- function(table_data) {
+  sub(" n[.]o[.]s[.]$", "", as.character(table_data$group))
+}
+
 # Which rows stand under a name that the report translates. A scientific name is
 # set in italics, and its translation, as "Bakterien" for the domain Bacteria, is
 # none.
 ia_translated_rows <- function(table_data, translated) {
-  as.character(table_data$group) %in% names(translated)
+  ia_listed_names(table_data) %in% names(translated)
+}
+
+# Whether any of `tables` prints such a name, each the rows of a table, or NULL
+# for one that does not print.
+ia_any_translated <- function(tables, translated) {
+  any(vapply(Filter(Negate(is.null), tables),
+             \(rows) any(ia_translated_rows(rows, translated)), logical(1)))
 }
 
 # The index of the one row of `table_data` whose identity is `identity`,
@@ -274,14 +286,14 @@ ia_summary_rows <- function(table_data) {
 # summary rows, whose infections the groups' rows count again. It names them by
 # the first and the last, as the table prints them, where rows of both
 # attributes stand there. `summary` marks them among the rows of `table_data`,
-# whose order is the table's.
-ia_summary_note <- function(table_data, summary, sR) {
+# whose order is the table's, and `translated` is that of `ia_printed_names()`.
+ia_summary_note <- function(table_data, summary, sR, translated = NULL) {
   rows <- which(summary)
   attributes <- sub("\\|.*$", "", as.character(table_data$node_id[rows]))
   if (!all(ia_summary_attributes %in% attributes))
     return(sR$summary_block_note_unnamed)
-  labels <- ia_printed_names(
-    table_data, sR$total, translated = sR$list_names$infectious_agents)[rows]
+  labels <- ia_printed_names(table_data, sR$total,
+                             translated = translated)[rows]
   interpolate_translation(sR$summary_block_note,
                           first = labels[[1L]],
                           last = labels[[length(labels)]])

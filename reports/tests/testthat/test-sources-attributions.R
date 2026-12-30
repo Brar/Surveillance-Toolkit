@@ -40,11 +40,13 @@ all_places <- list(
 # not the language — what the run shows is what the chunk makes of the language,
 # not a translation. `places` and `release` are what the report's setup hands the
 # chunk; `places = NULL` leaves them out. `strings` changes the string resources,
-# as a translation does. Names the chunk leaves behind are removed again, as
-# `render_case` does.
+# as a translation does, and `translated` says of which names, "antibiotic_groups"
+# or "infectious_agents", the report prints translated ones. Names the chunk
+# leaves behind are removed again, as `render_case` does.
 run_section_chunk <- function(report = "Reference-Report", language = "en",
                               places = all_places, release = "9.9.9-test",
-                              from = report_path(report), strings = identity) {
+                              from = report_path(report), strings = identity,
+                              translated = character(0)) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -52,6 +54,9 @@ run_section_chunk <- function(report = "Reference-Report", language = "en",
   })
   install_render_setup(report, "none")
   assign("sR", strings(sR), envir = globalenv())
+  names_translated <<- c(
+    antibiotic_groups = "antibiotic_groups" %in% translated,
+    infectious_agents = "infectious_agents" %in% translated)
   if (!is.null(places)) assign("source_places", places, envir = globalenv())
   assign("infectious_agents_release", release, envir = globalenv())
   localeObj <<- list(language = language)
@@ -293,22 +298,13 @@ test_that("only an edition that prints translated names of infectious agents say
   expect_no_match(section_strings$translationCatalogue, licence_link, fixed = TRUE)
   note <- gsub("{licence}", licence_link, section_strings$translationCatalogue,
                fixed = TRUE)
-  with_names <- function(...) run_section_chunk(
-    language = "de", ..., strings = function(strings) {
-      strings$list_names <- list(infectious_agents = c(Fungi = "Pilze"))
-      strings
-    })
   # It closes the part on the infectious agents.
-  expect_match(with_names(), paste0(
-    note, "\n\n### ", section_strings$antibioticSources), fixed = TRUE)
-  # The names of the groups are translated as those of the infectious agents are.
-  for (id in c("neoipc_list", "lpsn", "mycobank", "ictv")) {
-    expect_match(with_names(places = all_places[id]), note, fixed = TRUE, info = id)
-  }
-  # A report without a table of infectious agents prints none of the names.
-  expect_no_match(with_names(places = all_places[c("nhsn", "aware", "atc", "ichi")]),
+  expect_match(run_section_chunk(language = "de", translated = "infectious_agents"),
+               paste0(note, "\n\n### ", section_strings$antibioticSources),
+               fixed = TRUE)
+  expect_no_match(run_section_chunk(language = "de", translated = "antibiotic_groups"),
                   note, fixed = TRUE)
-  # A language without translated names has the English ones, as English has.
+  # An edition that prints no translated name reads as the English one does.
   for (places in c(list(all_places), lapply(names(all_places), \(id) all_places[id]))) {
     expect_identical(run_section_chunk(language = "de", places = places),
                      run_section_chunk(places = places),
@@ -336,20 +332,24 @@ test_that("the entry of the ATC/DDD index speaks of a translation where a group'
   expect_match(note, "the translation is not the WHO Collaborating Centre's",
                fixed = TRUE)
   atc <- sources_directory$atc
-  with_names <- function(names) run_section_chunk(
-    language = "de", strings = function(strings) {
-      strings$list_names <- list(antibiotics = names)
-      strings
-    })
-  section <- section_block(with_names(c(J01DH = "Carbapeneme")), atc$name)
+  section <- section_block(
+    run_section_chunk(language = "de", translated = "antibiotic_groups"), atc$name)
   # It stands beneath the terms, of whose material the names are none.
   expect_match(section, paste0(trimws(atc$terms), "\n  - ", note), fixed = TRUE)
-  # Neither an edition that names the groups in English says so, nor one that
-  # translates the names of substances alone, which are no part of the index.
   expect_no_match(run_section_chunk(), note, fixed = TRUE)
-  expect_no_match(run_section_chunk(language = "de"), note, fixed = TRUE)
-  expect_no_match(with_names(c(J01DH02 = "Meropenem-Trihydrat")), note,
-                  fixed = TRUE)
+  expect_no_match(run_section_chunk(language = "de", translated = "infectious_agents"),
+                  note, fixed = TRUE)
+  # The names of substances are no part of the index, and a group without a
+  # translation, or without a name in an older dataset, prints none.
+  source(report_path("common", "list-names.R"), local = TRUE)
+  names <- list(antibiotics = c(J01DH = "Carbapeneme", J01DH02 = "Meropenem-Trihydrat"))
+  prints <- function(codes) antibiotic_groups_translated(
+    data.frame(row_id = codes), names)
+  expect_true(prints(c("J01CF", "J01DH", "J01DH02")))
+  expect_false(prints(c("J01CF", "J01DH02", NA)))
+  expect_false(prints(character(0)))
+  expect_false(antibiotic_groups_translated(NULL, names))
+  expect_false(antibiotic_groups_translated(data.frame(row_id = "J01DH"), list()))
 })
 
 # ── Where a report uses a source ─────────────────────────────────

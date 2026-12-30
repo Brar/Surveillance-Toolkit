@@ -156,6 +156,17 @@ test_that("a residual row has the translated name of the row above it", {
                    c("Insgesamt", NA, "Staphylococcus"))
 })
 
+test_that("a residual row counts as translated where the row above it does", {
+  names <- c("Coagulase-negative staphylococci" = "Koagulase-negative Staphylokokken")
+  onto <- fixture_agent_per_infection_ontology()
+  expect_identical(which(ia_translated_rows(onto, names)), c(4L, 7L))
+  expect_false(any(ia_translated_rows(onto, NULL)))
+  # One table with such a row is enough, and a table that does not print has none.
+  expect_true(ia_any_translated(list(a = NULL, b = onto[1:2, ], c = onto[7L, ]), names))
+  expect_false(ia_any_translated(list(a = NULL, b = onto[1:3, ]), names))
+  expect_false(ia_any_translated(list(a = NULL), names))
+})
+
 test_that("a translated name is not set in italics, as the scientific one is", {
   italic_rows <- function(tbl) {
     styled <- vapply(tbl$`_styles`$styles, function(set) {
