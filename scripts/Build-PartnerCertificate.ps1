@@ -45,8 +45,11 @@
 
 .PARAMETER OutputLocale
     Language the certificate renders in, by default English. The localized Quarto file is looked up by the
-    locale's language and falls back to the base one; a locale with a territory subtag (de_AT) additionally sets
-    the render child's LC_ALL to that locale's UTF-8 form. Tab-completion lists the locales the report ships.
+    locale's language; a language the report has no source for stops the build before any credential is
+    asked for, anything is fetched, or anything renders, and the error names the languages the report has.
+    A tag with a territory subtag (de-AT or de_AT) takes the source of its language and hands the render
+    child LC_ALL de_AT.UTF-8, composed from the tag's parts. Tab-completion lists the locales the report
+    ships.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the environment
@@ -215,6 +218,13 @@ if ($OutputDir) {
 $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Certificate' -Locale $OutputLocale
 
+# LC_ALL goes to the render's child processes for the duration of each render: the full locale where
+# it names a territory (R's territory-specific resources), cleared where it does not. $null in the
+# scoping hashtable removes the variable rather than leaving it present and empty. A tag with a
+# territory (de-AT or de_AT) takes the POSIX form composed from its parts, since that name joins
+# language and territory with an underscore; 'de-AT.UTF-8' names no POSIX locale.
+$lcAllForLocale = if ($localeParts.Territory) { '{0}_{1}.UTF-8' -f $localeParts.Language, $localeParts.Territory } else { $null }
+
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path
 
@@ -273,11 +283,6 @@ $scriptTimestamp = [datetime]::UtcNow.ToString("yyyy-MM-dd_HHmmss'Z'", [culturei
 
 try {
     Set-Location -LiteralPath $reportDirPath
-
-    # LC_ALL goes to the render's child processes for the duration of each render: the full locale where
-    # it names a territory (R's territory-specific resources), cleared where it does not. $null in the
-    # scoping hashtable removes the variable rather than leaving it present and empty.
-    $lcAllForLocale = if ($localeParts.Territory) { "${OutputLocale}.UTF-8" } else { $null }
 
     if ($DepartmentCode) {
         $deptArgs = @{ Auth = $auth }

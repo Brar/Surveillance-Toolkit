@@ -168,11 +168,21 @@ if (length(args) > 2L) write(structure(
     }
 
     Context 'A build of two HTML locales' {
-        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The second locale is a language the report itself has, which keeps the test true
+        # for any language set the report carries.
         # The stubbed Quarto command records the requested profile; it does not render that locale.
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
             $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+
+            $sources = @(Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Partner-Report') -Filter 'Partner-Report.*.qmd' |
+                Sort-Object Name)
+            if ($sources.Count -eq 0) {
+                throw 'Partner-Report has no translated source, so the two-locale build has no second language to ask for.'
+            }
+            $script:SecondLocale = $sources[0].BaseName -replace '^Partner-Report\.', ''
+            # The builder renders every locale under its language's profile.
+            $script:SecondProfile = ($script:SecondLocale -split '[-_]')[0]
 
             # The runner script carries the locale array, which the native -File argument
             # list binds one token at a time and cannot express as an array.
@@ -180,7 +190,7 @@ if (length(args) > 2L) write(structure(
                 param([string]$Text)
                 "'" + ($Text -replace "'", "''") + "'"
             }
-            $runnerText = "& $(Format-RunnerText $BuilderPath) -DataFile $(Format-RunnerText $Dataset) -OutputDir $(Format-RunnerText $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+            $runnerText = "& $(Format-RunnerText $BuilderPath) -DataFile $(Format-RunnerText $Dataset) -OutputDir $(Format-RunnerText $Out) -OutputLocales @('en', '$($script:SecondLocale)') -OutputFormats 'html'`nexit `$LASTEXITCODE"
             $runnerPath = Join-Path $StubsDir 'two-html-locales-runner.ps1'
             [System.IO.File]::WriteAllText(
                 $runnerPath, $runnerText, (New-Object System.Text.UTF8Encoding $false))
@@ -202,7 +212,7 @@ if (length(args) > 2L) write(structure(
                     Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
                 $profiles += $command[$command.IndexOf('--profile') + 1]
             }
-            $profiles | Sort-Object | Should -Be @('en', 'fr')
+            $profiles | Sort-Object | Should -Be (@('en', $SecondProfile) | Sort-Object)
         }
     }
 

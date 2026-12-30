@@ -1105,13 +1105,14 @@ $result.Status   # 'Success' or 'Error'
 ### Locale Handling
 
 ```powershell
-# Split locale code
+# Split locale code (underscore or hyphen between the parts)
 Split-NeoIPCLocale -Locale 'de_AT'
 # @{ Language = 'de'; Territory = 'AT'; Code = 'de_AT' }
 
-# Resolve localized QMD file (with fallback)
+# Resolve localized QMD file. A language the report has no source for is refused,
+# never answered with the English source; the error names the languages the sources make.
 Resolve-NeoIPCLocaleQmd -ReportDirPath ./reports/Partner-Report -BaseName 'Partner-Report' -Locale 'de'
-# Returns Partner-Report.de.qmd if it exists, otherwise Partner-Report.qmd
+# Returns Partner-Report.de.qmd; -Locale 'de-AT' returns it too, the tag's language deciding
 ```
 
 ### Build Reports

@@ -23,8 +23,10 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
 
 .PARAMETER OutputLocales
     Languages the report renders in, by default English; every site renders once per locale. The localized
-    Quarto file is looked up by the locale's language and falls back to the base one; a locale with a
-    territory subtag (de_AT) additionally sets the children's LC_ALL to that locale's UTF-8 form.
+    Quarto file is looked up by the locale's language; a language the report has no source for stops the
+    build before any credential is asked for, anything is fetched, or anything renders, and the error
+    names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source
+    of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts.
     Tab-completion lists the locales the report ships.
 
 .PARAMETER Token
@@ -474,6 +476,22 @@ if ($ValidationExceptionFile) {
     $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath -Relative -RelativeBasePath $reportDirPath
 }
 
+# A language a report has no source for is refused here, ahead of the auth that
+# may ask for a user name and a password and of every render. One entry per
+# asked-for locale: the language the render's --profile and the source choice
+# follow, the source file, and the LC_ALL for the render's children, composed in
+# the POSIX form from the tag's parts (that name joins the parts with an
+# underscore; 'de-AT.UTF-8' names no POSIX locale), where the tag names a territory.
+$localeMeta = [ordered]@{}
+foreach ($locale in $OutputLocales) {
+    $oneParts = Split-NeoIPCLocale -Locale $locale
+    $localeMeta[$locale] = @{
+        Language     = $oneParts.Language
+        QmdFilePath  = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Report' -Locale $locale
+        LcAll        = if ($oneParts.Territory) { '{0}_{1}.UTF-8' -f $oneParts.Language, $oneParts.Territory } else { $null }
+    }
+}
+
 # In DataFile mode no DHIS2 auth is needed, but we still scope LC_ALL.
 # Pass a dummy auth hashtable that clears env vars without setting new ones.
 $authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } }
@@ -695,16 +713,13 @@ if (inherits(x, 'neoipcr_bnch_ds')) {
             throw "Quarto checks failed: $($_.Exception.Message)"
         }
 
-        # Loop by locale and site
+        # Loop by locale and site. Each locale's parts, source, and LC_ALL were
+        # resolved in the pre-flight above, which refused a language the report
+        # has no source for before anything was fetched or rendered.
         foreach ($locale in $OutputLocales) {
-            $localeParts = Split-NeoIPCLocale -Locale $locale
-            $lang = $localeParts.Language
-            $qmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Report' -Locale $locale
-
-            # LC_ALL goes to the render's child processes for the duration of each render: the full locale
-            # where it names a territory (R's territory-specific resources), cleared where it does not.
-            # $null in the scoping hashtable removes the variable rather than leaving it present and empty.
-            $lcAllForLocale = if ($localeParts.Territory) { "${locale}.UTF-8" } else { $null }
+            $lang = $localeMeta[$locale].Language
+            $qmdFilePath = $localeMeta[$locale].QmdFilePath
+            $lcAllForLocale = $localeMeta[$locale].LcAll
 
             foreach ($siteCode in $siteCodes) {
                 Write-Host "Generating partner report for $siteCode (locale: $locale)..."

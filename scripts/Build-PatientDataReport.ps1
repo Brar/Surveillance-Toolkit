@@ -26,9 +26,12 @@
 
 .PARAMETER OutputLocale
     Language the report renders in, by default English. The localized Quarto file is looked up by the
-    locale's language and falls back to the base one; a locale with a territory subtag (de_AT) additionally
-    sets the render child's LC_ALL to that locale's UTF-8 form. The json export carries no report text and
-    ignores this. Tab-completion lists the locales the report ships.
+    locale's language; a language the report has no source for stops the build before any credential is
+    asked for and before either child process runs, the json export included, and the error names the
+    languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source of its
+    language and hands the child processes LC_ALL de_AT.UTF-8, composed from the tag's parts. The json
+    export carries no report text and takes no Quarto file. Tab-completion lists the locales the report
+    ships.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -177,6 +180,19 @@ if ($OutputDir) {
     $outputDirExplicit = $false
 }
 
+# A language the report has no source for is refused here, ahead of the auth
+# that may ask for a user name and a password and of every child process — the
+# json export too, which carries no report text but is still asked for in a
+# language the report does not have. A tag with a territory (de-AT or de_AT)
+# goes on to the source of its language; the POSIX form composed from its parts
+# is what the children take as LC_ALL, since that name joins language and
+# territory with an underscore; 'de-AT.UTF-8' names no POSIX locale. $null in
+# a scoping hashtable removes
+# the variable rather than leaving it present and empty.
+$localeParts = Split-NeoIPCLocale -Locale $OutputLocale
+$quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Patient-Data-Report' -Locale $OutputLocale
+$lcAllForLocale = if ($localeParts.Territory) { '{0}_{1}.UTF-8' -f $localeParts.Language, $localeParts.Territory } else { $null }
+
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path
 
@@ -243,13 +259,6 @@ try {
 
     Write-Progress -Activity 'Patient Data Report Build' -Status "Generating $OutputFormat for $PatientId" -PercentComplete 50
 
-    $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
-
-    # LC_ALL goes to the child process for the duration of its run: the full locale where the locale
-    # names a territory (R's territory-specific resources), cleared where it does not. $null in the
-    # scoping hashtable removes the variable rather than leaving it present and empty.
-    $lcAllForLocale = if ($localeParts.Territory) { "${OutputLocale}.UTF-8" } else { $null }
-
     if ($OutputFormat -eq 'json') {
         $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Patient-Data-Report_${PatientId}.json"
         $outFilePath = Join-Path $outputDirPath $outFileName
@@ -278,7 +287,6 @@ try {
             }
         }
     } else {
-        $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Patient-Data-Report' -Locale $OutputLocale
         $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Patient-Data-Report_${PatientId}.${OutputLocale}.${OutputFormat}"
 
         if ($PSCmdlet.ShouldProcess($outFileName, "Render patient data report for $PatientId")) {

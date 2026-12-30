@@ -25,8 +25,10 @@ A department without findings renders a report saying so.
 .PARAMETER OutputLocale
     Language the report renders in, by default English. Its language part is what Quarto receives as the
     report's profile (de_AT renders with profile de). The localized Quarto file is looked up by the locale's
-    language and falls back to the base one; a locale with a territory subtag (de_AT) additionally sets the
-    render child's LC_ALL to that locale's UTF-8 form. Tab-completion lists the Quarto profiles defined
+    language; a language the report has no source for stops the build before any credential is asked for,
+    anything is fetched, or anything renders, and the error names the languages the report has. A tag with
+    a territory subtag (de-AT or de_AT) takes the source of its language and hands the render child
+    LC_ALL de_AT.UTF-8, composed from the tag's parts. Tab-completion lists the Quarto profiles defined
     beside the report (en, audit, minimal); audit and minimal are build variants rather than locales, and
     the shipped locale de needs no profile file, so completion offers it nowhere.
 
@@ -271,6 +273,19 @@ if ($ValidationExceptionFile) {
     }
 }
 
+# A language the report has no source for is refused here, ahead of the auth
+# that may ask for a user name and a password and of every fetch, import, and
+# render. A tag with a territory (de-AT or de_AT) goes on to the source of its
+# language; the POSIX form composed from its parts is what the render's children
+# take as LC_ALL, since that name joins language and territory with an underscore
+# and 'de-AT.UTF-8' names no POSIX locale. $null in a scoping hashtable removes
+# the variable rather than leaving it present and empty.
+$localeParts = Split-NeoIPCLocale -Locale $OutputLocale
+$language = $localeParts.Language
+$qmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Validation-Report' -Locale $OutputLocale
+$qmdFileName = [System.IO.Path]::GetFileName($qmdFilePath)
+$lcAllForLocale = if ($localeParts.Territory) { '{0}_{1}.UTF-8' -f $localeParts.Language, $localeParts.Territory } else { $null }
+
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path
 
@@ -363,16 +378,6 @@ try {
     }
 
     $totalSteps = if ($isCombined) { 1 } else { $siteCodes.Count }
-
-    $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
-    $language = $localeParts.Language
-    $qmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Validation-Report' -Locale $OutputLocale
-    $qmdFileName = [System.IO.Path]::GetFileName($qmdFilePath)
-
-    # LC_ALL goes to the render's child processes for the duration of each render: the full locale where
-    # it names a territory (R's territory-specific resources), cleared where it does not. $null in the
-    # scoping hashtable removes the variable rather than leaving it present and empty.
-    $lcAllForLocale = if ($localeParts.Territory) { "${OutputLocale}.UTF-8" } else { $null }
 
     if ($isCombined) {
         # Combined mode: single report with no departmentFilter (covers all departments)

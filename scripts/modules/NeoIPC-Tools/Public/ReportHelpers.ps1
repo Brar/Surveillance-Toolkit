@@ -504,10 +504,15 @@ function Invoke-Rscript {
 Split a locale code into its language and territory components.
 
 .PARAMETER Locale
-Locale code (e.g. 'de_AT', 'de', 'en_GB', 'en').
+Locale code, with an underscore or a hyphen between the parts
+(e.g. 'de_AT', 'de-AT', 'de', 'en_GB', 'en').
 
 .OUTPUTS
-Hashtable with keys: Language (always set), Territory (null when absent), Code (original input).
+Hashtable with keys: Language (always set, lower-cased), Territory (the
+subtag in capitals where it is exactly two ASCII letters and otherwise as
+typed, null when absent, so a composed LC_ALL takes its POSIX form for a
+plain territory without corrupting a tag that carries more), Code (original
+input).
 #>
 function Split-NeoIPCLocale {
     [CmdletBinding()]
@@ -516,10 +521,14 @@ function Split-NeoIPCLocale {
         [string]$Locale
     )
 
-    $parts = $Locale -split '_', 2
+    $parts = $Locale -split '[-_]', 2
+    $territory = if ($parts.Count -gt 1 -and $parts[1]) { $parts[1] } else { $null }
+    if ($territory -cmatch '^[A-Za-z]{2}\z') {
+        $territory = $territory.ToUpperInvariant()
+    }
     return @{
         Language  = $parts[0].ToLowerInvariant()
-        Territory = if ($parts.Count -gt 1) { $parts[1] } else { $null }
+        Territory = $territory
         Code      = $Locale
     }
 }
@@ -529,8 +538,12 @@ function Split-NeoIPCLocale {
 Resolve the localized QMD file for a report.
 
 .DESCRIPTION
-Looks for BaseName.Language.qmd first, falls back to BaseName.qmd.
-Throws if neither exists.
+Returns BaseName.Language.qmd for the locale's language, or BaseName.qmd for
+English. A language the report has no source for is refused, never answered
+with the English source: the file an ignored language would name still carries
+that language in its name, so its readers would take an English report for a
+translated one. The refusal names the languages the report has, read from its
+sources.
 
 .PARAMETER ReportDirPath
 Directory containing the QMD files.
@@ -539,7 +552,8 @@ Directory containing the QMD files.
 Base name of the report (e.g. 'Partner-Report').
 
 .PARAMETER Locale
-Locale or language code (e.g. 'en', 'de', 'de_AT').
+Locale or language code, with an underscore or a hyphen between the parts
+(e.g. 'en', 'de', 'de_AT', 'de-AT').
 #>
 function Resolve-NeoIPCLocaleQmd {
     [CmdletBinding()]
@@ -567,13 +581,16 @@ function Resolve-NeoIPCLocaleQmd {
         return $qmdFilePath
     }
 
-    # Fallback to default (no language suffix)
-    $defaultQmdFilePath = Join-Path $ReportDirPath "$BaseName.qmd"
-    if (Test-Path -LiteralPath $defaultQmdFilePath) {
-        return $defaultQmdFilePath
-    }
-
-    throw "No QMD found for '$BaseName' in locale '$Locale'. Expected '$qmdFilePath' or '$defaultQmdFilePath'."
+    # The languages the report has are the sources it holds, which grow as it is
+    # translated further; the English master counts as en only while it stands.
+    $available = @(
+        Get-ChildItem -LiteralPath $ReportDirPath -File -Filter "$BaseName.*.qmd" |
+            ForEach-Object { ($_.BaseName -split '\.', 3)[1] }
+        if (Test-Path -LiteralPath (Join-Path $ReportDirPath "$BaseName.qmd")) { 'en' }
+    ) | Sort-Object -Unique
+    $quoted = ($available | ForEach-Object { "'$_'" }) -join ', '
+    throw (('The {0} report has no source for language ''{1}'' (asked for as ''{2}''). ' +
+        'Languages the report has: {3}.') -f $BaseName, $language, $Locale, $quoted)
 }
 
 <#

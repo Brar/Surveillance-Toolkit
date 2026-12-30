@@ -49,8 +49,10 @@
 .PARAMETER OutputLocales
     Languages the report renders in, by default English; the report renders once per locale and format.
     Entries may also arrive comma-joined, are taken case-insensitively, and repeats collapse. The localized
-    Quarto file is looked up by the locale's language and falls back to the base one; a locale with a
-    territory subtag (de_AT) additionally sets the children's LC_ALL to that locale's UTF-8 form.
+    Quarto file is looked up by the locale's language; a language the report has no source for stops the
+    build before any credential is asked for, anything is fetched, or anything renders, and the error
+    names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source
+    of its language and hands the children LC_ALL de_AT.UTF-8, composed from the tag's parts.
     Tab-completion lists the locales the report ships.
 
 .PARAMETER Preset
@@ -644,9 +646,22 @@ $OutputLocales = $OutputLocales | ForEach-Object { $_ -split ',' } |
     Where-Object { $_ } |
     Select-Object -Unique
 
-# Validate locale inputs and resolve QMD files
-foreach ($locale in $OutputLocales) {
-    $null = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Reference-Report' -Locale $locale
+# Validate the locale inputs against the report's own sources and resolve what
+# each render takes from them, ahead of the auth below that may ask for a user
+# name and a password and of every render: a language the report has no source
+# for is refused here. A tag with a territory (de-AT or de_AT) goes on to the
+# source of its language; the LC_ALL composed from its parts takes the POSIX
+# form, since that name joins language and territory with an underscore and
+# 'de-AT.UTF-8' names no POSIX locale.
+$localeMeta = [ordered]@{}
+foreach ($oneLocale in $OutputLocales) {
+    $oneParts = Split-NeoIPCLocale -Locale $oneLocale
+    $oneQmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Reference-Report' -Locale $oneLocale
+    $localeMeta[$oneLocale] = @{
+        Language     = $oneParts.Language
+        QmdFileName  = [System.IO.Path]::GetFileName($oneQmdFilePath)
+        LcAll        = if ($oneParts.Territory) { '{0}_{1}.UTF-8' -f $oneParts.Language, $oneParts.Territory } else { $null }
+    }
 }
 
 $wantsJson = $OutputFormats -contains 'json'
@@ -1153,11 +1168,16 @@ try {
 
     Push-Location -LiteralPath $reportDirPath
     try {
+        # Each locale's language, source, and LC_ALL were resolved in the
+        # pre-flight that refused a language the report has no source for,
+        # before the auth and any render.
         foreach ($locale in $OutputLocales) {
-            $localeParts = Split-NeoIPCLocale -Locale $locale
-            $qmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Reference-Report' -Locale $locale
-            $qmdFileName = [System.IO.Path]::GetFileName($qmdFilePath)
-            $profileName = $localeParts.Language
+            $profileName = $localeMeta[$locale].Language
+            $qmdFileName = $localeMeta[$locale].QmdFileName
+            # LC_ALL goes to the render's child processes for the duration of each
+            # render: removed rather than left present and empty, so the QMD file
+            # can set its own default LC_ALL.
+            $lcAllForLocale = $localeMeta[$locale].LcAll
 
             # The citation names the report by its own title, which lives only in the
             # Quarto profile this render uses (no documented route reaches a profile's
@@ -1216,11 +1236,6 @@ try {
                 Write-Warning ("Skipping the render for locale '{0}': {1}." -f $locale, $reason)
                 continue
             }
-
-            # LC_ALL goes to the render's child processes for the duration of each render: the full locale
-            # where it names a territory (R's territory-specific resources), cleared where it does not —
-            # removed rather than left present and empty, so the QMD file can set its own default LC_ALL.
-            $lcAllForLocale = if ($localeParts.Territory) { "${locale}.UTF-8" } else { $null }
 
             foreach ($editionRound in $renderEditions) {
                 # The class and range editions render with the edition preset seeded beneath every

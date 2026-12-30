@@ -13,6 +13,15 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ## [Unreleased]
 
+### Changed
+
+- A builder asked for a language its report has no source for now stops before any credential is asked
+  for, anything is imported, or anything renders, and its error names the languages the report has. It
+  used to write the report in English instead, while the output file still carried the asked-for language
+  in its name — readers took an English report for a translated one. A locale tag with a territory subtag
+  (de-AT or de_AT) takes the source of its language and hands the render's child processes the locale in
+  its POSIX form, `de_AT.UTF-8`.
+
 ## [0.4.0-alpha] - 2026-12-30
 
 ### Added

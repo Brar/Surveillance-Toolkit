@@ -838,14 +838,24 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
     }
 
     Context 'A build of two HTML locales' {
-        # `fr` exercises the fallback for a locale without a source document of its own.
+        # The second locale is a language the report itself has, which keeps the test true
+        # for any language set the report carries.
         # The stubbed Quarto command records the requested profile; it does not render that locale.
         BeforeAll {
             Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath "$QuartoLog.metafile" -ErrorAction SilentlyContinue
             $script:Out = Join-Path $TestDrive 'out-two-html-locales'
+
+            $sources = @(Get-ChildItem -LiteralPath (Join-Path $ScriptsDir '../reports/Reference-Report') -Filter 'Reference-Report.*.qmd' |
+                Sort-Object Name)
+            if ($sources.Count -eq 0) {
+                throw 'Reference-Report has no translated source, so the two-locale build has no second language to ask for.'
+            }
+            $script:SecondLocale = $sources[0].BaseName -replace '^Reference-Report\.', ''
+            # The builder renders every locale under its language's profile.
+            $script:SecondProfile = ($script:SecondLocale -split '[-_]')[0]
             $script:Result = & $InvokeBuilderScript $StubsDir $QuartoLog $RscriptLog $null (
-                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('en', 'fr') -OutputFormats 'html'`nexit `$LASTEXITCODE"
+                "& $(& $Quote $BuilderPath) -DataFile $(& $Quote $Dataset5) -OutputDir $(& $Quote $Out) -OutputLocales @('en', $(& $Quote $SecondLocale)) -OutputFormats 'html'`nexit `$LASTEXITCODE"
             )
         }
 
@@ -864,7 +874,7 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 4L),
                     Should -Be 1 -Because 'every HTML render, not only the English one, must embed its figures'
                 $profiles += $command[$command.IndexOf('--profile') + 1]
             }
-            $profiles | Sort-Object | Should -Be @('en', 'fr')
+            $profiles | Sort-Object | Should -Be (@('en', $SecondProfile) | Sort-Object)
         }
     }
 
