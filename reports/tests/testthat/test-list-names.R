@@ -11,6 +11,9 @@ german <- list(antibiotics = c(
   J01DH = "Carbapeneme", J01DH02 = "Meropenem-Trihydrat",
   J01CA04 = "Amoxicillin-Trihydrat"))
 
+# What the closing section says where a table names a group in a translation.
+groups_sentence <- "the translation is not the WHO Collaborating Centre's"
+
 german_rows <- function(rows) {
   named <- names_in_language(rows$display_name, rows$row_id, german$antibiotics)
   expect_gt(sum(named != rows$display_name), 0L)
@@ -32,13 +35,15 @@ test_that("a Partner Report in German prints the antibiotics' names in German, i
   text <- paste(visible_lines(report), collapse = "\n")
   expect_match(text, "- Beta-Lactamase-resistente Penicilline", fixed = TRUE)
   expect_no_match(text, "Carbapenems|Beta-lactamase resistant penicillins")
+  expect_match(text, groups_sentence, fixed = TRUE)
   # The same report in English has the dataset's names.
   report <- knit()
   expect_null(report$message)
   expect_identical(knitted_rows(report, "tbl-antibiotic-utilization"),
                    rows$display_name)
-  expect_match(paste(visible_lines(report), collapse = "\n"),
-               "- Beta-lactamase resistant penicillins", fixed = TRUE)
+  text <- paste(visible_lines(report), collapse = "\n")
+  expect_match(text, "- Beta-lactamase resistant penicillins", fixed = TRUE)
+  expect_no_match(text, groups_sentence, fixed = TRUE)
 })
 
 test_that("a Reference Report in German prints the antibiotics' names in German", {
@@ -51,10 +56,13 @@ test_that("a Reference Report in German prints the antibiotics' names in German"
   expect_null(report$message)
   expect_identical(knitted_rows(report, "tbl-antibiotic-utilization"),
                    german_rows(rows))
+  expect_match(paste(visible_lines(report), collapse = "\n"), groups_sentence,
+               fixed = TRUE)
   report <- knit()
   expect_null(report$message)
   expect_identical(knitted_rows(report, "tbl-antibiotic-utilization"),
                    rows$display_name)
+  expect_no_match(report$text, groups_sentence, fixed = TRUE)
 })
 
 test_that("a dataset stored by an earlier neoipcr has the names in German, too", {
@@ -135,7 +143,6 @@ test_that("a report speaks of a translation only where a table prints a translat
                     J01CA04 = "Amoxicillin-Trihydrat"),
     infectious_agents = c(Bacteria = "Bakterien", Fungi = "Pilze")))
   agents <- "translated from English through Weblate"
-  groups <- "the translation is not the WHO Collaborating Centre's"
   stored <- antibiotic_shape_reference_stored()
   stored$n_departments <- 6L
   knit <- function(...) knit_reference_report(
@@ -159,7 +166,7 @@ test_that("a report speaks of a translation only where a table prints a translat
     expect_in("Amoxicillin-Trihydrat",
               knitted_rows(report, "tbl-antibiotic-utilization"))
     expect_in("Bakterien", knitted_rows(report, "tbl-agent-per-infection-rate"))
-    expect_no_match(report$text, groups, fixed = TRUE)
+    expect_no_match(report$text, groups_sentence, fixed = TRUE)
     expect_match(report$text, agents, fixed = TRUE)
   }
 })
