@@ -22,11 +22,16 @@
     still carries an old placeholder is Weblate's to flag while it waits for review.
 
     Active entries whose msgid the family template no longer carries — the catalogue lagging the
-    English source — are reported as warnings naming catalogue and msgid line, under a per-catalogue
-    line ("metadata, de: 1,204 stale active entries") listing at most ten of them with the rest behind
-    -Verbose. They never affect the exit code, -ReportOnly or not: they say a catalogue regeneration
-    is owed, not that a translation is wrong. The comparison keys the msgid together with its msgctxt
-    where one is present; see Get-PoEntries for what the parser reads.
+    English source — never affect the exit code, -ReportOnly or not: they say a catalogue
+    regeneration is owed, not that a translation is wrong. A catalogue family listed in
+    po/weblate-owned.txt is Weblate's, awaiting the next drain pull request, and gets one line
+    counting its entries and languages ("documentation: 3 stale active entries in 2 languages
+    await the Weblate drain"), its entries behind -Verbose alone; the summary counts these apart
+    from the repository-owned warnings in a line of their own. The other families are reported
+    as warnings naming catalogue and msgid line, under a per-catalogue line ("antibiotics, de:
+    1,204 stale active entries") listing at most ten of them with the rest behind -Verbose. The
+    comparison keys the msgid together with its msgctxt where one is present; see Get-PoEntries
+    for what the parser reads.
 
     The script reports violations with file paths, line numbers, and context. It returns the
     count of violations as the exit code (capped at 255).
@@ -58,6 +63,15 @@
     A run that could not inspect anything still exits non-zero, so this waives the verdict on the
     translations without also waiving the check that this script ran at all.
 
+.PARAMETER WeblateOwnedFile
+    A text file naming one Weblate-owned catalogue family per line, by the first part of its file
+    name (reports, documentation, and so on); blank lines and lines starting with # are ignored.
+    Defaults to po/weblate-owned.txt, which the catalogue-ownership gate of the build workflow
+    reads too, so the two cannot name different owners. The list is read whatever -ReportOnly says:
+    a file that is missing, holds no name, or holds a line that is not small letters, digits and _
+    alone ends the run with exit code 1, since a run that could not read the owners vouches for
+    nothing.
+
 .EXAMPLE
     .\Test-PoPlaceholders.ps1
     Validates all PO files in the po\ directory.
@@ -78,7 +92,8 @@
     Author: NeoIPC Surveillance Toolkit
     Date: January 26, 2026
     Exit Code: Number of violations found (capped at 255), or 0 under -ReportOnly. A run that matched
-    no files exits 1 either way — "inspected nothing" is not a pass.
+    no files exits 1 either way — "inspected nothing" is not a pass, and neither is a run that could
+    not read its ownership list; see -WeblateOwnedFile.
 #>
 
 [CmdletBinding()]
@@ -105,8 +120,42 @@ param(
     [string]$OutputFile,
 
     [Parameter()]
-    [switch]$ReportOnly
+    [switch]$ReportOnly,
+
+    [Parameter()]
+    [string]$WeblateOwnedFile = (Join-Path (Split-Path -Parent $PSScriptRoot) 'po/weblate-owned.txt')
 )
+
+# The catalogue families Weblate owns, one name per line, from the one file the catalogue-ownership
+# job of the build workflow also reads — the gate and this report cannot name different owners
+# then. The list is read before any catalogue is opened, because the stale-entry display below
+# classifies by it: a run that could not read who owns what shows counts it cannot attribute, so it
+# vouches for nothing and says so, -ReportOnly included, which waives the verdict on the
+# translations alone. Both readers refuse the same three states — the file missing, a list without
+# any name, and a line that is no name.
+if (-not (Test-Path -LiteralPath $WeblateOwnedFile -PathType Leaf)) {
+    Write-Host "$WeblateOwnedFile is missing — without the list of Weblate-owned catalogues, this run vouches for nothing." -ForegroundColor Red
+    exit 1
+}
+$weblateOwned = [System.Collections.Generic.HashSet[string]]::new()
+foreach ($ownedLine in @(Get-Content -LiteralPath $WeblateOwnedFile)) {
+    # A blank or a comment line carries no name; every other line must be one name alone, so the
+    # two readers of this file cannot read different lists from it. The comparison is -cnotmatch
+    # because the workflow gate's grep is case-sensitive: case-folded here, a capitalised line
+    # would pass this reader, own nothing in the case-sensitive set, and be refused there.
+    if ($ownedLine -eq '' -or $ownedLine.StartsWith('#')) {
+        continue
+    }
+    if ($ownedLine -cnotmatch '^[a-z0-9_]+$') {
+        Write-Host "$WeblateOwnedFile holds a line that is no name (small letters, digits and _ only): $ownedLine — this run vouches for nothing." -ForegroundColor Red
+        exit 1
+    }
+    $null = $weblateOwned.Add($ownedLine)
+}
+if ($weblateOwned.Count -eq 0) {
+    Write-Host "$WeblateOwnedFile lists no catalogue — this run vouches for nothing." -ForegroundColor Red
+    exit 1
+}
 
 #region Helper Functions
 
@@ -349,8 +398,12 @@ function Get-PrintfPlaceholders {
         [string]$Text
     )
     
-    # printf's space flag is left out: with it, the per cent sign of "70% of" would be a placeholder.
-    $pattern = '%[-+0#]*[0-9]*\.?[0-9]*[sdifuxoegcp]'
+    # The space flag is left out: with it, the per cent sign of "70% of" would be a placeholder. A
+    # conversion a letter follows is no placeholder but the tail of a word — German "100%ige", Dutch
+    # "%-grootte" and "%-intervallen" — and the lookahead below is what separates those from real
+    # ones; a template that holds a conversion written directly against a letter would be misread,
+    # and the suite's test over the repository's own templates refuses such a template.
+    $pattern = '%[-+0#]*[0-9]*\.?[0-9]*[sdifuxoegcp](?![A-Za-z])'
     # Not $matches - that name belongs to PowerShell's automatic variable.
     $tokenMatches = [regex]::Matches($Text, $pattern)
 
@@ -979,6 +1032,7 @@ foreach ($file in $filesToValidate) {
             $null = ($catalogueLeaf -match '^(.+)\.([^.]+)\.po$')
             $staleByCatalogue[$file] = @{
                 Label = "$($Matches[1]), $($Matches[2])"
+                Family = $Matches[1]
                 Lines = [System.Collections.ArrayList]::new()
             }
         }
@@ -994,13 +1048,32 @@ $output = [System.Text.StringBuilder]::new()
 # regenerating hundreds of strings would otherwise bury the violations under a wall of warnings.
 # The rest goes to the verbose stream, which -Verbose turns on. Entries stand beneath their own
 # catalogue's line, so that line carries no note. $notListedCount counts the stale entries of every
-# catalogue that overflowed the ten and so stand behind -Verbose: the end total's note names that count,
-# and appears only where at least one catalogue overflowed -- never where every stale entry is listed.
+# repository-owned catalogue that overflowed the ten and so stand behind -Verbose: the end total's
+# note names that count, and appears only where at least one catalogue overflowed -- never where
+# every stale entry is listed. A Weblate-owned family's entries are not counted there: the family
+# awaits the next drain pull request and Weblate is the only writer of its catalogues, so its
+# individual entries name nothing this run could act on; one line per family counts its entries and
+# languages, and the entries themselves go to the verbose stream.
 $staleTotal = 0
 $notListedCount = 0
+$ownedStaleTotal = 0
+$ownedStaleByFamily = [ordered]@{}
 foreach ($staleCatalogue in $staleByCatalogue.Keys) {
     $catalogue = $staleByCatalogue[$staleCatalogue]
     $entryCount = $catalogue.Lines.Count
+    if ($weblateOwned.Contains($catalogue.Family)) {
+        $ownedStaleTotal += $entryCount
+        if (-not $ownedStaleByFamily.Contains($catalogue.Family)) {
+            $ownedStaleByFamily[$catalogue.Family] = @{ Entries = 0; Languages = 0 }
+        }
+        $ownedStaleByFamily[$catalogue.Family].Entries += $entryCount
+        $ownedStaleByFamily[$catalogue.Family].Languages += 1
+        Write-Verbose "$($catalogue.Label): $(Format-EntryCount $entryCount) stale active entries awaiting the Weblate drain"
+        foreach ($staleLine in $catalogue.Lines) {
+            Write-Verbose $staleLine
+        }
+        continue
+    }
     $staleTotal += $entryCount
     $header = "$($catalogue.Label): $(Format-EntryCount $entryCount) stale active entries (warning only)"
     Write-Host $header -ForegroundColor Yellow
@@ -1022,6 +1095,16 @@ foreach ($staleCatalogue in $staleByCatalogue.Keys) {
         }
     }
 }
+foreach ($ownedFamily in $ownedStaleByFamily.Keys) {
+    $familyStale = $ownedStaleByFamily[$ownedFamily]
+    $entryWord = if ($familyStale.Entries -eq 1) { 'entry' } else { 'entries' }
+    $languageWord = if ($familyStale.Languages -eq 1) { 'language' } else { 'languages' }
+    # The -OutputFile report names the waiting family too: its reader sees the summary count only,
+    # which cannot say which catalogue is owed the drain — the base wrote the family per catalogue.
+    $drainLine = "$($ownedFamily): $(Format-EntryCount $familyStale.Entries) stale active $entryWord in $($familyStale.Languages) $languageWord await the Weblate drain"
+    Write-Host $drainLine -ForegroundColor DarkGray
+    $null = $output.AppendLine($drainLine)
+}
 
 foreach ($violation in $allViolations) {
     $formattedViolation = Format-Violation -Violation $violation
@@ -1032,9 +1115,11 @@ foreach ($violation in $allViolations) {
     $null = $output.AppendLine()
 }
 
-# The total counts every stale entry, but the listing above shows at most ten per catalogue. The note
-# names how many stand behind -Verbose, and only when at least one catalogue overflowed ten -- never
-# where every stale entry is listed. It is off at zero stale and under -Verbose, which lists every entry.
+# The repository-owned total counts every stale entry, but the listing above shows at most ten per
+# catalogue. The note names how many stand behind -Verbose, and only when at least one catalogue
+# overflowed ten -- never where every stale entry is listed. It is off at zero stale and under
+# -Verbose, which lists every entry. The Weblate-owned entries counted apart from this total have a
+# note of their own: the drain line of their family says behind which switch they stand.
 $notListed = if ($notListedCount -gt 0 -and $VerbosePreference -eq 'SilentlyContinue') { ", of which $(Format-EntryCount $notListedCount) not listed" } else { '' }
 
 # Summary
@@ -1046,6 +1131,9 @@ if (-not $Quiet) {
     Write-Host "Total entries validated: $($totalEntries - $fuzzyEntries)"
     Write-Host "Fuzzy entries not checked: $fuzzyEntries"
     Write-Host "Stale active entries (warning only): $(Format-EntryCount $staleTotal)$notListed" -ForegroundColor $(if ($staleTotal -eq 0) { 'Green' } else { 'Yellow' })
+    if ($ownedStaleTotal -gt 0) {
+        Write-Host "Stale active entries awaiting the Weblate drain: $(Format-EntryCount $ownedStaleTotal)" -ForegroundColor DarkGray
+    }
     Write-Host "Total violations found: $($allViolations.Count)" -ForegroundColor $(if ($allViolations.Count -eq 0) { 'Green' } else { 'Red' })
     Write-Host
     
@@ -1079,6 +1167,9 @@ if (-not $Quiet) {
     $null = $output.AppendLine("Total entries validated: $($totalEntries - $fuzzyEntries)")
     $null = $output.AppendLine("Fuzzy entries not checked: $fuzzyEntries")
     $null = $output.AppendLine("Stale active entries (warning only): $(Format-EntryCount $staleTotal)$notListed")
+    if ($ownedStaleTotal -gt 0) {
+        $null = $output.AppendLine("Stale active entries awaiting the Weblate drain: $(Format-EntryCount $ownedStaleTotal)")
+    }
     $null = $output.AppendLine("Total violations found: $($allViolations.Count)")
     $null = $output.AppendLine()
     
