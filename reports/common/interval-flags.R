@@ -90,11 +90,10 @@ sparse_threshold_from <- function(dataset) {
 # design effect that the reference stores over all its patients, while a
 # figure on 8 degrees of freedom or more keeps its own (API-DESIGN.md §13.1.4,
 # item 4). The reference of a birth-weight class or a gestational-age range
-# stores none, since beside those over all patients they would tell of the
-# patients outside it. So `overall_reference_data` takes the overall reference
-# of the same edition beside it, which lends its design effects alone: the
-# department is compared with `reference_data`. A reference that holds effects
-# itself gives its own, whatever stands beside it.
+# stores none. So `overall_reference_data` takes the overall reference of the
+# same edition beside it, which lends its design effects alone: the department
+# is compared with `reference_data`. A reference that holds effects itself
+# gives its own, whatever stands beside it.
 #
 # Without the overall one, a reference that holds no such effects leaves the
 # department's figures the effect of its own data. The engine refuses each of
@@ -510,10 +509,9 @@ report_shows_quartiles <- function(dataset, params, suffix = "",
 
 # The rows of a reference's shares whose limits print as whole percents: those
 # that its dataset flags as sparse. The engine stores the limits of such a row
-# in whole percents, since one decimal in so small a row still tells which
-# counts the other departments can have (API-DESIGN.md §13.1.4, item 2), and
-# "14.0" would claim a precision the limit does not have. The flag decides and
-# not the value, since a limit stored with a decimal can be a whole number too.
+# in whole percents (API-DESIGN.md §13.1.4, item 2), and "14.0" would claim a
+# precision the limit does not have. The flag decides and not the value, since
+# a limit stored with a decimal can be a whole number too.
 # The figure itself keeps its decimal, and so do the limits of a department's
 # own share, which its dataset stores in full.
 #
