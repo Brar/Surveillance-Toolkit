@@ -99,6 +99,12 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   collection sheets is the original horizontal logo, where it was a reconstruction from the vertical
   one.
 
+### Removed
+
+- The protocol is no longer published as a Word document. Word printed the text of every figure, every
+  collection sheet, and the badges of the AWaRe categories as wrong letters. The PDF and the HTML version
+  hold the whole protocol.
+
 ### Fixed
 
 - An infant of exactly 1500 g has a birth-weight class: the heaviest one reads "≥ 1500 g", where it read

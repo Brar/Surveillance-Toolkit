@@ -37,8 +37,6 @@ param(
     [switch]$Html,
     [Parameter(ParameterSetName = 'Build')]
     [switch]$Pdf,
-    [Parameter(ParameterSetName = 'Build')]
-    [switch]$Docx,
     [Parameter(Mandatory, ParameterSetName = 'Clean')]
     [switch]$Clean
     )
@@ -47,7 +45,7 @@ Import-Module -Name (Join-Path -Resolve -Path $PSScriptRoot -ChildPath 'modules'
 $toolsModuleDir = Join-Path -Resolve -Path $PSScriptRoot -ChildPath 'modules' -AdditionalChildPath 'NeoIPC-Tools'
 Import-Module -Name $toolsModuleDir -Force -Verbose:$false
 
-if ($Clean -or $Html -or $Pdf -or $Docx) { $All = $false } else { $All = $true }
+if ($Clean -or $Html -or $Pdf) { $All = $false } else { $All = $true }
 
 $workspaceFolder = Join-Path -Resolve -Path $PSScriptRoot -ChildPath '..'
 $metadataFolder =  Join-Path -Resolve -Path $workspaceFolder -ChildPath 'metadata'
@@ -73,7 +71,6 @@ $infectiousAgentsFileName = 'NeoIPC-Infectious-Agents.adoc'
 $reportingGroupsFileName = 'NeoIPC-Infectious-Agent-Reporting-Groups.adoc'
 $antibioticsFileName = 'NeoIPC-Antibiotics.adoc'
 $protocolFileName = 'NeoIPC-Core-Protocol.adoc'
-$docBookFileName = [System.IO.Path]::ChangeExtension($protocolFileName, 'xml')
 
 $discoveredCultures = $null -eq $TargetCultures
 if ($discoveredCultures) {
@@ -150,7 +147,6 @@ if ($Clean) {
         Get-LocalisedPath $protocolDir $antibioticsFileName $_ -Subdirectory | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Remove-Item -Verbose:($VerbosePreference -eq 'Continue')
         Get-LocalisedPath $protocolDir $infectiousAgentsFileName $_ -Subdirectory | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Remove-Item -Verbose:($VerbosePreference -eq 'Continue')
         Get-LocalisedPath $protocolDir $reportingGroupsFileName $_ -Subdirectory | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Remove-Item -Verbose:($VerbosePreference -eq 'Continue')
-        Get-LocalisedPath $protocolDir $docBookFileName $_ | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Remove-Item -Verbose:($VerbosePreference -eq 'Continue')
         # Everything in a culture's image directory is generated or copied there, so all of it goes.
         Get-ChildItem -Path (Get-LocalisedPath $protocolDir 'img' $_ -Subdirectory) -File -ErrorAction SilentlyContinue |
             Remove-Item -Verbose:($VerbosePreference -eq 'Continue')
@@ -498,26 +494,17 @@ foreach ($targetCulture in $targetCultures)
             }
         }
     }
-    if ($All -or $Docx -or ($Pdf -and $targetCulture.TextInfo.IsRightToLeft)) {
-        $att = $attributes.Clone()
-        $att['backend-docbook5'] = $true
-        $docbookFile = Get-LocalisedPath $protocolDir $docBookFileName $targetCulture
-        Build-Target $docbookFile (@($protocolFile)+@(Export-AsciiDocReferences $protocolFile $att -BaseDirectory $protocolDir)) {
-            Write-Verbose "Generating DocBook xml"
-            asciidoctor @cultureArgs -a $revNumberArg -a $revRemark -a $revDate -b docbook -v --failure-level=INFO -D $protocolDir -o $([System.IO.Path]::GetFileName($docbookFile)) $protocolFile
-            if (-not $?) { exit 1 }
-        }
-    }
     if ($All -or $Pdf) {
         if ($targetCulture.TextInfo.IsRightToLeft) {
-            # ToDo: Build pdf via the DocBook toolchain
+            # Asciidoctor PDF sets text from left to right alone, so a PDF of such a language would be wrong.
+            Write-Host "No PDF for '$($targetCulture.Name)': Asciidoctor PDF cannot set a right-to-left script."
         } else {
             $att = $attributes.Clone()
             $att['backend-pdf'] = $true
             $outputFile = Get-LocalisedPath $artifactsFolder 'NeoIPC-Core-Protocol.pdf' $targetCulture
             Build-Target $outputFile (@($protocolFile)+@(Export-AsciiDocReferences $protocolFile $att -BaseDirectory $protocolDir)) {
                 Write-Information "Generating PDF"
-                # No --failure-level here, unlike the two Asciidoctor backends above -- and not at any
+                # No --failure-level here, unlike the HTML backend above -- and not at any
                 # value, which is the part worth reading before "fixing" this by setting WARN instead.
                 # Asciidoctor PDF emits NOTHING at INFO: it has zero logger.info sites and two
                 # logger.info? guards, both wrapping logger.WARN calls (the AFM encoding fallback and
@@ -543,14 +530,6 @@ foreach ($targetCulture in $targetCultures)
                 }
                 if (-not $?) { exit 1 }
             }
-        }
-    }
-    if ($All -or $Docx) {
-        $outputFile = Get-LocalisedPath $artifactsFolder 'NeoIPC-Core-Protocol.docx' $targetCulture
-        Build-Target $outputFile $docbookFile {
-            Write-Information "Generating Open XML for Microsoft Word (docx)"
-            pandoc --from=docbook --to=docx --toc --number-sections --reference-doc=$(Resolve-Path "$docDir/reference.docx" -Relative) --resource-path=$(Resolve-Path $protocolDir -Relative) --fail-if-warnings --output=$outputFile $(Resolve-Path $docbookFile -Relative)
-            if (-not $?) { exit 1 }
         }
     }
 }
