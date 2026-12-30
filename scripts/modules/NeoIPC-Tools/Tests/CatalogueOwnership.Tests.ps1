@@ -49,10 +49,10 @@ BeforeAll {
     function Get-TestBash {
         # Actions runs a bash step with the runner's bash. On Windows the bash on PATH may be the
         # one from WSL, which cannot see the test repository on this drive, so Git's own bash
-        # beside it answers here.
+        # answers here. Git names the folder <root>/<system>/libexec/git-core, whichever of its
+        # git.exe files stands on PATH, so the root is three folders up from there.
         if ($IsWindows) {
-            $gitSource = (Get-Command git).Source
-            Join-Path (Split-Path -Parent (Split-Path -Parent $gitSource)) 'bin/bash.exe'
+            Join-Path (Resolve-Path (Join-Path (git --exec-path) '../../..')).Path 'bin/bash.exe'
         } else { 'bash' }
     }
 }
