@@ -22,7 +22,8 @@ In DataFile mode (-DataFile), the script renders a formatted report from a pre-c
     output format.
 
 .PARAMETER OutputLocales
-    Languages the report renders in, by default English; every site renders once per locale. The localized
+    Languages the report renders in, by default English; every site renders once per locale. Entries may
+    also arrive comma-joined, are taken case-insensitively, and repeats collapse. The localized
     Quarto file is looked up by the locale's language; a language the report has no source for stops the
     build before any credential is asked for, anything is fetched, or anything renders, and the error
     names the languages the report has. A tag with a territory subtag (de-AT or de_AT) takes the source
@@ -476,19 +477,23 @@ if ($ValidationExceptionFile) {
     $resolvedValidationExceptionFilePath = Resolve-Path -LiteralPath $absolutePath -Relative -RelativeBasePath $reportDirPath
 }
 
+# One list from whatever the request was shaped like, ahead of every count, name,
+# and entry below: comma-joined entries are as many tags, and one tag named twice
+# renders one report, not one per spelling.
+$OutputLocales = Resolve-NeoIPCLocaleList -Locale $OutputLocales
+
 # A language a report has no source for is refused here, ahead of the auth that
 # may ask for a user name and a password and of every render. One entry per
 # asked-for locale: the language the render's --profile and the source choice
-# follow, the source file, and the LC_ALL for the render's children, composed in
-# the POSIX form from the tag's parts (that name joins the parts with an
-# underscore; 'de-AT.UTF-8' names no POSIX locale), where the tag names a territory.
+# follow, the source file, and the POSIX LC_ALL name Split-NeoIPCLocale composed
+# for the tag, for the render's children.
 $localeMeta = [ordered]@{}
 foreach ($locale in $OutputLocales) {
     $oneParts = Split-NeoIPCLocale -Locale $locale
     $localeMeta[$locale] = @{
         Language     = $oneParts.Language
         QmdFilePath  = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Partner-Report' -Locale $locale
-        LcAll        = if ($oneParts.Territory) { '{0}_{1}.UTF-8' -f $oneParts.Language, $oneParts.Territory } else { $null }
+        LcAll        = $oneParts.LcAll
     }
 }
 

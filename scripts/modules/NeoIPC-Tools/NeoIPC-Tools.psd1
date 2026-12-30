@@ -62,6 +62,7 @@
         'Test-QuartoInstallation'
         'Split-NeoIPCLocale'
         'Resolve-NeoIPCLocaleQmd'
+        'Resolve-NeoIPCLocaleList'
         'Resolve-NeoIPCReportFolder'
         'Initialize-NeoIPCReportFolder'
         'Use-ScopedEnvironment'

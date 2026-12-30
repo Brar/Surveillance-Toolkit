@@ -17,7 +17,9 @@
     territory must go on to take the source of its language and hand its children the LC_ALL
     form of the tag. The language set is what the report directory's <Report>.<language>.qmd
     files make; zz stands for a language the report directory has no source for, which the
-    assertion reads from the directory itself before it judges the refusal.
+    assertion reads from the directory itself before it judges the refusal. What a
+    builder takes as its language list is the other side of the same question: one
+    messy -OutputLocales must fold into one canonical tag per report the build renders.
 
 .EXAMPLE
     Invoke-Pester -Path scripts/modules/NeoIPC-Tools/Tests/LocaleRefusal.Tests.ps1
@@ -36,14 +38,16 @@ BeforeAll {
     # The builder runs through a caller script replaying the argument tokens as typed code,
     # the same replay as Invoke-BuilderChild in ReferenceReportBuilder.Tests.ps1: -File would
     # bind an array value one token at a time, and a script's exit stays inside the caller
-    # script it runs in.
+    # script it runs in. An argument token that is itself an array is replayed as a
+    # comma-separated quoted list, the way a caller types an array value; the outer layer the
+    # embedding comma syntax adds is flattened here.
     $script:CallerPath = Join-Path $TestDrive 'Invoke-BuilderChild.ps1'
     $callerLines = @(
         'param($Builder, $ArgumentsFile)'
         '$PSStyle.OutputRendering = ''PlainText'''
         '$ErrorView = ''NormalView'''
         '$tokens = @((Get-Content -LiteralPath $ArgumentsFile -Raw | ConvertFrom-Json))'
-        '$parts = foreach ($token in $tokens) { if ("$token" -match ''^-[A-Za-z][A-Za-z0-9-]*(:\$(true|false))?$'') { $token } elseif ("$token" -match ''^-'') { throw "cannot replay builder argument: $token" } elseif ($null -eq $token) { "''''" } else { ("''" + ($token -replace "''", "''''") + "''") } }'
+        '$parts = foreach ($token in $tokens) { if ($token -is [Array]) { (@($token | ForEach-Object { ("''" + ("" + $_ -replace "''", "''''") + "''") })) -join "," } elseif ("$token" -match ''^-[A-Za-z][A-Za-z0-9-]*(:\$(true|false))?$'') { $token } elseif ("$token" -match ''^-'') { throw "cannot replay builder argument: $token" } elseif ($null -eq $token) { "''''" } else { ("''" + ($token -replace "''", "''''") + "''") } }'
         '$call = [scriptblock]::Create("& `$Builder $($parts -join '' ''); `$script:succeeded = `$?")'
         '& $call'
         'if ($LASTEXITCODE) { exit $LASTEXITCODE }'
@@ -335,5 +339,106 @@ writeLines(jsonlite::serializeJSON(structure(list(n_departments = 5L),
             $line | Should -Match '--profile de ' -Because 'the profile is the language, not the whole tag'
             $line | Should -Match 'LC_ALL:de_AT\.UTF-8' -Because 'every child must see the POSIX form of the asked-for tag'
         }
+    }
+}
+
+Describe 'Both data-file builders refuse an -OutputLocales that names no language' -Skip:(-not $script:RscriptAvailable) {
+    BeforeAll {
+        $genPartner = Join-Path $TestDrive 'make-nolanguage-partner-dataset.R'
+        @'
+args <- commandArgs(trailingOnly = TRUE)
+writeLines(jsonlite::serializeJSON(structure(
+    list(metadata = list(own = list(dataset_options = list(department_filter = c('NEO_TEST_A'))))),
+    class = 'neoipcr_bnch_ds')), args[[1]])
+'@ | Set-Content -LiteralPath $genPartner -Encoding utf8NoBOM
+        $script:NoLanguagePartnerDataset = Join-Path $TestDrive 'nolanguage-partner-dataset.json'
+        & Rscript --vanilla $genPartner $script:NoLanguagePartnerDataset
+        if ($LASTEXITCODE -ne 0) { throw "The R fixture writer failed with exit code $LASTEXITCODE." }
+
+        $genReference = Join-Path $TestDrive 'make-nolanguage-reference-dataset.R'
+        @'
+args <- commandArgs(trailingOnly = TRUE)
+writeLines(jsonlite::serializeJSON(structure(list(n_departments = 5L),
+             class = c("neoipcr_ref_ds", "neoipcr_rep_ds", "list"))), args[[1]])
+'@ | Set-Content -LiteralPath $genReference -Encoding utf8NoBOM
+        $script:NoLanguageReferenceDataset = Join-Path $TestDrive 'nolanguage-reference-dataset.json'
+        & Rscript --vanilla $genReference $script:NoLanguageReferenceDataset
+        if ($LASTEXITCODE -ne 0) { throw "The R fixture writer failed with exit code $LASTEXITCODE." }
+    }
+
+    It 'Build-PartnerReport refuses the list' {
+        # ',' splits to nothing but empty entries: the build must end in the refusal,
+        # write no build report of a success even when asked for one, and start no render.
+        $log = Join-Path $TestDrive 'partner-nolanguage-quarto.txt'
+        $out = Join-Path $TestDrive 'partner-nolanguage-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PartnerReport.ps1') @(
+            '-DataFile', $NoLanguagePartnerDataset, '-OutputLocales', ',',
+            '-JsonReport', '-OutputDir', $out, '-Confirm:$false'
+        ) $StubsDir $log $null $null
+        $result.Exit | Should -Not -Be 0 -Because 'a list naming no language is the caller''s error'
+        (($result.Lines | Out-String) -join "`n") |
+            Should -Match 'names no language' -Because 'the refusal says what was given and what is wanted'
+        @($out | Where-Object { Test-Path -LiteralPath $_ } |
+            Get-ChildItem -File -Filter '*-Build.json').Count |
+            Should -Be 0 -Because 'a refused build writes no build report of a success'
+        (Test-Path -LiteralPath $log) | Should -BeFalse -Because 'nothing may be rendered'
+    }
+
+    It 'Build-ReferenceReport refuses the list' {
+        $log = Join-Path $TestDrive 'reference-nolanguage-quarto.txt'
+        $out = Join-Path $TestDrive 'reference-nolanguage-out'
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-ReferenceReport.ps1') @(
+            '-DataFile', $NoLanguageReferenceDataset, '-OutputLocales', ' , ',
+            '-JsonReport', '-OutputDir', $out, '-Confirm:$false'
+        ) $RscriptStubsDir $log (Join-Path $TestDrive 'reference-nolanguage-rscript.txt') $NoLanguageReferenceDataset
+        $result.Exit | Should -Not -Be 0 -Because 'a list naming no language is the caller''s error'
+        (($result.Lines | Out-String) -join "`n") |
+            Should -Match 'names no language' -Because 'the refusal says what was given and what is wanted'
+        @($out | Where-Object { Test-Path -LiteralPath $_ } |
+            Get-ChildItem -File -Filter '*-Build.json').Count |
+            Should -Be 0 -Because 'a refused build writes no build report of a success'
+        (Test-Path -LiteralPath $log) | Should -BeFalse -Because 'nothing may be rendered'
+    }
+}
+
+Describe 'Build-PartnerReport folds the locales it is asked for into one list' -Skip:(-not $script:RscriptAvailable) {
+    BeforeAll {
+        $genPartner = Join-Path $TestDrive 'make-fold-dataset.R'
+        @'
+args <- commandArgs(trailingOnly = TRUE)
+writeLines(jsonlite::serializeJSON(structure(
+    list(metadata = list(own = list(dataset_options = list(department_filter = c('NEO_TEST_A'))))),
+    class = 'neoipcr_bnch_ds')), args[[1]])
+'@ | Set-Content -LiteralPath $genPartner -Encoding utf8NoBOM
+        $script:FoldDataset = Join-Path $TestDrive 'fold-dataset.json'
+        & Rscript --vanilla $genPartner $script:FoldDataset
+        if ($LASTEXITCODE -ne 0) { throw "The R fixture writer failed with exit code $LASTEXITCODE." }
+    }
+
+    It 'renders one report per distinct tag of a messy -OutputLocales' {
+        # 'DE_AT' and 'de_at' name the same tag, and 'en,de' carries two tags in one
+        # string. The build must take each distinct tag once, in one spelling, and write
+        # one report and one build-report entry for it — not a report per spelling.
+        $log = Join-Path $TestDrive 'partner-fold-quarto.txt'
+        $out = Join-Path $TestDrive 'partner-fold-out'
+        $foldArguments = @('-DataFile', $FoldDataset, '-OutputLocales')
+        # The three tags ride one array token, so the caller replays them as the single
+        # comma-joined list a caller types, -OutputLocales 'DE_AT','de_at','en,de'.
+        $foldArguments += , @('DE_AT', 'de_at', 'en,de')
+        $foldArguments += @('-JsonReport', '-OutputDir', $out, '-Confirm:$false')
+        $result = & $InvokeBuilder (Join-Path $ScriptsDir 'Build-PartnerReport.ps1') $foldArguments $StubsDir $log $null $null
+        $result.Exit | Should -Be 0 -Because (($result.Lines + @('---')) -join ' | ')
+        $reportFile = Get-ChildItem -LiteralPath $out -File -Filter '*-Build.json' | Select-Object -First 1
+        $reportFile | Should -Not -BeNullOrEmpty -Because 'the -JsonReport build leaves its report beside the outputs'
+        $report = (Get-Content -LiteralPath $reportFile.FullName -Raw) | ConvertFrom-Json
+        $sites = @($report.siteCodes).Count
+        $sites | Should -BeGreaterThan 0 -Because 'the fixture dataset names the department the build renders'
+        @($report.outputLocales) | Should -BeExactly @('de_at', 'en', 'de') -Because 'the build records each asked-for tag once, in its canonical spelling'
+        $names = @($report.outputFilePaths | ForEach-Object { [System.IO.Path]::GetFileName($_) })
+        $names.Count | Should -Be (3 * $sites) -Because 'one file per distinct tag and department, from the three tags folded to one list'
+        foreach ($tag in 'de_at', 'en', 'de') {
+            @($names | Where-Object { $_ -like "*.${tag}.pdf" }).Count | Should -Be $sites -Because "one report for tag '$tag' per department"
+        }
+        @($names | Where-Object { $_ -cmatch 'DE_AT' }).Count | Should -Be 0 -Because 'the spelling that reaches the file name is the canonical one'
     }
 }

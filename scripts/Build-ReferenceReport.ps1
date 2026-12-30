@@ -686,18 +686,14 @@ $OutputFormats = $OutputFormats | ForEach-Object { $_ -split ',' } |
     Where-Object { $_ } |
     Select-Object -Unique
 
-$OutputLocales = $OutputLocales | ForEach-Object { $_ -split ',' } |
-    ForEach-Object { $_.Trim().ToLowerInvariant() } |
-    Where-Object { $_ } |
-    Select-Object -Unique
+$OutputLocales = Resolve-NeoIPCLocaleList -Locale $OutputLocales
 
 # Validate the locale inputs against the report's own sources and resolve what
 # each render takes from them, ahead of the auth below that may ask for a user
 # name and a password and of every render: a language the report has no source
 # for is refused here. A tag with a territory (de-AT or de_AT) goes on to the
-# source of its language; the LC_ALL composed from its parts takes the POSIX
-# form, since that name joins language and territory with an underscore and
-# 'de-AT.UTF-8' names no POSIX locale.
+# source of its language, and its children take the POSIX name
+# Split-NeoIPCLocale composed for it as LC_ALL.
 $localeMeta = [ordered]@{}
 foreach ($oneLocale in $OutputLocales) {
     $oneParts = Split-NeoIPCLocale -Locale $oneLocale
@@ -705,7 +701,7 @@ foreach ($oneLocale in $OutputLocales) {
     $localeMeta[$oneLocale] = @{
         Language     = $oneParts.Language
         QmdFileName  = [System.IO.Path]::GetFileName($oneQmdFilePath)
-        LcAll        = if ($oneParts.Territory) { '{0}_{1}.UTF-8' -f $oneParts.Language, $oneParts.Territory } else { $null }
+        LcAll        = $oneParts.LcAll
     }
 }
 

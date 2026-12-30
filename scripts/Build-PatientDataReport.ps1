@@ -184,14 +184,11 @@ if ($OutputDir) {
 # that may ask for a user name and a password and of every child process — the
 # json export too, which carries no report text but is still asked for in a
 # language the report does not have. A tag with a territory (de-AT or de_AT)
-# goes on to the source of its language; the POSIX form composed from its parts
-# is what the children take as LC_ALL, since that name joins language and
-# territory with an underscore; 'de-AT.UTF-8' names no POSIX locale. $null in
-# a scoping hashtable removes
-# the variable rather than leaving it present and empty.
+# goes on to the source of its language, and its children take the POSIX name
+# Split-NeoIPCLocale composed for it as LC_ALL.
 $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $quartoFile = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Patient-Data-Report' -Locale $OutputLocale
-$lcAllForLocale = if ($localeParts.Territory) { '{0}_{1}.UTF-8' -f $localeParts.Language, $localeParts.Territory } else { $null }
+$lcAllForLocale = $localeParts.LcAll
 
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path

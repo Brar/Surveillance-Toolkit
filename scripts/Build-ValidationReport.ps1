@@ -28,9 +28,7 @@ A department without findings renders a report saying so.
     language; a language the report has no source for stops the build before any credential is asked for,
     anything is fetched, or anything renders, and the error names the languages the report has. A tag with
     a territory subtag (de-AT or de_AT) takes the source of its language and hands the render child
-    LC_ALL de_AT.UTF-8, composed from the tag's parts. Tab-completion lists the Quarto profiles defined
-    beside the report (en, audit, minimal); audit and minimal are build variants rather than locales, and
-    the shipped locale de needs no profile file, so completion offers it nowhere.
+    LC_ALL de_AT.UTF-8, composed from the tag's parts. Tab-completion lists the locales the report ships.
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
@@ -157,9 +155,9 @@ param(
     [ArgumentCompleter({
         param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
         @(
-            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Validation-Report/" -File -Filter '_quarto-*.yml' |
+            Get-ChildItem -LiteralPath "$PSScriptRoot/../reports/Validation-Report/" -File -Filter 'Validation-Report.*.qmd' |
             Select-Object -ExpandProperty Name |
-            ForEach-Object { if ($_ -match '_quarto-(.+)\.yml') { $Matches[1] } }) |
+            ForEach-Object { if($_ -match 'Validation-Report\.(.+)\.qmd') { $Matches[1] } }) + 'en' |
             Where-Object { $_ -like "$wordToComplete*" } |
             Sort-Object
     })]
@@ -276,15 +274,13 @@ if ($ValidationExceptionFile) {
 # A language the report has no source for is refused here, ahead of the auth
 # that may ask for a user name and a password and of every fetch, import, and
 # render. A tag with a territory (de-AT or de_AT) goes on to the source of its
-# language; the POSIX form composed from its parts is what the render's children
-# take as LC_ALL, since that name joins language and territory with an underscore
-# and 'de-AT.UTF-8' names no POSIX locale. $null in a scoping hashtable removes
-# the variable rather than leaving it present and empty.
+# language, and its children take the POSIX name Split-NeoIPCLocale composed
+# for it as LC_ALL.
 $localeParts = Split-NeoIPCLocale -Locale $OutputLocale
 $language = $localeParts.Language
 $qmdFilePath = Resolve-NeoIPCLocaleQmd -ReportDirPath $reportDirPath -BaseName 'Validation-Report' -Locale $OutputLocale
 $qmdFileName = [System.IO.Path]::GetFileName($qmdFilePath)
-$lcAllForLocale = if ($localeParts.Territory) { '{0}_{1}.UTF-8' -f $localeParts.Language, $localeParts.Territory } else { $null }
+$lcAllForLocale = $localeParts.LcAll
 
 # After every refusal above, since it may ask for a user name and a password.
 $auth = Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path

@@ -31,7 +31,16 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   used to write the report in English instead, while the output file still carried the asked-for language
   in its name — readers took an English report for a translated one. A locale tag with a territory subtag
   (de-AT or de_AT) takes the source of its language and hands the render's child processes the locale in
-  its POSIX form, `de_AT.UTF-8`.
+  its POSIX form, `de_AT.UTF-8`. The Validation Report's completion offered the build variants `audit`
+  and `minimal` among the languages, which rendered the report in English under that variant's profile;
+  it now lists the languages the report has.
+- The Partner Report and the Reference Report read their `-OutputLocales` under one rule: entries
+  may carry several tags joined with commas, a tag may be spelled in any case, and repeats collapse,
+  so both build one report each for `de_at`, `en`, and `de` when asked for
+  `@('DE_AT','de_at','en,de')`. The Partner Report used to take every entry as one language as
+  typed, so the two spellings of one tag built that report twice and `'en,de'` was a single
+  language the report has no source for. Both now refuse a list in which no language is left,
+  such as `,` or `' , '`, instead of ending as a success that built nothing.
 
 ## [0.4.0-alpha] - 2026-12-30
 

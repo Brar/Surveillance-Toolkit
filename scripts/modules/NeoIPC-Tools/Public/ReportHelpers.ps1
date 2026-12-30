@@ -503,6 +503,15 @@ function Invoke-Rscript {
 .SYNOPSIS
 Split a locale code into its language and territory components.
 
+.DESCRIPTION
+The POSIX name for the locale's children (LC_ALL) is composed here and returned
+as the LcAll key, because the rule is one rule all report builders follow:
+language and territory joined with an underscore and '.UTF-8' appended, the
+territory as this function returns it; a tag of a bare language has no POSIX
+name, and its LcAll is null, which is what clears the variable for a builder.
+Where the part behind the language is no plain two-letter territory, the name
+composes from the tag as it stands, even though no glibc locale answers to it.
+
 .PARAMETER Locale
 Locale code, with an underscore or a hyphen between the parts
 (e.g. 'de_AT', 'de-AT', 'de', 'en_GB', 'en').
@@ -512,7 +521,7 @@ Hashtable with keys: Language (always set, lower-cased), Territory (the
 subtag in capitals where it is exactly two ASCII letters and otherwise as
 typed, null when absent, so a composed LC_ALL takes its POSIX form for a
 plain territory without corrupting a tag that carries more), Code (original
-input).
+input), LcAll (the POSIX name described above, null for a bare language).
 #>
 function Split-NeoIPCLocale {
     [CmdletBinding()]
@@ -526,11 +535,64 @@ function Split-NeoIPCLocale {
     if ($territory -cmatch '^[A-Za-z]{2}\z') {
         $territory = $territory.ToUpperInvariant()
     }
+    $language = $parts[0].ToLowerInvariant()
+    $lcAll = if ($territory) { '{0}_{1}.UTF-8' -f $language, $territory } else { $null }
     return @{
-        Language  = $parts[0].ToLowerInvariant()
+        Language  = $language
         Territory = $territory
         Code      = $Locale
+        LcAll     = $lcAll
     }
+}
+
+<#
+.SYNOPSIS
+Read the locales a caller asked for as one list.
+
+.DESCRIPTION
+Report builders take their locales as a list whose entries may also carry
+several tags joined with commas and may spell one tag in more than one way.
+This turns such a request into the list the build renders: every entry split
+on commas, every tag trimmed and lower-cased, and every repeat dropped, so
+one tag yields one report, one name, and one build-report entry whatever its
+spellings. A list in which no language is left, every entry empty or blank,
+is refused: a build of nothing must not end as a success. It reads no report
+source and decides no language the report has — the builder still refuses a
+language the report has no source for. Tags come back lower-cased;
+Split-NeoIPCLocale gives the territory its POSIX capitals from there.
+
+.PARAMETER Locale
+One or more locale tags, some entries carrying several of them joined with
+commas (e.g. @('DE_AT', 'de_at', 'en,de')).
+
+.OUTPUTS
+[string[]] The distinct tags, lower-cased and trimmed, in first-seen order.
+
+.EXAMPLE
+Resolve-NeoIPCLocaleList -Locale @('DE_AT', 'de_at', 'en,de')
+# 'de_at', 'en', 'de'
+#>
+function Resolve-NeoIPCLocaleList {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param(
+        [Parameter(Mandatory)]
+        [AllowEmptyCollection()]
+        [string[]]$Locale
+    )
+
+    $distinct = @(
+        $Locale |
+            ForEach-Object { $_ -split ',' } |
+            ForEach-Object { $_.Trim().ToLowerInvariant() } |
+            Where-Object { $_ } |
+            Select-Object -Unique
+    )
+    if ($distinct.Count -eq 0) {
+        $given = ($Locale | ForEach-Object { "'$_'" }) -join ', '
+        throw ('The list of languages {0} names no language; give at least one, such as ''en''.' -f $given)
+    }
+    $distinct
 }
 
 <#

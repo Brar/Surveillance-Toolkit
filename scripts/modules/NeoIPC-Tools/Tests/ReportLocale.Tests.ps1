@@ -66,6 +66,42 @@ Describe 'Split-NeoIPCLocale takes a tag apart' {
     It 'keeps the code as it was given' {
         (Split-NeoIPCLocale -Locale 'de-AT').Code | Should -BeExactly 'de-AT'
     }
+
+    It 'composes the POSIX LC_ALL name for a tag with a territory, and offers none without one' {
+        # The builders hand this name to the render's children instead of composing it
+        # themselves; the null for a bare language is what clears LC_ALL for them.
+        $parts = Split-NeoIPCLocale -Locale 'de'
+        $parts.ContainsKey('LcAll') | Should -BeTrue -Because 'the builders read the composed name from this key'
+        $parts.LcAll | Should -BeNullOrEmpty
+        (Split-NeoIPCLocale -Locale 'de_at').LcAll | Should -BeExactly 'de_AT.UTF-8'
+        (Split-NeoIPCLocale -Locale 'de-AT').LcAll | Should -BeExactly 'de_AT.UTF-8'
+    }
+
+    It 'composes the LC_ALL name from the tag as it stands where it carries more than a territory' {
+        # The pass-through the builders had stand for these tags: a tag that carries a
+        # script subtag or a modifier composes its name as it stands, with no fallback
+        # to the parts around it.
+        (Split-NeoIPCLocale -Locale 'zh_Hans_CN').LcAll | Should -BeExactly 'zh_Hans_CN.UTF-8'
+        (Split-NeoIPCLocale -Locale 'ca_ES@valencia').LcAll | Should -BeExactly 'ca_ES@valencia.UTF-8'
+    }
+}
+
+Describe 'Resolve-NeoIPCLocaleList folds tags and refuses none' {
+    It 'keeps the tags an empty entry stands beside' {
+        # An empty entry beside a real one names nothing extra: the build renders
+        # the languages that are named, as it did before the empty was trimmed.
+        Resolve-NeoIPCLocaleList -Locale @('en,,de') | Should -BeExactly @('en', 'de')
+        Resolve-NeoIPCLocaleList -Locale @('en, ') | Should -BeExactly @('en')
+    }
+
+    It 'refuses a list in which no language is left' {
+        # A build that reports success and has made nothing is the fault this
+        # refusal prevents; the message names what was given and what is wanted.
+        { Resolve-NeoIPCLocaleList -Locale ',' } |
+            Should -Throw -ExpectedMessage '*names no language*give at least one*' -Because "',' names no language"
+        { Resolve-NeoIPCLocaleList -Locale ' , ' } |
+            Should -Throw -ExpectedMessage '*names no language*give at least one*' -Because "' , ' names no language"
+    }
 }
 
 Describe 'Resolve-NeoIPCLocaleQmd answers from the report''s own sources' {
