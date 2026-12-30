@@ -153,6 +153,15 @@ if (length(source_places) > 0L) {
   }
   cat(source_part(sR$sourcesAttributions$infectiousAgentSources,
                   section_parts$infectious_agents), sep = "")
+  # The names of the infectious agents and those of their groups are translated in
+  # one catalogue, whose licence NeoIPC gives.
+  if (infectious_agents_translated(sR$list_names) &&
+      any(c("neoipc_list", "lpsn", "mycobank", "ictv") %in% names(source_places))) {
+    cat(interpolate_translation(
+          sR$sourcesAttributions$translationCatalogue,
+          licence = "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"),
+        "\n\n", sep = "")
+  }
   cat(source_part(sR$sourcesAttributions$antibioticSources,
                   section_parts$antibiotics), sep = "")
   cat(source_part(sR$sourcesAttributions$otherClassificationSources,

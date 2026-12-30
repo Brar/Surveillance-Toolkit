@@ -53,7 +53,9 @@ dataset_options <- neoipcr::dhis2_dataset_options(
   # A copy of the stored record under GDPR Article 15 shows every value as stored.
   reconcile = FALSE,
   translate = TRUE,
-  # DHIS2 knows its translations by the language alone, not as "de_DE.UTF-8".
+  # DHIS2 stores the German texts under "de", and "de_DE.UTF-8" is no language to
+  # it. Five other languages have their country in it, such as el_GR
+  # (metadata/package-languages.yml).
   locale = localeObj$language
 )
 

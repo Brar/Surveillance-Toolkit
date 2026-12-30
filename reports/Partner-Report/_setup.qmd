@@ -2094,8 +2094,8 @@ metric_classify_args <- list(
 # the row by the very label the table prints (`ia_metric_labels()`), held per
 # table in `metric_labels` and passed to `group_outliers()` by the tables that
 # have them. A table without `node_id` predates the classification engine and
-# is keyed by its row label, as it always was.
-# NEOIPC-PERMANENT(dataset-format): never drop the label-keyed branch,
+# is keyed by its rows' English names, as it always was.
+# NEOIPC-PERMANENT(dataset-format): never drop the name-keyed branch,
 # whatever the compatibility list says: a stored dataset outlives every
 # release, and without this branch the outlier texts would misname or drop
 # the rows of a dataset saved before the engine arrived. Reasoned at
@@ -2109,11 +2109,13 @@ ia_identity_tables <- c("infectious_agent_detection_rate_per_agent_table",
 metric_labels <- list()
 for (ia_table in ia_identity_tables) {
   ia_data <- benchmark_data[[ia_table]]
-  if (is.data.frame(ia_data) && "node_id" %in% names(ia_data)) {
+  if (!is.data.frame(ia_data)) next
+  if ("node_id" %in% names(ia_data)) {
     metric_classify_args[[ia_table]] <-
       list(identifiers = ia_row_identities(ia_data))
-    metric_labels[[ia_table]] <- ia_metric_labels(ia_data, sR$total)
   }
+  metric_labels[[ia_table]] <- ia_metric_labels(
+    ia_data, sR$total, sR$list_names$infectious_agents)
 }
 
 # The slots of the tables `get_benchmark_data()` did not join with the

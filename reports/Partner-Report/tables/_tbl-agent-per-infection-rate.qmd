@@ -142,7 +142,8 @@ if (!is.null(tbl_data) &&
     # NEOIPC-PERMANENT(dataset-format): see `_tbl-abr-infection-rate.qmd`.
     dplyr::select(-tidyselect::any_of(c("n_ref", ".ontology_path"))) |>
     dplyr::mutate(
-      group = ia_printed_names(tbl_data, sR$total),
+      group = ia_printed_names(
+        tbl_data, sR$total, translated = sR$list_names$infectious_agents),
       group = dplyr::if_else(
         !ia_engine & stringr::str_detect(group, "spp."),
         paste0("*", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 1), "* spp.", stringr::str_extract(group, "^(.+) spp\\.(.*)$", 2)),
@@ -222,6 +223,8 @@ if (!is.null(tbl_data) &&
     tbl_data$rank %in% ia_italic_ranks
   else
     tbl_data$taxon %in% c("domain", "kingdom", "order", "species")
+  ia_italic <- ia_italic &
+    !ia_translated_rows(tbl_data, sR$list_names$infectious_agents)
 
   tbl <- tbl |>
     gt(rowname_col = "group") |>

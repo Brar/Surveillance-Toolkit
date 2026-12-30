@@ -213,6 +213,9 @@ pdr_page <- function(patient_id, ds, list_names = list()) {
     surveillance_end = render_body(content, "Surveillance End"),
     audit = render_body(content, "Audit Trail"),
     demographics = render_body(content, "Demographics"),
+    # The first chunk names the infectious agents that the second one prints.
+    sepsis = paste0(render_body(content, "Infections"),
+                    render_body(content, "BSI")),
     stay_details = stay_details,
     end_details = end_details,
     substance_by_stay = substance_by_stay,
@@ -392,6 +395,26 @@ test_that("the copy names each substance in the report's language, and one witho
                      expected, fixed = TRUE)
   expect_false(identical(expected, english$surveillance_end))
   expect_identical(page$surveillance_end, expected)
+})
+
+test_that("the copy names each infectious agent in the report's language, and one without a translation in English", {
+  ds <- fixture_import_pdr_cancelled_stays()
+  # The two findings of the record, of which one was a group of infectious
+  # agents, each in a sepsis of its own.
+  agents <- neoipcr::get_infectious_agents()
+  name <- "Coagulase-negative staphylococci"
+  ds$infectiousAgentFindings$pathogen_key[1L] <- agents$id[agents$name == name]
+  ds$sepsisData <- dplyr::add_row(
+    ds$sepsisData, event_key = ds$infectiousAgentFindings$event_key)
+  english <- pdr_page("PAT_1", ds)$sepsis
+  expect_match(english, paste0("|", name), fixed = TRUE)
+  expect_match(english, "|Clostridium tetani", fixed = TRUE)
+  # As long as the English name, so that the table is as wide.
+  german <- "Koagulase-neg. Staphylokokken..."
+  expect_identical(nchar(german), nchar(name))
+  page <- pdr_page("PAT_1", ds, list_names = list(
+    infectious_agents = stats::setNames(german, name)))
+  expect_identical(page$sepsis, gsub(name, german, english, fixed = TRUE))
 })
 
 test_that("the import asks for the names in the language alone, as DHIS2 knows it", {

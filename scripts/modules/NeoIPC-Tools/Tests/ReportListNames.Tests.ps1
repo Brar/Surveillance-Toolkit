@@ -29,7 +29,74 @@ Describe 'Export-NeoIPCReportListName' {
             $lists = (New-Item -ItemType Directory -Path (Join-Path $TestDrive "lists-$(New-Guid)")).FullName
             $po = (New-Item -ItemType Directory -Path (Join-Path $lists 'po')).FullName
             $out = (New-Item -ItemType Directory -Path (Join-Path $lists 'out')).FullName
-            $null = New-Item -ItemType Directory -Path (Join-Path $lists 'antibiotics')
+            $null = New-Item -ItemType Directory -Path (Join-Path $lists 'antibiotics'), (Join-Path $lists 'infectious-agents')
+            Set-TestFile (Join-Path $lists 'infectious-agents' 'NeoIPC-Infectious-Agents.yaml') @'
+Hierarchies:
+- Name: Bacteria
+  ConceptType: Domain
+  ConceptSource: LPSN
+  ConceptId: domain/bacteria
+  Children:
+  - Name: Staphylococcus
+    Id: 1
+    ConceptType: Genus
+    ConceptSource: LPSN
+    ConceptId: genus/staphylococcus
+    Synonyms:
+    - Name: "Old \"Staphylococcus\""
+      Id: 2
+      ConceptSource: LPSN
+      ConceptId: genus/old
+    Children:
+    - Name: Staphylococcus aureus complex
+      ConceptType: Group
+      ConceptSource: NeoIPC
+      ConceptId: "7"
+'@
+            Set-TestFile (Join-Path $lists 'infectious-agents' 'NeoIPC-Infectious-Agent-Reporting-Groups.yaml') @'
+Groups:
+- Key: bacteria
+  Name: Bacteria
+  Definition: Every bacterium.
+  Children:
+  - Key: cocci
+    Name: Cocci
+    Definition: The round ones.
+Attributes:
+- Key: gram-reaction
+  Name: Gram reaction
+  Values:
+  - Key: positive
+    Name: Gram-positive
+'@
+            Set-TestFile (Join-Path $po 'infectious_agents.de.po') @'
+msgid "Bacteria"
+msgstr "Bakterien"
+
+msgid "Cocci"
+msgstr "Kokken"
+
+msgid "The round ones."
+msgstr "Die runden."
+
+msgid "Genus"
+msgstr "Gattung"
+
+msgid "Gram reaction"
+msgstr "Gram-Reaktion"
+
+msgid "Gram-positive"
+msgstr "Grampositiv"
+
+msgid "Staphylococcus"
+msgstr "Staphylococcus"
+
+msgid "Old \"Staphylococcus\""
+msgstr "Alter \"Staphylococcus\""
+
+msgid "Staphylococcus aureus complex"
+msgstr ""
+'@
             Set-TestFile (Join-Path $lists 'antibiotics' 'NeoIPC-Antibiotic-Groups.csv') @'
 code,name,shortName,uid
 J01DH,Carbapenems,Carbapenems,aaaaaaaaaaa
@@ -76,9 +143,18 @@ msgstr "Eine Beschreibung"
             $names['J01XX'] | Should -BeExactly 'Andere Antibiotika, "Reserve" \ y'
         }
 
+        It 'writes the names of infectious agents, synonyms, groups, and attribute values by the English ones, and no definition or rank' {
+            $names = (Get-Content -Raw -LiteralPath $file | ConvertFrom-Yaml -Ordered)['infectious_agents']
+            @($names.Keys) | Should -BeExactly @('Bacteria', 'Cocci', 'Gram-positive', 'Old "Staphylococcus"')
+            @($names.Values) | Should -BeExactly @('Bakterien', 'Kokken', 'Grampositiv', 'Alter "Staphylococcus"')
+        }
+
         It 'counts a name that is the same in the language as translated, and names those without a translation' {
-            $written.Language, $written.List, $written.Names | Should -BeExactly @('de', 'antibiotics', 2)
-            $written.Untranslated | Should -BeExactly @('Imipenem/Cilastatin', 'Micronomicin')
+            $written.Language | Should -BeExactly @('de', 'de')
+            $written.List | Should -BeExactly @('antibiotics', 'infectious_agents')
+            $written.Names | Should -Be @(2, 4)
+            $written[0].Untranslated | Should -BeExactly @('Imipenem/Cilastatin', 'Micronomicin')
+            $written[1].Untranslated | Should -BeExactly @('Staphylococcus aureus complex')
         }
 
         It 'writes LF and UTF-8 without a byte order mark, in the portable subset of YAML' {
@@ -93,14 +169,17 @@ msgstr "Eine Beschreibung"
             Set-TestFile (Join-Path $po 'antibiotics.el.po') "msgid `"Carbapenems`"`nmsgstr `"`"`n"
             $null = Export-NeoIPCReportListName -ListDirectory $lists -PoDirectory $po -OutputDirectory $out
             $names = Get-Content -Raw -LiteralPath (Join-Path $out 'list-names.el.yaml') | ConvertFrom-Yaml -Ordered
-            $names.Contains('antibiotics') | Should -BeTrue
-            $names['antibiotics'].Count | Should -Be 0
+            # The language has no catalogue of the infectious agents at all.
+            foreach ($list in 'antibiotics', 'infectious_agents') {
+                $names.Contains($list) | Should -BeTrue -Because $list
+                $names[$list].Count | Should -Be 0 -Because $list
+            }
         }
 
         It 'writes nothing with -WhatIf' {
             Remove-Item -LiteralPath $file
             $preview = @(Export-NeoIPCReportListName -ListDirectory $lists -PoDirectory $po -OutputDirectory $out -WhatIf)
-            $preview.Names | Should -Be 2
+            $preview.Names | Should -Be @(2, 4)
             Get-ChildItem -LiteralPath $out | Should -BeNullOrEmpty
         }
 
@@ -124,7 +203,7 @@ msgstr "Eine Beschreibung"
         # Whether every name is translated is no property of a commit: a substance that joins the list has no
         # translation yet, and the report prints its English name.
         It 'accounts for every antibiotic and group of the list in each language, as translated, the same, or missing' {
-            foreach ($language in $script:written) {
+            foreach ($language in $script:written | Where-Object List -EQ 'antibiotics') {
                 $map = & (Get-Module NeoIPC-Tools) { param($Path) Get-NeoIPCPoTranslationMap -Path $Path } (Join-Path $repoRoot 'po' "antibiotics.$($language.Language).po")
                 $names = (Get-Content -Raw -LiteralPath $language.Path | ConvertFrom-Yaml -Ordered)['antibiotics']
                 $names.Count | Should -Be $language.Names -Because $language.Language
@@ -135,6 +214,18 @@ msgstr "Eine Beschreibung"
                 $translated = @($script:english.Values | Where-Object { $map.Contains($_) })
                 $translated.Count | Should -Be $language.Names -Because $language.Language
             }
+        }
+
+        It 'has the names of the infectious agents as the catalogue gives them, of whatever kind the row is' {
+            $map = & (Get-Module NeoIPC-Tools) { param($Path) Get-NeoIPCPoTranslationMap -Path $Path } (Join-Path $repoRoot 'po' 'infectious_agents.de.po')
+            $names = (Get-Content -Raw -LiteralPath (Join-Path $script:out 'list-names.de.yaml') | ConvertFrom-Yaml -Ordered)['infectious_agents']
+            foreach ($name in $names.Keys) { $names[$name] | Should -BeExactly $map[$name] -Because $name }
+            # A reporting group, a value of each attribute, a taxon, a complex without a code of its own, and an
+            # infectious agent, each of which has a German name.
+            foreach ($name in 'Yeasts', 'Gram-negative', 'Facultatively anaerobic', 'Bacteria', 'Staphylococcus aureus complex', 'Influenza virus') {
+                $names.Contains($name) | Should -BeTrue -Because $name
+            }
+            $names.Contains('Escherichia coli') | Should -BeFalse
         }
 
         It 'has a file for each language in which a report comes' {
@@ -152,6 +243,7 @@ msgstr "Eine Beschreibung"
         It 'takes its step with <Arguments>' -ForEach @(
             @{ Arguments = '-Update -Config reports -NonInteractive' }
             @{ Arguments = '-Update -Config antibiotics -NonInteractive' }
+            @{ Arguments = '-Update -Config infectious_agents -NonInteractive' }
             @{ Arguments = '-Render -Config reports' }
         ) {
             $said = & pwsh -NoProfile -NonInteractive -Command "& '$(Join-Path $repoRoot 'scripts' 'Invoke-Localization.ps1')' $Arguments -DryRun" *>&1

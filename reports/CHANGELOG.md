@@ -23,12 +23,14 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Reference Report comes in German, Greek, Spanish, Estonian, and Italian, the Partner Certificate in German
   and Italian, and the other three reports in German; asked for another language, a builder writes the report
   in English.
-- The reports name the antibiotics and their groups in the report's language: the Partner Report and the
-  Reference Report in the table of antibiotic use and the texts on it, the Patient Data Report and the
-  Validation Report wherever they name a substance. The names are those of NeoIPC's list of antibiotics, which
-  `scripts/Invoke-Localization.ps1 -Update` writes for the reports. A name without a translation prints in
-  English. In "Sources and Attributions", a report that prints translated names of the groups says that the
-  translation is not the WHO Collaborating Centre's.
+- The reports name the antibiotics, the infectious agents, and the groups of both in the report's language: the
+  Partner Report and the Reference Report in their tables and the texts on them, the Patient Data Report
+  wherever it names one, and the Validation Report where it names a substance. The names are those of NeoIPC's
+  lists, which `scripts/Invoke-Localization.ps1 -Update` writes for the reports. A name without a translation
+  prints in English, and most scientific names are the same in every language. A translated name is not set in
+  italics. In "Sources and Attributions", a report that prints translated names says that those of the groups
+  of antibiotics are not the WHO Collaborating Centre's, and that those of the infectious agents were
+  translated through Weblate and are published under CC BY 4.0.
 - The validation rules now have a public page, `docs/validation-rules.md`:
   every rule with its name, number, and one-sentence summary, what a failing
   rule takes out of the analyses — the flagged infection alone, the whole
@@ -970,6 +972,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - A calculated dataset holds the names of the antibiotics in English, whoever imported it. DHIS2 gave them in
   the database language of the account that imports, so where the instance holds translations, the tables of
   antibiotic use could print German names in an English report.
+- In a Partner Report from a comparison that neoipcr 0.0.0.9008 or earlier stored, the texts on the tables of
+  infectious agents name a row as the table does. They printed "enterococcus spp." or "Enterococcus Spp.".
 - The PDFs of the Partner and Reference Reports no longer give an included
   figure a transparency group twice. LaTeX's graphics driver wrapped every
   PDF it includes in a group of its own, and the figures from Cairo bring one

@@ -9,7 +9,9 @@ function Export-NeoIPCReportListName {
     .DESCRIPTION
         Writes reports/common/list-names.<language>.yaml for every language that has a catalogue of one of the lists,
         such as po/antibiotics.<language>.po. The file holds a mapping for each list, from the key by which the reports
-        look a name up to the name in the language: "antibiotics" from the code of a substance or of its ATC group.
+        look a name up to the name in the language: "antibiotics" from the code of a substance or of its ATC group, and
+        "infectious_agents" from the English name of an infectious agent, a synonym, a taxon, or a complex, of a
+        reporting group, or of a value of the Gram reaction or the oxygen requirement.
 
         A name that its catalogue does not translate, or translates as itself, is left out, and the report then prints
         the dataset's own. The files are build output: git ignores them, Invoke-Localization.ps1 writes them, and the

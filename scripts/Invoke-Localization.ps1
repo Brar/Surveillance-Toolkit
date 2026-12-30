@@ -771,7 +771,7 @@ if ($Update) {
     $runPo4a        = $Config -eq 'all' -or $po4aConfigs -contains $Config
     $runGlossary    = $Config -eq 'all' -or $Config -eq 'glossary'
     $runAntibiotics = $Config -eq 'all' -or $Config -eq 'antibiotics'
-    $runListNames   = $Config -in 'all', 'reports', 'antibiotics'
+    $runListNames   = $Config -in 'all', 'reports', 'antibiotics', 'infectious_agents'
 
     # Step 1: Validate/fix string layers (may move keys between YAML files)
     if ($runLayers) {

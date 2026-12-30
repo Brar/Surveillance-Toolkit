@@ -384,9 +384,11 @@ figure_option <- function(file, option) {
 # defaults the setup gives, which is what the document's YAML front would
 # feed `params` in a render. `table` and `preceding` reach `build_table_chunk`
 # unchanged, to drive a chunk whose label differs from its file or that stands
-# apart from the chunk before it.
+# apart from the chunk before it. `list_names` gives the names of NeoIPC's lists
+# in the report's language.
 render_case <- function(report, ci, data_name, data_value, label,
-                        extras = list(), table = NULL, preceding = TRUE) {
+                        extras = list(), table = NULL, preceding = TRUE,
+                        list_names = list()) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -394,6 +396,7 @@ render_case <- function(report, ci, data_name, data_value, label,
   })
   install_render_setup(report, ci)
   if (length(extras) > 0L) params <<- modifyList(params, extras)
+  sR$list_names <<- list_names
   assign(data_name, data_value, envir = globalenv())
   # The report's own read of the threshold, the top-level _setup.qmd
   # assignment evaluated as the render runs it once the data stands in the

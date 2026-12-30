@@ -131,7 +131,11 @@ if (nrow(enrollment) > 0) {
 cat("\n\n## ", sR$section$infections, "\n\n")
 
 infectious_agents <- neoipcr::get_infectious_agents() |>
-  dplyr::mutate(.keep = "none", pathogen_key = as.character(id), name = concept_name)
+  dplyr::mutate(
+    .keep = "none",
+    pathogen_key = as.character(id),
+    name = names_in_language(
+      concept_name, concept_name, sR$list_names$infectious_agents))
 
 format_pathogens <- function(agent_findings, agents) {
   if (is.null(agent_findings) || nrow(agent_findings) == 0) return(NULL)

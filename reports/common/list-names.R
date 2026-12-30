@@ -1,10 +1,12 @@
 # The names of the entries of NeoIPC's lists in the report's language.
 #
-# A calculated dataset names the antibiotics and their groups in English, and one
-# dataset is printed in several languages, so the report translates the names as
-# it prints them. The translations are those of the list's own catalogue, which
-# scripts/Invoke-Localization.ps1 writes to `list-names.<language>.yaml` beside
-# this file, with a mapping for each list from an entry's key to its name.
+# A calculated dataset names the antibiotics, the infectious agents, and the
+# groups of both in English, and one dataset is printed in several languages, so
+# the report translates the names as it prints them. The translations are those
+# of each list's own catalogue, which scripts/Invoke-Localization.ps1 writes to
+# `list-names.<language>.yaml` beside this file, with a mapping for each list from
+# an entry's key to its name. An antibiotic's key is its code, and an infectious
+# agent's its English name.
 
 #' Read the lists' names in the report's language
 #'
@@ -28,9 +30,9 @@ read_list_names <- function(locale, dir = "../common") {
   paths <- paths[file.exists(paths)]
   if (length(paths) == 0L) {
     logWarn(logger::skip_formatter(paste0(
-      "The names of the antibiotics print in English: there is no file ",
-      "reports/common/list-names.", locale$language, ".yaml, which ",
-      "scripts/Invoke-Localization.ps1 -Update writes.")),
+      "The names of the antibiotics and the infectious agents print in English: ",
+      "there is no file reports/common/list-names.", locale$language, ".yaml, ",
+      "which scripts/Invoke-Localization.ps1 -Update writes.")),
       namespace = "report-common")
     return(list())
   }
@@ -62,6 +64,13 @@ names_in_language <- function(names, keys, translated) {
 #' @return TRUE or FALSE.
 antibiotic_groups_translated <- function(list_names) {
   any(nchar(names(list_names$antibiotics)) == 5L)
+}
+
+#' Whether the report names infectious agents or their groups in a translation
+#' @param list_names What `read_list_names()` gives.
+#' @return TRUE or FALSE.
+infectious_agents_translated <- function(list_names) {
+  length(list_names$infectious_agents) > 0L
 }
 
 #' A dataset whose antibiotics have their names in the report's language
