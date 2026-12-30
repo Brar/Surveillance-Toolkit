@@ -56,6 +56,11 @@ test_that("a cancelled enrolment beside a completed stay is listed once", {
   expect_identical(off$intro, on$intro)
   body <- on$cancelled_enrolments
   expect_true(grepl(sR$cancelled_enrolments$heading, body, fixed = TRUE))
+  # The heading joins the numbered sections: in a report without findings an
+  # unnumbered heading would make the solution it cites stand as "0.1", and
+  # the list's reference would read "see Section 0.1".
+  expect_match(body, paste0("## ", sR$cancelled_enrolments$heading, "\n"),
+               fixed = TRUE)
   # The department heads its entries by name: the organisation unit is an
   # internal identifier, and the dashboard links below carry it already.
   expect_true(grepl("Department C1", body, fixed = TRUE))

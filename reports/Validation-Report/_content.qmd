@@ -128,7 +128,7 @@ if (!is.null(cancelled_enrolment_rows) && nrow(cancelled_enrolment_rows) > 0L) {
   # prints in exactly one place with every report that prints the list: with
   # the problem details' solutions where those cite it, and as a section of
   # its own otherwise — see the chunk after the problem details.
-  cat(header(sR$cancelled_enrolments$heading, 2),
+  cat(header(sR$cancelled_enrolments$heading, 2, numbered = TRUE),
       as.character(sR$cancelled_enrolments$intro), "", sep = "\n")
   for (dept_index in seq_len(nrow(cancelled_enrolment_rows))) {
     row <- cancelled_enrolment_rows[dept_index, ]
