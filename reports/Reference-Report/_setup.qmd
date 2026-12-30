@@ -516,7 +516,7 @@ infectious_agent_counts_withheld <- withheld_table_whole(
     logical(1)))
 # The counts of the whole dataset alone: a stored dataset may hold the
 # departments' quartiles of its patients and patient-days beside them, of which
-# the report prints none.
+# the report prints none, so that single departments' numbers stay protected.
 ref_counts <- list(
   n_departments = reference_data$n_departments,
   n_patients = reference_data$n_patients$total,

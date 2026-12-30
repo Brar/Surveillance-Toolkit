@@ -14,14 +14,18 @@
 #   components  The printed figures that it takes off the total, as a list that
 #               can be empty.
 # The audit compares the result with what the unwithheld twin holds at the
-# target. Where the total or a component is not printed, there is no result.
+# target. Where the total or a component is not printed, there is no result,
+# except that a bin without a bar can count as 0 (`audit_absent_bar_is_zero()`
+# in reports/common/audit-withheld.R).
 #
 # Each of these figures is a list of four:
 #   edition  The name that the figure's dataset has in `--edition`. Those below
 #            are the names that the build gives.
 #   table    The slot of the dataset.
 #   part     The column that holds the figure: `total` for a count of the
-#            overview, and `frequency` for a bin of a case-mix figure.
+#            overview, but `n` for one that the dataset holds as a single
+#            number, such as `n_departments`; and `frequency` for a bin of a
+#            case-mix figure.
 #   keys     A named character vector of the key columns that locate the row,
 #            and `character()` for a slot without any. A bin is named by the
 #            value that the dataset stores for it, its centre, such as 171.5

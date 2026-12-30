@@ -1259,7 +1259,12 @@ get_dataset_options <- function(
     include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
     include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
     include_invalid_patients = get_validation_exceptions(
-      validationExceptionFile))
+      validationExceptionFile),
+    # The tables print DHIS2's names of the antibiotics as they come, and the
+    # list of countries looks each up by its English name. A request that names
+    # no language is answered in that of the account that imports, and one with
+    # `translate = FALSE` as well from DHIS2 2.42 on.
+    locale = "en")
 }
 
 #' Import records at neoipcr's pseudonymized tier

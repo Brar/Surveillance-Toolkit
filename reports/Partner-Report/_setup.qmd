@@ -1805,7 +1805,9 @@ if (!is.null(params$partnerDataFile)) {
         patient_columns = c("birth_weight", "gestational_age"),
         include_enrollment = "pseudo",
         include_event = "pseudo",
-        include_test_data = isTRUE(params$includeTestData)
+        include_test_data = isTRUE(params$includeTestData),
+        # As `get_dataset_options()` in common/helpers.R, which says why.
+        locale = "en"
         )) |>
     calculate_partner_department_data(
       reference_data = reference_data,

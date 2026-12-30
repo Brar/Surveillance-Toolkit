@@ -22,8 +22,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   Italian ones yet, so check them before you give out a report in one of these languages. So far, the
   Reference Report comes in German, Greek, Spanish, Estonian, and Italian, the Partner Certificate in German
   and Italian, and the other three reports in German; asked for another language, a builder writes the report
-  in English. The names of the infectious agents, of the antibiotics, and of the groups of both are in English
-  in every language.
+  in English. The names of the infectious agents are in English in every language, and so are those of the
+  antibiotics in the Partner Report and the Reference Report.
 - The validation rules now have a public page, `docs/validation-rules.md`:
   every rule with its name, number, and one-sentence summary, what a failing
   rule takes out of the analyses — the flagged infection alone, the whole
@@ -313,8 +313,8 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - **Datasets stored with 0.3.0-alpha have to be imported and calculated again.** neoipcr 0.0.0.9009 has
   redefined the rates, so it joins no table of a reference or a department's dataset that an earlier version
   calculated with one that it calculates now. Beside a reference kept from then, the Partner Report shows the
-  department's figures alone and says so beneath the tables. By itself, such a dataset still renders, with the
-  figures that it holds. What else existing datasets need stands in
+  department's figures alone and says so beneath each table that the old reference also holds. By itself, such
+  a dataset still renders, with the figures that it holds. What else existing datasets need stands in
   [neoipcr's release notes](https://github.com/NeoIPC/neoipcr/releases/tag/v0.0.0.9009) under "What Existing
   Code and Stored Datasets Need".
 - The same records can give other figures than with 0.3.0-alpha. Among the reasons are these: 8 validation rules
@@ -962,6 +962,9 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 
 ### Fixed
 
+- The Partner Report and the Reference Report import the names of the antibiotics in English. DHIS2 gave them
+  in the database language of the account that imports, so where the instance holds translations, the tables of
+  antibiotic use could print German names in an English report.
 - The PDFs of the Partner and Reference Reports no longer give an included
   figure a transparency group twice. LaTeX's graphics driver wrapped every
   PDF it includes in a group of its own, and the figures from Cairo bring one
