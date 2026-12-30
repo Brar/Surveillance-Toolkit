@@ -68,7 +68,9 @@ writeLines(
     "      stop('no space left on the stand-in disk')",
     "    }, envir = globalenv())",
     "  }",
-    "  structure(list(dataset_options = dataset_options), class = 'neoipcr_ds')",
+    "  surgery <- data.frame(procedure_description = 'typed by somebody')",
+    "  structure(list(dataset_options = dataset_options, surgeryData = surgery),",
+    "            class = 'neoipcr_ds')",
     "}",
     "",
     "calculate_reference_data <- function(x, edition = NULL, use_cache = TRUE) {",
@@ -363,6 +365,12 @@ test_that("an unwithheld twin is written beside its edition, on the same
   expect_length(readLines(marker, warn = FALSE), 1L)
   expect_match(paste(run$output, collapse = "\n"),
                "Never publish or upload it", fixed = TRUE)
+  # The build shows these lines, and knows them by how they begin.
+  expect_identical(
+    grep("Calculating", run$output, value = TRUE),
+    paste("INFO [reference-report] Calculating dataset",
+          c("1 of 4: overall", "2 of 4: 500-999-g",
+            "3 of 4: overall, unwithheld", "4 of 4: 500-999-g, unwithheld")))
   for (slug in slugs) {
     twin <- read_serialized_dataset(
       file.path(audit, paste0(slug, ".UNWITHHELD.json")))
@@ -484,7 +492,7 @@ test_that("a calculation that fails leaves the file at its output path as it
 })
 
 # A 7-Zip that writes what it is given where the archive would stand: its
-# arguments, one to a line, and the length of its input.
+# arguments, one to a line, and its input, which is one line.
 local_seven_zip <- function(env = parent.frame()) {
   folder <- withr::local_tempdir(.local_envir = env)
   script <- file.path(folder, "stand-in.R")
@@ -494,7 +502,7 @@ local_seven_zip <- function(env = parent.frame()) {
     "path <- grep('[.]7z$', args, value = TRUE)",
     "# 7-Zip knows no home folder, but R's own functions would take one.",
     "if (startsWith(path, '~')) path <- file.path('.', path)",
-    "writeLines(c(args, sum(nchar(input))), path)"
+    "writeLines(c(args, input), path)"
   ), script)
   rscript <- file.path(R.home("bin"), "Rscript")
   if (.Platform$OS.type == "windows") {
@@ -509,7 +517,7 @@ local_seven_zip <- function(env = parent.frame()) {
   withr::local_path(folder, action = "prefix", .local_envir = env)
 }
 
-test_that("the archive takes the whole import under the password as given", {
+test_that("the archive takes the import, less its free text, under the password as given", {
   local_seven_zip()
   run_dir <- withr::local_tempdir()
   archive <- file.path(run_dir, "a.7z")
@@ -525,7 +533,9 @@ test_that("the archive takes the whole import under the password as given", {
     received <- readLines(archive)
     expect_true(paste0("-p", password) %in% received, info = password)
     expect_true("-mhe=on" %in% received)
-    expect_gt(as.integer(received[[length(received)]]), 0L)
+    held <- jsonlite::unserializeJSON(received[[length(received)]])
+    expect_setequal(names(held), c("dataset_options", "surgeryData"))
+    expect_identical(held$surgeryData$procedure_description, NA_character_)
     unlink(archive)
   }
 })
@@ -540,6 +550,16 @@ test_that("an archive in the home folder stands where its path was checked", {
                          "--backup-dataset=~/a.7z"))
   expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
   expect_setequal(list.files(run_dir), c("a.7z", "a.json"))
+})
+
+test_that("an archive whose name begins with a dash is no option of 7-Zip", {
+  local_seven_zip()
+  withr::local_envvar(NEOIPC_BACKUP_PASSWORD = "a password")
+  withr::defer(unlink("./-a.7z"))
+  run <- run_generator(c("--file", withr::local_tempfile(fileext = ".json"),
+                         "--backup-dataset=-a.7z"))
+  expect_identical(run$status, 0L, info = paste(run$output, collapse = "\n"))
+  expect_true("./-a.7z" %in% readLines("./-a.7z"))
 })
 
 test_that("a path that 7-Zip would not take for a new archive ends the run

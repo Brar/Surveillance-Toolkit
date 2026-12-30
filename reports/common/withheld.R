@@ -36,15 +36,13 @@ withheld_dataset_index <- function(dataset, dataset_name = NULL) {
 }
 
 # The part a mark names where the engine took rows out of a table rather than
-# blanking them, since a row that stands blanked still says that something was
-# counted on it (`.withheld_removed_row_part` in neoipcr's R/calc-api.R at the
+# blanking them (`.withheld_removed_row_part` in neoipcr's R/calc-api.R at the
 # pinned commit; API-DESIGN.md §13.10.4). It is no column of any table. A
 # removal is recorded without a key, or under the keys of the one row that
 # left, and the reports read both alike:
-#   1. Of a table that keeps rows, they say nothing of it. A note on the row of
-#      a department whose counterpart the reference took out would tell the very
-#      thing the removal hides: that the infections whose figures are withheld
-#      grew this infectious agent, and no other infection did.
+#   1. Of a table that keeps rows, they say nothing of it, also not beside a
+#      department's row whose counterpart the reference took out: a note would
+#      give the removal away.
 #   2. Of a table that no row is left of, they say that it is withheld.
 # NEOIPC-PERMANENT(dataset-format): never drop reading 2, since a stored
 # dataset outlives every release: without it, a table taken out whole reads as
@@ -260,7 +258,8 @@ withheld_key_values <- function(table_data, table) {
 
 # Which printed rows of one table the index withholds the reference quartiles
 # of: the answer is TRUE where it covers the row's `q1` or its `q3` — either
-# one blanked leaves no interquartile range to classify against — read through
+# one blanked leaves no interquartile range for a figure to stand in, though
+# the other still tells what lies outside it — read through
 # `withheld_reference_measure()` at exactly those parts, so a keyed part mark,
 # a whole-row mark, a keyless part mark, and a whole-table mark each answer
 # the rows they cover, and so does the removal of the whole table every row.
@@ -368,10 +367,11 @@ withheld_printed_parts <- function(parts, joined, suffix = "_ref",
 }
 
 # Whether the dataset withholds a piece of a case-mix figure that the report
-# draws, the whole figure among them, whose mark names no piece. The curve and
-# the marks stand on one axis, so without one of them no figure is drawn.
+# draws, the whole figure among them, whose mark names no piece. The bars, the
+# curve, and the marks stand on one axis and show one distribution, so without
+# one of them no figure is drawn.
 withheld_figure <- function(dataset, figure) {
-  any(vapply(c("density", "location_parameters", "scale"), function(piece) {
+  any(vapply(c("density", "frequency", "location_parameters", "scale"), function(piece) {
     withheld_is_withheld(dataset, figure, part = piece)
   }, logical(1)))
 }

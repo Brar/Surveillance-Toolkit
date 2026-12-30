@@ -190,6 +190,7 @@ using System.Management.Automation.Host;
 using System.Security;
 public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public readonly List<string> Prompts = new List<string>();
+    public readonly List<string> HiddenPrompts = new List<string>();
     public readonly List<string> DeclineContains = new List<string>();
     public override PSHostRawUserInterface RawUI => null;
     public override string ReadLine() => "";
@@ -203,11 +204,14 @@ public sealed class PromptChoiceAnswerUI : PSHostUserInterface {
     public override void WriteProgress(long sourceId, ProgressRecord record) { }
     public override void WriteVerboseLine(string message) { }
     public override void WriteWarningLine(string message) { }
-    // Read-Host -AsSecureString asks through this.
-    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) =>
-        descriptions.All(d => d.ParameterTypeFullName == typeof(SecureString).FullName)
+    // Read-Host -AsSecureString asks through this. The prompt text arrives as the name of the one
+    // SecureString field, caption and message coming empty; the answer itself is never recorded.
+    public override Dictionary<string, PSObject> Prompt(string caption, string message, Collection<FieldDescription> descriptions) {
+        HiddenPrompts.Add(string.Join(",", descriptions.Select(d => d.Name)));
+        return descriptions.All(d => d.ParameterTypeFullName == typeof(SecureString).FullName)
             ? descriptions.ToDictionary(d => d.Name, d => PSObject.AsPSObject(new System.Net.NetworkCredential("", HiddenAnswer).SecurePassword))
             : throw new NotSupportedException();
+    }
     public override PSCredential PromptForCredential(string c, string m, string u, string t) => throw new NotSupportedException();
     public override PSCredential PromptForCredential(string c, string m, string u, string t, PSCredentialTypes a, PSCredentialUIOptions o) => throw new NotSupportedException();
     public override int PromptForChoice(string caption, string message, Collection<ChoiceDescription> choices, int defaultChoice) {
@@ -283,6 +287,7 @@ public sealed class PromptChoiceAnswerHost : PSHost {
                 Warnings = @($ps.Streams.Warning | ForEach-Object { $_.Message })
                 Notices  = @($ps.Streams.Information | ForEach-Object { "$_" })
                 Prompts  = @($h.AnswerUserInterface.Prompts)
+                HiddenPrompts = @($h.AnswerUserInterface.HiddenPrompts)
             }
         }
         finally {
@@ -1409,6 +1414,14 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     }
     if ($args[$i] -eq '--backup-dataset' -and $i + 1 -lt $args.Count) {
         Set-Content -LiteralPath "$($args[$i + 1])" -Value 'archive'
+        if (${env:NEOIPC_FAKE_RSCRIPT_BACKUP_LOG}) {
+            # The value itself stays out of the log: what is written says only whether the variable
+            # that reaches the child is the one the test named, absent, or something else.
+            $seen = if (-not [Environment]::GetEnvironmentVariables().Contains('NEOIPC_BACKUP_PASSWORD')) { 'absent' }
+                elseif ([Environment]::GetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD') -ceq ${env:NEOIPC_FAKE_RSCRIPT_BACKUP_EXPECT}) { 'expected' }
+                else { 'other' }
+            Set-Content -LiteralPath ${env:NEOIPC_FAKE_RSCRIPT_BACKUP_LOG} -Value $seen
+        }
     }
     if ($args[$i] -eq '--unwithheld-twin' -and $i + 1 -lt $args.Count) {
         $dest = "$($args[$i + 1])" -replace '^[^=]+=', ''
@@ -2144,6 +2157,70 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
         }
     }
 
+    Context 'A build of review copies' {
+        It 'marks <What> in its parameters, its file names, and its build report' -ForEach @(
+            @{ What = 'the report of a stored dataset'; Count = 1; Arguments = { @('-DataFile', $Dataset5) } }
+            @{ What = 'every report and dataset of a set'; Count = 5; Arguments = { @('-Token', $SyntheticToken, '-EditionSet') } }
+        ) {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $out = Join-Path $TestDrive "out-review-$Count"
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
+                    '-OutputDir', $out, '-JsonReport', '-ReviewCopy',
+                    '-ReviewCopyNote', "The final report's period: to 31 December 2026.") + (& $Arguments)) $null
+            $result.Exit | Should -Be 0 -Because (& $ChildText $result.Lines)
+            $params = & $QuartoParams $QuartoLog
+            @($params | Where-Object { $_ -ceq 'reviewCopy:true' }).Count | Should -Be $Count
+            $notes = @($params | Where-Object { $_ -like 'reviewCopyNote:*' })
+            $notes.Count | Should -Be $Count
+            & $ReadQuartoParamValue $notes[0] | Should -BeExactly "The final report's period: to 31 December 2026."
+            $rendered = @(Get-Content -LiteralPath $QuartoLog | Where-Object { $_ -like '*.pdf' })
+            $rendered.Count | Should -Be $Count
+            $rendered | Should -MatchExactly 'Reference-Report\.REVIEW-COPY\.(.+\.)?en\.pdf$'
+            $files = @(Get-ChildItem -LiteralPath $out -File)
+            $files.Name | Should -MatchExactly 'Reference-Report\.REVIEW-COPY[.-]'
+            # Every report of the build names the day in the names of the files.
+            $days = @($params | Where-Object { $_ -like 'reviewCopyDate:*' } | ForEach-Object { & $ReadQuartoParamValue $_ })
+            $days.Count | Should -Be $Count
+            $files.Name | ForEach-Object { $_.Substring(0, 10) } | Should -BeIn $days
+            @($days | Select-Object -Unique).Count | Should -Be 1
+            $report = $files | Where-Object Name -Like '*-Build.json' | Get-Content -Raw | ConvertFrom-Json
+            $report.reviewCopy | Should -BeTrue
+        }
+
+        It 'marks nothing in any other build' {
+            Remove-Item -LiteralPath $QuartoLog -ErrorAction SilentlyContinue
+            $out = Join-Path $TestDrive 'out-no-review'
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $null @(
+                '-DataFile', $Dataset5, '-OutputDir', $out, '-JsonReport')
+            $result.Exit | Should -Be 0
+            $params = & $QuartoParams $QuartoLog
+            $params | Should -Contain 'reviewCopy:false'
+            @($params | Where-Object { $_ -match '^reviewCopy(Note|Date):' }).Count | Should -Be 0
+            Get-Content -LiteralPath $QuartoLog -Raw | Should -Not -Match 'REVIEW-COPY'
+            $file = Get-ChildItem -LiteralPath $out -File
+            $file.Name | Should -Match 'Reference-Report-Build\.json$'
+            ($file | Get-Content -Raw | ConvertFrom-Json).PSObject.Properties.Name | Should -Not -Contain 'reviewCopy'
+        }
+
+        It 'refuses <What> before any child runs' -ForEach @(
+            @{ What = 'a DOI'; Arguments = @('-ReviewCopy', '-CitationDoi', '10.5281/zenodo.1'); Message = 'cannot be combined with -CitationDoi' }
+            @{ What = 'the DOIs of a set'; Arguments = @('-ReviewCopy', '-EditionSet', '-EditionCitationDoi', 'overall=10.5281/zenodo.1,500-999-g=,1000-1499-g=,24-27-weeks=,28-31-weeks='); Message = 'cannot be combined with -EditionCitationDoi' }
+            @{ What = 'the label and the year of a citation'; Arguments = @('-ReviewCopy', '-CitationEdition', 'January 2027', '-CitationYear', '2027'); Message = 'cannot be combined with -CitationEdition, -CitationYear' }
+            @{ What = 'the note of a review copy without one'; Arguments = @('-ReviewCopyNote', 'Text.'); Message = 'does not make without -ReviewCopy' }
+            @{ What = 'an empty note'; Arguments = @('-ReviewCopy', '-ReviewCopyNote', ' '); Message = 'ReviewCopyNote' }
+            @{ What = 'a note of two lines'; Arguments = @('-ReviewCopy', '-ReviewCopyNote', "One.`nTwo."); Message = 'as one paragraph without a line break' }
+            @{ What = 'a note with a line break at its end'; Arguments = @('-ReviewCopy', '-ReviewCopyNote', "One.`r`n"); Message = 'as one paragraph without a line break' }
+        ) {
+            Remove-Item -LiteralPath $RscriptLog, $QuartoLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-review-refused')) + $Arguments) $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match ([regex]::Escape($Message))
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+            Test-Path -LiteralPath $QuartoLog | Should -BeFalse
+        }
+    }
+
     Context 'A DOI given in the wrong place, or a value that cannot be right' {
         It 'refuses <What> before any child runs' -ForEach @(
             @{ What = 'a year of publication with two digits'; Arguments = @('-CitationYear', '27'); Message = 'CitationYear' }
@@ -2246,6 +2323,34 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 Should -HaveCount 1 -Because 'the build ends by naming the file with every patient''s records'
         }
 
+        It 'asks for the password although the caller''s environment carries one, and gives the typed answer to the data child' {
+            # As the builder's help says: it clears any value the environment already carried before
+            # asking, so an ambient one never stands in for the typed one, and the caller's own value
+            # stands again after the build.
+            $seenLog = Join-Path $TestDrive 'backup-password-seen-by-child.txt'
+            $prior = [Environment]::GetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD', 'Process')
+            try {
+                [Environment]::SetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD', 'an-ambient-value', 'Process')
+                ${env:NEOIPC_FAKE_RSCRIPT_BACKUP_LOG} = $seenLog
+                ${env:NEOIPC_FAKE_RSCRIPT_BACKUP_EXPECT} = 'the-typed-answer'
+                $build = & $BuildWithBackup 'out-backup-typed-past-ambient' "-BackupDir '$TestDrive/archive-typed-past-ambient'" 'the-typed-answer'
+                $build.Result.Thrown | Should -BeNullOrEmpty
+                $build.Result.Errors | Should -BeNullOrEmpty
+                $build.Report.status | Should -BeExactly 'success'
+                # Counted with -ceq, not -Contain: a prompt whose text drifted in case is no longer
+                # the prompt this test holds.
+                @($build.Result.HiddenPrompts | Where-Object { $_ -ceq 'Backup password' }).Count | Should -BeGreaterThan 0 -Because 'the prompt must come although the caller''s environment carried a value'
+                (Get-Content -LiteralPath $seenLog -First 1) | Should -BeExactly 'expected' -Because 'the data child must run on the typed answer, not on the ambient value nor on nothing'
+                [Environment]::GetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD', 'Process') | Should -BeExactly 'an-ambient-value' -Because 'the caller''s own value must stand again after the build'
+            } finally {
+                foreach ($name in 'NEOIPC_FAKE_RSCRIPT_BACKUP_LOG', 'NEOIPC_FAKE_RSCRIPT_BACKUP_EXPECT') {
+                    [Environment]::SetEnvironmentVariable($name, [NullString]::Value, 'Process')
+                }
+                if ($null -eq $prior) { [Environment]::SetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD', [NullString]::Value, 'Process') }
+                else { [Environment]::SetEnvironmentVariable('NEOIPC_BACKUP_PASSWORD', $prior, 'Process') }
+            }
+        }
+
         It 'refuses <What> for its password before any child runs' -ForEach @(
             @{ What = 'an empty answer'; Answer = ''; Message = 'needs a password.' }
             @{ What = 'an answer of blanks'; Answer = " `t "; Message = 'needs a password.' }
@@ -2269,6 +2374,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             @{ What = 'a folder in the output directory'; Arguments = @('-BackupDataset', '-BackupDir', 'TESTDRIVE/out-backup-refused/archive'); Message = 'lies in the output directory' }
             @{ What = 'a folder without an archive'; Arguments = @('-BackupDir', 'TESTDRIVE/archive'); Message = 'which this build does not write' }
             if ($IsWindows) {
+                @{ What = 'a folder whose path has two percent signs'; Arguments = @('-BackupDataset', '-BackupDir', 'TESTDRIVE/NeoIPC%20Backup%202026'); Message = 'Name another folder with -BackupDir' }
                 @{ What = 'a folder in the output directory whose path has another root'; Arguments = @('-BackupDataset', '-BackupDir', '\\?\TESTDRIVE\out-backup-refused\spelled'); Message = 'lies in the output directory' }
             }
         ) {
@@ -2283,7 +2389,7 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
     }
 
     Context 'The folders of a build named as a caller types them' {
-        It 'writes into folders <What>' -ForEach @(
+        It 'writes into folders <What>, and reads the exceptions from there' -ForEach @(
             @{ What = 'relative to the caller''s location'; Typed = 'here/'; Folder = 'caller/here' }
             @{ What = 'in the home folder'; Typed = '~/'; Folder = 'home' }
             @{ What = 'on a drive of PowerShell''s own'; Typed = 'Own:/'; Folder = 'drive' }
@@ -2294,16 +2400,21 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
                 New-Item -ItemType Directory -Force -Path (Join-Path $TestDrive "typed/$name") | Out-Null
             }
             $root = (Resolve-Path -LiteralPath (Join-Path $TestDrive 'typed')).ProviderPath
+            $folder = Join-Path $root $Folder
+            $exceptions = Join-Path (New-Item -ItemType Directory -Force -Path $folder).FullName 'exceptions.csv'
+            Set-Content -LiteralPath $exceptions -Value 'no list' -Encoding utf8NoBOM
             Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
             $result = & $InvokeBuilderAnsweredHost $StubsDir $QuartoLog $RscriptLog $Dataset5 (@(
                 "(Get-PSProvider -PSProvider FileSystem).Home = $(& $Quote (Join-Path $root 'home'))"
                 "New-PSDrive -Name Own -PSProvider FileSystem -Root $(& $Quote (Join-Path $root 'drive')) | Out-Null"
                 "Set-Location -LiteralPath $(& $Quote (Join-Path $root 'caller'))"
-                "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -BackupDataset -JsonReport -OutputDir '${Typed}out' -UnwithheldTwinDir '${Typed}twins' -BackupDir '${Typed}archive'"
+                "& $(& $Quote $BuilderPath) -Token $SyntheticToken -EditionSet -BackupDataset -JsonReport -OutputDir '${Typed}out' -UnwithheldTwinDir '${Typed}twins' -BackupDir '${Typed}archive' -ValidationExceptionFile '${Typed}exceptions.csv'"
             ) -join "`n") @()
             $result.Thrown | Should -BeNullOrEmpty
             $result.Errors | Should -BeNullOrEmpty
-            $folder = Join-Path $root $Folder
+            $rArgs = @(Get-Content -LiteralPath $RscriptLog)
+            $rArgs | Should -Contain '--validationExceptionFile'
+            $rArgs[$rArgs.IndexOf('--validationExceptionFile') + 1] | Should -Be $exceptions
             (& $ReadBuildReport (Join-Path $folder 'out')).status | Should -BeExactly 'success'
             @(Get-ChildItem -LiteralPath (Join-Path $folder 'twins') -File) | Should -HaveCount $script:PublishedEditionSlugs.Count
             @(Get-ChildItem -LiteralPath (Join-Path $folder 'archive') -File) | Should -HaveCount 1
@@ -2314,7 +2425,16 @@ for (spec in strsplit(commandArgs(trailingOnly = TRUE), "|", fixed = TRUE)) {
             $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
                 '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-provider'), '-BackupDataset', '-BackupDir', 'Env:/archive') $null
             $result.Exit | Should -Not -Be 0
-            & $ChildText $result.Lines | Should -Match 'names no folder of the file system'
+            & $ChildText $result.Lines | Should -Match 'not in the file system'
+            Test-Path -LiteralPath $RscriptLog | Should -BeFalse
+        }
+
+        It 'refuses a missing file of exceptions before any child runs' {
+            Remove-Item -LiteralPath $QuartoLog, $RscriptLog -ErrorAction SilentlyContinue
+            $result = & $InvokeBuilder $StubsDir $QuartoLog $RscriptLog $Dataset5 @(
+                '-Token', $SyntheticToken, '-OutputDir', (Join-Path $TestDrive 'out-exceptions'), '-ValidationExceptionFile', 'no-such-list.csv') $null
+            $result.Exit | Should -Not -Be 0
+            & $ChildText $result.Lines | Should -Match 'Validation exception file not found: no-such-list\.csv'
             Test-Path -LiteralPath $RscriptLog | Should -BeFalse
         }
     }

@@ -58,7 +58,8 @@ One function renders every rule (`problem_text()` in `_problem_text.qmd`):
    rule 61's SSI type from `ssi_types`, rule 47's admission type from `admission_types`, rule 50's
    device from `devices`, which `label_maps()` assembles from the glossary's abbreviations, rule 51's
    and rule 74's count from `day_counts`, rule 55's secondary-BSI item from
-   `secondary_bsi_items`), with `missing_value` where the code is missing or unknown, so the
+   `secondary_bsi_items`, rule 75's blank answer from `compulsory_answers`, whose labels are the names
+   the forms show), with `missing_value` where the code is missing or unknown, so the
    placeholder always has a value. A rule whose sentence needs a label for a code it records gets a
    row in that table and a map in `label_maps()` beside it in `_mapping.qmd`. The string resources key
    each label by what it means (`delivery_room`, not the option code `1`), and `label_maps()` maps
@@ -273,8 +274,35 @@ rule 62, whose sentences the string resources carry.
    in `po/reports.po4a.cfg`, regenerate the YAML key list with `scripts/Update-Po4aYamlKeys.ps1`, run
    `scripts/Invoke-Localization.ps1 -Update -NonInteractive` and commit the `.pot`.
 3. Declare the neoipcr release the report now needs in `reports/compatibility.yml`.
-4. Enter the rule in `docs/validation-rule-coverage.md` against the protocol anchor it enforces, and say
+4. Write the public page of the rules anew with `./scripts/Build-ValidationRulesPage.ps1`
+   and commit `docs/validation-rules.md`; until it matches the sources again, the reports'
+   tests fail naming that command.
+5. Enter the rule in `docs/validation-rule-coverage.md` against the protocol anchor it enforces, and say
    who can act on its findings. A finding the partner cannot see in Tracker Capture does not belong in
    this report: it is a reconciliation by the NeoIPC coordinating centre, as that document describes,
    when it is a contradiction under the protocol whose intended state can be inferred, and no rule at
    all otherwise.
+
+## The public page of the rules
+
+`docs/validation-rules.md` is the page the Partner and Reference Reports' tables of flagged records
+link to, one section per rule with its name, number, and `summary` sentence, a line saying what a
+failing rule takes out of the analyses — the flagged infection alone, the whole patient record with its
+admissions and forms, or nothing — and a link to its explanation; below the rules stand all the
+explanations and correction steps, as the report's `en/` sources hold them. A warning rule's severity
+line is the last sentence of `validation_effect$infection_alone` in `reports/common.yaml`, word for
+word; the two
+removing sentences are the page's own, because that paragraph states only the general case. Which rules
+remove the flagged infection alone the generator reads from `.infection_removal_rules`, the internal
+vector `neoipcr` reads when importing to decide what a failing rule removes, so the page and the import
+cannot differ; `neoipcr::validation_rule_severities()` says which rules warn. The page is English alone;
+a translated rule would need the reports' rule links to carry a language first.
+`scripts/Build-ValidationRulesPage.ps1` writes it through
+`reports/validation-rules-page/validation-rules-page.R`, in direct generation without Quarto: the
+sources are plain text, and this keeps the freshness test runnable without a Quarto of the right
+version. The page holds no rule text of its own beyond its introductions and the severity lines, so an
+anchor `rule-<number>` stands for every rule `rule_names` lists and for no other, which is what the
+addresses from `validation_rule_urls()` in `reports/common/helpers.R` rest on. The figures are not
+copied beside the page; they are pointed at in `reports/Validation-Report/img/`, where the render takes
+them from too. `reports/tests/testthat/test-validation-rules-page.R` compares the committed page with
+what the sources render today and names the command that writes it anew.

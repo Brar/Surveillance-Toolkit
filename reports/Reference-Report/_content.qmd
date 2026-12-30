@@ -9,6 +9,34 @@ footer_tex <- sprintf("\\renewcommand{\\FooterText}{%s}", sR$h2020_funding_state
 `r footer_tex`
 :::
 
+```{r Mark of a review copy}
+#| output: asis
+#| echo: false
+
+# In the PDF, the page head repeats the mark, and the file's own rights statement
+# loses the licence that the preamble gives it. Both take effect on the first page as
+# well, which is not finished yet here. The mark stands in the text once, for a reader
+# who does not see the page head, such as one of a web page or with a screen reader.
+# The first page has no logo in its head; the empty space of one gives the mark the
+# height that it has on every other page.
+if (review_copy) {
+  if (knitr::is_latex_output()) {
+    logo <- "\\includegraphics[width=4cm]{../logos/NeoIPC-Logo-Horizontal.pdf}"
+    cat("```{=latex}\n",
+        "\\ihead[\\phantom{", logo, "}]{", logo, "}\n",
+        "\\ohead*{\\parbox[b]{0.7\\textwidth}{\\raggedleft\\normalfont\\sffamily\\footnotesize ",
+        escape_latex(review_copy_mark), "}}\n",
+        "\\hypersetup{pdfcopyright={{[en]", copyright_holder,
+        ". Review copy, not for distribution or citation.}}}\n",
+        "```\n\n", sep = "")
+  }
+  cat("::: {.callout-important appearance=\"simple\"}\n",
+      "**", escape_markdown_translation(review_copy_mark), "**\n",
+      if (!is.null(review_copy_note)) c("\n", review_copy_note, "\n"),
+      ":::\n\n", sep = "")
+}
+```
+
 ```{r}
 #| output: asis
 .show(params$includeHeader %||% TRUE)
@@ -275,6 +303,60 @@ if (any(prints_median)) cat(sR$benchmarking_guidance, "", sep = "\n")
 ```
 
 ```{r}
+#| label: agent_table_state
+#| eval: !expr 'params$includeAgentPerInfectionRateTable'
+
+# The setup of the infectious-agent table of this section, read before its
+# heading: whether that table stands wider than the portrait page decides
+# whether the table and its notes open on a landscape page of their own.
+# `agent_table_slots` says which of the two tables it is; the one of every rank
+# runs this chunk again in its own file.
+ia_slot <- ia_stored_slot(reference_data, agent_table_slots)
+if (is.null(ia_slot)) {
+  abort_table_not_stored(reference_data, agent_table_slots)
+}
+tbl_data <- reference_data[[ia_slot]]
+
+# Rows keyed by node_id come from the classification engine; rows keyed by
+# their printed label come from the taxonomy that preceded it.
+ia_engine <- "node_id" %in% names(tbl_data)
+ia_groups <- identical(ia_slot, "infectious_agent_detection_rate_per_agent_table")
+
+# The infection-type columns beside the pooled share: every reference
+# department's share among the confirmed infections of that type. The
+# denominators themselves are not printed.
+ia_type_headers <- c(
+  bsi = sR$primary_sepsis_bsi_sc,
+  hap = sR$pneumonia_sc,
+  nec = sR$necrotizing_enterocolitis_sc,
+  ssi = sR$ssi_sc)
+ia_types <- if (ia_engine)
+  ia_type_headers[paste0("pooled_", names(ia_type_headers)) %in%
+                     names(tbl_data)] else
+    character(0)
+
+row_keys <- withheld_key_values(tbl_data, ia_slot)
+
+# With the type columns the table stands wider than the portrait page: the
+# PDF takes the table and its notes on a landscape page of their own, fenced
+# in the table file around them, HTML keeps the page as it is. A table that
+# the dataset withholds whole gives way to a sentence and stays portrait
+# with its heading.
+ia_landscape <- knitr::is_latex_output() && length(ia_types) > 0 &&
+  !withheld_table_whole(reference_data, ia_slot, row_keys)
+# A report without the texts has only headings above that page, which would
+# stand on a portrait page alone, so they go onto it.
+ia_landscape_with_headings <- ia_landscape && !show_infectious_opening &&
+  !params$includeMethodsTexts
+```
+
+```{r}
+#| output: asis
+#| eval: !expr 'ia_landscape_calls("ia_landscape_with_headings")'
+cat(ia_landscape_open())
+```
+
+```{r}
 #| output: asis
 if (show_section_infectious)
   cat('::: {.content-visible when-meta="alwaysTrue"}\n\n###',
@@ -302,6 +384,18 @@ include_localised("_infectious_agents.Rmd")
 ```
 
 {{< include tables/_tbl-agent-per-infection-rate.qmd >}}
+
+```{r}
+#| output: asis
+.end()
+```
+
+```{r}
+#| output: asis
+.show(agent_species_shown)
+```
+
+{{< include tables/_tbl-infectious-agent-species.qmd >}}
 
 ```{r}
 #| output: asis
@@ -469,7 +563,12 @@ include_localised("_surgery.Rmd")
 .end()
 ```
 
-## `{r} sR$headings$sources_and_attributions`
+```{r}
+#| output: asis
+if (length(source_places) > 0L)
+  cat('::: {.content-visible when-meta="alwaysTrue"}\n\n##',
+      sR$headings$sources_and_attributions, '\n\n:::\n')
+```
 
 ```{r}
 #| output: asis

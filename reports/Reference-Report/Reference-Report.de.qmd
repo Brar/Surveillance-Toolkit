@@ -6,6 +6,9 @@ params:
   citationDoi: NULL
   citationEdition: NULL
   citationYear: NULL
+  reviewCopy: false
+  reviewCopyDate: NULL
+  reviewCopyNote: NULL
   reportingPeriodFrom: NULL
   reportingPeriodTo: NULL
   birthWeightFrom: NULL
@@ -31,6 +34,7 @@ params:
   includeIncidenceDensityTable: true
   includeDeviceAssociatedIncidenceDensityTable: true
   includeAgentPerInfectionRateTable: true
+  includeInfectiousAgentSpeciesTable: false
   includeResistantPathogenInfectionRateTable: false
   includeOrganismResistanceRateTable: false
   includeInfectiousAgentDetectionRateTable: true

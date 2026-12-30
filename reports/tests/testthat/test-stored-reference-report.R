@@ -20,18 +20,36 @@ test_that("the Reference Report prints every table of a reference stored by neoi
       "tbl-agent-per-infection-rate", "tbl-abr-infection-rate",
       "tbl-organism-resistance-rate", "tbl-resistance-test-rate",
       "tbl-risk-density-rates", "tbl-antibiotic-utilization"))
+  # Its rules removed the patient's record for every error.
+  text <- paste(visible_lines(report), collapse = " ")
+  expect_match(text, "A rule removes the whole patient record", fixed = TRUE)
+  expect_no_match(text, "it removes that infection alone", fixed = TRUE)
   # The two tables whose measure has changed since stand under the caption of
-  # their own definition, and the introduction gives the denominators of it.
+  # their own definition.
   captions <- knitted_captions(report)
   expect_identical(captions[["tbl-agent-per-infection-rate"]],
                    "Infectious Agents Detected in Nosocomial Infections")
   expect_match(captions[["tbl-infectious-agent-detection-rate"]],
                "Infections in Which an Infectious Agent Has Been Identified",
                fixed = TRUE)
-  text <- paste(visible_lines(report), collapse = "\n")
-  expect_match(text, paste(
-    "Infectious agent detection rates are expressed per infections. Infection",
-    "rates with resistant infectious agents are expressed per infections in",
-    "which an infectious agent was detected. Where a formula stands"),
-    fixed = TRUE)
+})
+
+test_that("such a reference prints none of its columns by their own name, whichever intervals are asked for", {
+  dataset <- antibiotic_shape_reference_stored()
+  dataset$n_departments <- 6L
+  log <- withr::local_tempfile()
+  withr::local_envvar(NEOIPC_LOG_FILE = log)
+  # The intervals decide which columns a table merges, hides, and leaves out.
+  for (intervals in c("none", "pooled", "quartiles", "all")) {
+    report <- knit_reference_report(
+      dataset, preset = "full",
+      params = list(includeConfidenceIntervals = intervals))
+    expect_null(report$message, label = intervals)
+    if (is.null(report$text)) next
+    expect_in("tbl-secondary-bsi-rates", knitted_tables(report))
+    expect_identical(column_faults(report), "", info = intervals)
+  }
+  # The report's log exists only where it has a line.
+  said <- if (file.exists(log)) readLines(log) else character(0)
+  expect_length(grep("without a width", said), 0L)
 })

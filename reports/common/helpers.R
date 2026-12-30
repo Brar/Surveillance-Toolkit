@@ -170,17 +170,18 @@ get_string_resources <- function(x) {
 
 #' The decimal mark gt prints for a locale
 #'
-#' One read, called where the report's gt locale is built: the prose carries
-#' the mark the gt tables print, and gt is the formatter that knows the comma
-#' that French, Turkish, Afrikaans, and Ukrainian take, and the dot that
-#' Spanish (Mexico) takes. A text formatter cannot read the mark from the
-#' session: the Windows output routines ignore LC_NUMERIC and R's formatting
-#' family follows options("OutDec") instead of the locale. The setups hand gt
-#' this very string as options(gt.locale), so prose and tables read one
-#' locale. Where gt is not installed or does not know the locale, the read
-#' stops with an error: no list of languages stands in for the formatter
-#' whose output this must equal.
-#' @param gt_locale The locale string the setups hand to options(gt.locale).
+#' One read, called where the report's gt locale is built: the text and the
+#' tables carry this mark, and gt is the formatter that knows the comma that
+#' French, Turkish, Afrikaans, and Ukrainian take, and the dot that Spanish
+#' (Mexico) takes. A text formatter cannot read the mark from the session:
+#' the Windows output routines ignore LC_NUMERIC and R's formatting family
+#' follows options("OutDec") instead of the locale. The tables take the mark
+#' from here and hand gt no locale, since a locale puts its own group mark and
+#' grouping over those a call names. Where gt is not installed or does not
+#' know the locale, the read stops with an error: no list of languages stands
+#' in for the formatter that knows them.
+#' @param gt_locale The report's language, or language and territory, as gt
+#'   writes a locale.
 #' @return The decimal mark gt's formatter prints.
 table_decimal_mark <- function(gt_locale) {
   if (!requireNamespace("gt", quietly = TRUE)) {
@@ -364,20 +365,154 @@ include_shared <- function(file_name) {
   )
 }
 
+# The base of the address of a release page of the infectious-agent list: the
+# repository's releases carry the tag `infectious-agents-v` before the version.
+# The address is no translation string; this constant and the stored version
+# build it alone.
+infectious_agents_release_url_base <-
+  "https://github.com/NeoIPC/Surveillance-Toolkit/releases/tag/infectious-agents-v"
+
+# The address of the part of the list's README that names the list's own sources:
+# as that release has it, or, where no release is known, as the list has it now.
+infectious_agents_sources_url <- function(version) {
+  paste0("https://github.com/NeoIPC/Surveillance-Toolkit/blob/",
+         if (is.null(version)) "main" else paste0("infectious-agents-v", version),
+         "/metadata/common/infectious-agents/README.md#data-sources")
+}
+
+# NEOIPC-PERMANENT(infectious-agents-release-from-metadata): a stored dataset
+# predates the metadata's release member and stores no release forever, so its
+# tables keep the sentence that names the list alone; no deployment can change
+# what a persisted dataset holds.
+
+#' The release of the infectious-agent list that every dataset stores alike
+#'
+#' A dataset that stores no release, and two that name different ones, leave no
+#' single answer to give.
+#'
+#' @param dataset_metadata The metadata of the datasets a report is built from: the
+#'   Reference Report passes `list(reference_data$metadata)`, and the Partner Report
+#'   its own and the reference dataset's metadata,
+#'   `list(benchmark_data$metadata$own, benchmark_data$metadata$ref)`; the reference's
+#'   entry is NULL where no comparison was merged, and no dataset stands behind it.
+#' @return The version, or NULL.
+stored_infectious_agents_release <- function(dataset_metadata) {
+  dataset_metadata <- dataset_metadata[
+    !vapply(dataset_metadata, is.null, logical(1))]
+  versions <- unique(vapply(dataset_metadata, function(metadata) {
+    version <- metadata$infectious_agent_tables$version
+    if (is.character(version) && length(version) == 1L &&
+        !is.na(version) && nzchar(version)) version else ""
+  }, character(1L)))
+  if (length(versions) == 1L && nzchar(versions)) versions else NULL
+}
+
 #' The shared source note under each infectious-agent table
 #'
-#' Names the closing section in words so a reader finds the sources' terms wherever
-#' the list's content is reproduced. The section name is filled from the report's own
+#' Says that the table's groups come from the NeoIPC list of infectious agents,
+#' and, where it prints names of the list's sources as well, that these stand in
+#' the closing section. The section's name is filled from the report's own
 #' heading string, so the note and the heading stay in step through translation.
 #'
+#' Where every dataset the table reads stores the same release of the list, the
+#' note names it too, hyperlinked to that release's page: which infectious agents
+#' a reporting group holds cannot otherwise be looked up.
+#'
 #' @param gt_tbl The table the note goes under.
+#' @param dataset_metadata As `stored_infectious_agents_release()` takes it.
+#' @param table_data The rows the table prints.
 #' @return The table with the note added.
-add_infectious_agents_source_note <- function(gt_tbl) {
+add_infectious_agents_source_note <- function(gt_tbl, dataset_metadata,
+                                              table_data) {
+  version <- stored_infectious_agents_release(dataset_metadata)
+  names_printed <- ia_prints_names(table_data)
+  if (is.null(version)) {
+    return(gt::tab_source_note(
+      gt_tbl,
+      source_note = if (names_printed) interpolate_translation(
+        sR$infectious_agents_source_note,
+        section = sR$headings$sources_and_attributions) else
+          sR$infectious_agents_groups_note))
+  }
+  release <- paste0(
+    "[", version, "](", infectious_agents_release_url_base, version, ")")
   gt::tab_source_note(
     gt_tbl,
-    source_note = interpolate_translation(
-      sR$infectious_agents_source_note,
-      section = sR$headings$sources_and_attributions))
+    source_note = gt::md(if (names_printed) interpolate_translation(
+      sR$infectious_agents_source_note_release,
+      release = release,
+      section = sR$headings$sources_and_attributions) else
+        interpolate_translation(
+          sR$infectious_agents_groups_note_release, release = release)))
+}
+
+#' Where the report uses each source of its closing section
+#'
+#' A source stands there only for what the report prints: a kind of infection, a
+#' group, or a name that comes from it. This reads that off the tables that print
+#' and off their rows.
+#'
+#' @param agent_tables The tables of infectious agents, their rows under the
+#'   label of each table's chunk, NULL for one that does not print.
+#' @param bsi_kinds Whether the table of incidence densities prints the kinds of
+#'   primary sepsis/BSI that recognized pathogens and common commensals tell
+#'   apart.
+#' @param risk_factors The factors in the rows of the table of risk and
+#'   protective factors, or NULL where it does not print.
+#' @param antibiotic_use Whether the table of antibiotic use prints.
+#' @param surgical_procedures Whether the table of surgical procedures prints,
+#'   beneath which a note names a code of WHO's classification.
+#' @param income_groups Whether the title page groups countries by income.
+#' @return A list by the ids of the section's sources, without those that the
+#'   report does not use: the labels of the tables that use each, and
+#'   "title-page" for the title page.
+places_of_sources <- function(agent_tables, bsi_kinds, risk_factors,
+                              antibiotic_use, surgical_procedures,
+                              income_groups) {
+  agent_tables <- Filter(Negate(is.null), agent_tables)
+  sources <- lapply(agent_tables, ia_row_sources)
+  tables_with <- function(source) {
+    names(sources)[vapply(sources, \(of_rows) source %in% of_rows, logical(1))]
+  }
+  # NEOIPC-PERMANENT(dataset-format): the list in neoipcr 0.0.0.9008 took LPSN's
+  # names without asking which the List of Recommended Names prefers, and a
+  # dataset of that release, whose rows have no identities, outlives every release.
+  follows_lorn <- names(agent_tables)[vapply(
+    agent_tables, \(rows) "node_id" %in% names(rows), logical(1))]
+  aware <- c(
+    if (any(c("a", "w", "r") %in% risk_factors)) "tbl-risk-density-rates",
+    if (antibiotic_use) "tbl-antibiotic-utilization")
+  Filter(length, list(
+    nhsn = if (bsi_kinds) "tbl-incidence-density-rates",
+    neoipc_list = tables_with("neoipc_list"),
+    ecdc = tables_with("neoipc_list"),
+    lpsn = tables_with("lpsn"),
+    lorn = intersect(tables_with("lpsn"), follows_lorn),
+    mycobank = tables_with("mycobank"),
+    ictv = tables_with("ictv"),
+    aware = aware,
+    atc = if (antibiotic_use) "tbl-antibiotic-utilization",
+    ichi = if (surgical_procedures) "tbl-surgical-procedure-rates",
+    world_bank = if (income_groups) "title-page"))
+}
+
+#' Join names, or references to tables, as a sentence lists them
+#'
+#' The conjunction, the separator of the names before the last, and the pattern
+#' that a list of three or more follows are string resources, so a translated
+#' report joins them in its own language.
+#'
+#' @param names The names, in their order.
+#' @param sR The string resources.
+#' @return One string, or `names` as they are where there is at most one.
+join_names <- function(names, sR) {
+  n <- length(names)
+  if (n <= 1L) return(names)
+  if (n == 2L) return(paste0(names[[1L]], sR$headerList$and, names[[2L]]))
+  as.character(interpolate_translation(
+    sR$headerList$listJoin, .open = "{", .close = "}",
+    rest = paste(names[-n], collapse = sR$headerList$listSeparator),
+    last = names[[n]]))
 }
 
 #' The formula of a rate, as a table's footnote prints it
@@ -415,6 +550,14 @@ world_bank_class_keys <- c(
   LM = "lower_middle_income",
   L = "low_income")
 
+# Whether format_countries() names an income group for a list of countries:
+# where one of them has a class that the reports know. A list without the class
+# column, or whose classes are all missing, names none.
+names_an_income_group <- function(countries) {
+  any(gsub("\\s+", "", countries[["wb_class"]]) %in%
+        names(world_bank_class_keys))
+}
+
 get_localised_world_bank_class_names <- function(x) {
   x |>
     purrr::map_chr(
@@ -430,17 +573,15 @@ get_localised_world_bank_class_names <- function(x) {
 # so the file is checked once, the same way, wherever it is consumed. A path
 # given explicitly must exist: neoipcr refuses a missing file like any other
 # invalid list, so a mistyped path cannot silently drop every exception and
-# remove the records it was meant to keep. With no path, the conventional
-# file beside the report is read when present; otherwise the result is
+# remove the records it was meant to keep. With no path, the result is
 # `FALSE` — no list, every flagged record removed — the value
 # `dhis2_dataset_options(include_invalid_patients =)` takes without a list.
+# No file is looked for then: a list changes the figures, so only one that the
+# caller names counts.
 get_validation_exceptions <- function(x) {
   if (!is.null(x))
     return(neoipcr::read_validation_exceptions(x))
-  default_file <- "validation-exceptions_ref.csv"
-  if (file.exists(default_file))
-    return(neoipcr::read_validation_exceptions(default_file))
-  logWarn("Validation exception file not found: '{default_file}'",
+  logInfo("No list of validation exceptions was named, so nothing that the validation finds is exempted.",
           namespace = "report-common")
   FALSE
 }
@@ -702,6 +843,182 @@ record_kind_labels <- function(sR) {
 term_label <- function(term, sR)
   as.character(interpolate_translation(sR$term_label, term = escape_markdown_translation(term)))
 
+# The abbreviations a report's tables explain, each paired with the glossary
+# term holding its expansion. HAP is not among them because these two reports
+# print it nowhere, and the resistance descriptors the interpretation texts
+# use (3GCR, CARBR, COLR, MRSA, VRE, ESBL and the like) name categories no
+# table footnote of these reports expands.
+abbreviation_expansion <- list(
+  bsi = "bloodstream_infection",
+  cvc = "central_venous_catheter",
+  inv = "invasive_ventilation",
+  niv = "non_invasive_ventilation",
+  nec = "necrotizing_enterocolitis",
+  pvc = "peripheral_venous_catheter",
+  ssi = "surgical_site_infection"
+)
+
+# The abbreviations the render has explained so far: under each key of
+# `abbreviation_expansion`, the printed forms in lower case, since a
+# translated report prints the translated abbreviation in one table and the
+# English one in another. helpers.R is sourced once at the start of every
+# render, so this environment is empty when a render begins and fills as the
+# tables print.
+abbreviations_explained <- new.env(parent = emptyenv())
+
+# Whether a catalogue writes the term itself where the abbreviation stands, as
+# the Ukrainian "інфекція кровотоку" for BSI: more than one word, in small
+# letters, without two capitals in a row. "інвазивна ШВЛ" for INV holds an
+# abbreviation. A script without letter case has no small letters, so its
+# forms count as abbreviations.
+spelled_out <- function(form)
+  grepl("[\\s\\p{Z}]", form, perl = TRUE) & grepl("\\p{Ll}", form, perl = TRUE) &
+    !grepl("\\p{Lu}{2}", form, perl = TRUE)
+
+# The spanners gt 1.4.0 renders: a spanner covering only hidden columns
+# prints neither its label nor its note in either output.
+shown_spanners <- function(tbl) {
+  sp <- tbl$`_spanners`
+  if (is.null(sp) || nrow(sp) == 0L) return(sp)
+  boxhead <- tbl$`_boxhead`
+  hidden <- boxhead$var[boxhead$type == "hidden"]
+  keep <- vapply(sp$vars, function(vars)
+    !all(as.character(vars) %in% hidden), logical(1))
+  sp[keep, , drop = FALSE]
+}
+
+# The notes gt 1.4.0 renders, as text. Every placed note stands in
+# `_footnotes`; one anchored to a hidden column or to a spanner of no shown
+# column stands in neither output whenever a note at a shown place stands
+# beside it. Alone: a hidden label's note aborts both outputs, a hidden
+# cell's note the LaTeX build while HTML still prints it, and a hidden
+# spanner's note aborts nothing - it simply never shows. gt refuses a
+# spanner note for an unknown spanner at placement, so an anchor's grpname
+# is always a spanner the table carries.
+shown_footnotes <- function(tbl) {
+  fn <- tbl$`_footnotes`
+  if (is.null(fn) || nrow(fn) == 0L) return(character(0))
+  boxhead <- tbl$`_boxhead`
+  hidden <- boxhead$var[boxhead$type == "hidden"]
+  hidden_spanner <- setdiff(
+    as.character(tbl$`_spanners`$spanner_id),
+    as.character(shown_spanners(tbl)$spanner_id))
+  fn$footnotes[!(
+    (fn$locname %in% c("data", "columns_columns") & fn$colname %in% hidden) |
+      (fn$locname == "columns_groups" & fn$grpname %in% hidden_spanner))]
+}
+
+#' Explains the abbreviations a table prints in the table's own footnotes
+#'
+#' The first table a render shows explains the abbreviations it prints, in
+#' the order of the alphabet; every later table that meets one of them stays
+#' quiet, as the reader has the explanation above. The search reads the
+#' table's visible column labels, its spanner labels where the spanner shows
+#' a column, the row labels and row-group labels in the stub, the stubhead,
+#' its footnotes where these stand at places the table shows, and its source
+#' notes, besides the strings a caller hands in `extra`; it reads neither the
+#' body cells nor gt's own title. A
+#' table switched off before it prints marks nothing, so a later table takes
+#' its explanation over. The search reads each abbreviation as one word:
+#' letters and digits from any script bind it to the word (the Ukrainian
+#' "показник BSI" counts, Greek "λόγοςBSI" does not), while a hyphen or a
+#' slash opens an edge ("CVC-associated", "sepsis/BSI"); a letter glued in
+#' front makes another abbreviation ("LCBSI" is no "BSI"). Only the plural's
+#' "s" glued behind is the abbreviation itself ("SSIs" explains SSI, "SSIx"
+#' is another word), in every language: no catalogue carries plural forms of
+#' the abbreviations. A translation that leaves the English abbreviation
+#' standing in some of its strings — a German table printing "CVC-associated"
+#' while the glossary writes ZVK — is met by searching the English form beside
+#' the translated one. Each form is explained by itself, at the first table
+#' that prints it: a reader who has read what CVC stands for does not know ZVK
+#' yet. Where the glossary writes the term out as a phrase in place of an
+#' abbreviation, that form needs no entry. An entry whose expansion repeats its
+#' abbreviation, letter case aside, is left out, though the form counts as
+#' explained.
+#' CI prints as it stands and is explained nowhere.
+#' @param tbl A built gt table, drawn as it stands, or the empty result of a
+#'   withheld table, which is returned unchanged
+#' @param sR String resources
+#' @param extra Strings the table carries that gt does not record: a caption
+#'   Quarto attaches as the chunk's `tbl-cap` option
+#' @param show Whether the report shows this table to its reader. A Partner
+#'   Report chunk runs whether or not its table is switched on, and a
+#'   switched-off table prints to no reader: pass its switch, and the table
+#'   explains nothing and consumes nothing. A render that does not define
+#'   the switch shows the table, as the reports never lack their params.
+#' @return tbl, with the abbreviations footnote added if it prints a form that no
+#'   table before it has explained
+gt_explain_abbreviations <- function(tbl, sR, extra = character(0),
+                                     show = TRUE) {
+  # A withheld table prints nothing, its caption with it, and a switched-off
+  # Partner table runs all the same before the report hides it: neither is
+  # seen, so neither explains anything or consumes an explanation — a later
+  # table that shows the abbreviation still owes the reader the note. The empty
+  # result stays invisible, or its chunk would print the word "NULL".
+  if (is.null(tbl)) return(invisible(NULL))
+  if (!isTRUE(show)) return(tbl)
+  boxhead <- tbl$`_boxhead`
+  stub <- tbl$`_stub_df`
+  # Only the places gt renders explain: shown_footnotes and shown_spanners
+  # drop the notes and spanner labels gt keeps but does not render, which
+  # their comments give.
+  shown_notes <- shown_footnotes(tbl)
+  printed <- c(
+    unlist(boxhead$column_label[boxhead$type != "hidden"]),
+    unlist(lapply(shown_spanners(tbl)$spanner_label, as.character)),
+    as.character(stub$row_id),
+    unlist(stub$group_label),
+    as.character(tbl$`_stubhead`$label),
+    as.character(shown_notes),
+    unlist(tbl$`_source_notes`),
+    as.character(extra))
+  printed <- printed[!is.na(printed)]
+  # The abbreviation reads as one word: the lookbehind and the lookahead
+  # bind it to no other letter or digit, and only the plural's s may stand
+  # behind it.
+  as_one_word <- function(form) paste0(
+    "(?<![\\p{L}\\p{N}])(", stringr::str_escape(form),
+    ")(?:s)?(?![\\p{L}\\p{N}])")
+  is_printed <- function(form)
+    any(grepl(as_one_word(form), printed, perl = TRUE))
+  entries <- character(0)
+  for (key in names(abbreviation_expansion)) {
+    # The key's own letters are the English abbreviation, which a translation
+    # leaves standing in some of its strings. chartr() reads them alike in
+    # every locale; toupper() makes a Turkish "i" another letter.
+    english <- chartr(paste(letters, collapse = ""),
+                      paste(LETTERS, collapse = ""), key)
+    forms <- unique(as.character(
+      c(sR[[key]], sR[[paste0(key, "_sc")]], english)))
+    forms <- forms[nzchar(forms) & !spelled_out(forms)]
+    forms <- forms[vapply(forms, is_printed, logical(1))]
+    forms <- forms[!duplicated(tolower(forms))]
+    forms <- forms[!tolower(forms) %in% abbreviations_explained[[key]]]
+    abbreviations_explained[[key]] <- c(
+      abbreviations_explained[[key]], tolower(forms))
+    term <- as.character(sR[[abbreviation_expansion[[key]]]])
+    for (form in forms) {
+      # An entry whose expansion repeats its abbreviation, letter case aside,
+      # explains nothing; the form still counts as explained.
+      if (identical(tolower(form), tolower(term))) next
+      entries <- c(entries, stats::setNames(as.character(
+        interpolate_translation(sR$abbreviation_entry,
+                                abbr = form, term = term)), form))
+    }
+  }
+  if (length(entries) == 0) return(tbl)
+  entries <- entries[order(names(entries), method = "radix")]
+  # The note carries no location, which is what places it before the marked
+  # footnotes of the table: the AMA order of a table's notes is abbreviation
+  # note, footnotes, source notes. The entries join by the catalogue's
+  # clause separator; a bare "; " would read as a question mark in Greek.
+  # separatorClauses stands under contributors in common.yaml, which every
+  # report reads; without it, paste() stops the chunk.
+  gt::tab_footnote(tbl, footnote = as.character(interpolate_translation(
+    sR$abbreviation_footnote, entries = paste(
+      entries, collapse = as.character(sR$contributors$separatorClauses)))))
+}
+
 #' Escapes a list marker at the start of a line of the report's Markdown
 #'
 #' A translated template is the report's Markdown and is not escaped, so a
@@ -833,7 +1150,7 @@ mailto_encode <- function(x)
 #' The Validation Report's hint on requesting a validation exception
 #'
 #' The sentence, with its link to the NeoIPC support team, which opens an
-#' e-mail asking for what the team needs to assess the request and to write
+#' email asking for what the team needs to assess the request and to write
 #' the exception record: the department, the patient, the enrolment, the
 #' form, and the rule.
 #' @param sR String resources
@@ -929,10 +1246,10 @@ get_dataset_options <- function(
     include_world_bank_class = "full",
     include_country = "full",
     include_department = "pseudo",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     surveillance_end_from = surveillance_end_from,
     surveillance_end_to = surveillance_end_to,
     country_filter = if (!is.null(reportingCountries))
@@ -942,7 +1259,47 @@ get_dataset_options <- function(
     include_test_data = !dplyr::coalesce(testUnitFilter, TRUE),
     include_ineligible_patients = !dplyr::coalesce(defaultPatientFilter, TRUE),
     include_invalid_patients = get_validation_exceptions(
-      validationExceptionFile))
+      validationExceptionFile),
+    # The tables print DHIS2's names of the antibiotics as they come, and the
+    # list of countries looks each up by its English name. A request that names
+    # no language is answered in that of the account that imports, and one with
+    # `translate = FALSE` as well from DHIS2 2.42 on.
+    locale = "en")
+}
+
+#' Import records at neoipcr's pseudonymized tier
+#'
+#' The import of the reports that print figures and name no record. A neoipcr
+#' before 0.0.0.9009 refuses it before its first request, and advises the full
+#' tier, which these reports never ask for; the refusal given here names the
+#' version instead. Every other error passes as it is, one of the same class
+#' included, which neoipcr also raises for data that a rule cannot judge.
+#' @param connection_options,dataset_options As `neoipcr::import_dhis2()` takes
+#'   them
+#' @return The imported dataset
+import_pseudonymized <- function(connection_options, dataset_options) {
+  withCallingHandlers(
+    neoipcr::import_dhis2(connection_options = connection_options,
+                          dataset_options = dataset_options),
+    neoipcr_validation_needs_facts = function(e) {
+      if (!neoipcr_takes_pseudonymized()) {
+        rlang::abort(c(
+          paste0("This report imports no identifier of a patient, which needs ",
+                 "neoipcr 0.0.0.9009 or later."),
+          x = paste0("The neoipcr loaded, ", utils::packageVersion("neoipcr"),
+                     ", refuses such an import."),
+          i = "Install release 0.0.0.9009 of neoipcr or a later one."),
+          call = NULL)
+      }
+    })
+}
+
+#' Whether the neoipcr loaded validates a pseudonymized import
+#'
+#' Told by a function that neoipcr exports from the same release on, since its
+#' version number does not tell: between two releases it stays the earlier one.
+neoipcr_takes_pseudonymized <- function() {
+  "filter_for_calculation" %in% getNamespaceExports("neoipcr")
 }
 
 #' Escape a value for insertion into Pandoc Markdown as literal text.
@@ -1023,7 +1380,7 @@ format_countries <- function(countries) {
 #' Format a range filter (birthweight or gestational age) for display
 #' @param from Lower bound (NULL, NA or the empty string if no lower bound)
 #' @param to Upper bound (NULL, NA or the empty string if no upper bound)
-#' @param unit Unit string (e.g. "g" or sR$week_abbreviation)
+#' @param unit Unit string (e.g. sR$gramm_abbreviation or sR$week_abbreviation)
 #' @param all_label Label when both bounds are absent (e.g. sR$headerList$allBirthweights)
 #' @return Formatted filter string
 format_range_filter <- function(from, to, unit, all_label) {
@@ -1038,12 +1395,69 @@ format_range_filter <- function(from, to, unit, all_label) {
   if (!has_from && !has_to) {
     all_label
   } else if (!has_from) {
-    paste0("\u2264 ", format_integer(to), " ", unit)
+    paste0("\u2264 ", format_integer(to), sR$unit_separator, unit)
   } else if (!has_to) {
-    paste0("\u2265 ", format_integer(from), " ", unit)
+    paste0("\u2265 ", format_integer(from), sR$unit_separator, unit)
   } else {
-    paste0(format_integer(from), "\u2013", format_integer(to), " ", unit)
+    paste0(format_integer(from), "\u2013", format_integer(to),
+           sR$unit_separator, unit)
   }
+}
+
+#' A report's title with the class or range that its dataset is bounded to
+#'
+#' @param title The report's title
+#' @param terms The bounds as the report's header words them, one per variable
+#' @param sR String resources
+#' @return The title as one string
+title_with_range <- function(title, terms, sR) {
+  paste0(title, ": ", paste(terms, collapse = sR$headerList$and))
+}
+
+#' The title that a report has in a language
+#'
+#' A report's title stands in its Quarto profile of the language alone. A
+#' language whose translation is not begun has no profile, and its report
+#' prints in English, the title included.
+#' @param language The language's code, as in the name of the profile's file
+#' @param dir The report's folder
+#' @return The title as one string
+profile_title <- function(language, dir = ".") {
+  profiles <- file.path(dir, sprintf("_quarto-%s.yml", c(language, "en")))
+  profiles <- profiles[file.exists(profiles)]
+  if (length(profiles) == 0L) {
+    rlang::abort(
+      "the report has no Quarto profile of its language and none in English",
+      class = "neoipc_report_profile_missing")
+  }
+  yaml::read_yaml(profiles[[1L]])$title
+}
+
+#' Give a knitted document its title
+#'
+#' @param text The knitted text, whose front matter, where it has one, names
+#'   no title
+#' @param title The title
+#' @param latex Whether the text becomes a PDF by way of LaTeX
+#' @return The text, as one string, with the title in its front matter
+with_document_title <- function(text, title, latex = knitr::is_latex_output()) {
+  text <- paste(text, collapse = "\n")
+  titles <- list(title = title)
+  if (latex) {
+    # The cover's title stands in Noto Sans, which has no sign for a range that
+    # is open on one side; the text's own font has both.
+    titles$title <- gsub("([\u2264\u2265])", "`{\\\\rmfamily \\1}`{=latex}",
+                         title)
+    # The PDF's own title. Pandoc writes a dash there as two hyphens, which
+    # only a page's text turns into a dash again.
+    titles[["title-meta"]] <- gsub("\u2013", "`\u2013`{=latex}", title,
+                                   fixed = TRUE)
+  }
+  titles <- trimws(yaml::as.yaml(titles), "right")
+  if (!startsWith(text, "---\n")) {
+    return(paste0("---\n", titles, "\n---\n\n", text))
+  }
+  paste0("---\n", titles, substring(text, 4L))
 }
 
 #' The date as day, month name and four-digit year
@@ -1052,6 +1466,11 @@ format_range_filter <- function(from, to, unit, all_label) {
 #' day-or-month order a reader cannot resolve. The order of the parts and
 #' the month names are string resources, so each language sets its own form
 #' through Weblate; English reads "2 December 2026".
+#'
+#' Where a language writes the day with a full stop, as German does in
+#' "2. Dezember 2026", a no-break space follows it. With an ordinary space, a
+#' paragraph or a definition of Markdown that begins with the date would be
+#' read as the second item of a numbered list.
 #' @param d A Date or POSIXt, possibly several
 #' @param sR String resources
 #' @return The dates as text; an NA input prints as NA
@@ -1061,18 +1480,19 @@ format_date_named <- function(d, sR) {
               "august", "september", "october", "november", "december")
   vapply(seq_along(d), function(i) {
     if (is.na(d[i])) return(NA_character_)
-    as.character(interpolate_translation(
+    date <- as.character(interpolate_translation(
       sR$date_format,
       day = as.character(parts$mday[i]),
       month = sR$months[[months[parts$mon[i] + 1L]]],
       year = as.character(parts$year[i] + 1900L)))
+    sub("^([0-9]+[.]) ", "\\1\u00a0", date)
   }, character(1))
 }
 
-#' The reporting period a build passed, the two named dates joined by an en
-#' dash. A build that passed no period has no period to state.
-#' @param from The period's start date the build passed, or NULL.
-#' @param to The period's end date the build passed, or NULL.
+#' A reporting period, its two named dates joined by an en dash. One date alone
+#' is no period.
+#' @param from The period's start date, or NULL.
+#' @param to The period's end date, or NULL.
 #' @param sR The string resources, whose date names both dates take.
 #' @return The joined period, or NULL where either date is missing.
 format_reporting_period <- function(from, to, sR) {
@@ -1198,6 +1618,192 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
   list(summaries = summaries, notes = notes, zero_note = zero_note)
 }
 
+#' What the toolkit's repository calls the state of these report sources
+#'
+#' The tag of the reports' release where the sources are one, and `main`
+#' everywhere else. Between two releases, VERSION still names the last one, so
+#' the changelog decides: its section "[Unreleased]" is empty in a release and
+#' lists the changes since then in every other state. A copy of the sources
+#' without the two files tells neither.
+#' @param reports_dir The folder of the reports, seen from a report's own.
+#' @return A tag or a branch, as an address on GitHub names it.
+report_sources_ref <- function(reports_dir = "..") {
+  version <- file.path(reports_dir, "VERSION")
+  changelog <- file.path(reports_dir, "CHANGELOG.md")
+  if (!file.exists(version) || !file.exists(changelog)) return("main")
+  lines <- readLines(changelog, warn = FALSE, encoding = "UTF-8")
+  sections <- grep("^## \\[", lines)
+  unreleased <- match("## [Unreleased]", trimws(lines))
+  if (is.na(unreleased)) return("main")
+  end <- c(sections[sections > unreleased], length(lines) + 1L)[[1L]]
+  changes <- lines[seq_along(lines) > unreleased & seq_along(lines) < end]
+  if (any(nzchar(trimws(changes)))) return("main")
+  paste0("reports-v", trimws(readLines(version, n = 1L, warn = FALSE)))
+}
+
+#' How a table names validation rules
+#'
+#' A rule's name, with its number in parentheses. A rule without a name, which
+#' only the dataset of a neoipcr newer than these reports can hold, goes by its
+#' number alone. A no-break space holds the end of a label together, so that no
+#' number stands on a line by itself where a narrow column wraps the name.
+#' @param rule_ids The rules' numbers
+#' @param sR String resources
+#' @return The labels, one per number
+validation_rule_labels <- function(rule_ids, sR) {
+  strings <- sR$`tbl-validation-summary`
+  labels <- vapply(as.character(rule_ids), function(rule) {
+    name <- strings$rule_names[[rule]]
+    as.character(if (is.null(name)) {
+      interpolate_translation(strings$rule_label_unnamed, rule = rule)
+    } else {
+      interpolate_translation(strings$rule_label, name = name, rule = rule)
+    })
+  }, character(1), USE.NAMES = FALSE)
+  sub(" (\\S+)$", "\u00a0\\1", labels)
+}
+
+#' What the validation rules did to the records that they flagged
+#'
+#' NEOIPC-PERMANENT(dataset-format): the rules of neoipcr 0.0.0.9008 and
+#' earlier removed the patient's record for every error, and those of releases
+#' before it had no warnings. A stored dataset outlives every release, and the
+#' present text would deny what its table counts.
+#' @param summary The dataset's validation summary, or NULL
+#' @param removes_infections Whether the rules of the dataset's release remove
+#'   an infection alone where they flag one that does not count
+#' @param sR String resources
+#' @return The sentences for the text above the table of the records flagged
+validation_effect_text <- function(summary, removes_infections, sR) {
+  if (removes_infections) {
+    sR$validation_effect$infection_alone
+  } else if ("n_warned" %in% names(summary)) {
+    sR$validation_effect$patient_always
+  } else {
+    sR$validation_effect$patient_always_without_warnings
+  }
+}
+
+#' Where the public page of the validation rules explains a rule
+#'
+#' @param rule_ids The rules' numbers
+#' @param sR String resources
+#' @param ref The state of the toolkit's repository whose page is meant
+#' @return The addresses, one per number, NA for a rule without a name in the
+#'   string resources, since the page does not know it either
+validation_rule_urls <- function(rule_ids, sR, ref = report_sources_ref()) {
+  named <- as.character(rule_ids) %in%
+    names(sR$`tbl-validation-summary`$rule_names)
+  ifelse(named,
+         paste0("https://github.com/NeoIPC/Surveillance-Toolkit/blob/", ref,
+                "/docs/validation-rules.md#rule-", rule_ids),
+         NA_character_)
+}
+
+#' Link cells of a table without giving them the colour of a link
+#'
+#' For a column in which every entry is a link, where the colour would only
+#' set the column apart. In Word the link is a field, since a hyperlink of its
+#' own names an entry of the document's list of addresses, which gt writes
+#' only where it saves the document itself; gt takes the content of a cell for
+#' markup where it stands in the container that its own Markdown cells have
+#' (gt 1.4.0). A format beside HTML, PDF, and Word prints the plain text.
+#' @param gt_tbl The table
+#' @param column The name of the column
+#' @param urls An address per row, NA for a row without a link
+#' @return The table
+link_in_text_colour <- function(gt_tbl, column, urls) {
+  rows <- which(!is.na(urls))
+  if (length(rows) == 0L) return(gt_tbl)
+  gt::fmt(
+    gt_tbl, columns = tidyselect::all_of(column), rows = rows,
+    fns = list(
+      html = function(x) paste0(
+        "<a href=\"", urls[rows], "\" style=\"color: inherit;\">",
+        htmltools::htmlEscape(x), "</a>"),
+      latex = function(x) paste0(
+        "\\href{", gsub("#", "\\#", urls[rows], fixed = TRUE),
+        "}{\\normalcolor ", escape_latex(x), "}"),
+      word = function(x) {
+        run <- function(...) paste0("<w:r><w:rPr/>", ..., "</w:r>")
+        mark <- function(type)
+          run("<w:fldChar w:fldCharType=\"", type, "\"/>")
+        paste0(
+          "<md_container><w:p><w:pPr/>", mark("begin"),
+          run("<w:instrText xml:space=\"preserve\"> HYPERLINK \"", urls[rows],
+              "\" </w:instrText>"),
+          mark("separate"),
+          run("<w:t xml:space=\"preserve\">", htmltools::htmlEscape(x), "</w:t>"),
+          mark("end"), "</w:p></md_container>")
+      },
+      default = as.character))
+}
+
+# NEOIPC-PERMANENT(dataset-format): the rules by the first release of
+# neoipcr that holds them, counted from 0.0.0.9009, the first release whose
+# stored datasets carry the stamp. A later release that registers rules
+# gains its own entry, and the id test in test-validation-summary-blanks.R
+# checks this map against the pinned package's `validation_rule_ids()`, so
+# a pin that moves to new rules catches the missing entry. Rule 16 stood in
+# the registry up to neoipcr 0.0.0.9001 and is gone with 0.0.0.9002, so no
+# release this map counts holds it.
+validation_rule_releases <- list("0.0.0.9009" = c(1:15, 17:75))
+
+#' Fill the rules a stored dataset must have run but does not list with zero
+#'
+#' The joined table leaves a rule one dataset's summary does not list empty
+#' on that side. Only that dataset's own stamp tells what the counts rest
+#' on: the cell prints 0 where the stamp stands at or after the release
+#' `validation_rule_releases` first holds the rule — the stamp names the
+#' neoipcr that calculated the dataset, and that release's registry held the
+#' rule, which is what the 0 rests on; it does not say the rule ran on the
+#' import behind the file, which an earlier version may have made — and
+#' stays blank where the stamp is older, missing, or unparseable and where
+#' the map does not name the rule, since the rule may not have existed in
+#' that build. Rule 45 is the
+#' exception neoipcr's own import makes: the pass leaves it out where the
+#' dataset's options set `include_ineligible_patients` (neoipcr
+#' `R/import-dhis2.R`, `.eligibility_rules`), so such a side keeps its blank
+#' whatever its stamp. Each side's metadata travels on its summary as the
+#' `neoipcr_metadata` attribute; a summary without it reads as a dataset of
+#' no known stamp. The totals rows are complete on both sides and stay
+#' untouched.
+#' @param joined The per-rule counts joined across the summaries, the
+#'   per-side count columns named by their index in `summaries`.
+#' @param summaries The summaries behind `joined`, in the same order.
+#' @param count_cols The joined's per-side count columns.
+#' @return `joined`, with the proven rules' empty cells filled with 0.
+fill_known_rule_zero_counts <- function(joined, summaries, count_cols) {
+  rule_ids <- unique(joined$rule_id)
+  rule_ids <- rule_ids[!is.na(rule_ids)]
+  first_release <- function(rule_id) {
+    hits <- vapply(validation_rule_releases, function(rules) rule_id %in% rules,
+                   logical(1))
+    if (!any(hits)) return(NULL)
+    package_version(names(validation_rule_releases)[which(hits)[1]])
+  }
+  for (i in seq_along(summaries)) {
+    metadata <- attr(summaries[[i]], "neoipcr_metadata")
+    stamp <- dataset_neoipcr_version(metadata)
+    if (is.null(stamp))
+      next
+    skip_rule_45 <- isTRUE(
+      metadata$dataset_options$include_ineligible_patients)
+    proven <- rule_ids[vapply(rule_ids, function(rule_id) {
+      release <- first_release(rule_id)
+      !is.null(release) && stamp >= release && !(skip_rule_45 && rule_id == 45L)
+    }, logical(1))]
+    side_cols <- intersect(paste0(c("removed_", "exempted_", "warned_"), i),
+                           count_cols)
+    for (col in side_cols) {
+      fill_rows <- !is.na(joined$rule_id) & joined$rule_id %in% proven &
+        is.na(joined[[col]])
+      joined[[col]][fill_rows] <- 0L
+    }
+  }
+  joined
+}
+
 #' Format the validation summaries of one or more datasets as a table
 #'
 #' One row per rule that flagged a record, in rule order, with the kind of
@@ -1206,14 +1812,19 @@ compared_summaries <- function(own, ref, has_reference, own_notes, reference_not
 #' tibbles as neoipcr's `import_dhis2()` documents them (`rule_id`,
 #' `record_kind`, `n_removed`, `n_exempted`, `n_warned`, the totals rows
 #' carrying `NA` for the rule); when the list is named, each name labels a
-#' column group over its dataset's counts, and a rule one dataset never met
-#' shows no count for it. A summary without `n_warned` gets no column of
-#' warnings, and a footnote of its own on its removed records, which include
-#' the warnings' records.
+#' column group over its dataset's counts. Where a stored summary does not
+#' list a rule another's rows show, the cell prints 0 or stays blank by the
+#' rule's own provenance — see [fill_known_rule_zero_counts()], which the
+#' table applies and which reads each summary's `neoipcr_metadata` attribute,
+#' the dataset metadata the caller carries on it. The footnotes read that
+#' attribute too, for what the summary's totals count. A summary without
+#' `n_warned` gets no column of warnings, and a footnote of its own on its
+#' removed records, which include the warnings' records.
 #' `NULL` when no summary removed, exempted, or warned of anything, so the
 #' caller can say so instead of printing a table of zeros.
 #' @param summaries List of validation-summary tibbles, named to label each
-#'   dataset's column group
+#'   dataset's column group; each may carry the `neoipcr_metadata` attribute,
+#'   the dataset metadata as the dataset stored it.
 #' @param sR String resources
 #' @param font_size The table's font size, as `compute_col_widths()` gives the
 #'   report's other tables; NULL keeps gt's default
@@ -1245,6 +1856,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
   })
   joined <- purrr::reduce(counts, dplyr::full_join, by = c("rule_id", "record_kind"))
   count_cols <- setdiff(names(joined), c("rule_id", "record_kind"))
+  if (length(summaries) > 1L)
+    joined <- fill_known_rule_zero_counts(joined, summaries, count_cols)
   if (!any(unlist(joined[count_cols]) > 0, na.rm = TRUE))
     return(NULL)
 
@@ -1260,7 +1873,7 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
     dplyr::filter(!is.na(.data$rule_id)) |>
     dplyr::arrange(.data$rule_id) |>
     dplyr::mutate(
-      label   = labels_for(strings$rule_label, rule = .data$rule_id),
+      label   = validation_rule_labels(.data$rule_id, sR),
       records = unname(kind_labels[.data$record_kind]),
       total   = FALSE)
   totals <- joined |>
@@ -1279,6 +1892,8 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
     dplyr::select(!"total") |>
     gt::gt(rowname_col = "label") |>
     gt::sub_missing(missing_text = "") |>
+    link_in_text_colour("label", c(
+      validation_rule_urls(rules$rule_id, sR), rep(NA_character_, nrow(totals)))) |>
     gt::tab_options(
       latex.header_repeat = TRUE,
       latex.use_longtable = TRUE,
@@ -1301,49 +1916,91 @@ format_validation_summary_table <- function(summaries, sR, font_size = NULL) {
       locations = list(
         gt::cells_body(rows = which(tbl_data$total)[1]),
         gt::cells_stub(rows = which(tbl_data$total)[1]))) |>
-    gt::tab_footnote(
-      footnote = interpolate_translation(strings$exempted_footnote, column = strings$exempted),
-      locations = gt::cells_column_labels(columns = "exempted_1"),
-      placement = "right") |>
     gt::tab_source_note(strings$rule_footnote)
-  # The removed records of a summary without `n_warned` include the warnings'
-  # records, so the note that leaves them out goes on the first summary that
-  # counts them apart, and each older summary gets its own note below.
-  if (any(has_warned)) {
-    first_warned <- which(has_warned)[1]
-    tbl <- tbl |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(strings$removed_footnote, column = strings$removed),
-        locations = gt::cells_column_labels(columns = paste0("removed_", first_warned)),
-        placement = "right") |>
-      gt::tab_footnote(
-        footnote = interpolate_translation(strings$warned_footnote, column = strings$warned),
-        locations = gt::cells_column_labels(columns = paste0("warned_", first_warned)),
-        placement = "right")
-  }
 
+  # What a dataset's counts say follows the release that built it, so each
+  # dataset has notes of its own. One that both have alike stands at the first
+  # alone, whose column has the same head.
+  # NEOIPC-PERMANENT(dataset-format): from version 2 on, the rows for all rules
+  # say what became of the dataset. One without the number was imported while
+  # they counted the records that the findings concern, and it outlives every
+  # release.
+  noted <- character()
+  note_at <- function(tbl, column, note) {
+    note <- as.character(note)
+    if (note %in% noted) return(tbl)
+    noted <<- c(noted, note)
+    gt::tab_footnote(
+      tbl, footnote = note,
+      locations = gt::cells_column_labels(columns = tidyselect::all_of(column)),
+      placement = "right")
+  }
   for (i in seq_along(summaries)) {
     cols <- c(paste0("removed_", i), paste0("exempted_", i),
               if (has_warned[[i]]) paste0("warned_", i))
+    final_count <- isTRUE(
+      attr(summaries[[i]], "neoipcr_metadata")$validation_summary_version >= 2)
+    # The removed records of a summary without `n_warned` include the
+    # warnings' records.
+    removed_note <- if (final_count) {
+      interpolate_translation(strings$removed_footnote, column = strings$removed)
+    } else if (has_warned[[i]]) {
+      interpolate_translation(strings$removed_footnote_earlier, column = strings$removed)
+    } else {
+      interpolate_translation(strings$warned_absent_footnote, column = strings$removed)
+    }
+    exempted_note <- if (final_count) {
+      interpolate_translation(strings$exempted_footnote, column = strings$exempted)
+    } else {
+      interpolate_translation(strings$exempted_footnote_earlier, column = strings$exempted)
+    }
     tbl <- tbl |>
       gt::cols_label(
         !!cols[1] := strings$removed,
-        !!cols[2] := strings$exempted)
+        !!cols[2] := strings$exempted) |>
+      note_at(cols[1], removed_note) |>
+      note_at(cols[2], exempted_note)
     if (has_warned[[i]])
       tbl <- tbl |>
-        gt::cols_label(!!cols[3] := strings$warned)
-    else
-      tbl <- tbl |>
-        gt::tab_footnote(
-          footnote = interpolate_translation(strings$warned_absent_footnote, column = strings$removed),
-          locations = gt::cells_column_labels(columns = tidyselect::all_of(cols[1])),
-          placement = "right")
+        gt::cols_label(!!cols[3] := strings$warned) |>
+        note_at(cols[3], if (final_count) {
+          interpolate_translation(strings$warned_footnote, column = strings$warned)
+        } else {
+          interpolate_translation(strings$warned_footnote_earlier, column = strings$warned)
+        })
     if (!is.null(names(summaries)))
       tbl <- tbl |>
         gt::tab_spanner(label = names(summaries)[i], columns = tidyselect::all_of(cols),
                         id = paste0("dataset_", i))
   }
-  tbl
+  # The rules' names wrap in a stub of a fixed width, and every other column
+  # keeps its natural one, so that none is set narrower than its text. The
+  # stub leaves 22 % of the line to the record kinds and 9 % to each count, and
+  # 1 % more for each letter that a count's head has beyond 8, as many as the
+  # longest English one. It keeps 18 %, which the longest word in it needs.
+  # cols_width() evaluates its formula without its environment, so the width
+  # is injected into it.
+  head_letters <- unlist(lapply(has_warned, function(warned)
+    nchar(c(strings$removed, strings$exempted, if (warned) strings$warned))))
+  stub_width <- gt::pct(max(18, 78 - sum(9 + pmax(0, head_letters - 8))))
+  rlang::inject(gt::cols_width(tbl, gt::stub() ~ !!stub_width))
+}
+
+#' Set the columns of a table closer together in the PDF
+#'
+#' LaTeX puts 6 pt on each side of a column. Half of that gives a table of many
+#' narrow columns the room that heads need which are longer in another language.
+#' Where the columns do not fill the line, gt spreads them over it, so a table
+#' with room to spare looks the same.
+#' @param tbl A gt table
+#' @return In a PDF, the table's LaTeX with gaps of half the width, as gt hands
+#'   it to knitr; `tbl` as it is in every other format
+narrow_column_gaps <- function(tbl) {
+  if (!knitr::is_latex_output()) return(tbl)
+  latex <- gt::as_latex(tbl)
+  latex[] <- sub("\\begin{longtable", "\\setlength{\\tabcolsep}{3pt}\n\\begin{longtable",
+                 latex, fixed = TRUE)
+  latex
 }
 
 #' Whether a dataset's reconciliation summary holds anything to show: absent
@@ -1570,7 +2227,9 @@ format_reconciliation_summary_table <- function(summaries, sR, font_size = NULL)
 }
 
 #' Format dataset metadata and counts into display-ready values (dR fields)
-#' @param metadata List with data_up_to, effective_analysis_period, countries, dataset_options
+#' @param metadata List with data_up_to, effective_analysis_period, countries,
+#'   dataset_options, and the effective_analysis_period_is_whole_range_import
+#'   record neoipcr stamps on an edition's dataset
 #' @param counts Named list of raw numeric values (n_departments, n_patients, etc.)
 #' @param sR String resources
 #' @return Named list of formatted display values
@@ -1610,7 +2269,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
       metadata$dataset_options$surveillance_end_to,
       sR
     ),
-    effectiveAnalysisPeriodFootnote = sR$headerList$effectiveAnalysisPeriodFootnote,
+    effectiveAnalysisPeriodFootnote = if (isTRUE(
+      metadata$effective_analysis_period_is_whole_range_import)) {
+      # neoipcr calculated this dataset from a whole-range import and
+      # records that its period is that import's span; the report presents
+      # one class or range of those patients, and the plain footnote would
+      # name the wrong ones. The stored bounds are no sign: an import
+      # narrowed at the source carries the very options an edition stores.
+      sR$headerList$effectiveAnalysisPeriodFootnoteEdition
+    } else {
+      sR$headerList$effectiveAnalysisPeriodFootnote
+    },
     countriesList = {
       countries_data <- metadata$countries
       if (!is.data.frame(countries_data)) {
@@ -1623,7 +2292,7 @@ format_dataset_resources <- function(metadata, counts, sR) {
     birthweightFilter = format_range_filter(
       metadata$dataset_options$birth_weight_from,
       metadata$dataset_options$birth_weight_to,
-      "g", sR$headerList$allBirthweights
+      sR$gramm_abbreviation, sR$headerList$allBirthweights
     ),
     gestationalAgeFilter = format_range_filter(
       metadata$dataset_options$gestational_age_from,
@@ -1669,6 +2338,17 @@ format_dataset_resources <- function(metadata, counts, sR) {
   if (!is.null(counts$n_patients_with_severe_infection)) {
     result$numberOfPatientsWithSevereInfection <- format_integer(
       counts$n_patients_with_severe_infection
+    )
+  }
+
+  # The patient records without a recorded birth weight: optional as well,
+  # since a dataset over a birth-weight class or gestational-age range has no
+  # such count.
+  # NEOIPC-PERMANENT(dataset-format): see the patients with a severe infection
+  # above; a stored dataset without the count gives no figure, never a 0.
+  if (!is.null(counts$n_patients_without_birth_weight)) {
+    result$numberOfPatientsWithoutBirthWeight <- format_integer(
+      counts$n_patients_without_birth_weight
     )
   }
 
@@ -1758,6 +2438,65 @@ format_dataset_resources <- function(metadata, counts, sR) {
   result
 }
 
+#' The note on the count of surgical site infections, with those left out
+#'
+#' neoipcr leaves a surgical site infection recorded as present at the time of
+#' surgery out of the rate and counts it apart. The note on the count says how
+#' many there are, so that a reader who misses one of their own finds it here.
+#' @param note The note on the count, ready to print.
+#' @param sR The string resources.
+#' @param n_present The count apart, as the overall row stores it, or nothing
+#'   where the dataset withholds it.
+#' @return The note, followed by the sentence where there are any.
+ssi_count_note <- function(note, sR, n_present) {
+  if (length(n_present) != 1L || is.na(n_present) || n_present == 0) {
+    return(note)
+  }
+  strings <- sR$`tbl-ssi-rate-per-100-procedures`
+  paste(note, interpolate_translation(
+    if (is_count_one(n_present)) strings$not_counted_one
+    else strings$not_counted,
+    count = format_integer(n_present)))
+}
+
+#' What the interval of a reference's figure over surgical site infections needs
+#'
+#' neoipcr gives such a figure an interval only from a number of departments and
+#' of procedures on, and outside the table of their rate from a number of
+#' infections as well, which the reference dataset states.
+#' NEOIPC-PERMANENT(dataset-format): never drop the NULL answer. A dataset
+#' calculated before that rule states no such numbers, and it outlives every
+#' release.
+#' @param metadata The reference dataset's metadata.
+#' @param sR The string resources.
+#' @param include_ci Whether the table prints the reference's intervals.
+#' @param rate Whether the note is for the table of the rate itself.
+#' @param beside_own Whether the reference stands beside a department's own
+#'   figures, which take an interval from fewer, so that the note names it.
+#' @return The note for the figures below, ready to print, or NULL.
+ssi_interval_minimum_note <- function(metadata, sR, include_ci, rate = FALSE,
+                                      beside_own = FALSE) {
+  minimum <- metadata$ssi_rate_interval_minimum
+  if (is.null(minimum)) {
+    return(NULL)
+  }
+  departments <- format_integer(minimum$departments)
+  procedures <- format_integer(minimum$procedures)
+  if (rate) {
+    return(interpolate_translation(
+      if (!include_ci) sR$ssi_rate_interval_note_short
+      else if (beside_own) sR$ssi_rate_interval_note_reference
+      else sR$ssi_rate_interval_note,
+      departments = departments, procedures = procedures))
+  }
+  interpolate_translation(
+    if (!include_ci) sR$ssi_interval_note_short
+    else if (beside_own) sR$ssi_interval_note_reference
+    else sR$ssi_interval_note,
+    infections = format_integer(minimum$infections),
+    departments = departments, procedures = procedures)
+}
+
 #' The contributors' statement beneath a pooled table
 #'
 #' The statement words the table's entry of the dataset's contributors slot:
@@ -1808,10 +2547,14 @@ format_dataset_resources <- function(metadata, counts, sR) {
 #'   block, which words the rule and needs no `units` — the surgery share's
 #'   `inclusionSurgeryShare` among them. The list then carries the
 #'   statement's Quartiles half.
+#' @param column The heading of the column of pooled figures, with which a
+#'   statement without a Quartiles half opens. With that half, it opens with
+#'   "Pooled", the heading of every table that shows quartiles.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_statement <- function(contrib, table, patients_withheld, sR,
                                    abr = NULL, row = NULL,
-                                   inclusion = NULL, measures = NULL) {
+                                   inclusion = NULL, measures = NULL,
+                                   column = sR$table_headers$pooled) {
   if (is.null(contrib)) {
     return(character(0))
   }
@@ -1838,7 +2581,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
       is.na(entry$n_patients)) {
     return(interpolate_translation(
       contributors_pooled_only_key(sR, entry),
-      departments = departments))
+      column = column, departments = departments))
   }
   patients <- format_integer(entry$n_patients)
   if (!is.null(measures)) {
@@ -1846,7 +2589,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
     if (length(clauses) == 0L) {
       return(interpolate_translation(
         contributors_pooled_patients_key(sR, entry),
-        departments = departments, patients = patients))
+        column = column, departments = departments, patients = patients))
     }
     return(interpolate_translation(
       contributors_measures_key(sR, entry),
@@ -1857,7 +2600,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
   if (is.null(inclusion)) {
     return(interpolate_translation(
       contributors_pooled_patients_key(sR, entry),
-      departments = departments, patients = patients))
+      column = column, departments = departments, patients = patients))
   }
   scope <- if (is.null(inclusion$scope)) "plain" else inclusion$scope
   scope <- rlang::arg_match(scope, c("plain", "row", "share"))
@@ -1874,7 +2617,7 @@ contributors_statement <- function(contrib, table, patients_withheld, sR,
     if (!nzchar(counts)) {
       return(interpolate_translation(
         contributors_pooled_patients_key(sR, entry),
-        departments = departments, patients = patients))
+        column = column, departments = departments, patients = patients))
     }
     return(interpolate_translation(
       contributors_per_row_key(sR, scope, entry),
@@ -2047,8 +2790,9 @@ contributors_measures_key <- function(sR, entry) {
 #' row: the table's shared count where its rows enter alike, each row's own
 #' count where they differ. A count of zero enters just as a positive one
 #' does, so the blank quartiles a table prints stand beside the reason.
-#' A table without the column, a dataset saved before the engine carried
-#' it, answers nothing.
+#' A table of which no row shows a quartile prints none of their columns and
+#' answers nothing, nor does one without the column, of a dataset saved before
+#' the engine carried it.
 #' @param dataset The dataset the table reads.
 #' @param table The slot of the table.
 #' @return NULL, or a list with the shared `count` or the rows' `counts`,
@@ -2062,12 +2806,9 @@ table_quartile_departments <- function(dataset, table) {
   # benchmark join suffixes the embedded reference's whole table `_ref`,
   # and quartiles are computed for the reference side only, so a benchmark
   # table carries this count under that suffix alone.
-  counts <- if ("quartile_departments" %in% names(tbl)) {
-    tbl[["quartile_departments"]]
-  } else {
-    tbl[["quartile_departments_ref"]]
-  }
-  if (is.null(counts)) {
+  suffix <- if ("quartile_departments" %in% names(tbl)) "" else "_ref"
+  counts <- tbl[[paste0("quartile_departments", suffix)]]
+  if (is.null(counts) || !shows_quartile(tbl, suffix)) {
     return(NULL)
   }
   entered <- unique(counts[!is.na(counts)])
@@ -2294,11 +3035,14 @@ contributors_entry <- function(dataset) {
 #'   `contributors_inclusion()` takes it.
 #' @param row_groups The headings the rows stand under, with `row_labels`, as
 #'   `contributors_inclusion()` takes them.
+#' @param column The heading of the column of pooled figures, as
+#'   `contributors_statement()` takes it.
 #' @return The statement, or `character(0)` where the dataset has no entry.
 contributors_note <- function(dataset, table, sR, rule = NULL,
                               units = NULL, abr = NULL, row = NULL,
                               row_labels = NULL, measures = NULL,
-                              scope = "plain", row_groups = NULL) {
+                              scope = "plain", row_groups = NULL,
+                              column = sR$table_headers$pooled) {
   contrib <- contributors_entry(dataset)
   if (is.null(contrib)) {
     return(character(0))
@@ -2311,7 +3055,8 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
   }
   contributors_statement(
     contrib, table, FALSE,
-    sR, abr = abr, row = row, inclusion = inclusion, measures = measures)
+    sR, abr = abr, row = row, inclusion = inclusion, measures = measures,
+    column = column)
 }
 
 #' Whether a standing opening count can fill a printed figure
@@ -2332,6 +3077,28 @@ contributors_note <- function(dataset, table, sR, rule = NULL,
 #' @return TRUE where the value is one and not missing.
 opening_count_printable <- function(count) {
   length(count) == 1L && !is.na(count)
+}
+
+#' The mean surveillance time per admission as an opening list prints it
+#'
+#' A printable mean is worded through the catalogue's own value template.
+#' Where the admissions count prints exactly zero, the mean is no number:
+#' a mean over no admissions is neither zero nor a dash, and the standing
+#' not-available wording takes its place. A count behind the mean that
+#' cannot be read prints as it stands, like every other count in the list.
+#' @param admissions The admissions count as the list prints it
+#' @param mean_days The mean surveillance time as the dataset resources
+#'   hold it: a printable value, or NA
+#' @param sR String resources
+#' @return The entry's value, worded, not-available, or as it stands
+opening_mean_surveillance_time <- function(admissions, mean_days, sR) {
+  if (opening_count_printable(mean_days))
+    interpolate_translation(sR$headerList$meanSurveillanceTimeValue,
+                            days = mean_days)
+  else if (identical(admissions, "0") && identical(mean_days, NA_character_))
+    sR$not_available
+  else
+    mean_days
 }
 
 #' Whether a raw count can carry a figure that is divided
@@ -2702,6 +3469,21 @@ severe_infections_clause <- function(count, count_text, sR) {
   }
 }
 
+#' Read the neoipcr version a stored dataset carries
+#'
+#' The stamp a dataset's metadata stores names the release that calculated
+#' it, and it came in with 0.0.0.9009: a missing, `NA`, or unparseable stamp
+#' proves nothing newer and reads as NULL. Both readers of a stored stamp,
+#' [dataset_agents_invariant_holds()] and [fill_known_rule_zero_counts()],
+#' share this one.
+#' @param metadata The dataset's metadata, as the dataset stored it.
+#' @return The stamp's `package_version`, or NULL where none can be read.
+dataset_neoipcr_version <- function(metadata) {
+  stamp <- if (is.list(metadata)) metadata$neoipcr_version else NULL
+  if (length(stamp) != 1L || is.na(stamp)) return(NULL)
+  tryCatch(package_version(as.character(stamp)), error = function(e) NULL)
+}
+
 #' Read whether the dataset's counts carry the agents invariant
 #'
 #' neoipcr 0.0.0.9009 and later count an infection as one with an infectious
@@ -2727,10 +3509,7 @@ severe_infections_clause <- function(count, count_text, sR) {
 #' @return TRUE where `neoipcr_version` stands 0.0.0.9009 or later, FALSE
 #'   for an older, a missing, or an unparseable stamp.
 dataset_agents_invariant_holds <- function(metadata) {
-  stamp <- if (is.list(metadata)) metadata$neoipcr_version else NULL
-  if (length(stamp) != 1L || is.na(stamp)) return(FALSE)
-  version <- tryCatch(package_version(as.character(stamp)),
-                      error = function(e) NULL)
+  version <- dataset_neoipcr_version(metadata)
   !is.null(version) && version >= package_version("0.0.0.9009")
 }
 
@@ -2823,6 +3602,67 @@ surgical_section_opening <- function(patients, parts, sR,
     patient_share = parts$patient_share,
     operations_per_patient = parts$operations_per_patient,
     table_reference = table_reference)
+}
+
+#' The groups of surgical procedures as the reports print them
+#'
+#' The overall row and the row of the groups that a reference gives together
+#' take their names from the strings of their table, and the groups theirs from
+#' the shared block `procedure_groups`. A code that no string names stays as it
+#' stands, so that a group the strings have not caught up with shows rather than
+#' vanishing.
+#' @param codes the codes in `pro_cat`
+#' @param sR String resources
+#' @return the names in the order of the codes, named by them
+localize_procedure_groups <- function(codes, sR) {
+  labels <- c(
+    overall = sR$`tbl-surgical-procedure-rates`$overall,
+    joined = sR$`tbl-surgical-procedure-rates`$joined_groups,
+    unlist(sR$procedure_groups, use.names = TRUE))
+  vapply(as.character(codes), function(code)
+    if (code %in% names(labels)) labels[[code]] else code, character(1))
+}
+
+#' The groups of surgical procedures that a reference gives together
+#'
+#' A group in which only 1 or 2 departments operate has no row of its own in a
+#' reference: it stands with others in the row `joined`, whose column
+#' `joined_groups` names them.
+#' NEOIPC-PERMANENT(dataset-format): a dataset of neoipcr 0.0.0.9008 has a row
+#' for every group and neither that row nor that column, and it outlives every
+#' release.
+#' @param rows the table of surgical procedures
+#' @param suffix what a join gave the columns of the reference
+#' @return the codes of the groups, none where the table joins none
+joined_procedure_groups <- function(rows, suffix = "") {
+  groups <- rows[[paste0("joined_groups", suffix)]]
+  as.character(unlist(strsplit(
+    as.character(groups[!is.na(groups)]), ",", fixed = TRUE)))
+}
+
+#' The note that names the groups in the row `joined`
+#'
+#' @param gt_tbl the built table, whose rows stand in the order of `rows`
+#' @param rows the table of surgical procedures
+#' @param sR String resources
+#' @param suffix what a join gave the columns of the reference
+#' @param closing a sentence that ends the note, or NULL
+#' @return the built table, with the note at the row's label where it has the row
+joined_groups_note <- function(gt_tbl, rows, sR, suffix = "", closing = NULL) {
+  groups <- joined_procedure_groups(rows, suffix)
+  if (length(groups) == 0L) {
+    return(gt_tbl)
+  }
+  gt_tbl |>
+    gt::tab_footnote(
+      footnote = paste(c(interpolate_translation(
+        sR$`tbl-surgical-procedure-rates`$joined_groups_note,
+        row = sR$`tbl-surgical-procedure-rates`$joined_groups,
+        groups = paste(localize_procedure_groups(groups, sR),
+                       collapse = sR$contributors$separatorClauses)),
+        closing), collapse = " "),
+      locations = gt::cells_stub(rows = rows$pro_cat %in% "joined"),
+      placement = "right")
 }
 
 #' Escape text for insertion into LaTeX as literal text

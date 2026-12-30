@@ -158,8 +158,16 @@ test_that("the Partner secondary-BSI table prints without a reference block
   # absence alone; the edition's reason would be a claim of its own.
   expect_match(notes, "does not carry this table", fixed = TRUE)
   expect_equal(length(grep("carries only the tables", notes, fixed = TRUE)), 0L)
-  # The note renders, not only stands stored.
-  expect_match(gt::as_raw_html(tbl), "does not carry this table", fixed = TRUE)
+  # The note renders, not only stands stored. The department-only table also
+  # carries its rate-formula footnote, which gt's as_raw_html refuses to render
+  # without katex, the package reports' machines do not carry. That formula row
+  # is held out of this HTML assertion; every other footnote stays.
+  formula_footnote <- grepl("\\frac", as.character(tbl$`_footnotes`$footnotes),
+                           fixed = TRUE)
+  expect_true(any(formula_footnote))
+  html_tbl <- tbl
+  html_tbl$`_footnotes` <- tbl$`_footnotes`[!formula_footnote, ]
+  expect_match(gt::as_raw_html(html_tbl), "does not carry this table", fixed = TRUE)
 })
 
 test_that("a table standing without the reference block goes unexplained when
@@ -444,8 +452,8 @@ test_that("the Partner detection table's blood-culture note stands on the
     withheld = list(ref = mark_index)),
     label = "tbl-infectious-agent-detection-rate")
 
-  bsi_note <- paste("The form does not record whether a blood culture was",
-                    "taken, so the share takes every episode, clinical sepsis",
+  bsi_note <- paste("The form currently does not record whether a blood culture",
+                    "was taken, so the share takes every episode, clinical sepsis",
                     "included, and the row has no share tested.")
   withheld_note <- "The reference dataset withholds this figure."
   fn <- cell_footnotes(tbl, "tested_pooled_ref")
@@ -1211,8 +1219,6 @@ test_that("the Partner infectious-agent tables read the withheld index of
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
   install_render_setup("Partner-Report", "none")
-  params <<- modifyList(params, list(infectiousAgentRows = "ontology"))
-  setup_definition("Partner-Report", "infectious_agent_rows")
   benchmark_data <<- list(
     infectious_agent_detection_rate_per_agent_ontology_table =
       withheld_reference_join(ds, ontology_slot),
@@ -1221,7 +1227,7 @@ test_that("the Partner infectious-agent tables read the withheld index of
   # The refusals come through the setup's own statement, as in the render;
   # this benchmark names none, so the derivation stands empty.
   setup_definition("Partner-Report", "not_comparable_tables")
-  tbl <- build_table_chunk("Partner-Report", "tbl-agent-per-infection-rate")
+  tbl <- build_table_chunk("Partner-Report", "tbl-infectious-agent-species")
   for (column in c(header_en$pooled, header_en$q1, header_en$q2,
                    header_en$q3)) {
     fn <- cell_footnotes(tbl, column)
@@ -1236,7 +1242,7 @@ test_that("the Partner infectious-agent tables read the withheld index of
       withheld_reference_join(ds, groups_slot),
     dataset_names = c("own", "ref"),
     withheld = list(ref = ds$withheld))
-  tbl <- build_table_chunk("Partner-Report", "tbl-agent-per-infection-rate")
+  tbl <- build_table_chunk("Partner-Report", "tbl-infectious-agent-species")
   all_notes <- tbl$`_footnotes`
   all_notes <- all_notes[all_notes$locname == "data", ]
   expect_equal(length(grep("withholds", all_notes$footnotes, fixed = TRUE)),
@@ -1311,54 +1317,57 @@ test_that("the Partner surgical-procedure table notes its Pooled column for a
 
 # Where the calculation withholds the overall rate of surgical site infections,
 # it takes the rows of the infectious agents that these infections alone grew
-# out of the reference's tables, since such a row says as much by standing
-# there. So neither report may tell such an agent from one that the reference
-# never recorded: the reference in which it stood is set against the same one
-# without its rows.
+# out of the reference's table of the reporting groups, since such a row says as
+# much by standing there. So neither report may tell such an agent from one that
+# the reference never recorded: the reference in which it stood is set against
+# the same one without its rows. The table down to the species goes whole.
 test_that("no report tells an agent of the withheld infections alone from one never recorded", {
-  agent_slots <- c("infectious_agent_detection_rate_per_agent_table",
-                   "infectious_agent_detection_rate_per_agent_ontology_table")
+  slot <- "infectious_agent_detection_rate_per_agent_table"
   overall_rate <- list(list(
     table = "ssi_rate_table",
     keys = c(row_kind = "overall", level = NA, parent_group = NA)))
   found_alone <- never_found <- withheld_base("bsi")
-  for (slot in agent_slots) {
-    agents <- withheld_base("bsi")$ref[[slot]]
-    # The Gram-positive agents, which the fixture has in 6 pneumonias.
-    rows <- which(agents$n_hap == 6L)
-    expect_gt(length(rows), 0L)
-    never_found$ref[[slot]] <- agents[-rows, ]
-    agents[rows, "n_hap"] <- 0L
-    found_alone$ref[[slot]] <- agents
-  }
+  agents <- withheld_base("bsi")$ref[[slot]]
+  # The Gram-positive agents, which the fixture has in 6 pneumonias.
+  rows <- which(agents$n_hap == 6L)
+  expect_gt(length(rows), 0L)
+  never_found$ref[[slot]] <- agents[-rows, ]
+  agents[rows, "n_hap"] <- 0L
+  found_alone$ref[[slot]] <- agents
   references <- lapply(list(found_alone, never_found),
                        withheld_marked_reference, marks = overall_rate)
-  # The case is one only where the calculation did take rows out.
-  expect_identical(nrow(references[[1]][[agent_slots[[1]]]]),
-                   nrow(references[[2]][[agent_slots[[1]]]]))
-  expect_true(any(!is.na(references[[1]]$withheld$key_column) &
-                    references[[1]]$withheld$part == "row_removed"))
+  # The case is one only where the calculation did take rows out. The record
+  # of the removal does not show that: it stands on both references alike.
+  expect_lt(nrow(references[[1]][[slot]]), nrow(found_alone$ref[[slot]]))
+  expect_identical(nrow(references[[1]][[slot]]),
+                   nrow(references[[2]][[slot]]))
+  species <- "infectious_agent_detection_rate_per_agent_ontology_table"
+  expect_gt(nrow(found_alone$ref[[species]]), 0L)
+  for (reference in references) expect_identical(nrow(reference[[species]]), 0L)
+  expect_true("row_removed" %in% references[[1]]$withheld$part)
+  expect_identical(references[[1]]$withheld, references[[2]]$withheld)
 
-  printed <- function(report, data_name, data, rows) {
-    tbl <- render_case(report, "all", data_name, data,
-                       label = "tbl-agent-per-infection-rate",
-                       extras = list(infectiousAgentRows = rows))
+  printed <- function(report, data_name, data, label) {
+    # A table that is withheld whole prints a sentence and builds none.
+    text <- utils::capture.output(
+      tbl <- render_case(report, "all", data_name, data, label = label))
     notes <- tbl$`_footnotes`
-    list(as.character(gt::as_latex(tbl)),
+    list(text, if (!is.null(tbl)) as.character(gt::as_latex(tbl)),
          notes[c("locname", "colname", "rownum", "footnotes")])
   }
   benchmarks <- lapply(references, function(ref) {
     neoipcr::get_benchmark_data(own = withheld_base("bsi")$own, ref = ref)
   })
-  for (rows in c("groups", "ontology")) {
+  for (label in c("tbl-agent-per-infection-rate",
+                  "tbl-infectious-agent-species")) {
     expect_identical(
-      printed("Reference-Report", "reference_data", references[[1]], rows),
-      printed("Reference-Report", "reference_data", references[[2]], rows),
-      info = rows)
+      printed("Reference-Report", "reference_data", references[[1]], label),
+      printed("Reference-Report", "reference_data", references[[2]], label),
+      info = label)
     expect_identical(
-      printed("Partner-Report", "benchmark_data", benchmarks[[1]], rows),
-      printed("Partner-Report", "benchmark_data", benchmarks[[2]], rows),
-      info = rows)
+      printed("Partner-Report", "benchmark_data", benchmarks[[1]], label),
+      printed("Partner-Report", "benchmark_data", benchmarks[[2]], label),
+      info = label)
   }
   # Nor do the texts that compare the department with the reference, whose
   # reasons for a missing benchmark follow the same record.

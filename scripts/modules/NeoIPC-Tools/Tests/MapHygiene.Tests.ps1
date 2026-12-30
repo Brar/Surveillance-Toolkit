@@ -84,6 +84,8 @@ Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Get|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Patch|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Post|invokeParams|splat
 Private/DHIS2Http.ps1|Invoke-NeoIPCDhis2Put|invokeParams|splat
+Private/InfectiousAgentPrint.ps1|(top-level)|script:NeoIPCPrintTree|shape
+Private/InfectiousAgentPrint.ps1|Read-NeoIPCInfectiousAgentPrintSource|script:NeoIPCPrintTree|shape
 Private/InfectiousAgentReportingGroupValidation.ps1|(top-level)|script:NeoIPCReportingGroupPlaceKeys|handle
 Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCInfectiousAgentClassificationRow|attributes|name
 Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCInfectiousAgentClassificationRow|row|shape
@@ -201,9 +203,11 @@ Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroup|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntibioticOptionGroupSet|obj|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|opt|shape
 Public/AntibioticGeneration.ps1|New-NeoIPCAntimicrobialOptionSet|optionSet|shape
+Public/Auth.ps1|Resolve-NeoIPCAuth|server|splat
 Public/BuildReport.ps1|Get-NeoIPCParameterSnapshot|snapshot|shape
 Public/BuildReport.ps1|Write-NeoIPCBuildReport|buildReport|shape
 Public/DataElements.ps1|Get-NeoIPCDataElementCodes|getParams|query
+Public/EnvironmentScoping.ps1|Use-ScopedEnvironment|helperSaved|handle
 Public/Generation.ps1|New-NeoIPCPathogenDataElement|de|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|action|shape
 Public/Generation.ps1|New-NeoIPCPathogenFieldGatingRule|rule|shape
@@ -288,7 +292,7 @@ Public/Regeneration.ps1|Update-NeoIPCGeneratedMetadataDirectory|genArgs|splat
 Public/ReportEdition.ps1|Get-NeoIPCReportPreset|parameters|shape
 Public/ReportEdition.ps1|Resolve-NeoIPCReferenceEditionDoi|dois|handle
 Public/ReportEdition.ps1|Resolve-NeoIPCReferenceEditionDoi|given|handle
-Public/ReportHelpers.ps1|Invoke-WithNeoIPCAuth|saved|handle
+Public/ReportHelpers.ps1|Invoke-WithNeoIPCAuth|scoped|handle
 Public/Tracker.ps1|Read-EnrolmentInfo|dates|query
 Public/Tracker.ps1|Read-EnrolmentInfo|endpoint|splat
 Public/Tracker.ps1|Read-EnrolmentInfo|given|shape
@@ -369,6 +373,7 @@ Public/UserRoleMigration.ps1|Update-NeoIPCUserRoleAssignment|read|splat
         $script:ComparisonRegistry = @'
 Private/DataDictionary.ps1|Get-NeoIPCSectionName|DataElementId|key
 Private/DataDictionary.ps1|Get-NeoIPCDataDictionaryProgramStage|programId|key
+Private/DatasetText.ps1|Read-NeoIPCDatasetText|exitCode|number
 Private/DHIS2Http.ps1|Get-NeoIPCDhis2TokenHint|StatusCode|number
 Private/InfectiousAgentReportingGroupValidation.ps1|Get-NeoIPCReportingGroupStructureFinding|conceptId|null
 Private/InfectiousAgentValidation.ps1|Get-NeoIPCInfectiousAgentUidFinding|script:NeoIPCPathogenOptionSetUid|key
@@ -443,7 +448,6 @@ Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|numb
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
 Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetDepartmentCount|exitCode|number
-Public/ReportEdition.ps1|Get-NeoIPCReferenceDatasetEdition|exitCode|number
 Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
 Public/ReportHelpers.ps1|Invoke-QuartoRender|exitCode|number
 Public/ReportHelpers.ps1|Invoke-Rscript|exitCode|number

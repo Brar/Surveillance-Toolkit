@@ -62,8 +62,12 @@
         'Test-QuartoInstallation'
         'Split-NeoIPCLocale'
         'Resolve-NeoIPCLocaleQmd'
+        'Resolve-NeoIPCReportFolder'
+        'Initialize-NeoIPCReportFolder'
+        'Use-ScopedEnvironment'
         # ReportEdition
         'Get-NeoIPCReportPreset'
+        'Get-NeoIPCComparedReferenceName'
         'Get-NeoIPCReferenceDatasetDepartmentCount'
         'Get-NeoIPCReferenceDatasetEdition'
         'Get-NeoIPCReferenceEditionPresetConflict'
@@ -95,7 +99,8 @@
         'Add-NeoIPCInfectiousAgentUid'
         'Get-NeoIPCInfectiousAgentCodeSet'
         'Export-NeoIPCInfectiousAgentCodeSet'
-        # ReportingGroupDefinition
+        # The Core Protocol's list of infectious agents and its reporting groups
+        'Build-NeoIPCInfectiousAgentList'
         'Build-NeoIPCReportingGroupDefinition'
         # Metadata pipeline
         'ConvertFrom-NeoIPCMetadataJson'
@@ -138,6 +143,8 @@
         'New-NeoIPCAntibioticOptionGroupSet'
         # Antibiotic translation catalogue (po/antibiotics.pot + .po)
         'Export-NeoIPCAntibioticTranslation'
+        # The lists' names in the reports' languages
+        'Export-NeoIPCReportListName'
         # Data dictionary
         'Export-NeoIPCDataDictionary'
         # Report call surface

@@ -1,29 +1,11 @@
 # The Partner Report as a whole, over a department's data joined with its
 # reference.
 
-# Each table under the parameter that shows it.
-partner_tables <- c(
-  "tbl-incidence-density-rates" = "includeIncidenceDensityTable",
-  "tbl-device-associated-incidence-density-rates" =
-    "includeDeviceAssociatedIncidenceDensityTable",
-  "tbl-secondary-bsi-rates" = "includeSecondaryBsiRateTable",
-  "tbl-agent-per-infection-rate" = "includeAgentPerInfectionRateTable",
-  "tbl-abr-infection-rate" = "includeResistantPathogenInfectionRateTable",
-  "tbl-organism-resistance-rate" = "includeOrganismResistanceRateTable",
-  "tbl-infectious-agent-detection-rate" =
-    "includeInfectiousAgentDetectionRateTable",
-  "tbl-resistance-test-rate" = "includeAntibioticResistanceTestRateTable",
-  "tbl-risk-density-rates" = "includeRiskDensityRateTable",
-  "tbl-patients-exposed" = "includeRiskDensityRateTable",
-  "tbl-antibiotic-utilization" = "includeAntibioticUtilisationTable",
-  "tbl-surgical-procedure-rates" = "includeSurgicalProcedureRateTable",
-  "tbl-ssi-rate-per-100-procedures" = "includeSsiRateTable")
-
 # Each section with the first words beneath its heading, and the tables that
 # it stands for.
 partner_sections <- local({
-  agents <- c("tbl-agent-per-infection-rate", "tbl-abr-infection-rate",
-              "tbl-organism-resistance-rate")
+  agents <- c("tbl-agent-per-infection-rate", "tbl-infectious-agent-species",
+              "tbl-abr-infection-rate", "tbl-organism-resistance-rate")
   diagnostics <- c("tbl-infectious-agent-detection-rate",
                    "tbl-resistance-test-rate")
   surgery <- c("tbl-surgical-procedure-rates",
@@ -38,7 +20,7 @@ partner_sections <- local({
       opening = "Understanding the epidemiology of infectious agents",
       tables = agents),
     "### Diagnostics" = list(
-      opening = "Reliable interpretation of infectious agent",
+      opening = "What microbiology finds",
       tables = diagnostics),
     "## Risk and Protective Factors" = list(
       opening = "Exposure to invasive devices",
@@ -57,32 +39,39 @@ test_that("each table prints for its own parameter, and each section opens with 
   shown_in <- c(
     includeSurgicalProcedureRateTable = 1L, includeSsiRateTable = 3L,
     includeRiskDensityRateTable = 4L, includeAntibioticUtilisationTable = 5L,
-    includeInfectiousAgentDetectionRateTable = 8L,
+    includeInfectiousAgentDetectionRateTable = 11L,
     includeAntibioticResistanceTestRateTable = 9L,
     includeAgentPerInfectionRateTable = 10L,
+    includeInfectiousAgentSpeciesTable = 8L,
     includeResistantPathogenInfectionRateTable = 2L,
-    includeOrganismResistanceRateTable = 11L,
+    includeOrganismResistanceRateTable = 14L,
     includeIncidenceDensityTable = 12L,
     includeDeviceAssociatedIncidenceDensityTable = 13L,
     includeSecondaryBsiRateTable = 6L)
-  expect_setequal(names(shown_in), partner_tables)
+  expect_setequal(names(shown_in), report_tables)
   expect_identical(anyDuplicated(shown_in), 0L)
   sections_in <- vapply(partner_sections, function(section) {
-    Reduce(bitwOr, shown_in[partner_tables[section$tables]])
+    Reduce(bitwOr, shown_in[report_tables[section$tables]])
   }, integer(1))
   expect_identical(anyDuplicated(sections_in), 0L)
-  for (bit in 2L^(0:3)) {
-    on <- vapply(shown_in, function(number) bitwAnd(number, bit) > 0L,
+  # The setting of the intervals decides which columns a table has and how wide
+  # they are, so each of the four reports takes another one.
+  intervals <- c("none", "rate", "quartiles", "all")
+  for (i in 1:4) {
+    on <- vapply(shown_in, function(number) bitwAnd(number, 2L^(i - 1L)) > 0L,
                  logical(1))
-    report <- knit_partner_report(withheld_base()$benchmark, as.list(on))
+    report <- knit_partner_report(
+      withheld_base()$benchmark,
+      c(as.list(on), includeConfidenceIntervals = intervals[[i]]))
     expect_null(report$message)
-    expected <- names(partner_tables)[on[partner_tables]]
+    expect_identical(column_faults(report), "", info = intervals[[i]])
+    expected <- names(report_tables)[on[report_tables]]
     lines <- Filter(nzchar, visible_lines(report))
     lines <- lines[!grepl("^:::", lines)]
     # The report builds a table that is switched off all the same, and hides
     # it.
     tables <- knitted_tables(list(text = paste(lines, collapse = "\n")))
-    expect_setequal(intersect(tables, names(partner_tables)), expected)
+    expect_setequal(intersect(tables, names(report_tables)), expected)
     for (heading in names(partner_sections)) {
       section <- partner_sections[[heading]]
       opening <- which(startsWith(lines, section$opening))
@@ -95,8 +84,55 @@ test_that("each table prints for its own parameter, and each section opens with 
     pointers <- unlist(regmatches(
       lines, gregexpr("@tbl-[a-z0-9-]*[a-z0-9]", lines)))
     expect_identical(
-      setdiff(intersect(sub("^@", "", pointers), names(partner_tables)),
+      setdiff(intersect(sub("^@", "", pointers), names(report_tables)),
               expected),
       character(0))
   }
+})
+
+# NEOIPC-PERMANENT(dataset-format): a stored dataset outlives every release, and
+# a report can join one with a present dataset, on either side.
+test_that("a report renders whole where neoipcr 0.0.0.9008 stored one of its two datasets", {
+  every_table <- as.list(stats::setNames(
+    rep(TRUE, length(unique(report_tables))), unique(report_tables)))
+  every_table$includeOutlierInterpretation <- TRUE
+  base <- withheld_base()
+  refused <- NULL
+  present_department <- withCallingHandlers(
+    neoipcr::get_benchmark_data(own = base$own,
+                                ref = antibiotic_shape_reference_stored()),
+    neoipcr_tables_not_comparable = function(condition) {
+      refused <<- condition
+      invokeRestart("muffleWarning")
+    })
+  # Tables under other definitions stand without the reference.
+  expect_false(is.null(refused))
+  benchmarks <- list(
+    "stored reference" = present_department,
+    "stored department" = antibiotic_shape_benchmark_earlier())
+  for (side in names(benchmarks)) {
+    report <- knit_partner_report(benchmarks[[side]], every_table,
+                                  emit_notes = TRUE)
+    expect_null(report$message, label = side)
+    expect_identical(column_faults(report), "", info = side)
+    expect_no_match(report$text, "\\bNULL\\b", info = side)
+    expect_match(report$text, "calculated under other rate definitions",
+                 fixed = TRUE, info = side)
+    # What the reference found says nothing of a table that it is not in.
+    expect_no_match(report$text, "departments in the reference found",
+                    fixed = TRUE, info = side)
+    if (side == "stored reference")
+      expect_setequal(knitted_tables(report), names(report_tables))
+  }
+})
+
+test_that("a stored file's report misses no file of validation exceptions", {
+  log <- withr::local_tempfile()
+  withr::local_envvar(NEOIPC_LOG_FILE = log)
+  report <- knit_partner_report(withheld_base()$benchmark)
+  expect_null(report$message)
+  # The log has the lines of the report's own setup, so it is the right one.
+  written <- readLines(log)
+  expect_gt(length(written), 0L)
+  expect_length(grep("exception", written, ignore.case = TRUE), 0L)
 })

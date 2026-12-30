@@ -173,12 +173,12 @@ test_that("the Partner Report calculates its department data at the reference's 
     include_invalid_patients = FALSE,
     include_world_bank_class = "full",
     include_country = "full",
-    include_hospital = "full",
-    include_department = "full",
-    include_patient = "full",
-    patient_columns = c("birth_weight", "gestational_age", "siblings"),
-    include_enrollment = "full",
-    include_event = "full",
+    include_hospital = "pseudo",
+    include_department = "pseudo",
+    include_patient = "pseudo",
+    patient_columns = c("birth_weight", "gestational_age"),
+    include_enrollment = "pseudo",
+    include_event = "pseudo",
     include_test_data = FALSE)
   reference_mock <- new_report_import_mock()
   httr2::local_mocked_responses(reference_mock$mock)
@@ -267,9 +267,8 @@ test_that("the Partner Report renders a stored department dataset whose
            benchmark, and records both thresholds", {
   before <- ls(globalenv())
   on.exit({
-    for (f in c("partner_file", "reference_file")) {
-      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
-    }
+    if (exists("partner_file")) unlink(partner_file)
+    if (exists("reference_file")) unlink(reference_file)
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
@@ -304,7 +303,15 @@ test_that("the Partner Report renders a stored department dataset whose
   }
   setup_definition("Partner-Report", "read_reference_file")
   setup_definition("Partner-Report", "reference_data")
+  # The render logs that it leaves the comparison out. on.exit() above takes the
+  # stand-in away.
+  warned <- character()
+  assign("logWarn", function(message, ...) warned <<- c(warned, message),
+         envir = globalenv())
   run_branch("params$partnerDataFile")
+  expect_length(warned, 1L)
+  expect_match(warned, "(16 and 20); rendering without the comparison",
+               fixed = TRUE)
   bm <- get("benchmark_data", envir = globalenv())
   expect_s3_class(bm, "neoipcr_bnch_ds")
   expect_false("ref" %in% bm$dataset_names)
@@ -321,9 +328,8 @@ test_that("the Partner Report reads a stored department dataset without a
            sparse-data threshold member at the engine's default of 16", {
   before <- ls(globalenv())
   on.exit({
-    for (f in c("partner_file", "reference_file")) {
-      if (exists(f, envir = parent.frame())) unlink(get(f, envir = parent.frame()))
-    }
+    if (exists("partner_file")) unlink(partner_file)
+    if (exists("reference_file")) unlink(reference_file)
     added <- setdiff(ls(globalenv()), before)
     if (length(added) > 0L) rm(list = added, envir = globalenv())
   })
@@ -359,7 +365,13 @@ test_that("the Partner Report reads a stored department dataset without a
   }
   setup_definition("Partner-Report", "read_reference_file")
   setup_definition("Partner-Report", "reference_data")
+  warned <- character()
+  assign("logWarn", function(message, ...) warned <<- c(warned, message),
+         envir = globalenv())
   run_branch("params$partnerDataFile")
+  expect_length(warned, 1L)
+  expect_match(warned, "(16 and 20); rendering without the comparison",
+               fixed = TRUE)
   mismatch <- get("benchmark_threshold_mismatch", envir = globalenv())
   expect_equal(mismatch, list(own = 16, reference = 20))
   bm <- get("benchmark_data", envir = globalenv())
@@ -1029,7 +1041,7 @@ test_that("the Partner testing table's notes follow the stored flags", {
 })
 
 # The infectious-agent table over the typed tree, the department's own rows:
-# its engine share is over microbiologically confirmed infections, so its
+# its engine share is over infections with an identified agent, so its
 # sparse-data note takes the share form naming them, and a row the engine
 # could not draw an interval for stands bare with the no-interval note.
 test_that("the Partner infectious-agent table merges the own intervals", {
@@ -1057,7 +1069,7 @@ test_that("the Partner infectious-agent table merges the own intervals", {
   expect_equal(norm(body_cells(tbl, header_en$rate))[[2]], "24.0")
   expect_match(
     notes_text(tbl),
-    share_note("microbiologically confirmed infections"), fixed = TRUE)
+    share_note("infections with an identified infectious agent"), fixed = TRUE)
   expect_match(notes_text(tbl), "cannot be estimated", fixed = TRUE)
   expect_equal(engine_workings_shown(tbl), character(0))
 })
@@ -1120,7 +1132,7 @@ test_that("the Partner infectious-agent table notes both blocks by their flags",
                      "tbl-agent-per-infection-rate")
   rate_notes <- cell_footnotes(tbl, header_en$rate)
   expect_match(rate_notes[["2"]],
-               "microbiologically confirmed infections in the denominator",
+               "infections with an identified infectious agent in the denominator",
                fixed = TRUE)
   expect_match(rate_notes[["3"]], "Fewer than 9 infants", fixed = TRUE)
   # The Total's count cell carries two notes — the sparse-data rate sentence
@@ -1139,7 +1151,7 @@ test_that("the Partner infectious-agent table notes both blocks by their flags",
   expect_match(pooled_notes[["1"]],
                "independent events; the rate is uncertain", fixed = TRUE)
   expect_match(pooled_notes[["2"]],
-               "microbiologically confirmed infections in the denominator",
+               "infections with an identified infectious agent in the denominator",
                fixed = TRUE)
   expect_match(pooled_notes[["3"]], "fewer than 8 degrees of freedom",
                fixed = TRUE)
@@ -1151,8 +1163,7 @@ test_that("the Partner infectious-agent table notes both blocks by their flags",
 })
 
 # The patients-exposed table: each block carries its own mean-days footnote,
-# the department's on its count and the reference's on the pooled figure, and
-# both stand in the interval-free form the engine stores for the mean.
+# the department's on its count and the reference's on the pooled figure.
 test_that("the Partner patients-exposed table notes both sparse means", {
   n <- 4L
   t <- tibble::tibble(
@@ -1160,12 +1171,12 @@ test_that("the Partner patients-exposed table notes both sparse means", {
     measure = rep(c("patients_exposed", "mean_days"), 2),
     n_own = c(120L, 300L, 8L, 20L),
     pooled_own = c(50.0, 2.5, 12.5, 4.0),
-    ci_lower_own = c(45, NA_real_, 10, NA_real_),
-    ci_upper_own = c(55, NA_real_, 15, NA_real_),
+    ci_lower_own = c(45, 1.7, 10, NA_real_),
+    ci_upper_own = c(55, 3.9, 15, NA_real_),
     n_ref = c(1200L, 3000L, 60L, 90L),
     pooled_ref = c(48.0, 3.2, 11.0, 3.8),
-    ci_lower_ref = c(43, NA_real_, 6, NA_real_),
-    ci_upper_ref = c(53, NA_real_, 17, NA_real_),
+    ci_lower_ref = c(43, 2.6, 6, NA_real_),
+    ci_upper_ref = c(53, 4.1, 17, NA_real_),
     q1_ref = c(38, 2.4, 8, 3.1),
     q2_ref = c(48, 3.2, 11, 3.8),
     q3_ref = c(58, 4.0, 14, 4.5),
@@ -1182,20 +1193,25 @@ test_that("the Partner patients-exposed table notes both sparse means", {
     q3_ci_lower_open_ref = rep(FALSE, n),
     q3_ci_upper_open_ref = rep(FALSE, n)) |>
     cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE),
-                         no_interval = c(FALSE, TRUE, TRUE, TRUE),
+                         no_interval = c(FALSE, FALSE, TRUE, TRUE),
                          df_low = FALSE, few_patients = FALSE),
                     n, suffix = "_own")) |>
     cbind(flag_cols(list(sparse_data = c(FALSE, TRUE, FALSE, FALSE),
-                         no_interval = c(FALSE, TRUE, TRUE, TRUE),
+                         no_interval = c(FALSE, FALSE, TRUE, TRUE),
                          df_low = FALSE, few_patients = FALSE),
                     n, suffix = "_ref"))
   tbl <- render_case("Partner-Report", "all", "benchmark_data",
                      join("patients_exposed_table", t),
                      "tbl-patients-exposed")
-  notes <- unlist(tbl$`_footnotes`$footnotes)
-  expect_equal(sum(grepl("the mean is uncertain.", notes, fixed = TRUE)), 2)
-  expect_equal(
-    sum(grepl("as its confidence interval shows", notes, fixed = TRUE)), 0)
+  sparse <- paste("The equivalent of fewer than 16 independent exposed",
+                  "patients; the mean is uncertain, as its confidence",
+                  "interval shows.")
+  no_interval <- paste("Its uncertainty cannot be estimated from the data, so",
+                       "it has no confidence interval.")
+  expect_equal(cell_footnotes(tbl, "count_days"), c("1" = sparse))
+  expect_equal(cell_footnotes(tbl, "rate_days"), c("2" = no_interval))
+  expect_equal(cell_footnotes(tbl, "pooled_days"),
+               c("1" = sparse, "2" = no_interval))
   expect_equal(engine_workings_shown(tbl), character(0))
 })
 

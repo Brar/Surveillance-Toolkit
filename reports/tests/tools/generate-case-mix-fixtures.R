@@ -3,10 +3,10 @@
 #
 # Regenerates the case-mix figure fixtures the reports' case-mix figure tests
 # render: a department dataset, a reference dataset whose stored curve is
-# trimmed at both ends because single departments own its tails, a
-# single-department reference dataset for which the engine stores no curve at
-# all, and each reference joined to the department dataset through
-# get_benchmark_data(). The datasets go through the public pipeline —
+# trimmed at both ends, a single-department reference dataset for which the
+# engine stores no curve at all, each of these references joined to the department dataset through
+# get_benchmark_data(), and the reference dataset of the gestational-age range
+# of 24 to 27 weeks. The datasets go through the public pipeline —
 # calculate_department_data(), calculate_reference_data(), get_benchmark_data() —
 # over synthetic imports assembled with the package's test fixture builders, so
 # the fixtures carry exactly what a render reads, the join's dataset column and
@@ -130,9 +130,8 @@ own_ga <- c(161, 168, 175, 182, 189, 196, 203, 210, 217,
 # The trimmed reference: five departments, 31 birth weights and 27
 # gestational ages over them. The lowest birth weights and the two highest
 # stand in department 1 and department 5 alone, as the lowest and highest
-# gestational ages do, so each tail past those points fails the department
-# test and the stored curve keeps only the middle — trimmed at both ends,
-# well inside the scale.
+# gestational ages do, and the stored curve is trimmed at both ends, well
+# inside the scale.
 ref_trim_dept <- c(rep(1L, 7L), rep(2L, 6L), rep(3L, 6L), rep(4L, 6L),
                    rep(5L, 6L))
 ref_trim_bw <- c(900, 1100, 2200, 2350, 2500, 2650, 2800,
@@ -147,12 +146,20 @@ ref_trim_ga <- c(133, 140, 231, 238, 245, 252, NA,
                  237, 246, 255, 264, 301, 315)
 
 # The curve-less reference: one department's 20 birth weights and 18
-# gestational ages. No tail spans three departments at any edge, so no trim
-# point exists, the density piece stores no rows, and the marks and the scale
-# stand.
+# gestational ages. With one department, the engine finds no trim point, the
+# density piece stores no rows, and the marks and the scale stand.
 ref_empty_dept <- rep(1L, 20L)
 ref_empty_bw <- seq(2300L, 3250L, by = 50L)
 ref_empty_ga <- c(seq(203L, 322L, by = 7L), NA_real_, NA_real_)
+
+# The import of the gestational-age range: in each of 5 departments the same
+# infants, 2, 3, 4, and 5 of them in weeks 24 to 27 and one in each of weeks 28
+# to 31 and 33. The range's figure shows week 27, at its own bound, and leaves
+# out week 24.
+range_weeks <- c(rep(24:27, times = 2:5), 28:31, 33L)
+range_dept <- rep(1:5, each = length(range_weeks))
+range_ga <- rep(7 * range_weeks + 2, times = 5L)
+range_bw <- 5 * range_ga - 100
 
 cat("Calculating the department dataset\n")
 own_ds <- calculate_department_data(
@@ -163,6 +170,10 @@ ref_trimmed_ds <- calculate_reference_data(
 cat("Calculating the curve-less reference dataset\n")
 ref_empty_ds <- calculate_reference_data(
   make_fig_ds(ref_empty_bw, ref_empty_dept, ref_empty_ga), use_cache = FALSE)
+cat("Calculating the reference dataset of a gestational-age range\n")
+ref_range_ds <- calculate_reference_data(
+  make_fig_ds(range_bw, range_dept, range_ga),
+  edition = "24\u201327 weeks", use_cache = FALSE)
 cat("Joining the benchmarks\n")
 bnch_trimmed <- get_benchmark_data(own = own_ds, ref = ref_trimmed_ds)
 bnch_empty <- get_benchmark_data(own = own_ds, ref = ref_empty_ds)
@@ -208,8 +219,11 @@ carried_states <- c(
     !is.null(own_ds$gestational_age_figure$frequency),
   "the department's gestational-age figure keeps a density curve" =
     NROW(own_ds$gestational_age_figure$density) > 1L,
-  "the trimmed reference's birth-weight figure stores no counts" =
-    is.null(ref_bw$frequency),
+  "the trimmed reference's birth-weight figure stores the counts of its curve's span alone" =
+    NROW(ref_bw$frequency) > 0L &&
+      sum(ref_bw$frequency$n) < ref_bw$location_parameters$n &&
+      min(ref_bw$frequency$birth_weight_cat) > min(ref_bw$density$birth_weight) &&
+      max(ref_bw$frequency$birth_weight_cat) < max(ref_bw$density$birth_weight),
   "the trimmed reference's birth-weight figure keeps a density curve" =
     NROW(ref_bw$density) > 1L,
   "the trimmed reference's birth-weight curve keeps its columns" =
@@ -218,8 +232,11 @@ carried_states <- c(
     min(ref_bw$density$birth_weight) > min(ref_bw$scale$min),
   "the trimmed birth-weight curve's highest point stands below its scale's end" =
     max(ref_bw$density$birth_weight) < max(ref_bw$scale$max),
-  "the trimmed reference's gestational-age figure stores no counts" =
-    is.null(ref_ga$frequency),
+  "the trimmed reference's gestational-age figure stores the counts of its curve's span alone" =
+    NROW(ref_ga$frequency) > 0L &&
+      sum(ref_ga$frequency$n) < ref_ga$location_parameters$n &&
+      min(ref_ga$frequency$gestational_age_cat) > min(ref_ga$density$gestational_age) &&
+      max(ref_ga$frequency$gestational_age_cat) < max(ref_ga$density$gestational_age),
   "the trimmed reference's gestational-age figure keeps a density curve" =
     NROW(ref_ga$density) > 1L,
   "the trimmed reference's gestational-age curve keeps its columns" =
@@ -228,23 +245,29 @@ carried_states <- c(
     min(ref_ga$density$gestational_age) > min(ref_ga$scale$min),
   "the trimmed gestational-age curve's highest point stands below its scale's end" =
     max(ref_ga$density$gestational_age) < max(ref_ga$scale$max),
-  "the curve-less reference's birth-weight figure stores no curve" =
-    NROW(empty_bw$density) == 0L,
+  "the curve-less reference's birth-weight figure stores no curve and no counts" =
+    NROW(empty_bw$density) == 0L && identical(nrow(empty_bw$frequency), 0L),
   "the curve-less reference's birth-weight density piece keeps its columns" =
     all(c("birth_weight", "density") %in% names(empty_bw$density)),
-  "the curve-less reference's gestational-age figure stores no curve" =
-    NROW(empty_ga$density) == 0L,
+  "the curve-less reference's gestational-age figure stores no curve and no counts" =
+    NROW(empty_ga$density) == 0L && identical(nrow(empty_ga$frequency), 0L),
   "the curve-less reference's gestational-age density piece keeps its columns" =
-    all(c("gestational_age", "density") %in% names(empty_ga$density)))
+    all(c("gestational_age", "density") %in% names(empty_ga$density)),
+  "the range's gestational-age figure stores the counts of weeks 25 to 27, its highest among them" =
+    identical(as.numeric(
+      ref_range_ds$gestational_age_figure$frequency$gestational_age_cat),
+      7 * 25:27 + 3.5))
 lost_states <- names(carried_states)[!carried_states]
 if (length(lost_states) > 0L) {
   rlang::abort(c("the calculated fixtures lost a state the tests render:",
                  lost_states))
 }
 # The join's own shape, which the figure tests read by name: both datasets
-# named, each piece carrying the dataset column, the reference contributing no
-# counts-per-bin rows because it stores none, and the department's marks first.
-for (bnch in list(bnch_trimmed, bnch_empty)) {
+# named, each piece carrying the dataset column, the reference contributing its
+# rows of counts per bin where it stores any, and the department's marks first.
+for (case in list(list(bnch = bnch_trimmed, counts = c("own", "ref")),
+                  list(bnch = bnch_empty, counts = "own"))) {
+  bnch <- case$bnch
   join_shapes <- c(
     "both datasets are named" =
       identical(bnch$dataset_names, c("own", "ref")),
@@ -253,9 +276,9 @@ for (bnch in list(bnch_trimmed, bnch_empty)) {
     "the birth-weight marks carry the department's row, then the reference's" =
       identical(as.character(bnch$birth_weight_figure$location_parameters$dataset),
                 c("own", "ref")),
-    "the birth-weight frequency holds the department's rows alone" =
+    "the birth-weight frequency holds the rows of the datasets that store counts" =
       identical(as.character(unique(bnch$birth_weight_figure$frequency$dataset)),
-                "own"),
+                case$counts),
     "the gestational-age scale carries the dataset column" =
       "dataset" %in% names(bnch$gestational_age_figure$scale))
   lost_shapes <- names(join_shapes)[!join_shapes]
@@ -268,7 +291,8 @@ for (bnch in list(bnch_trimmed, bnch_empty)) {
 fixtures <- list(
   reference = list(
     trimmed = ref_trimmed_ds,
-    empty_curve = ref_empty_ds),
+    empty_curve = ref_empty_ds,
+    range = ref_range_ds),
   benchmark = list(
     ref_trimmed = bnch_trimmed,
     ref_empty_curve = bnch_empty))

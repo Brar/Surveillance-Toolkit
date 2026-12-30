@@ -10,6 +10,8 @@ format:
   html:
     link-external-icon: true
     link-external-newwindow: true
+    # See the Reference Report's _quarto.yml.
+    format-links: false
     css: validation-report.css
   pdf:
     documentclass: scrartcl
@@ -31,6 +33,9 @@ format:
     papersize: a4paper
     fig-pos: 'h'
     colorlinks: true
+    # The PDF holds its images. Quarto copies them into the output folder all the
+    # same, as an HTML report needs them.
+    resources: ["!**/*"]
 filters:
   - "../filters/pandoc-quotes.lua"
   - "../filters/fix-unnumbered-bookmarks.lua"

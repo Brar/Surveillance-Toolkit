@@ -323,22 +323,48 @@ function Get-NeoIPCReferenceDatasetEdition {
         [string]$EditionTableFilePath
     )
 
-    foreach ($path in $DatasetFilePath, $EditionTableFilePath) {
-        if (-not (Test-Path -LiteralPath $path)) {
-            throw "The file '$path' does not exist."
-        }
-    }
-    $reader = 'a <- commandArgs(trailingOnly = TRUE); source(a[[1]]); cat(reference_edition_slug_of(jsonlite::unserializeJSON(readLines(a[[2]], warn = FALSE))))'
-    # The exit code is judged below, so a global native-command error preference must not
-    # throw over it; the assignment is local to this function's scope.
-    $PSNativeCommandUseErrorActionPreference = $false
-    $reported = @(& (Get-Command -Name Rscript -ErrorAction Stop).Source --vanilla -e $reader $EditionTableFilePath $DatasetFilePath 2>&1)
-    $exitCode = $LASTEXITCODE
-    $slug = (@($reported | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join '').Trim()
-    if ($exitCode -ne 0 -or -not $slug) {
-        throw "The report that the dataset file '$(Split-Path -Leaf $DatasetFilePath)' belongs to cannot be read (R reported: $(($reported | ForEach-Object { "$_" }) -join ' '))."
-    }
-    return $slug
+    Read-NeoIPCDatasetText -DatasetFilePath $DatasetFilePath -EditionTableFilePath $EditionTableFilePath -Expression 'reference_edition_slug_of(dataset)'
+}
+
+<#
+.SYNOPSIS
+Name the class or range that a Partner Report compares a department with.
+
+.DESCRIPTION
+Partner Reports of one department against several references differ in their file names by this
+name. It is made from the birth-weight and gestational-age bounds in the options of the reference,
+by compared_reference_name() of reports/common/reference-editions.R, whether any published report
+has these bounds or not. The dataset is decoded in R, as Get-NeoIPCReferenceDatasetEdition decodes
+it, so Rscript must be on PATH and its R must carry jsonlite.
+
+.PARAMETER DatasetFilePath
+The JSON file of a reference dataset, or of a department's with the reference in it.
+
+.PARAMETER EditionTableFilePath
+The path of reports/common/reference-editions.R.
+
+.OUTPUTS
+[System.String] The bounds as the published reports' slugs have them, such as '500-999-g' or
+'24-27-weeks'; 'overall' for a reference without bounds; or 'none' for a department's dataset
+that holds no reference.
+
+.EXAMPLE
+Get-NeoIPCComparedReferenceName -DatasetFilePath reference.json -EditionTableFilePath reports/common/reference-editions.R
+
+Names the class or range of a reference.
+#>
+function Get-NeoIPCComparedReferenceName {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory)]
+        [string]$DatasetFilePath,
+
+        [Parameter(Mandatory)]
+        [string]$EditionTableFilePath
+    )
+
+    Read-NeoIPCDatasetText -DatasetFilePath $DatasetFilePath -EditionTableFilePath $EditionTableFilePath -Expression 'compared_reference_name(dataset)'
 }
 
 <#

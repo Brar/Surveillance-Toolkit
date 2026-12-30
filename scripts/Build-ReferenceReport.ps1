@@ -29,8 +29,8 @@
 
 .PARAMETER Token
     DHIS2 personal access token, or the path of a file whose first line holds one. When empty, the
-    environment variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, the build prompts for a
-    DHIS2 username and password. Online set; DataFile mode needs no credentials.
+    environment variable NEOIPC_DHIS2_TOKEN is read instead; with no token at all, or with one that does
+    not work, the build prompts for a DHIS2 username and password. Online set; DataFile mode needs no credentials.
 
 .PARAMETER DataFile
     Render from this previously exported dataset rather than querying DHIS2. The floor of
@@ -138,8 +138,8 @@
     country is covered. Online set.
 
 .PARAMETER ValidationExceptionFile
-    CSV file listing patients to include despite failed validation, passed to data acquisition and the
-    report as given. Online set.
+    CSV file listing patients to include despite failed validation. A file that does not exist ends the build
+    before the import. Without it, no list applies. Online set.
 
 .PARAMETER IncludeTestUnits
     Keep the patients of departments flagged as test units in the reference data, which by default filters
@@ -151,9 +151,12 @@
 
 .PARAMETER BackupDataset
     Additionally write a password-protected archive of the acquired dataset, for off-site keeping. It holds
-    the records of every patient of the import, also in the build of a single class or range, so it is never
-    published, and it goes into the folder of -BackupDir or, without one, of -UnwithheldTwinDir; a build with
-    neither is refused. The build report names it in its backup field, not among its outputs. The build asks
+    the records of every patient of the import, also in the build of a single class or range: no id of a
+    patient, no name or code of a department, and no free text, but each patient's birth weight, gestational
+    age, and exact dates, with the country. So the archive is never published. It goes into the folder of
+    -BackupDir or, without one, of -UnwithheldTwinDir; a build with neither is refused. The figures can be
+    calculated from it again, but neoipcr's validate() cannot run on it, since it reads what the import
+    leaves out. The build report names the archive in its backup field, not among its outputs. The build asks
     for the backup password at a hidden prompt, clears any value the environment already carried before
     asking, and hands what it read to the data child in the NEOIPC_BACKUP_PASSWORD environment variable; an
     ambient value of that variable is not used. An empty password, or one of blanks alone, ends the build
@@ -162,8 +165,8 @@
 
 .PARAMETER BackupDir
     The folder for the archive of -BackupDataset, created when it does not exist yet. It must lie outside the
-    output directory, from which the reports are published. The path resolves as that of -OutputDir does.
-    Online set.
+    output directory, from which the reports are published, and on Windows, its path must not contain two
+    percent signs. The path resolves as that of -OutputDir does. Online set.
 
 .PARAMETER HideIntroductionTexts
     Leave the sections' introduction texts out of the rendered report.
@@ -205,13 +208,29 @@
     in the year after; the render refuses a year before that one. The dataset stores neither the year nor
     the label or the DOI, so a later render of it with -DataFile needs all three again.
 
+.PARAMETER ReviewCopy
+    Mark every report of the build as a review copy, for readers who see it before it is published. The head
+    of every page of the PDF says so with the day of the build in UTC, that the figures are preliminary, and that
+    the copy is neither to be passed on nor cited; the top of the text says it once in every format, and the
+    title of the report names it as well. In a language that has no translation of these words yet, they print
+    in English. The licence of the report's text and its citation are left out, so
+    -CitationDoi, -EditionCitationDoi, -CitationEdition, and -CitationYear are refused beside it. The name of
+    every file that the build writes contains REVIEW-COPY, that of a dataset too, which says nothing of a
+    review copy within itself. Send the report alone, not the dataset beside it.
+
+.PARAMETER ReviewCopyNote
+    With -ReviewCopy, a sentence that stands under the mark at the top of the text, such as "The final report
+    is planned to cover the period to 31 December 2026.", in one line. It prints in every language of the
+    build, untranslated and without any formatting. Its quotation marks, dashes, and ellipses are set as in
+    the rest of the report, and every other character prints as given.
+
 .PARAMETER JsonReport
     Writes the build report as a JSON file into the output directory, named with the build's UTC start time.
     Without it, the build reports itself on the console only. The report carries skippedLocales, listing every
     render the build skipped together with its format and reason, an entry whose format is empty standing for
     every format of its locale, and standing empty when the build skipped nothing, so a reader of the report
-    can tell why fewer files exist than the build was asked to write. Four further fields stand only where
-    they apply: editions, with the dataset, the number of contributing departments, and the DOI of each report
+    can tell why fewer files exist than the build was asked to write. Five further fields stand only where
+    they apply: reviewCopy, true for a build with -ReviewCopy; editions, with the dataset, the number of contributing departments, and the DOI of each report
     of a set, as far as the build got to them, and with notForPublication, the reason, where one is not to be
     published; unwithheldTwins, with the twins and the audit's command; notForPublication, the reason for a
     single report or, where the build renders none from it, for its dataset; and leftBehind, the datasets and
@@ -336,9 +355,11 @@ param(
     [Parameter()]
     [switch]$IncludeSsiRateGroupsAndStrata,
 
-    # Rows of the infectious-agent tables: "groups", the reporting groups
-    # of the released classification, or "ontology", the full infectious-
-    # agent ontology. Omitted, "groups" renders, the report's default.
+    # Rows of the two tables of resistances by infectious agent: "groups",
+    # the reporting groups of the released classification, or "ontology", the
+    # full infectious-agent ontology. Omitted, "groups" renders, the report's
+    # default. The infectious agents found have a table for each: the element
+    # InfectiousAgentSpecies of -EnableElements adds the one of the ontology.
     [Parameter()]
     [ValidateSet('groups', 'ontology')]
     [string]$InfectiousAgentRows,
@@ -359,6 +380,13 @@ param(
     [Parameter()]
     [ValidateRange(1000, 9999)]
     [int]$CitationYear,
+    # Marks the reports as review copies, preliminary and neither to be passed on nor cited.
+    [Parameter()]
+    [switch]$ReviewCopy,
+    # A sentence under that mark at the top of the text.
+    [Parameter()]
+    [ValidateNotNullOrWhiteSpace()]
+    [string]$ReviewCopyNote,
     [Parameter()]
     [ValidateSet('all', 'none', 'rate', 'pooled', 'quartiles')]
     [string[]]$ConfidenceIntervals,
@@ -394,6 +422,7 @@ param(
         'IncidenceDensityRates',
         'DeviceAssociatedRates',
         'AgentPerInfectionRates',
+        'InfectiousAgentSpecies',
         'AntibioticResistanceRates',
         'OrganismResistanceRates',
         'InfectiousAgentDetectionRates',
@@ -421,6 +450,7 @@ param(
         'IncidenceDensityRates',
         'DeviceAssociatedRates',
         'AgentPerInfectionRates',
+        'InfectiousAgentSpecies',
         'AntibioticResistanceRates',
         'OrganismResistanceRates',
         'InfectiousAgentDetectionRates',
@@ -440,6 +470,9 @@ param(
 # private files where it had just refused to, and end as a success. Thrown again, a refusal also stops a
 # script that calls this one, unless its session silences errors; ThrowTerminatingError stops none.
 trap { throw $_ }
+# An error that the build meets on its way is shown and cuts nothing short, whatever the caller does with errors:
+# the build's status, its outputs, the warnings on files that it leaves behind, and the exit code follow it.
+$ErrorActionPreference = 'Continue'
 
 Import-Module (Join-Path $PSScriptRoot 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
 # One host for every part of the build, the department list and the report data alike.
@@ -512,6 +545,25 @@ if ($EditionCitationDoi) {
     $editionDois = Resolve-NeoIPCReferenceEditionDoi -Value $EditionCitationDoi -Slug (@('overall') + $referenceEditionSlugs)
 }
 
+# A review copy prints no citation, so whoever gives a part of one means the published report.
+if ($ReviewCopy) {
+    $citationParameters = @('CitationDoi', 'EditionCitationDoi', 'CitationEdition', 'CitationYear') |
+        Where-Object { $PSBoundParameters.ContainsKey($_) }
+    if ($citationParameters) {
+        throw ("-ReviewCopy leaves out the citation; it cannot be combined with -{0}." -f ($citationParameters -join ', -'))
+    }
+}
+if ($ReviewCopyNote) {
+    if (-not $ReviewCopy) {
+        throw '-ReviewCopyNote gives the sentence under the mark of a review copy, which this build does not make without -ReviewCopy.'
+    }
+    # What the render cannot take ends the build here and not after the import.
+    if ($ReviewCopyNote -match '[\n\v\f\r\u0085\u2028\u2029]') {
+        throw '-ReviewCopyNote takes one line. Write the note as one paragraph without a line break, also at its end.'
+    }
+    $null = Format-QmdParamValue -Name 'ReviewCopyNote' -Value $ReviewCopyNote
+}
+
 # Resolve the named preset to its render parameters here, so a name the presets file
 # does not carry ends the build before it starts asking for credentials. The
 # parameters seed $qmdParams below, under the explicit assignments, which win.
@@ -540,25 +592,7 @@ if ($EditionSet) {
     $editionPresetParameters = Get-NeoIPCReportPreset -PresetsFilePath (Join-Path $reportDirPath 'presets.json') -Name 'class-range-edition'
 }
 
-# The full path of a folder as the caller names it: relative to their location, which .NET's current
-# directory does not follow, on a drive of PowerShell's own, or with a tilde for the home folder, which
-# PowerShell expands for its own commands and not for a script's parameter. It creates nothing.
-$folderPathOf = {
-    param([string]$Folder)
-    $provider = $null
-    $drive = $null
-    try {
-        $path = $PSCmdlet.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Folder, [ref]$provider, [ref]$drive)
-    } catch {
-        throw "The folder '$Folder' cannot be resolved: $($_.Exception.GetBaseException().Message)"
-    }
-    if ($provider.Name -ne 'FileSystem') {
-        throw "'$Folder' names no folder of the file system."
-    }
-    [System.IO.Path]::GetFullPath($path)
-}
-
-$outputDirPath = if ($OutputDir) { & $folderPathOf $OutputDir } else { Join-Path $reportDirPath '_output' }
+$outputDirPath = if ($OutputDir) { Resolve-NeoIPCReportFolder -Path $OutputDir } else { Join-Path $reportDirPath '_output' }
 
 # Two folders hold what is never published, the twins' and the archive's, and are refused inside
 # the output directory: whoever publishes or uploads its content would take them along.
@@ -567,7 +601,7 @@ if ($UnwithheldTwinDir) {
     if (-not $EditionSet) {
         throw '-UnwithheldTwinDir takes the unwithheld twins of an -EditionSet build; no other build writes any.'
     }
-    $twinDirPath = & $folderPathOf $UnwithheldTwinDir
+    $twinDirPath = Resolve-NeoIPCReportFolder -Path $UnwithheldTwinDir
     # The audit separates a dataset's path from its twin's at the first comma.
     if ($outputDirPath.Contains(',')) {
         throw "The output directory '$outputDirPath' carries a comma, at which the audit would cut the path of a dataset short. Name another one for a build with -UnwithheldTwinDir."
@@ -581,9 +615,13 @@ if ($BackupDir -and -not $BackupDataset) {
     throw '-BackupDir names the folder for the archive of -BackupDataset, which this build does not write.'
 }
 if ($BackupDataset) {
-    $backupDirPath = if ($BackupDir) { & $folderPathOf $BackupDir } else { $twinDirPath }
+    $backupDirPath = if ($BackupDir) { Resolve-NeoIPCReportFolder -Path $BackupDir } else { $twinDirPath }
     if (-not $backupDirPath) {
         throw "-BackupDataset writes the records of every patient of the import, which do not belong in the output directory, from which the reports are published. Name a folder for the archive with -BackupDir."
+    }
+    # The data step refuses it too, but only after the password was typed.
+    if ($IsWindows -and $backupDirPath -match '%.+%') {
+        throw "On Windows, the path of the archive's folder, '$backupDirPath', cannot contain two percent signs (%), since cmd can put an environment variable's value there. Name another folder with -BackupDir."
     }
 }
 
@@ -596,18 +634,11 @@ foreach ($privateDir in $privateDirs.GetEnumerator()) {
 }
 
 # Here and not when their files are written, which is after the import, and the output directory's default
-# too, which no fresh checkout has. New-Item takes the path of an existing file without a word, and a path
-# below one, too.
+# too, which no fresh checkout has.
 $folders = [ordered]@{ '-OutputDir' = $outputDirPath } + $privateDirs
 foreach ($folder in $folders.GetEnumerator()) {
-    if ($folder.Value -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-        if (Test-Path -LiteralPath $folder.Value) {
-            throw "The path of $($folder.Key), '$($folder.Value)', is a file. Name a folder."
-        }
-        New-Item -ItemType Directory -Path $folder.Value -Force -ErrorAction Stop | Out-Null
-        if (-not $WhatIfPreference -and -not (Test-Path -LiteralPath $folder.Value -PathType Container)) {
-            throw "The folder of $($folder.Key), '$($folder.Value)', was not made."
-        }
+    if ($folder.Value) {
+        Initialize-NeoIPCReportFolder -Path $folder.Value -Parameter $folder.Key -WhatIf:$WhatIfPreference
     }
 }
 # Once the folders exist, a file written into each proves that it takes one, and tells what the paths do not
@@ -623,7 +654,20 @@ if (-not $WhatIfPreference) {
     }
 }
 
-$buildReportFilePath = Join-Path $outputDirPath "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report-Build.json"
+# The provider's path, since R does not know a drive that the caller made with New-PSDrive. A value of blanks names
+# no file.
+$validationExceptionPath = $null
+if (-not [string]::IsNullOrWhiteSpace($ValidationExceptionFile)) {
+    $validationExceptionPath = (Resolve-Path -LiteralPath $ValidationExceptionFile -ErrorAction SilentlyContinue).ProviderPath
+    if (-not $validationExceptionPath) {
+        throw "Validation exception file not found: $ValidationExceptionFile"
+    }
+}
+
+# Every file of the build has a name that begins so, and those of a review copy say what they are, since on
+# somebody's disk one could be taken for the published report.
+$reportNameStem = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report$(if ($ReviewCopy) { '.REVIEW-COPY' })"
+$buildReportFilePath = Join-Path $outputDirPath "$reportNameStem-Build.json"
 
 $quartoCmd = Get-Command -Name quarto -ErrorAction SilentlyContinue
 if (-not $quartoCmd) {
@@ -700,8 +744,9 @@ if (-not $EditionSet -and -not $isDataFileMode) {
 
 $editionTwinPaths = [ordered]@{}
 if ($isDataFileMode) {
-    # DataFile mode: data already exists, resolve its path
-    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).Path
+    # DataFile mode: data already exists, resolve its path. The provider's path, since R does not know a drive
+    # that the caller made with New-PSDrive.
+    $resolvedDataFilePath = (Resolve-Path -LiteralPath $DataFile).ProviderPath
     $jsonFilePath = $resolvedDataFilePath
     $needsJson = $false
     $jsonIntermediate = $false
@@ -715,7 +760,6 @@ if ($isDataFileMode) {
     # no json stays an intermediate, removed when the build ends clean.
     $needsJson = $true
 
-    $reportNameStem = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report"
     # The overall report carries no slug, in a set as in a build of its own; the
     # class and range editions carry theirs beside the stem.
     $jsonFilePath = Join-Path $outputDirPath "$reportNameStem$(& $editionNameSuffixOf $requestedEdition).json"
@@ -742,7 +786,8 @@ if ($isDataFileMode) {
 # build report's reproducibility fields.
 $paramSnapshot = Get-NeoIPCParameterSnapshot -BoundParameters $PSBoundParameters
 
-$authForEnv = if (-not $isDataFileMode) { Resolve-NeoIPCAuth -Token $Token } else { @{ AuthType = 'None' } }
+$authForEnv = if ($isDataFileMode) { @{ AuthType = 'None' } }
+else { Resolve-NeoIPCAuth -Token $Token -Scheme $Dhis2Scheme -Hostname $Dhis2Hostname -Port $Dhis2Port -ApiPath $Dhis2Path }
 
 # Resolve the unified log verbosity from -Quiet / -Verbose / -Debug. It reaches
 # the child processes two ways: the NEOIPC_LOG_LEVEL environment variable (read
@@ -751,8 +796,9 @@ $authForEnv = if (-not $isDataFileMode) { Resolve-NeoIPCAuth -Token $Token } els
 # per-child flag arrays) here in the script scope; inside the
 # Invoke-WithNeoIPCAuth scriptblock $PSBoundParameters is the scriptblock's own
 # (empty) dictionary, so the scriptblock reads the resolved arrays via closure.
-$debugRequested   = $PSBoundParameters.ContainsKey('Debug')
-$verboseRequested = $PSBoundParameters.ContainsKey('Verbose')
+# By value, since -Verbose:$false names the parameter, too.
+$debugRequested   = [bool]$PSBoundParameters['Debug']
+$verboseRequested = [bool]$PSBoundParameters['Verbose']
 # Snapshot whether the switches below were named at all, for the preset overrides in
 # the render scriptblock below: there $PSBoundParameters is the scriptblock's own empty
 # dictionary, so mere presence cannot be asked from inside it.
@@ -795,16 +841,19 @@ $quartoVerbosityArgs = switch ($logLevel) {
 
 Invoke-WithNeoIPCAuth -Auth $authForEnv -ExtraEnvVars @{ 'LC_ALL' = $null; 'NEOIPC_BACKUP_PASSWORD' = $null; 'NEOIPC_LOG_LEVEL' = $logLevel } -ScriptBlock {
 
+# The typed password reaches the data child in NEOIPC_BACKUP_PASSWORD, scoped to the call of that child
+# by Use-ScopedEnvironment below, so it never stays in the session the build runs in.
+$backupPassword = $null
 if (-not $isDataFileMode -and $BackupDataset -and [string]::IsNullOrWhiteSpace($env:NEOIPC_BACKUP_PASSWORD)) {
     $secureBackupPassword = Read-Host -Prompt 'Backup password' -AsSecureString
-    $env:NEOIPC_BACKUP_PASSWORD =
+    $backupPassword =
         [System.Net.NetworkCredential]::new('', $secureBackupPassword).Password
-    if ([string]::IsNullOrWhiteSpace($env:NEOIPC_BACKUP_PASSWORD)) {
+    if ([string]::IsNullOrWhiteSpace($backupPassword)) {
         throw 'The archive of -BackupDataset needs a password.'
     }
     # The command line of cmd, by which the data step starts 7-Zip on Windows, changes a password
     # with one of these, and the archive would not open with the one that was typed.
-    if ($IsWindows -and $env:NEOIPC_BACKUP_PASSWORD -match '["%\r\n]|\\$') {
+    if ($IsWindows -and $backupPassword -match '["%\r\n]|\\$') {
         throw 'On Windows, the password of the archive cannot contain a quotation mark ("), a percent sign (%), or a line break, or end in a backslash (\).'
     }
 }
@@ -830,7 +879,7 @@ if ($BirthWeightTo) { $qmdParams.birthWeightTo = $BirthWeightTo }
 if ($GestationWeeksFrom) { $qmdParams.gestationWeeksFrom = $GestationWeeksFrom }
 if ($GestationWeeksTo) { $qmdParams.gestationWeeksTo = $GestationWeeksTo }
 if ($ReportingCountries) { $qmdParams.reportingCountries = ($ReportingCountries -join ',') }
-if ($ValidationExceptionFile) { $qmdParams.validationExceptionFile = $ValidationExceptionFile }
+if ($validationExceptionPath) { $qmdParams.validationExceptionFile = $validationExceptionPath }
 $qmdParams.testUnitFilter = (-not $IncludeTestUnits)
 $qmdParams.defaultPatientFilter = (-not $IncludeNonCorePatients)
 # The switch's bound value, not mere presence: -HideIntroductionTexts:$false names the
@@ -854,6 +903,11 @@ if ($CitationDoi) { $qmdParams['citationDoi'] = $CitationDoi }
 # title only in the overall edition, which the report's setup decides.
 if ($CitationEdition) { $qmdParams['citationEdition'] = $CitationEdition }
 if ($CitationYear) { $qmdParams['citationYear'] = $CitationYear }
+# The call's alone, whatever a preset holds, since the names of the files follow the call.
+$qmdParams['reviewCopy'] = [bool]$ReviewCopy
+$qmdParams['reviewCopyNote'] = $ReviewCopyNote
+# The day in the names of the files, the same in every report of the build.
+$qmdParams['reviewCopyDate'] = if ($ReviewCopy) { $scriptTimestamp.Substring(0, 10) }
 # Parameter binding is not case-sensitive, the report setup's comparison is:
 # forward the lower-cased values it takes.
 if ($ConfidenceIntervals) {
@@ -881,6 +935,7 @@ $elementMapping = @{
     'IncidenceDensityRates'             = @('includeIncidenceDensityTable')
     'DeviceAssociatedRates'             = @('includeDeviceAssociatedIncidenceDensityTable')
     'AgentPerInfectionRates'            = @('includeAgentPerInfectionRateTable')
+    'InfectiousAgentSpecies'            = @('includeInfectiousAgentSpeciesTable')
     'AntibioticResistanceRates'         = @('includeResistantPathogenInfectionRateTable')
     'OrganismResistanceRates'           = @('includeOrganismResistanceRateTable')
     'InfectiousAgentDetectionRates'     = @('includeInfectiousAgentDetectionRateTable')
@@ -992,7 +1047,9 @@ try {
             if ($Dhis2Hostname) { $rArgs += @('--host', $Dhis2Hostname) }
             if ($Dhis2Port) { $rArgs += @('--port', $Dhis2Port) }
             if ($Dhis2Path) { $rArgs += @('--path', $Dhis2Path) }
-            $rResult = Invoke-Rscript -Arguments $rArgs -Command $rscriptCmd -Description "Generate-ReferenceData.R" -InformationAction $moduleInformationAction
+            $rResult = Use-ScopedEnvironment -Variables @{ NEOIPC_BACKUP_PASSWORD = $backupPassword } -ScriptBlock {
+                Invoke-Rscript -Arguments $rArgs -Command $rscriptCmd -Description "Generate-ReferenceData.R" -InformationAction $moduleInformationAction
+            }
             if ($rResult.Status -eq 'Error') {
                 throw "Generate-ReferenceData.R failed (exit code $($rResult.ExitCode))."
             }
@@ -1209,13 +1266,10 @@ try {
                 continue
             }
 
-            # Set LC_ALL so R picks up the full locale (territory-specific resources)
-            if ($localeParts.Territory) {
-                $env:LC_ALL = "${locale}.UTF-8"
-            } else {
-                # Let the QMD file set its own default LC_ALL
-                [Environment]::SetEnvironmentVariable('LC_ALL', $null, 'Process')
-            }
+            # LC_ALL goes to the render's child processes for the duration of each render: the full locale
+            # where it names a territory (R's territory-specific resources), cleared where it does not —
+            # removed rather than left present and empty, so the QMD file can set its own default LC_ALL.
+            $lcAllForLocale = if ($localeParts.Territory) { "${locale}.UTF-8" } else { $null }
 
             foreach ($editionRound in $renderEditions) {
                 # The class and range editions render with the edition preset seeded beneath every
@@ -1255,7 +1309,7 @@ try {
                     $renderLabel = if ($null -ne $editionRound) { "$format for $locale ($editionRound edition)" } else { "$format for $locale" }
                     Write-Progress -Activity 'Reference Report Build' `
                         -Status "Rendering $renderLabel" -PercentComplete $percentComplete
-                    $outFileName = "${scriptTimestamp}_NeoIPC-Surveillance-Reference-Report${editionNameSuffix}.${locale}.${format}"
+                    $outFileName = "${reportNameStem}${editionNameSuffix}.${locale}.${format}"
                     $outFilePath = Join-Path $outputDirPath $outFileName
                     $quartoArgs = @('render', $qmdFileName, '--profile', $profileName, '--to', $format, '-o', $outFileName)
                     # Quarto names an HTML report's figure files after the .qmd, not after the output,
@@ -1285,7 +1339,9 @@ try {
                     $quartoArgs += $quartoArgsCommon
                     if ($PSCmdlet.ShouldProcess($outFilePath, "Render $renderLabel")) {
                         Write-Verbose "Rendering $renderLabel"
-                        $renderResult = Invoke-QuartoRender -Arguments $quartoArgs -Description $renderLabel -InformationAction $moduleInformationAction
+                        $renderResult = Use-ScopedEnvironment -Variables @{ LC_ALL = $lcAllForLocale } -ScriptBlock {
+                            Invoke-QuartoRender -Arguments $quartoArgs -Description $renderLabel -InformationAction $moduleInformationAction
+                        }
                         if ($renderResult.Status -eq 'Error') {
                             $errors += $renderResult.Messages
                             throw "Quarto render failed for $locale/$format."
@@ -1350,6 +1406,7 @@ finally {
     # nothing: a reader finding no key cannot tell a clean build from a report written
     # before the field existed.
     $extraFields = [ordered]@{ skippedLocales = @($skippedLocales) }
+    if ($ReviewCopy) { $extraFields['reviewCopy'] = $true }
     if ($null -ne $editionReport) {
         # editions maps each edition's slug to its dataset path and its
         # contributing-department count.
@@ -1382,29 +1439,24 @@ finally {
         Parameters           = $paramSnapshot.source
         ExtraFields          = $extraFields
     }
-    # In a finally of its own, since the report of a failed build ends in an error, which leaves this block in
-    # a session that stops at errors.
-    try {
-        $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
-    } finally {
-        if ($null -ne $twinReport) {
-            Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
-            Write-Host 'The audit of the withheld figures:'
-            Write-Host "  $($twinReport.auditCommand)"
-        }
-        if ($leftTwins) {
-            Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
-        }
-        if ($leftDatasets) {
-            Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
-        }
-        # Repeated below the list of outputs, which names these files among the others.
-        if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
-        foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
-        # Also of a build that failed after the archive was written.
-        if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
-            Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
-        }
+    $status = Write-NeoIPCBuildReport @buildReportArgs -InformationAction $moduleInformationAction
+    if ($null -ne $twinReport) {
+        Write-Host "Unwithheld twins, in '$twinDirPath'. $($twinReport.purpose)"
+        Write-Host 'The audit of the withheld figures:'
+        Write-Host "  $($twinReport.auditCommand)"
+    }
+    if ($leftTwins) {
+        Write-Warning "This build ended early and left files that hold withheld figures. Delete them: $($leftTwins -join ', ')"
+    }
+    if ($leftDatasets) {
+        Write-Warning "This build leaves datasets that are none of its outputs. Publish none of them, and delete them once you have looked at them: $($leftDatasets -join ', ')"
+    }
+    # Repeated below the list of outputs, which names these files among the others.
+    if ($notForPublicationReason) { Write-Warning $notForPublicationReason }
+    foreach ($belowFloorNotice in $editionsBelowFloor.Values) { Write-Warning $belowFloorNotice }
+    # Also of a build that failed after the archive was written.
+    if ($BackupDataset -and (Test-Path -LiteralPath $backupFilePath)) {
+        Write-Host "Archive with the records of every patient of the import: '$backupFilePath'. Never publish it."
     }
 
     if ($status -ne 'success') {

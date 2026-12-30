@@ -52,10 +52,12 @@ table_data <- local({
       "tbl-antibiotic-utilization" = antibiotic_shape_reference(),
       "tbl-infectious-agent-detection-rate" = ref,
       "tbl-agent-per-infection-rate" = ref,
-      "tbl-abr-infection-rate" = ref,
+      # In the reference above, no department found an infectious agent, so the
+      # engine withholds these two tables.
+      "tbl-abr-infection-rate" = withheld_base()$ref,
       "tbl-organism-resistance-rate" =
         list(infectious_agent_resistance_rate_table = fixture_resistance_ref()),
-      "tbl-resistance-test-rate" = ref,
+      "tbl-resistance-test-rate" = withheld_base()$ref,
       "tbl-secondary-bsi-rates" = ref))
 })
 
@@ -217,14 +219,15 @@ test_that("a formula stands on one line where it fits and breaks its parts where
 formula_parts <- list(
   "tbl-incidence-density-rates" = c("Number of infections", "Patient-days"),
   "tbl-device-associated-incidence-density-rates" =
-    c("Number of device-associated infections", "Device days"),
-  "tbl-risk-density-rates" = c("Days with risk/protective factor", "Patient-days"),
+    c("Number of device-associated infections", "Device-days"),
+  "tbl-risk-density-rates" =
+    c("Days with the factor, or days of therapy", "Patient-days"),
   "tbl-antibiotic-utilization" = c("Substance-days", "Patient-days"),
   "tbl-infectious-agent-detection-rate" =
     c("Number of tested infections with agent", "Number of tested infections"),
   "tbl-agent-per-infection-rate" =
-    c("Number of microbiologically confirmed infections with an infectious agent at or",
-      "Number of microbiologically confirmed infections with an infectious agent other than"),
+    c("Infections with an infectious agent of the row",
+      "Infections with an identified infectious agent"),
   "tbl-abr-infection-rate" =
     c("Infections with at least one infectious agent recorded resistant", "Patient-days"),
   "tbl-organism-resistance-rate" =

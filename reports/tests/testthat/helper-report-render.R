@@ -35,6 +35,7 @@ report_path <- function(...) {
 # discards debug lines as the stand-ins of `helper-report-common.R` and
 # `render_case` do.
 install_render_setup <- function(report, ci) {
+  before <- ls(globalenv())
   suppressMessages(library(gt))
   # The Partner Report's setup loads patchwork for the `/` composition that
   # ends its case-mix figure chunks; the harness loads it the same way, so
@@ -50,6 +51,7 @@ install_render_setup <- function(report, ci) {
   source("../common/withheld.R")
   source("../common/antibiotic-table-shape.R")
   source("../common/legacy-dataset.R")
+  source("../common/list-names.R")
   # The Partner Report's setup sources its outlier framework whole at the top,
   # so every table chunk can classify measures with `classify_metrics()`; the
   # harness sources it the same way the render does, standing in the global
@@ -60,6 +62,7 @@ install_render_setup <- function(report, ci) {
   if (identical(report, "Reference-Report"))
     source("../common/reference-editions.R")
   localeObj <<- list(language = "en")
+  list_names <<- list()
   locale_gt <<- "en"
   ci_config <<- ci
   include_rate_ci <<- ci %in% c("all", "rate")
@@ -85,6 +88,9 @@ install_render_setup <- function(report, ci) {
   # So do the opening on infectious agents and the methods text on the
   # resistance rates, which name a withheld count and a withheld table.
   infectious_agent_counts_withheld <<- FALSE
+  # Its text above the table of infectious agents keeps the headings on the
+  # page before the table's.
+  show_infectious_opening <<- TRUE
   abr_table_withheld <<- FALSE
   refer_to_ast_table <<- FALSE
   infectious_agent_rows <<- "groups"
@@ -106,24 +112,41 @@ install_render_setup <- function(report, ci) {
   setup_def("wrap_ci_default")
   setup_def("ci_pattern_wrap")
   setup_def("ci_pattern_default")
-  # The Reference header's licence imprint reads the copyright holder and the
-  # citation its _setup.qmd defines; the Partner setup defines neither, so
-  # these two reads install where the report's file has them and pass over
-  # where it has none.
+  setup_def("summary_table_font_size")
+  # The Reference header's licence imprint reads the copyright holder, the
+  # citation, and whether the report is a review copy, as its _setup.qmd
+  # defines them; the Partner setup defines none, so these three reads install
+  # where the report's file has them and pass over where it has none.
   setup_def("copyright_holder", optional = TRUE)
   setup_def("citation_text", optional = TRUE)
+  setup_def("review_copy", optional = TRUE)
+  # The Reference Report's three infectious-agent table chunks read the slots
+  # they try from the slot lists its `_setup.qmd` assigns; the Partner setup
+  # names none of these, so these reads install where the report's file
+  # assigns them and pass over where it does not.
+  setup_def("abr_rate_slots", optional = TRUE)
+  setup_def("infectious_agent_resistance_slots", optional = TRUE)
+  setup_def("agent_per_infection_slots", optional = TRUE)
+  setup_def("agent_species_slots", optional = TRUE)
+  setup_def("agent_table_slots", optional = TRUE)
   setup_def("ci_pattern_text_wrap")
   setup_def("ci_pattern_text_default")
   setup_def("ci_pattern_text")
-  # The surgery chunk localizes its procedure groups through two top-level
-  # `_setup.qmd` definitions, as the surgery render tests pull them by name;
-  # every driven chunk runs in the report's full setup, so they stand here
-  # for every Partner case.
-  if (identical(report, "Partner-Report")) {
-    setup_def("localize_procedure_groups")
-    setup_def("join_group_names")
-  }
   sR <<- get_string_resources(localeObj)
+  sR$decimal_mark <<- table_decimal_mark(locale_gt)
+  # The names one install puts in the global environment are that file's
+  # business and no other's: left standing, they let a later file read one
+  # report's string layer, locale or slot list for its own. Each install
+  # removes what it itself added, at the end of the file whose test called
+  # it, so nothing a test binds afterwards is touched and the second install
+  # of a file, adding nothing new, defers nothing.
+  added <- setdiff(ls(globalenv()), before)
+  if (length(added) > 0L) {
+    withr::defer({
+      present <- intersect(added, ls(globalenv()))
+      if (length(present) > 0L) rm(list = present, envir = globalenv())
+    }, envir = testthat::teardown_env())
+  }
   invisible(TRUE)
 }
 
@@ -156,36 +179,46 @@ setup_definition <- function(report, name, src = NULL, optional = FALSE) {
   eval(e[[1]], envir = globalenv())
 }
 
-# One labelled chunk of a report's _setup.qmd, whole, evaluated in the global
-# environment as the render evaluates it: purl turns each chunk's label into
-# the `## ----` separator heading that opens its region, and one labelled
-# chunk fills the region up to the next separator — which this refuses when
-# the label turns up other than exactly once, or opens a region without code.
-# The label is matched literally, and a chunk option moved into the fence
-# header reaches the separator and fails the refusal loudly rather than
-# matching wrongly. The stored-path tests read the reports' own stored reads
-# this way, because those reads are a branch, not a name: `setup_definition`
-# reads assignments assigned exactly once at the top level, and a stored path
-# assigns its name on two branches.
-setup_chunk <- function(report, label) {
-  src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
-                     output = tempfile(fileext = ".R"))
+# One labelled chunk of a report .qmd, whole, evaluated in the global
+# environment as the render evaluates it. The label is sought two ways, as
+# purl renders each: a chunk labelled in its fence header opens a `## ----`
+# separator of that name — the way `_setup.qmd` holds its chunks, which the
+# stored-path tests read, because `setup_definition` reads assignments
+# assigned exactly once at the top level and a stored path assigns its name
+# on two branches — while a chunk labelled with a `#|` line carries it as a
+# comment inside its region, the way `build_labelled_chunk` finds its table
+# chunk. A label matched other than exactly once, or opening a region
+# without code, refuses loudly.
+qmd_chunk <- function(path, label) {
+  src <- knitr::purl(path, quiet = TRUE, output = tempfile(fileext = ".R"))
   lines <- readLines(src, warn = FALSE)
-  seps <- which(startsWith(lines, "## ----"))
-  starts <- which(startsWith(lines, paste0("## ----", label, "----")))
-  if (length(starts) != 1L) {
+  sep <- grep("^## -{4}", lines)
+  ends <- c(sep[-1L], length(lines) + 1L)
+  region <- which(vapply(seq_along(sep), function(i) {
+    starts <- startsWith(lines[sep[i]], paste0("## ----", label, "----"))
+    any(starts || any(grepl(
+      paste0("^#\\|[[:space:]]*label:[[:space:]]*", label, "[[:space:]]*$"),
+      lines[(sep[i] + 1L):(ends[i] - 1L)])))
+  }, logical(1)))
+  if (length(region) != 1L || ends[region] - 1L < sep[region] + 1L) {
     rlang::abort(c(
       paste0("`", label, "` does not open exactly one region of the purled file"),
-      i = "_setup.qmd must hold the labelled chunk once, for the harness to read it."))
+      i = paste0(
+        "the .qmd file must hold the labelled chunk once, ",
+        "for the harness to read it.")))
   }
-  end <- min(c(seps[seps > starts], length(lines) + 1L)) - 1L
-  body <- parse(text = paste(lines[(starts + 1L):end], collapse = "\n"))
+  body <- parse(text = paste(
+    lines[(sep[region] + 1L):(ends[region] - 1L)], collapse = "\n"))
   if (length(body) == 0L) {
     rlang::abort(c(
       paste0("the region of `", label, "` holds no code"),
       i = "an emptied chunk would leave its names unassigned; the test would fail on 'object not found'."))
   }
   eval(body, envir = globalenv())
+}
+
+setup_chunk <- function(report, label) {
+  qmd_chunk(report_path(report, "_setup.qmd"), label)
 }
 
 # The English table headers, read the way a render reads them: the shared
@@ -257,14 +290,40 @@ build_table_chunk <- function(report, label, table = NULL, preceding = TRUE) {
   # report computes rather than a copy the harness keeps.
   if (identical(report, "Partner-Report") &&
       exists("benchmark_data", envir = globalenv(), inherits = FALSE)) {
-    setup_definition(report, "not_comparable_tables")
+    src <- knitr::purl(report_path(report, "_setup.qmd"), quiet = TRUE,
+                       output = tempfile(fileext = ".R"))
+    setup_definition(report, "not_comparable_tables", src = src)
     # The surgery chunk reads whether its table prints from `_setup.qmd`
     # (the section's prose reads the derived `surgery_prose_names_table`
-    # there); the harness pulls that same reading so a surgery case built
-    # through it sees the state the render would.
-    setup_definition(report, "surgery_table_state")
+    # there), as does the chunk on infectious-agent detection, which the
+    # comparison texts name; the harness pulls the same readings so a case
+    # built through it sees the state the render would.
+    setup_definition(report, "surgery_table_state", src = src)
+    setup_definition(report, "detection_table_printed", src = src)
   }
   stem <- if (is.null(table)) label else table
+  # The infectious-agent table's state and the antibiotic table's layout now
+  # stand before their sections' headings, which the landscape page carries;
+  # the fold cannot reach them across the localized heading chunks, so the
+  # driven chunk reads them through their own labelled chunks, as the render
+  # has them.
+  stem_key <- sub("^tbl-", "", stem)
+  # The table of every rank runs the chunks of the table of the reporting
+  # groups over the other slot, by a reference of knitr that the purled form of
+  # its file alone cannot resolve; `test-reference-report-knit.R` and
+  # `test-partner-report-knit.R` see it resolved.
+  if (identical(stem_key, "infectious-agent-species")) {
+    assign("agent_table_slots", get("agent_species_slots", envir = globalenv()),
+           envir = globalenv())
+    return(build_table_chunk(report, "tbl-agent-per-infection-rate",
+                             preceding = preceding))
+  }
+  if (identical(stem_key, "agent-per-infection-rate"))
+    qmd_chunk(report_path(report, "_content.qmd"), "agent_table_state")
+  if (identical(stem_key, "antibiotic-utilization"))
+    qmd_chunk(
+      report_path(report, "tables", "_tbl-antibiotic-utilization.qmd"),
+      "abx_table_state")
   build_labelled_chunk(
     report_path(report, "tables",
                 paste0("_tbl-", sub("^tbl-", "", stem), ".qmd")),
@@ -327,9 +386,11 @@ figure_option <- function(file, option) {
 # defaults the setup gives, which is what the document's YAML front would
 # feed `params` in a render. `table` and `preceding` reach `build_table_chunk`
 # unchanged, to drive a chunk whose label differs from its file or that stands
-# apart from the chunk before it.
+# apart from the chunk before it. `list_names` gives the names of NeoIPC's lists
+# in the report's language.
 render_case <- function(report, ci, data_name, data_value, label,
-                        extras = list(), table = NULL, preceding = TRUE) {
+                        extras = list(), table = NULL, preceding = TRUE,
+                        list_names = list()) {
   before <- ls(globalenv())
   on.exit({
     added <- setdiff(ls(globalenv()), before)
@@ -337,6 +398,7 @@ render_case <- function(report, ci, data_name, data_value, label,
   })
   install_render_setup(report, ci)
   if (length(extras) > 0L) params <<- modifyList(params, extras)
+  list_names <<- list_names
   assign(data_name, data_value, envir = globalenv())
   # The report's own read of the threshold, the top-level _setup.qmd
   # assignment evaluated as the render runs it once the data stands in the
@@ -429,6 +491,14 @@ cell_footnotes <- function(gt_tbl, column) {
   data_notes <- notes[notes$locname == "data" & notes$colname == column, ]
   stats::setNames(as.character(data_notes$footnotes),
                   data_notes$rownum)
+}
+
+# The footnotes gt placed at the labels of rows, keyed by the row. gt records
+# these under its `stub` location.
+stub_footnotes <- function(gt_tbl) {
+  notes <- gt_tbl$`_footnotes`
+  notes <- notes[notes$locname == "stub", ]
+  stats::setNames(as.character(notes$footnotes), notes$rownum)
 }
 
 # The footnotes gt placed at column labels, keyed by the column's stored

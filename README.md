@@ -29,7 +29,7 @@ Where code and the definitions in this repository disagree, the definitions win.
 | [`po/`](po/) | The **gettext catalogues** behind every localized artifact, managed with [po4a](https://po4a.org/) and translated on Weblate. |
 | [`glossary.yaml`](glossary.yaml) | The controlled vocabulary the reports and translators share, so one concept reads the same way everywhere. |
 | [`scripts/`](scripts/) | PowerShell entry points — `Build-*.ps1` render an artifact, `Test-*.ps1` check an invariant, `Invoke-Localization.ps1` drives the translation pipeline. Shared logic lives in the [`NeoIPC-Tools`](scripts/modules/NeoIPC-Tools/README.md) module. |
-| [`docs/`](docs/) | Design references for the pieces whose reasoning does not fit in a source comment — the metadata pipeline and its deployment to DHIS2, the infectious-agent ontology, the Weblate component contract. |
+| [`docs/`](docs/) | Design references for the pieces whose reasoning does not fit in a source comment — the metadata pipeline and its deployment to DHIS2, the infectious-agent ontology, the Weblate component contract — and the public page of the validation rules that the reports' tables of flagged records link to. |
 
 ## Products and Releases
 
@@ -150,7 +150,7 @@ anyone else. Confirm any reuse beyond this repository with the NeoIPC/Penta team
 |------|---------------|
 | [`common/img/NeoIPC-Logo.svg`](common/img/NeoIPC-Logo.svg), [`common/img/NeoIPC-Logo-Horizontal.svg`](common/img/NeoIPC-Logo-Horizontal.svg) | Fondazione Penta ETS |
 | [`reports/logos/`](reports/logos/) `NeoIPC-Logo.pdf`, `NeoIPC-Logo-Horizontal.pdf` | Fondazione Penta ETS |
-| [`reports/logos/`](reports/logos/) `eu-flag.png`, `eu-flag-hr.jpg` | European Union — the emblem is governed by the [EU's own conditions of use](https://commission.europa.eu/about/visual-identity_en), not by this licence |
+| [`common/img/EU-Emblem.svg`](common/img/EU-Emblem.svg), [`reports/logos/`](reports/logos/) `EU-Emblem.pdf` | European Union — the emblem is governed by the EU's own conditions of use for its flag and emblem, not by this licence |
 | [`common/logos/`](common/logos/) `by.xlarge.png`, `cc.xlarge.png` | Creative Commons — its trademarks, used to mark licence terms, and not licensed by this repository |
 
 A mark is not content. Every entry here is present so that a NeoIPC document can identify itself or
@@ -162,7 +162,8 @@ Penta ONLUS*, which is the pre-2023 designation and still appears in older mater
 
 **The notice travels with each file, not only with this table** — and each names *its own* rights holder,
 not a blanket one. The SVGs carry it as a comment and a `<metadata>` element; the PNGs as a `Copyright`
-text chunk; the one JPEG as a comment segment. All are readable with any image tool.
+text chunk; each mark's built PDF as a comment at the top of the file. All are readable without rendering
+the image.
 That matters because a logo leaves this repository constantly — pasted into a slide, attached to an
 e-mail, lifted from a rendered PDF — and at that moment the README is not travelling with it. If a logo
 file is ever replaced, **re-apply the notice**: the chunk is spliced in after `IHDR` without re-encoding

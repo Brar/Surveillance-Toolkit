@@ -48,22 +48,25 @@
 # them in others. The two mean the same.
 $script:NeoIPCPoLanguageName = @{
     af = 'Afrikaans'; de = 'German'; el = 'Greek'; es = 'Spanish'; et = 'Estonian'
-    fr = 'French'; it = 'Italian'; ne = 'Nepali'; tr = 'Turkish'; uk = 'Ukrainian'
+    fr = 'French'; it = 'Italian'; lt = 'Lithuanian'; ne = 'Nepali'; nl = 'Dutch'; sv = 'Swedish'
+    tr = 'Turkish'; uk = 'Ukrainian'
 }
 $script:NeoIPCPoPluralForms = @{
     af = 'nplurals=2; plural=n != 1;'; de = 'nplurals=2; plural=n != 1;'; el = 'nplurals=2; plural=n != 1;'
     es = 'nplurals=2; plural=n != 1;'; et = 'nplurals=2; plural=n != 1;'; fr = 'nplurals=2; plural=n > 1;'
-    it = 'nplurals=2; plural=n != 1;'; ne = 'nplurals=2; plural=n != 1;'; tr = 'nplurals=2; plural=n != 1;'
+    it = 'nplurals=2; plural=n != 1;'; ne = 'nplurals=2; plural=n != 1;'; nl = 'nplurals=2; plural=n != 1;'
+    sv = 'nplurals=2; plural=n != 1;'; tr = 'nplurals=2; plural=n != 1;'
+    lt = 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2);'
     uk = 'nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);'
 }
 
 # The catalogues registered as Weblate components, named by the stem their files share. Weblate is their only
 # writer, which is what makes the POT-Creation-Date exemption above safe to grant to exactly these and to
 # nothing else. po/antibiotics.*.po and scripts/po/*.po are deliberately absent: neither is on Weblate, both
-# stay repository-owned, and a generator run or a hand edit there is legitimate. The catalogue-ownership job
-# in .github/workflows/build.yml states the same list as a bash regex for a check that cannot run PowerShell;
-# registering a catalogue on Weblate means adding it in both places, and de-registering means removing it
-# from both.
+# stay repository-owned, and a generator run or a hand edit there is legitimate. po/weblate-owned.txt holds
+# the same families for the build workflow's catalogue-ownership job and scripts/Test-PoPlaceholders.ps1;
+# a test in CatalogueOwnership.Tests.ps1 holds the two equal, so registering or de-registering a catalogue
+# means adding or removing its name in both places at once.
 $script:NeoIPCWeblateOwnedCatalogue = @(
     'documentation', 'glossary', 'infectious_agents', 'metadata', 'reports'
 )

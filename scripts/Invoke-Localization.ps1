@@ -34,10 +34,14 @@
       3. Run po4a to regenerate the .pot and the localized files, then restore
          every Weblate-owned .po so the run leaves them byte-identical
       4. Update the glossary template and generate localized YAML
+      5. Update the antibiotic template and catalogues
+      6. Write the names of the lists' entries for the reports, one file for each
+         language (reports/common/list-names.<language>.yaml)
 
     Render mode:
       Runs po4a with --no-update: produces the localized artifacts from the
-      catalogues exactly as committed, writing neither .pot nor .po.
+      catalogues exactly as committed, writing neither .pot nor .po. Rendering the
+      reports includes step 6.
 
     Test mode:
       Runs string layer validation in read-only mode.
@@ -76,7 +80,8 @@
 
 .PARAMETER Force
     Generate localized files even for incomplete translations.
-    Passes --keep 0 to po4a and --threshold 0 to the glossary script.
+    Passes --keep 0 to po4a and --threshold 0 to the glossary script. Not po4a's own
+    --force, which every run passes.
 
 .PARAMETER DryRun
     Show what would be done without making changes. Passes -DryRun to
@@ -261,8 +266,16 @@ function Invoke-Po4a {
 
     Test-Po4aSubmodule
 
-    $keepArg = if ($Force) { ' --keep 0' } else { '' }
-    $noUpdateArg = if ($NoUpdate) { ' --no-update' } else { '' }
+    # The options are built once, for both platforms and for the -DryRun echo, so that neither can drift from
+    # what is run.
+    #
+    # po4a's --force (not this script's -Force) has it write every localized file. Left to itself it writes a
+    # file only when a source, the catalogue, or the configuration is NEWER than it, compared in whole seconds,
+    # and names the files it skips only under --verbose. After a checkout or a copy they all carry one second,
+    # so a changed translation would stay out of its file while the run reports success.
+    $po4aOptions = @('--force')
+    if ($Force)    { $po4aOptions += '--keep', '0' }
+    if ($NoUpdate) { $po4aOptions += '--no-update' }
 
     if ($IsWindows) {
         if (-not (Get-Command wsl -ErrorAction SilentlyContinue)) {
@@ -284,7 +297,7 @@ function Invoke-Po4a {
             $wslRoot = (wsl wslpath -a .).Trim()
             # PERL_UNICODE=SDA: decode @ARGV + default open() layers as UTF-8 so po4a reads the .cfg's
             # non-ASCII --copyright-holder correctly (otherwise it double-encodes it into the .pot header).
-            $cmd = "cd '$wslRoot' && PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a $ConfigPath$keepArg$noUpdateArg"
+            $cmd = "cd '$wslRoot' && PERL_UNICODE=SDA PERLLIB=tools/po4a/lib tools/po4a/po4a $ConfigPath $($po4aOptions -join ' ')"
 
             if ($DryRun) {
                 Write-Host "[DryRun] wsl -e bash -c `"$cmd`""
@@ -303,35 +316,26 @@ function Invoke-Po4a {
         $perlLib = Join-Path $po4aSubmodule 'lib'
         $fullConfigPath = Join-Path $repoRoot $ConfigPath
 
-        # Build the argument vector once so the -DryRun echo cannot drift from what is actually run.
-        $po4aArgs = @($fullConfigPath)
-        if ($Force)          { $po4aArgs += '--keep'; $po4aArgs += '0' }
-        if ($NoUpdate)       { $po4aArgs += '--no-update' }
+        $po4aArgs = @($fullConfigPath) + $po4aOptions
 
         if ($DryRun) {
             Write-Host "[DryRun] PERL_UNICODE=SDA PERLLIB=$perlLib $po4aExe $($po4aArgs -join ' ')"
         } else {
             Write-Host "Running po4a: $ConfigPath"
             # PERL_UNICODE=SDA: see the Windows branch — force UTF-8 so the non-ASCII
-            # --copyright-holder is not double-encoded. Restored in the finally so the caller's
-            # session is left exactly as it was found (a script run in-process shares it).
-            $priorPerlLib = $env:PERLLIB
-            $priorPerlUnicode = $env:PERL_UNICODE
-            try {
-                $env:PERLLIB = $perlLib
-                $env:PERL_UNICODE = 'SDA'
-                & $po4aExe @po4aArgs
-                if ($LASTEXITCODE -ne 0) {
-                    throw "po4a failed for $ConfigPath (exit code $LASTEXITCODE)"
-                }
-            } finally {
-                # [NullString]::Value *removes* the variable; $null would bind to [string] as '' and
-                # leave it empty-but-present, so a consumer's default-when-unset never fires.
-                foreach ($restore in @(
-                        @{ Name = 'PERLLIB';      Value = $priorPerlLib },
-                        @{ Name = 'PERL_UNICODE'; Value = $priorPerlUnicode })) {
-                    $value = if ($null -eq $restore.Value) { [NullString]::Value } else { $restore.Value }
-                    [Environment]::SetEnvironmentVariable($restore.Name, $value, 'Process')
+            # --copyright-holder is not double-encoded. Use-ScopedEnvironment restores the caller's
+            # environment so the session is left exactly as it was found (a script run in-process shares it).
+            # The config's paths are relative to the repository root, whatever directory the caller is in.
+            Import-Module -Name (Join-Path $repoRoot 'scripts' 'modules' 'NeoIPC-Tools') -Force -Verbose:$false
+            Use-ScopedEnvironment -Variables @{ PERLLIB = $perlLib; PERL_UNICODE = 'SDA' } -ScriptBlock {
+                Push-Location -LiteralPath $repoRoot
+                try {
+                    & $po4aExe @po4aArgs
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "po4a failed for $ConfigPath (exit code $LASTEXITCODE)"
+                    }
+                } finally {
+                    Pop-Location
                 }
             }
         }
@@ -624,11 +628,9 @@ function Test-TimestampOnlyChange {
 }
 
 function Restore-TimestampOnlyTemplate {
-    # Where the churn comes from is worth naming, because po4a is the obvious suspect and is innocent:
-    # `move_po_if_needed` diffs with `-I'^"POT-Creation-Date:'` and keeps the OLD file when nothing else
-    # differs, so po4a deliberately leaves the field alone. What rewrites it here is this script's own
-    # `Repair-Po4aTemplateHeader`, which rebuilds the header block unconditionally afterwards, plus the
-    # glossary and antibiotic exporters, which write their templates whole on every invocation.
+    # Every generator here stamps the field anew on each run: po4a, whose --force writes its template whether or
+    # not a unit changed, and the glossary and antibiotic exporters, which write theirs whole on every
+    # invocation.
     #
     # A template differing in nothing but POT-Creation-Date is pure churn: it
     # carries no new unit, and committing it makes Weblate merge that header into every catalogue of the
@@ -723,6 +725,24 @@ function Invoke-AntibioticTranslation {
     }
 }
 
+function Invoke-ReportListName {
+    # Write the names that the reports print for the lists' entries (NeoIPC-Tools), from the lists and their catalogues
+    # as they stand. Neither a template nor a catalogue is written, so -Render takes this step too. A name that a
+    # catalogue does not translate yet is no failure: the report prints the dataset's English one, and this says so.
+    $module = Join-Path $repoRoot 'scripts' 'modules' 'NeoIPC-Tools'
+
+    if ($DryRun) {
+        Write-Host "[DryRun] Import-Module $module; Export-NeoIPCReportListName"
+        return
+    }
+    Write-Host "Writing the names of the lists for the reports (reports/common/list-names.<language>.yaml)"
+    Import-Module -Name $module -Force -Verbose:$false
+    foreach ($written in Export-NeoIPCReportListName) {
+        $missing = if ($written.Untranslated.Count) { ", $($written.Untranslated.Count) without a translation" }
+        Write-Host "  $($written.Language) $($written.List): $($written.Names) names differ from the English$missing"
+    }
+}
+
 function Invoke-FixStringLayers {
     $script = Join-Path $PSScriptRoot 'Test-StringResourceLayers.ps1'
 
@@ -751,6 +771,7 @@ if ($Update) {
     $runPo4a        = $Config -eq 'all' -or $po4aConfigs -contains $Config
     $runGlossary    = $Config -eq 'all' -or $Config -eq 'glossary'
     $runAntibiotics = $Config -eq 'all' -or $Config -eq 'antibiotics'
+    $runListNames   = $Config -in 'all', 'reports', 'antibiotics', 'infectious_agents'
 
     # Step 1: Validate/fix string layers (may move keys between YAML files)
     if ($runLayers) {
@@ -829,6 +850,11 @@ if ($Update) {
         Invoke-AntibioticTranslation
     }
 
+    # Step 6: Write the lists' names for the reports, last, since it reads catalogues that the steps above write or restore.
+    if ($runListNames) {
+        Invoke-ReportListName
+    }
+
     } finally {
         Restore-TimestampOnlyTemplate -Snapshot $potSnapshot
     }
@@ -851,6 +877,9 @@ elseif ($Render) {
     $targets = if ($Config -eq 'all') { $po4aConfigs } else { @($Config) }
     foreach ($target in $targets) {
         Invoke-Po4a -ConfigPath $configMap[$target] -NoUpdate
+    }
+    if ($targets -contains 'reports') {
+        Invoke-ReportListName
     }
 
     Write-Host "`nLocalized artifacts rendered; catalogues untouched."
