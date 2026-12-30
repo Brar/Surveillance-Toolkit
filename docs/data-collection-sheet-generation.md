@@ -839,25 +839,35 @@ episode leaves behind is the requirement below, which measurement alone does not
 compound wider than its box is a build failure, not a wrapped line, unless something says where it may
 divide.
 
-**Breaking inside a word is the answer to the compound, and the break points come from the translator, not
-from a dictionary.** Breaking on whitespace cannot help a single long word. A Hunspell hyphenation
-dictionary per language was the obvious route and was rejected: it is nine assets to ship, each with a
-licence to clear — several are not permissive, and the rule against non-permissive dependencies is not
-limited to fonts — and each one only *guesses* where a compound may divide, which for coined clinical
-compounds is exactly where a pattern file is weakest.
+**Breaking inside a word is the answer to the compound, and three sources say where, in this order.**
 
-A **soft hyphen** (U+00AD) in the source string is used instead. It costs no dependency, no per-language
-asset and no licence, and it puts the decision with the person who actually knows: where
-`Gestations{shy}alter` may divide is a fact about German, not about this layout. The renderer never sees
-one — `Face.wrap` strips every soft hyphen and writes a real hyphen only where a break is actually taken,
-which is possible because the generator emits explicit lines rather than asking the renderer to wrap. So
-whether prawn-svg honours U+00AD never arises, and a string that does not need to break carries no visible
-mark.
+1. **The translator**, with a **soft hyphen** (U+00AD) in the string. Where `Gestations{shy}alter` may
+   divide is a fact about German that the translator knows, so a word that carries a mark divides at its
+   marks and nowhere else.
+2. **The join of a compound.** A compound should divide between its parts, and the texts themselves say
+   where the parts are: where the rest of a word is a word of the language's metadata, figure, and glossary
+   texts by itself, `resistens-kategori`. What stands before the join has to be such a word too, or the
+   patterns have to permit a division there; without that, a grammatical ending that is also a word passes
+   for a part (`avdeln-ingen`).
+3. **The hyphenation patterns** with which TeX and babel hyphenate the language, in
+   [`common/hyphenation/`](../common/hyphenation/README.md). They serve every word that has no known join.
+   They only *guess*, and coined clinical compounds are where they are weakest, which is why they come last.
 
-Two properties it must keep. A break point **relaxes** the fit rule and does not remove it: a fragment
-that still will not fit fails the build exactly as an unbreakable token does. And it is opt-in per string
-rather than applied by a rule, so a clinical term that would be misread when divided simply carries no
-soft hyphen — no mapping entry, no exception list, and nothing to keep in step with the text.
+A translator therefore marks a word only where the automatic division comes out wrong, and a translation
+that nobody has marked can still be built. The run prints each word that sources 2 and 3 divided, so that
+somebody who reads the language can look at it.
+
+**Sources 2 and 3 are tried only for a form or figure that fits in no other way.** A sheet's answer column
+is chosen by what fits, so with the patterns at hand from the start a sheet that needs no division would
+take a narrower column and divide words for it. A piece has at least four letters on either side.
+
+The renderer never sees a soft hyphen — `Typeface.wrap` strips every one and writes a real hyphen only
+where a break is actually taken, which is possible because the generator emits explicit lines rather than
+asking the renderer to wrap. So whether prawn-svg honours U+00AD never arises, and a string that does not
+need to break carries no visible mark.
+
+A break point **relaxes** the fit rule and does not remove it: a fragment that still will not fit fails the
+build exactly as an unbreakable token does.
 
 **Its mirror is the non-breaking space, and the wrapper honours it by construction.** `Face.wrap` splits
 on the ASCII space alone, so U+00A0 is simply not a place a break can be taken — one mechanism says a
@@ -1099,8 +1109,8 @@ over `msgid` across the documentation and reports catalogues is a median of **1.
 Spanish, a p90 of **1.35**, and individual strings reaching 1.9 — measured there because the metadata
 catalogue those sheets read is at 1 % German and 0 % elsewhere. Those are the languages where the
 compounding four — German, Estonian, Turkish, Afrikaans — are worth watching, and not for their average
-width: the failure mode on a form is a single unbreakable token, which is what the soft-hyphen convention
-above exists for.
+width: the failure mode on a form is a single unbreakable token, which is why a word may divide, as
+described above.
 
 ## House style: the output is read by people
 

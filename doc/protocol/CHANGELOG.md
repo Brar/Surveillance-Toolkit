@@ -98,6 +98,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
 - The NeoIPC logo on the title page is vector artwork in the brand's exact colours, and the one on the
   collection sheets is the original horizontal logo, where it was a reconstruction from the vertical
   one.
+- In a translation, a word that is wider than its box on a collection sheet or in a figure is divided at
+  the join of the compound, or else by the language's hyphenation patterns. Before, the sheets and figures
+  of a language could not be made until its translator had marked where such a word may divide; a mark
+  still decides where there is one.
 
 ### Removed
 
