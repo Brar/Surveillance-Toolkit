@@ -265,7 +265,7 @@ function ConvertTo-NeoIPCPlayDataPayload {
     $ouFilter = if ($OrgUnitCode) { [System.Collections.Generic.HashSet[string]]::new([string[]]@($OrgUnitCode)) } else { $null }
 
     function Resolve-Ou([string]$code) {
-        if (-not $Maps.OrgUnitCodeToId.ContainsKey($code)) { throw "Play data references org unit '$code', which the instance code map did not resolve." }
+        if (-not $Maps.OrgUnitCodeToId.ContainsKey($code)) { throw "Play data references org unit '$code', which the instance code map did not resolve: it is not among the account's data-capture org units and those below them." }
         $Maps.OrgUnitCodeToId[$code]
     }
 
@@ -390,7 +390,7 @@ function ConvertTo-NeoIPCPlayDataRow {
     $edvRows = [System.Collections.Generic.List[object]]::new()
 
     function Resolve-OuCode([string]$id) {
-        if (-not $Maps.OrgUnitIdToCode.ContainsKey($id)) { throw "Generator payload references org-unit UID '$id', which the instance code map did not reverse-resolve." }
+        if (-not $Maps.OrgUnitIdToCode.ContainsKey($id)) { throw "Generator payload references org-unit UID '$id', which the instance code map did not reverse-resolve: it is not among the account's data-capture org units and those below them." }
         $Maps.OrgUnitIdToCode[$id]
     }
 

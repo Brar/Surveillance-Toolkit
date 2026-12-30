@@ -123,10 +123,10 @@ InModuleScope 'NeoIPC-Tools' {
             $p = ConvertTo-NeoIPCPlayDataPayload -Rows (New-FixtureRows) -Maps $script:Map -OrgUnitCode 'DE_TEST_TEST'
             @($p.trackedEntities).Count | Should -Be 0
         }
-        It 'fails loud on an org-unit code the map does not resolve' {
+        It 'fails loud on an org-unit code the map does not resolve, and points to the account''s data-capture org units' {
             $rows = New-FixtureRows
             $rows.TrackedEntities[0]['orgUnit'] = 'XX_TEST_TEST'
-            { ConvertTo-NeoIPCPlayDataPayload -Rows $rows -Maps $script:Map } | Should -Throw '*did not resolve*'
+            { ConvertTo-NeoIPCPlayDataPayload -Rows $rows -Maps $script:Map } | Should -Throw "*'XX_TEST_TEST'*did not resolve*the account's data-capture org units*"
         }
         It 'fails loud on a data-element code the map does not resolve' {
             $rows = New-FixtureRows
@@ -257,9 +257,9 @@ InModuleScope 'NeoIPC-Tools' {
             $rows.Events[0]['programStage'] | Should -Be 'adm'
             $rows.EventDataValues[0]['dataElement'] | Should -Be 'NEOIPC_ADMISSION_TYPE'
         }
-        It 'fails loud on an org-unit UID absent from the reverse map' {
+        It 'fails loud on an org-unit UID absent from the reverse map, and points to the account''s data-capture org units' {
             $bad = [pscustomobject]@{ trackedEntities = @([pscustomobject]@{ orgUnit = 'ouXXAAAAAA1'; attributes = @([pscustomobject]@{ attribute = 'teaPIDAAAA1'; value = 'DEMO-9' }); enrollments = @() }) }
-            { ConvertTo-NeoIPCPlayDataRow -Payload @($bad) -Maps $script:Map } | Should -Throw '*did not reverse-resolve*'
+            { ConvertTo-NeoIPCPlayDataRow -Payload @($bad) -Maps $script:Map } | Should -Throw "*'ouXXAAAAAA1'*did not reverse-resolve*the account's data-capture org units*"
         }
     }
 
