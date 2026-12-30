@@ -149,6 +149,10 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   metadata's form label now carries.
 - The example in the definition of the procedure description puts a comma after "e.g.", where it had a
   semicolon.
+- The PDF prints the characters that its text font lacks, where it printed empty boxes: the "⋮" that
+  ends the example of a pseudonymization list, the "∑" over the totals of the Patient Progress Chart,
+  and in German the raised nine of the platelet and leukocyte counts. The build of the PDF stops at a
+  character of the text that no font has.
 
 ## [1.3.0-preview2] - 2026-09-07
 
