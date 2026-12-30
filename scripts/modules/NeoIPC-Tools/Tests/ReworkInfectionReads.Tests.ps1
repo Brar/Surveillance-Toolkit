@@ -164,9 +164,10 @@ cat(if (ok) "PASS" else "FAIL", "\n")
             # print the dot. Nepali and English are in the list because the
             # metadata job installs gt and the gate runs there on every push.
             $body = @'
-langs <- c("af", "de", "el", "es", "et", "fr", "it", "tr", "uk", "ne", "en")
+langs <- c("af", "de", "el", "es", "et", "fr", "it", "lt", "nl", "sv", "tr", "uk", "ne", "en")
 expected <- c("af" = ",", "de" = ",", "el" = ",", "es" = ",", "et" = ",",
-              "fr" = ",", "it" = ",", "tr" = ",", "uk" = ",", "ne" = ".", "en" = ".")
+              "fr" = ",", "it" = ",", "lt" = ",", "nl" = ",", "sv" = ",",
+              "tr" = ",", "uk" = ",", "ne" = ".", "en" = ".")
 gtmark <- function(locale) substr(gt::vec_fmt_number(0.5, decimals = 1, locale = locale), 2, 2)
 got <- vapply(langs, \(l) table_decimal_mark(l), character(1))
 mx <- table_decimal_mark("es-MX")
