@@ -578,6 +578,7 @@ function Resolve-NeoIPCLocaleList {
     param(
         [Parameter(Mandatory)]
         [AllowEmptyCollection()]
+        [AllowEmptyString()]
         [string[]]$Locale
     )
 
@@ -589,6 +590,9 @@ function Resolve-NeoIPCLocaleList {
             Select-Object -Unique
     )
     if ($distinct.Count -eq 0) {
+        if ($Locale.Count -eq 0) {
+            throw 'No language was given; give at least one, such as ''en''.'
+        }
         $given = ($Locale | ForEach-Object { "'$_'" }) -join ', '
         throw ('The list of languages {0} names no language; give at least one, such as ''en''.' -f $given)
     }

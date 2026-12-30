@@ -102,6 +102,24 @@ Describe 'Resolve-NeoIPCLocaleList folds tags and refuses none' {
         { Resolve-NeoIPCLocaleList -Locale ' , ' } |
             Should -Throw -ExpectedMessage '*names no language*give at least one*' -Because "' , ' names no language"
     }
+
+    It 'takes an empty entry of its own beside a real language' {
+        # An empty entry is the fold's to drop: parameter binding must not
+        # refuse it before the fold can name the languages that stand.
+        Resolve-NeoIPCLocaleList -Locale @('en', '') | Should -BeExactly @('en')
+    }
+
+    It 'refuses a list whose only entry is empty' {
+        { Resolve-NeoIPCLocaleList -Locale @('') } |
+            Should -Throw -ExpectedMessage '*names no language*give at least one*' -Because "@('') names no language"
+    }
+
+    It 'says no language was given for an empty list' {
+        # An empty array names nothing to quote, so the refusal states the
+        # gap outright instead of quoting an empty list.
+        { Resolve-NeoIPCLocaleList -Locale @() } |
+            Should -Throw -ExpectedMessage '*No language was given*give at least one*' -Because '@() gives nothing to name'
+    }
 }
 
 Describe 'Resolve-NeoIPCLocaleQmd answers from the report''s own sources' {
