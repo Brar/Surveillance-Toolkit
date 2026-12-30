@@ -38,6 +38,11 @@ it as the GitHub Release body, so a release cannot be cut for a version this fil
   translated group names only where that table prints figures in a language
   that carries the names.
 
+### Fixed
+
+- A note beneath a table of the Reference Report no longer refers to another
+  table the report does not show.
+
 ## [0.4.0-alpha] - 2026-12-30
 
 ### Added
